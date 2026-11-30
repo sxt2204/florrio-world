@@ -36,7 +36,5 @@
     }
   ],
   "requiredCompanion": "web/local.js",
-  "limitations": [
-    "This adaptation does not implement or bypass any gameplay decoder."
-  ]
+  "limitations": ["This adaptation does not implement or bypass any gameplay decoder."]
 }

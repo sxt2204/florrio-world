@@ -1,0 +1,11 @@
+# Preserve original client bytes, captured evidence and golden fixtures.
+reference/
+docs/protocol/evidence/
+docs/protocol/fixtures/
+node_modules/
+build/
+reports/
+data/local/
+
+# clang-format owns this YAML file, including its `...` document end marker.
+.clang-format

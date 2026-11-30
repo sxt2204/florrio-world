@@ -1,18 +1,31 @@
 #pragma once
+
 #include "store/guests.hpp"
 #include "wire/b7216fcf/codec.hpp"
-#include <span>
+
 #include <chrono>
 #include <map>
 #include <memory>
 #include <set>
-#include <vector>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace world::app {
+
 using Bytes = std::vector<std::uint8_t>;
-struct Result { std::vector<Bytes> frames; bool close{}; std::string reason; };
-enum class ProjectionStep : std::uint8_t { delta = 1, deleted = 2, reused = 3, old_deleted = 4, stale = 5 };
+struct Result {
+  std::vector<Bytes> frames;
+  bool close{};
+  std::string reason;
+};
+enum class ProjectionStep : std::uint8_t {
+  delta = 1,
+  deleted = 2,
+  reused = 3,
+  old_deleted = 4,
+  stale = 5
+};
 // A client group pools up to five physical sockets. Codec state belongs to
 // each socket; request sequencing and the projected world belong to the group.
 struct LogicalSession {
@@ -39,7 +52,8 @@ struct LogicalSession {
   float entity_x{20736}, entity_y{24320};
   std::uint8_t projection_phase{};
   std::set<std::uint64_t> connections, unsupported;
-  std::uint64_t accepted_requests{}, duplicate_requests{}, gap_requests{}, stale_frames{}, receipts{};
+  std::uint64_t accepted_requests{}, duplicate_requests{}, gap_requests{}, stale_frames{},
+      receipts{};
   std::uint64_t older_receipts{}, future_receipts{};
   std::uint64_t resync_count{}, full_resyncs{};
   std::chrono::steady_clock::time_point last_seen;
@@ -47,6 +61,7 @@ struct LogicalSession {
 class Sessions {
  public:
   explicit Sessions(store::Guests& guests) : guests_(guests) {}
+
  private:
   friend class Session;
   store::Guests& guests_;
@@ -73,6 +88,7 @@ class Session {
   void forget_confirmation();
   void disconnect();
   std::string diagnostic() const;
+
  private:
   Sessions& sessions_;
   wire::b7216fcf::Codec codec_;
@@ -82,4 +98,4 @@ class Session {
   std::uint64_t received_{}, sent_{};
   Result unsupported(std::uint64_t code, std::string reason);
 };
-}
+}  // namespace world::app

@@ -59,13 +59,8 @@
       },
       "evidenceLevel": "static-and-original-browser",
       "consumer": "SQLite guest identity lookup/create, followed by commands 8 and 59.",
-      "verification": [
-        "W1-identity-new",
-        "W1-identity-restored"
-      ],
-      "unknown": [
-        "OAuth and other identification variants are outside this guest path."
-      ]
+      "verification": ["W1-identity-new", "W1-identity-restored"],
+      "unknown": ["OAuth and other identification variants are outside this guest path."]
     },
     {
       "id": "connection-token",
@@ -85,14 +80,9 @@
       },
       "evidenceLevel": "static-and-original-browser",
       "consumer": "Group+120 connection recovery token, separate from cp6_player_id.",
-      "unknown": [
-        "Official token issuance/expiry policy."
-      ],
+      "unknown": ["Official token issuance/expiry policy."],
       "localImplementation": "Issued after initial identity/profile and world baseline; a separate random 64-character token indexes shared logical state.",
-      "verification": [
-        "world_session:physical_resume",
-        "W1-reconnect"
-      ]
+      "verification": ["world_session:physical_resume", "W1-reconnect"]
     },
     {
       "id": "connection-resume",
@@ -115,14 +105,9 @@
       },
       "evidenceLevel": "static-and-original-browser",
       "consumer": "Must resolve to the same logical session rather than independently creating a world.",
-      "unknown": [
-        "Official cross-process session/baseline retention and expiry policy."
-      ],
+      "unknown": ["Official cross-process session/baseline retention and expiry policy."],
       "localImplementation": "At most five physical sockets join one logical state with separate Codecs; epoch/tick/request ACK/reliable sequence are retained, and one socket publishes the ordered world stream.",
-      "verification": [
-        "world_session:physical_resume",
-        "W1-reconnect"
-      ]
+      "verification": ["world_session:physical_resume", "W1-reconnect"]
     },
     {
       "id": "disconnect",
@@ -147,9 +132,7 @@
       "constraints": [
         "Reason 0/1 may trigger original version/reload handling and are excluded from the local rejection writer."
       ],
-      "unknown": [
-        "Other disconnect reason meanings are not assigned here."
-      ]
+      "unknown": ["Other disconnect reason meanings are not assigned here."]
     },
     {
       "id": "reliable-client-requests",
@@ -164,11 +147,7 @@
         {
           "name": "records",
           "type": "reliableBody",
-          "recordFields": [
-            "sequence:varuint",
-            "command:varuint",
-            "command-specific fields"
-          ]
+          "recordFields": ["sequence:varuint", "command:varuint", "command-specific fields"]
         }
       ],
       "source": {
@@ -190,12 +169,7 @@
         },
         {
           "command": 51,
-          "fields": [
-            "u8 flags",
-            "cstring userAgent",
-            "cstring referrer",
-            "cstring language"
-          ],
+          "fields": ["u8 flags", "cstring userAgent", "cstring referrer", "cstring language"],
           "writer": "f1490"
         },
         {
@@ -208,15 +182,11 @@
             "f64le timeSeconds"
           ],
           "writer": "f1490",
-          "unknown": [
-            "Fingerprint contents and packed boolean semantics."
-          ]
+          "unknown": ["Fingerprint contents and packed boolean semantics."]
         }
       ],
       "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary.",
-      "unknown": [
-        "Most gameplay requests are not yet recovered; do not infer their boundaries."
-      ]
+      "unknown": ["Most gameplay requests are not yet recovered; do not infer their boundaries."]
     },
     {
       "id": "reliable-server-commands",
@@ -230,11 +200,7 @@
         {
           "name": "records",
           "type": "reliableBody",
-          "recordFields": [
-            "sequence:varuint",
-            "command:varuint",
-            "command-specific fields"
-          ]
+          "recordFields": ["sequence:varuint", "command:varuint", "command-specific fields"]
         }
       ],
       "source": {
@@ -246,36 +212,22 @@
       "variants": [
         {
           "command": 8,
-          "fields": [
-            "cstring accountToken"
-          ],
+          "fields": ["cstring accountToken"],
           "reader": "f2108 -> f712",
           "consumer": "localStorage cp6_player_id",
-          "verification": [
-            "W1-identity"
-          ]
+          "verification": ["W1-identity"]
         },
         {
           "command": 59,
-          "fields": [
-            "varuint profileBytes",
-            "bytes[profileBytes] profile"
-          ],
+          "fields": ["varuint profileBytes", "bytes[profileBytes] profile"],
           "reader": "f2108 -> f1711",
           "profileVersion": 11,
           "consumer": "Original account/profile state",
-          "verification": [
-            "W1-identity"
-          ]
+          "verification": ["W1-identity"]
         },
         {
           "command": 52,
-          "fields": [
-            "cstring message",
-            "u8 red",
-            "u8 green",
-            "u8 blue"
-          ],
+          "fields": ["cstring message", "u8 red", "u8 green", "u8 blue"],
           "reader": "f2108",
           "consumer": "Original system notification UI",
           "verification": []
@@ -373,9 +325,7 @@
         "Official receipt-driven baseline retention/retry policy is not established by this observation."
       ],
       "localImplementation": "Matching-epoch receipt advances confirmedTick monotonically only when worldTick <= queuedTick; older/future receipts cannot roll back/advance the baseline. It never advances client request ACK.",
-      "verification": [
-        "world_session:world_receipts"
-      ]
+      "verification": ["world_session:world_receipts"]
     },
     {
       "id": "reliable-physical-receipt",
@@ -423,9 +373,7 @@
       "evidenceLevel": "static",
       "consumer": "Decompressed frame recursively enters f1609.",
       "localImplementation": "Not emitted; W1 uses uncompressed server frames.",
-      "unknown": [
-        "Compressed block edge cases and exact decompression limits."
-      ]
+      "unknown": ["Compressed block edge cases and exact decompression limits."]
     }
   ],
   "releaseStatus": {

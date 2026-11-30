@@ -10,6 +10,7 @@
 - [原版资源及提取结果](reference/2026-11-30/README.md)
 - [当前协议与证据](docs/protocol/transport.md)
 - [消息登记与未知项](docs/protocol/messages.json)
+- [编码规范](docs/conventions.md)
 
 冻结于 2026-11-30，入口实际加载的 build 为 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。这是采集日期，不是推定的版本发布日期。
 

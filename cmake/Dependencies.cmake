@@ -1,9 +1,20 @@
 include(FetchContent)
 file(READ "${CMAKE_CURRENT_LIST_DIR}/dependencies.lock.json" WORLD_DEPENDENCIES)
 foreach(field url sha256 expectedBoostVersion)
-  string(JSON WORLD_BOOST_${field} GET "${WORLD_DEPENDENCIES}" dependencies boost ${field})
+  string(
+    JSON
+    WORLD_BOOST_${field}
+    GET
+    "${WORLD_DEPENDENCIES}"
+    dependencies
+    boost
+    ${field}
+  )
 endforeach()
-set(WORLD_BOOST_ARCHIVE "" CACHE FILEPATH "Offline copy of the locked official Boost archive")
+set(WORLD_BOOST_ARCHIVE
+    ""
+    CACHE FILEPATH "Offline copy of the locked official Boost archive"
+)
 if(WORLD_BOOST_ARCHIVE)
   file(SHA256 "${WORLD_BOOST_ARCHIVE}" archive_hash)
   if(NOT archive_hash STREQUAL WORLD_BOOST_sha256)
@@ -14,11 +25,18 @@ endif()
 if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()
-FetchContent_Declare(world_boost URL "${WORLD_BOOST_url}"
-  URL_HASH "SHA256=${WORLD_BOOST_sha256}" TLS_VERIFY TRUE
-  TIMEOUT 300 INACTIVITY_TIMEOUT 30 SOURCE_SUBDIR _world_headers_only)
-FetchContent_MakeAvailable(world_boost)
-file(STRINGS "${world_boost_SOURCE_DIR}/boost/version.hpp" version_line REGEX "^#define BOOST_VERSION ")
+fetchcontent_declare(
+  world_boost
+  URL "${WORLD_BOOST_url}"
+  URL_HASH "SHA256=${WORLD_BOOST_sha256}"
+  TLS_VERIFY TRUE
+  TIMEOUT 300
+  INACTIVITY_TIMEOUT 30 SOURCE_SUBDIR _world_headers_only
+)
+fetchcontent_makeavailable(world_boost)
+file(STRINGS "${world_boost_SOURCE_DIR}/boost/version.hpp" version_line
+     REGEX "^#define BOOST_VERSION "
+)
 if(NOT version_line STREQUAL "#define BOOST_VERSION ${WORLD_BOOST_expectedBoostVersion}")
   message(FATAL_ERROR "Locked Boost version mismatch")
 endif()

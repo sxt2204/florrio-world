@@ -1,6 +1,7 @@
 #pragma once
 
 #include "identity.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -35,7 +36,9 @@ struct ReliableRequestBatch {
 
   std::uint32_t max_complete_sequence() const {
     std::uint32_t result{};
-    for (const auto& record : records) result = std::max(result, record.sequence);
+    for (const auto& record : records) {
+      result = std::max(result, record.sequence);
+    }
     return result;
   }
 };
@@ -44,36 +47,44 @@ struct ReliableRequestBatch {
 // same 256-byte key consumed by f4027. Sequence 0 is allowed for transient
 // records; it must not advance the cumulative request ACK.
 inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> frame) {
-  if (frame.size() > 65536) throw std::runtime_error("Oversized reliable request frame");
+  if (frame.size() > 65536) {
+    throw std::runtime_error("Oversized reliable request frame");
+  }
   Reader envelope(frame);
-  if (envelope.u8() != 1) throw std::runtime_error("Expected reliable client requests");
+  if (envelope.u8() != 1) {
+    throw std::runtime_error("Expected reliable client requests");
+  }
   ReliableRequestBatch result;
   result.epoch = envelope.varuint();
   const auto ciphertext = envelope.take(envelope.remaining());
   std::vector<std::uint8_t> plaintext(ciphertext.begin(), ciphertext.end());
-  for (std::size_t i = 0; i < plaintext.size(); ++i)
+  for (std::size_t i = 0; i < plaintext.size(); ++i) {
     plaintext[i] ^= reliable_payload_key[i & 255];
+  }
   Reader reader(plaintext);
   while (!reader.empty()) {
-    if (result.records.size() >= 1024) throw std::runtime_error("Too many client requests");
+    if (result.records.size() >= 1024) {
+      throw std::runtime_error("Too many client requests");
+    }
     const auto sequence = reader.varuint();
     const auto command = reader.varuint();
     const auto payload_start = reader.position();
     switch (command) {
-      case 26: // f1490: empty guest initialization request.
+      case 26:  // f1490: empty guest initialization request.
         break;
-      case 51: // f1490: u8 presence/flags + userAgent/referrer/language C strings.
+      case 51:  // f1490: u8 presence/flags + userAgent/referrer/language C strings.
         reader.u8();
         reader.cstring();
         reader.cstring();
         reader.cstring();
         break;
-      case 87: { // f1490: opaque fingerprint, packed bool, signed16 varint, f64.
+      case 87: {  // f1490: opaque fingerprint, packed bool, signed16 varint, f64.
         const auto blob_size = reader.varuint();
         reader.take(blob_size);
         reader.u8();
-        if (reader.varuint() > 65535)
+        if (reader.varuint() > 65535) {
           throw std::runtime_error("Client telemetry signed16 overflow");
+        }
         reader.take(8);
         break;
       }
@@ -99,21 +110,31 @@ struct ClientReliableAck {
 
 inline ClientReliableAck parse_client_ack(std::span<const std::uint8_t> frame) {
   Reader reader(frame);
-  if (reader.u8() != 4) throw std::runtime_error("Expected client reliable receipt");
+  if (reader.u8() != 4) {
+    throw std::runtime_error("Expected client reliable receipt");
+  }
   const ClientReliableAck result{reader.varuint(), reader.varuint()};
-  if (!reader.empty()) throw std::runtime_error("Trailing client receipt fields");
+  if (!reader.empty()) {
+    throw std::runtime_error("Trailing client receipt fields");
+  }
   return result;
 }
 
 // f1609 emits op2 for a world snapshot and op4 for a reliable frame. Neither
 // physical receipt is a C->S reliable request or an application movement input.
-struct ClientPhysicalReceipt { std::uint32_t epoch{}, value{}; };
+struct ClientPhysicalReceipt {
+  std::uint32_t epoch{}, value{};
+};
 inline ClientPhysicalReceipt parse_client_receipt(std::span<const std::uint8_t> frame) {
   Reader reader(frame);
   const auto opcode = reader.u8();
-  if (opcode != 2 && opcode != 4) throw std::runtime_error("Expected client physical receipt");
+  if (opcode != 2 && opcode != 4) {
+    throw std::runtime_error("Expected client physical receipt");
+  }
   const ClientPhysicalReceipt result{reader.varuint(), reader.varuint()};
-  if (!reader.empty()) throw std::runtime_error("Trailing client receipt fields");
+  if (!reader.empty()) {
+    throw std::runtime_error("Trailing client receipt fields");
+  }
   return result;
 }
 
@@ -135,15 +156,21 @@ inline OpaqueClientFrame opaque_client_frame(std::span<const std::uint8_t> frame
 // socket+108, from which f3328 sends op49. Each socket starts a fresh Codec.
 inline std::string parse_resume_hello(std::span<const std::uint8_t> frame) {
   Reader reader(frame);
-  if (reader.u8() != 49) throw std::runtime_error("Expected connection resume");
+  if (reader.u8() != 49) {
+    throw std::runtime_error("Expected connection resume");
+  }
   auto token = reader.cstring(128);
-  if (token.empty() || !reader.empty()) throw std::runtime_error("Invalid resume token");
+  if (token.empty() || !reader.empty()) {
+    throw std::runtime_error("Invalid resume token");
+  }
   return token;
 }
 
 inline std::vector<std::uint8_t> connection_token_frame(std::string_view token) {
-  if (token.empty() || token.size() > 128) throw std::runtime_error("Invalid connection token");
+  if (token.empty() || token.size() > 128) {
+    throw std::runtime_error("Invalid connection token");
+  }
   return Writer{}.u8(3).cstring(token).bytes;
 }
 
-} // namespace world::wire::b7216fcf
+}  // namespace world::wire::b7216fcf

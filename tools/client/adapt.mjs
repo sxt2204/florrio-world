@@ -9,7 +9,7 @@ export const buildHash = 'b7216fcfdce20df7d438dec9bec4a7284e66f6f3';
 const originalSha256 = '6c48dd11aeedd5747fc9b90fb3927e2e43c92fb5b5f8eafb021e58274d541415';
 const originalBytes = 126021;
 const snapshot = new URL('../../reference/2026-11-30/client.js', import.meta.url);
-const sha256 = value => createHash('sha256').update(value).digest('hex');
+const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const edits = [
   {
     id: 'http-discovery-url',
@@ -21,7 +21,8 @@ const edits = [
     id: 'websocket-url-before-validation',
     before: '4401942:a=>{a=z(a);var b=new WebSocket(a);',
     after: '4401942:a=>{a=window.__worldLocal.socket(z(a));var b=new WebSocket(a);',
-    purpose: 'Map the socket URL before construction and preserve the original hostname comparison.',
+    purpose:
+      'Map the socket URL before construction and preserve the original hostname comparison.',
   },
 ];
 
@@ -47,9 +48,16 @@ export function adaptClient({ source = readFileSync(snapshot) } = {}) {
       schemaVersion: 1,
       buildHash,
       kind: 'network-compatibility-only',
-      original: { path: 'reference/2026-11-30/client.js', bytes: bytes.length, sha256: originalSha256 },
+      original: {
+        path: 'reference/2026-11-30/client.js',
+        bytes: bytes.length,
+        sha256: originalSha256,
+      },
       derived: { bytes: Buffer.byteLength(derived), sha256: sha256(derived) },
-      wasm: { changed: false, sha256: '5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633' },
+      wasm: {
+        changed: false,
+        sha256: '5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633',
+      },
       changes,
       requiredCompanion: 'web/local.js',
       limitations: ['This adaptation does not implement or bypass any gameplay decoder.'],
@@ -62,6 +70,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const { source, audit } = adaptClient();
   await mkdir(output, { recursive: true });
   await writeFile(path.join(output, 'client.js'), source);
-  await writeFile(path.join(output, 'client-adaptations.json'), JSON.stringify(audit, null, 2) + '\n');
+  await writeFile(
+    path.join(output, 'client-adaptations.json'),
+    JSON.stringify(audit, null, 2) + '\n',
+  );
   console.log(`Adapted ${buildHash}: ${audit.derived.sha256}`);
 }

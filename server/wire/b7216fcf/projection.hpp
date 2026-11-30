@@ -1,6 +1,7 @@
 #pragma once
 
 #include "writer.hpp"
+
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -16,15 +17,16 @@ namespace world::wire::b7216fcf {
 struct BasicEntity {
   std::uint32_t handle{};
   float x{}, y{}, radius{25};
-  std::uint16_t angle{}; // one revolution is 65535, not an IEEE double.
+  std::uint16_t angle{};  // one revolution is 65535, not an IEEE double.
   std::string name;
   std::uint32_t flags{};
 };
 
 inline void check_projection_entity(const BasicEntity& entity) {
   if (!entity.handle || !std::isfinite(entity.x) || !std::isfinite(entity.y) ||
-      !std::isfinite(entity.radius) || entity.radius <= 0 || entity.name.size() > 96)
+      !std::isfinite(entity.radius) || entity.radius <= 0 || entity.name.size() > 96) {
     throw std::runtime_error("Invalid basic entity projection");
+  }
 }
 
 inline Writer& projection_u16(Writer& writer, std::uint16_t value) {
@@ -35,7 +37,9 @@ inline Writer& projection_u16(Writer& writer, std::uint16_t value) {
 inline void projection_tags(Writer& writer, std::span<const std::uint32_t> ids) {
   std::uint32_t previous{};
   for (const auto id : ids) {
-    if (id <= previous) throw std::runtime_error("Projection tags must increase");
+    if (id <= previous) {
+      throw std::runtime_error("Projection tags must increase");
+    }
     writer.varuint((id - previous) ^ 1u);
     previous = id;
   }
@@ -56,7 +60,7 @@ inline void projection_tags(Writer& writer, std::span<const std::uint32_t> ids) 
 // Add other presentation components through sparse fields. Other components' full
 // schemas remain unsupported until the original reader verifies their bytes.
 inline std::vector<std::uint8_t> full_transform_entity(const BasicEntity& entity,
-                                                     std::uint32_t parent_handle = 0) {
+                                                       std::uint32_t parent_handle = 0) {
   check_projection_entity(entity);
   Writer writer;
   writer.u32(entity.handle).u8(25);
@@ -71,27 +75,43 @@ inline std::vector<std::uint8_t> full_transform_entity(const BasicEntity& entity
 // Sparse field 81 calls f2092: resource kind (u16 carried as varuint), then
 // seed (u32 varuint). f811's current-build name table maps Garden to kind 1.
 // The original f464 lazily loads its embedded map and tiles from this pair.
-inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle,
-                                                   std::uint32_t seed = 1) {
-  if (!handle) throw std::runtime_error("Invalid region projection");
-  return Writer{}.u32(handle).u8(24).varuint(1)
-    .varuint(81u ^ 1u).varuint(1).varuint(seed).varuint(1).bytes;
+inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::uint32_t seed = 1) {
+  if (!handle) {
+    throw std::runtime_error("Invalid region projection");
+  }
+  return Writer{}
+      .u32(handle)
+      .u8(24)
+      .varuint(1)
+      .varuint(81u ^ 1u)
+      .varuint(1)
+      .varuint(seed)
+      .varuint(1)
+      .bytes;
 }
 
 inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entity) {
   check_projection_entity(entity);
   Writer writer;
   writer.u32(entity.handle).u8(24).varuint(1);
-  writer.varuint(1u ^ 1u).varuint(entity.flags)
-    // f908 requires component 6 / f1068 at entity+80. f1247 normalizes its
-    // bytes+12/+13 by 255; the original UI also tests byte+12 for alive state.
-    .varuint(27u ^ 1u).u8(255)
-    .varuint(1u ^ 1u).u8(255)
-    // Component 7's style bytes default to zero; these are not opacity.
-    .varuint(0x2u ^ 1u).u8(0)
-    .varuint(1u ^ 1u).u8(0)
-    .varuint(5u ^ 1u).cstring(entity.name)
-    .varuint(1u ^ 1u).cstring("").varuint(1);
+  writer.varuint(1u ^ 1u)
+      .varuint(entity.flags)
+      // f908 requires component 6 / f1068 at entity+80. f1247 normalizes its
+      // bytes+12/+13 by 255; the original UI also tests byte+12 for alive state.
+      .varuint(27u ^ 1u)
+      .u8(255)
+      .varuint(1u ^ 1u)
+      .u8(255)
+      // Component 7's style bytes default to zero; these are not opacity.
+      .varuint(0x2u ^ 1u)
+      .u8(0)
+      .varuint(1u ^ 1u)
+      .u8(0)
+      .varuint(5u ^ 1u)
+      .cstring(entity.name)
+      .varuint(1u ^ 1u)
+      .cstring("")
+      .varuint(1);
   return writer.bytes;
 }
 
@@ -99,17 +119,20 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
 // STATE+1104 (count) and STATE+1112 (pointer array), one of f701's loading
 // requirements. Field 91 resolves a full entity handle through f613. Profile
 // state and the other f701 gates must also be satisfied by their own messages.
-inline std::vector<std::uint8_t> view_delta(std::uint32_t handle,
-                                            std::uint32_t follow_handle,
-                                            std::uint8_t flags = 0,
-                                            float zoom = 1) {
-  if (!handle || !std::isfinite(zoom) || zoom <= 0)
+inline std::vector<std::uint8_t> view_delta(std::uint32_t handle, std::uint32_t follow_handle,
+                                            std::uint8_t flags = 0, float zoom = 1) {
+  if (!handle || !std::isfinite(zoom) || zoom <= 0) {
     throw std::runtime_error("Invalid view projection");
+  }
   Writer writer;
   writer.u32(handle).u8(24).varuint(1);
-  writer.varuint(89u ^ 1u).u8(flags)
-    .varuint(1u ^ 1u).f32(zoom)
-    .varuint(1u ^ 1u).u32(follow_handle).varuint(1);
+  writer.varuint(89u ^ 1u)
+      .u8(flags)
+      .varuint(1u ^ 1u)
+      .f32(zoom)
+      .varuint(1u ^ 1u)
+      .u32(follow_handle)
+      .varuint(1);
   return writer.bytes;
 }
 
@@ -117,10 +140,19 @@ inline std::vector<std::uint8_t> view_delta(std::uint32_t handle,
 // field 94 / +120 is y, field 95 / +144 is x. The followed handle alone does
 // not move this camera; leaving these fields at zero keeps the player offscreen.
 inline std::vector<std::uint8_t> camera_delta(std::uint32_t handle, float x, float y) {
-  if (!handle || !std::isfinite(x) || !std::isfinite(y))
+  if (!handle || !std::isfinite(x) || !std::isfinite(y)) {
     throw std::runtime_error("Invalid camera projection");
-  return Writer{}.u32(handle).u8(24).varuint(1)
-    .varuint(94u ^ 1u).f32(y).varuint(1u ^ 1u).f32(x).varuint(1).bytes;
+  }
+  return Writer{}
+      .u32(handle)
+      .u8(24)
+      .varuint(1)
+      .varuint(94u ^ 1u)
+      .f32(y)
+      .varuint(1u ^ 1u)
+      .f32(x)
+      .varuint(1)
+      .bytes;
 }
 
 // Sparse fields auto-install their owning component. An empty component stream
@@ -131,8 +163,7 @@ inline std::vector<std::uint8_t> position_delta(const BasicEntity& entity) {
   check_projection_entity(entity);
   Writer writer;
   writer.u32(entity.handle).u8(24).varuint(1);
-  writer.varuint(23u ^ 1u).f32(entity.y).varuint(1u ^ 1u).f32(entity.x)
-    .varuint(1u ^ 1u);
+  writer.varuint(23u ^ 1u).f32(entity.y).varuint(1u ^ 1u).f32(entity.x).varuint(1u ^ 1u);
   projection_u16(writer, entity.angle);
   writer.varuint(1);
   return writer.bytes;
@@ -141,24 +172,33 @@ inline std::vector<std::uint8_t> position_delta(const BasicEntity& entity) {
 // f4027 strips op1/epoch before queueing to f1412. f1412 reads tick, input ACK,
 // and deletion-section byte length. The two skip bytes below are consumed by
 // the original reader but their semantics remain unconfirmed.
-inline std::vector<std::uint8_t> snapshot_frame(std::uint32_t epoch,
-                                               std::uint32_t tick,
-                                               std::uint32_t input_ack,
-                                               std::span<const std::uint32_t> deleted,
-                                               std::span<const std::vector<std::uint8_t>> entities) {
-  if (deleted.size() > 32767 || entities.size() > 32767)
+inline std::vector<std::uint8_t>
+snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
+               std::span<const std::uint32_t> deleted,
+               std::span<const std::vector<std::uint8_t>> entities) {
+  if (deleted.size() > 32767 || entities.size() > 32767) {
     throw std::runtime_error("Oversized local world projection");
+  }
   Writer deletion;
   deletion.varuint(static_cast<std::uint32_t>(deleted.size())).u8(0);
   for (const auto handle : deleted) {
-    if (!handle) throw std::runtime_error("Cannot delete the entity terminator");
+    if (!handle) {
+      throw std::runtime_error("Cannot delete the entity terminator");
+    }
     deletion.u32(handle);
   }
   Writer writer;
-  writer.u8(1).varuint(epoch).varuint(tick).varuint(input_ack)
-    .varuint(static_cast<std::uint32_t>(deletion.bytes.size())).append(deletion.bytes).u8(0);
+  writer.u8(1)
+      .varuint(epoch)
+      .varuint(tick)
+      .varuint(input_ack)
+      .varuint(static_cast<std::uint32_t>(deletion.bytes.size()))
+      .append(deletion.bytes)
+      .u8(0);
   for (const auto& record : entities) {
-    if (record.size() < 6) throw std::runtime_error("Invalid projected entity record");
+    if (record.size() < 6) {
+      throw std::runtime_error("Invalid projected entity record");
+    }
     writer.append(record);
   }
   // f1412 continues past the entity terminator: skip one byte, read an
@@ -169,4 +209,4 @@ inline std::vector<std::uint8_t> snapshot_frame(std::uint32_t epoch,
   return writer.bytes;
 }
 
-} // namespace world::wire::b7216fcf
+}  // namespace world::wire::b7216fcf

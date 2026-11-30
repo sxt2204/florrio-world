@@ -10,25 +10,39 @@ import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 import { runReconnectCase, decodeObservedFrames } from './reconnect-test.mjs';
 import { readWorld, waitWorld, waitVisibleWorld } from './world-observation.mjs';
 
-const { values } = parseArgs({ options: {
-  case: { type: 'string', default: 'W1-*' },
-  output: { type: 'string', default: 'reports/local/w1-browser' },
-} });
+const { values } = parseArgs({
+  options: {
+    case: { type: 'string', default: 'W1-*' },
+    output: { type: 'string', default: 'reports/local/w1-browser' },
+  },
+});
 const output = path.resolve(root, values.output);
 await mkdir(output, { recursive: true });
 const manifest = await verifyReference();
 const temporary = await mkdtemp(path.join(tmpdir(), 'world-browser-'));
-const protocolRegistry = JSON.parse(await readFile(path.join(root, 'docs/protocol/messages.json'), 'utf8'));
-const report = { schemaVersion: 1, status: 'failed', timestamp: new Date().toISOString(),
-  buildHash: manifest.buildHash, manifestSha256: createHash('sha256').update(
-    await readFile(path.join(root, 'reference/client-manifest.json'))).digest('hex'),
-  node: process.version, cases: [],
+const protocolRegistry = JSON.parse(
+  await readFile(path.join(root, 'docs/protocol/messages.json'), 'utf8'),
+);
+const report = {
+  schemaVersion: 1,
+  status: 'failed',
+  timestamp: new Date().toISOString(),
+  buildHash: manifest.buildHash,
+  manifestSha256: createHash('sha256')
+    .update(await readFile(path.join(root, 'reference/client-manifest.json')))
+    .digest('hex'),
+  node: process.version,
+  cases: [],
   // File identity and the protocol-level acceptance lists come from the frozen
   // snapshot and the registry the implementation cites, so a passing report
   // cannot silently drift from the documented recovery and unknown lists.
-  reference: { fileCount: manifest.files.length, servedFiles: manifest.files.filter(f => f.serveAt).length,
-    wasmSha256: manifest.files.find(f => f.path.endsWith('client.wasm'))?.sha256 ?? null },
-  release: protocolRegistry.releaseStatus };
+  reference: {
+    fileCount: manifest.files.length,
+    servedFiles: manifest.files.filter((f) => f.serveAt).length,
+    wasmSha256: manifest.files.find((f) => f.path.endsWith('client.wasm'))?.sha256 ?? null,
+  },
+  release: protocolRegistry.releaseStatus,
+};
 const browser = await launchBrowser();
 report.browser = browser.version();
 const devBinary = path.join(root, 'build/world/native/world_host_dev');
@@ -36,27 +50,39 @@ let host;
 
 async function waitFor(page, predicate, description, timeout = 10000) {
   const deadline = Date.now() + timeout;
-  while (!await page.evaluate(predicate)) {
+  while (!(await page.evaluate(predicate))) {
     if (Date.now() >= deadline) throw new Error(`Timed out: ${description}`);
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 async function guest(observed) {
   await observed.page.waitForTimeout(800);
-  const connected = await observed.page.evaluate(() => window.__worldProbe.events.some(
-    event => event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0')));
+  const connected = await observed.page.evaluate(() =>
+    window.__worldProbe.events.some(
+      (event) => event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0'),
+    ),
+  );
   if (!connected) await observed.page.mouse.click(640, 415);
 }
 async function capture(observed, name) {
   const runtime = await readRuntime(observed.page);
   const screenshot = `${name}.png`;
   await observed.page.screenshot({ path: path.join(output, screenshot) });
-  const evidence = { runtime, external: observed.external, errors: observed.errors, requests: observed.requests,
-    network: await observed.page.evaluate(() => window.__worldNetworkLog ?? []), screenshot };
+  const evidence = {
+    runtime,
+    external: observed.external,
+    errors: observed.errors,
+    requests: observed.requests,
+    network: await observed.page.evaluate(() => window.__worldNetworkLog ?? []),
+    screenshot,
+  };
   await writeFile(path.join(output, `${name}.json`), JSON.stringify(evidence, null, 2) + '\n');
   assert.deepEqual(observed.errors, [], 'Original runtime errors');
-  assert.deepEqual(runtime.observer.events.filter(event => ['error', 'rejection'].includes(event.event)), [],
-    'Original runtime reported a swallowed main-loop failure');
+  assert.deepEqual(
+    runtime.observer.events.filter((event) => ['error', 'rejection'].includes(event.event)),
+    [],
+    'Original runtime reported a swallowed main-loop failure',
+  );
   assert.deepEqual(observed.external, [], 'Unexpected external requests');
   assert.equal(runtime.observer.dropped, 0, 'Observation buffer overflow');
   assert.equal(runtime.errorDialog, false, 'Original error dialog is visible');
@@ -67,12 +93,18 @@ const cases = {
     host = await startWorldHost({ staticOnly: true });
     const observed = await observedPage(browser, host.url);
     try {
-      await waitFor(observed.page, () => window.__worldProbe.labels.includes('Play as guest'), 'original login');
+      await waitFor(
+        observed.page,
+        () => window.__worldProbe.labels.includes('Play as guest'),
+        'original login',
+      );
       await observed.page.waitForTimeout(700);
       const evidence = await capture(observed, 'W1-boot');
       assert.equal(evidence.runtime.loading, false);
       assert.equal(evidence.runtime.observer.connections, 0);
-    } finally { await observed.context.close(); }
+    } finally {
+      await observed.context.close();
+    }
   },
   async 'W1-identity'() {
     const database = path.join(temporary, 'identity.sqlite');
@@ -81,86 +113,166 @@ const cases = {
     let token, storageState;
     try {
       await guest(observed);
-      await waitFor(observed.page, () => Boolean(localStorage.getItem('cp6_player_id')), 'identity command');
+      await waitFor(
+        observed.page,
+        () => Boolean(localStorage.getItem('cp6_player_id')),
+        'identity command',
+      );
       const fresh = await capture(observed, 'W1-identity-new');
       token = fresh.runtime.localPlayerId;
       assert.match(token, /^[0-9a-f]{64}$/);
       storageState = await observed.context.storageState();
-    } finally { await observed.context.close(); }
+    } finally {
+      await observed.context.close();
+    }
     const port = Number(new URL(host.url).port);
     await host.close();
     host = await startWorldHost({ port, database, nativeBinary: devBinary });
     observed = await observedPage(browser, host.url, { storageState });
     try {
       await guest(observed);
-      await waitFor(observed.page, () => window.__worldProbe.events.some(event => event.direction === 'server-to-client' && event.length > 100), 'restored profile');
+      await waitFor(
+        observed.page,
+        () =>
+          window.__worldProbe.events.some(
+            (event) => event.direction === 'server-to-client' && event.length > 100,
+          ),
+        'restored profile',
+      );
       const restored = await capture(observed, 'W1-identity-restored');
       assert.equal(restored.runtime.localPlayerId, token);
-      const frames = restored.runtime.observer.events.filter(e => e.event === 'frame' && e.direction === 'client-to-server');
-      assert.ok(frames.some(frame => frame.hex.startsWith('30') && Buffer.from(frame.hex, 'hex').includes(Buffer.from(token))),
-        'Original hello must carry the persisted token');
+      const frames = restored.runtime.observer.events.filter(
+        (e) => e.event === 'frame' && e.direction === 'client-to-server',
+      );
+      assert.ok(
+        frames.some(
+          (frame) =>
+            frame.hex.startsWith('30') &&
+            Buffer.from(frame.hex, 'hex').includes(Buffer.from(token)),
+        ),
+        'Original hello must carry the persisted token',
+      );
       const state = await (await fetch(host.url + 'world/test/state')).json();
       // The original client opens more than one physical World socket; all of
       // them resume into one logical group whose single publisher owns the
       // ordered tick stream. Count groups, not sockets.
-      const identified = state.connections.filter(c => c.kind === 'game' && c.session.identified);
+      const identified = state.connections.filter((c) => c.kind === 'game' && c.session.identified);
       assert.ok(identified.length >= 1, 'Restored client must identify a World session');
-      assert.equal(new Set(identified.map(c => c.session.group)).size, 1,
-        'Restored client must resume into exactly one logical World session');
-      assert.ok(identified.every(c => c.session.physicalConnections === identified.length),
-        'Every restored socket must report the same pooled physical connection count');
-    } finally { await observed.context.close(); }
+      assert.equal(
+        new Set(identified.map((c) => c.session.group)).size,
+        1,
+        'Restored client must resume into exactly one logical World session',
+      );
+      assert.ok(
+        identified.every((c) => c.session.physicalConnections === identified.length),
+        'Every restored socket must report the same pooled physical connection count',
+      );
+    } finally {
+      await observed.context.close();
+    }
   },
   async 'W1-discovery-failure'() {
     for (const discovery of ['offline', 'empty']) {
-      host = await startWorldHost({ nativeBinary: devBinary, database: path.join(temporary, `${discovery}.sqlite`), discovery });
+      host = await startWorldHost({
+        nativeBinary: devBinary,
+        database: path.join(temporary, `${discovery}.sqlite`),
+        discovery,
+      });
       const observed = await observedPage(browser, host.url);
       try {
         await guest(observed);
         await observed.page.waitForTimeout(3500);
         const evidence = await capture(observed, `W1-discovery-${discovery}`);
         const status = await observed.page.locator('#local-network-status').innerText();
-        assert.match(status, /connection unavailable.*retrying/i,
-          'Discovery retry must have an understandable local shell status');
-        assert.ok(!evidence.runtime.observer.events.some(event => event.url?.endsWith('/world/socket/world-map-0')),
-          'Failed discovery must not open a game socket');
-      } finally { await observed.context.close(); await host.close(); }
+        assert.match(
+          status,
+          /connection unavailable.*retrying/i,
+          'Discovery retry must have an understandable local shell status',
+        );
+        assert.ok(
+          !evidence.runtime.observer.events.some((event) =>
+            event.url?.endsWith('/world/socket/world-map-0'),
+          ),
+          'Failed discovery must not open a game socket',
+        );
+      } finally {
+        await observed.context.close();
+        await host.close();
+      }
     }
   },
   async 'W1-reconnect'() {
-    host = await startWorldHost({ nativeBinary: devBinary, database: path.join(temporary, 'reconnect.sqlite') });
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'reconnect.sqlite'),
+    });
     await runReconnectCase({ browser, host, output });
   },
   async 'W1-world'() {
-    host = await startWorldHost({ nativeBinary: devBinary, database: path.join(temporary, 'world.sqlite') });
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'world.sqlite'),
+    });
     const observed = await observedPage(browser, host.url);
     let navigations = 0;
-    observed.page.on('framenavigated', frame => { if (frame === observed.page.mainFrame()) ++navigations; });
+    observed.page.on('framenavigated', (frame) => {
+      if (frame === observed.page.mainFrame()) ++navigations;
+    });
     const stages = [];
     try {
       await guest(observed);
-      await waitWorld(observed.page, world => world.handle === 32769 && world.appearance &&
-        world.followedHandle === 32769 && world.connectingAlpha < 0.0001 &&
-        world.now - world.lastDraw < 400, 'visible original world full');
+      await waitWorld(
+        observed.page,
+        (world) =>
+          world.handle === 32769 &&
+          world.appearance &&
+          world.followedHandle === 32769 &&
+          world.connectingAlpha < 0.0001 &&
+          world.now - world.lastDraw < 400,
+        'visible original world full',
+      );
       const scene = await waitVisibleWorld(observed.page);
-      stages.push({ step: 'full', scene, world: await readWorld(observed.page),
-        evidence: await capture(observed, 'W1-world-full') });
+      stages.push({
+        step: 'full',
+        scene,
+        world: await readWorld(observed.page),
+        evidence: await capture(observed, 'W1-world-full'),
+      });
       for (const step of ['delta', 'delete', 'reuse', 'old-delete', 'stale']) {
-        const response = await fetch(host.url + `world/test/projection?step=${step}`, { method: 'POST' });
+        const response = await fetch(host.url + `world/test/projection?step=${step}`, {
+          method: 'POST',
+        });
         assert.equal(response.status, 200, `Native ${step} projection`);
-        const expected = step === 'delta' ? world => world.handle === 32769 && world.x === 20896 && world.y === 24400
-          : step === 'delete' ? world => !world.followedEntity && !world.transform
-          : world => world.handle === 65537 && world.x === 20616 && world.y === 24360 && world.followedHandle === 65537;
+        const expected =
+          step === 'delta'
+            ? (world) => world.handle === 32769 && world.x === 20896 && world.y === 24400
+            : step === 'delete'
+              ? (world) => !world.followedEntity && !world.transform
+              : (world) =>
+                  world.handle === 65537 &&
+                  world.x === 20616 &&
+                  world.y === 24360 &&
+                  world.followedHandle === 65537;
         await waitWorld(observed.page, expected, `original ${step} consumption`);
         await observed.page.waitForTimeout(300);
         const world = await readWorld(observed.page);
         const native = await (await fetch(host.url + 'world/test/state')).json();
         assert.ok(expected(world), `Original ${step} state did not remain stable`);
-        const session = native.connections.find(item => item.kind === 'game' && item.session.identified).session;
-        assert.ok(world.maxTick <= session.tick && world.maxTick > 0, 'Client read a tick the server never sent');
+        const session = native.connections.find(
+          (item) => item.kind === 'game' && item.session.identified,
+        ).session;
+        assert.ok(
+          world.maxTick <= session.tick && world.maxTick > 0,
+          'Client read a tick the server never sent',
+        );
         const scene = await waitVisibleWorld(observed.page, step !== 'delete');
-        stages.push({ step, scene, world, native,
-          evidence: await capture(observed, `W1-world-${step}`) });
+        stages.push({
+          step,
+          scene,
+          world,
+          native,
+          evidence: await capture(observed, `W1-world-${step}`),
+        });
       }
       const beforeReconnect = await readWorld(observed.page);
       const identity = await observed.page.evaluate(() => localStorage.getItem('cp6_player_id'));
@@ -168,45 +280,97 @@ const cases = {
       const disconnected = await fetch(host.url + 'world/test/disconnect', { method: 'POST' });
       assert.equal(disconnected.status, 200);
       assert.ok((await disconnected.json()).closed >= 1);
-      await waitFor(observed.page, () => window.__worldProbe.events.some(event =>
-        event.event === 'socket-close' && event.code === 1000), 'normal world socket close');
-      await waitWorld(observed.page, world => world.maxTick >= beforeReconnect.maxTick + 5 &&
-        world.handle === 65537 && world.x === 20616 && world.y === 24360 && world.followedHandle === 65537 &&
-        world.now - world.lastDraw < 400, 'resumed original generation and position', 20000);
+      await waitFor(
+        observed.page,
+        () =>
+          window.__worldProbe.events.some(
+            (event) => event.event === 'socket-close' && event.code === 1000,
+          ),
+        'normal world socket close',
+      );
+      await waitWorld(
+        observed.page,
+        (world) =>
+          world.maxTick >= beforeReconnect.maxTick + 5 &&
+          world.handle === 65537 &&
+          world.x === 20616 &&
+          world.y === 24360 &&
+          world.followedHandle === 65537 &&
+          world.now - world.lastDraw < 400,
+        'resumed original generation and position',
+        20000,
+      );
       const recoveredFrames = await decodeObservedFrames(observed.page);
-      assert.ok(recoveredFrames.some(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 49),
-        'World recovery did not use the original resume handshake');
-      assert.ok(!recoveredFrames.some(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 48),
-        'World recovery restarted identification');
-      assert.equal(await observed.page.evaluate(() => localStorage.getItem('cp6_player_id')), identity);
+      assert.ok(
+        recoveredFrames.some(
+          (frame) =>
+            frame.sequence > marker &&
+            frame.direction === 'client-to-server' &&
+            frame.opcode === 49,
+        ),
+        'World recovery did not use the original resume handshake',
+      );
+      assert.ok(
+        !recoveredFrames.some(
+          (frame) =>
+            frame.sequence > marker &&
+            frame.direction === 'client-to-server' &&
+            frame.opcode === 48,
+        ),
+        'World recovery restarted identification',
+      );
+      assert.equal(
+        await observed.page.evaluate(() => localStorage.getItem('cp6_player_id')),
+        identity,
+      );
       const recoveredScene = await waitVisibleWorld(observed.page);
-      stages.push({ step: 'reconnect', scene: recoveredScene, world: await readWorld(observed.page),
+      stages.push({
+        step: 'reconnect',
+        scene: recoveredScene,
+        world: await readWorld(observed.page),
         native: await (await fetch(host.url + 'world/test/state')).json(),
-        evidence: await capture(observed, 'W1-world-reconnect') });
+        evidence: await capture(observed, 'W1-world-reconnect'),
+      });
       const final = stages.at(-1);
       assert.equal(final.world.visibleAmount, 255);
       assert.ok(final.world.now - final.world.lastDraw < 400, 'Original rendering stopped');
       assert.equal(navigations, 0, 'World lifecycle reloaded the original client');
-      assert.ok(final.evidence.runtime.observer.labels.includes('W1 local world: this action is not available yet.'),
-        'Original system-message UI did not explain an unsupported action');
+      assert.ok(
+        final.evidence.runtime.observer.labels.includes(
+          'W1 local world: this action is not available yet.',
+        ),
+        'Original system-message UI did not explain an unsupported action',
+      );
       assert.match(host.nativeLog, /Unsupported client frame|Unsupported reliable request/);
     } finally {
       const finalWorld = await readWorld(observed.page);
       const finalRuntime = await readRuntime(observed.page);
       const frames = await decodeObservedFrames(observed.page);
-      await writeFile(path.join(output, 'W1-world-stages.json'), JSON.stringify({ stages, navigations, finalWorld, finalRuntime, frames,
-        nativeLog: host.nativeLog }, null, 2) + '\n');
+      await writeFile(
+        path.join(output, 'W1-world-stages.json'),
+        JSON.stringify(
+          { stages, navigations, finalWorld, finalRuntime, frames, nativeLog: host.nativeLog },
+          null,
+          2,
+        ) + '\n',
+      );
       await observed.context.close();
     }
   },
   async 'W1-unconfirmed'() {
-    host = await startWorldHost({ nativeBinary: devBinary, database: path.join(temporary, 'unconfirmed.sqlite') });
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'unconfirmed.sqlite'),
+    });
     const observed = await observedPage(browser, host.url);
     const stages = [];
     let navigations = 0;
-    observed.page.on('framenavigated', frame => { if (frame === observed.page.mainFrame()) ++navigations; });
-    const readNative = async () => (await (await fetch(host.url + 'world/test/state')).json());
-    const identified = native => native.connections.find(item => item.kind === 'game' && item.session.identified)?.session;
+    observed.page.on('framenavigated', (frame) => {
+      if (frame === observed.page.mainFrame()) ++navigations;
+    });
+    const readNative = async () => await (await fetch(host.url + 'world/test/state')).json();
+    const identified = (native) =>
+      native.connections.find((item) => item.kind === 'game' && item.session.identified)?.session;
     try {
       await guest(observed);
       await waitVisibleWorld(observed.page);
@@ -214,30 +378,95 @@ const cases = {
       for (const step of ['delta', 'delete', 'reuse']) {
         const before = await readNative();
         const marker = await observed.page.evaluate(() => window.__worldProbe.events.length);
-        const response = await fetch(host.url + `world/test/projection?step=${step}&delivery=disconnect`, { method: 'POST' });
+        const response = await fetch(
+          host.url + `world/test/projection?step=${step}&delivery=disconnect`,
+          { method: 'POST' },
+        );
         assert.equal(response.status, 200, `Commit but drop ${step} before delivery`);
-        const expected = step === 'delta' ? world => world.handle === 32769 && world.x === 20896 && world.y === 24400 && world.followedHandle === 32769
-          : step === 'delete' ? world => !world.transform && !world.followedEntity
-          : world => world.handle === 65537 && world.x === 20616 && world.y === 24360 && world.followedHandle === 65537;
-        await waitWorld(observed.page, expected, `recover unconfirmed ${step} from the retained original state`, 20000);
+        const expected =
+          step === 'delta'
+            ? (world) =>
+                world.handle === 32769 &&
+                world.x === 20896 &&
+                world.y === 24400 &&
+                world.followedHandle === 32769
+            : step === 'delete'
+              ? (world) => !world.transform && !world.followedEntity
+              : (world) =>
+                  world.handle === 65537 &&
+                  world.x === 20616 &&
+                  world.y === 24360 &&
+                  world.followedHandle === 65537;
+        await waitWorld(
+          observed.page,
+          expected,
+          `recover unconfirmed ${step} from the retained original state`,
+          20000,
+        );
         const scene = await waitVisibleWorld(observed.page, step !== 'delete');
-        const after = await readNative(), session = identified(after);
-        assert.ok(session.resyncCount > identified(before).resyncCount, 'An unconfirmed projection was not resynchronized');
-        assert.ok(session.requestAck >= identified(before).requestAck, 'Resume lost the reliable ACK');
-        assert.equal(session.acceptedRequests, identified(before).acceptedRequests, 'Resume reapplied a startup side effect');
+        const after = await readNative(),
+          session = identified(after);
+        assert.ok(
+          session.resyncCount > identified(before).resyncCount,
+          'An unconfirmed projection was not resynchronized',
+        );
+        assert.ok(
+          session.requestAck >= identified(before).requestAck,
+          'Resume lost the reliable ACK',
+        );
+        assert.equal(
+          session.acceptedRequests,
+          identified(before).acceptedRequests,
+          'Resume reapplied a startup side effect',
+        );
         const frames = await decodeObservedFrames(observed.page);
-        assert.ok(frames.some(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 49),
-          'Unconfirmed recovery did not use the original resume writer');
-        assert.ok(!frames.some(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 48),
-          'Unconfirmed recovery restarted identity');
-        assert.equal(await observed.page.evaluate(() => localStorage.getItem('cp6_player_id')), identity);
-        stages.push({ step, before, after, scene, world: await readWorld(observed.page),
-          evidence: await capture(observed, `W1-unconfirmed-${step}`) });
+        assert.ok(
+          frames.some(
+            (frame) =>
+              frame.sequence > marker &&
+              frame.direction === 'client-to-server' &&
+              frame.opcode === 49,
+          ),
+          'Unconfirmed recovery did not use the original resume writer',
+        );
+        assert.ok(
+          !frames.some(
+            (frame) =>
+              frame.sequence > marker &&
+              frame.direction === 'client-to-server' &&
+              frame.opcode === 48,
+          ),
+          'Unconfirmed recovery restarted identity',
+        );
+        assert.equal(
+          await observed.page.evaluate(() => localStorage.getItem('cp6_player_id')),
+          identity,
+        );
+        stages.push({
+          step,
+          before,
+          after,
+          scene,
+          world: await readWorld(observed.page),
+          evidence: await capture(observed, `W1-unconfirmed-${step}`),
+        });
       }
       assert.equal(navigations, 0, 'Recovery reloaded the original page');
     } finally {
-      await writeFile(path.join(output, 'W1-unconfirmed-stages.json'), JSON.stringify({ stages, navigations,
-        world: await readWorld(observed.page), frames: await decodeObservedFrames(observed.page), nativeLog: host.nativeLog }, null, 2) + '\n');
+      await writeFile(
+        path.join(output, 'W1-unconfirmed-stages.json'),
+        JSON.stringify(
+          {
+            stages,
+            navigations,
+            world: await readWorld(observed.page),
+            frames: await decodeObservedFrames(observed.page),
+            nativeLog: host.nativeLog,
+          },
+          null,
+          2,
+        ) + '\n',
+      );
       await observed.context.close();
     }
   },
@@ -246,51 +475,119 @@ const cases = {
     // rebuilds it: delete every handle this world can own and reinstall the
     // projection. This proves that recovery path against the original renderer,
     // which crashed when a full world was re-added into a retained one.
-    host = await startWorldHost({ nativeBinary: devBinary, database: path.join(temporary, 'rebuild.sqlite') });
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'rebuild.sqlite'),
+    });
     const observed = await observedPage(browser, host.url);
     let navigations = 0;
-    observed.page.on('framenavigated', frame => { if (frame === observed.page.mainFrame()) ++navigations; });
-    const readNative = async () => (await (await fetch(host.url + 'world/test/state')).json());
-    const session = native => native.connections.find(item => item.kind === 'game' && item.session.identified)?.session;
+    observed.page.on('framenavigated', (frame) => {
+      if (frame === observed.page.mainFrame()) ++navigations;
+    });
+    const readNative = async () => await (await fetch(host.url + 'world/test/state')).json();
+    const session = (native) =>
+      native.connections.find((item) => item.kind === 'game' && item.session.identified)?.session;
     const stages = [];
     try {
       await guest(observed);
       const initial = await waitVisibleWorld(observed.page);
       const before = await readNative();
       const marker = await observed.page.evaluate(() => window.__worldProbe.events.length);
-      const response = await fetch(host.url +
-        'world/test/projection?step=delta&delivery=disconnect&recovery=rebuild', { method: 'POST' });
-      assert.equal(response.status, 200, 'Commit but drop the delta before delivery with no confirmed tick');
-      await waitWorld(observed.page, world => world.handle === 32769 && world.x === 20896 && world.y === 24400 &&
-        world.followedHandle === 32769, 'recover a full rebuild from unconfirmed state', 20000);
+      const response = await fetch(
+        host.url + 'world/test/projection?step=delta&delivery=disconnect&recovery=rebuild',
+        { method: 'POST' },
+      );
+      assert.equal(
+        response.status,
+        200,
+        'Commit but drop the delta before delivery with no confirmed tick',
+      );
+      await waitWorld(
+        observed.page,
+        (world) =>
+          world.handle === 32769 &&
+          world.x === 20896 &&
+          world.y === 24400 &&
+          world.followedHandle === 32769,
+        'recover a full rebuild from unconfirmed state',
+        20000,
+      );
       const scene = await waitVisibleWorld(observed.page);
       const after = await readNative();
-      assert.ok(session(after).fullResyncs > session(before).fullResyncs, 'Full rebuild recovery was not used');
-      assert.ok(session(after).resyncCount > session(before).resyncCount, 'Full rebuild did not resynchronize');
+      assert.ok(
+        session(after).fullResyncs > session(before).fullResyncs,
+        'Full rebuild recovery was not used',
+      );
+      assert.ok(
+        session(after).resyncCount > session(before).resyncCount,
+        'Full rebuild did not resynchronize',
+      );
       const frames = await decodeObservedFrames(observed.page);
-      assert.ok(frames.some(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 49),
-        'Full rebuild recovery did not use the original resume writer');
-      assert.ok(!frames.some(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 48),
-        'Full rebuild recovery restarted identity');
-      stages.push({ step: 'rebuild', initial, scene, before, after, world: await readWorld(observed.page),
-        evidence: await capture(observed, 'W1-rebuild') });
+      assert.ok(
+        frames.some(
+          (frame) =>
+            frame.sequence > marker &&
+            frame.direction === 'client-to-server' &&
+            frame.opcode === 49,
+        ),
+        'Full rebuild recovery did not use the original resume writer',
+      );
+      assert.ok(
+        !frames.some(
+          (frame) =>
+            frame.sequence > marker &&
+            frame.direction === 'client-to-server' &&
+            frame.opcode === 48,
+        ),
+        'Full rebuild recovery restarted identity',
+      );
+      stages.push({
+        step: 'rebuild',
+        initial,
+        scene,
+        before,
+        after,
+        world: await readWorld(observed.page),
+        evidence: await capture(observed, 'W1-rebuild'),
+      });
       assert.equal(navigations, 0, 'Full rebuild recovery reloaded the original page');
     } finally {
-      await writeFile(path.join(output, 'W1-rebuild-stages.json'), JSON.stringify({ stages, navigations,
-        world: await readWorld(observed.page), frames: await decodeObservedFrames(observed.page), nativeLog: host.nativeLog }, null, 2) + '\n');
+      await writeFile(
+        path.join(output, 'W1-rebuild-stages.json'),
+        JSON.stringify(
+          {
+            stages,
+            navigations,
+            world: await readWorld(observed.page),
+            frames: await decodeObservedFrames(observed.page),
+            nativeLog: host.nativeLog,
+          },
+          null,
+          2,
+        ) + '\n',
+      );
       await observed.context.close();
     }
   },
   async 'W1-wrong-build'() {
-    host = await startWorldHost({ nativeBinary: devBinary, database: path.join(temporary, 'wrong-build.sqlite') });
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'wrong-build.sqlite'),
+    });
     const observed = await observedPage(browser, host.url);
     try {
       // A controlled peer uses the original codec on owned scratch memory.
       // The frozen client's hello/build and live game state are never changed.
       const result = await observed.page.evaluate(async () => {
-        const encoder = new TextEncoder(), bytes = Uint8Array.from([48, ...encoder.encode('0'.repeat(40) + '\0\0' +
-          'b7216fcfdce20df7d438dec9bec4a7284e66f6f3' + '\0')]);
-        const states = Module._malloc(8), argument = Module._malloc(16);
+        const encoder = new TextEncoder(),
+          bytes = Uint8Array.from([
+            48,
+            ...encoder.encode(
+              '0'.repeat(40) + '\0\0' + 'b7216fcfdce20df7d438dec9bec4a7284e66f6f3' + '\0',
+            ),
+          ]);
+        const states = Module._malloc(8),
+          argument = Module._malloc(16);
         Module.HEAPU32.set([4281823865, 3959373176], states >>> 2);
         const transform = (input, slot, flag) => {
           const payload = Module._malloc(Math.max(1, input.length));
@@ -299,55 +596,99 @@ const cases = {
             Module.HEAPU32.set([payload, input.length, states, flag], argument >>> 2);
             Module.asm.ug.get(slot)(argument);
             return Module.HEAPU8.slice(payload, payload + input.length);
-          } finally { Module._free(payload); }
+          } finally {
+            Module._free(payload);
+          }
         };
         try {
           return await new Promise((resolve, reject) => {
-            const socket = new WebSocket(location.origin.replace('http:', 'ws:') + '/world/socket/world-map-0');
+            const socket = new WebSocket(
+              location.origin.replace('http:', 'ws:') + '/world/socket/world-map-0',
+            );
             socket.binaryType = 'arraybuffer';
             const frames = [];
-            const timeout = setTimeout(() => { socket.close(); reject(new Error('Wrong-build fixture timed out')); }, 5000);
+            const timeout = setTimeout(() => {
+              socket.close();
+              reject(new Error('Wrong-build fixture timed out'));
+            }, 5000);
             socket.onopen = () => socket.send(transform(bytes, 1523, 0));
-            socket.onmessage = event => frames.push(Array.from(transform(new Uint8Array(event.data), 1524, 1)));
-            socket.onerror = () => { clearTimeout(timeout); reject(new Error('Wrong-build peer socket failed')); };
-            socket.onclose = event => { clearTimeout(timeout); resolve({ frames, code: event.code, reason: event.reason }); };
+            socket.onmessage = (event) =>
+              frames.push(Array.from(transform(new Uint8Array(event.data), 1524, 1)));
+            socket.onerror = () => {
+              clearTimeout(timeout);
+              reject(new Error('Wrong-build peer socket failed'));
+            };
+            socket.onclose = (event) => {
+              clearTimeout(timeout);
+              resolve({ frames, code: event.code, reason: event.reason });
+            };
           });
-        } finally { Module._free(argument); Module._free(states); }
+        } finally {
+          Module._free(argument);
+          Module._free(states);
+        }
       });
       assert.deepEqual(result.frames, [[0, 4]]);
       assert.equal(result.code, 1002);
       assert.match(host.nativeLog, /Unsupported client build/);
       const evidence = await capture(observed, 'W1-wrong-build');
       assert.equal(evidence.runtime.localPlayerId, null);
-      await writeFile(path.join(output, 'W1-wrong-build-peer.json'), JSON.stringify({ result,
-        fixture: 'Controlled wrong-build peer encoded and decoded by frozen original Wasm codec; original login UI unchanged.',
-        nativeLog: host.nativeLog }, null, 2) + '\n');
-    } finally { await observed.context.close(); }
+      await writeFile(
+        path.join(output, 'W1-wrong-build-peer.json'),
+        JSON.stringify(
+          {
+            result,
+            fixture:
+              'Controlled wrong-build peer encoded and decoded by frozen original Wasm codec; original login UI unchanged.',
+            nativeLog: host.nativeLog,
+          },
+          null,
+          2,
+        ) + '\n',
+      );
+    } finally {
+      await observed.context.close();
+    }
   },
 };
 
-const pattern = new RegExp('^' + values.case.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
-const selected = Object.keys(cases).filter(name => pattern.test(name));
+const pattern = new RegExp(
+  '^' +
+    values.case
+      .split('*')
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*') +
+    '$',
+);
+const selected = Object.keys(cases).filter((name) => pattern.test(name));
 try {
   assert.ok(selected.length, `No browser cases match ${values.case}`);
   for (const name of selected) {
     const result = { name, status: 'failed', started: new Date().toISOString() };
     report.cases.push(result);
-    try { await cases[name](); result.status = 'passed'; }
-    catch (error) { result.failure = { message: error.message, stack: error.stack }; process.exitCode = 1; }
-    finally {
+    try {
+      await cases[name]();
+      result.status = 'passed';
+    } catch (error) {
+      result.failure = { message: error.message, stack: error.stack };
+      process.exitCode = 1;
+    } finally {
       result.nativeLog = host?.nativeLog ?? '';
       // Connection counts come from the host's own socket log, so the report
       // states how many physical sockets each case really opened and closed.
-      const count = event => (result.nativeLog.match(new RegExp(`"event":"${event}"`, 'g')) ?? []).length;
-      result.connections = { opened: count('socket-open'), closed: count('socket-close'),
-        protocolResults: count('protocol-result') };
+      const count = (event) =>
+        (result.nativeLog.match(new RegExp(`"event":"${event}"`, 'g')) ?? []).length;
+      result.connections = {
+        opened: count('socket-open'),
+        closed: count('socket-close'),
+        protocolResults: count('protocol-result'),
+      };
       await host?.close();
       host = undefined;
     }
     console.log(`${name}: ${result.status}${result.failure ? ` (${result.failure.message})` : ''}`);
   }
-  if (report.cases.every(result => result.status === 'passed')) report.status = 'passed';
+  if (report.cases.every((result) => result.status === 'passed')) report.status = 'passed';
 } finally {
   await browser.close();
   await rm(temporary, { recursive: true, force: true });

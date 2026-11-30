@@ -1,6 +1,7 @@
 #include "app/session.hpp"
 #include "wire/b7216fcf/identity.hpp"
 #include "wire/b7216fcf/requests.hpp"
+
 #include <chrono>
 #include <filesystem>
 #include <iostream>
@@ -11,29 +12,46 @@ namespace wire = world::wire::b7216fcf;
 using Bytes = world::app::Bytes;
 namespace {
 void require(bool value, const char* message) {
-  if (!value) throw std::runtime_error(message);
+  if (!value) {
+    throw std::runtime_error(message);
+  }
 }
-template<class F> void rejects(F&& action, const char* message) {
+template <class F>
+void rejects(F&& action, const char* message) {
   bool failed{};
-  try { action(); } catch (const std::runtime_error&) { failed = true; }
+  try {
+    action();
+  } catch (const std::runtime_error&) {
+    failed = true;
+  }
   require(failed, message);
 }
 struct TemporaryDirectory {
-  std::filesystem::path path = std::filesystem::temp_directory_path() /
-    ("world-session-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  std::filesystem::path path =
+      std::filesystem::temp_directory_path() /
+      ("world-session-" +
+       std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   TemporaryDirectory() { std::filesystem::create_directory(path); }
-  ~TemporaryDirectory() { std::error_code ignored; std::filesystem::remove_all(path, ignored); }
+  ~TemporaryDirectory() {
+    std::error_code ignored;
+    std::filesystem::remove_all(path, ignored);
+  }
 };
 Bytes hello(std::string_view token = "", std::string_view build = wire::identity_build) {
   return wire::Writer{}.u8(48).cstring(build).cstring(token).cstring(build).bytes;
 }
-struct Request { std::uint32_t sequence, command; Bytes payload; };
+struct Request {
+  std::uint32_t sequence, command;
+  Bytes payload;
+};
 Bytes batch(std::uint32_t epoch, std::initializer_list<Request> requests) {
   wire::Writer body;
-  for (const auto& request : requests)
+  for (const auto& request : requests) {
     body.varuint(request.sequence).varuint(request.command).append(request.payload);
-  for (std::size_t i = 0; i < body.bytes.size(); ++i)
+  }
+  for (std::size_t i = 0; i < body.bytes.size(); ++i) {
     body.bytes[i] ^= wire::reliable_payload_key[i & 255];
+  }
   return wire::Writer{}.u8(1).varuint(epoch).append(body.bytes).bytes;
 }
 struct Client {
@@ -41,32 +59,40 @@ struct Client {
   wire::Codec codec;
   std::string connection_token;
   explicit Client(world::app::Sessions& sessions) : session(sessions) {}
-  world::app::Result send(const Bytes& frame) { return session.receive(codec.encode_client(frame)); }
+  world::app::Result send(const Bytes& frame) {
+    return session.receive(codec.encode_client(frame));
+  }
   std::vector<Bytes> consume(const world::app::Result& result) {
     std::vector<Bytes> logical;
-    for (const auto& frame : result.frames) logical.push_back(codec.decode_server(frame));
+    for (const auto& frame : result.frames) {
+      logical.push_back(codec.decode_server(frame));
+    }
     return logical;
   }
   std::string identify(std::string_view token = "") {
     const auto result = send(hello(token));
-    require(!result.close && result.frames.size() == 3, "Identification did not return profile and baseline");
+    require(!result.close && result.frames.size() == 3,
+            "Identification did not return profile and baseline");
     const auto logical = consume(result);
     wire::Reader envelope(logical[0]);
     require(envelope.u8() == 5 && envelope.varuint() == 0, "Unexpected reliable identity envelope");
     auto ciphertext = envelope.take(envelope.remaining());
     Bytes plaintext(ciphertext.begin(), ciphertext.end());
-    for (std::size_t i = 0; i < plaintext.size(); ++i) plaintext[i] ^= wire::reliable_payload_key[i & 255];
+    for (std::size_t i = 0; i < plaintext.size(); ++i) {
+      plaintext[i] ^= wire::reliable_payload_key[i & 255];
+    }
     wire::Reader commands(plaintext);
     require(commands.varuint() == 1 && commands.varuint() == 8, "Identity command missing");
     const auto identity = commands.cstring(128);
     wire::Reader initial(logical[1]);
-    require(initial.u8() == 1 && initial.varuint() == 0 && initial.varuint() == 1 && initial.varuint() == 0,
-      "Unexpected initial world baseline/ACK");
+    require(initial.u8() == 1 && initial.varuint() == 0 && initial.varuint() == 1 &&
+                initial.varuint() == 0,
+            "Unexpected initial world baseline/ACK");
     wire::Reader connection(logical[2]);
     require(connection.u8() == 3, "Connection resume token missing");
     connection_token = connection.cstring(128);
     require(connection_token.size() == 64 && connection_token != identity && connection.empty(),
-      "Connection token must be a separate bounded credential");
+            "Connection token must be a separate bounded credential");
     return identity;
   }
   std::uint32_t tick_ack() {
@@ -74,31 +100,34 @@ struct Client {
     require(logical.size() == 1, "Identified connection must publish a tick");
     wire::Reader snapshot(logical.front());
     require(snapshot.u8() == 1 && snapshot.varuint() == 0 && snapshot.varuint() > 1,
-      "Tick changed epoch or did not advance");
+            "Tick changed epoch or did not advance");
     return snapshot.varuint();
   }
 };
 void request_boundaries() {
   const auto metadata = wire::Writer{}.u8(0).cstring("browser").cstring("").cstring("en-US").bytes;
   const Bytes blob{1, 2, 3};
-  const auto telemetry = wire::Writer{}.varuint(3).append(blob).u8(1).varuint(65535).u32(0).u32(0).bytes;
-  const auto frame = batch(0, {{1,26,{}}, {2,51,metadata}, {3,87,telemetry}});
+  const auto telemetry =
+      wire::Writer{}.varuint(3).append(blob).u8(1).varuint(65535).u32(0).u32(0).bytes;
+  const auto frame = batch(0, {{1, 26, {}}, {2, 51, metadata}, {3, 87, telemetry}});
   const auto parsed = wire::parse_client_requests(frame);
   require(parsed.records.size() == 3 && parsed.max_complete_sequence() == 3 && !parsed.opaque_tail,
-    "Current startup requests were not parsed completely");
+          "Current startup requests were not parsed completely");
   require(parsed.records[1].payload == metadata && parsed.records[2].payload == telemetry,
-    "Known opaque telemetry fields were not retained exactly");
-  const auto unknown = wire::parse_client_requests(batch(0, {{1,26,{}}, {2,99,{17,18,19}}}));
-  require(unknown.records.size() == 1 && unknown.opaque_tail && unknown.opaque_tail->sequence == 2 &&
-    unknown.opaque_tail->command == 99 && unknown.opaque_tail->bytes == Bytes({17,18,19}),
-    "Unknown command boundary was guessed instead of preserving the tail");
+          "Known opaque telemetry fields were not retained exactly");
+  const auto unknown = wire::parse_client_requests(batch(0, {{1, 26, {}}, {2, 99, {17, 18, 19}}}));
+  require(unknown.records.size() == 1 && unknown.opaque_tail &&
+              unknown.opaque_tail->sequence == 2 && unknown.opaque_tail->command == 99 &&
+              unknown.opaque_tail->bytes == Bytes({17, 18, 19}),
+          "Unknown command boundary was guessed instead of preserving the tail");
   for (std::size_t missing = 1; missing <= 8; ++missing) {
-    auto truncated = batch(0, {{1,87,telemetry}});
+    auto truncated = batch(0, {{1, 87, telemetry}});
     truncated.resize(truncated.size() - missing);
-    rejects([&] { wire::parse_client_requests(truncated); }, "Truncated telemetry timestamp accepted");
+    rejects([&] { wire::parse_client_requests(truncated); },
+            "Truncated telemetry timestamp accepted");
   }
-  rejects([] { wire::parse_client_ack(Bytes{4,0,1,2}); }, "Receipt trailing bytes accepted");
-  rejects([] { wire::parse_resume_hello(Bytes{49,0}); }, "Empty resume token accepted");
+  rejects([] { wire::parse_client_ack(Bytes{4, 0, 1, 2}); }, "Receipt trailing bytes accepted");
+  rejects([] { wire::parse_resume_hello(Bytes{49, 0}); }, "Empty resume token accepted");
 }
 void reliable_session(world::app::Sessions& sessions) {
   Client client(sessions);
@@ -107,72 +136,78 @@ void reliable_session(world::app::Sessions& sessions) {
   require(token.size() == 64, "Identity command did not contain the generated guest token");
   const auto metadata = wire::Writer{}.u8(0).cstring("browser").cstring("").cstring("en-US").bytes;
   const auto telemetry = wire::Writer{}.varuint(0).u8(0).varuint(0).u32(0).u32(0).bytes;
-  const auto initial = batch(0, {{1,26,{}}, {2,51,metadata}, {3,87,telemetry}});
+  const auto initial = batch(0, {{1, 26, {}}, {2, 51, metadata}, {3, 87, telemetry}});
   require(client.send(initial).frames.empty(), "Known startup requests emitted an error notice");
   require(client.tick_ack() == 3, "Complete requests were not cumulatively acknowledged");
   require(client.send(initial).frames.empty() && client.tick_ack() == 3,
-    "Retransmitted startup requests changed their acknowledgement");
+          "Retransmitted startup requests changed their acknowledgement");
   require(client.session.diagnostic().find("\"acceptedRequests\":3") != std::string::npos &&
-    client.session.diagnostic().find("\"duplicateRequests\":3") != std::string::npos,
-    "Duplicate reliable requests were reapplied");
-  client.send(batch(0, {{5,26,{}}}));
+              client.session.diagnostic().find("\"duplicateRequests\":3") != std::string::npos,
+          "Duplicate reliable requests were reapplied");
+  client.send(batch(0, {{5, 26, {}}}));
   require(client.tick_ack() == 3, "Reliable ACK skipped an unreceived sequence");
-  client.send(batch(0, {{4,26,{}}, {5,26,{}}}));
+  client.send(batch(0, {{4, 26, {}}, {5, 26, {}}}));
   require(client.tick_ack() == 5, "Reliable retransmit did not fill the sequence gap");
-  const auto opaque = batch(0, {{6,99,{8,8,8}}});
+  const auto opaque = batch(0, {{6, 99, {8, 8, 8}}});
   const auto notice = client.send(opaque);
   require(!notice.close && !notice.reason.empty() && notice.frames.size() == 1,
-    "Unsupported request lacked explicit feedback/log data");
+          "Unsupported request lacked explicit feedback/log data");
   const auto decoded_notice = client.consume(notice);
-  require(decoded_notice[0][0] == 5, "Unsupported request did not use the original reliable notice consumer");
+  require(decoded_notice[0][0] == 5,
+          "Unsupported request did not use the original reliable notice consumer");
   require(client.tick_ack() == 5, "Unknown command was acknowledged without knowing its length");
   require(client.send(opaque).frames.empty() && client.tick_ack() == 5,
-    "Unsupported retransmission emitted repeated side effects");
-  client.send(batch(1, {{6,26,{}}}));
+          "Unsupported retransmission emitted repeated side effects");
+  client.send(batch(1, {{6, 26, {}}}));
   client.send(wire::Writer{}.u8(4).varuint(1).varuint(1481).bytes);
   require(client.tick_ack() == 5, "Another epoch changed this baseline's acknowledgement");
   client.send(wire::Writer{}.u8(4).varuint(0).varuint(1481).bytes);
   require(client.tick_ack() == 5, "Opaque server receipt was interpreted as a request sequence");
   require(client.send(wire::Writer{}.u8(2).varuint(0).varuint(1481).bytes).frames.empty() &&
-    client.tick_ack() == 5, "Physical world receipt was interpreted as an unsupported application request");
-  const auto rejected = client.send(batch(0, {{6,51,Bytes{'x'}}}));
-  require(rejected.close && client.consume(rejected) == std::vector<Bytes>({{0,4}}),
-    "Truncated request did not reject with the non-reload protocol reason");
+              client.tick_ack() == 5,
+          "Physical world receipt was interpreted as an unsupported application request");
+  const auto rejected = client.send(batch(0, {{6, 51, Bytes{'x'}}}));
+  require(rejected.close && client.consume(rejected) == std::vector<Bytes>({{0, 4}}),
+          "Truncated request did not reject with the non-reload protocol reason");
   require(client.session.tick().frames.empty(), "Rejected connection continued publishing state");
   Client restored(sessions);
-  require(restored.identify(token) == token && restored.tick_ack() == 0,
-    "A fresh physical guest connection did not restore identity with a clean transport baseline");
+  require(
+      restored.identify(token) == token && restored.tick_ack() == 0,
+      "A fresh physical guest connection did not restore identity with a clean transport baseline");
 }
 void physical_resume(world::app::Sessions& sessions) {
   Client primary(sessions);
   primary.identify();
   const auto token = primary.connection_token;
-  primary.send(batch(0, {{1,26,{}}}));
+  primary.send(batch(0, {{1, 26, {}}}));
   require(primary.tick_ack() == 1, "Primary socket did not ACK first request");
   const auto resume = wire::Writer{}.u8(49).cstring(token).bytes;
   auto check_resume = [](Client& client, const world::app::Result& result, std::uint32_t ack) {
-    require(!result.close && result.frames.size() == 1, "Resume reapplied identity/profile or failed");
+    require(!result.close && result.frames.size() == 1,
+            "Resume reapplied identity/profile or failed");
     const auto logical = client.consume(result);
     wire::Reader snapshot(logical.front());
     require(snapshot.u8() == 1 && snapshot.varuint() == 0 && snapshot.varuint() > 1 &&
-      snapshot.varuint() == ack, "Resume did not retain world epoch/tick/request ACK");
+                snapshot.varuint() == ack,
+            "Resume did not retain world epoch/tick/request ACK");
   };
   Client pooled(sessions);
   check_resume(pooled, pooled.send(resume), 1);
   require(pooled.session.tick().frames.empty(), "Pooled sockets duplicated the world tick stream");
-  primary.send(batch(0, {{1,26,{}}}));
-  pooled.send(batch(0, {{2,26,{}}}));
+  primary.send(batch(0, {{1, 26, {}}}));
+  pooled.send(batch(0, {{2, 26, {}}}));
   require(primary.tick_ack() == 2, "Round-robin physical requests did not share a cumulative ACK");
   primary.session.disconnect();
   require(pooled.tick_ack() == 2, "Publisher was not transferred when the primary socket closed");
   pooled.session.disconnect();
   Client replacement(sessions);
   check_resume(replacement, replacement.send(resume), 2);
-  replacement.send(batch(0, {{2,26,{}}, {3,26,{}}}));
+  replacement.send(batch(0, {{2, 26, {}}, {3, 26, {}}}));
   require(replacement.tick_ack() == 3 &&
-    replacement.session.diagnostic().find("\"acceptedRequests\":3") != std::string::npos &&
-    replacement.session.diagnostic().find("\"duplicateRequests\":2") != std::string::npos,
-    "Physical reconnect reset request sequencing or duplicated a side effect");
+              replacement.session.diagnostic().find("\"acceptedRequests\":3") !=
+                  std::string::npos &&
+              replacement.session.diagnostic().find("\"duplicateRequests\":2") != std::string::npos,
+          "Physical reconnect reset request sequencing or duplicated a side effect");
   std::vector<std::unique_ptr<Client>> extras;
   for (unsigned i = 0; i < 4; ++i) {
     auto extra = std::make_unique<Client>(sessions);
@@ -181,12 +216,12 @@ void physical_resume(world::app::Sessions& sessions) {
   }
   Client sixth(sessions);
   const auto too_many = sixth.send(resume);
-  require(too_many.close && sixth.consume(too_many) == std::vector<Bytes>({{0,4}}),
-    "More than five physical sockets joined one logical session");
+  require(too_many.close && sixth.consume(too_many) == std::vector<Bytes>({{0, 4}}),
+          "More than five physical sockets joined one logical session");
   Client unknown(sessions);
   const auto missing = unknown.send(wire::Writer{}.u8(49).cstring("unknown-session").bytes);
-  require(missing.close && unknown.consume(missing) == std::vector<Bytes>({{0,4}}),
-    "An unknown connection token created an independent logical world");
+  require(missing.close && unknown.consume(missing) == std::vector<Bytes>({{0, 4}}),
+          "An unknown connection token created an independent logical world");
 }
 void projection_lifecycle(world::app::Sessions& sessions) {
   using Step = world::app::ProjectionStep;
@@ -194,24 +229,33 @@ void projection_lifecycle(world::app::Sessions& sessions) {
   client.identify();
   auto rejects_step = [&](Step step) {
     bool failed{};
-    try { client.session.project(step); } catch (const std::logic_error&) { failed = true; }
+    try {
+      client.session.project(step);
+    } catch (const std::logic_error&) {
+      failed = true;
+    }
     require(failed, "Projection accepted an out-of-order or repeated lifecycle step");
   };
   auto snapshot = [&](Step step, std::uint32_t tick, std::vector<std::uint32_t> expected_deleted) {
     const auto logical = client.consume(client.session.project(step));
     require(logical.size() == 1, "Projection did not publish exactly one snapshot");
     wire::Reader reader(logical.front());
-    require(reader.u8() == 1 && reader.varuint() == 0 && reader.varuint() == tick && reader.varuint() == 0,
-      "Projection changed epoch/ACK or failed to advance its logical tick");
+    require(reader.u8() == 1 && reader.varuint() == 0 && reader.varuint() == tick &&
+                reader.varuint() == 0,
+            "Projection changed epoch/ACK or failed to advance its logical tick");
     const auto deletion_length = reader.varuint();
     wire::Reader deleted(reader.take(deletion_length));
-    require(deleted.varuint() == expected_deleted.size() && deleted.u8() == 0, "Wrong projection deletion count");
-    for (const auto handle : expected_deleted) require(deleted.u32() == handle, "Deletion used the wrong handle generation");
+    require(deleted.varuint() == expected_deleted.size() && deleted.u8() == 0,
+            "Wrong projection deletion count");
+    for (const auto handle : expected_deleted) {
+      require(deleted.u32() == handle, "Deletion used the wrong handle generation");
+    }
     require(deleted.empty() && reader.u8() == 0, "Projection section boundary is invalid");
     require(reader.remaining() >= 9, "Projection lost its entity terminator or reader trailer");
     const auto records = reader.take(reader.remaining() - 5);
     require(reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 && reader.u8() == 0 &&
-      reader.varuint() == 0 && reader.empty(), "Projection trailer can advance the client beyond its frame");
+                reader.varuint() == 0 && reader.empty(),
+            "Projection trailer can advance the client beyond its frame");
     return Bytes(records.begin(), records.end());
   };
   rejects_step(Step::deleted);
@@ -219,35 +263,41 @@ void projection_lifecycle(world::app::Sessions& sessions) {
   wire::Reader delta(moved);
   // Field 23 is the vertical component and 24 the horizontal one, matching the
   // (94/+120 vertical, 95/+144 horizontal) camera order.
-  require(delta.u32() == 32769 && delta.u8() == 24 && delta.varuint() == 1 && delta.varuint() == 22 &&
-    delta.f32() == 24400 && delta.varuint() == 0 && delta.f32() == 20896, "Sparse delta lost the current handle or position");
+  require(delta.u32() == 32769 && delta.u8() == 24 && delta.varuint() == 1 &&
+              delta.varuint() == 22 && delta.f32() == 24400 && delta.varuint() == 0 &&
+              delta.f32() == 20896,
+          "Sparse delta lost the current handle or position");
   rejects_step(Step::delta);
   const auto removed = snapshot(Step::deleted, 3, {32769});
   auto follow = [](std::span<const std::uint8_t> bytes, std::uint32_t handle) {
     wire::Reader view(bytes);
     require(view.u32() == 32770 && view.u8() == 24 && view.varuint() == 1 && view.varuint() == 88 &&
-      view.u8() == 0 && view.varuint() == 0 && view.f32() == 1 && view.varuint() == 0 && view.u32() == handle &&
-      view.varuint() == 1 && view.u32() == 0 && view.empty(), "View retained a stale resolved generation");
+                view.u8() == 0 && view.varuint() == 0 && view.f32() == 1 && view.varuint() == 0 &&
+                view.u32() == handle && view.varuint() == 1 && view.u32() == 0 && view.empty(),
+            "View retained a stale resolved generation");
   };
   follow(removed, 0);
   rejects_step(Step::deleted);
   const auto recreated = snapshot(Step::reused, 4, {});
   wire::Reader full(recreated);
   require(full.u32() == 65537 && full.u8() == 25 && full.varuint() == 3 && full.varuint() == 3 &&
-    full.varuint() == 1 && full.u8() == 0 && full.f32() == 25 && full.u32() == 32771 &&
-    full.f32() == 24360 && full.f32() == 20616, "Reuse did not initialize the new generation's radius and region position");
-  require((65537u & 32767u) == (32769u & 32767u) && 65537u != 32769u, "Fixture did not reuse a slot with a new generation");
+              full.varuint() == 1 && full.u8() == 0 && full.f32() == 25 && full.u32() == 32771 &&
+              full.f32() == 24360 && full.f32() == 20616,
+          "Reuse did not initialize the new generation's radius and region position");
+  require((65537u & 32767u) == (32769u & 32767u) && 65537u != 32769u,
+          "Fixture did not reuse a slot with a new generation");
   require(recreated.size() >= 23, "Recreated snapshot lost its view record");
   follow(std::span<const std::uint8_t>(recreated).last(23), 65537);
   rejects_step(Step::reused);
   require(client.session.diagnostic().find("\"projectionPhase\":3") != std::string::npos &&
-    client.session.diagnostic().find("\"entityHandle\":65537") != std::string::npos, "Logical world did not retain the new generation");
-  require(snapshot(Step::old_deleted, 5, {32769}) == Bytes({0,0,0,0}),
-    "Old-generation deletion changed the current entity records");
+              client.session.diagnostic().find("\"entityHandle\":65537") != std::string::npos,
+          "Logical world did not retain the new generation");
+  require(snapshot(Step::old_deleted, 5, {32769}) == Bytes({0, 0, 0, 0}),
+          "Old-generation deletion changed the current entity records");
   const auto stale = snapshot(Step::stale, 4, {65537});
   require(!stale.empty() && client.session.diagnostic().find("\"tick\":5,") != std::string::npos &&
-    client.session.diagnostic().find("\"entityX\":20616.000000") != std::string::npos,
-    "Stale test frame changed authoritative world state");
+              client.session.diagnostic().find("\"entityX\":20616.000000") != std::string::npos,
+          "Stale test frame changed authoritative world state");
   rejects_step(Step::stale);
 }
 void world_receipts(world::app::Sessions& sessions) {
@@ -255,30 +305,42 @@ void world_receipts(world::app::Sessions& sessions) {
   client.identify();
   client.tick_ack();
   auto confirmed = [&](unsigned tick) {
-    require(client.session.diagnostic().find("\"confirmedTick\":" + std::to_string(tick) + ",") != std::string::npos,
-      "World receipt changed the confirmed baseline incorrectly");
+    require(client.session.diagnostic().find("\"confirmedTick\":" + std::to_string(tick) + ",") !=
+                std::string::npos,
+            "World receipt changed the confirmed baseline incorrectly");
   };
   auto receipt = [&](unsigned opcode, unsigned epoch, unsigned tick) {
-    require(client.send(wire::Writer{}.u8(opcode).varuint(epoch).varuint(tick).bytes).frames.empty(),
-      "Physical receipt triggered application feedback");
+    require(
+        client.send(wire::Writer{}.u8(opcode).varuint(epoch).varuint(tick).bytes).frames.empty(),
+        "Physical receipt triggered application feedback");
   };
-  confirmed(0); // Generated snapshots are not acknowledged merely by being queued.
-  receipt(2, 0, 2); confirmed(2);
-  receipt(2, 0, 1); confirmed(2);
-  receipt(2, 0, 999); confirmed(2);
-  receipt(2, 1, 3); confirmed(2);
-  receipt(4, 0, 1481); confirmed(2);
-  client.tick_ack(); confirmed(2); // Lost receipt leaves confirmation unchanged.
-  receipt(2, 0, 3); confirmed(3);
+  confirmed(0);  // Generated snapshots are not acknowledged merely by being queued.
+  receipt(2, 0, 2);
+  confirmed(2);
+  receipt(2, 0, 1);
+  confirmed(2);
+  receipt(2, 0, 999);
+  confirmed(2);
+  receipt(2, 1, 3);
+  confirmed(2);
+  receipt(4, 0, 1481);
+  confirmed(2);
+  client.tick_ack();
+  confirmed(2);  // Lost receipt leaves confirmation unchanged.
+  receipt(2, 0, 3);
+  confirmed(3);
   require(client.session.diagnostic().find("\"olderReceipts\":1") != std::string::npos &&
-    client.session.diagnostic().find("\"futureReceipts\":1") != std::string::npos,
-    "Stale/future world receipt boundaries were not observable");
+              client.session.diagnostic().find("\"futureReceipts\":1") != std::string::npos,
+          "Stale/future world receipt boundaries were not observable");
 }
 // A small independent consumer for the W1 presentation subset. Its retained
 // state intentionally misses the queued change, then applies only the resume
 // result. This catches an empty resume frame that header-only checks accept.
 struct RetainedWorld {
-  struct Position { float x{}, y{}, radius{}; std::uint32_t parent{}; };
+  struct Position {
+    float x{}, y{}, radius{};
+    std::uint32_t parent{};
+  };
   std::map<std::uint32_t, Position> players;
   std::uint32_t map_id{65535}, seed{}, follow{}, tick{}, request_ack{};
   float camera_x{}, camera_y{};
@@ -308,14 +370,16 @@ struct RetainedWorld {
       const auto header = reader.u8();
       if (header == 25) {
         require(reader.varuint() == 3 && reader.varuint() == 3 && reader.varuint() == 1,
-          "Recovery full omitted radius or transform component");
+                "Recovery full omitted radius or transform component");
         require(reader.u8() == 0, "Recovery changed full radius flags");
         Position position;
-        position.radius = reader.f32(); position.parent = reader.u32();
+        position.radius = reader.f32();
+        position.parent = reader.u32();
         // Component 4 carries vertical then horizontal, like camera fields 94/95.
-        position.y = reader.f32(); position.x = reader.f32();
+        position.y = reader.f32();
+        position.x = reader.f32();
         require(reader.u8() == 0 && reader.u8() == 0 && position.radius == 25,
-          "Recovery radius/angle was not initialized");
+                "Recovery radius/angle was not initialized");
         if (handle != 32771) {
           // A full record installs one slot: the original client's table is
           // indexed by the low 15 handle bits, so a new generation replaces the
@@ -332,30 +396,60 @@ struct RetainedWorld {
       while (const auto delta = reader.varuint() ^ 1u) {
         field += delta;
         switch (field) {
-          case 1: reader.varuint(); break;
+          case 1:
+            reader.varuint();
+            break;
           case 23:
             require(players.contains(handle), "Sparse vertical update targeted an absent player");
-            players.at(handle).y = reader.f32(); break;
+            players.at(handle).y = reader.f32();
+            break;
           case 24:
             require(players.contains(handle), "Sparse horizontal update targeted an absent player");
-            players.at(handle).x = reader.f32(); break;
-          case 25: reader.u8(); reader.u8(); break; // u16le angle, one revolution = 65535
-          case 28: case 29:
-            require(reader.u8() == 255, "Recovery lost live presentation"); break;
-          case 31: case 32: reader.u8(); break;
-          case 37: case 38: reader.cstring(); break;
-          case 81: map_id = reader.varuint(); seed = reader.varuint(); break;
-          case 89: require(reader.u8() == 0, "Recovery changed view flags"); break;
-          case 90: require(reader.f32() == 1, "Recovery changed zoom"); break;
-          case 91: follow = reader.u32(); break;
-          case 94: camera_y = reader.f32(); break;
-          case 95: camera_x = reader.f32(); break;
-          default: throw std::runtime_error("Unexpected recovery sparse field " + std::to_string(field));
+            players.at(handle).x = reader.f32();
+            break;
+          case 25:
+            reader.u8();
+            reader.u8();
+            break;  // u16le angle, one revolution = 65535
+          case 28:
+          case 29:
+            require(reader.u8() == 255, "Recovery lost live presentation");
+            break;
+          case 31:
+          case 32:
+            reader.u8();
+            break;
+          case 37:
+          case 38:
+            reader.cstring();
+            break;
+          case 81:
+            map_id = reader.varuint();
+            seed = reader.varuint();
+            break;
+          case 89:
+            require(reader.u8() == 0, "Recovery changed view flags");
+            break;
+          case 90:
+            require(reader.f32() == 1, "Recovery changed zoom");
+            break;
+          case 91:
+            follow = reader.u32();
+            break;
+          case 94:
+            camera_y = reader.f32();
+            break;
+          case 95:
+            camera_x = reader.f32();
+            break;
+          default:
+            throw std::runtime_error("Unexpected recovery sparse field " + std::to_string(field));
         }
       }
     }
     require(reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 && reader.u8() == 0 &&
-      reader.varuint() == 0 && reader.empty(), "Recovery frame lost its complete trailer");
+                reader.varuint() == 0 && reader.empty(),
+            "Recovery frame lost its complete trailer");
   }
 };
 void unconfirmed_projection_resume(world::app::Sessions& sessions) {
@@ -364,12 +458,15 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
     Client primary(sessions);
     const auto identity = primary.identify();
     const auto token = primary.connection_token;
-    primary.send(batch(0, {{1,26,{}}, {2,26,{}}, {3,26,{}}}));
-    if (phase) primary.send(wire::Writer{}.u8(2).varuint(0).varuint(1).bytes);
+    primary.send(batch(0, {{1, 26, {}}, {2, 26, {}}, {3, 26, {}}}));
+    if (phase) {
+      primary.send(wire::Writer{}.u8(2).varuint(0).varuint(1).bytes);
+    }
     // Returned bytes are deliberately never delivered or acknowledged. These
     // cover missing initial full, delta, deletion, and deletion+handle reuse.
-    for (unsigned step = 1; step <= phase; ++step)
+    for (unsigned step = 1; step <= phase; ++step) {
       primary.session.project(static_cast<Step>(step));
+    }
     primary.session.disconnect();
     Client resumed(sessions);
     const auto result = resumed.send(wire::Writer{}.u8(49).cstring(token).bytes);
@@ -378,13 +475,13 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
     // One frame per unconfirmed projection, in commit order; a full rebuild or
     // an already-current world is exactly one frame.
     require(logical.size() == std::max<std::size_t>(1, phase),
-      "Recovery did not replay one frame per unconfirmed projection");
+            "Recovery did not replay one frame per unconfirmed projection");
     RetainedWorld retained;
     if (phase) {
       // The original consumer keeps its world across a physical close: the
       // initial full already installed this player, camera, follow and Garden
       // asset. A resume replays only the projections it never read.
-      retained.players[32769] = {20736,24320,25,32771};
+      retained.players[32769] = {20736, 24320, 25, 32771};
       retained.follow = 32769;
       retained.map_id = 1;
       retained.seed = 1;
@@ -393,63 +490,77 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
     std::vector<std::uint32_t> replayed_deleted;
     for (const auto& frame : logical) {
       retained.apply(frame);
-      replayed_deleted.insert(replayed_deleted.end(), retained.deleted.begin(), retained.deleted.end());
+      replayed_deleted.insert(replayed_deleted.end(), retained.deleted.begin(),
+                              retained.deleted.end());
     }
     // Phase 0 has no projection to replay, so the resume is one full rebuild
     // frame; each later phase replays one committed frame per projection.
     const auto expected_tick = phase ? 1u + 2 * phase : 2u;
-    const auto tick_message = "Resume did not replay its pending projections with the retained request ACK (" +
-      std::to_string(retained.tick) + " != " + std::to_string(expected_tick) + ")";
-    require(retained.tick == expected_tick && retained.request_ack == 3 &&
-      retained.map_id == 1 && retained.seed == 1, tick_message.c_str());
+    const auto tick_message =
+        "Resume did not replay its pending projections with the retained request ACK (" +
+        std::to_string(retained.tick) + " != " + std::to_string(expected_tick) + ")";
+    require(retained.tick == expected_tick && retained.request_ack == 3 && retained.map_id == 1 &&
+                retained.seed == 1,
+            tick_message.c_str());
     const auto expected_handle = phase >= 3 ? 65537u : 32769u;
     const auto expected_x = phase >= 3 ? 20616.f : phase ? 20896.f : 20736.f;
     const auto expected_y = phase >= 3 ? 24360.f : phase ? 24400.f : 24320.f;
     require(retained.camera_x == expected_x && retained.camera_y == expected_y,
-      "Recovery camera did not match the authoritative position");
+            "Recovery camera did not match the authoritative position");
     if (phase == 2) {
       require(retained.players.empty() && retained.follow == 0 &&
-        replayed_deleted == std::vector<std::uint32_t>{32769},
-        "Missed deletion retained a player or stale camera reference");
+                  replayed_deleted == std::vector<std::uint32_t>{32769},
+              "Missed deletion retained a player or stale camera reference");
     } else {
-      require(retained.players.size() == 1 && retained.players.contains(expected_handle) &&
-        retained.follow == expected_handle && retained.players.at(expected_handle).x == expected_x &&
-        retained.players.at(expected_handle).y == expected_y && retained.players.at(expected_handle).parent == 32771,
-        "Missed projection did not recover the authoritative generation, position, parent and view");
-      if (phase == 3) require(replayed_deleted == std::vector<std::uint32_t>{32769},
-        "Reuse recovery omitted the obsolete generation deletion");
+      require(
+          retained.players.size() == 1 && retained.players.contains(expected_handle) &&
+              retained.follow == expected_handle &&
+              retained.players.at(expected_handle).x == expected_x &&
+              retained.players.at(expected_handle).y == expected_y &&
+              retained.players.at(expected_handle).parent == 32771,
+          "Missed projection did not recover the authoritative generation, position, parent and view");
+      if (phase == 3) {
+        require(replayed_deleted == std::vector<std::uint32_t>{32769},
+                "Reuse recovery omitted the obsolete generation deletion");
+      }
     }
     require(resumed.session.diagnostic().find("\"resyncCount\":1,") != std::string::npos &&
-      resumed.session.diagnostic().find("\"acceptedRequests\":3,") != std::string::npos,
-      "Projection recovery repeated accepted requests or lacked diagnostics");
+                resumed.session.diagnostic().find("\"acceptedRequests\":3,") != std::string::npos,
+            "Projection recovery repeated accepted requests or lacked diagnostics");
     const auto recovery_tick = retained.tick;
     resumed.send(wire::Writer{}.u8(2).varuint(0).varuint(recovery_tick).bytes);
     resumed.session.disconnect();
     Client confirmed(sessions);
-    const auto confirmed_frames = confirmed.consume(confirmed.send(wire::Writer{}.u8(49).cstring(token).bytes));
+    const auto confirmed_frames =
+        confirmed.consume(confirmed.send(wire::Writer{}.u8(49).cstring(token).bytes));
     require(confirmed_frames.size() == 1, "Confirmed resume emitted duplicate reliable commands");
     retained.apply(confirmed_frames.front());
-    require(retained.tick == recovery_tick + 1 && retained.request_ack == 3 && retained.deleted.empty() && retained.records_read == 0 &&
-      confirmed.session.diagnostic().find("\"resyncCount\":1,") != std::string::npos,
-      "A confirmed projection was unnecessarily replayed");
+    require(retained.tick == recovery_tick + 1 && retained.request_ack == 3 &&
+                retained.deleted.empty() && retained.records_read == 0 &&
+                confirmed.session.diagnostic().find("\"resyncCount\":1,") != std::string::npos,
+            "A confirmed projection was unnecessarily replayed");
     Client independent(sessions);
     require(independent.identify(identity) == identity && independent.tick_ack() == 0 &&
-      independent.session.diagnostic().find("\"resyncCount\":0,") != std::string::npos,
-      "One connection's pending projection polluted a fresh logical baseline");
+                independent.session.diagnostic().find("\"resyncCount\":0,") != std::string::npos,
+            "One connection's pending projection polluted a fresh logical baseline");
   }
 }
 void rejected_identification(world::app::Sessions& sessions) {
-  for (const auto& frame : {hello("", "wrong-build"), Bytes{48,'x'}, Bytes{255}, Bytes{}}) {
+  for (const auto& frame : {hello("", "wrong-build"), Bytes{48, 'x'}, Bytes{255}, Bytes{}}) {
     Client client(sessions);
     world::app::Result result;
-    if (frame.empty() || frame[0] == 255) result = client.session.receive(frame);
-    else result = client.send(frame);
-    require(result.close && !result.reason.empty() && client.consume(result) == std::vector<Bytes>({{0,4}}),
-      "Invalid hello did not fail closed without triggering a version reload");
+    if (frame.empty() || frame[0] == 255) {
+      result = client.session.receive(frame);
+    } else {
+      result = client.send(frame);
+    }
+    require(result.close && !result.reason.empty() &&
+                client.consume(result) == std::vector<Bytes>({{0, 4}}),
+            "Invalid hello did not fail closed without triggering a version reload");
     require(client.session.tick().frames.empty(), "Rejected hello emitted a world tick");
   }
 }
-}
+}  // namespace
 int main() {
   try {
     TemporaryDirectory temporary;
@@ -462,6 +573,10 @@ int main() {
     world_receipts(sessions);
     unconfirmed_projection_resume(sessions);
     rejected_identification(sessions);
-    std::cout << "Reliable requests, ACK boundaries, pooled physical recovery and protocol rejection passed\n";
-  } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
+    std::cout
+        << "Reliable requests, ACK boundaries, pooled physical recovery and protocol rejection passed\n";
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
 }

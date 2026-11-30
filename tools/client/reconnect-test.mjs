@@ -14,13 +14,19 @@ export async function decodeObservedFrames(page) {
   return page.evaluate(() => {
     const table = Module.asm.ug;
     const statesByConnection = new Map();
-    const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+    const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
     const result = [];
-    const gameConnections = new Set(window.__worldProbe.events.filter(event =>
-      event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0')).map(event => event.connection));
+    const gameConnections = new Set(
+      window.__worldProbe.events
+        .filter(
+          (event) =>
+            event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0'),
+        )
+        .map((event) => event.connection),
+    );
     for (const event of window.__worldProbe.events) {
       if (event.event !== 'frame' || !gameConnections.has(event.connection)) continue;
-      const input = Uint8Array.from(event.hex.match(/../g) ?? [], byte => parseInt(byte, 16));
+      const input = Uint8Array.from(event.hex.match(/../g) ?? [], (byte) => parseInt(byte, 16));
       const before = statesByConnection.get(event.connection) ?? [4281823865, 3959373176];
       const payload = Module._malloc(Math.max(1, input.length));
       const states = Module._malloc(8);
@@ -33,9 +39,21 @@ export async function decodeObservedFrames(page) {
         const after = Array.from(Module.HEAPU32.slice(states >>> 2, (states >>> 2) + 2));
         statesByConnection.set(event.connection, after);
         const logical = Module.HEAPU8.slice(payload, payload + input.length);
-        result.push({ sequence: event.sequence, connection: event.connection, direction: event.direction,
-          relativeMs: event.relativeMs, opcode: logical[0], logicalHex: hex(logical), before, after });
-      } finally { Module._free(argument); Module._free(states); Module._free(payload); }
+        result.push({
+          sequence: event.sequence,
+          connection: event.connection,
+          direction: event.direction,
+          relativeMs: event.relativeMs,
+          opcode: logical[0],
+          logicalHex: hex(logical),
+          before,
+          after,
+        });
+      } finally {
+        Module._free(argument);
+        Module._free(states);
+        Module._free(payload);
+      }
     }
     return result;
   });
@@ -47,11 +65,12 @@ async function waitUntil(read, predicate, description, timeout = 15000) {
     const value = await read();
     if (predicate(value)) return value;
     if (Date.now() >= deadline) throw new Error(`Timed out: ${description}`);
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
-const gameSessions = state => state.connections.filter(item => item.kind === 'game' && item.session.identified);
-const tokenIn = frame => Buffer.from(frame.logicalHex, 'hex').subarray(1, -1).toString('utf8');
+const gameSessions = (state) =>
+  state.connections.filter((item) => item.kind === 'game' && item.session.identified);
+const tokenIn = (frame) => Buffer.from(frame.logicalHex, 'hex').subarray(1, -1).toString('utf8');
 
 export async function runReconnectCase({ browser, host, output }) {
   await mkdir(output, { recursive: true });
@@ -59,21 +78,40 @@ export async function runReconnectCase({ browser, host, output }) {
   const { page } = observed;
   let navigations = 0;
   const runtimeErrors = [];
-  page.on('framenavigated', frame => { if (frame === page.mainFrame()) ++navigations; });
-  page.on('pageerror', error => runtimeErrors.push(error.stack ?? error.message));
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) ++navigations;
+  });
+  page.on('pageerror', (error) => runtimeErrors.push(error.stack ?? error.message));
   const readNative = async () => (await fetch(host.url + 'world/test/state')).json();
   let before, after, closure, frames;
   try {
     await page.waitForTimeout(800);
-    const connected = await page.evaluate(() => window.__worldProbe.events.some(event =>
-      event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0')));
+    const connected = await page.evaluate(() =>
+      window.__worldProbe.events.some(
+        (event) =>
+          event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0'),
+      ),
+    );
     if (!connected) await page.mouse.click(640, 415);
-    await waitUntil(() => readRuntime(page), value => Boolean(value.localPlayerId), 'original identity command');
-    before = await waitUntil(readNative, value => gameSessions(value).some(item =>
-      item.session.requestAck >= 3 && item.session.tick >= 3), 'initial request ACK and advancing world');
+    await waitUntil(
+      () => readRuntime(page),
+      (value) => Boolean(value.localPlayerId),
+      'original identity command',
+    );
+    before = await waitUntil(
+      readNative,
+      (value) =>
+        gameSessions(value).some((item) => item.session.requestAck >= 3 && item.session.tick >= 3),
+      'initial request ACK and advancing world',
+    );
     assert.deepEqual(observed.errors, [], 'Original runtime errored before physical reconnect');
-    assert.deepEqual((await readRuntime(page)).observer.events.filter(event =>
-      event.event === 'error' || event.event === 'rejection'), [], 'Original bridge trapped an error before physical reconnect');
+    assert.deepEqual(
+      (await readRuntime(page)).observer.events.filter(
+        (event) => event.event === 'error' || event.event === 'rejection',
+      ),
+      [],
+      'Original bridge trapped an error before physical reconnect',
+    );
     const token = await page.evaluate(() => localStorage.getItem('cp6_player_id'));
     const marker = await page.evaluate(() => window.__worldProbe.events.length);
     const beforeSession = gameSessions(before)[0].session;
@@ -81,42 +119,120 @@ export async function runReconnectCase({ browser, host, output }) {
     assert.equal(response.status, 200);
     closure = await response.json();
     assert.ok(closure.closed >= 1, 'No physical game socket was closed');
-    await waitUntil(() => readRuntime(page), value => value.observer.events.some(event =>
-      event.sequence > marker && event.event === 'socket-close' && event.code === 1000), 'normal original socket close');
-    const oldConnections = new Set(gameSessions(before).map(item => item.id));
-    await waitUntil(readNative, value => gameSessions(value).some(item => !oldConnections.has(item.id) &&
-      item.session.requestAck >= beforeSession.requestAck && item.session.tick > beforeSession.tick &&
-      item.session.received >= 1), 'resumed logical session ticks and ACK', 20000);
-    after = await waitUntil(readNative, value => gameSessions(value).some(item => !oldConnections.has(item.id) &&
-      item.session.requestAck >= beforeSession.requestAck && item.session.tick >= beforeSession.tick + 5 &&
-      item.session.confirmedTick > beforeSession.confirmedTick), 'sustained resumed ticks and original world receipts');
+    await waitUntil(
+      () => readRuntime(page),
+      (value) =>
+        value.observer.events.some(
+          (event) =>
+            event.sequence > marker && event.event === 'socket-close' && event.code === 1000,
+        ),
+      'normal original socket close',
+    );
+    const oldConnections = new Set(gameSessions(before).map((item) => item.id));
+    await waitUntil(
+      readNative,
+      (value) =>
+        gameSessions(value).some(
+          (item) =>
+            !oldConnections.has(item.id) &&
+            item.session.requestAck >= beforeSession.requestAck &&
+            item.session.tick > beforeSession.tick &&
+            item.session.received >= 1,
+        ),
+      'resumed logical session ticks and ACK',
+      20000,
+    );
+    after = await waitUntil(
+      readNative,
+      (value) =>
+        gameSessions(value).some(
+          (item) =>
+            !oldConnections.has(item.id) &&
+            item.session.requestAck >= beforeSession.requestAck &&
+            item.session.tick >= beforeSession.tick + 5 &&
+            item.session.confirmedTick > beforeSession.confirmedTick,
+        ),
+      'sustained resumed ticks and original world receipts',
+    );
     frames = await decodeObservedFrames(page);
-    const connectionTokens = frames.filter(frame => frame.direction === 'server-to-client' && frame.opcode === 3);
-    const resumes = frames.filter(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 49);
+    const connectionTokens = frames.filter(
+      (frame) => frame.direction === 'server-to-client' && frame.opcode === 3,
+    );
+    const resumes = frames.filter(
+      (frame) =>
+        frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 49,
+    );
     assert.ok(connectionTokens.length >= 1, 'Original consumer never received a connection token');
     assert.ok(resumes.length >= 1, 'Original writer did not send op49 after normal physical close');
-    assert.ok(resumes.every(frame => tokenIn(frame) === tokenIn(connectionTokens[0])), 'Resume used a different connection token');
-    assert.ok(!frames.some(frame => frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 48),
-      'Physical reconnect recreated an account session instead of resuming the group');
+    assert.ok(
+      resumes.every((frame) => tokenIn(frame) === tokenIn(connectionTokens[0])),
+      'Resume used a different connection token',
+    );
+    assert.ok(
+      !frames.some(
+        (frame) =>
+          frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 48,
+      ),
+      'Physical reconnect recreated an account session instead of resuming the group',
+    );
     const runtime = await readRuntime(page);
-    assert.equal(runtime.localPlayerId, token, 'Physical reconnect changed the persisted account identity');
+    assert.equal(
+      runtime.localPlayerId,
+      token,
+      'Physical reconnect changed the persisted account identity',
+    );
     assert.equal(navigations, 0, 'Physical reconnect reloaded or navigated the original page');
     assert.deepEqual(observed.errors, [], 'Original runtime errors');
-    assert.deepEqual(runtime.observer.events.filter(event => event.event === 'error' || event.event === 'rejection'), [],
-      'Original bridge trapped an error or unhandled rejection');
+    assert.deepEqual(
+      runtime.observer.events.filter(
+        (event) => event.event === 'error' || event.event === 'rejection',
+      ),
+      [],
+      'Original bridge trapped an error or unhandled rejection',
+    );
     assert.deepEqual(observed.external, [], 'Unexpected external requests');
     assert.equal(runtime.observer.dropped, 0, 'Observation buffer overflow');
     assert.equal(runtime.errorDialog, false, 'Original error dialog became visible');
     const resumed = gameSessions(after)[0].session;
-    assert.equal(resumed.acceptedRequests, beforeSession.acceptedRequests, 'Reconnect repeated an accepted startup side effect');
+    assert.equal(
+      resumed.acceptedRequests,
+      beforeSession.acceptedRequests,
+      'Reconnect repeated an accepted startup side effect',
+    );
     await page.screenshot({ path: path.join(output, 'W1-reconnect.png') });
-    return { status: 'passed', before, after, closure, runtime, frames, navigations, runtimeErrors,
-      limitations: ['This case proves transport recovery; visible world UI is a separate W1 case.'] };
+    return {
+      status: 'passed',
+      before,
+      after,
+      closure,
+      runtime,
+      frames,
+      navigations,
+      runtimeErrors,
+      limitations: ['This case proves transport recovery; visible world UI is a separate W1 case.'],
+    };
   } finally {
     const runtime = await readRuntime(page).catch(() => null);
     frames ??= await decodeObservedFrames(page).catch(() => []);
-    await writeFile(path.join(output, 'W1-reconnect-evidence.json'), JSON.stringify({ before, after, closure, runtime, frames, navigations, runtimeErrors,
-      external: observed.external, errors: observed.errors, nativeLog: host.nativeLog }, null, 2) + '\n');
+    await writeFile(
+      path.join(output, 'W1-reconnect-evidence.json'),
+      JSON.stringify(
+        {
+          before,
+          after,
+          closure,
+          runtime,
+          frames,
+          navigations,
+          runtimeErrors,
+          external: observed.external,
+          errors: observed.errors,
+          nativeLog: host.nativeLog,
+        },
+        null,
+        2,
+      ) + '\n',
+    );
     await observed.context.close();
   }
 }
@@ -127,7 +243,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let host, browser;
   const report = { name: 'W1-reconnect', status: 'failed', timestamp: new Date().toISOString() };
   try {
-    host = await startWorldHost({ nativeBinary: path.join(root, 'build/world/native/world_host_dev'), database: path.join(temporary, 'guests.sqlite') });
+    host = await startWorldHost({
+      nativeBinary: path.join(root, 'build/world/native/world_host_dev'),
+      database: path.join(temporary, 'guests.sqlite'),
+    });
     browser = await launchBrowser();
     Object.assign(report, await runReconnectCase({ browser, host, output }));
     console.log('W1-reconnect: passed');

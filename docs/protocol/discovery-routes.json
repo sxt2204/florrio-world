@@ -8,11 +8,7 @@
       "sourceTags": {
         "dungeon": "training_grounds,garden,crystal_room"
       },
-      "dungeons": [
-        "training_grounds",
-        "garden",
-        "crystal_room"
-      ],
+      "dungeons": ["training_grounds", "garden", "crystal_room"],
       "implemented": true
     },
     {
@@ -22,9 +18,7 @@
       "sourceTags": {
         "dungeon": "desert"
       },
-      "dungeons": [
-        "desert"
-      ],
+      "dungeons": ["desert"],
       "implemented": false
     },
     {
@@ -34,9 +28,7 @@
       "sourceTags": {
         "dungeon": "ocean"
       },
-      "dungeons": [
-        "ocean"
-      ],
+      "dungeons": ["ocean"],
       "implemented": false
     },
     {
@@ -46,9 +38,7 @@
       "sourceTags": {
         "dungeon": "jungle"
       },
-      "dungeons": [
-        "jungle"
-      ],
+      "dungeons": ["jungle"],
       "implemented": false
     },
     {
@@ -58,9 +48,7 @@
       "sourceTags": {
         "dungeon": "ant_hell"
       },
-      "dungeons": [
-        "ant_hell"
-      ],
+      "dungeons": ["ant_hell"],
       "implemented": false
     },
     {
@@ -70,10 +58,7 @@
       "sourceTags": {
         "dungeon": "hel,br/hel"
       },
-      "dungeons": [
-        "hel",
-        "br/hel"
-      ],
+      "dungeons": ["hel", "br/hel"],
       "implemented": false
     },
     {
@@ -83,9 +68,7 @@
       "sourceTags": {
         "dungeon": "sewers"
       },
-      "dungeons": [
-        "sewers"
-      ],
+      "dungeons": ["sewers"],
       "implemented": false
     },
     {
@@ -95,9 +78,7 @@
       "sourceTags": {
         "dungeon": "factory"
       },
-      "dungeons": [
-        "factory"
-      ],
+      "dungeons": ["factory"],
       "implemented": false
     },
     {
@@ -107,9 +88,7 @@
       "sourceTags": {
         "dungeon": "pyramid"
       },
-      "dungeons": [
-        "pyramid"
-      ],
+      "dungeons": ["pyramid"],
       "implemented": false
     },
     {
@@ -119,9 +98,7 @@
       "sourceTags": {
         "dungeon": "br/main"
       },
-      "dungeons": [
-        "br/main"
-      ],
+      "dungeons": ["br/main"],
       "implemented": false
     }
   ]
