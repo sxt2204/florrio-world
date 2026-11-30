@@ -68,7 +68,7 @@ W1 放行的两处实测修正值得单独记录：
 
 ### W2 G0/G1 实施记录（2026-11-30）
 
-基线：build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`，清单 SHA-256 `af4b78612f379d3667c89a5f9fe1713ed0a4f8c595b45d2fe24be38d6169776a`；服务端工作区 revision 为 `d19ba9971e7c`（构建时标记 `revisionDirty: true`，尚未提交，不以不存在的提交充当验证身份）。
+基线：build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`，清单 SHA-256 `af4b78612f379d3667c89a5f9fe1713ed0a4f8c595b45d2fe24be38d6169776a`。服务端 revision 由 configure 时的 git HEAD 注入；本次验收的构建来自提交 `2654f8fdedd5`、`revisionDirty: false`，重新 configure 后会显示当时的 HEAD，复现时以启动日志实际值为准。数据侧身份用内容摘要（规则包、地图包、清单）固定，不依赖提交号。
 
 | 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
 | --- | --- | --- |
