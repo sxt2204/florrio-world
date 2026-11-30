@@ -5,3 +5,4 @@ data/local/
 __pycache__/
 .DS_Store
 .vscode/
+.codegraph/
