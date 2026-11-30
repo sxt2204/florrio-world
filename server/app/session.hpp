@@ -1,7 +1,7 @@
 #pragma once
 
 #include "store/guests.hpp"
-#include "wire/b7216fcf/codec.hpp"
+#include "wire/codec.hpp"
 
 #include <chrono>
 #include <map>
@@ -91,7 +91,7 @@ class Session {
 
  private:
   Sessions& sessions_;
-  wire::b7216fcf::Codec codec_;
+  wire::Codec codec_;
   std::shared_ptr<LogicalSession> state_;
   std::uint64_t connection_{};
   bool identified_{}, closed_{};

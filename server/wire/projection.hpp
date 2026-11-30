@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace world::wire::b7216fcf {
+namespace world::wire {
 
 // Current-build f1412/f2095. This is a projection of an authoritative world;
 // none of these helpers writes browser memory or invokes a client UI handler.
@@ -209,4 +209,4 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
   return writer.bytes;
 }
 
-}  // namespace world::wire::b7216fcf
+}  // namespace world::wire

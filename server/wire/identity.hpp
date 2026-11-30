@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-namespace world::wire::b7216fcf {
+namespace world::wire {
 
 inline constexpr std::string_view identity_build = "b7216fcfdce20df7d438dec9bec4a7284e66f6f3";
 
@@ -148,4 +148,4 @@ inline std::vector<std::uint8_t> reliable_frame(std::uint32_t epoch,
   return Writer{}.u8(5).varuint(epoch).append(body.bytes).bytes;
 }
 
-}  // namespace world::wire::b7216fcf
+}  // namespace world::wire

@@ -20,7 +20,7 @@
   },
   "outerFraming": {
     "transport": "One WebSocket binary message per codec frame; independent codec state for every physical socket.",
-    "implementation": "server/wire/b7216fcf/codec.hpp",
+    "implementation": "server/wire/codec.hpp",
     "documentation": "codec.md",
     "fixtureSamples": 500,
     "legalExactMatches": 476,

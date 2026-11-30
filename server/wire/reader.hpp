@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace world::wire::b7216fcf {
+namespace world::wire {
 
 class Reader {
  public:
@@ -67,4 +67,4 @@ class Reader {
   std::span<const std::uint8_t> bytes_;
   std::size_t position_ = 0;
 };
-}  // namespace world::wire::b7216fcf
+}  // namespace world::wire

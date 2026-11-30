@@ -7,7 +7,7 @@
 前置：W0 可用，阅读 [逐文件复用审计](research/reuse-audit.md)。
 
 1. 新增根 `CMakeLists.txt`、编译选项、CTest 与原生测试入口；先提供 `world_core`、`world_server`、`world_host_dev` 三个目标。C++20、Boost 网络、SQLite 的依赖版本及来源锁入本仓库；按 wave 已用实现拆最小依赖，不依靠邻仓库 node_modules/build/include。
-2. 目录固定为 `server/core,net,wire/b7216fcf,app,world,sim,catalog,store`；`data/b7216fcf` 管规则与编译后的地图，`tests/native,fixtures,browser` 管验证。模拟头文件不得引用 wire parser 或浏览器对象。
+2. 目录固定为 `server/core,net,wire,app,world,sim,catalog,store`；`data/b7216fcf` 管规则与编译后的地图，`tests/native,fixtures,browser` 管验证。模拟头文件不得引用 wire parser 或浏览器对象。
 3. 先移植有界字节、数学/ID/时钟、空间索引，登记源 commit/符号/修改。旧 pool 保留槽、旧 20Hz、旧世界尺寸、旧 petal/mob ID 不进入当前默认配置。
 4. 所有开发控制通过 `world_host_dev` 的独立路由/编译标志提供；正式构建不含改库存、步进、任意传送/刷怪的接口。
 5. 添加未来 `npm run build`、`test:unit`。从只复制本仓库到临时目录的场景构建并运行测试，尽早发现 sibling 路径依赖。

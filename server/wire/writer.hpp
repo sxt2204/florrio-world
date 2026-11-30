@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace world::wire::b7216fcf {
+namespace world::wire {
 
 class Writer {
  public:
@@ -42,4 +42,4 @@ class Writer {
     return *this;
   }
 };
-}  // namespace world::wire::b7216fcf
+}  // namespace world::wire

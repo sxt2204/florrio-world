@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace world::wire::b7216fcf {
+namespace world::wire {
 
 // Recovered from the frozen build, not the Wave codec. See transport.md.
 class Codec {
@@ -105,4 +105,4 @@ class Codec {
   }
 };
 
-}  // namespace world::wire::b7216fcf
+}  // namespace world::wire

@@ -1,6 +1,6 @@
-#include "wire/b7216fcf/codec.hpp"
-#include "wire/b7216fcf/reader.hpp"
-#include "wire/b7216fcf/writer.hpp"
+#include "wire/codec.hpp"
+#include "wire/reader.hpp"
+#include "wire/writer.hpp"
 
 #include <array>
 #include <fstream>
@@ -9,7 +9,7 @@
 #include <sstream>
 #include <string>
 
-namespace wire = world::wire::b7216fcf;
+namespace wire = ::world::wire;
 using Bytes = wire::Codec::Bytes;
 
 void require(bool condition, const std::string& message) {

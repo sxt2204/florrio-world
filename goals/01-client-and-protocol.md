@@ -76,7 +76,7 @@
 5. 恢复可靠请求号、输入序号、tick/ACK、baseline epoch、重传/去重窗口的实际契约；若某字段不存在，就不强行把内部概念编码为一个假字段。
 6. 为每个 opcode/variant 建立 `docs/protocol/messages.json`：方向、前置状态、字段顺序/类型/范围、分支条件、来源、writer/reader 函数、未知字段、fixture 和 UI/世界消费者。
 
-产物：`server/wire/b7216fcf/{reader,writer,codec,protocol}`、`docs/protocol/transport.md`、原始 fixture。退出条件：捕获帧逐字节可重放；编码结果由原件真实读取；畸形/截断/重复帧有明确结果。encode→decode 自洽只作补充，不能当唯一证明。
+产物：`server/wire/{reader,writer,codec,protocol}`、`docs/protocol/transport.md`、原始 fixture。退出条件：捕获帧逐字节可重放；编码结果由原件真实读取；畸形/截断/重复帧有明确结果。encode→decode 自洽只作补充，不能当唯一证明。
 
 ## N5 · 按 UI/玩法依赖恢复消息，不随意填号
 

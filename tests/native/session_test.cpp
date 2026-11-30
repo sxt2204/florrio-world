@@ -1,6 +1,6 @@
 #include "app/session.hpp"
-#include "wire/b7216fcf/identity.hpp"
-#include "wire/b7216fcf/requests.hpp"
+#include "wire/identity.hpp"
+#include "wire/requests.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -8,7 +8,7 @@
 #include <map>
 #include <stdexcept>
 
-namespace wire = world::wire::b7216fcf;
+namespace wire = ::world::wire;
 using Bytes = world::app::Bytes;
 namespace {
 void require(bool value, const char* message) {

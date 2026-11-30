@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace world::wire::b7216fcf {
+namespace world::wire {
 
 // These request IDs and field boundaries come from this build's f1490 writers.
 // Retaining the bytes avoids assigning gameplay meaning to telemetry fields.
@@ -173,4 +173,4 @@ inline std::vector<std::uint8_t> connection_token_frame(std::string_view token) 
   return Writer{}.u8(3).cstring(token).bytes;
 }
 
-}  // namespace world::wire::b7216fcf
+}  // namespace world::wire

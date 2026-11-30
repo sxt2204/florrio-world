@@ -1,6 +1,6 @@
 # 当前构建的实体投影
 
-本文只适用于 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。实现位于 `server/wire/b7216fcf/projection.hpp`；字段、目标地址和未知项见 [projection-fields.json](projection-fields.json)，可逐行复核的原件指令见 [evidence/projection-static.json](evidence/projection-static.json)。这些是固定原件的消费者证据和本地消息实验，不是官方服务器抓包。
+本文只适用于 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。实现位于 `server/wire/projection.hpp`；字段、目标地址和未知项见 [projection-fields.json](projection-fields.json)，可逐行复核的原件指令见 [evidence/projection-static.json](evidence/projection-static.json)。这些是固定原件的消费者证据和本地消息实验，不是官方服务器抓包。
 
 ## 世界帧
 

@@ -1,8 +1,8 @@
 #include "app/session.hpp"
-#include "wire/b7216fcf/identity.hpp"
-#include "wire/b7216fcf/projection.hpp"
-#include "wire/b7216fcf/reader.hpp"
-#include "wire/b7216fcf/requests.hpp"
+#include "wire/identity.hpp"
+#include "wire/projection.hpp"
+#include "wire/reader.hpp"
+#include "wire/requests.hpp"
 
 #include <limits>
 #include <random>
@@ -10,7 +10,7 @@
 
 namespace world::app {
 
-namespace wire = wire::b7216fcf;
+namespace wire = ::world::wire;
 namespace {
 constexpr std::uint32_t region_handle = 32771;
 std::vector<Bytes> current_world_records(const LogicalSession& state) {
