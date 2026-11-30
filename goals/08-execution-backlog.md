@@ -103,7 +103,7 @@ npm run test:browser -- --case 'W1-*'                # 9 个 W1 case 通过（�
 
 ### W2 G4/G5 实施记录（2026-11-30）
 
-基线仍为 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`；未修改原件。G4/G5 的浏览器报告都是本地生成物，重跑会覆盖。
+基线仍为 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`；未修改原件。本次实现提交为 `c954682b5d60`；`reports/local/w2-final4` 与 `w2-w1-regression4` 生成于提交前的工作树（native log 记录 revision `d0aae3502954`、`revisionDirty: true`），复现时以重新 configure 后的启动日志实际值为准。G4/G5 的浏览器报告都是本地生成物，重跑会覆盖。
 
 | 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
 | --- | --- | --- |
