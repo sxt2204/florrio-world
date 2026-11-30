@@ -10,7 +10,7 @@
 2. 为 29 份 `.tmj` 登记 `present/route-configured/client-name-present/live-observed/implemented` 五个独立状态。a/b、pvp1..3、battle_royale 等先保留为未启用资源，不通过名称猜当前模式。
 3. m28n 路由组和地图实例分开：一个 endpoint 能承载多个地图/实例，不能让 `map-0` 等于 Garden 的唯一 WorldInstanceId。配置里的训练场、Garden、Crystal Room 同组是当前静态事实。
 4. `pyramid` 有路由标签而没有嵌入 tmj：建立显式 `dynamic-map-unresolved` 条目，继续追地图消息/生成输入；构建系统不得悄悄拿另一个地下城顶替。
-5. 输出 `data/b7216fcf/maps/index.json`、地图资源依赖清单、候选 warp graph 与错误报告。所有缺目标/不明属性都可定位到 map/layer/object id。
+5. 输出 `data/maps/index.json`、地图资源依赖清单、候选 warp graph 与错误报告。所有缺目标/不明属性都可定位到 map/layer/object id。
 
 退出条件：同一原件重复转换二进制/JSON摘要相同；缺少 tsj/svg、未知必需字段或无效编码使构建失败；未启用历史资源不进入公开选图。
 

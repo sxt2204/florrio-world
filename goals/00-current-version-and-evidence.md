@@ -31,7 +31,7 @@
 
 使用 `OFFICIAL-LIVE`（线上运行时）、`CLIENT-STATIC`（当前哈希原件）、`CLIENT-RUNTIME`（隔离本地原件执行）、`WIKI-CANDIDATE`（社区线索）、`HYPOTHESIS`（推断）、`LOCAL-CHOICE`（工程/暂定复刻参数）。类型和置信度分开；客户端 tooltip 能证实显示数值，不能单独证实碰撞结算。
 
-后续建立 `data/b7216fcf/evidence/rules.jsonl`，每条至少：
+后续建立 `data/evidence/rules.jsonl`，每条至少：
 
 ```json
 {"id":"RULE-...","build":"b7216fcf...","subject":"petal/basic/rare","field":"damage","value":null,"unit":null,"evidenceKind":"HYPOTHESIS","source":{"file":"...","offset":null,"function":null,"case":null},"consumer":null,"status":"unknown","contradictions":[],"verificationCases":[]}
