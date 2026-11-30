@@ -13,7 +13,7 @@
 | 原件目录数据导出 | 已实现可重放探针 | `probe:client` 重放两次导出并与归档逐字节比较；118 petal、73 mob、96 talent；Assembler 仍为占位 |
 | 本地原件启动预览 | 已完成 | `localhost` 登录截图、字体/资源消费；未实现游戏业务 |
 | wiki 与旧项目调查 | 已完成本轮研究 | 32 来源与冲突；逐文件复用审计；wiki 规则尚未全部实测 |
-| 当前 wire 协议与游戏服务端 | W1 本地放行；W2 的 G0–G3 已完成，G4–G5 未开始 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；W2.1 的四目标与独立构建、W2.2 的 ID/时钟/数值/单位/RNG 契约、W2.3 的 Garden 编译地图/碰撞/索引、W2.4 的玩家输入/生命/控制状态机已落地；其余组件 full schema 与 G4+ 战斗/事务未实现 |
+| 当前 wire 协议与游戏服务端 | W1 本地放行；W2 G0–G5 已完成 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；W2.1 的四目标与独立构建、W2.2 的 ID/时钟/数值/单位/RNG 契约、W2.3 的 Garden 编译地图/碰撞/索引、W2.4 的玩家输入/生命/控制状态机、W2.5 的基础战斗/回充/事件链、W2.6 的唯一拾取事务与阵亡/继续/重连、W2.7 的 W2-01..08 原浏览器闭环均已落地；完整内容与经济成长仍属 W4/W5 |
 | 原服完整玩法采集 | 部分完成 | 入口和发现已观察；guest 停 Connecting，战斗/经济/特殊模式待采集 |
 
 ## W0 → W1：先形成当前原客户端可消费的服务
@@ -101,7 +101,18 @@ npm run test:browser -- --case 'W1-*'                # 9 个 W1 case 通过（�
 | W2.4 G3（玩家控制与生命状态机） | [玩家生命契约](../docs/player-life.md)、`server/sim/player_input.*`、`server/sim/player_session.*`；command 65 的 14 字节边界与相对极坐标语义；`LifeAuthority` 移动过滤器接入 `GardenMap::resolve_move`；重复连接重绑控制、死亡/重生新 `LifeId`、断开保留/主动离场删除、旧输入/旧序列拒斥；`W2-G3` 浏览器 case 验证原版四方向、attack/defend、停止、死亡后输入无效、重生 LifeId 改变；原生 `world_world` 覆盖重复身份/旧 life/旧 ACK/重复退出/同时连接边界 | **已关闭 G3 退出条件**：四方向、攻防、停止和重复身份均通过。残余：command 65 bit0/bit1 的左右键标签、官方 movement speed/acceleration 与真正停止阈值仍是 LOCAL-CHOICE；原版 Continue/退出按钮的精确请求、尸体/召唤物/弹体存续逐类规则未恢复（不能复制 Wave opcode 21/34）；主动切图只保留 `LeaveKind::transfer` 事件类型，实际跨图在 W3 |
 | 验证 | `npm run compile:map`（compiled SHA 见上）；`ctest --test-dir build/world/native --output-on-failure` 9/9；`npm run test:unit` 15/15；`npm run verify:standalone` 9/9；`npm run test:browser -- --case 'W1-*'` 9/9；`--case W2-G2`、`--case W2-G3` 通过。报告目录：`reports/local/w2-g2/`、`reports/local/w2-g3/`、`reports/local/w2-w1-regression2/` | **通过**。这些是本地生成物，不入库；重跑会覆盖 |
 
-下一项：W2.5（G4）Basic/Rose/弹体与低级怪基础战斗，前置 W2.4 已满足。
+### W2 G4/G5 实施记录（2026-11-30）
+
+基线仍为 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`；未修改原件。G4/G5 的浏览器报告都是本地生成物，重跑会覆盖。
+
+| 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
+| --- | --- | --- |
+| W2.5 G4（基础战斗、回充与事件顺序） | [战斗与提交顺序](../docs/combat.md)、[战斗投影](../docs/protocol/combat-projection.md)、`server/wire/combat_projection.hpp`、`server/world/world_instance.*`、`data/catalog/w2-basic.json#localSimulation`、`data/rules/rules.json`；`world_combat` 原生测试；`W2-03`/`W2-04`/`W2-08` 浏览器 case | **已关闭 G4 退出条件**：真实 Garden 坐标上完成一次花瓣/本体接触→HealthChange（cause/attacker/owner/life/tick）→唯一死亡→掉落→拾取；Basic/Rose/Missile/Rock/Ladybug/Ant Baby 的行为、接触冷却、花瓣回充新代际、Missile 首撞/寿命、Rose 治疗、两人竞争与击退均有原生断言。残余：全部伤害/冷却/半径/速度/AI 为 LOCAL-CHOICE；分节共伤、护甲/debuff、PvP、完整效果族、命中闪光/伤害数字/拾取飞行动画仍 UNKNOWN，留 W4 |
+| W2.6（最小拾取事务、阵亡/继续/重生/重连） | [拾取提交契约](../docs/pickup-transactions.md)；`server/store/guests.*` schema v2、`pickup_operations` 不可变账本、`pickup_outbox`、`user_version` 迁移；`world_store`/`world_world_session` 原生测试；`W2-04`、`W2-05`、`W2-06` 浏览器 case | **已关闭退出条件**：世界同步调用 `Guests::pickup`，只有 SQLite `BEGIN IMMEDIATE` 提交成功才删除掉落/投影 pickup；同 key 重放不重复奖励、异账号 claim/冲突拒绝、崩溃回滚、重启恢复库存/版本/未投递通知；原版 Continue 请求91+16创建新 LifeId/EntityId 并删除尸体，旧 life/旧 ACK/旧输入不移动新生命。残余：官方掉率、共享/归属规则、新号赠送仍 UNKNOWN |
+| W2.7 G5（隔离真实浏览器闭环） | `tools/client/w2-cases.mjs` 的 `W2-01`..`W2-08`：单人四方向/攻防、双人同图、墙/角落/花瓣碰撞、正常战斗阵亡+原 Continue、掉落三客户端争抢/重连/重启、物理断线重连+重复身份重绑、丢包/延时/抖动/队列饱和、手动时钟与实时时钟及正式宿主无开发路由；报告 `reports/local/w2-final4/report.json`；W1 全回归 `reports/local/w2-w1-regression4/report.json` | **已关闭 G5 退出条件**：10 个 W2 case（含 W2-G2/G3）全部通过；每个 case 记录真实 socket 开关、协议结果数与最终画面；最终页面 tick 不超过服务端已发送 tick，控制 handle 与权威 body 一致。残余：W2-06 的“替换 document 旧输入/旧 ACK”由 `world_session_test` 原生覆盖，浏览器 case 覆盖物理断线重连与重复身份重绑定；真实跨进程/公网条件仍留 W9 |
+| 验证 | `npm run build`；`ctest --test-dir build/world/native --output-on-failure` 11/11；`npm run test:unit` 18/18；`npm run verify:standalone` 11/11；`npm run test:browser -- --case 'W2-*'` 10/10；`npm run test:browser -- --case 'W1-*'` 9/9 | **通过**。所有战斗/拾取数值仍是本地选择，不能据此宣称官方同版校准 |
+
+下一项：W3.1（M0/M1：全量 map/tileset 转换），前置 W2.3 已满足。W2 的完成只表示单图基础闭环成立，不表示完整花瓣/怪物/经济/特殊模式完成。
 
 ## W3：完整持续世界
 

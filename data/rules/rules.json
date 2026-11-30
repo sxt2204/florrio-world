@@ -1,7 +1,7 @@
 {
   "schema": "world.rules/1",
   "packageId": "world-rules",
-  "version": "2026.11.30-w2g2",
+  "version": "2026.11.30-w2",
   "description": "Local development rules package. Every numeric value states its evidence status; UNKNOWN values are intentionally null and must not be replaced by a guess.",
   "parameters": {
     "simulation.stepMs": {
@@ -26,7 +26,7 @@
       "value": 5000,
       "unit": "ms",
       "status": "LOCAL-CHOICE",
-      "note": "Development persistence cadence. W5 defines the real transaction boundary."
+      "note": "Reserved batch cadence for noncritical saves; W2 pickup inventory/ledger/outbox commits synchronously in one SQLite transaction."
     },
     "simulation.maxCatchUpSteps": {
       "value": 8,
@@ -38,14 +38,14 @@
       "value": 512,
       "unit": "simulation-units/tile",
       "status": "MEASURED",
-      "note": "Garden TMJ tile space to simulation space is not measured. Recover it from the original consumer and CAP-02 motion; do not multiply by the legacy project's 5 or infer it from a 512-pixel tile.",
+      "note": "Garden embedded grid has 512-unit tiles; the spawn rectangle center agrees with the original consumer. This is a current Garden coordinate measurement.",
       "evidence": "data/maps/garden.compiled.json#grid.tileWidth=512; the respawn_area center (20736,24320) is the same value the W1 original browser consumed"
     },
     "coordinates.simulationToWireUnits": {
       "value": 1,
       "unit": "simulation-units/wire-unit",
       "status": "MEASURED",
-      "note": "Whether the component 4/25 transform values share simulation units is not established. Conversion is refused while this is UNKNOWN.",
+      "note": "W1/W2 original consumer observations confirm 1:1 simulation-to-transform values at the sampled Garden points.",
       "evidence": "reports/local/w1-all/W1-world-stages.json: component 4 x/y and camera 94/95 were sent as 20736/24320 and rendered at the world point; simulation and wire units are 1:1 in the W1 consumer sample"
     },
     "movement.maxSpeed": {
@@ -70,13 +70,13 @@
       "value": 100.0,
       "unit": "health",
       "status": "LOCAL-CHOICE",
-      "note": "Placeholder for the G3 life state machine; combat values arrive with G4."
+      "note": "W2 player health local choice; the original consumer receives a normalized health byte."
     },
     "player.respawnDelayMs": {
-      "value": 3000.0,
+      "value": 0,
       "unit": "ms",
       "status": "LOCAL-CHOICE",
-      "note": "Development death-to-respawn choice; the current original Continue UI message is not yet recovered."
+      "note": "No automatic respawn delay. Only a valid original Continue request 91 can request a new life; damage protection is combat.respawn_protection."
     },
     "input.attackBit": {
       "value": 1,
@@ -95,6 +95,96 @@
       "unit": "bit",
       "status": "LOCAL-CHOICE",
       "note": "Baseline bit observed in every in-world command 65 sample."
+    },
+    "combat.contact_cooldown": {
+      "value": 0.5,
+      "unit": "s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.orbit_speed": {
+      "value": 2,
+      "unit": "rad/s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.neutral_radius": {
+      "value": 65,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.attack_radius": {
+      "value": 110,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.defend_radius": {
+      "value": 35,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.knockback_distance": {
+      "value": 18,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.pickup_radius": {
+      "value": 65,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.mob_speed": {
+      "value": 65,
+      "unit": "simulation-units/s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.mob_aggro_radius": {
+      "value": 550,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.projectile_speed": {
+      "value": 500,
+      "unit": "simulation-units/s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.projectile_lifetime": {
+      "value": 1.8,
+      "unit": "s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.missile_activation": {
+      "value": 0.5,
+      "unit": "s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.rose_activation": {
+      "value": 1.5,
+      "unit": "s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.rose_heal": {
+      "value": 7.5,
+      "unit": "health",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+    },
+    "combat.respawn_protection": {
+      "value": 2,
+      "unit": "s",
+      "status": "LOCAL-CHOICE",
+      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
     }
   },
   "unknowns": [

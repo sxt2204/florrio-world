@@ -1,0 +1,55 @@
+// Read-only observations tied to docs/protocol/combat-projection.md's frozen
+// artifact. No network/UI handler is called and no Wasm memory is written.
+export async function readCombatScene(page) {
+  return page.evaluate(() => {
+    const root = 5277400;
+    const u32 = (p) => Module.HEAPU32[p >>> 2];
+    const result = [];
+    for (let group = 0; group < 64; ++group) {
+      const chunk = u32(root + 1512 + group * 4);
+      if (!chunk || chunk + 512 * 408 > Module.HEAPU8.length) continue;
+      for (let index = 0; index < 512; ++index) {
+        const entity = chunk + index * 408;
+        const handle = u32(entity + 28);
+        if (handle <= 32767 || (handle & 32767) !== group * 512 + index) continue;
+        const transform = u32(entity + 72);
+        if (!transform) continue;
+        const petal = u32(entity + 76), health = u32(entity + 80);
+        const style = u32(entity + 84), mob = u32(entity + 96), drop = u32(entity + 100);
+        result.push({
+          handle, entity, player: u32(entity + 64), transform,
+          style: style ? {
+            pointer: style, flags: Module.HEAPU8[style + 12],
+            type: Module.HEAPU8[style + 13], visible: Module.HEAPU8[style + 24],
+          } : null,
+          x: Module.HEAPF32[(transform + 28) >>> 2],
+          y: Module.HEAPF32[(transform + 24) >>> 2],
+          health: health ? Module.HEAPU8[health + 12] : null,
+          secondaryHealth: health ? Module.HEAPU8[health + 13] : null,
+          petal: petal ? {
+            pointer: petal, type: Module.HEAPU8[petal + 12],
+            rarity: Module.HEAPU8[petal + 13], renderer: u32(petal + 24),
+          } : null,
+          mob: mob ? {
+            pointer: mob, type: Module.HEAPU8[mob + 12],
+            rarity: Module.HEAPU8[mob + 13], renderer: u32(mob + 32),
+          } : null,
+          drop: drop ? {
+            pointer: drop, type: Module.HEAPU8[drop + 12],
+            rarity: Module.HEAPU8[drop + 13], variant: Module.HEAPU8[drop + 14],
+            renderer: u32(drop + 32),
+          } : null,
+        });
+      }
+    }
+    const inventory = Array.from(Module.HEAPU32.subarray(5429328 >>> 2, (5429328 >>> 2) + 1190));
+    return {
+      entities: result,
+      inventory,
+      nonzeroInventory: inventory.flatMap((count, index) => count ? [{ type: Math.floor(index / 10), rarity: index % 10, count }] : []),
+      now: performance.now(),
+      lastDraw: window.__worldProbe.canvasLastDraw,
+      labels: { ...window.__worldProbe.labelLastSeen },
+    };
+  });
+}

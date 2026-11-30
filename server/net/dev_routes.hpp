@@ -32,7 +32,9 @@ struct DevAccess {
   std::function<void(const std::function<bool(DevSession&)>&)> each_game_session;
   std::function<std::size_t(std::string_view reason)> close_game_sockets;
   std::function<std::string()> diagnostic;
-  std::function<std::string()> spawn_world_fixture;
+  std::function<std::string(std::string_view)> spawn_world_fixture;
+  std::function<std::string(std::string_view, std::size_t)> clock_control;
+  std::function<std::string()> saturate_output;
   std::function<std::string()> kill_world_player;
   std::function<std::string()> respawn_world_player;
 };

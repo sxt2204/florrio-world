@@ -1,0 +1,291 @@
+#include "sim/player_input.hpp"
+#include "world/garden_map.hpp"
+#include "world/world_instance.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <set>
+#include <stdexcept>
+#include <string>
+
+namespace core = world::core;
+namespace sim = world::sim;
+namespace w = world::world;
+
+namespace {
+int failures{};
+void check(bool condition, const std::string& message) {
+  if (!condition) {
+    ++failures;
+    std::cerr << "FAIL " << message << '\n';
+  }
+}
+std::unique_ptr<w::WorldInstance> make_world() {
+  auto result = std::make_unique<w::WorldInstance>(
+      core::WorldInstanceId(1),
+      w::GardenMap::load(std::string(WORLD_SOURCE_ROOT) + "/data/maps/garden.compiled.json"), 42);
+  result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  result->enqueue_fixture("empty");
+  result->step(0.05);
+  return result;
+}
+const sim::PlayerRecord& player(const w::WorldInstance& instance) {
+  return *instance.players().find_account(core::AccountId(1));
+}
+core::EntityId entity_named(const w::WorldInstance& instance, w::EntityKind kind,
+                            const std::string& name) {
+  for (const auto& entity : instance.visible_entities()) {
+    if (entity.kind == kind && entity.name == name) {
+      return entity.id;
+    }
+  }
+  return {};
+}
+std::size_t events(const w::WorldInstance& instance, const std::string& type,
+                   core::EntityId entity = {}) {
+  return static_cast<std::size_t>(
+      std::count_if(instance.events().begin(), instance.events().end(), [&](const auto& event) {
+        return event.type == type && (!entity.valid() || event.entity == entity);
+      }));
+}
+void step(w::WorldInstance& instance, unsigned count) {
+  for (unsigned index = 0; index < count; ++index) {
+    instance.step(0.05);
+  }
+}
+void action(w::WorldInstance& instance, std::uint32_t sequence, std::uint8_t buttons,
+            double angle = 0, double distance = 0) {
+  const auto accepted = instance.enqueue_input(core::ConnectionId(1), player(instance).life,
+                                               {sequence, buttons, angle, distance, 255, 1});
+  check(accepted, "finite controller input is queued");
+  instance.step(0.05);
+}
+
+void collision_death_recharge_and_pickup() {
+  auto instance = make_world();
+  const auto life = player(*instance).life;
+  const auto body_id = player(*instance).body;
+  const auto position = instance->bodies().find(body_id)->position;
+  const auto old_petal = entity_named(*instance, w::EntityKind::petal, "Basic");
+  const auto target = instance->spawn_mob("Rock", position + core::Vec2{45, 0}, 35, 15);
+  instance->step(0.05);
+  check(!instance->bodies().find(target), "real body/petal contacts kill the target");
+  check(events(*instance, "death", target) == 1, "simultaneous contacts settle one death");
+  check(instance->drops().size() == 1, "one mob death creates one drop");
+  check(!instance->bodies().find(old_petal), "contact breaks the fragile Basic petal");
+  bool traced{};
+  bool body_contact{};
+  for (const auto& event : instance->events()) {
+    if (event.type == "health-change" && event.entity == target && event.value < 0) {
+      traced |= event.cause == "petal-contact" && event.attacker == old_petal &&
+                event.owner == core::AccountId(1) && event.attacker_life == life &&
+                event.tick == instance->tick();
+      body_contact |= event.cause == "body-contact";
+    }
+  }
+  check(traced && body_contact,
+        "the same mob can receive body and petal damage with exact attacker/cause/life/tick");
+  step(*instance, 52);
+  const auto new_petal = entity_named(*instance, w::EntityKind::petal, "Basic");
+  check(new_petal.valid() && new_petal != old_petal,
+        "recharge materializes a fresh generational entity");
+  check(events(*instance, "death", target) == 1 && instance->drops().size() == 1,
+        "later snapshots cannot settle the old death or drop twice");
+  std::set<std::string> committed;
+  unsigned attempts{};
+  instance->set_pickup_handler([&](core::AccountId account, const w::DroppedItem& drop) {
+    ++attempts;
+    check(account == core::AccountId(1) && drop.type == 1 && drop.rarity == 1 && drop.count == 1,
+          "pickup uses a typed local Basic drop");
+    return committed.insert(drop.key).second;
+  });
+  instance->step(0.05);
+  // Knockback moved the body away from the drop; approach with real commands.
+  for (std::uint32_t sequence = 1; !instance->drops().empty() && sequence < 30; ++sequence) {
+    action(*instance, sequence, sim::input_baseline_bit, 0, 100);
+  }
+  check(instance->drops().empty() && attempts == 1 && committed.size() == 1,
+        "approach commits the drop exactly once before removal");
+  step(*instance, 40);
+  check(attempts == 1 && events(*instance, "pickup") == 1,
+        "remaining near the committed drop does not call the transaction again");
+}
+
+void commit_failure_and_two_player_race() {
+  auto instance = make_world();
+  const auto position = instance->bodies().find(player(*instance).body)->position;
+  instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  instance->step(0.05);
+  instance->spawn_drop("Basic", 1, position + core::Vec2{32, 0});
+  unsigned attempts{};
+  core::AccountId winner;
+  instance->set_pickup_handler([&](core::AccountId account, const w::DroppedItem&) {
+    ++attempts;
+    if (attempts == 1) {
+      return false;
+    }
+    winner = account;
+    return true;
+  });
+  instance->step(0.05);
+  check(instance->drops().size() == 1 && events(*instance, "pickup") == 0,
+        "failed durable commit leaves drop visible and emits no pickup");
+  step(*instance, 11);
+  check(instance->drops().empty() && attempts == 2 && winner == core::AccountId(1),
+        "simultaneous contenders select one deterministic claimant, retrying boundedly");
+  check(events(*instance, "pickup") == 1, "two nearby players receive only one pickup event");
+}
+
+void orbit_rose_and_projectile() {
+  auto instance = make_world();
+  auto basic = entity_named(*instance, w::EntityKind::petal, "Basic");
+  action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
+  check(std::abs(instance->profile(basic)->orbit_radius - 110) < 1e-9,
+        "attack expands the same authoritative orbit");
+  action(*instance, 2, sim::input_baseline_bit | sim::input_defend_bit);
+  check(std::abs(instance->profile(basic)->orbit_radius - 35) < 1e-9,
+        "defend retracts the orbit independently from attack");
+  action(*instance, 3, sim::input_baseline_bit);
+  instance->profile(player(*instance).body)->health = 50;
+  const auto old_rose = entity_named(*instance, w::EntityKind::petal, "Rose");
+  step(*instance, 30);
+  check(instance->profile(player(*instance).body)->health == 57.5,
+        "Rose applies a bounded authoritative heal to an injured owner");
+  check(!instance->bodies().find(old_rose) && events(*instance, "petal-broken", old_rose) == 1,
+        "Rose activation enters its own reload state");
+  step(*instance, 72);
+  check(entity_named(*instance, w::EntityKind::petal, "Rose").valid(),
+        "Rose returns after a separate cooldown");
+
+  auto shots = make_world();
+  action(*shots, 1, sim::input_baseline_bit | sim::input_attack_bit);
+  step(*shots, 9);
+  const auto projectile = entity_named(*shots, w::EntityKind::projectile, "Missile");
+  check(projectile.valid(), "held attack launches a genuine Missile entity");
+  if (projectile.valid()) {
+    const auto position = shots->bodies().find(projectile)->position;
+    const auto velocity = shots->profile(projectile)->velocity;
+    const auto target = shots->spawn_mob("Rock", position + velocity * 0.2, 30, 20);
+    step(*shots, 5);
+    check(!shots->bodies().find(projectile) && !shots->bodies().find(target),
+          "flying Missile sweeps its path, deals damage and expires on first hit");
+    check(events(*shots, "projectile-hit", projectile) == 1 && events(*shots, "death", target) == 1,
+          "projectile and target settle once");
+  }
+  action(*shots, 2, sim::input_baseline_bit);
+  step(*shots, 50);
+  check(entity_named(*shots, w::EntityKind::petal, "Missile").valid(),
+        "Missile emitter recharges independently from its launched shot");
+
+  auto lifetime = make_world();
+  action(*lifetime, 1, sim::input_baseline_bit | sim::input_attack_bit);
+  step(*lifetime, 9);
+  const auto expired = entity_named(*lifetime, w::EntityKind::projectile, "Missile");
+  action(*lifetime, 2, sim::input_baseline_bit);
+  step(*lifetime, 40);
+  check(!lifetime->bodies().find(expired) && events(*lifetime, "projectile-expired", expired) == 1,
+        "a missed projectile has a bounded lifetime");
+}
+
+void cooldown_knockback_and_death_life() {
+  auto instance = make_world();
+  instance->enqueue_fixture("wall");
+  auto rules = instance->combat_rules();
+  rules.knockback_distance = 0.0001;
+  instance->set_combat_rules(rules);
+  instance->step(0.05);
+  const auto body = player(*instance).body;
+  check(instance->profile(body)->health == 90, "first wall contact damages once");
+  step(*instance, 8);
+  check(instance->profile(body)->health == 90, "held contact respects a per-pair cooldown");
+  step(*instance, 3);
+  check(instance->profile(body)->health == 80, "contact can damage again after cooldown");
+  rules.knockback_distance = 18;
+  instance->set_combat_rules(rules);
+  step(*instance, 80);
+  const auto position = instance->bodies().find(body)->position;
+  check(position.finite() && !instance->map().blocked(position, 25),
+        "repeated knockback toward a real Garden wall remains finite and outside collision");
+
+  auto death = make_world();
+  const auto old_life = player(*death).life;
+  const auto old_body = player(*death).body;
+  death->enqueue_fixture("death");
+  death->step(0.05);
+  check(player(*death).phase == sim::PlayerPhase::dead && death->profile(old_body)->health == 0,
+        "normal mob combat sets the original death UI's corpse health to zero");
+  check(death->view(old_body).has_value() && !death->view(old_body)->alive,
+        "dead player body remains projected until Continue creates a new life");
+  check(!entity_named(*death, w::EntityKind::petal, "Basic").valid(),
+        "death removes owned petals and stops future attacks");
+  const auto dead_position = death->bodies().find(old_body)->position;
+  action(*death, 1, sim::input_baseline_bit | sim::input_attack_bit, 0, 100);
+  check(death->bodies().find(old_body)->position == dead_position &&
+            events(*death, "death", old_body) == 1,
+        "held dead inputs do not move or settle another death");
+  death->enqueue_respawn(core::ConnectionId(1), old_life);
+  death->step(0.05);
+  check(player(*death).life != old_life && player(*death).body != old_body,
+        "Continue response allocates a new life and generation");
+  check(player(*death).phase == sim::PlayerPhase::alive &&
+            death->profile(player(*death).body)->health == 100 &&
+            events(*death, "damage-blocked") == 1,
+        "respawn protection prevents the remaining contact hazard from killing the new life");
+  const auto new_position = death->bodies().find(player(*death).body)->position;
+  death->enqueue_input(core::ConnectionId(1), old_life,
+                       {2, sim::input_baseline_bit, 0, 100, 255, 1});
+  death->step(0.05);
+  check(death->bodies().find(player(*death).body)->position == new_position,
+        "queued old-life controls cannot act on the respawn");
+}
+
+void pursuit_determinism_and_event_bounds() {
+  auto first = make_world();
+  auto second = make_world();
+  const auto start = first->bodies().find(player(*first).body)->position;
+  const auto mob = first->spawn_mob("Ladybug", start + core::Vec2{300, 0}, 30, 60);
+  second->spawn_mob("Ladybug", start + core::Vec2{300, 0}, 30, 60);
+  const auto before = first->bodies().find(mob)->position;
+  step(*first, 10);
+  step(*second, 10);
+  check(first->bodies().find(mob)->position.x < before.x,
+        "pursuing mob changes authoritative position toward a living target");
+  for (std::uint32_t index = 1; index <= 240; ++index) {
+    const auto buttons = static_cast<std::uint8_t>(sim::input_baseline_bit |
+                                                   (index % 2 ? sim::input_attack_bit : 0));
+    action(*first, index, buttons, 0.1, index < 12 ? 50 : 0);
+    action(*second, index, buttons, 0.1, index < 12 ? 50 : 0);
+  }
+  check(first->digest() == second->digest(),
+        "combat replay includes health, reload and contact state");
+  for (std::uint32_t index = 241; index < 2400; ++index) {
+    action(*first, index, sim::input_baseline_bit);
+  }
+  check(first->events().size() == 2048 && first->events().front().sequence > 1,
+        "events retain several ticks in a bounded ring with monotonic cursors");
+  for (std::size_t index = 1; index < first->events().size(); ++index) {
+    check(first->events()[index].sequence == first->events()[index - 1].sequence + 1,
+          "snapshot repetition cannot rewind the world event cursor");
+  }
+}
+}  // namespace
+
+int main() {
+  try {
+    collision_death_recharge_and_pickup();
+    commit_failure_and_two_player_race();
+    orbit_rose_and_projectile();
+    cooldown_knockback_and_death_life();
+    pursuit_determinism_and_event_bounds();
+  } catch (const std::exception& error) {
+    std::cerr << "combat test threw: " << error.what() << '\n';
+    return 1;
+  }
+  if (failures != 0) {
+    std::cerr << failures << " combat failure(s)\n";
+    return 1;
+  }
+  std::cout << "W2 combat, reload, pickup handoff and life contracts passed\n";
+}

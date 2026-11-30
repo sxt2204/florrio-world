@@ -33,7 +33,7 @@ u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 
 - `angle` / `distance` 是**从玩家指向鼠标世界点的相对极坐标**：方向为 `(cos(angle), sin(angle))`，距离为 `distance`（模拟单位）。原件 `f1937` 用 `distance / 100` 缩放预测速度；服务端当前取 `min(maxSpeed * dt, distance)`，最大速度是 LOCAL-CHOICE `220 units/s`。
 - `distance <= movement.inputTargetStop (0.001)` 是显式停止，不移动。
-- `buttons` 的 bit0/bit1 被本地映射为 attack/defend（`input.attackBit=1`、`input.defendBit=2`）；bit2 是每次都出现的 baseline。具体左右键标签仍是 LOCAL-CHOICE。
+- `buttons` 的 bit0/bit1 被本地映射为 attack/defend（`input.attackBit=1`、`input.defendBit=2`）；bit2 是每次都出现的 baseline。原版真实鼠标输入验证左键对应 attack，右键对应 defend；官方速度/半径仍为 LOCAL-CHOICE。
 - `field3`、`zoom` 保留但当前不改世界状态。
 - 每条可靠记录带 `sequence`。同一连接的新序列才覆盖旧输入；重复/旧序列不重复移动。
 - 输入在 `WorldInstance::step` 的 tick 边界消费；`LifeAuthority` 再次校验连接票据、`LifeId`、map/world 与距离上限。
@@ -41,7 +41,8 @@ u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 ## 3. 控制权限
 
 - 一个连接同一时刻只有一张票据：`AccountId + LifeId + EntityId`。
-- 一个生命同一时刻只被一个连接控制；重复账号连接由 `Sessions` 复用同一逻辑 session，最新连接 `control_connection` 重绑，旧连接只读且输入被拒绝。
+- 一个生命同一时刻只被一个连接控制；每次新 document 的 hello48 创建独立逻辑组，最新身份组持有控制权；同一组的 op49 物理池共用可靠序号和投影。旧身份组的输入、旧 op49 和离线清理不能夺回控制权，Ready 后仍只重绑同一个活体。
+- 被替换的旧 document 保持物理 socket 但只读：服务端看到 `sessions_.current` 为假时丢弃输入，并继续发送空的顺序快照防止原客户端因无流自动重连、再以新 document 抢回控制权；旧组不再收到任何世界投影。`tests/native/world_session_test.cpp` 的 `replacement_pickup_resume` 验证旧输入、旧 resume、旧 ACK 均不污染新 document。
 - 旧 `LifeId`、旧代际 `EntityId`、旧 epoch/sequence 都不会命中新生命：`LifeAuthority` 返回 `stale_life`/`unauthorized_connection`/`dead`，`PlayerRegistry` 在移动前拒绝。
 - 死亡后的连续按键只进入拒绝日志，不改变尸体位置；重生后旧 ACK/旧输入不会移动新身体。
 
@@ -53,11 +54,12 @@ u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 
 - 原生：`tests/native/world_test.cpp` 覆盖 `join → move → duplicate identity → kill → dead input → respawn new LifeId → old life input rejected → voluntary leave/rejoin`、attack/defend/stop、确定性与碰撞样本。
 - 浏览器：`npm run test:browser -- --case W2-G3` 用原版客户端验证四方向移动、attack/defend、停止、死亡后输入与重生新生命；`W2-G2` 验证原版消费 Garden 实体 fixture。
-- 未覆盖：原版 Continue/退出按钮的精确请求仍未恢复；G3 通过测试宿主触发死亡/重生，不把 Wave 的 opcode 21/34 结算移植进当前世界。
+- W2 G4/G5：原版 `f2078 → f2442` 的 Continue 发送空可靠请求91，`f1501` 的空请求16清理原UI。服务端保留零血尸体供原UI绘制，Continue 后删除旧身体并分配新LifeId/EntityId与wire代际；新生命有2秒明确本地的伤害保护。
+- `tests/native/world_session_test.cpp` 覆盖实际协议批次、旧life/旧resume、唯一拾取与receipt/outbox；W2-04使用真实战斗阵亡与原Continue按钮，无刷新或开发respawn代替。
 
 ## 6. 残余未知
 
 - 官方 movement speed/acceleration、停止阈值、tick 率。
-- command 65 bit0/bit1 与鼠标左右键的正式对应。
-- 死亡 UI 的 Continue/退出请求、尸体/召唤物/弹体存续逐类规则（G4 扩展）。
+- command65 field3/zoom的完整游戏语义。
+- standalone Close/退出请求的完整业务语义；完整救援与召唤物规则留W3/W4。本地当前死亡立即删除所属花瓣/弹体，尸体保留至Continue。
 - 官方重复连接/旧连接策略；当前是本地“一个账号一个生命、一个控制者”的确定性策略。

@@ -4,8 +4,8 @@
     "petals": "reference/2026-11-30/exports/petals.jsonl",
     "mobs": "reference/2026-11-30/exports/mobs.jsonl"
   },
-  "status": "first-closed-loop",
-  "note": "Only the ids/sids and displayed stats below are used by the G2 fixture. Missing battle fields stay null, not guessed; G4 extends this catalog.",
+  "status": "w2-local-combat",
+  "note": "IDs/sids and tooltip fields are frozen-client evidence. localSimulation explicitly selects replaceable development values; it does not claim official damage, cooldown, collision, reward or AI behaviour.",
   "petals": [
     {
       "id": 1,
@@ -79,9 +79,136 @@
   ],
   "projectile": {
     "sid": "missile",
-    "speed": null,
-    "lifetimeMs": null,
-    "collisionRadius": null,
-    "status": "unknown"
+    "speed": 500,
+    "lifetimeMs": 1800,
+    "collisionRadius": 10,
+    "status": "LOCAL-CHOICE",
+    "officialStatus": "UNKNOWN",
+    "implementation": "server/world/world_instance.cpp#update_projectiles"
+  },
+  "localSimulation": {
+    "status": "LOCAL-CHOICE",
+    "implementation": "server/world/world_instance.cpp; server/world/world_instance.hpp#CombatRules",
+    "note": "The displayed values above do not prove official server values. These are explicit local choices for the W2 acceptance loop, including when a tooltip number is reused.",
+    "phaseOrder": [
+      "commands-and-life",
+      "input",
+      "petal-orbits-and-triggers",
+      "mob-movement",
+      "projectile-movement",
+      "player-separation",
+      "broad-phase-and-exact-circle-sweeps",
+      "ordered-health-changes",
+      "single-death-and-drops",
+      "durable-pickup-commit",
+      "events-and-projection"
+    ],
+    "player": {
+      "collisionRadius": 25,
+      "displayRadius": 25,
+      "health": 100,
+      "bodyDamage": 5
+    },
+    "petals": [
+      {
+        "type": 1,
+        "sid": "basic",
+        "collisionRadius": 16,
+        "displayRadius": 16,
+        "health": 10,
+        "damage": 10,
+        "reloadMs": 2500
+      },
+      {
+        "type": 5,
+        "sid": "rose",
+        "collisionRadius": 14,
+        "displayRadius": 14,
+        "health": 5,
+        "damage": 5,
+        "reloadMs": 3500,
+        "activationMs": 1500,
+        "heal": 7.5,
+        "condition": "injured alive owner and attack not held"
+      },
+      {
+        "type": 9,
+        "sid": "missile",
+        "collisionRadius": 10,
+        "displayRadius": 10,
+        "health": 2,
+        "damage": 35,
+        "reloadMs": 1500,
+        "activationMs": 500,
+        "condition": "attack held; shot follows current aim angle"
+      }
+    ],
+    "orbit": {
+      "angularSpeedRadiansPerSecond": 2,
+      "neutralRadius": 65,
+      "attackRadius": 110,
+      "defendRadius": 35,
+      "simultaneousButtons": "defend radius takes priority"
+    },
+    "contacts": {
+      "cooldownMs": 500,
+      "scope": "unordered generational entity pair",
+      "bodyAndPetalMayBothHit": true,
+      "playerVersusPlayer": false,
+      "armor": "not applied in W2; official formula UNKNOWN",
+      "knockbackDistance": 18,
+      "wallResolution": "GardenMap::resolve_move with collision radius"
+    },
+    "mobs": {
+      "contactDamage": 10,
+      "stationary": [
+        "rock"
+      ],
+      "pursuing": [
+        "ladybug",
+        "ant_baby"
+      ],
+      "speed": 65,
+      "aggroRadius": 550,
+      "initialPositionsRelativeToSpawn": [
+        [
+          320,
+          0
+        ],
+        [
+          800,
+          240
+        ],
+        [
+          -800,
+          -280
+        ]
+      ],
+      "respawn": "W3 ecology; W2 does not create waves"
+    },
+    "drop": {
+      "type": 1,
+      "rarity": 1,
+      "count": 1,
+      "chance": 1,
+      "contribution": "highest applied damage; account ID breaks ties; recorded separately from pickup",
+      "claim": "public single claimant; account ID arbitrates simultaneous tick contenders",
+      "pickupRadius": 65,
+      "retryAfterFailedCommitMs": 500,
+      "durableKey": "host boot epoch + WorldInstanceId + monotonic drop sequence",
+      "officialStatus": "UNKNOWN"
+    },
+    "retention": {
+      "worldEvents": 2048,
+      "entities": 4096,
+      "drops": 1024,
+      "pendingConnections": 1024
+    },
+    "death": {
+      "playerCorpse": "retained with health zero until respawn",
+      "ownedPetalsAndProjectiles": "removed at death; no post-death shots or healing",
+      "respawn": "new LifeId and generational EntityId; cooldowns reinitialized",
+      "respawnProtectionMs": 2000
+    }
   }
 }

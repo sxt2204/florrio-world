@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { root, verifyReference } from './verify.mjs';
 import { adaptClient } from './adapt.mjs';
 import { discoveryResponse } from './discovery.mjs';
+import { createNetworkFixture } from '../../tests/browser/network-fixture.mjs';
 
 export async function startWorldHost({
   port = 0,
@@ -14,6 +15,7 @@ export async function startWorldHost({
   nativeBinary = path.join(root, 'build/world/native/world_host'),
   database = path.join(root, 'data/local/guests.sqlite'),
   discovery = 'normal',
+  transport,
 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
   if (!['normal', 'offline', 'empty'].includes(discovery))
@@ -26,6 +28,7 @@ export async function startWorldHost({
     contentType: 'text/javascript; charset=utf-8',
   });
   const adapted = staticOnly ? null : adaptClient();
+  const networkFixture = transport === undefined ? null : createNetworkFixture(transport);
   const csp =
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'";
   let backendPort, child;
@@ -42,7 +45,7 @@ export async function startWorldHost({
     const testPost =
       !staticOnly &&
       request.method === 'POST' &&
-      ['/world/test/disconnect', '/world/test/notice', '/world/test/projection', '/world/test/fixture', '/world/test/kill', '/world/test/respawn'].includes(route);
+      ['/world/test/disconnect', '/world/test/notice', '/world/test/projection', '/world/test/fixture', '/world/test/kill', '/world/test/respawn', '/world/test/clock', '/world/test/saturate'].includes(route);
     if (!['GET', 'HEAD'].includes(request.method) && !testPost) {
       response.writeHead(405).end();
       return;
@@ -146,8 +149,11 @@ export async function startWorldHost({
       for (let i = 0; i < request.rawHeaders.length; i += 2)
         handshake += `${request.rawHeaders[i]}: ${request.rawHeaders[i + 1]}\r\n`;
       upstream.write(handshake + '\r\n');
-      if (head.length) upstream.write(head);
-      socket.pipe(upstream).pipe(socket);
+      if (networkFixture) networkFixture.pipe(socket, upstream, head);
+      else {
+        if (head.length) upstream.write(head);
+        socket.pipe(upstream).pipe(socket);
+      }
       socket.resume();
     });
     upstreamSockets.add(upstream);
@@ -170,6 +176,7 @@ export async function startWorldHost({
   function close() {
     return (closePromise ??= (async () => {
       backendPort = undefined;
+      networkFixture?.close();
       for (const socket of sockets) socket.destroy();
       for (const socket of upstreamSockets) socket.destroy();
       server.closeAllConnections();
@@ -252,6 +259,7 @@ export async function startWorldHost({
     url,
     manifest,
     adaptation: adapted?.audit,
+    transport: networkFixture,
     close,
     get nativeLog() {
       return nativeLog;

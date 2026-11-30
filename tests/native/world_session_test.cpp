@@ -1,0 +1,354 @@
+#include "app/session.hpp"
+#include "core/json.hpp"
+#include "wire/identity.hpp"
+#include "world/garden_map.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+#include <numeric>
+#include <stdexcept>
+
+namespace app = ::world::app;
+namespace core = ::world::core;
+namespace sim = ::world::sim;
+namespace wire = ::world::wire;
+namespace w = ::world::world;
+using Bytes = app::Bytes;
+
+namespace {
+void require(bool value, const char* message) {
+  if (!value) {
+    throw std::runtime_error(message);
+  }
+}
+struct TemporaryDirectory {
+  std::filesystem::path path =
+      std::filesystem::temp_directory_path() /
+      ("world-session-integration-" +
+       std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  TemporaryDirectory() { std::filesystem::create_directory(path); }
+  ~TemporaryDirectory() {
+    std::error_code ignored;
+    std::filesystem::remove_all(path, ignored);
+  }
+};
+Bytes hello(std::string_view token) {
+  return wire::Writer{}.u8(48).cstring(wire::identity_build).cstring(token)
+      .cstring(wire::identity_build).bytes;
+}
+struct Request {
+  std::uint32_t sequence{}, command{};
+  Bytes payload;
+};
+Bytes requests(std::initializer_list<Request> records) {
+  wire::Writer body;
+  for (const auto& request : records) {
+    body.varuint(request.sequence).varuint(request.command).append(request.payload);
+  }
+  for (std::size_t i = 0; i < body.bytes.size(); ++i) {
+    body.bytes[i] ^= wire::reliable_payload_key[i & 255];
+  }
+  return wire::Writer{}.u8(1).varuint(0).append(body.bytes).bytes;
+}
+Bytes input(float angle, float distance, std::uint8_t buttons = 4) {
+  return wire::Writer{}.u8(buttons).f32(angle).f32(distance).u8(0).f32(1).bytes;
+}
+
+// This observer reads only the frozen protocol envelope and full profile. The
+// live Garden, player authority, pickup transaction and projection are real.
+struct Client {
+  app::Session session;
+  wire::Codec codec;
+  std::string identity, connection_token;
+  std::uint32_t tick{}, request_ack{};
+  std::vector<std::uint32_t> deleted;
+  std::array<std::uint32_t, 1190> inventory{};
+  std::uint64_t profiles{};
+  std::vector<std::array<std::uint32_t, 3>> pickup_notices;
+  bool closed{};
+  explicit Client(app::Sessions& sessions) : session(sessions) {}
+
+  void read_profile(std::span<const std::uint8_t> payload) {
+    wire::Reader profile(payload);
+    require(profile.varuint() == 11, "Unexpected profile version");
+    const auto token = profile.cstring(128);
+    require(identity.empty() || token == identity, "Profile belongs to another identity");
+    identity = token;
+    (void)profile.cstring(96);
+    (void)profile.cstring();
+    require(profile.u8() == 0 && profile.u8() == 0 && profile.u8() == 0,
+            "Unexpected optional profile fields");
+    for (auto& count : inventory) {
+      count = profile.varuint();
+    }
+    (void)profile.take(142);
+    require(profile.u8() == 0 && profile.u8() == 0 && profile.varuint() == 0 &&
+                profile.varuint() == 1 && profile.empty(),
+            "Profile cursor did not reach the frozen settings terminator");
+    ++profiles;
+  }
+  void observe(const app::Result& result) {
+    closed = closed || result.close;
+    for (const auto& bytes : result.frames) {
+      const auto frame = codec.decode_server(bytes);
+      wire::Reader envelope(frame);
+      switch (envelope.u8()) {
+        case 0:
+          require(result.close, "Unexpected rejection on a live session");
+          break;
+        case 1: {
+          require(envelope.varuint() == 0, "World epoch changed unexpectedly");
+          tick = envelope.varuint();
+          request_ack = envelope.varuint();
+          const auto deletion_bytes = envelope.varuint();
+          wire::Reader deletion(envelope.take(deletion_bytes));
+          const auto count = deletion.varuint();
+          require(deletion.u8() == 0, "Unexpected deletion prefix");
+          deleted.clear();
+          for (std::uint32_t i = 0; i < count; ++i) {
+            deleted.push_back(deletion.u32());
+          }
+          require(deletion.empty(), "Deletion section length mismatch");
+          break;
+        }
+        case 3:
+          connection_token = envelope.cstring(128);
+          require(envelope.empty(), "Trailing resume token bytes");
+          break;
+        case 5: {
+          require(envelope.varuint() == 0, "Reliable profile epoch changed");
+          const auto encrypted = envelope.take(envelope.remaining());
+          Bytes plaintext(encrypted.begin(), encrypted.end());
+          for (std::size_t i = 0; i < plaintext.size(); ++i) {
+            plaintext[i] ^= wire::reliable_payload_key[i & 255];
+          }
+          wire::Reader commands(plaintext);
+          while (!commands.empty()) {
+            require(commands.varuint() != 0, "Reliable sequence must be nonzero");
+            const auto command = commands.varuint();
+            if (command == 8) {
+              identity = commands.cstring(128);
+            } else if (command == 59) {
+              const auto length = commands.varuint();
+              read_profile(commands.take(length));
+            } else if (command == 24) {
+              // Original collected-petal notice: type, rarity, count.
+              const auto type = commands.varuint();
+              const auto rarity = commands.u8();
+              const auto count = commands.varuint();
+              pickup_notices.push_back({type, rarity, count});
+            } else {
+              throw std::runtime_error("Unexpected reliable command in world integration");
+            }
+          }
+          break;
+        }
+        default:
+          throw std::runtime_error("Unexpected server envelope in world integration");
+      }
+    }
+  }
+  app::Result send(const Bytes& frame) {
+    const auto result = session.receive(codec.encode_client(frame));
+    observe(result);
+    return result;
+  }
+  void identify(std::string_view token = {}) {
+    const auto result = send(hello(token));
+    require(!result.close && result.frames.size() == 3 && identity.size() == 64 &&
+                connection_token.size() == 64,
+            "Guest identification did not return its profile, world and resume token");
+  }
+  void receipt(std::uint32_t value) {
+    require(!send(wire::Writer{}.u8(2).varuint(0).varuint(value).bytes).close,
+            "Valid world receipt closed the connection");
+  }
+  void publish(bool acknowledge = true) {
+    const auto previous = tick;
+    const auto result = session.tick();
+    observe(result);
+    require(!result.close && !result.frames.empty() && tick > previous,
+            "Live world stream did not advance");
+    if (acknowledge) {
+      receipt(tick);
+    }
+  }
+  core::JsonValue diagnostic() const { return core::parse_json(session.diagnostic()); }
+};
+
+w::GardenMap garden() {
+  return w::GardenMap::load(std::string(WORLD_SOURCE_ROOT) + "/data/maps/garden.compiled.json");
+}
+const sim::PlayerRecord& sole_player(const w::WorldInstance& world) {
+  require(world.players().records().size() == 1, "An identity created multiple player records");
+  return world.players().records().begin()->second;
+}
+void advance(w::WorldInstance& world, Client& client, bool acknowledge = true) {
+  world.step(0.05);
+  client.publish(acknowledge);
+}
+
+void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
+  client.identify();
+  client.receipt(client.tick);
+  require(world.players().records().empty(), "Identification spawned before the original Ready request");
+  require(!client.send(requests({{1, 25, {1}}})).close, "Ready request failed");
+  advance(world, client);
+  const auto life = sole_player(world).life;
+  const auto entity = sole_player(world).body;
+  const auto handle = client.diagnostic().at("entityHandle").as_integer();
+  const auto before = world.bodies().find(entity)->position;
+  require(sole_player(world).phase == sim::PlayerPhase::alive &&
+              client.diagnostic().at("life").as_integer() == static_cast<std::int64_t>(life.value()),
+          "Ready did not join the real world and bind projection to its life");
+
+  client.send(requests({{2, 65, input(0, 100, 5)}}));
+  advance(world, client);
+  require(world.bodies().find(entity)->position.x > before.x && sole_player(world).attack &&
+              client.request_ack == 2,
+          "Command 65 did not affect only the authoritative controlled body");
+
+  world.enqueue_kill(life);
+  advance(world, client);
+  const auto corpse = world.bodies().find(entity)->position;
+  require(sole_player(world).phase == sim::PlayerPhase::dead &&
+              world.profile(entity)->health == 0 && world.bodies().find(entity) != nullptr,
+          "Death must retain a zero-health body for the original Continue UI");
+  client.send(requests({{3, 65, input(0, 100, 5)}}));
+  advance(world, client);
+  require(world.bodies().find(entity)->position == corpse && !sole_player(world).attack,
+          "Dead input moved the corpse or kept attack active");
+
+  // The actual original Continue flow queues empty request 91 plus request 16.
+  client.send(requests({{4, 91, {}}, {5, 16, {}}}));
+  advance(world, client);
+  const auto reborn = sole_player(world).body;
+  const auto new_life = sole_player(world).life;
+  require(sole_player(world).phase == sim::PlayerPhase::alive && new_life != life &&
+              reborn != entity && !world.bodies().find(entity) && world.profile(reborn)->health > 0,
+          "Continue did not create a new life and retire the old body");
+  require(client.diagnostic().at("entityHandle").as_integer() == handle + 32768 &&
+              std::find(client.deleted.begin(), client.deleted.end(), static_cast<std::uint32_t>(handle)) !=
+                  client.deleted.end(),
+          "Respawn did not delete the old wire generation before following its replacement");
+  const auto reborn_position = world.bodies().find(reborn)->position;
+  client.send(requests({{3, 65, input(0, 100, 5)}}));
+  advance(world, client);
+  require(world.bodies().find(reborn)->position == reborn_position &&
+              sole_player(world).life == new_life && client.request_ack == 5,
+          "Replayed dead-life input contaminated the reborn life");
+  const sim::PlayerInput stale{999, 5, 0, 100, 0, 1};
+  world.enqueue_input(sole_player(world).controller, life, stale);
+  advance(world, client);
+  require(world.bodies().find(reborn)->position == reborn_position,
+          "A delayed old LifeId input acquired the new body");
+}
+
+void replacement_pickup_resume(const std::filesystem::path& path, std::string& identity) {
+  ::world::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(11), garden(), 37);
+  world.set_drop_epoch("integration-first-boot");
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  world.set_pickup_handler([&](auto account, const auto& drop) {
+    return sessions.commit_pickup(account, drop);
+  });
+  Client old(sessions);
+  ready_input_death_respawn(world, old);
+  identity = old.identity;
+  const auto life = sole_player(world).life;
+  const auto body = sole_player(world).body;
+  const auto old_resume_token = old.connection_token;
+
+  Client current(sessions);
+  current.identify(identity);
+  current.receipt(current.tick);
+  current.send(requests({{1, 25, {1}}}));
+  advance(world, current);
+  require(sole_player(world).life == life && sole_player(world).body == body &&
+              world.players().live_count() == 1,
+          "Duplicate identity spawned a second live body");
+  const auto before_stale = world.bodies().find(body)->position;
+  const auto stale = old.send(requests({{6, 65, input(0, 100, 5)}}));
+  require(!stale.close && stale.frames.empty(),
+          "Replaced document input must be ignored without forcing a reconnect");
+  Client old_resume(sessions);
+  require(old_resume.send(wire::Writer{}.u8(49).cstring(old_resume_token).bytes).close,
+          "A replaced group's resume token stole account authority");
+  advance(world, current);
+  require(world.bodies().find(body)->position == before_stale && sole_player(world).life == life,
+          "Old group input or resume changed the current life");
+  current.send(requests({{2, 65, input(0, 100)}}));
+  advance(world, current);
+  require(world.bodies().find(body)->position.x > before_stale.x,
+          "New document did not own movement after replacement");
+
+  const auto position = world.bodies().find(body)->position;
+  world.spawn_drop("Basic", 1, position + core::Vec2{20, 0});
+  world.step(0.05);
+  require(guests.pickup_count() == 1 && guests.inventory(identity).size() == 1 &&
+              guests.inventory(identity)[0].count == 1 && guests.pending_pickups(identity).size() == 1 &&
+              world.drops().empty(),
+          "Real world proximity did not commit a unique pickup before removing the drop");
+  const auto confirmed_before_profile = current.tick;
+  const auto profiles_before = current.profiles;
+  current.publish(false);
+  // Frozen type-major inventory layout: Basic(type 1), Unusual(rarity 1) is slot 11.
+  require(current.profiles == profiles_before + 1 && current.inventory[11] == 1 &&
+              std::accumulate(current.inventory.begin(), current.inventory.end(), std::uint64_t{}) == 1 &&
+              guests.pending_pickups(identity).size() == 1,
+          "Post-commit profile must contain absolute inventory, with outbox pending until receipt");
+  current.receipt(confirmed_before_profile);
+  current.receipt(current.tick + 100);
+  require(guests.pending_pickups(identity).size() == 1,
+          "Older or impossible future receipts acknowledged an undelivered profile");
+  current.receipt(current.tick);
+  require(guests.pending_pickups(identity).empty(),
+          "The actual delivered profile snapshot receipt did not acknowledge its outbox");
+  current.publish();
+  require(current.profiles == profiles_before + 1 && guests.pickup_count() == 1,
+          "Repeating world projections re-sent rewards or changed absolute inventory");
+
+  const auto resume_token = current.connection_token;
+  current.session.disconnect();
+  Client resumed(sessions);
+  require(!resumed.send(wire::Writer{}.u8(49).cstring(resume_token).bytes).close,
+          "Current physical session could not resume");
+  advance(world, resumed);
+  require(sole_player(world).life == life && sole_player(world).body == body &&
+              world.players().live_count() == 1 && guests.inventory(identity)[0].count == 1,
+          "Physical recovery changed life ownership or duplicated an already committed pickup");
+}
+
+void restart_profile(const std::filesystem::path& path, const std::string& identity) {
+  ::world::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(12), garden(), 37);
+  world.set_drop_epoch("integration-second-boot");
+  app::Sessions sessions(guests, &world);
+  Client restored(sessions);
+  restored.identify(identity);
+  restored.receipt(restored.tick);
+  require(restored.identity == identity && restored.inventory[11] == 1 &&
+              guests.profile_version(identity) == 1 && guests.pickup_count() == 1 &&
+              guests.pending_pickups(identity).empty(),
+          "Restart did not restore the committed inventory through the actual profile protocol");
+}
+}  // namespace
+
+int main() {
+  try {
+    TemporaryDirectory temporary;
+    const auto database = temporary.path / "world.sqlite";
+    std::string identity;
+    replacement_pickup_resume(database, identity);
+    restart_profile(database, identity);
+    std::cout << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+}

@@ -1,0 +1,133 @@
+# Frozen-client combat projection
+
+This is the supported W2 subset of the original consumer, not a new client
+schema. The server writes these records to the ordinary world socket; observers
+only read the original Wasm memory and canvas. The immutable reference is build
+`b7216fcfdce20df7d438dec9bec4a7284e66f6f3`, Wasm SHA-256
+`5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633`.
+The `wasm2wat` evidence used here has SHA-256
+`054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9`.
+Existing REA evidence root:
+`ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080`.
+
+## Records and consumers
+
+Every helper in `server/wire/combat_projection.hpp` produces one sparse entity
+record: `u32(handle), u8(24), varuint(1), fields..., varuint(1)`. The first `1`
+ends the empty component list. Each field tag is `(field - previous_field) ^ 1`;
+the last `1` ends fields. Values are not JSON and are not host-endian C++ structs.
+
+| Field | Serialized value | Installed component and consumer |
+| --- | --- | --- |
+| 26 | `varuint(petal_type), u8(rarity)` | f1238 installs component 5 at `entity+76`; f479 reads the descriptor into `component+12` |
+| 27 | `u8(0)` | component 5 byte `+14`; only the zero state is emitted |
+| 28 | `u8(health_fraction)` | f1068 installs component 6 at `entity+80`; stores byte `+12` |
+| 29 | `u8(255)` | component 6 byte `+13`; secondary normalized quantity, kept at its established full value |
+| 31,32 | `u8(0), u8(0)` | component 7 at `entity+84`; required original renderer state |
+| 37,38 | `cstring(name), cstring("")` | component 7 text, bounded to 96 server-side bytes |
+| 52 | `varuint(mob_type), u8(rarity)` | f1234 installs component 14 at `entity+96`; f817 reads descriptor at `component+12` |
+| 53 | `u8(flags & 3)` | component 14 byte `+14`; supported emitter defaults to zero |
+| 59 | `varuint(0), varuint(petal_type), u8(rarity)` | f1067 installs component 17 at `entity+100`; f2093 variant 0 delegates to f479 |
+
+f479 accepts types 1–118 and rarities 0–9; f817 accepts types 1–84 and rarities
+0–9. Type zero has a special shorter representation and is deliberately excluded
+from the supported appearance API. Drop variant 1 is also excluded.
+
+The relevant **file offsets in the frozen Wasm**, obtained from `wasm-objdump
+-d`, are:
+
+| Reader | Offset and bytes | Meaning |
+| --- | --- | --- |
+| f1412 field 26 | `0x0ff90d: 10 d6 09`, `0x0ff919: 10 df 03`, `0x0ff923: 3b 00 0c` | call f1238, call f479, store packed descriptor at `+12` |
+| f1412 field 28 | `0x0ff98a: 10 ac 08`, `0x0ff9e1: 3a 00 0c` | call f1068, store health byte at `+12` |
+| f1412 field 29 | `0x0ff9e9: 10 ac 08`, `0x0ffa40: 3a 00 0d` | call f1068, store second byte at `+13` |
+| f1412 field 52 | `0x1023d7: 10 d2 09`, `0x1023e3: 10 b1 06`, `0x1023ed: 3b 00 0c` | call f1234, call f817, store packed mob descriptor |
+| f1412 field 59 | `0x103936: 10 ab 08`, `0x103c0e: 10 ad 10` | install component 17, dispatch descriptor variant through f2093 |
+
+Function body starts: f479 `0x02bada`, f817 `0x0810fd`, f1247 `0x0ccfea`,
+f1256 `0x0cef7f`, f1412 `0x0efcca`, f1430 `0x1107dc`, f1711 `0x1566e1`,
+f1967 `0x1c3e6c`. These refer to the original artifact's function indices,
+including imports, not wasm2c source line numbers.
+
+## Appearance and health API
+
+Create geometry with `full_transform_entity`, then use `entity_style_delta` for
+nonplayer objects. The style helper installs component 7 without component 1,
+which identifies player flowers. Players retain `basic_appearance_delta`.
+
+`petal_appearance_delta` is also the supported projectile appearance: the
+authoritative entity kind and motion distinguish orbiting petals from fired
+projectiles, while their visible descriptor uses the original petal renderer.
+f1430 checks component 5 and constructs its renderer from the factory table at
+`4540608 + type * 40`. Its packed type/rarity is passed to the original factory.
+For mobs, f1430 calls f487(type)'s factory and original drawing method.
+
+Drops have their own pass: f1967 layer 10 reads component 17, builds a 20-byte
+entry in the original queue rooted at `5415084/5415092`, and invokes the
+descriptor's renderer. A drop does not need a counterfeit player or petal
+component. Its normal full transform and component 7 are still required.
+
+`health_delta(handle, health, max_health)` writes
+`round(255 * health/max_health)`, clamped to at least one for a living object.
+Only authoritative health zero becomes byte zero. f1247 converts component 6
+bytes `+12/+13` to floats by dividing each by 255. The followed player's byte
+`+12 == 0` is also f2078's original death UI condition. There is no recovered
+absolute maximum-health field here: `max_health` is server authority used to
+normalize health, and byte `+13` must not be described as an absolute maximum.
+
+Example complete sparse records (hex, handles 32772–32774):
+
+```text
+petal type 1 rarity 0: 04 80 00 00 18 01 1b 01 00 00 00 01
+mob type 1 rarity 0:   05 80 00 00 18 01 35 01 00 00 00 01
+drop type 1 rarity 0:  06 80 00 00 18 01 3a 00 01 00 01
+health 25/100, 32769:  01 80 00 00 18 01 1d 40 00 ff 01
+```
+
+Original names recovered from f427's table initialization and f487→f486's
+definition setup, paired with strings in the Wasm data segments:
+
+| Petal ID | Name | Mob ID | Name |
+| --- | --- | --- | --- |
+| 1 | basic | 1 | rock |
+| 2 | light | 2 | cactus |
+| 3 | rock | 3 | ladybug |
+| 5 | rose | 4 | bee |
+| 6 | stinger | 5 | ant_baby |
+| 9 | missile | 6 | ant_worker |
+| 14 | pollen | 7 | ant_soldier |
+
+## Inventory projection
+
+The existing version-11 `profile_command` serializer already emits all 1190
+inventory varuints. f1711 consumes them into the array rooted at `5429328`.
+f1256 and f1292 address `base + type * 40 + rarity * 4`, so the supported C++
+index is **`type * 10 + rarity`**, implemented by `inventory_slot_index`.
+Type zero is reserved; type 118 rarity 9 is the last slot, 1189. A successful
+pickup must update this profile from the durable inventory after its
+transaction commits, before publishing removal of the drop.
+
+## Visible event boundary
+
+The supported visible combat effects are original sprite motion, reduced health
+bars, petal deletion when broken, reappearance with a new generation after the
+authoritative recharge, original projectile appearance, loot appearance, and
+drop removal plus an updated inventory profile after pickup commits. The health
+projection also supplies the original death condition; Continue is documented
+by the session implementation.
+
+A dedicated hit-flash, numeric damage popup, hotbar recharge countdown, pickup
+flight animation, and the remaining component flags have not been recovered in
+this subset. Component 7 byte `+12` is **not** a general hit flag: f2585 uses it
+for timed fade/scale behavior (including a 150 ms fade and an optional 3000 ms
+delay). Emitting guessed flags would claim behavior the original consumer has
+not verified.
+
+## Validation
+
+The standalone C++ writer compile uses C++20 with `-Wall -Wextra -Werror`; exact
+wire bytes above, tiny living health, zero health, and inventory boundary indices
+are asserted. Browser verification must exercise the ordinary local WebSocket
+and the frozen Wasm, assert the corresponding component pointers/descriptors
+with read-only observation, and capture an original canvas with distinct
+petal/mob/drop shapes. No reference asset or Wasm instruction is modified.

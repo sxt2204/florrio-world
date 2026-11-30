@@ -64,6 +64,8 @@ command 59 的 blob 由 `f1711` 读取，版本为 11，含账号 token、名称
 
 当前可重放证据：500 组原件 codec 样本，其中 476 个合法样本与 C++ 字节和双状态一致；24 个空帧/超范围样本记录原件结果、本地明确拒绝。浏览器入口覆盖启动、新访客开始页与 Ready 进入世界、宿主重启后的同身份恢复、发现 offline/empty、世界投影的三个步骤族、错 build 与三种物理恢复；报告写入 `reports/local/w1-all/`，每次运行以自身 case 列表、连接计数和失败记录为准。观察层复制原 socket 字节、读取内存与 Canvas 文本，不修改 Ready、实体、库存或渲染状态。
 
-W1 放行条件已由 `npm run test:browser -- --case 'W1-*' --output reports/local/w1-all` 的完整 case 列表关闭：启动、新访客开始页/Ready/进入世界、同身份恢复、发现失败、正常关闭/重连、世界 full/delta/delete/handle 复用/旧 generation 删除/过期包、未确认投影的两种恢复、错 build 与 system message UI。报告为 `reports/local/w1-all/report.json`（本地生成物，不入库），其中记录冻结清单文件数、每个 case 的真实 socket 开启/关闭数量，以及“已恢复消息 / 只读出但语义待证 / 尚未接入 UI”三张清单，清单正文在 `messages.json` 的 `releaseStatus`，报告直接引用同一来源。放行不等于协议完成：其余组件 full schema、跳过字节语义、其他地图与全部 W2+ 玩法仍为未知。
+W1 放行条件已由 `npm run test:browser -- --case 'W1-*' --output reports/local/w1-all` 的完整 case 列表关闭：启动、新访客开始页/Ready/进入世界、同身份恢复、发现失败、正常关闭/重连、世界 full/delta/delete/handle 复用/旧 generation 删除/过期包、未确认投影的两种恢复、错 build 与 system message UI。报告为 `reports/local/w1-all/report.json`（本地生成物，不入库），其中记录冻结清单文件数、每个 case 的真实 socket 开启/关闭数量，以及“已恢复消息 / 只读出但语义待证 / 尚未接入 UI”三张清单，清单正文在 `messages.json` 的 `releaseStatus`，报告直接引用同一来源。
+
+W2 放行由 `npm run test:browser -- --case 'W2-*'` 的 `W2-01`..`W2-08` 与 `W2-G2`/`W2-G3` 关闭，报告为 `reports/local/w2-final4/report.json`（本地生成物）。它覆盖单人四方向/攻防、双人同图、墙/角落/花瓣接触、正常战斗阵亡与原 Continue、三客户端掉落争抢/物理重连/宿主重启、丢包/延时/抖动/队列饱和、手动/实时时钟与正式宿主无开发路由；`releaseStatus.w2` 记录同一 case 列表。放行不等于协议完成：其余组件 full schema、跳过字节语义、其他地图与 W3+ 玩法仍为未知。
 
 静态证据：REA `ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080`；Wasm SHA-256 `5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633`；WAT SHA-256 `054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9`，WABT 1.0.42。核心路径为 `f3328`（识别）、`f1939`（可靠发送）、`f1609`（物理接收）、`f4027`（应用分发）、`f2108`（命令）、`f1412`（世界）、`f1711`（档案）。

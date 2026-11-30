@@ -8,6 +8,7 @@ import { root, verifyReference } from './verify.mjs';
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 import { runReconnectCase, decodeObservedFrames } from './reconnect-test.mjs';
+import { w2Cases } from './w2-cases.mjs';
 import { readWorld, readWorldScene, waitWorld, waitVisibleWorld } from './world-observation.mjs';
 
 const { values } = parseArgs({
@@ -63,6 +64,7 @@ async function guest(observed) {
     ),
   );
   if (!connected) await observed.page.mouse.click(640, 415);
+  return connected;
 }
 // The original client shows its start page after identification; the Ready
 // button is drawn at this position in the observed 1280x900 viewport.
@@ -120,6 +122,7 @@ async function capture(observed, name) {
   return evidence;
 }
 const cases = {
+  ...w2Cases({ browser, output, temporary, devBinary, startHost: startWorldHost, setHost: value => { host = value; }, capture, guest, ready }),
   async 'W1-boot'() {
     host = await startWorldHost({ staticOnly: true });
     const observed = await observedPage(browser, host.url);

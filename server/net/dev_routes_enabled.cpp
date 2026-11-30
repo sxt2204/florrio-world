@@ -1,6 +1,7 @@
 #include "net/dev_routes.hpp"
 
 #include <optional>
+#include <charconv>
 #include <stdexcept>
 #include <utility>
 
@@ -51,6 +52,9 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
   if (request.target == "/world/test/state" && request.method == "GET") {
     return {true, 200, access.diagnostic()};
   }
+  if (request.target == "/world/test/saturate" && request.method == "POST" && access.saturate_output) {
+    return {true, 200, access.saturate_output()};
+  }
   if (request.target == "/world/test/notice" && request.method == "POST") {
     // Development-only fixture: exercise the original notice consumer on a real
     // reliable frame. It does not mutate world, Ready or profile.
@@ -65,8 +69,26 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
     });
     return {true, 200, "{\"delivered\":" + std::to_string(delivered) + "}"};
   }
-  if (request.target == "/world/test/fixture" && request.method == "POST" && access.spawn_world_fixture) {
-    return {true, 200, access.spawn_world_fixture()};
+  if ((request.target == "/world/test/fixture" || request.target.starts_with("/world/test/fixture?")) && request.method == "POST" && access.spawn_world_fixture) {
+    const auto name = query_value(request.target, "name").value_or("default");
+    if (name != "default" && name != "empty" && name != "target" && name != "orbit" && name != "death" && name != "drop" && name != "wall") {
+      return {true, 400, "{\"error\":\"Unknown world fixture\"}"};
+    }
+    return {true, 200, access.spawn_world_fixture(name)};
+  }
+  if (request.target.starts_with("/world/test/clock?") && request.method == "POST" && access.clock_control) {
+    const auto mode = query_value(request.target, "mode").value_or("");
+    std::size_t count = 1;
+    if (const auto text = query_value(request.target, "steps")) {
+      const auto parsed = std::from_chars(text->data(), text->data() + text->size(), count);
+      if (parsed.ec != std::errc{} || parsed.ptr != text->data() + text->size() || count == 0 || count > 200) {
+        return {true, 400, "{\"error\":\"Invalid step count\"}"};
+      }
+    }
+    if (mode != "manual" && mode != "realtime" && mode != "step") {
+      return {true, 400, "{\"error\":\"Unknown clock mode\"}"};
+    }
+    return {true, 200, access.clock_control(mode, count)};
   }
   if (request.target == "/world/test/kill" && request.method == "POST" && access.kill_world_player) {
     return {true, 200, access.kill_world_player()};

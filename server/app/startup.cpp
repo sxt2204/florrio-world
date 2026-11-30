@@ -162,7 +162,7 @@ std::string startup_record(const StartupIdentity& identity) {
 std::string health_record(const StartupIdentity& identity) {
   const auto& build = catalog::build_info();
   std::ostringstream out;
-  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W2-G2-G3\""
+  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W2-G4-G5\""
       << ",\"revision\":" << quote(build.revision)
       << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
       << ",\"rules\":{\"id\":" << quote(identity.rules.identity().id)

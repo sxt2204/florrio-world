@@ -114,12 +114,22 @@ if(BUILD_TESTING)
   target_link_libraries(world_session_test PRIVATE world_server)
   add_test(NAME world_session COMMAND world_session_test)
 
+  add_executable(world_world_session_test tests/native/world_session_test.cpp)
+  target_link_libraries(world_world_session_test PRIVATE world_server)
+  target_compile_definitions(world_world_session_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME world_world_session COMMAND world_world_session_test)
+
   add_executable(world_world_test tests/native/world_test.cpp)
   target_link_libraries(world_world_test PRIVATE world_core)
   target_compile_definitions(
     world_world_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
   )
   add_test(NAME world_world COMMAND world_world_test)
+
+  add_executable(world_combat_test tests/native/combat_test.cpp)
+  target_link_libraries(world_combat_test PRIVATE world_core)
+  target_compile_definitions(world_combat_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME world_combat COMMAND world_combat_test)
 
   add_executable(world_layering_test tests/native/layering_test.cpp)
   target_link_libraries(world_layering_test PRIVATE world_core)

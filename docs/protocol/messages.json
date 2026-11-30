@@ -246,12 +246,28 @@
           "unknown": [
             "Fingerprint contents and packed boolean semantics."
           ]
+        },
+        {
+          "command": 91,
+          "fields": [],
+          "writer": "f2078 -> f2442",
+          "meaning": "Original death overlay Continue. The local host requests respawn only for the current controller and dead LifeId. No wave transition.",
+          "verification": [
+            "world_world_session",
+            "W2-04"
+          ]
+        },
+        {
+          "command": 16,
+          "fields": [],
+          "writer": "f1501 (called by f2442)",
+          "meaning": "Original run/UI cleanup, including the same Continue batch. Does not cancel a valid respawn. Standalone Close/exit business semantics remain UNKNOWN."
         }
       ],
       "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary. A Ready batch steps 1/26, 2/51, 3/87, 4/65 (14 bytes), 5/25 (1 byte) to the exact frame boundary. The original client retries 65 and 25 every tick until the host ACK covers them.",
       "unknown": [
-        "Most other gameplay requests are not yet recovered; do not infer their boundaries.",
-        "Command 65 field meanings and command 25 values other than 1 remain unassigned."
+        "Most other gameplay request boundaries remain unrecovered.",
+        "Command65 field3 and zoom gameplay policy; command25 values other than1; standalone command16 Close/exit semantics."
       ]
     },
     {
@@ -317,11 +333,25 @@
           "verification": [
             "W1-start"
           ]
+        },
+        {
+          "command": 24,
+          "fields": [
+            "varuint petalType",
+            "u8 rarity (when type != 0)",
+            "varuint count"
+          ],
+          "reader": "f2108 -> f479; collected UI tree at 5425752",
+          "consumer": "Original Collected UI notification. Does not mutate the actual inventory array 5429328. Sent after SQLite commit; absolute command59 profile remains authoritative.",
+          "verification": [
+            "world_world_session",
+            "W2-05"
+          ]
         }
       ],
       "unknown": [
         "Reliable ciphertext receipt is not a plain cumulative command ACK.",
-        "Full economy/profile semantics are outside W1 empty-profile projection."
+        "Full equipment, crafting, XP, wallet and other economy/profile fields remain outside W2."
       ]
     },
     {
@@ -376,14 +406,14 @@
       ],
       "source": {
         "reader": "f4027 -> f1412 -> f2095",
-        "localWriter": "projection.hpp:snapshot_frame"
+        "localWriter": "projection.hpp:snapshot_frame",
+        "combatProjection": "combat_projection.hpp; combat-projection.md"
       },
       "evidenceLevel": "static-and-original-browser-partial",
       "consumer": "Original entity registry, interpolation and view components.",
       "unknown": [
         "Skip-byte semantics.",
-        "All-component full schema remains under recovery.",
-        "Visible playable scene and full/delta/delete/reuse release evidence must be verified separately."
+        "All-component full schema remains under recovery."
       ]
     },
     {
@@ -469,6 +499,20 @@
   "releaseStatus": {
     "w1": "local-acceptance-passed",
     "report": "../../reports/local/w1-all/report.json",
+    "w2": "local-acceptance-passed",
+    "w2Report": "../../reports/local/w2-final4/report.json",
+    "w2ConfirmedBrowserCases": [
+      "W2-01",
+      "W2-02",
+      "W2-03",
+      "W2-04",
+      "W2-05",
+      "W2-06",
+      "W2-07",
+      "W2-08",
+      "W2-G2",
+      "W2-G3"
+    ],
     "rule": "Update from an actual browser report; parser/helper presence alone does not prove original UI consumption.",
     "confirmedBrowserCases": [
       "W1-boot",
@@ -500,17 +544,17 @@
       {
         "id": "reliable-client-requests",
         "opcode": 1,
-        "evidence": "26/51/87 accepted once; 25 enters the world after the start page; 65 boundary and G3 movement/attack/defend effects verified; duplicate and gap sequences counted, not re-applied"
+        "evidence": "26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied"
       },
       {
         "id": "reliable-server-commands",
         "opcode": 5,
-        "evidence": "identity 8 and empty profile 59 consumed; notice 52 rendered as an original system message through the development fixture"
+        "evidence": "identity 8, profile 59, pickup notice 24 and notice 52 consumed; profile carries absolute inventory after durable pickup commit; system message rendered through the development fixture"
       },
       {
         "id": "world-snapshot",
         "opcode": 1,
-        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; transform/region/asset/appearance/camera/view"
+        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; W2 petal/mob/drop appearance, health, camera/view and respawn generation"
       },
       {
         "id": "world-physical-receipt",
@@ -528,14 +572,13 @@
       "world-snapshot deletion-region skip byte, entity terminator skip byte, two pre-tail skip bytes and the trailing varuint: consumed, business meaning unknown",
       "entity header bits 32 and 64: consumed by the original reader, exact effect not established",
       "component 2 byte +12, component 7 style bytes, and dictionary fields 33-36/39-80/84-117: located or unknown, no writer",
-      "map asset +132 clamp inputs and the resource bytes' business meaning",
-      "client request 65 field meanings (flags and three f32 values) and request 25 values other than 1: boundaries retained, gameplay meaning unassigned"
+      "map asset +132 clamp inputs and the resource bytes' business meaning"
     ],
     "notWiredToUi": [
-      "chat/enter-message flow, hotbar petal loadout and inventory economy",
-      "level/XP progression numbers, leaderboard and minimap entity dots beyond the local player",
-      "death/respawn transitions and map transfers",
-      "other maps (desert/ocean/jungle/training_grounds) and their assets"
+      "chat/enter-message flow and editable hotbar equipment",
+      "level/XP progression, leaderboard and minimap dots beyond the local player",
+      "standalone Close/exit and map transfers",
+      "other maps and their assets"
     ]
   }
 }

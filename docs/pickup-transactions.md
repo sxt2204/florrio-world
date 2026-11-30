@@ -1,0 +1,32 @@
+# W2 拾取提交契约
+
+W2 仅提前实现 P0 中拾取必需的库存、操作账本、档案版本、通知 outbox 和迁移；完整配装、制作、XP/钱包等仍由 W5 实施。`server/store/guests.*` 不把本地掉落规则当成官方经济规则。
+
+## 提交边界
+
+`Guests::pickup(token, drop_key, type, rarity, count, rules_version)` 只接收权威世界在 tick 内确认的活体、距离及掉落资格。`drop_key` 必须由服务端生成，在同一掉落的所有竞争者、重复发布和重连之间不变；世界进程重启的新掉落须有新的命名空间，不能以 wire handle 或可复用 EntityId 单独作 key。
+
+一次 `BEGIN IMMEDIATE` 内依次执行：
+
+1. 按全局唯一 `drop_key` 查已提交操作；同账号、同参数指纹返回原结果，异账号返回 `drop-already-claimed`，同 key 异参数返回 `operation-conflict`。
+2. 验证已识别账号、类型/稀有度/数量边界及整数上限。
+3. 更新库存与档案版本，写不可变 `pickup_operations`（参数 SHA-256、规则版本、数量、版本、提交后余额）及 `pickup_outbox`。
+4. `COMMIT` 成功后才返回 `committed=true`；世界此时才能删除掉落、投影拾取动画和库存结果。
+
+`replayed=true` 表示已经提交的同一操作，只能恢复结果，不能再次奖励。每个 `Guests` 对象用 mutex 串行调用；独立连接/进程通过 SQLite 写锁及全局唯一约束竞争同一掉落。忙等待为本地工程选择 250 ms，超时抛异常，RAII 回滚；世界应保留未提交掉落供后续重试。
+
+库存和版本使用有符号 64 位可检查整数，SQL 约束要求 `typeof(count/version)='integer'`，避免 SQLite 整数溢出后自动转浮点。数量为正、类型为 1..65535、稀有度为 0..9 是存储格式边界，实际可掉落类型/档位仍由当前内容与规则校验。默认操作规则身份是明确本地的 `w2-local-pickup/1`，调用者可传实际规则包身份。
+
+## 持久化与通知
+
+SQLite 使用 WAL、`synchronous=FULL`、外键。`user_version=2` 与客户端 build 分离。首次建库和 version 1 的迁移同样在事务内完成；旧 guest token 保留并获得 version 0 空档案；未来版本拒绝启动且不降级。迁移 SQL 的 SHA-256 保存于 `schema_migrations`。
+
+`inventory(token)` 与 `profile_version(token)` 是重连/重启后的权威恢复源。`pending_pickups(token)` 只返回该账号已经提交、尚未标记投递的通知，按操作顺序有界读取。`acknowledge_pickup(token,key)` 幂等标记通知，不改变库存或操作账本；调用者应在实际可靠投影被确认后调用。库存快照和动画的重复消费不能重新调用奖励逻辑。操作账本有禁止 update/delete 的 trigger。
+
+## 验收
+
+`tests/native/store_test.cpp` 覆盖：新身份与恢复、空档案、同 key 重放、异参数/规则身份冲突、未知账号/非法参数、两个账号在独立 SQLite 连接上同时争抢、重启恢复库存/版本/未投递通知、跨账号 ack 拒绝、不可变账本、版本 1 迁移和未来版本拒绝。`tests/native/world_session_test.cpp` 从真实 `WorldInstance` 接近拾取，验证 drop 在提交后才删除、profile 命令携带绝对库存、receipt 驱动的 outbox 确认和独立宿主重启恢复；浏览器 `W2-05` 用三个隔离原客户端争抢同一掉落并重启，断言三份库存合计恰为 1。
+
+故障夹具在 outbox 插入前安装 SQLite trigger，强制在库存/版本/操作已写但 commit 尚未发生时失败；验证四者全部回滚，并用同 key 成功重试。另测库存与版本 `INT64_MAX` 边界、写锁饱和的有界失败，确认没有浮点余额、残留事务或半份经济结果。
+
+执行：`ctest --test-dir build/world/native -R world_store --output-on-failure`。这证明本地事务契约，不证明官方掉率、共享奖励或新号赠送规则。

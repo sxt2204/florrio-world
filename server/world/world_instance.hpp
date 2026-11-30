@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -19,7 +20,13 @@
 
 namespace world::world {
 
-enum class EntityKind : std::uint8_t { player, petal, mob, projectile, drop };
+enum class EntityKind : std::uint8_t {
+  player,
+  petal,
+  mob,
+  projectile,
+  drop
+};
 
 [[nodiscard]] inline const char* entity_kind_name(EntityKind kind) {
   switch (kind) {
@@ -37,20 +44,50 @@ enum class EntityKind : std::uint8_t { player, petal, mob, projectile, drop };
   return "unknown";
 }
 
+// All combat values below are LOCAL-CHOICE. Tooltip numbers in the frozen
+// catalog are display evidence, not recovered official server algorithms.
+// The rules can be replaced without changing the collision/event pipeline.
+struct CombatRules {
+  double contact_cooldown{0.5};
+  double orbit_speed{2};
+  double neutral_radius{65};
+  double attack_radius{110};
+  double defend_radius{35};
+  double knockback_distance{18};
+  double pickup_radius{65};
+  double mob_speed{65};
+  double mob_aggro_radius{550};
+  double projectile_speed{500};
+  double projectile_lifetime{1.8};
+  double missile_activation{0.5};
+  double rose_activation{1.5};
+  double rose_heal{7.5};
+  double respawn_protection{2};
+};
+
 struct EntityProfile {
   EntityKind kind{EntityKind::mob};
   std::string name;
   double radius{25};
+  double display_radius{25};
   double health{1};
   double max_health{1};
   core::AccountId owner;
   core::LifeId owner_life;
-  // Only petals are attached; their orbit is deterministic around the owner.
   bool orbit{};
   double orbit_radius{};
   double orbit_phase{};
-  std::string item;  // for drops
+  std::string item;
   int rarity{};
+  std::uint32_t type{};
+  double damage{};
+  double speed{};
+  double aggro_radius{};
+  core::Vec2 velocity;
+  core::Vec2 previous_position;
+  double lifetime{};
+  double next_action_time{};
+  double invulnerable_until{};
 };
 
 struct WorldEntityView {
@@ -65,6 +102,20 @@ struct WorldEntityView {
   double max_health{1};
   bool alive{true};
   core::AccountId owner;
+  std::uint32_t type{};
+  int rarity{};
+  core::LifeId owner_life;
+  double collision_radius{25};
+};
+
+struct PetalStateView {
+  core::LifeId owner_life;
+  core::EntityId entity;
+  std::string name;
+  std::uint32_t type{};
+  double phase{};
+  double reload_remaining{};
+  double reload_seconds{};
 };
 
 struct WorldEvent {
@@ -74,6 +125,12 @@ struct WorldEvent {
   core::LifeId life;
   core::Vec2 position;
   double value{};
+  std::uint64_t sequence{};
+  std::string cause;
+  core::EntityId attacker;
+  core::AccountId owner;
+  core::LifeId attacker_life;
+  double health_after{};
 };
 
 struct DroppedItem {
@@ -82,32 +139,32 @@ struct DroppedItem {
   int rarity{};
   core::Vec2 position;
   core::LifeId owner;
+  std::string key;
+  std::uint32_t type{};
+  std::uint64_t count{1};
 };
 
 struct JoinQueueEntry {
   core::AccountId account;
   core::ConnectionId connection;
 };
-
 struct LeaveQueueEntry {
   core::ConnectionId connection;
   sim::LeaveKind kind{sim::LeaveKind::disconnected};
 };
-
 struct InputQueueEntry {
   core::ConnectionId connection;
   core::LifeId life;
   sim::PlayerInput input;
 };
-
 struct RespawnQueueEntry {
   core::ConnectionId connection;
   core::LifeId life;
 };
 
-// One long-lived Garden world. Network callbacks only enqueue joins, leaves and
-// input snapshots; `step` is the only place that mutates authoritative bodies,
-// control tickets, spatial state or the event log.
+// One authoritative world. Network callbacks enqueue work; step() applies the
+// documented provisional phases. The pickup callback commits durable state
+// synchronously before a drop is removed or a pickup event becomes visible.
 class WorldInstance {
  public:
   WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1);
@@ -125,8 +182,17 @@ class WorldInstance {
   [[nodiscard]] sim::LifeAuthority& authority() { return authority_; }
   [[nodiscard]] const std::vector<WorldEvent>& events() const { return events_; }
   [[nodiscard]] const std::vector<DroppedItem>& drops() const { return drops_; }
+  [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
+  [[nodiscard]] double elapsed() const { return elapsed_; }
+  [[nodiscard]] std::vector<PetalStateView> petal_states() const;
+  [[nodiscard]] const CombatRules& combat_rules() const { return combat_rules_; }
+  void set_combat_rules(const CombatRules& rules);
+  using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
+  void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
+  // A host supplies a fresh, durable namespace on each boot. Tests use the
+  // deterministic constructor namespace so their replay digests are stable.
+  void set_drop_epoch(std::string epoch);
 
-  // Queue-only entry points. They never inspect or mutate bodies.
   void enqueue_join(core::AccountId account, core::ConnectionId connection);
   void enqueue_leave(core::ConnectionId connection, sim::LeaveKind kind);
   bool enqueue_input(core::ConnectionId connection, core::LifeId life,
@@ -134,10 +200,7 @@ class WorldInstance {
   void enqueue_kill(core::LifeId life);
   void enqueue_respawn(core::ConnectionId connection, core::LifeId life);
   void enqueue_expire(core::AccountId account);
-  void enqueue_fixture();
-
-  // Applies queued work in a fixed order: joins, leaves, deaths, respawns,
-  // latest input per connection, petal orbit, spatial index refresh.
+  void enqueue_fixture(std::string name = "default");
   void step(double dt);
 
   [[nodiscard]] std::optional<WorldEntityView> view(core::EntityId id) const;
@@ -145,15 +208,14 @@ class WorldInstance {
   [[nodiscard]] const EntityProfile* profile(core::EntityId id) const;
   [[nodiscard]] EntityProfile* profile(core::EntityId id);
 
-  // Development fixture support used by the G2/G3 acceptance host; these are
-  // normal world spawns once called, not a separate simulation path.
-  core::EntityId spawn_entity(EntityKind kind, std::string name, core::Vec2 position,
-                              double radius, double health, core::AccountId owner = {},
+  // Fixture helpers use the same bodies and combat pipeline as the production
+  // world. Only the development host exposes them to external callers.
+  core::EntityId spawn_entity(EntityKind kind, std::string name, core::Vec2 position, double radius,
+                              double health, core::AccountId owner = {},
                               core::LifeId owner_life = {});
   core::EntityId spawn_mob(std::string name, core::Vec2 position, double radius, double health);
   core::EntityId spawn_petal(core::LifeId owner_life, std::string name, core::Vec2 position,
-                             double radius, double health, double orbit_radius,
-                             double orbit_phase);
+                             double radius, double health, double orbit_radius, double orbit_phase);
   core::EntityId spawn_drop(std::string item, int rarity, core::Vec2 position,
                             core::LifeId owner = {});
   bool erase_entity(core::EntityId entity);
@@ -164,15 +226,49 @@ class WorldInstance {
   [[nodiscard]] std::size_t spawn_area_count() const { return spawn_slots_.size(); }
 
  private:
+  struct PetalSlot {
+    core::LifeId owner_life;
+    core::EntityId entity;
+    std::string name;
+    double radius{};
+    double health{};
+    double phase{};
+    double reload_seconds{};
+    double reload_remaining{};
+    double active_seconds{};
+  };
+  struct PendingHealthChange {
+    core::EntityId target;
+    core::EntityId attacker;
+    core::AccountId owner;
+    core::LifeId attacker_life;
+    double delta{};
+    std::string cause;
+  };
   void apply_join(const JoinQueueEntry& entry);
   void apply_leave(const LeaveQueueEntry& entry);
   void apply_death(core::LifeId life);
   void apply_respawn(const RespawnQueueEntry& entry);
   void apply_input(const InputQueueEntry& entry, double dt);
+  void equip_initial_petals(core::LifeId life);
+  core::EntityId materialize_petal(PetalSlot& slot);
+  void break_petal(core::EntityId entity, std::string cause);
+  void remove_owned_entities(core::LifeId life);
+  void remove_orphans();
   void update_petals(double dt);
+  void update_mobs(double dt);
+  void update_projectiles(double dt);
+  void resolve_contacts();
+  void apply_health_changes();
+  void settle_deaths();
+  void collect_drops();
+  void separate_players();
+  void apply_fixture(std::string_view name);
   void rebuild_index();
+  core::Vec2 available_spawn() const;
   void record(std::string type, core::EntityId entity, core::LifeId life, core::Vec2 position,
-              double value = 0);
+              double value = 0, std::string cause = {}, core::EntityId attacker = {},
+              core::AccountId owner = {}, core::LifeId attacker_life = {});
 
   core::WorldInstanceId id_;
   std::shared_ptr<const GardenMap> map_;
@@ -181,7 +277,9 @@ class WorldInstance {
   sim::LifeAuthority authority_;
   sim::PlayerRegistry players_;
   core::RngStreams rng_;
+  CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
+  std::vector<PetalSlot> petal_slots_;
   std::deque<JoinQueueEntry> join_queue_;
   std::deque<LeaveQueueEntry> leave_queue_;
   std::map<core::ConnectionId, InputQueueEntry> input_queue_;
@@ -190,9 +288,16 @@ class WorldInstance {
   std::deque<core::AccountId> expire_queue_;
   std::vector<DroppedItem> drops_;
   std::vector<WorldEvent> events_;
+  std::vector<PendingHealthChange> pending_health_;
+  std::map<std::pair<core::EntityId, core::EntityId>, double> contact_times_;
+  std::map<core::EntityId, std::map<core::AccountId, double>> contributions_;
+  std::map<core::EntityId, PendingHealthChange> last_damage_;
+  PickupHandler pickup_handler_;
+  std::string drop_epoch_;
+  std::uint64_t drop_sequence_{};
+  std::uint64_t event_sequence_{};
+  double elapsed_{};
   core::QuadTree entity_index_;
-  // Map spawn areas are retained as runtime slots; G4 fills the ecology budget.
-  // G2 only proves the container and the deterministic dev fixture.
   struct SpawnSlot {
     const MapSpawnArea* area{};
     std::uint64_t next_tick{};
@@ -201,7 +306,8 @@ class WorldInstance {
   std::vector<SpawnSlot> spawn_slots_;
   std::uint64_t tick_{};
   bool fixture_spawned_{};
-  bool fixture_requested_{};
+  bool ecology_seeded_{};
+  std::optional<std::string> fixture_requested_;
 };
 
 }  // namespace world::world

@@ -14,6 +14,7 @@
 #include <span>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace world::app {
 
@@ -49,6 +50,10 @@ struct LogicalSession {
   core::EntityId body;
   std::map<core::EntityId, std::uint32_t> wire_handles;
   std::map<core::EntityId, core::Vec2> last_positions;
+  std::map<core::EntityId, double> last_health;
+  std::uint64_t profile_version{}, sent_profile_version{}, event_cursor{};
+  std::uint32_t profile_delivery_tick{};
+  bool follow_pending{};
   bool world_baseline{};
   bool fixture_mode{};
   std::optional<sim::PlayerInput> pending_input;
@@ -66,6 +71,7 @@ struct LogicalSession {
   struct PendingProjection {
     std::vector<Bytes> records;
     std::vector<std::uint32_t> deleted;
+    std::uint32_t tick{};
   };
   std::vector<PendingProjection> pending;
   // Center of Garden's embedded respawn_area rectangle, a local W1 fixture.
@@ -80,13 +86,18 @@ struct LogicalSession {
 };
 class Sessions {
  public:
-  explicit Sessions(store::Guests& guests, ::world::world::WorldInstance* world = nullptr)
-      : guests_(guests), world_(world) {}
+  explicit Sessions(store::Guests& guests, ::world::world::WorldInstance* world = nullptr,
+                    std::string rules_version = "w2-local-pickup/1")
+      : guests_(guests), rules_version_(std::move(rules_version)), world_(world) {}
   [[nodiscard]] ::world::world::WorldInstance* world() const { return world_; }
+  // Called by the world's pickup phase. SQLite commits before the world removes
+  // a drop or emits its pickup event.
+  bool commit_pickup(core::AccountId account, const ::world::world::DroppedItem& drop);
 
  private:
   friend class Session;
   store::Guests& guests_;
+  std::string rules_version_;
   ::world::world::WorldInstance* world_{};
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
@@ -94,6 +105,7 @@ class Sessions {
   void prune();
   std::shared_ptr<LogicalSession> create(const std::string& account_token);
   std::shared_ptr<LogicalSession> resume(const std::string& connection_token);
+  bool current(const std::shared_ptr<LogicalSession>& state) const;
 };
 class Session {
  public:

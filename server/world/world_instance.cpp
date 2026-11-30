@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -13,6 +14,57 @@ constexpr double petal_radius = 16;
 constexpr double mob_radius = 30;
 constexpr std::size_t maximum_event_log = 2048;
 constexpr std::size_t maximum_drops = 1024;
+constexpr std::size_t maximum_entities = 4096;
+constexpr double tau = 6.28318530717958647692;
+
+std::uint32_t petal_type(std::string_view name) {
+  if (name == "Basic" || name == "basic") {
+    return 1;
+  }
+  if (name == "Light" || name == "light") {
+    return 2;
+  }
+  if (name == "Rose" || name == "rose") {
+    return 5;
+  }
+  if (name == "Missile" || name == "missile") {
+    return 9;
+  }
+  return 0;
+}
+std::uint32_t mob_type(std::string_view name) {
+  if (name == "Rock") {
+    return 1;
+  }
+  if (name == "Ladybug") {
+    return 3;
+  }
+  if (name == "Ant Baby") {
+    return 5;
+  }
+  return 0;
+}
+double petal_damage(std::string_view name) {
+  return name == "Rose" ? 5 : name == "Missile" ? 35 : 10;
+}
+double reload_seconds(std::string_view name) {
+  return name == "Rose" ? 3.5 : name == "Missile" ? 1.5 : 2.5;
+}
+// Swept circle predicate, independently of broad-phase indexing. Relative
+// movement also catches a pursuing mob crossing a stationary petal/body.
+double segment_fraction(core::Vec2 from, core::Vec2 to, core::Vec2 point) {
+  const auto delta = to - from;
+  const auto length = delta.squared_length();
+  return length > 0 ? std::clamp((point - from).dot(delta) / length, 0.0, 1.0) : 0;
+}
+bool swept_overlap(core::Vec2 from, core::Vec2 to, core::Vec2 target_from, core::Vec2 target_to,
+                   double radius) {
+  const auto relative_from = from - target_from;
+  const auto relative_to = to - target_to;
+  const auto fraction = segment_fraction(relative_from, relative_to, {});
+  return (relative_from + (relative_to - relative_from) * fraction).squared_length() <
+         radius * radius;
+}
 }  // namespace
 
 WorldInstance::WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed)
@@ -20,12 +72,9 @@ WorldInstance::WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint6
 
 WorldInstance::WorldInstance(core::WorldInstanceId id, std::shared_ptr<const GardenMap> map,
                              std::uint64_t seed)
-    : id_(id),
-      map_(std::move(map)),
-      store_(id),
-      authority_(store_, 4096),
-      players_(store_, authority_, id_, lives_),
-      rng_(seed),
+    : id_(id), map_(std::move(map)), store_(id), authority_(store_, 4096),
+      players_(store_, authority_, id_, lives_), rng_(seed),
+      drop_epoch_("replay-" + std::to_string(id.value()) + "-" + std::to_string(seed)),
       entity_index_(map_ ? map_->bounds() : core::Aabb{}, 16, 8) {
   if (!id_.valid() || !map_) {
     throw std::invalid_argument("WorldInstance requires a valid identity");
@@ -34,29 +83,48 @@ WorldInstance::WorldInstance(core::WorldInstanceId id, std::shared_ptr<const Gar
   for (const auto& area : map_->spawn_areas()) {
     spawn_slots_.push_back(SpawnSlot{&area, 0, 0});
   }
-  authority_.set_movement_filter(
-      [this](core::EntityId body, core::Vec2 from, core::Vec2 target) {
-        const auto* profile_value = profile(body);
-        const double radius = profile_value ? profile_value->radius : player_radius;
-        return map_->resolve_move(from, target - from, radius);
-      });
+  authority_.set_movement_filter([this](core::EntityId body, core::Vec2 from, core::Vec2 target) {
+    const auto* profile_value = profile(body);
+    const double radius = profile_value ? profile_value->radius : player_radius;
+    return map_->resolve_move(from, target - from, radius);
+  });
 }
 
+void WorldInstance::set_combat_rules(const CombatRules& rules) {
+  const double values[]{
+      rules.contact_cooldown, rules.orbit_speed,         rules.neutral_radius,
+      rules.attack_radius,    rules.defend_radius,       rules.knockback_distance,
+      rules.pickup_radius,    rules.mob_speed,           rules.mob_aggro_radius,
+      rules.projectile_speed, rules.projectile_lifetime, rules.missile_activation,
+      rules.rose_activation,  rules.rose_heal,           rules.respawn_protection};
+  for (const auto value : values) {
+    if (!std::isfinite(value) || !(value > 0) || value > 10000) {
+      throw std::invalid_argument("Invalid local combat rule");
+    }
+  }
+  combat_rules_ = rules;
+}
+void WorldInstance::set_drop_epoch(std::string epoch) {
+  if (epoch.empty() || epoch.size() > 160 || drop_sequence_ != 0) {
+    throw std::invalid_argument("Drop epoch must be fixed before the first drop");
+  }
+  drop_epoch_ = std::move(epoch);
+}
 void WorldInstance::enqueue_join(core::AccountId account, core::ConnectionId connection) {
-  if (!account.valid() || !connection.valid()) {
-    throw std::invalid_argument("A world join requires account and connection identities");
+  if (!account.valid() || !connection.valid() || join_queue_.size() >= 1024) {
+    throw std::invalid_argument("Invalid or saturated world join");
   }
   join_queue_.push_back({account, connection});
 }
 void WorldInstance::enqueue_leave(core::ConnectionId connection, sim::LeaveKind kind) {
-  if (!connection.valid()) {
-    throw std::invalid_argument("A world leave requires a connection identity");
+  if (connection.valid() && leave_queue_.size() < 1024) {
+    leave_queue_.push_back({connection, kind});
   }
-  leave_queue_.push_back({connection, kind});
 }
 bool WorldInstance::enqueue_input(core::ConnectionId connection, core::LifeId life,
                                   const sim::PlayerInput& input) {
-  if (!connection.valid() || !life.valid() || !input.finite()) {
+  if (!connection.valid() || !life.valid() || !input.finite() ||
+      (!input_queue_.contains(connection) && input_queue_.size() >= 1024)) {
     return false;
   }
   auto& slot = input_queue_[connection];
@@ -67,179 +135,622 @@ bool WorldInstance::enqueue_input(core::ConnectionId connection, core::LifeId li
   return true;
 }
 void WorldInstance::enqueue_kill(core::LifeId life) {
-  if (!life.valid()) {
-    throw std::invalid_argument("A death event requires a valid life");
+  if (life.valid() && kill_queue_.size() < 1024) {
+    kill_queue_.push_back(life);
   }
-  kill_queue_.push_back(life);
 }
-void WorldInstance::enqueue_fixture() {
-  fixture_requested_ = true;
+void WorldInstance::enqueue_fixture(std::string name) {
+  if (name != "default" && name != "empty" && name != "arena" && name != "target" &&
+      name != "orbit" && name != "death" && name != "drop" && name != "wall") {
+    throw std::invalid_argument("Unknown world fixture");
+  }
+  fixture_requested_ = std::move(name);
 }
 void WorldInstance::enqueue_expire(core::AccountId account) {
-  if (!account.valid()) {
-    throw std::invalid_argument("A session expiry requires an account identity");
+  if (account.valid() && expire_queue_.size() < 1024) {
+    expire_queue_.push_back(account);
   }
-  expire_queue_.push_back(account);
 }
 void WorldInstance::enqueue_respawn(core::ConnectionId connection, core::LifeId life) {
-  if (!connection.valid() || !life.valid()) {
-    throw std::invalid_argument("A respawn requires connection and life identities");
+  if (connection.valid() && life.valid() &&
+      (respawn_queue_.contains(connection) || respawn_queue_.size() < 1024)) {
+    respawn_queue_[connection] = life;
   }
-  respawn_queue_[connection] = life;
 }
 
+core::Vec2 WorldInstance::available_spawn() const {
+  for (unsigned attempt = 0; attempt < 128; ++attempt) {
+    const auto candidate = map_->spawn_point() + core::Vec2{static_cast<double>(attempt % 16) * 64,
+                                                            static_cast<double>(attempt / 16) * 64};
+    if (map_->blocked(candidate, player_radius)) {
+      continue;
+    }
+    bool occupied{};
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      const auto* body = store_.find(player.body);
+      if (body && body->alive &&
+          core::overlaps(candidate, player_radius, body->position, player_radius + 2)) {
+        occupied = true;
+        break;
+      }
+    }
+    if (!occupied) {
+      return candidate;
+    }
+  }
+  throw std::length_error("Garden spawn area is full");
+}
 void WorldInstance::apply_join(const JoinQueueEntry& entry) {
-  const auto before = players_.find_connection(entry.connection);
-  const auto result = players_.join(entry.account, entry.connection, map_->spawn_point());
+  const auto* previous = players_.find_account(entry.account);
+  const auto previous_life = previous ? previous->life : core::LifeId{};
+  const bool new_life = !previous || previous->phase == sim::PlayerPhase::departed;
+  const auto result = players_.join(entry.account, entry.connection,
+                                    new_life ? available_spawn() : map_->spawn_point());
   if (!result.ok) {
     record("join-rejected", {}, {}, map_->spawn_point());
     return;
   }
-  const auto* record_value = players_.find_life(result.life);
-  if (record_value == nullptr) {
-    return;
-  }
   if (!profiles_.contains(result.body)) {
-    EntityProfile profile;
-    profile.kind = EntityKind::player;
-    profile.name = "Local guest";
-    profile.radius = player_radius;
-    profile.health = 100;
-    profile.max_health = 100;
-    profile.owner = entry.account;
-    profile.owner_life = result.life;
-    profiles_[result.body] = std::move(profile);
+    EntityProfile profile_value;
+    profile_value.kind = EntityKind::player;
+    profile_value.name = "Local guest";
+    profile_value.radius = player_radius;
+    profile_value.health = 100;
+    profile_value.max_health = 100;
+    profile_value.damage = 5;
+    profile_value.owner = entry.account;
+    profile_value.owner_life = result.life;
+    profiles_[result.body] = std::move(profile_value);
+    equip_initial_petals(result.life);
   }
-  if (before == nullptr || before->life != result.life) {
-    const auto body = store_.find(result.body);
-    record("join", result.body, result.life, body ? body->position : map_->spawn_point());
-  } else {
-    record("reattach", result.body, result.life, map_->spawn_point());
+  const auto* body = store_.find(result.body);
+  record(previous_life == result.life ? "reattach" : "join", result.body, result.life,
+         body ? body->position : map_->spawn_point());
+  // A small local ecology makes the production runtime playable. Full map
+  // ecology and measured spawn rules remain W3; this is not a wave scheduler.
+  if (!ecology_seeded_ && !fixture_spawned_) {
+    ecology_seeded_ = true;
+    const auto spawn = map_->spawn_point();
+    spawn_mob("Rock", spawn + core::Vec2{320, 0}, mob_radius, 75);
+    spawn_mob("Ladybug", spawn + core::Vec2{800, 240}, mob_radius, 60);
+    spawn_mob("Ant Baby", spawn + core::Vec2{-800, -280}, 24, 25);
   }
 }
-
+void WorldInstance::remove_owned_entities(core::LifeId life) {
+  std::vector<core::EntityId> removed;
+  for (const auto& [entity, value] : profiles_) {
+    if (value.owner_life == life && value.kind != EntityKind::player &&
+        value.kind != EntityKind::drop) {
+      removed.push_back(entity);
+    }
+  }
+  for (const auto entity : removed) {
+    erase_entity(entity);
+  }
+  std::erase_if(petal_slots_, [life](const PetalSlot& slot) { return slot.owner_life == life; });
+}
+void WorldInstance::remove_orphans() {
+  std::vector<core::LifeId> removed_lives;
+  for (const auto& slot : petal_slots_) {
+    const auto* player = players_.find_life(slot.owner_life);
+    if (!player || player->phase != sim::PlayerPhase::alive) {
+      removed_lives.push_back(slot.owner_life);
+    }
+  }
+  for (const auto life : removed_lives) {
+    remove_owned_entities(life);
+  }
+  std::erase_if(profiles_, [this](const auto& entry) { return !store_.find(entry.first); });
+}
 void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
+  const auto* previous = players_.find_connection(entry.connection);
+  const auto life = previous ? previous->life : core::LifeId{};
   const auto result = players_.leave(entry.connection, entry.kind);
   if (!result.ok) {
     return;
   }
   if (result.bodyRemoved) {
-    for (auto it = profiles_.begin(); it != profiles_.end();) {
-      if (!it->second.owner_life.valid()) {
-        ++it;
-        continue;
-      }
-      const auto* record_value = players_.find_life(it->second.owner_life);
-      if (record_value == nullptr) {
-        if (it->second.kind == EntityKind::petal) {
-          store_.erase(it->first);
-          it = profiles_.erase(it);
-          continue;
-        }
-      }
-      ++it;
-    }
+    remove_owned_entities(life);
+    remove_orphans();
   }
-  record("leave", {}, {}, map_->spawn_point(),
+  record("leave", {}, life, map_->spawn_point(),
          static_cast<double>(static_cast<std::uint8_t>(entry.kind)));
 }
-
 void WorldInstance::apply_death(core::LifeId life) {
   const auto result = players_.kill(life);
   if (!result.ok) {
     return;
   }
-  if (result.body.valid()) {
-    if (auto* body = store_.find(result.body)) {
-      body->alive = false;
-    }
+  const auto* player = players_.find_life(life);
+  if (player && player->controller.valid()) {
+    input_queue_.erase(player->controller);
   }
-  if (const auto* player_record = players_.find_life(life);
-      player_record != nullptr && player_record->controller.valid()) {
-    input_queue_.erase(player_record->controller);
+  if (auto* value = profile(result.body)) {
+    value->health = 0;
   }
-  record("death", result.body, life, result.body.valid() ? store_.find(result.body)->position
-                                                         : map_->spawn_point());
+  const auto damage = last_damage_.find(result.body);
+  const auto detail = damage == last_damage_.end() ? PendingHealthChange{} : damage->second;
+  const auto* body = store_.find(result.body);
+  record("death", result.body, life, body ? body->position : map_->spawn_point(), 0,
+         detail.cause.empty() ? "development-kill" : detail.cause, detail.attacker, detail.owner,
+         detail.attacker_life);
+  remove_owned_entities(life);
 }
-
 void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
-  const auto result = players_.respawn(entry.connection, entry.life, map_->spawn_point());
+  const auto* previous = players_.find_connection(entry.connection);
+  const auto previous_body = previous ? previous->body : core::EntityId{};
+  const auto result = players_.respawn(entry.connection, entry.life, available_spawn());
   if (!result.ok) {
     record("respawn-rejected", {}, entry.life, map_->spawn_point());
     return;
   }
-  EntityProfile profile;
-  profile.kind = EntityKind::player;
-  profile.name = "Local guest";
-  profile.radius = player_radius;
-  profile.health = 100;
-  profile.max_health = 100;
-  if (const auto* record_value = players_.find_life(result.life)) {
-    profile.owner = record_value->account;
-    profile.owner_life = result.life;
+  remove_owned_entities(entry.life);
+  profiles_.erase(previous_body);
+  EntityProfile profile_value;
+  profile_value.kind = EntityKind::player;
+  profile_value.name = "Local guest";
+  profile_value.radius = player_radius;
+  profile_value.health = 100;
+  profile_value.max_health = 100;
+  profile_value.damage = 5;
+  profile_value.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
+  if (const auto* player = players_.find_life(result.life)) {
+    profile_value.owner = player->account;
+    profile_value.owner_life = result.life;
   }
-  profiles_[result.body] = std::move(profile);
+  profiles_[result.body] = std::move(profile_value);
+  equip_initial_petals(result.life);
   input_queue_.erase(entry.connection);
   if (const auto* body = store_.find(result.body)) {
     record("respawn", result.body, result.life, body->position);
   }
 }
-
 void WorldInstance::apply_input(const InputQueueEntry& entry, double dt) {
-  const auto status = players_.apply_input(entry.connection, entry.life, entry.input, dt, 220.0,
-                                           100.0, 1e-3);
+  const auto status =
+      players_.apply_input(entry.connection, entry.life, entry.input, dt, 220.0, 100.0, 1e-3);
   if (status == sim::InputApplyStatus::rejected) {
     record("input-rejected", {}, entry.life, map_->spawn_point(),
            static_cast<double>(entry.input.sequence));
     return;
   }
-  const auto* record_value = players_.find_connection(entry.connection);
-  if (record_value == nullptr) {
-    return;
-  }
-  const auto* body = store_.find(record_value->body);
-  if (body != nullptr) {
+  const auto* player = players_.find_connection(entry.connection);
+  const auto* body = player ? store_.find(player->body) : nullptr;
+  if (body) {
     record(status == sim::InputApplyStatus::applied ? "move" : "stop", body->id, entry.life,
            body->position, entry.input.distance);
   }
 }
 
+void WorldInstance::equip_initial_petals(core::LifeId life) {
+  const auto* player = players_.find_life(life);
+  const auto* body = player ? store_.find(player->body) : nullptr;
+  if (!body) {
+    return;
+  }
+  const auto position = body->position;
+  spawn_petal(life, "Basic", position, petal_radius, 10, combat_rules_.neutral_radius, 0);
+  spawn_petal(life, "Rose", position, 14, 5, combat_rules_.neutral_radius, tau / 3);
+  spawn_petal(life, "Missile", position, 10, 2, combat_rules_.neutral_radius, tau * 2 / 3);
+}
+core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
+  const auto* player = players_.find_life(slot.owner_life);
+  const auto* owner = player ? store_.find(player->body) : nullptr;
+  if (!owner || player->phase != sim::PlayerPhase::alive) {
+    return {};
+  }
+  const auto position = owner->position + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
+                                              combat_rules_.neutral_radius;
+  const auto entity = spawn_entity(EntityKind::petal, slot.name, position, slot.radius, slot.health,
+                                   player->account, slot.owner_life);
+  auto& value = profiles_.at(entity);
+  value.orbit = true;
+  value.orbit_radius = combat_rules_.neutral_radius;
+  value.orbit_phase = slot.phase;
+  value.type = petal_type(slot.name);
+  value.damage = petal_damage(slot.name);
+  value.previous_position = position;
+  slot.entity = entity;
+  slot.active_seconds = 0;
+  return entity;
+}
+void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
+  auto* value = profile(entity);
+  const auto* body = store_.find(entity);
+  if (!value || !body) {
+    return;
+  }
+  record("petal-broken", entity, body->life, body->position, 0, std::move(cause));
+  for (auto& slot : petal_slots_) {
+    if (slot.entity == entity) {
+      slot.entity = {};
+      slot.reload_remaining = slot.reload_seconds;
+      slot.active_seconds = 0;
+      break;
+    }
+  }
+  erase_entity(entity);
+}
 void WorldInstance::update_petals(double dt) {
-  for (auto& [id, profile_value] : profiles_) {
-    if (profile_value.kind != EntityKind::petal || !profile_value.owner_life.valid()) {
+  for (auto& slot : petal_slots_) {
+    const auto* player = players_.find_life(slot.owner_life);
+    const auto* owner = player ? store_.find(player->body) : nullptr;
+    if (!owner || player->phase != sim::PlayerPhase::alive) {
       continue;
     }
-    const auto* record_value = players_.find_life(profile_value.owner_life);
-    if (record_value == nullptr || record_value->phase != sim::PlayerPhase::alive) {
+    const auto owner_position = owner->position;
+    slot.phase = std::fmod(slot.phase + dt * combat_rules_.orbit_speed, tau);
+    auto* body = store_.find(slot.entity);
+    if (!body) {
+      slot.reload_remaining = std::max(0.0, slot.reload_remaining - dt);
+      if (slot.reload_remaining > 1e-9) {
+        continue;
+      }
+      const auto entity = materialize_petal(slot);
+      record("petal-recharged", entity, slot.owner_life, owner_position, 0, "reload");
+      body = store_.find(entity);
+    }
+    auto* value = profile(slot.entity);
+    if (!body || !value) {
       continue;
     }
-    const auto* owner = store_.find(record_value->body);
-    auto* body = store_.find(id);
-    if (owner == nullptr || body == nullptr || !body->alive) {
-      continue;
+    value->previous_position = body->position;
+    value->orbit_radius = player->defend   ? combat_rules_.defend_radius
+                          : player->attack ? combat_rules_.attack_radius
+                                           : combat_rules_.neutral_radius;
+    value->orbit_phase = slot.phase;
+    body->position = owner_position +
+                     core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} * value->orbit_radius;
+    body->facing = {std::cos(slot.phase), std::sin(slot.phase)};
+    const auto* owner_profile = profile(player->body);
+    const bool activating =
+        slot.name == "Missile" ? player->attack
+        : slot.name == "Rose"
+            ? !player->attack && owner_profile && owner_profile->health < owner_profile->max_health
+            : true;
+    slot.active_seconds = activating ? slot.active_seconds + dt : 0;
+    if (slot.name == "Rose" && !player->attack &&
+        slot.active_seconds + 1e-9 >= combat_rules_.rose_activation) {
+      if (owner_profile && owner_profile->health < owner_profile->max_health) {
+        pending_health_.push_back({player->body, slot.entity, player->account, slot.owner_life,
+                                   combat_rules_.rose_heal, "rose-heal"});
+        break_petal(slot.entity, "rose-activation");
+      }
+    } else if (slot.name == "Missile" && player->attack &&
+               slot.active_seconds + 1e-9 >= combat_rules_.missile_activation) {
+      const core::Vec2 direction{std::cos(player->aimAngle), std::sin(player->aimAngle)};
+      const auto launch_position = body->position;
+      const auto projectile = spawn_entity(EntityKind::projectile, "Missile", launch_position, 10,
+                                           2, player->account, slot.owner_life);
+      auto& projectile_profile = profiles_.at(projectile);
+      projectile_profile.type = 9;
+      projectile_profile.damage = 35;
+      projectile_profile.velocity = direction * combat_rules_.projectile_speed;
+      projectile_profile.lifetime = combat_rules_.projectile_lifetime;
+      projectile_profile.previous_position = launch_position;
+      store_.find(projectile)->facing = direction;
+      record("projectile-launched", projectile, slot.owner_life, launch_position, 35,
+             "missile-launch", slot.entity, player->account, slot.owner_life);
+      break_petal(slot.entity, "missile-launch");
     }
-    profile_value.orbit_phase += dt * 2.0;
-    body->position =
-        owner->position + core::Vec2{std::cos(profile_value.orbit_phase) * profile_value.orbit_radius,
-                                     std::sin(profile_value.orbit_phase) * profile_value.orbit_radius};
   }
 }
-
+void WorldInstance::update_mobs(double dt) {
+  for (auto& [entity, value] : profiles_) {
+    auto* body = store_.find(entity);
+    if (value.kind != EntityKind::mob || !body || !body->alive || !(value.speed > 0)) {
+      continue;
+    }
+    const sim::Body* target{};
+    double best = value.aggro_radius;
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      const auto* candidate = store_.find(player.body);
+      if (player.phase != sim::PlayerPhase::alive || !candidate) {
+        continue;
+      }
+      const auto distance = (candidate->position - body->position).length();
+      if (distance < best) {
+        target = candidate;
+        best = distance;
+      }
+    }
+    if (!target) {
+      continue;
+    }
+    const auto direction = core::normalized_or(target->position - body->position, {1, 0}, 1e-9);
+    value.previous_position = body->position;
+    body->position =
+        map_->resolve_move(body->position, direction * (value.speed * dt), value.radius);
+    body->facing = direction;
+  }
+}
+void WorldInstance::update_projectiles(double dt) {
+  std::vector<core::EntityId> expired;
+  for (auto& [entity, value] : profiles_) {
+    auto* body = store_.find(entity);
+    if (value.kind != EntityKind::projectile || !body) {
+      continue;
+    }
+    if (!value.owner_life.valid()) {
+      continue;  // G2's static display fixture is explicitly not a flying shot.
+    }
+    value.lifetime -= dt;
+    const auto desired = body->position + value.velocity * dt;
+    const auto resolved = map_->resolve_move(body->position, value.velocity * dt, value.radius);
+    value.previous_position = body->position;
+    body->position = resolved;
+    if (value.lifetime <= 0 || (desired - resolved).length() > 1e-6) {
+      record("projectile-expired", entity, body->life, body->position, 0,
+             value.lifetime <= 0 ? "lifetime" : "wall");
+      expired.push_back(entity);
+    }
+  }
+  for (const auto entity : expired) {
+    erase_entity(entity);
+  }
+}
+void WorldInstance::separate_players() {
+  const auto bodies = store_.snapshot();
+  for (std::size_t left = 0; left < bodies.size(); ++left) {
+    const auto* left_profile = profile(bodies[left].id);
+    auto* first = store_.find(bodies[left].id);
+    if (!left_profile || left_profile->kind != EntityKind::player || !first || !first->alive) {
+      continue;
+    }
+    for (std::size_t right = left + 1; right < bodies.size(); ++right) {
+      const auto* right_profile = profile(bodies[right].id);
+      auto* second = store_.find(bodies[right].id);
+      if (!right_profile || right_profile->kind != EntityKind::player || !second ||
+          !second->alive) {
+        continue;
+      }
+      const auto delta = first->position - second->position;
+      const double separation = left_profile->radius + right_profile->radius;
+      if (delta.length() >= separation) {
+        continue;
+      }
+      const auto direction = core::normalized_or(delta, {1, 0}, 1e-9);
+      const auto correction = direction * ((separation - delta.length()) / 2 + 0.01);
+      first->position = map_->resolve_move(first->position, correction, left_profile->radius);
+      second->position =
+          map_->resolve_move(second->position, correction * -1, right_profile->radius);
+    }
+  }
+}
+void WorldInstance::resolve_contacts() {
+  const auto bodies = store_.snapshot();
+  std::map<std::size_t, core::EntityId> by_slot;
+  for (const auto& body : bodies) {
+    by_slot.emplace(body.id.slot, body.id);
+  }
+  std::vector<core::EntityId> spent_projectiles;
+  for (const auto& snapshot : bodies) {
+    auto* first = store_.find(snapshot.id);
+    const auto* first_profile = profile(snapshot.id);
+    if (!first || !first->alive || !first_profile ||
+        (first_profile->kind != EntityKind::player && first_profile->kind != EntityKind::petal &&
+         first_profile->kind != EntityKind::projectile) ||
+        (first_profile->kind == EntityKind::projectile && !first_profile->owner.valid())) {
+      continue;
+    }
+    const auto previous = first_profile->previous_position;
+    // The extra local aggro-speed envelope covers the target's sweep between
+    // indexed endpoints. Exact circle sweeps below decide every actual hit.
+    const double envelope = first_profile->radius + combat_rules_.mob_speed + mob_radius;
+    const core::Aabb broad{std::min(previous.x, first->position.x) - envelope,
+                           std::min(previous.y, first->position.y) - envelope,
+                           std::max(previous.x, first->position.x) + envelope,
+                           std::max(previous.y, first->position.y) + envelope};
+    std::vector<std::size_t> candidates;
+    entity_index_.query(broad, candidates);
+    if (first_profile->kind == EntityKind::projectile) {
+      std::stable_sort(candidates.begin(), candidates.end(), [&](auto left, auto right) {
+        const auto* left_body = store_.find(by_slot.at(left));
+        const auto* right_body = store_.find(by_slot.at(right));
+        return segment_fraction(previous, first->position, left_body->position) <
+               segment_fraction(previous, first->position, right_body->position);
+      });
+    }
+    for (const auto candidate : candidates) {
+      const auto target = by_slot.at(candidate);
+      auto* second = store_.find(target);
+      const auto* second_profile = profile(target);
+      if (!second || !second->alive || !second_profile || second_profile->kind != EntityKind::mob ||
+          !swept_overlap(previous, first->position, second_profile->previous_position,
+                         second->position, first_profile->radius + second_profile->radius)) {
+        continue;
+      }
+      const auto pair = std::minmax(first->id, second->id);
+      const auto key = std::make_pair(pair.first, pair.second);
+      if (const auto found = contact_times_.find(key);
+          found != contact_times_.end() && elapsed_ + 1e-9 < found->second) {
+        continue;
+      }
+      contact_times_[key] = elapsed_ + combat_rules_.contact_cooldown;
+      const auto cause = first_profile->kind == EntityKind::projectile ? "projectile-contact"
+                         : first_profile->kind == EntityKind::petal    ? "petal-contact"
+                                                                       : "body-contact";
+      record("collision", second->id, second->life, second->position, 0, cause, first->id,
+             first_profile->owner, first->life);
+      pending_health_.push_back({second->id, first->id, first_profile->owner, first->life,
+                                 -first_profile->damage, cause});
+      if (first_profile->kind != EntityKind::projectile) {
+        pending_health_.push_back(
+            {first->id, second->id, {}, second->life, -second_profile->damage, "mob-contact"});
+      }
+      if (first_profile->kind == EntityKind::player) {
+        const auto direction =
+            core::normalized_or(first->position - second->position, {1, 0}, 1e-9);
+        const auto before = first->position;
+        first->position = map_->resolve_move(before, direction * combat_rules_.knockback_distance,
+                                             first_profile->radius);
+        record("knockback", first->id, first->life, first->position,
+               (first->position - before).length(), "mob-contact", second->id);
+      }
+      if (first_profile->kind == EntityKind::projectile) {
+        spent_projectiles.push_back(first->id);
+        break;
+      }
+    }
+  }
+  for (const auto entity : spent_projectiles) {
+    const auto* body = store_.find(entity);
+    if (body) {
+      record("projectile-hit", entity, body->life, body->position, 0, "projectile-contact");
+    }
+    erase_entity(entity);
+  }
+}
+void WorldInstance::apply_health_changes() {
+  // Stable identities make simultaneous hits independent of quadtree shape or
+  // socket order. The local ordering is documented, not claimed as official.
+  std::stable_sort(pending_health_.begin(), pending_health_.end(),
+                   [](const auto& left, const auto& right) {
+                     if (left.target != right.target) {
+                       return left.target < right.target;
+                     }
+                     return left.attacker < right.attacker;
+                   });
+  for (const auto& change : pending_health_) {
+    auto* target = store_.find(change.target);
+    auto* value = profile(change.target);
+    if (!target || !target->alive || !value || !std::isfinite(change.delta)) {
+      continue;
+    }
+    if (change.delta < 0 && value->kind == EntityKind::player &&
+        elapsed_ + 1e-9 < value->invulnerable_until) {
+      record("damage-blocked", target->id, target->life, target->position, 0, "respawn-protection",
+             change.attacker, change.owner, change.attacker_life);
+      continue;
+    }
+    const auto before = value->health;
+    value->health = std::clamp(before + change.delta, 0.0, value->max_health);
+    const auto applied = value->health - before;
+    if (applied == 0) {
+      continue;
+    }
+    record("health-change", target->id, target->life, target->position, applied, change.cause,
+           change.attacker, change.owner, change.attacker_life);
+    if (applied < 0) {
+      last_damage_[change.target] = change;
+      if (value->kind == EntityKind::mob && change.owner.valid()) {
+        contributions_[change.target][change.owner] += -applied;
+      }
+    }
+  }
+  pending_health_.clear();
+}
+void WorldInstance::settle_deaths() {
+  for (const auto& snapshot : store_.snapshot()) {
+    auto* body = store_.find(snapshot.id);
+    const auto* value = profile(snapshot.id);
+    if (!body || !body->alive || !value || value->health > 0) {
+      continue;
+    }
+    const auto kind = value->kind;
+    if (kind == EntityKind::player) {
+      apply_death(body->life);
+      continue;
+    }
+    if (kind == EntityKind::petal) {
+      break_petal(body->id, "contact-damage");
+      continue;
+    }
+    if (kind != EntityKind::mob) {
+      erase_entity(body->id);
+      continue;
+    }
+    const auto id = body->id;
+    const auto life = body->life;
+    const auto position = body->position;
+    const auto damage = last_damage_.find(id);
+    const auto detail = damage == last_damage_.end() ? PendingHealthChange{} : damage->second;
+    record("death", id, life, position, 0, detail.cause, detail.attacker, detail.owner,
+           detail.attacker_life);
+    core::AccountId winner;
+    double highest{};
+    for (const auto& [account, contribution] : contributions_[id]) {
+      record("reward-contribution", id, life, position, contribution, "mob-damage", {}, account);
+      if (contribution > highest) {
+        winner = account;
+        highest = contribution;
+      }
+    }
+    core::LifeId winner_life;
+    if (const auto* player = players_.find_account(winner)) {
+      winner_life = player->life;
+    }
+    // One public Unusual Basic drop is the explicit local W2 reward.
+    // Basic rarity 0 is non-droppable in the current export; use rarity 1.
+    if (drops_.size() < maximum_drops) {
+      const auto drop = spawn_drop("Basic", 1, position, winner_life);
+      record("drop-created", drop, winner_life, position, 1, "mob-death", id, winner);
+    } else {
+      record("drop-capacity", id, life, position, 0, "mob-death");
+    }
+    erase_entity(id);
+  }
+}
+void WorldInstance::collect_drops() {
+  if (!pickup_handler_) {
+    return;
+  }
+  std::vector<core::EntityId> collected;
+  for (const auto& drop : drops_) {
+    auto* value = profile(drop.entity);
+    if (!value || value->next_action_time > elapsed_) {
+      continue;
+    }
+    for (const auto& [account, player] : players_.records()) {
+      const auto* body = store_.find(player.body);
+      if (player.phase != sim::PlayerPhase::alive || !body || !body->alive ||
+          (body->position - drop.position).length() > combat_rules_.pickup_radius) {
+        continue;
+      }
+      bool committed{};
+      try {
+        committed = pickup_handler_(account, drop);
+      } catch (const std::exception&) {
+        committed = false;
+      }
+      if (committed) {
+        record("pickup", drop.entity, player.life, drop.position, static_cast<double>(drop.count),
+               drop.key, player.body, account, player.life);
+        collected.push_back(drop.entity);
+      } else {
+        value->next_action_time = elapsed_ + 0.5;
+        record("pickup-pending", drop.entity, player.life, drop.position, 0,
+               "commit-not-successful", player.body, account, player.life);
+      }
+      // Account ordering only arbitrates contenders in the same simulation
+      // tick. Durable uniqueness is enforced by the transaction handler.
+      break;
+    }
+  }
+  for (const auto entity : collected) {
+    erase_entity(entity);
+  }
+}
 void WorldInstance::rebuild_index() {
   entity_index_.clear();
   for (const auto& body : store_.snapshot()) {
-    const auto* profile_value = profile(body.id);
-    const double radius = profile_value ? profile_value->radius : 25;
-    entity_index_.insert(body.id.slot, core::aabb_around(body.position, radius));
+    const auto* value = profile(body.id);
+    if (body.alive) {
+      entity_index_.insert(body.id.slot,
+                           core::aabb_around(body.position, value ? value->radius : 25));
+    }
   }
   entity_index_.compact();
 }
 
 void WorldInstance::step(double dt) {
-  if (!(dt > 0) || !std::isfinite(dt) || dt > 1.0) {
-    throw std::invalid_argument("World step requires a bounded positive interval");
+  if (!(dt > 0) || !std::isfinite(dt) || dt > 1.0 ||
+      tick_ == std::numeric_limits<std::uint64_t>::max()) {
+    throw std::invalid_argument("World step requires a bounded positive interval and tick");
   }
   ++tick_;
+  elapsed_ += dt;
   while (!join_queue_.empty()) {
     const auto entry = join_queue_.front();
     join_queue_.pop_front();
@@ -253,11 +764,17 @@ void WorldInstance::step(double dt) {
   while (!expire_queue_.empty()) {
     const auto account = expire_queue_.front();
     expire_queue_.pop_front();
-    (void)players_.expire(account);
+    if (const auto* player = players_.find_account(account)) {
+      const auto life = player->life;
+      (void)players_.expire(account);
+      remove_owned_entities(life);
+    }
   }
+  remove_orphans();
   if (fixture_requested_) {
-    fixture_requested_ = false;
-    ensure_dev_fixture(map_->spawn_point());
+    const auto requested = std::move(*fixture_requested_);
+    fixture_requested_.reset();
+    apply_fixture(requested);
   }
   while (!kill_queue_.empty()) {
     const auto life = kill_queue_.front();
@@ -268,29 +785,52 @@ void WorldInstance::step(double dt) {
     apply_respawn({connection, life});
   }
   respawn_queue_.clear();
+  for (auto& [entity, value] : profiles_) {
+    if (const auto* body = store_.find(entity)) {
+      value.previous_position = body->position;
+    }
+  }
   for (const auto& [connection, entry] : input_queue_) {
     (void)connection;
     apply_input(entry, dt);
   }
   input_queue_.clear();
   update_petals(dt);
+  update_mobs(dt);
+  update_projectiles(dt);
+  separate_players();
   rebuild_index();
-  if (events_.size() > maximum_event_log) {
-    events_.erase(events_.begin(), events_.begin() +
-                        static_cast<std::ptrdiff_t>(events_.size() - maximum_event_log));
-  }
+  resolve_contacts();
+  apply_health_changes();
+  settle_deaths();
+  collect_drops();
+  rebuild_index();
+  std::erase_if(contact_times_, [this](const auto& entry) {
+    return !store_.find(entry.first.first) || !store_.find(entry.first.second) ||
+           entry.second + 1 < elapsed_;
+  });
+  std::erase_if(last_damage_, [this](const auto& entry) { return !store_.find(entry.first); });
+  std::erase_if(contributions_, [this](const auto& entry) { return !store_.find(entry.first); });
 }
 
 std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   const auto* body = store_.find(id);
-  const auto* profile_value = profile(id);
-  if (body == nullptr || profile_value == nullptr) {
+  const auto* value = profile(id);
+  if (!body || !value) {
     return std::nullopt;
   }
-  return WorldEntityView{body->id, body->life, profile_value->kind, profile_value->name,
-                         body->position, body->facing, profile_value->radius,
-                         profile_value->health, profile_value->max_health, body->alive,
-                         profile_value->owner};
+  return WorldEntityView{body->id,          body->life,        value->kind,           value->name,
+                         body->position,    body->facing,      value->display_radius, value->health,
+                         value->max_health, body->alive,       value->owner,          value->type,
+                         value->rarity,     value->owner_life, value->radius};
+}
+std::vector<PetalStateView> WorldInstance::petal_states() const {
+  std::vector<PetalStateView> result;
+  for (const auto& slot : petal_slots_) {
+    result.push_back({slot.owner_life, slot.entity, slot.name, petal_type(slot.name), slot.phase,
+                      slot.reload_remaining, slot.reload_seconds});
+  }
+  return result;
 }
 std::vector<WorldEntityView> WorldInstance::visible_entities() const {
   std::vector<WorldEntityView> result;
@@ -301,9 +841,7 @@ std::vector<WorldEntityView> WorldInstance::visible_entities() const {
     }
   }
   std::sort(result.begin(), result.end(),
-            [](const WorldEntityView& left, const WorldEntityView& right) {
-              return left.id < right.id;
-            });
+            [](const auto& left, const auto& right) { return left.id < right.id; });
   return result;
 }
 const EntityProfile* WorldInstance::profile(core::EntityId id) const {
@@ -314,111 +852,232 @@ EntityProfile* WorldInstance::profile(core::EntityId id) {
   const auto found = profiles_.find(id);
   return found == profiles_.end() ? nullptr : &found->second;
 }
-
 core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, core::Vec2 position,
                                            double radius, double health, core::AccountId owner,
                                            core::LifeId owner_life) {
-  if (!position.finite() || !(radius > 0) || !(health >= 0) || !std::isfinite(health)) {
-    throw std::invalid_argument("Invalid world entity spawn");
+  if (!position.finite() || !(radius > 0) || !(health >= 0) || !std::isfinite(radius) ||
+      !std::isfinite(health) || store_.size() >= maximum_entities) {
+    throw std::invalid_argument("Invalid or saturated world entity spawn");
   }
-  const auto id = store_.insert(owner_life.valid() ? owner_life : lives_.next(), position);
-  EntityProfile profile_value;
-  profile_value.kind = kind;
-  profile_value.name = std::move(name);
-  profile_value.radius = radius;
-  profile_value.health = health;
-  profile_value.max_health = health;
-  profile_value.owner = owner;
-  profile_value.owner_life = owner_life;
-  profiles_[id] = std::move(profile_value);
-  if (kind == EntityKind::petal && owner_life.valid()) {
-    lives_.observe(profiles_[id].owner_life);
+  const auto entity = store_.insert(owner_life.valid() ? owner_life : lives_.next(), position);
+  EntityProfile value;
+  value.kind = kind;
+  value.name = std::move(name);
+  value.radius = radius;
+  value.display_radius = radius;
+  value.health = health;
+  value.max_health = health;
+  value.owner = owner;
+  value.owner_life = owner_life;
+  value.previous_position = position;
+  profiles_[entity] = std::move(value);
+  if (owner_life.valid()) {
+    lives_.observe(owner_life);
   }
-  return id;
+  return entity;
 }
 core::EntityId WorldInstance::spawn_mob(std::string name, core::Vec2 position, double radius,
                                         double health) {
-  return spawn_entity(EntityKind::mob, std::move(name), position, radius, health);
+  if (mob_type(name) == 0) {
+    throw std::invalid_argument("Mob has no W2 combat profile");
+  }
+  const auto entity = spawn_entity(EntityKind::mob, std::move(name), position, radius, health);
+  auto& value = profiles_.at(entity);
+  value.type = mob_type(value.name);
+  value.damage = 10;
+  value.speed = value.name == "Rock" ? 0 : combat_rules_.mob_speed;
+  value.aggro_radius = combat_rules_.mob_aggro_radius;
+  return entity;
 }
 core::EntityId WorldInstance::spawn_petal(core::LifeId owner_life, std::string name,
                                           core::Vec2 position, double radius, double health,
                                           double orbit_radius, double orbit_phase) {
-  if (!owner_life.valid() || !(orbit_radius >= 0) || !std::isfinite(orbit_phase)) {
+  if ((name != "Basic" && name != "Rose" && name != "Missile") || !owner_life.valid() ||
+      !(orbit_radius >= 0) || !std::isfinite(orbit_phase) || !(radius > 0) || !(health > 0) ||
+      !position.finite()) {
     throw std::invalid_argument("Invalid petal spawn");
   }
-  const auto id = spawn_entity(EntityKind::petal, std::move(name), position, radius, health, {},
-                               owner_life);
-  auto& profile_value = profiles_[id];
-  profile_value.orbit = true;
-  profile_value.orbit_radius = orbit_radius;
-  profile_value.orbit_phase = orbit_phase;
-  return id;
+  PetalSlot slot{owner_life, {}, std::move(name), radius, health, orbit_phase};
+  slot.reload_seconds = reload_seconds(slot.name);
+  const auto entity = materialize_petal(slot);
+  if (!entity.valid()) {
+    throw std::invalid_argument("Petal owner is not alive");
+  }
+  profiles_.at(entity).orbit_radius = orbit_radius;
+  petal_slots_.push_back(std::move(slot));
+  return entity;
 }
 core::EntityId WorldInstance::spawn_drop(std::string item, int rarity, core::Vec2 position,
                                          core::LifeId owner) {
-  if (drops_.size() >= maximum_drops || !position.finite()) {
-    throw std::length_error("Drop container is full");
+  const auto type = petal_type(item);
+  if (drops_.size() >= maximum_drops || !position.finite() || type == 0 || rarity < 0 ||
+      rarity > 9 || drop_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
+    throw std::invalid_argument("Invalid or saturated world drop");
   }
-  const auto id = spawn_entity(EntityKind::drop, std::move(item), position, 12, 1, {}, owner);
-  auto& profile_value = profiles_[id];
-  profile_value.item = profiles_[id].name;
-  profile_value.rarity = rarity;
-  drops_.push_back({id, profiles_[id].name, rarity, position, owner});
-  return id;
+  const auto entity = spawn_entity(EntityKind::drop, std::move(item), position, 12, 1, {}, owner);
+  auto& value = profiles_.at(entity);
+  value.item = value.name;
+  value.rarity = rarity;
+  value.type = type;
+  const auto key =
+      drop_epoch_ + ":" + std::to_string(id_.value()) + ":drop:" + std::to_string(++drop_sequence_);
+  drops_.push_back({entity, value.name, rarity, position, owner, key, type, 1});
+  return entity;
 }
 bool WorldInstance::erase_entity(core::EntityId entity) {
   if (!store_.erase(entity)) {
     return false;
   }
   profiles_.erase(entity);
-  std::erase_if(drops_, [entity](const DroppedItem& drop) { return drop.entity == entity; });
+  std::erase_if(drops_, [entity](const auto& drop) { return drop.entity == entity; });
   return true;
 }
-
 void WorldInstance::ensure_dev_fixture(core::Vec2 spawn) {
   if (fixture_spawned_) {
     return;
   }
   fixture_spawned_ = true;
+  ecology_seeded_ = true;
   spawn_mob("Rock", spawn + core::Vec2{320, 0}, mob_radius, 75);
-  spawn_mob("Ladybug", spawn + core::Vec2{-260, 260}, mob_radius, 60);
-  spawn_mob("Ant Baby", spawn + core::Vec2{0, -320}, mob_radius * 0.8, 25);
-  spawn_entity(EntityKind::projectile, "Missile", spawn + core::Vec2{120, 120}, 10, 2);
+  const auto ladybug = spawn_mob("Ladybug", spawn + core::Vec2{-260, 260}, mob_radius, 60);
+  const auto ant = spawn_mob("Ant Baby", spawn + core::Vec2{0, -320}, 24, 25);
+  // G2 retains its static display fixture; active pursuit is separately
+  // exercised by arena/death and by the normal production world.
+  profiles_.at(ladybug).speed = 0;
+  profiles_.at(ant).speed = 0;
+  const auto missile =
+      spawn_entity(EntityKind::projectile, "Missile", spawn + core::Vec2{120, 120}, 10, 2);
+  profiles_.at(missile).type = 9;
   spawn_drop("Light", 1, spawn + core::Vec2{0, 180});
-  for (const auto& [account, record] : players_.records()) {
+}
+void WorldInstance::apply_fixture(std::string_view name) {
+  if (name == "default") {
+    ensure_dev_fixture(map_->spawn_point());
+    return;
+  }
+  fixture_spawned_ = true;
+  ecology_seeded_ = true;
+  std::vector<core::EntityId> removed;
+  for (const auto& [entity, value] : profiles_) {
+    if (value.kind != EntityKind::player) {
+      removed.push_back(entity);
+    }
+  }
+  for (const auto entity : removed) {
+    erase_entity(entity);
+  }
+  petal_slots_.clear();
+  contact_times_.clear();
+  contributions_.clear();
+  last_damage_.clear();
+  unsigned player_index{};
+  for (const auto& [account, player] : players_.records()) {
     (void)account;
-    if (record.phase != sim::PlayerPhase::alive) {
+    auto* body = store_.find(player.body);
+    if (!body || player.phase != sim::PlayerPhase::alive) {
       continue;
     }
-    const auto* body = store_.find(record.body);
-    if (body == nullptr) {
-      continue;
+    const auto offset = static_cast<double>(player_index++) * 64;
+    body->position =
+        name == "wall" ? core::Vec2{20736, 22360} : map_->spawn_point() + core::Vec2{offset, 0};
+    auto* value = profile(player.body);
+    value->health = value->max_health;
+    if (name != "death" && name != "wall") {
+      equip_initial_petals(player.life);
     }
-    spawn_petal(record.life, "Basic", body->position + core::Vec2{0, -40}, petal_radius, 10, 48, 0);
-    spawn_petal(record.life, "Rose", body->position + core::Vec2{40, 0}, petal_radius, 15, 56,
-                3.14159265358979323846 / 2);
+  }
+  const auto spawn = map_->spawn_point();
+  if (name == "arena") {
+    spawn_mob("Rock", spawn + core::Vec2{160, 0}, 30, 60);
+    spawn_mob("Ladybug", spawn + core::Vec2{420, 140}, 30, 60);
+  } else if (name == "target") {
+    const auto target = spawn_mob("Rock", spawn + core::Vec2{150, 0}, 30, 20);
+    profiles_.at(target).damage = 10;
+  } else if (name == "orbit") {
+    // A durable target inside the expanded attack orbit but outside body
+    // contact, so a test can observe petal narrow-phase contact repeatedly
+    // without a Missile killing the target first. Development-only.
+    const auto target = spawn_mob("Rock", spawn + core::Vec2{120, 0}, 30, 500);
+    profiles_.at(target).damage = 0;
+  } else if (name == "death" || name == "wall") {
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      const auto* body = store_.find(player.body);
+      if (body && player.phase == sim::PlayerPhase::alive) {
+        const auto target = spawn_mob(
+            "Rock", body->position + (name == "wall" ? core::Vec2{0, 45} : core::Vec2{45, 0}), 35,
+            10000);
+        profiles_.at(target).damage = name == "death" ? 200 : 10;
+      }
+    }
+  } else if (name == "drop") {
+    spawn_drop("Basic", 1, spawn + core::Vec2{300, 0});
+  }
+  record("fixture", {}, {}, spawn, 0, std::string(name));
+}
+void WorldInstance::record(std::string type, core::EntityId entity, core::LifeId life,
+                           core::Vec2 position, double value, std::string cause,
+                           core::EntityId attacker, core::AccountId owner,
+                           core::LifeId attacker_life) {
+  if (event_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
+    throw std::overflow_error("World event sequence exhausted");
+  }
+  const auto* entity_profile = profile(entity);
+  events_.push_back({tick_, std::move(type), entity, life, position, value, ++event_sequence_,
+                     std::move(cause), attacker, owner, attacker_life,
+                     entity_profile ? entity_profile->health : 0});
+  if (events_.size() > maximum_event_log) {
+    events_.erase(events_.begin(), events_.begin() + static_cast<std::ptrdiff_t>(
+                                                         events_.size() - maximum_event_log));
   }
 }
-
-void WorldInstance::record(std::string type, core::EntityId entity, core::LifeId life,
-                           core::Vec2 position, double value) {
-  events_.push_back(WorldEvent{tick_, std::move(type), entity, life, position, value});
-}
-
 std::string WorldInstance::digest() const {
   std::ostringstream out;
   out << std::setprecision(17);
-  out << "world.instance-digest/1\n";
-  out << "id " << id_.value() << "\ntick " << tick_ << '\n';
-  auto bodies = store_.snapshot();
-  std::sort(bodies.begin(), bodies.end(),
-            [](const sim::Body& left, const sim::Body& right) { return left.id < right.id; });
-  for (const auto& body : bodies) {
-    const auto* profile_value = profile(body.id);
-    out << "body " << body.id.slot << ' ' << body.id.generation << ' ' << body.life.value() << ' '
-        << (profile_value ? entity_kind_name(profile_value->kind) : "?") << ' '
-        << body.position.x << ' ' << body.position.y << ' ' << (body.alive ? 1 : 0) << '\n';
+  out << "world.instance-digest/2\n";
+  out << "id " << id_.value() << "\ntick " << tick_ << "\ntime " << elapsed_ << '\n';
+  out << "epoch " << drop_epoch_ << '\n';
+  for (const auto& [account, player] : players_.records()) {
+    out << "player " << account.value() << ' ' << player.controller.value() << ' '
+        << player.life.value() << ' ' << static_cast<unsigned>(player.phase) << ' '
+        << player.lifeEpoch << ' ' << player.lastInputSequence << ' ' << player.attack << ' '
+        << player.defend << ' ' << player.aimAngle << ' ' << player.aimDistance << '\n';
   }
+  for (const auto& body : store_.snapshot()) {
+    const auto* value = profile(body.id);
+    out << "body " << body.id.slot << ' ' << body.id.generation << ' ' << body.life.value() << ' '
+        << (value ? entity_kind_name(value->kind) : "?") << ' ' << body.position.x << ' '
+        << body.position.y << ' ' << body.alive << ' ' << (value ? value->health : 0) << ' '
+        << (value ? value->orbit_phase : 0) << '\n';
+    if (value) {
+      out << "profile " << value->owner.value() << ' ' << value->owner_life.value() << ' '
+          << value->type << ' ' << value->rarity << ' ' << value->radius << ' '
+          << value->display_radius << ' ' << value->max_health << ' ' << value->damage << ' '
+          << value->speed << ' ' << value->aggro_radius << ' ' << value->velocity.x << ' '
+          << value->velocity.y << ' ' << value->lifetime << ' ' << value->next_action_time << ' '
+          << value->invulnerable_until << '\n';
+    }
+  }
+  for (const auto& slot : petal_slots_) {
+    out << "petal " << slot.owner_life.value() << ' ' << slot.entity.slot << ' '
+        << slot.entity.generation << ' ' << slot.name << ' ' << slot.phase << ' '
+        << slot.reload_remaining << ' ' << slot.active_seconds << '\n';
+  }
+  for (const auto& [pair, time] : contact_times_) {
+    out << "contact " << pair.first.slot << ' ' << pair.first.generation << ' ' << pair.second.slot
+        << ' ' << pair.second.generation << ' ' << time << '\n';
+  }
+  for (const auto& drop : drops_) {
+    out << "drop " << drop.key << ' ' << drop.type << ' ' << drop.rarity << ' ' << drop.count
+        << '\n';
+  }
+  for (const auto& [entity, contribution] : contributions_) {
+    for (const auto& [account, amount] : contribution) {
+      out << "contribution " << entity.slot << ' ' << entity.generation << ' ' << account.value()
+          << ' ' << amount << '\n';
+    }
+  }
+  out << "event " << event_sequence_ << "\ndrop " << drop_sequence_ << '\n';
   return out.str();
 }
 
