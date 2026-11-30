@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "checks": {
+    "referenceHashFiles": 280,
+    "embeddedFilesComparedToOriginalWasm": 252,
+    "jsonJsonlMapAndSvgValidation": "passed",
+    "markdownFilesWithValidLocalLinks": 14,
+    "tilesetImageDependencies": "passed",
+    "repeatExtraction": "byte-identical under the frozen manifest",
+    "localPreview": "passed at http://localhost:8490/; original JS/WASM unchanged; Canvas/font checked"
+  },
+  "catalogs": {
+    "exportedPetals": 118,
+    "exportedMobs": 73,
+    "exportedTalents": 96,
+    "embeddedMaps": 29,
+    "embeddedFiles": 252
+  },
+  "evidence": "reference/2026-11-30/evidence/local-preview-summary.json",
+  "notImplemented": [
+    "Current wire protocol",
+    "Independent game server",
+    "Full official runtime gameplay parity"
+  ],
+  "liveObservationLimit": "Official guest attempt remained Connecting after successful map-0-green discovery; no combat/economy/transfer capture obtained",
+  "cleanup": "Browser task sessions closed; local preview process stopped"
+}

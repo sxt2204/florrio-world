@@ -1,0 +1,656 @@
+{
+  "schema_version": 1,
+  "scope": "当前 florr.io World 规则研究线索；所有条目未经本任务 wiki 子调查的线上运行核验",
+  "retrieved_on": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "evidence_policy": {
+    "current_online_confirmed": false,
+    "page_change_date_is_not_observation_date": true,
+    "search_index_may_be_stale": true,
+    "no_raw_page_copies": true,
+    "exclude_namespaces": [
+      "Fantasy_Idea",
+      "User",
+      "Forum",
+      "Blog",
+      "Fandom discussion posts"
+    ],
+    "wiki_claims_never_override_same_build_runtime_evidence": true
+  },
+  "origin_access_limitations": [
+    {
+      "url": "http://florrio.fandom.com/zh/wiki/",
+      "observed_by_parent": "direct web open not accessible"
+    },
+    {
+      "url": "https://official-florrio.fandom.com/",
+      "observed_by_parent": "direct web open 402"
+    },
+    {
+      "scope": "Fandom wiki origins",
+      "observed_in_subtask": "web search reported robots restrictions while returning indexed texts; no unchanged origin retry"
+    }
+  ],
+  "sources": [
+    {
+      "id": "WK01",
+      "title": "World Map",
+      "url": "https://official-florrio.fandom.com/wiki/World_Map",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "地图/门/检查点范围候选；页标过时，不能以地图总数作当前常量。",
+      "limitations": [
+        "outdated banner",
+        "页面包含 2026-01-02 地图说明",
+        "存在旧区名称与不完整入口条件"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK02",
+      "title": "Rarity",
+      "url": "https://official-florrio.fandom.com/wiki/Rarity",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "稀有度目录含 Eternal 与 Unique；权属与获取语义需原件核验。",
+      "limitations": [
+        "不同对象有不同合法稀有度",
+        "固定倍率存在例外"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK03",
+      "title": "Crafting",
+      "url": "https://official-florrio.fandom.com/wiki/Crafting",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "制作与批量操作、成功/失败及概率候选；旧伪随机为历史描述。",
+      "limitations": [
+        "Eternal 新表 0.1% 与旧图 0.01% 并存",
+        "页称 2026-01-19 调整",
+        "不可继承 Wave 制作算法"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK04",
+      "title": "Talents",
+      "url": "https://official-florrio.fandom.com/wiki/Talents",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "天赋图、成本、效果与退点线索。",
+      "limitations": [
+        "Health 首级文字与后级比例不一致",
+        "等级上限/TP 总数仍需当前实证"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK05",
+      "title": "Florr.io UI",
+      "url": "https://official-florrio.fandom.com/wiki/Florr.io_UI",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "菜单、NPC 切换、图鉴、设置及长期系统的调查入口。",
+      "limitations": [
+        "页面混合多时期描述",
+        "菜单存在不证明服务端语义"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK06",
+      "title": "Squads",
+      "url": "https://official-florrio.fandom.com/wiki/Squads",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "四席小队、邀请、贡献共享和队伍可见信息线索。",
+      "limitations": [
+        "组队条件与贡献阈值待验证",
+        "不要沿用 Waves 大厅准备/下一波复活"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK07",
+      "title": "Guilds",
+      "url": "https://official-florrio.fandom.com/wiki/Guilds",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "创建、公会标签、成员权限、邀请、聊天与在线信息线索。",
+      "limitations": [
+        "页面未确认人数上限",
+        "平台登录与游客门槛待当前版本验证"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK08",
+      "title": "Chat",
+      "url": "https://official-florrio.fandom.com/wiki/Chat",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "本地/公会/小队聊天与屏蔽、命令入口。",
+      "limitations": [
+        "半径/频率/消息协议未知"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK09",
+      "title": "Status Effects",
+      "url": "https://official-florrio.fandom.com/wiki/Status_Effects",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "状态 ID/显示与效果分类线索。",
+      "limitations": [
+        "页面说明部分历史状态或无证据状态",
+        "叠加/结算顺序未知"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK10",
+      "title": "Attributes",
+      "url": "https://official-florrio.fandom.com/wiki/Attributes",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "实体属性、物理/非物理伤害及部分例外线索。",
+      "limitations": [
+        "不是权威公式",
+        "同 tick 顺序与 PvP 修正需实测"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK11",
+      "title": "Training Grounds",
+      "url": "https://official-florrio.fandom.com/wiki/Training_Grounds",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "新手专属区域、单向离开与教程承载线索。",
+      "limitations": [
+        "stub",
+        "页称约 2025-12-06/07 加入"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK12",
+      "title": "Tutorial",
+      "url": "https://official-florrio.fandom.com/wiki/Tutorial",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "教程步骤、首个保证制作与进度保留线索。",
+      "limitations": [
+        "文本可能来自旧教程",
+        "需对照当前 i18n 与新档流程"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK13",
+      "title": "Portal",
+      "url": "https://official-florrio.fandom.com/wiki/Portal",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "普通门与巢穴传送、过渡和内部返回的候选。",
+      "limitations": [
+        "广告段明确标移除",
+        "描述不可用于推断今天 TTL/冷却"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK14",
+      "title": "Hel",
+      "url": "https://official-florrio.fandom.com/wiki/Hel",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "特殊进入、PvP、标记、独立掉落生态线索。",
+      "limitations": [
+        "历史段与当前段混合",
+        "不能用旧独立 PvP 代替"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK15",
+      "title": "Rift",
+      "url": "https://official-florrio.fandom.com/wiki/Rift",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "battle royale 与主世界经济隔离、胜者奖励线索。",
+      "limitations": [
+        "页称 2025-12-21 加入",
+        "人数/时刻/奖励条件未在今日线上核验"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK16",
+      "title": "Jungle",
+      "url": "https://official-florrio.fandom.com/wiki/Jungle",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "地图连接、族群、分区与白蚁相关内容线索。",
+      "limitations": [
+        "历史与现行地图混合",
+        "不当作当前刷怪权重表"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK17",
+      "title": "Ocean",
+      "url": "https://official-florrio.fandom.com/wiki/Ocean",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "海洋地图、视觉层、Oracle 与实体族群线索。",
+      "limitations": [
+        "旧版/现版混合",
+        "不当作完整实体目录"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK18",
+      "title": "Factory",
+      "url": "https://official-florrio.fandom.com/wiki/Factory",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "机械敌人、Assembler、区域更新及旧阵营说明。",
+      "limitations": [
+        "旧双队伍规则不应直接实现",
+        "刷怪/重排条件未知"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK19",
+      "title": "Assembler",
+      "url": "https://official-florrio.fandom.com/wiki/Assembler",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "可轮换装配配方、同稀有度转换和特殊组合线索。",
+      "limitations": [
+        "Moon Rock 回收数量表/Trivia 冲突",
+        "个别不可得组合与 Unique 描述未确认"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK20",
+      "title": "Pyramid",
+      "url": "https://official-florrio.fandom.com/wiki/Pyramid",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "照明、地图道具、随机迷宫、重排和特殊甲虫线索。",
+      "limitations": [
+        "正文两小时与旧图库一小时冲突",
+        "Super 重排特例与通用清除描述冲突"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK21",
+      "title": "Worm",
+      "url": "https://official-florrio.fandom.com/wiki/Worm",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "外部怪物吞入与内部区域共享伤害的线索。",
+      "limitations": [
+        "Super+ 吞入条件需当前实测",
+        "不采用网页数值表为正式掉落表"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK22",
+      "title": "Crystal",
+      "url": "https://official-florrio.fandom.com/wiki/Crystal",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "花瓣换 XP、能量耗用与恢复、禁用物品候选。",
+      "limitations": [
+        "stub",
+        "能量公式与归属未验证",
+        "与旧讨论的例外物品范围不同"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK23",
+      "title": "Mobs",
+      "url": "https://official-florrio.fandom.com/wiki/Mobs",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "怪物及交互实体目录入口。",
+      "limitations": [
+        "不代表当版完整目录",
+        "别把 NPC 全部视为可战斗实体"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK24",
+      "title": "Petals",
+      "url": "https://official-florrio.fandom.com/wiki/Petals",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "花瓣目录、能力族与成就关联入口。",
+      "limitations": [
+        "各花瓣需逐页与原件核对",
+        "不能以共享倍率覆盖特例"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK25",
+      "title": "Stars",
+      "url": "https://official-florrio.fandom.com/wiki/Stars",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "非现金游戏货币、挑战与商店经济线索。",
+      "limitations": [
+        "广告奖励为移除内容",
+        "价格/周期需当前菜单证据"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK26",
+      "title": "Shop",
+      "url": "https://official-florrio.fandom.com/wiki/Shop",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "轮换货架、锁定、挑战、Bonus 与购买条件线索。",
+      "limitations": [
+        "若干价格与 Stars 页可能不同时间语境",
+        "2026-05 Bonus 说明为社区转述"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK27",
+      "title": "Changelog",
+      "url": "https://official-florrio.fandom.com/wiki/Changelog",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "区分旧 Waves 日志与后续变更的索引。",
+      "limitations": [
+        "只作变更候选",
+        "旧日志不是今天参数"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK28",
+      "title": "Updates",
+      "url": "https://official-florrio.fandom.com/wiki/Updates",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "查找未写入公开日志的变更候选。",
+      "limitations": [
+        "页面标 missing lots of information / not entirely up to date",
+        "社区汇总不是原始协议"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK29",
+      "title": "品质",
+      "url": "https://florrio.fandom.com/zh/wiki/%E5%93%81%E8%B4%A8",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月",
+      "live_origin_fetch_confirmed": false,
+      "summary": "中文页区分 Eternal/Unique，并保留永恒概率旧值被删除的说明。",
+      "limitations": [
+        "与英文页日期写法/更新同步情况待核对",
+        "翻译名不能代替当前原件 ID"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "用当前原件 ID 对齐英文/中文名称；概率按运行时和同版原件核验。"
+    },
+    {
+      "id": "WK30",
+      "title": "天赋",
+      "url": "https://florrio.fandom.com/zh/wiki/%E5%A4%A9%E8%B5%8B",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月",
+      "live_origin_fetch_confirmed": false,
+      "summary": "中文天赋效果与成本对照入口，不能假定与英文实时同步。",
+      "limitations": [
+        "模板残留/不同译名",
+        "当前效果未知"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "逐 node ID 对照当前中文 tooltip，再测购买前后有效值。"
+    },
+    {
+      "id": "WK31",
+      "title": "Tiles",
+      "url": "https://official-florrio.fandom.com/wiki/Tiles",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "原图材质与各场景 tile 资源线索。",
+      "limitations": [
+        "旧 Glitch 资源地址已失效",
+        "不是当前资源 manifest"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    },
+    {
+      "id": "WK32",
+      "title": "Yggdrasil",
+      "url": "https://official-florrio.fandom.com/wiki/Yggdrasil",
+      "retrieved_on": "2026-11-30",
+      "timezone": "Asia/Shanghai",
+      "source_kind": "community-wiki",
+      "evidence_status": "wiki-candidate",
+      "retrieval_method": "web.search_query indexed page text/excerpt",
+      "reported_crawl_age": "约五个月（工具所返相对时间，非当日来源抓取）",
+      "live_origin_fetch_confirmed": false,
+      "summary": "队友救援、不可复活冷却与 Hel 限制的调查入口。",
+      "limitations": [
+        "大量历史值和划线描述",
+        "不能直接采用其掉率/冷却数值"
+      ],
+      "runtime_verified": false,
+      "implementation_action": "先按锁定 build 的原件、工具提示与受控运行验证；冲突或未知保持 null，禁止自动发布为正式规则。"
+    }
+  ],
+  "coverage_gaps": [
+    "完整同版 kind/rarity/variant 目录",
+    "实时地图 topology 与对象属性",
+    "所有花瓣/怪物精确统计与变体规则",
+    "掉落资格/分布/奖金及幸运公式",
+    "实际制作随机算法/持久状态",
+    "等级、天赋和 NPC 所有公式",
+    "当日活动开放时段/奖励及社交服务约束"
+  ],
+  "next_artifact": "data/<locked-build>/ confirmed catalogs and explicit unresolved matrix"
+}

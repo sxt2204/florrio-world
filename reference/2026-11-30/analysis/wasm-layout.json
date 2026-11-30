@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "sections": [
+    {
+      "id": 1,
+      "payloadOffset": 11,
+      "bytes": 1448,
+      "count": 181
+    },
+    {
+      "id": 2,
+      "payloadOffset": 1462,
+      "bytes": 2475,
+      "count": 361
+    },
+    {
+      "id": 3,
+      "payloadOffset": 3940,
+      "bytes": 6583,
+      "count": 6528
+    },
+    {
+      "id": 4,
+      "payloadOffset": 10525,
+      "bytes": 7,
+      "count": 1
+    },
+    {
+      "id": 5,
+      "payloadOffset": 10534,
+      "bytes": 6,
+      "count": 1
+    },
+    {
+      "id": 6,
+      "payloadOffset": 10542,
+      "bytes": 9,
+      "count": 1
+    },
+    {
+      "id": 7,
+      "payloadOffset": 10554,
+      "bytes": 275,
+      "count": 46
+    },
+    {
+      "id": 9,
+      "payloadOffset": 10832,
+      "bytes": 14261,
+      "count": 1
+    },
+    {
+      "id": 10,
+      "payloadOffset": 25098,
+      "bytes": 5026069,
+      "count": 6528
+    },
+    {
+      "id": 11,
+      "payloadOffset": 5051172,
+      "bytes": 4358648,
+      "count": 3659
+    }
+  ],
+  "englishBlocks": [
+    {
+      "label": "maps-mobs-commands",
+      "file": "en-maps-mobs-commands.txt",
+      "index": 496,
+      "fileOffset": 5535600,
+      "memory": 0,
+      "memoryOffset": 506608,
+      "bytes": 12997,
+      "sha256": "4bd538bd33ebd09fbcf9331b83924d25fc5a75e4999a5604e21ed0ce90eb1d8e"
+    },
+    {
+      "label": "petals",
+      "file": "en-petals.txt",
+      "index": 497,
+      "fileOffset": 5548606,
+      "memory": 0,
+      "memoryOffset": 519616,
+      "bytes": 18054,
+      "sha256": "c2e6ce47ba8a12bf730358a590b1a412e051c4e2af4b4cfa9cd17bb78cc97105"
+    },
+    {
+      "label": "rarities",
+      "file": "en-rarities.txt",
+      "index": 498,
+      "fileOffset": 5566668,
+      "memory": 0,
+      "memoryOffset": 537680,
+      "bytes": 1680,
+      "sha256": "4d568a37dc3cef63bb81f13563faaa7d9b688cb0d2d11f84b52ec8da8cbdba04"
+    },
+    {
+      "label": "talents-tutorial",
+      "file": "en-talents-tutorial.txt",
+      "index": 499,
+      "fileOffset": 5568356,
+      "memory": 0,
+      "memoryOffset": 539376,
+      "bytes": 14727,
+      "sha256": "8f01d69350a8dcbe8ffd4c2ae977b82bbdbd4ca357861f43f0c613d6259b2a47"
+    }
+  ],
+  "limitation": "No code execution; data layout support is build specific."
+}

@@ -1,0 +1,13 @@
+{
+  "name": "florrio-world",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Current florr.io client snapshot and independent server implementation plan",
+  "scripts": {
+    "verify:reference": "node tools/client/verify.mjs",
+    "inspect:client": "python3 tools/client/inspect_client.py",
+    "preview:client": "node tools/client/serve.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
