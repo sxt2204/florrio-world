@@ -249,7 +249,15 @@ MapPackage MapPackage::load(const std::filesystem::path& path) {
   package.source_bytes = static_cast<std::uint64_t>(bytes);
   if (const auto* compiled = loaded.root.find("compiled"); compiled != nullptr &&
       !compiled->is_null()) {
+    package.compiled_path = require_string(*compiled, "path", 256);
     package.compiled_sha256 = require_hex(*compiled, "sha256", 64);
+    const auto compiled_bytes = compiled->at("bytes").as_integer();
+    const auto polygons = compiled->at("polygons").as_integer();
+    if (compiled_bytes <= 0 || polygons < 0) {
+      throw core::JsonError("A compiled map package declares an invalid asset size");
+    }
+    package.compiled_bytes = static_cast<std::uint64_t>(compiled_bytes);
+    package.compiled_polygons = static_cast<std::uint64_t>(polygons);
   }
   if (package.status == "compiled" && !package.compiled_sha256) {
     throw core::JsonError("A compiled map package needs a compiled digest");

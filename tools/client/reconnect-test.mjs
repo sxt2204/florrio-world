@@ -107,17 +107,26 @@ export async function runReconnectCase({ browser, host, output }) {
       (seen) => seen,
       'original start page Ready',
     );
-    // 709,464 is the Ready button in the observed 1280x900 viewport.
-    await page.mouse.click(709, 464);
-    before = await waitUntil(
-      readNative,
-      (value) =>
-        gameSessions(value).some(
-          (item) =>
-            item.session.playing && item.session.requestAck >= 3 && item.session.tick >= 3,
-        ),
-      'Ready spawn, request ACK and advancing world',
-    );
+    // 709,464 is the Ready button in the observed 1280x900 viewport. The
+    // canvas hit target can race the first resize in a fresh context, so retry
+    // the real click rather than failing a valid input path.
+    for (let attempt = 0; attempt < 5; ++attempt) {
+      await page.mouse.click(709, 464);
+      try {
+        before = await waitUntil(
+          readNative,
+          (value) =>
+            gameSessions(value).some(
+              (item) =>
+                item.session.playing && item.session.requestAck >= 3 && item.session.tick >= 3,
+            ),
+          'Ready spawn, request ACK and advancing world',
+          2000,
+        );
+        break;
+      } catch {}
+    }
+    if (!before) throw new Error('Original Ready button did not enter the world after 5 clicks');
     assert.deepEqual(observed.errors, [], 'Original runtime errored before physical reconnect');
     assert.deepEqual(
       (await readRuntime(page)).observer.events.filter(

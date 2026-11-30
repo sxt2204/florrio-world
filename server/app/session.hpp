@@ -1,11 +1,15 @@
 #pragma once
 
+#include "core/id.hpp"
+#include "sim/player_input.hpp"
 #include "store/guests.hpp"
 #include "wire/codec.hpp"
+#include "world/world_instance.hpp"
 
 #include <chrono>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -39,6 +43,18 @@ struct LogicalSession {
   // session state is the server's authority over that transition; it is not
   // inferred from a view flag or written into browser memory.
   bool playing{}, spawn_pending{};
+  core::AccountId account;
+  std::uint64_t control_connection{};
+  core::LifeId life;
+  core::EntityId body;
+  std::map<core::EntityId, std::uint32_t> wire_handles;
+  std::map<core::EntityId, core::Vec2> last_positions;
+  bool world_baseline{};
+  bool fixture_mode{};
+  std::optional<sim::PlayerInput> pending_input;
+  ::world::world::WorldInstance* world{};
+  std::uint32_t next_handle{32772};
+  std::vector<std::uint32_t> pending_deletions;
   std::uint32_t entity_handle{32769};
   // Projections committed to this world but not yet acknowledged by a client
   // receipt, in commit order. The original client keeps its retained world
@@ -64,12 +80,16 @@ struct LogicalSession {
 };
 class Sessions {
  public:
-  explicit Sessions(store::Guests& guests) : guests_(guests) {}
+  explicit Sessions(store::Guests& guests, ::world::world::WorldInstance* world = nullptr)
+      : guests_(guests), world_(world) {}
+  [[nodiscard]] ::world::world::WorldInstance* world() const { return world_; }
 
  private:
   friend class Session;
   store::Guests& guests_;
+  ::world::world::WorldInstance* world_{};
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
+  std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   std::uint64_t next_connection_{1}, next_group_{1};
   void prune();
   std::shared_ptr<LogicalSession> create(const std::string& account_token);
@@ -102,5 +122,6 @@ class Session {
   bool identified_{}, closed_{};
   std::uint64_t received_{}, sent_{};
   Result unsupported(std::uint64_t code, std::string reason);
+  Result tick_world();
 };
 }  // namespace world::app

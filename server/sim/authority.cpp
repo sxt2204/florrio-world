@@ -165,10 +165,16 @@ InputResult LifeAuthority::move(core::ConnectionId connection, core::LifeId life
     ++rejected_inputs_;
     return rejected(result, InputError::non_finite, body->position);
   }
-  body->position = target;
+  const auto resolved =
+      movement_filter_ ? movement_filter_(body->id, body->position, target) : target;
+  if (!resolved.finite()) {
+    ++rejected_inputs_;
+    return rejected(result, InputError::non_finite, body->position);
+  }
+  body->position = resolved;
   body->facing = unit;
   result.status = InputStatus::applied;
-  result.position = target;
+  result.position = resolved;
   return result;
 }
 

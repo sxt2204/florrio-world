@@ -65,6 +65,15 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
     });
     return {true, 200, "{\"delivered\":" + std::to_string(delivered) + "}"};
   }
+  if (request.target == "/world/test/fixture" && request.method == "POST" && access.spawn_world_fixture) {
+    return {true, 200, access.spawn_world_fixture()};
+  }
+  if (request.target == "/world/test/kill" && request.method == "POST" && access.kill_world_player) {
+    return {true, 200, access.kill_world_player()};
+  }
+  if (request.target == "/world/test/respawn" && request.method == "POST" && access.respawn_world_player) {
+    return {true, 200, access.respawn_world_player()};
+  }
   if (request.target == "/world/test/disconnect" && request.method == "POST") {
     // Exercise physical recovery through the real transport. Logical session
     // and world state stay in the host registry.

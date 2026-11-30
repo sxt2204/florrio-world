@@ -16,7 +16,8 @@
     "test:wire": "npm run build && ctest --test-dir build/world/native --output-on-failure",
     "test:browser": "node tools/client/browser-test.mjs",
     "verify:standalone": "node tools/verification/standalone.mjs",
-    "start": "node tools/client/serve.mjs"
+    "start": "node tools/client/serve.mjs",
+    "compile:map": "node tools/maps/compile_garden.mjs"
   },
   "engines": {
     "node": ">=22"

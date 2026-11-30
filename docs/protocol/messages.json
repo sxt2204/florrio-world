@@ -59,8 +59,13 @@
       },
       "evidenceLevel": "static-and-original-browser",
       "consumer": "SQLite guest identity lookup/create, followed by commands 8 and 59.",
-      "verification": ["W1-identity-new", "W1-identity-restored"],
-      "unknown": ["OAuth and other identification variants are outside this guest path."]
+      "verification": [
+        "W1-identity-new",
+        "W1-identity-restored"
+      ],
+      "unknown": [
+        "OAuth and other identification variants are outside this guest path."
+      ]
     },
     {
       "id": "connection-token",
@@ -80,9 +85,14 @@
       },
       "evidenceLevel": "static-and-original-browser",
       "consumer": "Group+120 connection recovery token, separate from cp6_player_id.",
-      "unknown": ["Official token issuance/expiry policy."],
+      "unknown": [
+        "Official token issuance/expiry policy."
+      ],
       "localImplementation": "Issued after initial identity/profile and world baseline; a separate random 64-character token indexes shared logical state.",
-      "verification": ["world_session:physical_resume", "W1-reconnect"]
+      "verification": [
+        "world_session:physical_resume",
+        "W1-reconnect"
+      ]
     },
     {
       "id": "connection-resume",
@@ -105,9 +115,14 @@
       },
       "evidenceLevel": "static-and-original-browser",
       "consumer": "Must resolve to the same logical session rather than independently creating a world.",
-      "unknown": ["Official cross-process session/baseline retention and expiry policy."],
+      "unknown": [
+        "Official cross-process session/baseline retention and expiry policy."
+      ],
       "localImplementation": "At most five physical sockets join one logical state with separate Codecs; epoch/tick/request ACK/reliable sequence are retained, and one socket publishes the ordered world stream.",
-      "verification": ["world_session:physical_resume", "W1-reconnect"]
+      "verification": [
+        "world_session:physical_resume",
+        "W1-reconnect"
+      ]
     },
     {
       "id": "disconnect",
@@ -132,7 +147,9 @@
       "constraints": [
         "Reason 0/1 may trigger original version/reload handling and are excluded from the local rejection writer."
       ],
-      "unknown": ["Other disconnect reason meanings are not assigned here."]
+      "unknown": [
+        "Other disconnect reason meanings are not assigned here."
+      ]
     },
     {
       "id": "reliable-client-requests",
@@ -147,7 +164,11 @@
         {
           "name": "records",
           "type": "reliableBody",
-          "recordFields": ["sequence:varuint", "command:varuint", "command-specific fields"]
+          "recordFields": [
+            "sequence:varuint",
+            "command:varuint",
+            "command-specific fields"
+          ]
         }
       ],
       "source": {
@@ -163,10 +184,15 @@
       "variants": [
         {
           "command": 25,
-          "fields": ["u8 requested"],
+          "fields": [
+            "u8 requested"
+          ],
           "meaning": "Observed original Ready button request. Value 1 asks the host to enter the world; other values are retained without a W1 transition.",
           "boundary": "One byte. The original client retries it until a world tick ACK covers its sequence.",
-          "verification": ["W1-start", "world_session:projection_lifecycle"]
+          "verification": [
+            "W1-start",
+            "world_session:projection_lifecycle"
+          ]
         },
         {
           "command": 26,
@@ -176,14 +202,36 @@
         },
         {
           "command": 51,
-          "fields": ["u8 flags", "cstring userAgent", "cstring referrer", "cstring language"],
+          "fields": [
+            "u8 flags",
+            "cstring userAgent",
+            "cstring referrer",
+            "cstring language"
+          ],
           "writer": "f1490"
         },
         {
           "command": 65,
-          "fields": ["u8 field0", "f32le field1", "f32le field2", "u8 field3", "f32le field4"],
-          "meaning": "Observed periodic client input. The complete boundary is known, but field meanings and gameplay effects remain unassigned.",
-          "boundary": "Exactly 14 bytes; every consecutive record in an observed reliable body starts the next sequence cleanly."
+          "fields": [
+            "u8 buttons",
+            "f32le angle",
+            "f32le distance",
+            "u8 field3",
+            "f32le zoom"
+          ],
+          "meaning": "Periodic player input. Button bit0/bit1 are locally mapped to attack/defend and bit2 is a baseline flag; angle/distance are the cursor direction and distance from the player in simulation units; field3/zoom are retained but do not change the current world.",
+          "boundary": "Exactly 14 bytes; the first byte after the command is the button mask, followed by two f32 values, one u8 and one f32. Consecutive observed records step to the next reliable sequence cleanly.",
+          "unknown": [
+            "field3 business meaning",
+            "the formal left/right button assignment for bit0/bit1",
+            "official movement speed/acceleration and stop threshold"
+          ],
+          "localReader": "requests.hpp:parse_client_requests (boundary); app/session.cpp (semantics)",
+          "evidenceLevel": "static-and-original-browser-input",
+          "verification": [
+            "world_world:attack_defend_and_stop",
+            "W2-G3"
+          ]
         },
         {
           "command": 87,
@@ -195,7 +243,9 @@
             "f64le timeSeconds"
           ],
           "writer": "f1490",
-          "unknown": ["Fingerprint contents and packed boolean semantics."]
+          "unknown": [
+            "Fingerprint contents and packed boolean semantics."
+          ]
         }
       ],
       "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary. A Ready batch steps 1/26, 2/51, 3/87, 4/65 (14 bytes), 5/25 (1 byte) to the exact frame boundary. The original client retries 65 and 25 every tick until the host ACK covers them.",
@@ -216,7 +266,11 @@
         {
           "name": "records",
           "type": "reliableBody",
-          "recordFields": ["sequence:varuint", "command:varuint", "command-specific fields"]
+          "recordFields": [
+            "sequence:varuint",
+            "command:varuint",
+            "command-specific fields"
+          ]
         }
       ],
       "source": {
@@ -228,25 +282,41 @@
       "variants": [
         {
           "command": 8,
-          "fields": ["cstring accountToken"],
+          "fields": [
+            "cstring accountToken"
+          ],
           "reader": "f2108 -> f712",
           "consumer": "localStorage cp6_player_id",
-          "verification": ["W1-identity"]
+          "verification": [
+            "W1-identity"
+          ]
         },
         {
           "command": 59,
-          "fields": ["varuint profileBytes", "bytes[profileBytes] profile"],
+          "fields": [
+            "varuint profileBytes",
+            "bytes[profileBytes] profile"
+          ],
           "reader": "f2108 -> f1711",
           "profileVersion": 11,
           "consumer": "Original account/profile state",
-          "verification": ["W1-identity"]
+          "verification": [
+            "W1-identity"
+          ]
         },
         {
           "command": 52,
-          "fields": ["cstring message", "u8 red", "u8 green", "u8 blue"],
+          "fields": [
+            "cstring message",
+            "u8 red",
+            "u8 green",
+            "u8 blue"
+          ],
           "reader": "f2108",
           "consumer": "Original system notification UI; W1-start uses the development notice fixture on a real reliable frame.",
-          "verification": ["W1-start"]
+          "verification": [
+            "W1-start"
+          ]
         }
       ],
       "unknown": [
@@ -341,7 +411,9 @@
         "Official receipt-driven baseline retention/retry policy is not established by this observation."
       ],
       "localImplementation": "Matching-epoch receipt advances confirmedTick monotonically only when worldTick <= queuedTick; older/future receipts cannot roll back/advance the baseline. It never advances client request ACK.",
-      "verification": ["world_session:world_receipts"]
+      "verification": [
+        "world_session:world_receipts"
+      ]
     },
     {
       "id": "reliable-physical-receipt",
@@ -389,7 +461,9 @@
       "evidenceLevel": "static",
       "consumer": "Decompressed frame recursively enters f1609.",
       "localImplementation": "Not emitted; W1 uses uncompressed server frames.",
-      "unknown": ["Compressed block edge cases and exact decompression limits."]
+      "unknown": [
+        "Compressed block edge cases and exact decompression limits."
+      ]
     }
   ],
   "releaseStatus": {
@@ -426,7 +500,7 @@
       {
         "id": "reliable-client-requests",
         "opcode": 1,
-        "evidence": "26/51/87 accepted once; 25 enters the world after the start page; 65 boundary retained without gameplay side effects; duplicate and gap sequences counted, not re-applied"
+        "evidence": "26/51/87 accepted once; 25 enters the world after the start page; 65 boundary and G3 movement/attack/defend effects verified; duplicate and gap sequences counted, not re-applied"
       },
       {
         "id": "reliable-server-commands",

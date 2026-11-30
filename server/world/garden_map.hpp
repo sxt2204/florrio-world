@@ -1,0 +1,109 @@
+#pragma once
+
+#include "core/math.hpp"
+#include "core/spatial.hpp"
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace world::world {
+
+// One solid polygon in Garden map space. Rectangles are a frequent special case
+// (the tilesets express most wall pieces as axis-aligned objects), but the
+// original maps also contain arbitrary polygons; both retain the exact source
+// points rather than being rasterized away.
+struct CollisionShape {
+  core::Aabb bounds;
+  std::vector<core::Vec2> points;
+  bool rectangle{};
+};
+
+struct MapSpawnArea {
+  core::Aabb bounds;
+  std::vector<core::Vec2> points;
+  std::string mobs;
+  double density{1};
+  double difficulty{};
+  int team{};
+  double extra_spawn_delay{};
+};
+
+struct MapCheckpoint {
+  core::Aabb bounds;
+  core::Vec2 center;
+  int level{1};
+};
+
+struct MapWarp {
+  std::string name;
+  std::string kind;
+  core::Vec2 position;
+  std::string map;
+  std::string warp_point;
+};
+
+struct MapRespawnArea {
+  core::Aabb bounds;
+  core::Vec2 center;
+};
+
+// The compiled Garden map. Collision comes from the original tilesets' per-tile
+// objectgroups (non-`covers_everything` tiles) plus the map's explicit
+// collisions objectgroup; see tools/maps/compile_garden.mjs. This class is
+// deliberately independent of wire and of the original-client runtime.
+class GardenMap {
+ public:
+  [[nodiscard]] static GardenMap load(const std::filesystem::path& path,
+                                      std::string_view expected_sha256 = {});
+  [[nodiscard]] static GardenMap load_from_text(std::string_view text,
+                                                std::string_view expected_sha256 = {});
+
+  [[nodiscard]] const std::string& map_id() const { return map_id_; }
+  [[nodiscard]] const std::string& source_sha256() const { return source_sha256_; }
+  [[nodiscard]] int width() const { return width_; }
+  [[nodiscard]] int height() const { return height_; }
+  [[nodiscard]] double tile_size() const { return tile_size_; }
+  [[nodiscard]] const core::Aabb& bounds() const { return bounds_; }
+  [[nodiscard]] const core::Aabb& playable_region() const { return playable_region_; }
+  [[nodiscard]] core::Vec2 spawn_point() const { return spawn_; }
+  [[nodiscard]] const std::vector<CollisionShape>& collision_shapes() const {
+    return collision_;
+  }
+  [[nodiscard]] const std::vector<MapSpawnArea>& spawn_areas() const { return spawn_areas_; }
+  [[nodiscard]] const std::vector<MapCheckpoint>& checkpoints() const { return checkpoints_; }
+  [[nodiscard]] const std::vector<MapWarp>& warps() const { return warps_; }
+  [[nodiscard]] const std::vector<MapRespawnArea>& respawn_areas() const { return respawns_; }
+
+  // True when a body disc at `center` with `radius` intersects a solid shape or
+  // leaves the map bounds. Candidate lookup goes through the spatial index; the
+  // exact polygon test is still run for every candidate.
+  [[nodiscard]] bool blocked(core::Vec2 center, double radius) const;
+  // Applies `delta` from `from`, stopping at the first blocked step and sliding
+  // along a free axis when possible. The returned point is always free.
+  [[nodiscard]] core::Vec2 resolve_move(core::Vec2 from, core::Vec2 delta, double radius) const;
+
+ private:
+  GardenMap() = default;
+  void build_index();
+
+  std::string map_id_;
+  std::string source_sha256_;
+  int width_{};
+  int height_{};
+  double tile_size_{512};
+  core::Aabb bounds_{};
+  core::Aabb playable_region_{};
+  core::Vec2 spawn_{};
+  std::vector<CollisionShape> collision_;
+  std::vector<MapSpawnArea> spawn_areas_;
+  std::vector<MapCheckpoint> checkpoints_;
+  std::vector<MapWarp> warps_;
+  std::vector<MapRespawnArea> respawns_;
+  std::unique_ptr<core::QuadTree> index_;
+};
+
+}  // namespace world::world

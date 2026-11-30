@@ -2,6 +2,7 @@
 
 #include "catalog/build_info.hpp"
 #include "core/clock.hpp"
+#include "core/json.hpp"
 
 #include <cmath>
 #include <iomanip>
@@ -79,6 +80,12 @@ StartupIdentity load_identity(const std::filesystem::path& data_root) {
   identity.client = catalog::ClientSnapshot::load(identity.client_path);
   identity.rules = catalog::RulesPackage::load(identity.rules_path);
   identity.map = catalog::MapPackage::load(identity.map_path);
+  if (!identity.map.compiled_path || !identity.map.compiled_sha256) {
+    throw core::JsonError("The Garden map package has no compiled asset");
+  }
+  const auto compiled_path = identity.map_path.parent_path() / *identity.map.compiled_path;
+  identity.garden = std::make_shared<::world::world::GardenMap>(
+      ::world::world::GardenMap::load(compiled_path, *identity.map.compiled_sha256));
   identity.intervals = identity.rules.intervals();
   identity.max_catch_up_steps = identity.rules.max_catch_up_steps();
   // Constructing the scheduler here rejects a rules package whose cadence
@@ -129,7 +136,14 @@ std::string startup_record(const StartupIdentity& identity) {
   } else {
     out << "null";
   }
-  out << '}'
+  out << ",\"collisionPolygons\":"
+      << (identity.garden ? identity.garden->collision_shapes().size() : 0)
+      << ",\"playableRegion\":{\"minX\":"
+      << (identity.garden ? identity.garden->playable_region().min_x : 0) << ",\"minY\":"
+      << (identity.garden ? identity.garden->playable_region().min_y : 0) << ",\"maxX\":"
+      << (identity.garden ? identity.garden->playable_region().max_x : 0) << ",\"maxY\":"
+      << (identity.garden ? identity.garden->playable_region().max_y : 0) << '}'
+      << '}'
       << ",\"coordinateScale\":{\"tileToSimulation\":"
       << quote(core::scale_status_name(mapping.tile_to_sim_scale.status))
       << ",\"simulationToWire\":"
@@ -148,7 +162,7 @@ std::string startup_record(const StartupIdentity& identity) {
 std::string health_record(const StartupIdentity& identity) {
   const auto& build = catalog::build_info();
   std::ostringstream out;
-  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W2-G0-G1\""
+  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W2-G2-G3\""
       << ",\"revision\":" << quote(build.revision)
       << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
       << ",\"rules\":{\"id\":" << quote(identity.rules.identity().id)
@@ -157,7 +171,9 @@ std::string health_record(const StartupIdentity& identity) {
       << ",\"map\":{\"id\":" << quote(identity.map.identity.id)
       << ",\"version\":" << quote(identity.map.identity.version)
       << ",\"sha256\":" << quote(identity.map.identity.sha256)
-      << ",\"status\":" << quote(identity.map.status) << "}}";
+      << ",\"status\":" << quote(identity.map.status)
+      << ",\"collisionPolygons\":"
+      << (identity.garden ? identity.garden->collision_shapes().size() : 0) << "}}";
   return out.str();
 }
 

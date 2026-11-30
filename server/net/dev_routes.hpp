@@ -32,6 +32,9 @@ struct DevAccess {
   std::function<void(const std::function<bool(DevSession&)>&)> each_game_session;
   std::function<std::size_t(std::string_view reason)> close_game_sockets;
   std::function<std::string()> diagnostic;
+  std::function<std::string()> spawn_world_fixture;
+  std::function<std::string()> kill_world_player;
+  std::function<std::string()> respawn_world_player;
 };
 
 [[nodiscard]] DevReply handle_dev_request(const DevRequest& request, const DevAccess& access);

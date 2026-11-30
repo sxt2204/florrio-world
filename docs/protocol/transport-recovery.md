@@ -200,5 +200,6 @@ Still opaque or not integrated here: most client gameplay request variants,
 fingerprint contents, compressed-block edge cases, receipt-driven server
 baseline retention, and the official server's session-token issuance policy.
 The recovered connection token path does not establish official account or
-world-transfer behavior. W2 must recover the actual player-input writer before
-assigning movement semantics to an observed request.
+world-transfer behavior. W2/G3 recovered the command-65 writer and its relative
+polar input semantics; see `docs/player-life.md`. The button-label mapping and
+official movement numbers remain local choices.

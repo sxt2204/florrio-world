@@ -42,7 +42,7 @@ export async function startWorldHost({
     const testPost =
       !staticOnly &&
       request.method === 'POST' &&
-      ['/world/test/disconnect', '/world/test/notice', '/world/test/projection'].includes(route);
+      ['/world/test/disconnect', '/world/test/notice', '/world/test/projection', '/world/test/fixture', '/world/test/kill', '/world/test/respawn'].includes(route);
     if (!['GET', 'HEAD'].includes(request.method) && !testPost) {
       response.writeHead(405).end();
       return;

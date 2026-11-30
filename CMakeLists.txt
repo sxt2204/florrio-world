@@ -30,7 +30,10 @@ add_library(
   server/sim/entity_store.cpp
   server/sim/replay.cpp
   server/sim/state_digest.cpp
+  server/sim/player_session.cpp
   server/world/instances.cpp
+  server/world/garden_map.cpp
+  server/world/world_instance.cpp
 )
 target_include_directories(world_core PUBLIC server)
 target_compile_features(world_core PUBLIC cxx_std_20)
@@ -110,6 +113,13 @@ if(BUILD_TESTING)
   add_executable(world_session_test tests/native/session_test.cpp)
   target_link_libraries(world_session_test PRIVATE world_server)
   add_test(NAME world_session COMMAND world_session_test)
+
+  add_executable(world_world_test tests/native/world_test.cpp)
+  target_link_libraries(world_world_test PRIVATE world_core)
+  target_compile_definitions(
+    world_world_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_world COMMAND world_world_test)
 
   add_executable(world_layering_test tests/native/layering_test.cpp)
   target_link_libraries(world_layering_test PRIVATE world_core)

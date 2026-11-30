@@ -4,7 +4,7 @@
 
 仓库包含固定原版客户端、数据与证据、分步实施计划，以及独立的 C++20 本地宿主。W1 已在本地放行：本地发现、网络适配、帧 codec、SQLite 访客身份与空档案已接通原客户端；登录后显示带 Ready 的开始页，点击后进入 Garden 世界，并覆盖 full/delta/delete/handle 复用与物理恢复。
 
-W2 目前完成 G0（独立构建与模块边界）与 G1（ID/时钟/数值/单位/RNG 契约）：`world_core`／`world_server`／`world_host`／`world_host_dev` 四个目标可从干净导出目录构建并启动，`server/core` 与 `server/sim` 不引用 wire 或网络层，正式宿主不含任何开发路由；类型化身份、可注入单调时钟与固定步调度、可分离 RNG 流、坐标空间与 `UNKNOWN` 比例的显式拒绝、生命控制票据与确定性重放摘要均已落地并有原生测试。放行不等于协议或玩法完成，G2–G5 仍未开始。
+W2 目前完成 G0–G3：`world_core`／`world_server`／`world_host`／`world_host_dev` 四个目标可从干净导出目录构建并启动，`server/core` 与 `server/sim` 不引用 wire 或网络层，正式宿主不含任何开发路由；类型化身份、可注入单调时钟与固定步调度、可分离 RNG 流、坐标空间契约、生命控制票据与确定性重放摘要均已落地。G2 从冻结 Garden TMJ/tileset 编译了 121×121、512 单位 tile、3345 个碰撞多边形的运行地图，并建立带空间索引、实体/刷怪/掉落容器和事件日志的 `WorldInstance`；G3 接入 command 65 输入、碰撞移动与 `alive → dead → alive(new LifeId)` 生命/控制状态机。G2/G3 的原生测试、W2-G2/W2-G3 原浏览器 case 与 W1 全回归均通过。放行不等于完整玩法完成，G4–G5 仍未开始。
 
 - [实施计划入口](goals/README.md)
 - [当前版本与证据边界](goals/00-current-version-and-evidence.md)
@@ -13,6 +13,8 @@ W2 目前完成 G0（独立构建与模块边界）与 G1（ID/时钟/数值/单
 - [当前协议与证据](docs/protocol/transport.md)
 - [消息登记与未知项](docs/protocol/messages.json)
 - [模拟契约（单位/时间/身份/RNG）](docs/simulation-contract.md)
+- [Garden 编译地图与碰撞](docs/garden-map.md)
+- [玩家输入与生命状态机](docs/player-life.md)
 - [规则包参数与 LOCAL-CHOICE/UNKNOWN 登记](data/rules/rules.json)
 - [复用台账](docs/reuse-ledger.json)
 - [编码规范](docs/conventions.md)

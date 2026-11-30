@@ -13,7 +13,7 @@
 | 原件目录数据导出 | 已实现可重放探针 | `probe:client` 重放两次导出并与归档逐字节比较；118 petal、73 mob、96 talent；Assembler 仍为占位 |
 | 本地原件启动预览 | 已完成 | `localhost` 登录截图、字体/资源消费；未实现游戏业务 |
 | wiki 与旧项目调查 | 已完成本轮研究 | 32 来源与冲突；逐文件复用审计；wiki 规则尚未全部实测 |
-| 当前 wire 协议与游戏服务端 | W1 本地放行；W2 的 G0/G1 已完成，G2–G5 未开始 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；W2.1 的四目标与独立构建、W2.2 的 ID/时钟/数值/单位/RNG 契约已落地；其余组件 full schema 与 G2+ 玩法未实现 |
+| 当前 wire 协议与游戏服务端 | W1 本地放行；W2 的 G0–G3 已完成，G4–G5 未开始 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；W2.1 的四目标与独立构建、W2.2 的 ID/时钟/数值/单位/RNG 契约、W2.3 的 Garden 编译地图/碰撞/索引、W2.4 的玩家输入/生命/控制状态机已落地；其余组件 full schema 与 G4+ 战斗/事务未实现 |
 | 原服完整玩法采集 | 部分完成 | 入口和发现已观察；guest 停 Connecting，战斗/经济/特殊模式待采集 |
 
 ## W0 → W1：先形成当前原客户端可消费的服务
@@ -75,7 +75,7 @@ W1 放行的两处实测修正值得单独记录：
 | W2.1 G0（独立构建） | 根 [CMakeLists.txt](../CMakeLists.txt) 四个目标 `world_core`/`world_server`/`world_host`/`world_host_dev`；[依赖锁](../cmake/dependencies.lock.json) 固定 Boost 1.86 + SQLite3；[构建身份](../cmake/BuildIdentity.cmake) 注入 revision/buildType/compiler；[复用台账](../docs/reuse-ledger.json) 11 条（含提交 SHA、源符号、文件哈希、A/B/C、目标文件、验证用例 ID）；`world_standalone_check` 目标与 `world_standalone_paths` 测试禁止相邻仓库路径 | **已关闭**。`npm run verify:standalone` 把源码复制到临时目录（跳过 `reference/`、`build/`、`node_modules/`、`reports/`），用锁定归档离线 configure、build、ctest 并启动宿主；报告 `reports/local/w2-g0g1/standalone.json`。残余：Boost 首次构建仍需网络或 `WORLD_BOOST_ARCHIVE`；复用台账中标注 `reviewed-not-ported` 的条目属于 W5/W8，不计为已移植 |
 | W2.1 G0（模块边界） | 目录固定为 `server/{core,net,wire,app,world,sim,catalog,store}`、`data`、`tests/{native,fixtures,browser}`；`world_layering` 测试按 include 前缀校验单向依赖 | **已关闭**。`server/core` 只依赖 `core`，`server/sim` 只依赖 `core`/`sim`；`sim/authority.hpp` 不得出现 `wire/`。残余：`app → wire` 仍以头文件直接包含 DTO，未来若引入独立 DTO 层需同步本测试 |
 | W2.1 G0（开发路由隔离） | 开发路由抽到 [dev_routes_enabled.cpp](../server/net/dev_routes_enabled.cpp)，正式构建链接 [dev_routes_disabled.cpp](../server/net/dev_routes_disabled.cpp)；`world_host` 与 `world_host_dev` 都默认构建 | **已关闭**。`verify:standalone` 直接扫描二进制字符串：`world_host` 出现 `/world/test/` 次数为 0，`world_host_dev` 为 4；`tests/host-http.test.mjs` 对正式宿主的四类测试路由断言 404 |
-| W2.2 G1（身份/时钟/数值/单位/RNG） | [模拟契约](../docs/simulation-contract.md)；[规则包](../data/rules/rules.json)（5 个 `LOCAL-CHOICE`、2 个 `UNKNOWN` 比例）；[客户端身份包](../data/client.json)；[Garden 地图包](../data/maps/garden.package.json)（`source-frozen`，TMJ SHA-256 `798fd499…`）；`server/core/{bytes,id,math,numeric,clock,rng,hash,json,spatial,coordinates}`、`server/sim/{entity_store,authority,state_digest,replay}`、`server/world/instances` | **已关闭**。`world_core`/`world_simulation`/`world_catalog` 三组原生测试覆盖 varuint 溢出、f32/角度/量化边界、SHA-256 向量、追赶与时钟回退、RNG 流隔离、四叉树对拍、`UNKNOWN` 比例拒绝、生命票据与重放摘要。残余：官方 tick 率/投影节奏/输入单位/停止阈值/PRNG/同时连接策略全部未采集；Garden 可移动区域与 tile↔模拟比例待 G2 与 CAP-02 恢复 |
+| W2.2 G1（身份/时钟/数值/单位/RNG） | [模拟契约](../docs/simulation-contract.md)；[规则包](../data/rules/rules.json)（5 个 `LOCAL-CHOICE`；两个坐标比例已由 G2 恢复为 `MEASURED`）；[客户端身份包](../data/client.json)；[Garden 地图包](../data/maps/garden.package.json)（G2 后为 `compiled`，TMJ SHA-256 `798fd499…`，编译资产 SHA-256 `eb566a7c…`）；`server/core/{bytes,id,math,numeric,clock,rng,hash,json,spatial,coordinates}`、`server/sim/{entity_store,authority,state_digest,replay}`、`server/world/instances` | **已关闭**。`world_core`/`world_simulation`/`world_catalog` 三组原生测试覆盖 varuint 溢出、f32/角度/量化边界、SHA-256 向量、追赶与时钟回退、RNG 流隔离、四叉树对拍、`UNKNOWN` 比例拒绝、生命票据与重放摘要。残余：官方 tick 率/投影节奏/输入单位/停止阈值/PRNG/同时连接策略全部未采集；Garden 可移动区域与 tile↔模拟比例待 G2 与 CAP-02 恢复 |
 
 G0/G1 的退出证据命令（2026-11-30 本地执行）：
 
@@ -91,7 +91,17 @@ npm run test:browser -- --case 'W1-*'                # 9 个 W1 case 通过（�
 
 已知不稳定项：首次整套浏览器运行时 `W1-world` 曾因 10 秒等待超时而失败（客户端当时停在空 tick，未收到 spawn full），单独重跑与随后整套重跑均通过；该现象在本次改动之前已有同类风险（Ready 点击与客户端加载竞争），本轮未修改客户端路径，记为待观察而非已修复。
 
-下一项：W2.3（G2/M1）导入 Garden 出生/可移动区域与索引，前置 W0 地图与 W2.2 已满足。
+### W2 G2/G3 实施记录（2026-11-30）
+
+基线仍为 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。G2/G3 没有修改原件，只新增编译地图/世界/输入模块与开发 fixture。
+
+| 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
+| --- | --- | --- |
+| W2.3 G2（最小 Garden 世界与内容输入） | [Garden 编译地图](../docs/garden-map.md)与 `data/maps/garden.compiled.json`（602606 字节，SHA-256 `eb566a7c500d9c659392719a6f5d3c25df7fe8a5a9867b35c7ef49df39fd6b26`）；121×121、512 单位 tile、3345 个 tile-objectgroup 碰撞多边形、41 spawn area、20 checkpoint、8 warp；`server/world/garden_map.*` 的 QuadTree/圆-多边形碰撞；`server/world/world_instance.*` 的实例、实体 profile、宠物/怪物/掉落容器、事件日志与入队接口；Basic/Rose/Missile/Rock/Ladybug/Ant Baby 开发 fixture；`W2-G2` 浏览器 case 证明原版内存安装了 32772–32777 六个额外实体 handle，画面继续绘制 Garden/玩家 | **已关闭 G2 退出条件**：编译地图、碰撞 overlay、出生点/坐标样本与原件消费吻合；原件地图、自身、花瓣和怪物均被消费。残余：`covers_everything` 的水/泥土/城堡中心可行走语义需 CAP-02 逐区域复核；完整地图层数据保留在冻结 TMJ，运行资产只编译碰撞/生成点/传送/检查点；生态刷怪与掉落归属仍留给 G4/W3 |
+| W2.4 G3（玩家控制与生命状态机） | [玩家生命契约](../docs/player-life.md)、`server/sim/player_input.*`、`server/sim/player_session.*`；command 65 的 14 字节边界与相对极坐标语义；`LifeAuthority` 移动过滤器接入 `GardenMap::resolve_move`；重复连接重绑控制、死亡/重生新 `LifeId`、断开保留/主动离场删除、旧输入/旧序列拒斥；`W2-G3` 浏览器 case 验证原版四方向、attack/defend、停止、死亡后输入无效、重生 LifeId 改变；原生 `world_world` 覆盖重复身份/旧 life/旧 ACK/重复退出/同时连接边界 | **已关闭 G3 退出条件**：四方向、攻防、停止和重复身份均通过。残余：command 65 bit0/bit1 的左右键标签、官方 movement speed/acceleration 与真正停止阈值仍是 LOCAL-CHOICE；原版 Continue/退出按钮的精确请求、尸体/召唤物/弹体存续逐类规则未恢复（不能复制 Wave opcode 21/34）；主动切图只保留 `LeaveKind::transfer` 事件类型，实际跨图在 W3 |
+| 验证 | `npm run compile:map`（compiled SHA 见上）；`ctest --test-dir build/world/native --output-on-failure` 9/9；`npm run test:unit` 15/15；`npm run verify:standalone` 9/9；`npm run test:browser -- --case 'W1-*'` 9/9；`--case W2-G2`、`--case W2-G3` 通过。报告目录：`reports/local/w2-g2/`、`reports/local/w2-g3/`、`reports/local/w2-w1-regression2/` | **通过**。这些是本地生成物，不入库；重跑会覆盖 |
+
+下一项：W2.5（G4）Basic/Rose/弹体与低级怪基础战斗，前置 W2.4 已满足。
 
 ## W3：完整持续世界
 

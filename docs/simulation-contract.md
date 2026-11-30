@@ -45,12 +45,12 @@
 
 `core/coordinates.hpp` 的 `Scale` 只在状态为 `MEASURED` 或 `LOCAL-CHOICE` 且有正值时才返回数值；`UNKNOWN` 时 `tile_to_sim()`、`sim_to_tile()`、`sim_to_wire()` 全部返回空值，调用方必须显式处理，不能当 0 用。
 
-当前两个比例都是 `UNKNOWN`：
+G2 已恢复两个比例（`data/rules/rules.json`）：
 
-- `coordinates.tileToSimulationUnits`：Garden 的 tile→模拟单位比例。必须由原件消费者与 CAP-02 实际运动恢复。
-- `coordinates.simulationToWireUnits`：模拟单位是否就是客户端 transform 单位，未证实。
+- `coordinates.tileToSimulationUnits = 512`，`MEASURED`。证据是 TMJ 的 `tileWidth=512` 与 `respawn_area` 中心 `(20736,24320)`；W1 原件消费的相机/实体值与之相同。`docs/garden-map.md` 记录完整的 121×121 编译资产。
+- `coordinates.simulationToWireUnits = 1`，`MEASURED`。W1 `reports/local/w1-all/W1-world-stages.json` 中组件 4 的 x/y 与相机 94/95 都使用 `20736/24320` 并在原件画面落到同一世界点。
 
-**禁止**：从旧项目乘 5、从 512 像素 tile 猜游戏半径、或用自绘截图拟合出的比例冒充官方值。恢复后改成 `MEASURED` 并附证据路径。
+**禁止**：从旧项目乘 5、从 512 像素 tile 猜游戏半径、或用自绘截图拟合出的比例冒充官方值。没有独立证据的其余换算仍保持 `UNKNOWN`。
 
 ## 3. 时间
 
@@ -105,16 +105,19 @@
 3. 输入必须同时匹配连接票据与 `LifeId`：旧生命输入返回 `stale_life`，被 `kill` 后返回 `dead`，断线释放后返回 `unauthorized_connection`。
 4. 输入的距离上限 `max_input_distance` 可注入；超出返回 `invalid_distance`，且**不移动**身体。
 5. 零方向是显式 `stopped`，不会通过归一化产生 NaN。
-6. 死亡只把身体标记为 `alive = false`；尸体/召唤物/弹体的存续规则留给 G3/G4。
+6. 死亡只把身体标记为 `alive = false`；G3 的 `PlayerRegistry` 在重生时删除尸体；召唤物/弹体存续规则留给 G4。
 
 ## 7. 单位与输入的未知项
 
-以下必须在 G2/G3 通过原件恢复，在此之前保持 `UNKNOWN`：
+G2/G3 已恢复/登记：
 
-- 客户端输入的方向/距离单位，以及“移动”与“瞄准”的按钮位语义；
-- 停止阈值与连按语义；
-- 相机缩放与世界→屏幕的换算；
-- Garden 可移动区域（碰撞 overlay）与出生点范围；
+- command 65 的字段边界与相对极坐标语义（`angle`、`distance`）；按钮位 bit0/bit1 的左右键标签仍是 LOCAL-CHOICE。见 `docs/player-life.md`。
+- Garden 出生点 `(20736,24320)`、可移动区域样本与 3345 个碰撞多边形；见 `docs/garden-map.md`。
+
+仍未恢复：
+
+- 官方 movement speed/acceleration、真正的停止阈值与连按语义；
+- 相机缩放与世界→屏幕的精确换算（当前只消费原件已算好的输入目标）；
 - 官方 tick 率与投影节奏。
 
 ## 8. 重放与状态摘要
@@ -128,7 +131,13 @@
 
 摘要用于同一可执行文件内的一致性比较，不宣称跨编译器/跨浮点收缩设置逐位相等。
 
-## 9. 退出条件对照（W2.2 / G1）
+## 9. G2/G3 扩展
+
+- 地图：`world::world::GardenMap` 只依赖 `core`，从 `data/maps/garden.compiled.json` 加载 121×121、512 单位的 Garden；碰撞由 tileset 的 tile objectgroup（非 `covers_everything`）加 map 的 `collisions` objectgroup 生成，经 `QuadTree` 索引。
+- 世界：`world::world::WorldInstance` 拥有 `EntityStore`、`LifeAuthority`、`PlayerRegistry`、实体 profile、掉落容器、事件日志和有界队列。网络层只调用 `enqueue_join/leave/input/kill/respawn`；`step(dt)` 是唯一改变权威状态的入口。
+- 生命：`PlayerRegistry` 实现 `alive → dead → alive(new LifeId)`、`disconnected` 保留、`voluntary/expired` 删除；重复账号连接重绑控制票据而不是创建第二身体。详见 `docs/player-life.md`。
+
+## 10. 退出条件对照（W2.2 / G1）
 
 | 退出条件 | 证据 |
 | --- | --- |
@@ -137,10 +146,10 @@
 | 无效/旧生命输入不能移动另一个活体 | `LifeAuthority` 的 `stale_life` / `dead` / `unauthorized_connection` 用例 |
 | 单位/时钟/身份/RNG 有明确契约 | 本文件 + `server/core` 各头文件 + `world_core` 契约测试 |
 
-## 10. 残余未知
+## 11. 残余未知
 
 1. 官方 tick 率、投影节奏、AI 节奏与保存节奏均未采集。
-2. `unknownScale`（tile↔simulation）与 wire 单位比例未测。
+2. 官方 movement speed/acceleration、停止阈值与 command 65 按钮标签未测；G2/G3 的 512 tile 比例与 1:1 wire 比例已登记为 MEASURED。
 3. 官方 PRNG 与种子派生未知；当前仅保证本地流分离与可重放。
 4. 官方对同时连接、旧 epoch、权限票据的具体策略未采集；G1 只实现“一生命一控制者”的本地规则。
 5. 浮点收缩/FMA 与跨平台逐位一致性未验证。

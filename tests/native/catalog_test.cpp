@@ -41,7 +41,10 @@ int main() {
     check(identity.rules.identity().id == "world-rules", "rules package id");
     check(identity.rules.identity().sha256.size() == 64, "rules digest is a full SHA-256");
     check(identity.map.identity.id == "garden", "map package id");
-    check(identity.map.status == "source-frozen", "Garden map is explicitly not compiled yet");
+    check(identity.map.status == "compiled", "Garden map is compiled");
+    check(identity.map.compiled_sha256 && identity.map.compiled_path, "compiled map asset is recorded");
+    check(identity.garden && identity.garden->collision_shapes().size() == 3345,
+          "compiled Garden collision is loaded");
     check(identity.map.source_sha256 ==
               "798fd4992eb4b2889904cc51da754e9f7c573966803e0142c882fa4f9d163184",
           "Garden source digest matches the frozen TMJ");
@@ -53,15 +56,17 @@ int main() {
     check(identity.intervals.publish == core::milliseconds(100), "publish cadence from rules");
     check(identity.intervals.save_batch == core::milliseconds(5000), "save cadence from rules");
     check(identity.max_catch_up_steps == 8, "catch-up cap from rules");
-    check(!identity.rules.parameter("coordinates.tileToSimulationUnits").value,
-          "unknown scale has no numeric value");
-    check(identity.rules.parameter("coordinates.tileToSimulationUnits").status == "UNKNOWN",
-          "unknown scale is declared UNKNOWN");
+    check(identity.rules.parameter("coordinates.tileToSimulationUnits").value.has_value() &&
+              *identity.rules.parameter("coordinates.tileToSimulationUnits").value == 512.0,
+          "Garden tile scale is measured");
+    check(identity.rules.parameter("coordinates.tileToSimulationUnits").status == "MEASURED",
+          "Garden tile scale cites its measurement");
     check(!identity.rules.unknowns().empty(), "rules package lists residual unknowns");
     const auto mapping = identity.rules.coordinate_mapping();
-    check(mapping.tile_to_sim_scale.status == core::ScaleStatus::unknown,
-          "coordinate mapping carries the unknown scale");
-    check(!mapping.tile_to_sim(core::TilePosition{1, 1}), "unknown scale refuses conversion");
+    check(mapping.tile_to_sim_scale.status == core::ScaleStatus::measured,
+          "coordinate mapping carries the measured tile scale");
+    check(mapping.tile_to_sim(core::TilePosition{1, 1}) == core::Vec2{512, 512},
+          "tile conversion uses the TMJ 512-unit grid");
 
     // A LOCAL-CHOICE parameter must explain itself; a MEASURED one must cite
     // evidence. Both rules are enforced at load time.
@@ -79,10 +84,12 @@ int main() {
           "startup record rules digest");
     check(startup.at("map").at("sha256").as_string() == identity.map.identity.sha256,
           "startup record map digest");
-    check(startup.at("map").at("status").as_string() == "source-frozen",
+    check(startup.at("map").at("status").as_string() == "compiled",
           "startup record map status");
-    check(startup.at("coordinateScale").at("tileToSimulation").as_string() == "UNKNOWN",
-          "startup record records the unknown coordinate scale");
+    check(startup.at("map").at("collisionPolygons").as_integer() == 3345,
+          "startup record collision count");
+    check(startup.at("coordinateScale").at("tileToSimulation").as_string() == "MEASURED",
+          "startup record records the measured coordinate scale");
     check(startup.at("simulation").at("stepMs").as_integer() == 50,
           "startup record cadence");
     check(startup.at("client").at("manifestSha256").as_string() ==
@@ -107,8 +114,7 @@ int main() {
     rejects([&] { app::load_identity(root + "/missing"); }, "missing data root refused");
     rejects([] { core::parse_json("{,}"); }, "malformed JSON refused");
 
-    // The compiled map digest is absent until G2 compiles the TMJ.
-    check(!identity.map.compiled_sha256, "no compiled map digest before G2");
+    check(identity.map.compiled_sha256.has_value(), "compiled map digest is present");
 
     check(!world::catalog::build_info().revision.empty(), "build info revision is rendered");
     check(!world::catalog::build_info().build_type.empty(), "build info build type is rendered");

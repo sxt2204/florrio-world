@@ -1,9 +1,11 @@
 #pragma once
 
 #include "catalog/package.hpp"
+#include "world/garden_map.hpp"
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 
 namespace world::app {
@@ -17,6 +19,7 @@ struct StartupIdentity {
   std::filesystem::path client_path;
   std::filesystem::path rules_path;
   std::filesystem::path map_path;
+  std::shared_ptr<::world::world::GardenMap> garden;
   core::Intervals intervals;
   std::uint32_t max_catch_up_steps{};
 };

@@ -1,0 +1,84 @@
+#pragma once
+
+#include "core/math.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <optional>
+
+namespace world::sim {
+
+// Command 65's recovered field layout (one reliable record):
+//   u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom.
+// The field boundaries are original-client evidence; the exact button labels
+// remain a local mapping. Bits 0/1 are the two held action buttons and bit 2 is
+// the baseline flag observed while the client is in the world.
+inline constexpr std::uint8_t input_attack_bit = 0x01;
+inline constexpr std::uint8_t input_defend_bit = 0x02;
+inline constexpr std::uint8_t input_baseline_bit = 0x04;
+
+struct PlayerInput {
+  std::uint32_t sequence{};
+  std::uint8_t buttons{};
+  double angle{};     // radians, atan2(y, x) in simulation space
+  double distance{};  // client distance scalar; 100 is the local full-speed scale
+  std::uint8_t field3{};
+  double zoom{1};
+
+  [[nodiscard]] bool attack() const { return (buttons & input_attack_bit) != 0; }
+  [[nodiscard]] bool defend() const { return (buttons & input_defend_bit) != 0; }
+  [[nodiscard]] bool baseline() const { return (buttons & input_baseline_bit) != 0; }
+  [[nodiscard]] bool finite() const {
+    return std::isfinite(angle) && std::isfinite(distance) && std::isfinite(zoom);
+  }
+  [[nodiscard]] bool moving(double minimum_distance) const {
+    return finite() && distance > minimum_distance;
+  }
+  // Command 65 carries a relative polar input: angle is the direction from the
+  // player to the cursor and distance is its length in simulation units. The
+  // original client scales its predicted speed by distance/100. This is a
+  // relative vector, not an absolute world position and not a speed scalar.
+  [[nodiscard]] std::optional<core::Vec2> direction() const {
+    if (!finite()) {
+      return std::nullopt;
+    }
+    return core::Vec2{std::cos(angle), std::sin(angle)};
+  }
+};
+
+enum class InputApplyStatus : std::uint8_t { applied, stopped, rejected };
+
+enum class InputApplyError : std::uint8_t {
+  none,
+  invalid_input,
+  unauthorized_connection,
+  stale_life,
+  superseded,
+  dead,
+  wrong_world,
+  invalid_distance,
+};
+
+[[nodiscard]] inline const char* input_apply_error_name(InputApplyError error) {
+  switch (error) {
+    case InputApplyError::none:
+      return "none";
+    case InputApplyError::invalid_input:
+      return "invalid-input";
+    case InputApplyError::unauthorized_connection:
+      return "unauthorized-connection";
+    case InputApplyError::stale_life:
+      return "stale-life";
+    case InputApplyError::superseded:
+      return "superseded";
+    case InputApplyError::dead:
+      return "dead";
+    case InputApplyError::wrong_world:
+      return "wrong-world";
+    case InputApplyError::invalid_distance:
+      return "invalid-distance";
+  }
+  return "unknown";
+}
+
+}  // namespace world::sim

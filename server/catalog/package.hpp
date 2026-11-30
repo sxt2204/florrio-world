@@ -61,7 +61,10 @@ struct MapPackage {
   std::string source_path;
   std::string source_sha256;
   std::uint64_t source_bytes{};
+  std::optional<std::string> compiled_path;
   std::optional<std::string> compiled_sha256;
+  std::optional<std::uint64_t> compiled_bytes;
+  std::optional<std::uint64_t> compiled_polygons;
 
   [[nodiscard]] static MapPackage load(const std::filesystem::path& path);
 };

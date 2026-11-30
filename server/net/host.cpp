@@ -52,7 +52,9 @@ struct Host {
   asio::io_context io{1};
   tcp::acceptor listener;
   world::store::Guests guests;
+  ::world::world::WorldInstance world;
   world::app::Sessions sessions;
+  asio::steady_timer world_timer;
   const world::app::StartupIdentity& startup;
   world::core::Intervals intervals;
   world::net::DevAccess dev;
@@ -61,11 +63,44 @@ struct Host {
   std::string origin;
   Host(unsigned short port, std::filesystem::path database, std::string origin,
        const world::app::StartupIdentity& startup)
-      : listener(io, {asio::ip::address_v4::loopback(), port}), guests(database), sessions(guests),
-        startup(startup), intervals(startup.intervals), origin(std::move(origin)) {
+      : listener(io, {asio::ip::address_v4::loopback(), port}),
+        guests(database),
+        world(::world::core::WorldInstanceId(1), startup.garden, 1),
+        sessions(guests, &world),
+        world_timer(io),
+        startup(startup),
+        intervals(startup.intervals),
+        origin(std::move(origin)) {
+    if (!startup.garden) {
+      throw std::runtime_error("The host requires a compiled Garden map");
+    }
     configure_dev_access();
+    schedule_world();
   }
   void configure_dev_access();
+  void schedule_world() {
+    world_timer.expires_after(std::chrono::nanoseconds(intervals.simulation_step));
+    world_timer.async_wait([this](beast::error_code error) {
+      if (error) {
+        return;
+      }
+      try {
+        world.step(static_cast<double>(intervals.simulation_step) / 1e9);
+      } catch (const std::exception& error) {
+        std::cerr << "{\"event\":\"world-step-error\",\"reason\":\"" << error.what()
+                  << "\"}" << std::endl;
+      }
+      const auto snapshot = connections;
+      for (const auto& connection : snapshot) {
+        if (!connection->upgraded || connection->latency || connection->stopped ||
+            connection->closing) {
+          continue;
+        }
+        connection->deliver(connection->app.tick());
+      }
+      schedule_world();
+    });
+  }
   void accept() {
     listener.async_accept([this](beast::error_code error, tcp::socket socket) {
       if (!error) {
@@ -119,6 +154,30 @@ void Host::configure_dev_access() {
         break;
       }
     }
+  };
+  dev.spawn_world_fixture = [this]() {
+    world.enqueue_fixture();
+    return std::string("{\"queued\":true}");
+  };
+  dev.kill_world_player = [this]() {
+    for (const auto& [account, record] : world.players().records()) {
+      (void)account;
+      if (record.phase == ::world::sim::PlayerPhase::alive) {
+        world.enqueue_kill(record.life);
+        return std::string("{\"life\":") + std::to_string(record.life.value()) + "}";
+      }
+    }
+    return std::string("{\"error\":\"no-live-player\"}");
+  };
+  dev.respawn_world_player = [this]() {
+    for (const auto& [account, record] : world.players().records()) {
+      (void)account;
+      if (record.phase == ::world::sim::PlayerPhase::dead && record.controller.valid()) {
+        world.enqueue_respawn(record.controller, record.life);
+        return std::string("{\"life\":") + std::to_string(record.life.value()) + "}";
+      }
+    }
+    return std::string("{\"error\":\"no-dead-player\"}");
   };
   dev.close_game_sockets = [this](std::string_view reason) -> std::size_t {
     const auto snapshot = connections;
@@ -231,9 +290,11 @@ void Connection::read() {
   });
 }
 void Connection::schedule() {
-  // The development step cadence comes from the rules package; publish/AI/save
-  // cadences are carried by the same scheduler contract but are not yet driven
-  // by the W1 world loop (G2).
+  // G2/G3 run one authoritative world timer in the host. Per-connection timers
+  // are retained only for the legacy W1 fixture used by native session tests.
+  if (host.sessions.world() != nullptr) {
+    return;
+  }
   timer.expires_after(std::chrono::nanoseconds(host.intervals.simulation_step));
   timer.async_wait([self = shared_from_this()](beast::error_code error) {
     if (error || self->stopped || self->closing) {

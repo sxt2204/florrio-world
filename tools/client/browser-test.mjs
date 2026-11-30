@@ -8,7 +8,7 @@ import { root, verifyReference } from './verify.mjs';
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 import { runReconnectCase, decodeObservedFrames } from './reconnect-test.mjs';
-import { readWorld, waitWorld, waitVisibleWorld } from './world-observation.mjs';
+import { readWorld, readWorldScene, waitWorld, waitVisibleWorld } from './world-observation.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -75,7 +75,25 @@ async function ready(observed) {
     },
     'original start page Ready',
   );
-  await observed.page.mouse.click(709, 464);
+  // The original start page and the Ready hit target race the canvas resize on
+  // a fresh context. Retry the real button click instead of masking a missing
+  // transition; each attempt still goes through the original UI and request 25.
+  for (let attempt = 0; attempt < 5; ++attempt) {
+    await observed.page.mouse.click(709, 464);
+    try {
+      await waitWorld(observed.page, (world) => world.handle === 32769 && world.viewFlags === 0,
+        'original Ready transition', 1200);
+      return;
+    } catch {}
+  }
+  throw new Error('Original Ready button did not enter the world after 5 clicks');
+}
+async function nativeSession() {
+  const state = await (await fetch(host.url + 'world/test/state')).json();
+  const connection = state.connections.find(
+    (item) => item.kind === 'game' && item.session.identified,
+  );
+  return { state, session: connection?.session ?? null };
 }
 async function capture(observed, name) {
   const runtime = await readRuntime(observed.page);
@@ -731,6 +749,118 @@ const cases = {
           null,
           2,
         ) + '\n',
+      );
+    } finally {
+      await observed.context.close();
+    }
+  },
+  async 'W2-G2'() {
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'g2.sqlite'),
+    });
+    const observed = await observedPage(browser, host.url);
+    try {
+      await guest(observed);
+      await ready(observed);
+      const scene = await waitVisibleWorld(observed.page);
+      const before = await nativeSession();
+      assert.ok(before.session?.bodyX, 'Authoritative player body exists');
+      const fixture = await fetch(host.url + 'world/test/fixture', { method: 'POST' });
+      assert.equal(fixture.status, 200);
+      await observed.page.waitForTimeout(700);
+      const handles = await observed.page.evaluate(() => {
+        const u = Module.HEAPU32;
+        const wanted = [32772, 32773, 32774, 32775, 32776, 32777, 32778];
+        return Object.fromEntries(
+          wanted.map((handle) => {
+            let count = 0;
+            for (let index = 0; index < u.length; ++index) if (u[index] === handle) ++count;
+            return [handle, count];
+          }),
+        );
+      });
+      const installed = Object.values(handles).filter((count) => count > 0).length;
+      assert.ok(installed >= 4, `Original client did not consume the petal/mob fixture: ${JSON.stringify(handles)}`);
+      const afterFixtureScene = await readWorldScene(observed.page);
+      const native = await nativeSession();
+      assert.ok(native.session && native.session.bodyX, 'Native player state survives fixture spawn');
+      const evidence = await capture(observed, 'W2-G2');
+      await writeFile(
+        path.join(output, 'W2-G2-entities.json'),
+        JSON.stringify({ scene, afterFixtureScene, before, native, handles, installed }, null, 2) + '\n',
+      );
+    } finally {
+      await observed.context.close();
+    }
+  },
+  async 'W2-G3'() {
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'g3.sqlite'),
+    });
+    const observed = await observedPage(browser, host.url);
+    try {
+      await guest(observed);
+      await ready(observed);
+      await waitVisibleWorld(observed.page);
+      const start = (await nativeSession()).session;
+      assert.ok(start && start.life, 'Player life is active before input');
+      const move = async (x, y, ms = 900) => {
+        await observed.page.mouse.move(x, y, { steps: 8 });
+        await observed.page.waitForTimeout(ms);
+        return (await nativeSession()).session;
+      };
+      const right = await move(1120, 450);
+      assert.ok(right.bodyX > start.bodyX + 5, `Right target did not move east: ${start.bodyX} -> ${right.bodyX}`);
+      const left = await move(160, 450);
+      assert.ok(left.bodyX < right.bodyX - 5, `Left target did not move west: ${right.bodyX} -> ${left.bodyX}`);
+      const up = await move(640, 140);
+      assert.ok(up.bodyY < left.bodyY - 5, `Up target did not move north: ${left.bodyY} -> ${up.bodyY}`);
+      const down = await move(640, 780);
+      assert.ok(down.bodyY > up.bodyY + 5, `Down target did not move south: ${up.bodyY} -> ${down.bodyY}`);
+      await observed.page.mouse.down({ button: 'left' });
+      await observed.page.waitForTimeout(350);
+      const attack = (await nativeSession()).session;
+      await observed.page.mouse.up({ button: 'left' });
+      assert.equal(attack.attack, true, 'Left button did not set the attack state');
+      await observed.page.mouse.down({ button: 'right' });
+      await observed.page.waitForTimeout(350);
+      const defend = (await nativeSession()).session;
+      await observed.page.mouse.up({ button: 'right' });
+      assert.equal(defend.defend, true, 'Right button did not set the defend state');
+      await observed.page.mouse.move(640, 450);
+      await observed.page.waitForTimeout(1200);
+      const stoppedA = (await nativeSession()).session;
+      await observed.page.waitForTimeout(600);
+      const stoppedB = (await nativeSession()).session;
+      assert.ok(
+        Math.abs(stoppedA.bodyX - stoppedB.bodyX) + Math.abs(stoppedA.bodyY - stoppedB.bodyY) < 2,
+        'Center target did not stop the player',
+      );
+      const beforeKill = stoppedB;
+      const killed = await fetch(host.url + 'world/test/kill', { method: 'POST' });
+      assert.equal(killed.status, 200);
+      await observed.page.waitForTimeout(250);
+      const dead = (await nativeSession()).session;
+      assert.equal(dead.playerPhase, 2, 'Kill did not reach the dead phase');
+      await observed.page.mouse.move(1120, 450);
+      await observed.page.waitForTimeout(700);
+      const afterDeadInput = (await nativeSession()).session;
+      assert.ok(
+        Math.abs(afterDeadInput.bodyX - dead.bodyX) + Math.abs(afterDeadInput.bodyY - dead.bodyY) < 1,
+        'Dead life reacted to movement input',
+      );
+      const respawned = await fetch(host.url + 'world/test/respawn', { method: 'POST' });
+      assert.equal(respawned.status, 200);
+      await observed.page.waitForTimeout(400);
+      const fresh = (await nativeSession()).session;
+      assert.equal(fresh.playerPhase, 1, 'Respawn did not return to alive');
+      assert.notEqual(fresh.life, beforeKill.life, 'Respawn reused the old LifeId');
+      const evidence = await capture(observed, 'W2-G3');
+      await writeFile(
+        path.join(output, 'W2-G3-life.json'),
+        JSON.stringify({ start, right, left, up, down, attack, defend, stoppedA, stoppedB, beforeKill, dead, afterDeadInput, fresh }, null, 2) + '\n',
       );
     } finally {
       await observed.context.close();

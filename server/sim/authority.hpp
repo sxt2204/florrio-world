@@ -2,9 +2,11 @@
 
 #include "sim/entity_store.hpp"
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace world::sim {
 
@@ -44,7 +46,15 @@ struct InputResult {
 // G3; this class deliberately owns no wire handle and no browser state.
 class LifeAuthority {
  public:
+  using MovementFilter =
+      std::function<core::Vec2(core::EntityId body, core::Vec2 from, core::Vec2 target)>;
+
   explicit LifeAuthority(EntityStore& store, double max_input_distance = 1e6);
+
+  // G3 collision hook. The filter receives the body identity and the proposed
+  // target; it returns the furthest free point. A null filter keeps the G1
+  // linear movement contract.
+  void set_movement_filter(MovementFilter filter) { movement_filter_ = std::move(filter); }
 
   // Binds one connection to one life/body pair owned by an account. A life can
   // only be controlled by one connection at a time; activating a new life on
@@ -77,6 +87,7 @@ class LifeAuthority {
  private:
   EntityStore& store_;
   double max_input_distance_;
+  MovementFilter movement_filter_;
   std::map<core::ConnectionId, Ticket> tickets_;
   std::map<core::LifeId, core::ConnectionId> life_owner_;
   std::map<core::LifeId, core::EntityId> life_bodies_;

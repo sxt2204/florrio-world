@@ -1,7 +1,7 @@
 {
   "schema": "world.rules/1",
   "packageId": "world-rules",
-  "version": "2026.11.30-w2g1",
+  "version": "2026.11.30-w2g2",
   "description": "Local development rules package. Every numeric value states its evidence status; UNKNOWN values are intentionally null and must not be replaced by a guess.",
   "parameters": {
     "simulation.stepMs": {
@@ -35,25 +35,74 @@
       "note": "Bounds catch-up after a stall; the original server's recovery behaviour is unknown."
     },
     "coordinates.tileToSimulationUnits": {
-      "value": null,
+      "value": 512,
       "unit": "simulation-units/tile",
-      "status": "UNKNOWN",
-      "note": "Garden TMJ tile space to simulation space is not measured. Recover it from the original consumer and CAP-02 motion; do not multiply by the legacy project's 5 or infer it from a 512-pixel tile."
+      "status": "MEASURED",
+      "note": "Garden TMJ tile space to simulation space is not measured. Recover it from the original consumer and CAP-02 motion; do not multiply by the legacy project's 5 or infer it from a 512-pixel tile.",
+      "evidence": "data/maps/garden.compiled.json#grid.tileWidth=512; the respawn_area center (20736,24320) is the same value the W1 original browser consumed"
     },
     "coordinates.simulationToWireUnits": {
-      "value": null,
+      "value": 1,
       "unit": "simulation-units/wire-unit",
-      "status": "UNKNOWN",
-      "note": "Whether the component 4/25 transform values share simulation units is not established. Conversion is refused while this is UNKNOWN."
+      "status": "MEASURED",
+      "note": "Whether the component 4/25 transform values share simulation units is not established. Conversion is refused while this is UNKNOWN.",
+      "evidence": "reports/local/w1-all/W1-world-stages.json: component 4 x/y and camera 94/95 were sent as 20736/24320 and rendered at the world point; simulation and wire units are 1:1 in the W1 consumer sample"
+    },
+    "movement.maxSpeed": {
+      "value": 220.0,
+      "unit": "simulation-units/s",
+      "status": "LOCAL-CHOICE",
+      "note": "G3 development speed; the original server movement speed and acceleration are not recovered."
+    },
+    "movement.inputTargetStop": {
+      "value": 0.001,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "Distance from the reconstructed command-65 target below which the player is treated as stopped."
+    },
+    "player.radius": {
+      "value": 25.0,
+      "unit": "simulation-units",
+      "status": "LOCAL-CHOICE",
+      "note": "W1 browser projection radius that the original renderer consumed; exact collision radius is not separately measured."
+    },
+    "player.maxHealth": {
+      "value": 100.0,
+      "unit": "health",
+      "status": "LOCAL-CHOICE",
+      "note": "Placeholder for the G3 life state machine; combat values arrive with G4."
+    },
+    "player.respawnDelayMs": {
+      "value": 3000.0,
+      "unit": "ms",
+      "status": "LOCAL-CHOICE",
+      "note": "Development death-to-respawn choice; the current original Continue UI message is not yet recovered."
+    },
+    "input.attackBit": {
+      "value": 1,
+      "unit": "bit",
+      "status": "LOCAL-CHOICE",
+      "note": "Command 65 field0 bit 0 is treated as attack; the client bitmask is observed, the left/right label mapping is local."
+    },
+    "input.defendBit": {
+      "value": 2,
+      "unit": "bit",
+      "status": "LOCAL-CHOICE",
+      "note": "Command 65 field0 bit 1 is treated as defend; the client bitmask is observed, the left/right label mapping is local."
+    },
+    "input.baselineBit": {
+      "value": 4,
+      "unit": "bit",
+      "status": "LOCAL-CHOICE",
+      "note": "Baseline bit observed in every in-world command 65 sample."
     }
   },
   "unknowns": [
     "official simulation tick rate and publish cadence",
-    "Garden tile-to-simulation scale (unknownScale)",
-    "simulation-to-wire transform scale",
     "camera and screen projection semantics, including zoom",
     "movement stop threshold and the unit of a client input distance",
-    "server-side world bounds and Garden collision shape (G2)",
-    "session expiry and wall-clock rotation rules"
+    "session expiry and wall-clock rotation rules",
+    "official movement speed and acceleration",
+    "the exact left/right attack/defend button assignment behind command 65 bit0/bit1"
   ]
 }

@@ -1,0 +1,63 @@
+# 玩家控制与生命状态机（G3）
+
+本文件是 `server/sim/player_input.hpp`、`server/sim/player_session.*` 与 `server/world/world_instance.*` 的契约。所有网络回调只入队；`WorldInstance::step(dt)` 在 tick 边界统一改变权威状态。
+
+## 1. 状态转换
+
+```text
+        join(account, connection, spawn)
+none ─────────────────────────────────► alive
+  ▲                                      │  kill(life)
+  │                                      ▼
+  │                                   dead
+  │                                      │  respawn(controller, old life)
+  │                                      └────► alive (new LifeId + new EntityId)
+  │
+  ├── expire(account) / voluntary leave ──► departed
+  └── disconnected ──► alive (no controller; reconnect reattach, same LifeId/body)
+```
+
+- `join` 首次创建 `LifeId` 与 `EntityId`；同一账号的第二个连接只重绑控制票据，不创建第二个身体。
+- `reattach`/新物理连接只改控制票据；`LifeId`、`EntityId` 和位置保留。
+- `kill` 只把身体标为非 alive，停止攻击/防御并记录死亡；旧输入仍以 `dead` 拒绝。
+- `respawn` 先删除旧尸体，再分配**新 LifeId**、新代际身体与新控制票据；旧 `LifeId` 的输入为 stale。
+- `disconnected` 释放控制但保留身体，允许重连；`voluntary`/`expired` 删除身体并进入 departed。
+
+## 2. command 65 输入
+
+当前原版命令 65 的字段边界为 14 字节：
+
+```text
+u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
+```
+
+- `angle` / `distance` 是**从玩家指向鼠标世界点的相对极坐标**：方向为 `(cos(angle), sin(angle))`，距离为 `distance`（模拟单位）。原件 `f1937` 用 `distance / 100` 缩放预测速度；服务端当前取 `min(maxSpeed * dt, distance)`，最大速度是 LOCAL-CHOICE `220 units/s`。
+- `distance <= movement.inputTargetStop (0.001)` 是显式停止，不移动。
+- `buttons` 的 bit0/bit1 被本地映射为 attack/defend（`input.attackBit=1`、`input.defendBit=2`）；bit2 是每次都出现的 baseline。具体左右键标签仍是 LOCAL-CHOICE。
+- `field3`、`zoom` 保留但当前不改世界状态。
+- 每条可靠记录带 `sequence`。同一连接的新序列才覆盖旧输入；重复/旧序列不重复移动。
+- 输入在 `WorldInstance::step` 的 tick 边界消费；`LifeAuthority` 再次校验连接票据、`LifeId`、map/world 与距离上限。
+
+## 3. 控制权限
+
+- 一个连接同一时刻只有一张票据：`AccountId + LifeId + EntityId`。
+- 一个生命同一时刻只被一个连接控制；重复账号连接由 `Sessions` 复用同一逻辑 session，最新连接 `control_connection` 重绑，旧连接只读且输入被拒绝。
+- 旧 `LifeId`、旧代际 `EntityId`、旧 epoch/sequence 都不会命中新生命：`LifeAuthority` 返回 `stale_life`/`unauthorized_connection`/`dead`，`PlayerRegistry` 在移动前拒绝。
+- 死亡后的连续按键只进入拒绝日志，不改变尸体位置；重生后旧 ACK/旧输入不会移动新身体。
+
+## 4. 碰撞与移动
+
+`LifeAuthority` 的 `MovementFilter` 由 `WorldInstance` 安装为 `GardenMap::resolve_move`。移动按 `radius/2` 步长推进，遇到多边形墙时尝试单轴滑动；地图边界是实体边界。碰撞半径来自 entity profile（玩家 25，petal 16，mob 30），UI 绘制尺寸没有复用该值。
+
+## 5. 验收
+
+- 原生：`tests/native/world_test.cpp` 覆盖 `join → move → duplicate identity → kill → dead input → respawn new LifeId → old life input rejected → voluntary leave/rejoin`、attack/defend/stop、确定性与碰撞样本。
+- 浏览器：`npm run test:browser -- --case W2-G3` 用原版客户端验证四方向移动、attack/defend、停止、死亡后输入与重生新生命；`W2-G2` 验证原版消费 Garden 实体 fixture。
+- 未覆盖：原版 Continue/退出按钮的精确请求仍未恢复；G3 通过测试宿主触发死亡/重生，不把 Wave 的 opcode 21/34 结算移植进当前世界。
+
+## 6. 残余未知
+
+- 官方 movement speed/acceleration、停止阈值、tick 率。
+- command 65 bit0/bit1 与鼠标左右键的正式对应。
+- 死亡 UI 的 Continue/退出请求、尸体/召唤物/弹体存续逐类规则（G4 扩展）。
+- 官方重复连接/旧连接策略；当前是本地“一个账号一个生命、一个控制者”的确定性策略。

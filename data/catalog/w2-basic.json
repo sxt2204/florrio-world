@@ -1,0 +1,87 @@
+{
+  "schema": "world.basic-catalog/1",
+  "source": {
+    "petals": "reference/2026-11-30/exports/petals.jsonl",
+    "mobs": "reference/2026-11-30/exports/mobs.jsonl"
+  },
+  "status": "first-closed-loop",
+  "note": "Only the ids/sids and displayed stats below are used by the G2 fixture. Missing battle fields stay null, not guessed; G4 extends this catalog.",
+  "petals": [
+    {
+      "id": 1,
+      "sid": "basic",
+      "displayName": "Basic",
+      "rarityHint": 0,
+      "health": 10,
+      "damage": 10,
+      "reloadMs": 2500,
+      "valuesStatus": "catalog-tooltip"
+    },
+    {
+      "id": 5,
+      "sid": "rose",
+      "displayName": "Rose",
+      "rarityHint": 0,
+      "health": 5,
+      "damage": 5,
+      "heal": 7.5,
+      "activationMs": 1500,
+      "reloadMs": 3500,
+      "valuesStatus": "catalog-tooltip"
+    },
+    {
+      "id": 9,
+      "sid": "missile",
+      "displayName": "Missile",
+      "rarityHint": 0,
+      "health": 2,
+      "damage": 35,
+      "activationMs": 500,
+      "reloadMs": 1500,
+      "valuesStatus": "catalog-tooltip"
+    }
+  ],
+  "mobs": [
+    {
+      "id": 1,
+      "sid": "rock",
+      "displayName": "Rock",
+      "rarityHint": 0,
+      "healthMin": 50,
+      "healthMax": 100,
+      "damage": 10,
+      "armor": 1,
+      "exp": 1,
+      "valuesStatus": "catalog-tooltip"
+    },
+    {
+      "id": 3,
+      "sid": "ladybug",
+      "displayName": "Ladybug",
+      "rarityHint": 0,
+      "health": 60,
+      "damage": 10,
+      "armor": 1,
+      "exp": 1,
+      "valuesStatus": "catalog-tooltip"
+    },
+    {
+      "id": 5,
+      "sid": "ant_baby",
+      "displayName": "Ant Baby",
+      "rarityHint": 0,
+      "health": 25,
+      "damage": 10,
+      "armor": 1,
+      "exp": 1,
+      "valuesStatus": "catalog-tooltip"
+    }
+  ],
+  "projectile": {
+    "sid": "missile",
+    "speed": null,
+    "lifetimeMs": null,
+    "collisionRadius": null,
+    "status": "unknown"
+  }
+}
