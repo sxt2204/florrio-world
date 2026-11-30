@@ -71,16 +71,16 @@ web/                          # 本地页面壳、同源资源映射、连接适
 server/
   core/                       # 数值/时间/身份/有界容器；不引用 wire
   net/                        # HTTP/WS/TLS 接入、限额和发送队列
-  wire/<snapshot-id>/          # 当前冻结原件专属 codec、字段、握手、投影
+  wire/                       # 当前冻结原件专属 codec、字段、握手、投影
   app/                        # 会话、操作队列、世界路由、控制权限
   world/                      # 长期世界、区域、生态、传送和实例
   sim/                        # 玩家/花瓣/怪物/碰撞/效果；只接类型化命令
   catalog/                    # 版本化内容 ID 映射、规则加载与生成接口
   store/                      # 档案/库存/操作账本/世界检查点/迁移
-data/<snapshot-id>/           # 当前版目录/规则、字段证据、地图图结构
+data/                         # 当前版目录/规则、字段证据、地图图结构
 tests/{native,wire,browser,scenarios}/
 tools/{reference,protocol,catalog,verification,deploy}/
-reports/<snapshot-id>/        # 机器可读验收、原件/服务器/规则身份和截图
+reports/                      # 机器可读验收、原件/服务器/规则身份和截图
 docs/{reuse-ledger.json,protocol/,rules/}
 ```
 
