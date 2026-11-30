@@ -1,0 +1,39 @@
+#pragma once
+
+#include "app/session.hpp"
+
+#include <cstddef>
+#include <functional>
+#include <string>
+#include <string_view>
+
+namespace world::net {
+
+struct DevRequest {
+  std::string_view method;
+  std::string_view target;
+};
+
+struct DevReply {
+  bool handled{};
+  unsigned status{404};
+  std::string body;
+};
+
+struct DevSession {
+  app::Session& session;
+  std::function<void(app::Result)> deliver;
+};
+
+// Host services the development routes are allowed to touch. The production
+// build links dev_routes_disabled.cpp, which never mentions a route string.
+struct DevAccess {
+  // Visits game sessions that can publish. Returning false stops the walk.
+  std::function<void(const std::function<bool(DevSession&)>&)> each_game_session;
+  std::function<std::size_t(std::string_view reason)> close_game_sockets;
+  std::function<std::string()> diagnostic;
+};
+
+[[nodiscard]] DevReply handle_dev_request(const DevRequest& request, const DevAccess& access);
+
+}  // namespace world::net

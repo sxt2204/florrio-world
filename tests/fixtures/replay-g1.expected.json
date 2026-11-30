@@ -1,0 +1,12 @@
+{
+  "schema": "world.replay-expected/1",
+  "replay": "tests/fixtures/replay-g1.json",
+  "engine": "world_core G1 deterministic contract",
+  "digestVersion": "world.state-digest/1",
+  "sha256": "abef803c8bb0b84d1e8905c248681a67c9ed2d1ba0e1ce7fe8ada7a9352377c0",
+  "tick": 10,
+  "applied": 6,
+  "stopped": 1,
+  "rejected": 3,
+  "note": "Regenerate only together with a deliberate, documented contract change in docs/simulation-contract.md. A mismatch means the input log no longer produces the recorded tick-boundary state."
+}

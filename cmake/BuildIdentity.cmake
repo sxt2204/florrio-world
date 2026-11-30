@@ -1,0 +1,42 @@
+find_package(Git QUIET)
+
+set(WORLD_SERVER_REVISION "unversioned")
+set(WORLD_REVISION_SOURCE "export")
+set(WORLD_SERVER_DIRTY "false")
+
+if(GIT_FOUND)
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse --short=12 HEAD
+    OUTPUT_VARIABLE WORLD_GIT_REVISION
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE WORLD_GIT_RESULT
+    ERROR_QUIET
+  )
+  if(WORLD_GIT_RESULT EQUAL 0 AND WORLD_GIT_REVISION)
+    set(WORLD_SERVER_REVISION "${WORLD_GIT_REVISION}")
+    set(WORLD_REVISION_SOURCE "git")
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" status --porcelain
+              --untracked-files=no
+      OUTPUT_VARIABLE WORLD_GIT_STATUS
+      RESULT_VARIABLE WORLD_GIT_STATUS_RESULT
+      ERROR_QUIET
+    )
+    if(WORLD_GIT_STATUS_RESULT EQUAL 0 AND NOT WORLD_GIT_STATUS STREQUAL "")
+      set(WORLD_SERVER_DIRTY "true")
+    endif()
+  endif()
+endif()
+
+if(CMAKE_BUILD_TYPE)
+  set(WORLD_BUILD_TYPE "${CMAKE_BUILD_TYPE}")
+else()
+  set(WORLD_BUILD_TYPE "unknown")
+endif()
+set(WORLD_COMPILER "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
+
+configure_file(
+  "${CMAKE_CURRENT_LIST_DIR}/build_info.cpp.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.cpp"
+  @ONLY
+)

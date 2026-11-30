@@ -1,0 +1,164 @@
+#include "app/startup.hpp"
+
+#include "catalog/build_info.hpp"
+#include "core/clock.hpp"
+
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+
+namespace world::app {
+namespace {
+constexpr char hex_digits[] = "0123456789abcdef";
+
+std::string quote(std::string_view value) {
+  std::string out;
+  out.reserve(value.size() + 2);
+  out.push_back('"');
+  for (const char raw : value) {
+    const auto byte = static_cast<unsigned char>(raw);
+    switch (byte) {
+      case '"':
+        out += "\\\"";
+        break;
+      case '\\':
+        out += "\\\\";
+        break;
+      case '\b':
+        out += "\\b";
+        break;
+      case '\f':
+        out += "\\f";
+        break;
+      case '\n':
+        out += "\\n";
+        break;
+      case '\r':
+        out += "\\r";
+        break;
+      case '\t':
+        out += "\\t";
+        break;
+      default:
+        if (byte < 0x20) {
+          out += "\\u00";
+          out.push_back(hex_digits[byte >> 4]);
+          out.push_back(hex_digits[byte & 15]);
+        } else {
+          out.push_back(raw);
+        }
+        break;
+    }
+  }
+  out.push_back('"');
+  return out;
+}
+
+std::string number(double value) {
+  if (!std::isfinite(value)) {
+    return "null";
+  }
+  if (std::trunc(value) == value && std::abs(value) < 9.007199254740992e15) {
+    return std::to_string(static_cast<std::int64_t>(value));
+  }
+  std::ostringstream out;
+  out << std::setprecision(17) << value;
+  return out.str();
+}
+
+std::string milliseconds_field(core::Nanoseconds value) {
+  return number(static_cast<double>(value) / 1'000'000.0);
+}
+}  // namespace
+
+StartupIdentity load_identity(const std::filesystem::path& data_root) {
+  StartupIdentity identity;
+  identity.client_path = data_root / "client.json";
+  identity.rules_path = data_root / "rules" / "rules.json";
+  identity.map_path = data_root / "maps" / "garden.package.json";
+  identity.client = catalog::ClientSnapshot::load(identity.client_path);
+  identity.rules = catalog::RulesPackage::load(identity.rules_path);
+  identity.map = catalog::MapPackage::load(identity.map_path);
+  identity.intervals = identity.rules.intervals();
+  identity.max_catch_up_steps = identity.rules.max_catch_up_steps();
+  // Constructing the scheduler here rejects a rules package whose cadence
+  // cannot be scheduled before the host starts listening.
+  (void)core::FixedScheduler(identity.intervals, identity.max_catch_up_steps);
+  return identity;
+}
+
+std::string startup_record(const StartupIdentity& identity) {
+  const auto& build = catalog::build_info();
+  const auto mapping = identity.rules.coordinate_mapping();
+  std::ostringstream out;
+  out << "{\"event\":\"startup\""
+      << ",\"build\":" << quote(identity.client.build)
+      << ",\"revision\":" << quote(build.revision)
+      << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
+      << ",\"revisionSource\":" << quote(build.revision_source)
+      << ",\"buildType\":" << quote(build.build_type)
+      << ",\"compiler\":" << quote(build.compiler)
+      << ",\"client\":{\"build\":" << quote(identity.client.build)
+      << ",\"manifest\":" << quote(identity.client.manifest)
+      << ",\"manifestSha256\":" << quote(identity.client.manifest_sha256)
+      << ",\"verifiedBy\":" << quote(identity.client.verified_by) << '}'
+      << ",\"rules\":{\"schema\":" << quote(identity.rules.identity().schema)
+      << ",\"id\":" << quote(identity.rules.identity().id)
+      << ",\"version\":" << quote(identity.rules.identity().version)
+      << ",\"sha256\":" << quote(identity.rules.identity().sha256) << ",\"parameters\":{";
+  bool first = true;
+  for (const auto& [name, parameter] : identity.rules.parameters()) {
+    if (!first) {
+      out << ',';
+    }
+    first = false;
+    out << quote(name) << ":{\"value\":"
+        << (parameter.value ? number(*parameter.value) : "null") << ",\"unit\":"
+        << quote(parameter.unit) << ",\"status\":" << quote(parameter.status) << '}';
+  }
+  out << "}}"
+      << ",\"map\":{\"schema\":" << quote(identity.map.identity.schema)
+      << ",\"id\":" << quote(identity.map.identity.id)
+      << ",\"version\":" << quote(identity.map.identity.version)
+      << ",\"sha256\":" << quote(identity.map.identity.sha256)
+      << ",\"status\":" << quote(identity.map.status) << ",\"source\":{\"path\":"
+      << quote(identity.map.source_path) << ",\"sha256\":" << quote(identity.map.source_sha256)
+      << ",\"bytes\":" << identity.map.source_bytes << "},\"compiledSha256\":";
+  if (identity.map.compiled_sha256) {
+    out << quote(*identity.map.compiled_sha256);
+  } else {
+    out << "null";
+  }
+  out << '}'
+      << ",\"coordinateScale\":{\"tileToSimulation\":"
+      << quote(core::scale_status_name(mapping.tile_to_sim_scale.status))
+      << ",\"simulationToWire\":"
+      << quote(core::scale_status_name(mapping.sim_to_wire_scale.status)) << '}'
+      << ",\"simulation\":{\"stepMs\":" << milliseconds_field(identity.intervals.simulation_step)
+      << ",\"publishMs\":" << milliseconds_field(identity.intervals.publish)
+      << ",\"aiMs\":" << milliseconds_field(identity.intervals.ai)
+      << ",\"saveBatchMs\":" << milliseconds_field(identity.intervals.save_batch)
+      << ",\"maxCatchUpSteps\":" << identity.max_catch_up_steps << '}'
+      << ",\"paths\":{\"client\":" << quote(identity.client_path.string())
+      << ",\"rules\":" << quote(identity.rules_path.string())
+      << ",\"map\":" << quote(identity.map_path.string()) << "}}";
+  return out.str();
+}
+
+std::string health_record(const StartupIdentity& identity) {
+  const auto& build = catalog::build_info();
+  std::ostringstream out;
+  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W2-G0-G1\""
+      << ",\"revision\":" << quote(build.revision)
+      << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
+      << ",\"rules\":{\"id\":" << quote(identity.rules.identity().id)
+      << ",\"version\":" << quote(identity.rules.identity().version)
+      << ",\"sha256\":" << quote(identity.rules.identity().sha256) << '}'
+      << ",\"map\":{\"id\":" << quote(identity.map.identity.id)
+      << ",\"version\":" << quote(identity.map.identity.version)
+      << ",\"sha256\":" << quote(identity.map.identity.sha256)
+      << ",\"status\":" << quote(identity.map.status) << "}}";
+  return out.str();
+}
+
+}  // namespace world::app

@@ -1,0 +1,59 @@
+{
+  "schema": "world.rules/1",
+  "packageId": "world-rules",
+  "version": "2026.11.30-w2g1",
+  "description": "Local development rules package. Every numeric value states its evidence status; UNKNOWN values are intentionally null and must not be replaced by a guess.",
+  "parameters": {
+    "simulation.stepMs": {
+      "value": 50,
+      "unit": "ms",
+      "status": "LOCAL-CHOICE",
+      "note": "W1 host timer cadence kept as the development default. The original server tick rate is not recovered."
+    },
+    "publish.intervalMs": {
+      "value": 100,
+      "unit": "ms",
+      "status": "LOCAL-CHOICE",
+      "note": "W1 projection cadence. It is an engineering value, not a measurement of the original server."
+    },
+    "ai.intervalMs": {
+      "value": 100,
+      "unit": "ms",
+      "status": "LOCAL-CHOICE",
+      "note": "Placeholder cadence for the G2 ecology; no original AI cadence has been recovered."
+    },
+    "save.batchIntervalMs": {
+      "value": 5000,
+      "unit": "ms",
+      "status": "LOCAL-CHOICE",
+      "note": "Development persistence cadence. W5 defines the real transaction boundary."
+    },
+    "simulation.maxCatchUpSteps": {
+      "value": 8,
+      "unit": "steps",
+      "status": "LOCAL-CHOICE",
+      "note": "Bounds catch-up after a stall; the original server's recovery behaviour is unknown."
+    },
+    "coordinates.tileToSimulationUnits": {
+      "value": null,
+      "unit": "simulation-units/tile",
+      "status": "UNKNOWN",
+      "note": "Garden TMJ tile space to simulation space is not measured. Recover it from the original consumer and CAP-02 motion; do not multiply by the legacy project's 5 or infer it from a 512-pixel tile."
+    },
+    "coordinates.simulationToWireUnits": {
+      "value": null,
+      "unit": "simulation-units/wire-unit",
+      "status": "UNKNOWN",
+      "note": "Whether the component 4/25 transform values share simulation units is not established. Conversion is refused while this is UNKNOWN."
+    }
+  },
+  "unknowns": [
+    "official simulation tick rate and publish cadence",
+    "Garden tile-to-simulation scale (unknownScale)",
+    "simulation-to-wire transform scale",
+    "camera and screen projection semantics, including zoom",
+    "movement stop threshold and the unit of a client input distance",
+    "server-side world bounds and Garden collision shape (G2)",
+    "session expiry and wall-clock rotation rules"
+  ]
+}

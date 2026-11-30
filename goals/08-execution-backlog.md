@@ -13,7 +13,7 @@
 | 原件目录数据导出 | 已实现可重放探针 | `probe:client` 重放两次导出并与归档逐字节比较；118 petal、73 mob、96 talent；Assembler 仍为占位 |
 | 本地原件启动预览 | 已完成 | `localhost` 登录截图、字体/资源消费；未实现游戏业务 |
 | wiki 与旧项目调查 | 已完成本轮研究 | 32 来源与冲突；逐文件复用审计；wiki 规则尚未全部实测 |
-| 当前 wire 协议与游戏服务端 | W1 本地放行（残余未知已列）；W2 未开始 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；其余组件 full schema 与 W2+ 玩法未实现 |
+| 当前 wire 协议与游戏服务端 | W1 本地放行；W2 的 G0/G1 已完成，G2–G5 未开始 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；W2.1 的四目标与独立构建、W2.2 的 ID/时钟/数值/单位/RNG 契约已落地；其余组件 full schema 与 G2+ 玩法未实现 |
 | 原服完整玩法采集 | 部分完成 | 入口和发现已观察；guest 停 Connecting，战斗/经济/特殊模式待采集 |
 
 ## W0 → W1：先形成当前原客户端可消费的服务
@@ -65,6 +65,33 @@ W1 放行的两处实测修正值得单独记录：
 | W2.5 | W2.4 | G4：Basic/Rose/弹体与低级怪基础战斗 | 一次真实碰撞→伤害→死亡可追踪，花瓣回充显示成立 |
 | W2.6 | W2.5 | 最小拾取事务、阵亡/继续/重生/重连 | 唯一入库，旧生命输入失效，重启保留已提交经济结果 |
 | W2.7 | W2.6 | G5：隔离A/B真实实时双人，W2-01..08 | 页面/socket数量稳定、最终画面与权威状态一致 |
+
+### W2 G0/G1 实施记录（2026-11-30）
+
+基线：build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`，清单 SHA-256 `af4b78612f379d3667c89a5f9fe1713ed0a4f8c595b45d2fe24be38d6169776a`；服务端工作区 revision 为 `d19ba9971e7c`（构建时标记 `revisionDirty: true`，尚未提交，不以不存在的提交充当验证身份）。
+
+| 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
+| --- | --- | --- |
+| W2.1 G0（独立构建） | 根 [CMakeLists.txt](../CMakeLists.txt) 四个目标 `world_core`/`world_server`/`world_host`/`world_host_dev`；[依赖锁](../cmake/dependencies.lock.json) 固定 Boost 1.86 + SQLite3；[构建身份](../cmake/BuildIdentity.cmake) 注入 revision/buildType/compiler；[复用台账](../docs/reuse-ledger.json) 11 条（含提交 SHA、源符号、文件哈希、A/B/C、目标文件、验证用例 ID）；`world_standalone_check` 目标与 `world_standalone_paths` 测试禁止相邻仓库路径 | **已关闭**。`npm run verify:standalone` 把源码复制到临时目录（跳过 `reference/`、`build/`、`node_modules/`、`reports/`），用锁定归档离线 configure、build、ctest 并启动宿主；报告 `reports/local/w2-g0g1/standalone.json`。残余：Boost 首次构建仍需网络或 `WORLD_BOOST_ARCHIVE`；复用台账中标注 `reviewed-not-ported` 的条目属于 W5/W8，不计为已移植 |
+| W2.1 G0（模块边界） | 目录固定为 `server/{core,net,wire,app,world,sim,catalog,store}`、`data`、`tests/{native,fixtures,browser}`；`world_layering` 测试按 include 前缀校验单向依赖 | **已关闭**。`server/core` 只依赖 `core`，`server/sim` 只依赖 `core`/`sim`；`sim/authority.hpp` 不得出现 `wire/`。残余：`app → wire` 仍以头文件直接包含 DTO，未来若引入独立 DTO 层需同步本测试 |
+| W2.1 G0（开发路由隔离） | 开发路由抽到 [dev_routes_enabled.cpp](../server/net/dev_routes_enabled.cpp)，正式构建链接 [dev_routes_disabled.cpp](../server/net/dev_routes_disabled.cpp)；`world_host` 与 `world_host_dev` 都默认构建 | **已关闭**。`verify:standalone` 直接扫描二进制字符串：`world_host` 出现 `/world/test/` 次数为 0，`world_host_dev` 为 4；`tests/host-http.test.mjs` 对正式宿主的四类测试路由断言 404 |
+| W2.2 G1（身份/时钟/数值/单位/RNG） | [模拟契约](../docs/simulation-contract.md)；[规则包](../data/rules/rules.json)（5 个 `LOCAL-CHOICE`、2 个 `UNKNOWN` 比例）；[客户端身份包](../data/client.json)；[Garden 地图包](../data/maps/garden.package.json)（`source-frozen`，TMJ SHA-256 `798fd499…`）；`server/core/{bytes,id,math,numeric,clock,rng,hash,json,spatial,coordinates}`、`server/sim/{entity_store,authority,state_digest,replay}`、`server/world/instances` | **已关闭**。`world_core`/`world_simulation`/`world_catalog` 三组原生测试覆盖 varuint 溢出、f32/角度/量化边界、SHA-256 向量、追赶与时钟回退、RNG 流隔离、四叉树对拍、`UNKNOWN` 比例拒绝、生命票据与重放摘要。残余：官方 tick 率/投影节奏/输入单位/停止阈值/PRNG/同时连接策略全部未采集；Garden 可移动区域与 tile↔模拟比例待 G2 与 CAP-02 恢复 |
+
+G0/G1 的退出证据命令（2026-11-30 本地执行）：
+
+```sh
+npm run build                                        # 四目标全部构建通过
+ctest --test-dir build/world/native --output-on-failure   # 8/8 通过
+npm run test:unit                                    # 15/15 通过
+npm run verify:standalone                            # 干净目录 8/8 通过，二进制路由检查通过
+npm run test:browser -- --case 'W1-*'                # 9 个 W1 case 通过（未回归）
+```
+
+重放固定输入：`tests/fixtures/replay-g1.json` → 状态摘要 `abef803c8bb0b84d1e8905c248681a67c9ed2d1ba0e1ce7fe8ada7a9352377c0`（`world.state-digest/1`，tick 10，applied 6 / stopped 1 / rejected 3），已随仓库固定为 `replay-g1.expected.json`；只有伴随 [模拟契约](../docs/simulation-contract.md) 的显式变更才可重生成。
+
+已知不稳定项：首次整套浏览器运行时 `W1-world` 曾因 10 秒等待超时而失败（客户端当时停在空 tick，未收到 spawn full），单独重跑与随后整套重跑均通过；该现象在本次改动之前已有同类风险（Ready 点击与客户端加载竞争），本轮未修改客户端路径，记为待观察而非已修复。
+
+下一项：W2.3（G2/M1）导入 Garden 出生/可移动区域与索引，前置 W0 地图与 W2.2 已满足。
 
 ## W3：完整持续世界
 

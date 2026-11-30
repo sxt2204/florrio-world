@@ -1,0 +1,16 @@
+#include "catalog/build_info.hpp"
+
+namespace world::catalog {
+namespace {
+constexpr BuildInfo kIdentity{
+    "@WORLD_SERVER_REVISION@",
+    @WORLD_SERVER_DIRTY@,
+    "@WORLD_REVISION_SOURCE@",
+    "@WORLD_BUILD_TYPE@",
+    "@WORLD_COMPILER@",
+};
+}  // namespace
+
+const BuildInfo& build_info() { return kIdentity; }
+
+}  // namespace world::catalog
