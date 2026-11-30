@@ -13,20 +13,52 @@ namespace world::app {
 namespace wire = ::world::wire;
 namespace {
 constexpr std::uint32_t region_handle = 32771;
+constexpr std::uint32_t view_handle = 32770;
+// Field 89 bit 2 is the original client's start-page gate: with this bit set
+// and no local player entity the title screen reaches status 0 and draws the
+// Ready button. Clearing it enters the world. This is an observed consumer
+// state, not a value the host writes into browser memory.
+constexpr std::uint8_t ready_view_flags = 4;
+std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
+  const wire::BasicEntity entity{
+      state.entity_handle, state.entity_x, state.entity_y, 25, 0, "Local guest", 0};
+  return {
+      wire::full_transform_entity(entity, region_handle),
+      wire::basic_appearance_delta(entity),
+      wire::camera_delta(view_handle, state.entity_x, state.entity_y),
+      wire::view_delta(view_handle, state.entity_handle, 0),
+  };
+}
+std::vector<Bytes> start_page_records(const LogicalSession& state) {
+  return {
+      wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
+      wire::garden_region_delta(region_handle),
+      wire::camera_delta(view_handle, state.entity_x, state.entity_y),
+      wire::view_delta(view_handle, 0, ready_view_flags),
+  };
+}
 std::vector<Bytes> current_world_records(const LogicalSession& state) {
-  std::vector<Bytes> records{
+  // The start page owns the region and view but no player: the original
+  // client's Ready button is drawn from that state, and its click is request
+  // 25. A spawned session keeps the full player projection below.
+  if (!state.playing) {
+    return start_page_records(state);
+  }
+  const std::vector<Bytes> region{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::garden_region_delta(region_handle),
   };
-  const bool alive = state.projection_phase != static_cast<std::uint8_t>(ProjectionStep::deleted);
-  if (alive) {
-    const wire::BasicEntity entity{
-        state.entity_handle, state.entity_x, state.entity_y, 25, 0, "Local guest", 0};
-    records.push_back(wire::full_transform_entity(entity, region_handle));
-    records.push_back(wire::basic_appearance_delta(entity));
+  if (state.projection_phase == static_cast<std::uint8_t>(ProjectionStep::deleted)) {
+    // A spawned session whose fixture deleted its player still keeps the
+    // in-game view gate; it must not fall back to the start page.
+    auto records = region;
+    records.push_back(wire::camera_delta(view_handle, state.entity_x, state.entity_y));
+    records.push_back(wire::view_delta(view_handle, 0, 0));
+    return records;
   }
-  records.push_back(wire::camera_delta(32770, state.entity_x, state.entity_y));
-  records.push_back(wire::view_delta(32770, alive ? state.entity_handle : 0, 0));
+  auto records = region;
+  const auto spawned = spawned_world_records(state);
+  records.insert(records.end(), spawned.begin(), spawned.end());
   return records;
 }
 std::string random_connection_token() {
@@ -156,6 +188,10 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             // state; the original delete path refuses generations the consumer
             // never held, so the rebuild is safe in both cases.
             state_->pending.clear();
+            // current_world_records already installs the spawned player when
+            // the session crossed Ready, so a queued spawn must not duplicate
+            // that full record on the next publisher tick.
+            state_->spawn_pending = false;
             ++state_->full_resyncs;
             ++state_->resync_count;
             state_->last_projection_tick = next_tick();
@@ -214,8 +250,20 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             ++state_->gap_requests;
             continue;
           }
-          // 26 initializes the empty account; 51 and 87 are telemetry. Their
-          // complete field boundaries are known, but they mutate no economy.
+          // 26 initializes the empty account; 51 and 87 are telemetry; 65 is
+          // the original client's periodic input record. Their complete
+          // field boundaries are known, but none mutates the W1 economy.
+          if (request.command == 65) {
+            ++state_->input_requests;
+          }
+          if (request.command == 25 && request.payload == Bytes{1} && !state_->playing) {
+            // The original Ready button queues request 25 with a single 1.
+            // Entering the world is the authoritative session transition; it
+            // is never inferred from a client-side gate or written into the
+            // browser. The next publisher tick commits the spawn records.
+            state_->playing = true;
+            state_->spawn_pending = true;
+          }
           ++state_->accepted_requests;
           state_->request_ack = request.sequence;
         }
@@ -277,15 +325,47 @@ Result Session::tick() {
     disconnect();
     return {{}, true, "World tick exhausted"};
   }
+  if (state_->spawn_pending) {
+    // Commit the start-page -> world transition as one authoritative
+    // projection. It is retained for a resume that never read this tick, and
+    // its tick is newer than every empty start-page tick.
+    auto records = spawned_world_records(*state_);
+    std::size_t backlog{};
+    for (const auto& entry : state_->pending) {
+      backlog += entry.records.size() + entry.deleted.size();
+    }
+    if (state_->pending.size() >= 16 || backlog + records.size() > 64) {
+      throw std::logic_error("Unconfirmed projection backlog exceeded");
+    }
+    state_->spawn_pending = false;
+    const auto tick = ++state_->world_tick;
+    state_->last_projection_tick = tick;
+    state_->pending.push_back({records, {}});
+    ++sent_;
+    return {{codec_.encode_server(wire::snapshot_frame(
+                 state_->epoch, tick, state_->request_ack, {}, records))},
+            false,
+            {}};
+  }
   ++sent_;
   return {{codec_.encode_server(wire::snapshot_frame(state_->epoch, ++state_->world_tick,
                                                      state_->request_ack, {}, {}))},
           false,
           {}};
 }
+Result Session::notice(std::string message) {
+  if (!publishes()) {
+    throw std::logic_error("Notice requires the publishing session");
+  }
+  const std::array<wire::ReliableCommand, 1> commands{{
+      {++state_->reliable_sequence, wire::notice_command(message)},
+  }};
+  ++sent_;
+  return {{codec_.encode_server(wire::reliable_frame(state_->epoch, commands))}, false, {}};
+}
 Result Session::project(ProjectionStep step) {
   const auto phase = static_cast<std::uint8_t>(step);
-  if (!publishes() || phase != state_->projection_phase + 1 || phase > 5 ||
+  if (!publishes() || !state_->playing || phase != state_->projection_phase + 1 || phase > 5 ||
       state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
     throw std::logic_error("Projection step conflicts with the current logical world");
   }
@@ -300,7 +380,7 @@ Result Session::project(ProjectionStep step) {
   } else if (step == ProjectionStep::deleted) {
     deleted.push_back(state_->entity_handle);
     // Clear the camera's resolved reference in the same authoritative update.
-    records.push_back(wire::view_delta(32770, 0, 0));
+    records.push_back(wire::view_delta(view_handle, 0, 0));
   } else if (step == ProjectionStep::reused) {
     state_->entity_handle = 65537;  // slot 1, generation 2; old handle was 32769.
     state_->entity_x = 20616;
@@ -364,6 +444,7 @@ std::string Session::diagnostic() const {
          ",\"resyncCount\":" + std::to_string(state.resync_count) +
          ",\"fullResyncs\":" + std::to_string(state.full_resyncs) +
          ",\"acceptedRequests\":" + std::to_string(state.accepted_requests) +
+         ",\"inputRequests\":" + std::to_string(state.input_requests) +
          ",\"duplicateRequests\":" + std::to_string(state.duplicate_requests) +
          ",\"gapRequests\":" + std::to_string(state.gap_requests) +
          ",\"staleFrames\":" + std::to_string(state.stale_frames) +
@@ -371,6 +452,7 @@ std::string Session::diagnostic() const {
          ",\"olderReceipts\":" + std::to_string(state.older_receipts) +
          ",\"futureReceipts\":" + std::to_string(state.future_receipts) +
          ",\"physicalConnections\":" + std::to_string(state.connections.size()) +
+         ",\"playing\":" + std::string(state.playing ? "true" : "false") +
          ",\"projectionPhase\":" + std::to_string(state.projection_phase) +
          ",\"entityHandle\":" + std::to_string(state.entity_handle) +
          ",\"entityX\":" + std::to_string(state.entity_x) +

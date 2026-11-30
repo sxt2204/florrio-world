@@ -2415,7 +2415,9 @@
         "calls": ["f730"],
         "stores": ["i32.store offset=12", "i32.store8 offset=44"]
       },
-      "limitations": ["f701 tests bit2 (mask4); remaining bits unknown."]
+      "limitations": [
+        "f701 tests bit2 (mask4): with the bit set and no local player, the title reaches status 0 and draws the Ready start page; clearing it in the spawn tick enters the world (W1-start). Remaining bits unknown."
+      ]
     },
     {
       "id": 90,

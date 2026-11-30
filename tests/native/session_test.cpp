@@ -115,6 +115,21 @@ void request_boundaries() {
           "Current startup requests were not parsed completely");
   require(parsed.records[1].payload == metadata && parsed.records[2].payload == telemetry,
           "Known opaque telemetry fields were not retained exactly");
+  const auto ready = Bytes{1};
+  const auto aim = wire::Writer{}.u8(4).f32(-1.5707964f).f32(11.0f).u8(255).f32(1.0f).bytes;
+  const auto gameplay = batch(0, {{1, 26, {}}, {2, 25, ready}, {3, 65, aim}});
+  const auto parsed_gameplay = wire::parse_client_requests(gameplay);
+  require(parsed_gameplay.records.size() == 3 && !parsed_gameplay.opaque_tail &&
+              parsed_gameplay.max_complete_sequence() == 3 &&
+              parsed_gameplay.records[1].payload == ready &&
+              parsed_gameplay.records[2].payload == aim,
+          "Ready/aim request boundaries were not retained exactly");
+  for (std::size_t missing = 1; missing <= 14; ++missing) {
+    auto truncated = gameplay;
+    truncated.resize(truncated.size() - missing);
+    rejects([&] { wire::parse_client_requests(truncated); },
+            "Truncated Ready/aim request accepted");
+  }
   const auto unknown = wire::parse_client_requests(batch(0, {{1, 26, {}}, {2, 99, {17, 18, 19}}}));
   require(unknown.records.size() == 1 && unknown.opaque_tail &&
               unknown.opaque_tail->sequence == 2 && unknown.opaque_tail->command == 99 &&
@@ -227,6 +242,22 @@ void projection_lifecycle(world::app::Sessions& sessions) {
   using Step = world::app::ProjectionStep;
   Client client(sessions);
   client.identify();
+  // The baseline is the original start page: no local player is projected
+  // until the Ready request (25 with a single 1) is accepted.
+  require(client.session.diagnostic().find("\"playing\":false") != std::string::npos,
+          "Identified session did not start on the start page");
+  require(client.send(batch(0, {{1, 25, {1}}})).frames.empty(),
+          "Ready request produced an out-of-band reply");
+  const auto spawn = client.consume(client.session.tick());
+  require(spawn.size() == 1 && client.session.diagnostic().find("\"playing\":true") !=
+                                   std::string::npos,
+          "Ready request did not commit the world spawn");
+  {
+    wire::Reader reader(spawn.front());
+    require(reader.u8() == 1 && reader.varuint() == 0 && reader.varuint() == 2 &&
+                reader.varuint() == 1,
+            "Spawn did not use the next tick and cumulative request ACK");
+  }
   auto rejects_step = [&](Step step) {
     bool failed{};
     try {
@@ -241,7 +272,7 @@ void projection_lifecycle(world::app::Sessions& sessions) {
     require(logical.size() == 1, "Projection did not publish exactly one snapshot");
     wire::Reader reader(logical.front());
     require(reader.u8() == 1 && reader.varuint() == 0 && reader.varuint() == tick &&
-                reader.varuint() == 0,
+                reader.varuint() == 1,
             "Projection changed epoch/ACK or failed to advance its logical tick");
     const auto deletion_length = reader.varuint();
     wire::Reader deleted(reader.take(deletion_length));
@@ -259,7 +290,7 @@ void projection_lifecycle(world::app::Sessions& sessions) {
     return Bytes(records.begin(), records.end());
   };
   rejects_step(Step::deleted);
-  const auto moved = snapshot(Step::delta, 2, {});
+  const auto moved = snapshot(Step::delta, 3, {});
   wire::Reader delta(moved);
   // Field 23 is the vertical component and 24 the horizontal one, matching the
   // (94/+120 vertical, 95/+144 horizontal) camera order.
@@ -268,7 +299,7 @@ void projection_lifecycle(world::app::Sessions& sessions) {
               delta.f32() == 20896,
           "Sparse delta lost the current handle or position");
   rejects_step(Step::delta);
-  const auto removed = snapshot(Step::deleted, 3, {32769});
+  const auto removed = snapshot(Step::deleted, 4, {32769});
   auto follow = [](std::span<const std::uint8_t> bytes, std::uint32_t handle) {
     wire::Reader view(bytes);
     require(view.u32() == 32770 && view.u8() == 24 && view.varuint() == 1 && view.varuint() == 88 &&
@@ -278,7 +309,7 @@ void projection_lifecycle(world::app::Sessions& sessions) {
   };
   follow(removed, 0);
   rejects_step(Step::deleted);
-  const auto recreated = snapshot(Step::reused, 4, {});
+  const auto recreated = snapshot(Step::reused, 5, {});
   wire::Reader full(recreated);
   require(full.u32() == 65537 && full.u8() == 25 && full.varuint() == 3 && full.varuint() == 3 &&
               full.varuint() == 1 && full.u8() == 0 && full.f32() == 25 && full.u32() == 32771 &&
@@ -292,10 +323,10 @@ void projection_lifecycle(world::app::Sessions& sessions) {
   require(client.session.diagnostic().find("\"projectionPhase\":3") != std::string::npos &&
               client.session.diagnostic().find("\"entityHandle\":65537") != std::string::npos,
           "Logical world did not retain the new generation");
-  require(snapshot(Step::old_deleted, 5, {32769}) == Bytes({0, 0, 0, 0}),
+  require(snapshot(Step::old_deleted, 6, {32769}) == Bytes({0, 0, 0, 0}),
           "Old-generation deletion changed the current entity records");
-  const auto stale = snapshot(Step::stale, 4, {65537});
-  require(!stale.empty() && client.session.diagnostic().find("\"tick\":5,") != std::string::npos &&
+  const auto stale = snapshot(Step::stale, 5, {65537});
+  require(!stale.empty() && client.session.diagnostic().find("\"tick\":6,") != std::string::npos &&
               client.session.diagnostic().find("\"entityX\":20616.000000") != std::string::npos,
           "Stale test frame changed authoritative world state");
   rejects_step(Step::stale);
@@ -343,6 +374,7 @@ struct RetainedWorld {
   };
   std::map<std::uint32_t, Position> players;
   std::uint32_t map_id{65535}, seed{}, follow{}, tick{}, request_ack{};
+  std::uint8_t view_flags{};
   float camera_x{}, camera_y{};
   unsigned records_read{};
   std::vector<std::uint32_t> deleted;
@@ -428,7 +460,8 @@ struct RetainedWorld {
             seed = reader.varuint();
             break;
           case 89:
-            require(reader.u8() == 0, "Recovery changed view flags");
+            view_flags = reader.u8();
+            require(view_flags == 0, "Recovery changed the in-game view gate");
             break;
           case 90:
             require(reader.f32() == 1, "Recovery changed zoom");
@@ -458,12 +491,29 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
     Client primary(sessions);
     const auto identity = primary.identify();
     const auto token = primary.connection_token;
-    primary.send(batch(0, {{1, 26, {}}, {2, 26, {}}, {3, 26, {}}}));
+    // Cross the original start page first: the spawn itself is also a
+    // projection whose confirmation state must survive the physical close.
+    require(primary.send(batch(0, {{1, 25, {1}}})).frames.empty(),
+            "Ready request produced an out-of-band reply");
+    RetainedWorld retained;
+    // The original client keeps the start page's Garden asset across the
+    // spawn delta; the local consumer starts from that same retained state.
+    retained.map_id = 1;
+    retained.seed = 1;
+    {
+      const auto spawn = primary.consume(primary.session.tick());
+      require(spawn.size() == 1, "Ready spawn did not publish one snapshot");
+      retained.apply(spawn.front());
+      require(retained.view_flags == 0 && retained.players.contains(32769) &&
+                  retained.follow == 32769,
+              "Ready spawn did not install the player and clear the start-page gate");
+    }
+    primary.send(batch(0, {{2, 26, {}}, {3, 26, {}}, {4, 26, {}}}));
     if (phase) {
-      primary.send(wire::Writer{}.u8(2).varuint(0).varuint(1).bytes);
+      primary.send(wire::Writer{}.u8(2).varuint(0).varuint(2).bytes);
     }
     // Returned bytes are deliberately never delivered or acknowledged. These
-    // cover missing initial full, delta, deletion, and deletion+handle reuse.
+    // cover missing delta, deletion, and deletion+handle reuse.
     for (unsigned step = 1; step <= phase; ++step) {
       primary.session.project(static_cast<Step>(step));
     }
@@ -472,34 +522,25 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
     const auto result = resumed.send(wire::Writer{}.u8(49).cstring(token).bytes);
     require(!result.close, "Recovery replayed reliable identity/profile effects");
     const auto logical = resumed.consume(result);
-    // One frame per unconfirmed projection, in commit order; a full rebuild or
-    // an already-current world is exactly one frame.
+    // One frame per unconfirmed projection, in commit order; an already-current
+    // world is exactly one empty tick.
     require(logical.size() == std::max<std::size_t>(1, phase),
             "Recovery did not replay one frame per unconfirmed projection");
-    RetainedWorld retained;
-    if (phase) {
-      // The original consumer keeps its world across a physical close: the
-      // initial full already installed this player, camera, follow and Garden
-      // asset. A resume replays only the projections it never read.
-      retained.players[32769] = {20736, 24320, 25, 32771};
-      retained.follow = 32769;
-      retained.map_id = 1;
-      retained.seed = 1;
-      retained.tick = 1;
-    }
     std::vector<std::uint32_t> replayed_deleted;
     for (const auto& frame : logical) {
       retained.apply(frame);
       replayed_deleted.insert(replayed_deleted.end(), retained.deleted.begin(),
                               retained.deleted.end());
     }
-    // Phase 0 has no projection to replay, so the resume is one full rebuild
-    // frame; each later phase replays one committed frame per projection.
-    const auto expected_tick = phase ? 1u + 2 * phase : 2u;
+    // Phase 0 has no unconfirmed projection to replay, so the resume is one
+    // empty tick; each later phase replays one committed frame per projection.
+    const auto expected_tick = phase ? 2u + 2 * phase : 3u;
     const auto tick_message =
         "Resume did not replay its pending projections with the retained request ACK (" +
-        std::to_string(retained.tick) + " != " + std::to_string(expected_tick) + ")";
-    require(retained.tick == expected_tick && retained.request_ack == 3 && retained.map_id == 1 &&
+        std::to_string(retained.tick) + " != " + std::to_string(expected_tick) + ", ack " +
+        std::to_string(retained.request_ack) + ", map " + std::to_string(retained.map_id) +
+        ", seed " + std::to_string(retained.seed) + ")";
+    require(retained.tick == expected_tick && retained.request_ack == 4 && retained.map_id == 1 &&
                 retained.seed == 1,
             tick_message.c_str());
     const auto expected_handle = phase >= 3 ? 65537u : 32769u;
@@ -525,7 +566,7 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
       }
     }
     require(resumed.session.diagnostic().find("\"resyncCount\":1,") != std::string::npos &&
-                resumed.session.diagnostic().find("\"acceptedRequests\":3,") != std::string::npos,
+                resumed.session.diagnostic().find("\"acceptedRequests\":4,") != std::string::npos,
             "Projection recovery repeated accepted requests or lacked diagnostics");
     const auto recovery_tick = retained.tick;
     resumed.send(wire::Writer{}.u8(2).varuint(0).varuint(recovery_tick).bytes);
@@ -535,7 +576,7 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
         confirmed.consume(confirmed.send(wire::Writer{}.u8(49).cstring(token).bytes));
     require(confirmed_frames.size() == 1, "Confirmed resume emitted duplicate reliable commands");
     retained.apply(confirmed_frames.front());
-    require(retained.tick == recovery_tick + 1 && retained.request_ack == 3 &&
+    require(retained.tick == recovery_tick + 1 && retained.request_ack == 4 &&
                 retained.deleted.empty() && retained.records_read == 0 &&
                 confirmed.session.diagnostic().find("\"resyncCount\":1,") != std::string::npos,
             "A confirmed projection was unnecessarily replayed");
@@ -544,6 +585,30 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
                 independent.session.diagnostic().find("\"resyncCount\":0,") != std::string::npos,
             "One connection's pending projection polluted a fresh logical baseline");
   }
+}
+void ready_before_spawn_resume(world::app::Sessions& sessions) {
+  Client primary(sessions);
+  primary.identify();
+  const auto token = primary.connection_token;
+  require(primary.send(batch(0, {{1, 25, {1}}})).frames.empty(),
+          "Ready request produced an out-of-band reply");
+  // Disconnect after the authoritative transition but before its spawn tick is
+  // committed. An unconfirmed resume must rebuild the spawned world once, and
+  // the following publisher tick must not duplicate the player full record.
+  primary.session.disconnect();
+  Client resumed(sessions);
+  const auto rebuild = resumed.consume(resumed.send(wire::Writer{}.u8(49).cstring(token).bytes));
+  require(rebuild.size() == 1, "Unconfirmed Ready resume did not rebuild one world");
+  RetainedWorld retained;
+  retained.apply(rebuild.front());
+  require(retained.players.contains(32769) && retained.follow == 32769 &&
+              retained.view_flags == 0 && retained.map_id == 1,
+          "Ready resume rebuild did not install the spawned world");
+  const auto next = resumed.consume(resumed.session.tick());
+  require(next.size() == 1, "Spawned resume stopped publishing");
+  retained.apply(next.front());
+  require(retained.players.size() == 1 && retained.records_read == 0,
+          "Spawn was duplicated after the rebuild already installed the player");
 }
 void rejected_identification(world::app::Sessions& sessions) {
   for (const auto& frame : {hello("", "wrong-build"), Bytes{48, 'x'}, Bytes{255}, Bytes{}}) {
@@ -572,6 +637,7 @@ int main() {
     projection_lifecycle(sessions);
     world_receipts(sessions);
     unconfirmed_projection_resume(sessions);
+    ready_before_spawn_resume(sessions);
     rejected_identification(sessions);
     std::cout
         << "Reliable requests, ACK boundaries, pooled physical recovery and protocol rejection passed\n";

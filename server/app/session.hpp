@@ -35,6 +35,10 @@ struct LogicalSession {
   std::string identity, connection_token;
   std::uint32_t epoch{}, world_tick{}, last_confirmed_tick{}, request_ack{}, reliable_sequence{2};
   std::uint32_t last_projection_tick{};
+  // The original client opens on a start page until it asks to play. This
+  // session state is the server's authority over that transition; it is not
+  // inferred from a view flag or written into browser memory.
+  bool playing{}, spawn_pending{};
   std::uint32_t entity_handle{32769};
   // Projections committed to this world but not yet acknowledged by a client
   // receipt, in commit order. The original client keeps its retained world
@@ -52,8 +56,8 @@ struct LogicalSession {
   float entity_x{20736}, entity_y{24320};
   std::uint8_t projection_phase{};
   std::set<std::uint64_t> connections, unsupported;
-  std::uint64_t accepted_requests{}, duplicate_requests{}, gap_requests{}, stale_frames{},
-      receipts{};
+  std::uint64_t accepted_requests{}, input_requests{}, duplicate_requests{}, gap_requests{},
+      stale_frames{}, receipts{};
   std::uint64_t older_receipts{}, future_receipts{};
   std::uint64_t resync_count{}, full_resyncs{};
   std::chrono::steady_clock::time_point last_seen;
@@ -80,6 +84,7 @@ class Session {
   Result receive(std::span<const std::uint8_t> bytes);
   Result tick();
   bool publishes() const;
+  Result notice(std::string message);
   Result project(ProjectionStep step);
   // Development-only fixture control: forget the consumer's confirmed tick and
   // the replayable projection backlog so the next resume exercises the

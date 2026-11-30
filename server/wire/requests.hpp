@@ -70,6 +70,9 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
     const auto command = reader.varuint();
     const auto payload_start = reader.position();
     switch (command) {
+      case 25:  // observed Ready request: a single u8; 1 asks to enter the game.
+        reader.u8();
+        break;
       case 26:  // f1490: empty guest initialization request.
         break;
       case 51:  // f1490: u8 presence/flags + userAgent/referrer/language C strings.
@@ -77,6 +80,15 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         reader.cstring();
         reader.cstring();
         reader.cstring();
+        break;
+      case 65:  // observed periodic input: u8, f32, f32, u8, f32. Its observed
+                // boundary is exactly 14 bytes; W1 keeps the bytes without
+                // assigning field meanings or a gameplay side effect.
+        reader.u8();
+        reader.f32();
+        reader.f32();
+        reader.u8();
+        reader.f32();
         break;
       case 87: {  // f1490: opaque fingerprint, packed bool, signed16 varint, f64.
         const auto blob_size = reader.varuint();

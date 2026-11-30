@@ -162,6 +162,13 @@
       ],
       "variants": [
         {
+          "command": 25,
+          "fields": ["u8 requested"],
+          "meaning": "Observed original Ready button request. Value 1 asks the host to enter the world; other values are retained without a W1 transition.",
+          "boundary": "One byte. The original client retries it until a world tick ACK covers its sequence.",
+          "verification": ["W1-start", "world_session:projection_lifecycle"]
+        },
+        {
           "command": 26,
           "fields": [],
           "writer": "f1490",
@@ -171,6 +178,12 @@
           "command": 51,
           "fields": ["u8 flags", "cstring userAgent", "cstring referrer", "cstring language"],
           "writer": "f1490"
+        },
+        {
+          "command": 65,
+          "fields": ["u8 field0", "f32le field1", "f32le field2", "u8 field3", "f32le field4"],
+          "meaning": "Observed periodic client input. The complete boundary is known, but field meanings and gameplay effects remain unassigned.",
+          "boundary": "Exactly 14 bytes; every consecutive record in an observed reliable body starts the next sequence cleanly."
         },
         {
           "command": 87,
@@ -185,8 +198,11 @@
           "unknown": ["Fingerprint contents and packed boolean semantics."]
         }
       ],
-      "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary.",
-      "unknown": ["Most gameplay requests are not yet recovered; do not infer their boundaries."]
+      "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary. A Ready batch steps 1/26, 2/51, 3/87, 4/65 (14 bytes), 5/25 (1 byte) to the exact frame boundary. The original client retries 65 and 25 every tick until the host ACK covers them.",
+      "unknown": [
+        "Most other gameplay requests are not yet recovered; do not infer their boundaries.",
+        "Command 65 field meanings and command 25 values other than 1 remain unassigned."
+      ]
     },
     {
       "id": "reliable-server-commands",
@@ -229,8 +245,8 @@
           "command": 52,
           "fields": ["cstring message", "u8 red", "u8 green", "u8 blue"],
           "reader": "f2108",
-          "consumer": "Original system notification UI",
-          "verification": []
+          "consumer": "Original system notification UI; W1-start uses the development notice fixture on a real reliable frame.",
+          "verification": ["W1-start"]
         }
       ],
       "unknown": [
@@ -382,6 +398,7 @@
     "rule": "Update from an actual browser report; parser/helper presence alone does not prove original UI consumption.",
     "confirmedBrowserCases": [
       "W1-boot",
+      "W1-start",
       "W1-identity",
       "W1-discovery-failure",
       "W1-reconnect",
@@ -409,17 +426,17 @@
       {
         "id": "reliable-client-requests",
         "opcode": 1,
-        "evidence": "26/51/87 accepted once; duplicate and gap sequences counted, not re-applied"
+        "evidence": "26/51/87 accepted once; 25 enters the world after the start page; 65 boundary retained without gameplay side effects; duplicate and gap sequences counted, not re-applied"
       },
       {
         "id": "reliable-server-commands",
         "opcode": 5,
-        "evidence": "identity 8 and empty profile 59 consumed; notice rendered as an original system message"
+        "evidence": "identity 8 and empty profile 59 consumed; notice 52 rendered as an original system message through the development fixture"
       },
       {
         "id": "world-snapshot",
         "opcode": 1,
-        "evidence": "W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; transform/region/asset/appearance/camera/view"
+        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; transform/region/asset/appearance/camera/view"
       },
       {
         "id": "world-physical-receipt",
@@ -438,7 +455,7 @@
       "entity header bits 32 and 64: consumed by the original reader, exact effect not established",
       "component 2 byte +12, component 7 style bytes, and dictionary fields 33-36/39-80/84-117: located or unknown, no writer",
       "map asset +132 clamp inputs and the resource bytes' business meaning",
-      "client reliable request 65: boundary not recovered; rejected with a bounded notice instead of a guess"
+      "client request 65 field meanings (flags and three f32 values) and request 25 values other than 1: boundaries retained, gameplay meaning unassigned"
     ],
     "notWiredToUi": [
       "chat/enter-message flow, hotbar petal loadout and inventory economy",

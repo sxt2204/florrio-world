@@ -64,6 +64,19 @@ async function guest(observed) {
   );
   if (!connected) await observed.page.mouse.click(640, 415);
 }
+// The original client shows its start page after identification; the Ready
+// button is drawn at this position in the observed 1280x900 viewport.
+async function ready(observed) {
+  await waitFor(
+    observed.page,
+    () => {
+      const seen = window.__worldProbe.labelLastSeen.Ready;
+      return Boolean(seen) && performance.now() - seen < 300;
+    },
+    'original start page Ready',
+  );
+  await observed.page.mouse.click(709, 464);
+}
 async function capture(observed, name) {
   const runtime = await readRuntime(observed.page);
   const screenshot = `${name}.png`;
@@ -102,6 +115,83 @@ const cases = {
       const evidence = await capture(observed, 'W1-boot');
       assert.equal(evidence.runtime.loading, false);
       assert.equal(evidence.runtime.observer.connections, 0);
+    } finally {
+      await observed.context.close();
+    }
+  },
+  async 'W1-start'() {
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'start.sqlite'),
+    });
+    const observed = await observedPage(browser, host.url);
+    try {
+      await guest(observed);
+      const start = await waitWorld(
+        observed.page,
+        (world) => world.mapType === 1 && world.mapAsset && world.viewFlags === 4,
+        'original start page',
+      );
+      assert.equal(start.transform, 0, 'Start page must not install the local player');
+      assert.equal(start.followedEntity, 0, 'Start page must not follow a player');
+      await waitFor(
+        observed.page,
+        () => {
+          const seen = window.__worldProbe.labelLastSeen.Ready;
+          return Boolean(seen) && performance.now() - seen < 300;
+        },
+        'original start page Ready label',
+      );
+      await capture(observed, 'W1-start-page');
+      const labels = await observed.page.evaluate(() => window.__worldProbe.labelLastSeen);
+      assert.ok(labels.Ready && labels.Garden, 'Start page did not draw Ready/Garden');
+      await ready(observed);
+      const spawned = await waitWorld(
+        observed.page,
+        (world) =>
+          world.handle === 32769 &&
+          world.followedHandle === 32769 &&
+          world.viewFlags === 0 &&
+          world.mapType === 1 &&
+          world.now - world.lastDraw < 400,
+        'original world after Ready',
+      );
+      assert.equal(spawned.transform !== 0, true, 'Ready did not install the player transform');
+      await waitVisibleWorld(observed.page);
+      await waitFor(
+        observed.page,
+        () => {
+          const seen = window.__worldProbe.labelLastSeen;
+          return (
+            performance.now() - (seen['florr.io'] ?? 0) > 300 &&
+            performance.now() - (seen['Loading...'] ?? 0) > 300
+          );
+        },
+        'original title fade after Ready',
+      );
+      await capture(observed, 'W1-start-spawn');
+      const notice = await fetch(host.url + 'world/test/notice', { method: 'POST' });
+      assert.equal(notice.status, 200, 'Development notice fixture was not delivered');
+      assert.ok((await notice.json()).delivered >= 1, 'Notice reached no publisher');
+      await waitFor(
+        observed.page,
+        () => window.__worldProbe.labels.includes('W1 local notice fixture'),
+        'original system-message UI',
+      );
+      await capture(observed, 'W1-start-notice');
+      const native = await (await fetch(host.url + 'world/test/state')).json();
+      const session = native.connections.find(
+        (item) => item.kind === 'game' && item.session.identified,
+      ).session;
+      assert.equal(session.playing, true, 'Ready did not enter the authoritative world');
+      assert.ok(session.requestAck >= 1, 'Ready request was not acknowledged');
+      assert.deepEqual(
+        (await readRuntime(observed.page)).observer.events.filter((event) =>
+          ['error', 'rejection'].includes(event.event),
+        ),
+        [],
+        'Start/Ready flow reported a client-side error',
+      );
     } finally {
       await observed.context.close();
     }
@@ -221,6 +311,7 @@ const cases = {
     const stages = [];
     try {
       await guest(observed);
+      await ready(observed);
       await waitWorld(
         observed.page,
         (world) =>
@@ -335,13 +426,6 @@ const cases = {
       assert.equal(final.world.visibleAmount, 255);
       assert.ok(final.world.now - final.world.lastDraw < 400, 'Original rendering stopped');
       assert.equal(navigations, 0, 'World lifecycle reloaded the original client');
-      assert.ok(
-        final.evidence.runtime.observer.labels.includes(
-          'W1 local world: this action is not available yet.',
-        ),
-        'Original system-message UI did not explain an unsupported action',
-      );
-      assert.match(host.nativeLog, /Unsupported client frame|Unsupported reliable request/);
     } finally {
       const finalWorld = await readWorld(observed.page);
       const finalRuntime = await readRuntime(observed.page);
@@ -373,6 +457,7 @@ const cases = {
       native.connections.find((item) => item.kind === 'game' && item.session.identified)?.session;
     try {
       await guest(observed);
+      await ready(observed);
       await waitVisibleWorld(observed.page);
       const identity = await observed.page.evaluate(() => localStorage.getItem('cp6_player_id'));
       for (const step of ['delta', 'delete', 'reuse']) {
@@ -415,8 +500,8 @@ const cases = {
           'Resume lost the reliable ACK',
         );
         assert.equal(
-          session.acceptedRequests,
-          identified(before).acceptedRequests,
+          session.acceptedRequests - session.inputRequests,
+          identified(before).acceptedRequests - identified(before).inputRequests,
           'Resume reapplied a startup side effect',
         );
         const frames = await decodeObservedFrames(observed.page);
@@ -490,6 +575,7 @@ const cases = {
     const stages = [];
     try {
       await guest(observed);
+      await ready(observed);
       const initial = await waitVisibleWorld(observed.page);
       const before = await readNative();
       const marker = await observed.page.evaluate(() => window.__worldProbe.events.length);

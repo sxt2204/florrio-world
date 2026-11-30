@@ -98,11 +98,25 @@ export async function runReconnectCase({ browser, host, output }) {
       (value) => Boolean(value.localPlayerId),
       'original identity command',
     );
+    await waitUntil(
+      () =>
+        page.evaluate(() => {
+          const seen = window.__worldProbe.labelLastSeen.Ready;
+          return Boolean(seen) && performance.now() - seen < 300;
+        }),
+      (seen) => seen,
+      'original start page Ready',
+    );
+    // 709,464 is the Ready button in the observed 1280x900 viewport.
+    await page.mouse.click(709, 464);
     before = await waitUntil(
       readNative,
       (value) =>
-        gameSessions(value).some((item) => item.session.requestAck >= 3 && item.session.tick >= 3),
-      'initial request ACK and advancing world',
+        gameSessions(value).some(
+          (item) =>
+            item.session.playing && item.session.requestAck >= 3 && item.session.tick >= 3,
+        ),
+      'Ready spawn, request ACK and advancing world',
     );
     assert.deepEqual(observed.errors, [], 'Original runtime errored before physical reconnect');
     assert.deepEqual(
@@ -135,6 +149,7 @@ export async function runReconnectCase({ browser, host, output }) {
         gameSessions(value).some(
           (item) =>
             !oldConnections.has(item.id) &&
+            item.session.playing &&
             item.session.requestAck >= beforeSession.requestAck &&
             item.session.tick > beforeSession.tick &&
             item.session.received >= 1,
@@ -194,9 +209,11 @@ export async function runReconnectCase({ browser, host, output }) {
     assert.equal(runtime.observer.dropped, 0, 'Observation buffer overflow');
     assert.equal(runtime.errorDialog, false, 'Original error dialog became visible');
     const resumed = gameSessions(after)[0].session;
+    // Periodic aim input (65) is accepted before and after the reconnect, so it
+    // must not hide whether a one-time startup/Ready request was reapplied.
     assert.equal(
-      resumed.acceptedRequests,
-      beforeSession.acceptedRequests,
+      resumed.acceptedRequests - resumed.inputRequests,
+      beforeSession.acceptedRequests - beforeSession.inputRequests,
       'Reconnect repeated an accepted startup side effect',
     );
     await page.screenshot({ path: path.join(output, 'W1-reconnect.png') });

@@ -172,10 +172,20 @@ handle through `f613`. These are emitted by `view_delta` in `projection.hpp`.
 
 After the profile is accepted, `f701` also consults the flags at offset 44 of
 the first component-25 pointer (not offset 44 of its owner entity). Sparse
-field 89 writes this byte through `f730`. Bit 4 selects one branch of the
-connection gate; whether the original UI enters a visible world also depends
-on its surrounding update state and must be verified in the browser. A probe
-may observe this gate, but must not assign it directly to simulate Ready.
+field 89 writes this byte through `f730`. The gate tests bit value 4 (`and 4`):
+with that bit set and no player entity the title update selects status 0 and
+draws the Ready start page; with it clear status 5 enters the world. W1-start
+verified both states in the original browser. This is a consumer observation:
+the host projects view flag 4 on the start page and changes it to 0 in the
+same spawn tick as the player install; it never writes the gate byte into
+browser memory.
+
+The periodic client request 65 is 14 plaintext bytes (`u8`, two f32, `u8`,
+f32). Consecutive observed records step to the next sequence exactly, and the
+client retries it until the world ACK covers that sequence. W1 parses and
+acknowledges the boundary without assigning gameplay meaning. Request 25 has
+a one-byte payload; observed value 1 is the Ready button and drives the
+authoritative start-to-world transition.
 
 ## Source positions and limits
 

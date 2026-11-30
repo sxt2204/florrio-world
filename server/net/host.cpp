@@ -143,6 +143,20 @@ void Connection::start() {
           status = 200;
           body = self->host.diagnostic();
         }
+        if (request.target() == "/world/test/notice" && request.method() == http::verb::post) {
+          // Development-only fixture: exercise the original notice consumer on
+          // a real reliable frame. It does not mutate world, Ready or profile.
+          unsigned count{};
+          for (const auto& connection : self->host.connections) {
+            if (!connection->upgraded || connection->latency || connection->closing ||
+                connection->stopped || !connection->app.publishes())
+              continue;
+            connection->deliver(connection->app.notice("W1 local notice fixture"));
+            ++count;
+          }
+          status = 200;
+          body = "{\"delivered\":" + std::to_string(count) + "}";
+        }
         if (request.target() == "/world/test/disconnect" && request.method() == http::verb::post) {
           // Exercise physical recovery through the real transport. Logical
           // session/world state stays in the host registry; no client memory

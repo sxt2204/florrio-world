@@ -81,6 +81,14 @@ skip 字节的业务含义未确认，不能将它们命名为保留 flag。客�
 
 field 91 的跟随 handle 在此绘制路径中不会自动提供相机目标坐标。省略 94/95 会保留初始目标 `(0,0)`，即使 player 已位于 Garden 出生点，仍可能停在地图边缘视野。W1 的初始、位置变化、代际复用和恢复后的世界投影需要同时维护视图相机目标；坐标到达及最终可见角色仍由原浏览器验收。
 
+## 开始页与 spawn
+
+识别后的本地 baseline 是开始页投影：region、相机目标与 `view_delta(32770, 0, 4)`，但没有 player 的 full transform 和 appearance。原件在 view field 89 带 4 且无本地 player 时进入 title status 0，绘制 `Guest`、`Ready` 和 Garden 背景；此时 field 91 的 follow 为 0，角色不会出现。开始页仍使用同一 Garden 地图与相机中心，因此背景与 Ready 页位置由真实地图资源决定。
+
+点击 Ready 后原件发送 command 25、payload `01`。宿主接受该请求后，在下一条 publisher tick 提交四个记录的 spawn 投影：player full transform（parent 为 32771）、appearance、相机目标与 `view_delta(32770, 32769, 0)`。将 view flag 从 4 改成 0 与安装 player 必须处在同一权威 tick；先安装 player 或先清 flag 都会产生可观察到的不一致。spawn 不重发 region，因此客户端保留了开始页已有的地图组件；只有整份恢复才会重装 region。
+
+W1-start 的原浏览器证据为 `reports/local/w1-all/W1-start-page.png` 与 `W1-start-spawn.png`：开始页无 player transform/follow，点击 Ready 后 title 淡出、角色出现在屏幕中心并播放移动教程。
+
 ## 地图与出生点
 
 主世界绘制函数 `f1938` 的相机跟随段同时要求视图和地图组件存在，后续地图段从组件 22 列表取首项，再调用 `f464(component+12)` 解析资源。只有 player/view 会留下持续更新的 HUD，不能构成合法世界入场。这里的 ECS 根为 `STATE+8`：地图组件数量位于 `ECS+972`，指针数组位于 `ECS+980`，对应 `STATE+980/+988`，不要与视图的 STATE 相对偏移混用。
@@ -103,4 +111,4 @@ handle 的低 15 bit 为槽位，高位为代际。当前本地示例的 player 
 
 静态身份：Wasm SHA-256 `5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633`；WAT SHA-256 `054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9`，WABT 1.0.42；REA `ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080`。
 
-当前恢复范围是 W1 最小投影，包含 Garden 地图资源及玩家地图 parent。health、物种/rarity、owner/team、花瓣、检查点、地图切换和短时事件尚未由这里的 helper 实现。最终 full/delta/delete/reuse、原 UI 和重连结果以本次浏览器报告为准；存在 helper 或帧 ACK 不构成 W1 放行。
+当前恢复范围是 W1 最小投影，包含 Garden 地图资源、开始页、Ready 到 player/spawn 的转换及玩家地图 parent。health、物种/rarity、owner/team、花瓣、检查点、地图切换和短时事件尚未由这里的 helper 实现。最终 start/Ready/full/delta/delete/reuse、原 UI 和重连结果以本次浏览器报告为准；存在 helper 或帧 ACK 不构成 W1 放行。

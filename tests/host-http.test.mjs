@@ -156,6 +156,10 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
         (await fetch(host.url + 'world/test/projection?step=delta', { method: 'POST' })).status,
         404,
       );
+      assert.equal(
+        (await fetch(host.url + 'world/test/notice', { method: 'POST' })).status,
+        404,
+      );
       assert.equal((await fetch(host.url + 'world/discovery/server/unknown')).status, 404);
       const forbidden = rawSocket(host.url, { origin: 'https://example.invalid' });
       try {
@@ -248,6 +252,9 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
     await t.test(
       'projection control rejects requests without an identified publisher',
       async () => {
+        const notice = await fetch(dev.url + 'world/test/notice', { method: 'POST' });
+        assert.equal(notice.status, 200);
+        assert.deepEqual(await notice.json(), { delivered: 0 });
         assert.equal(
           (await fetch(dev.url + 'world/test/projection?step=delta', { method: 'POST' })).status,
           409,
