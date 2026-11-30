@@ -1,38 +1,147 @@
-// Static resource preview only. Game HTTP/WebSocket services are not implemented.
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { root, verifyReference } from './verify.mjs';
+import { adaptClient } from './adapt.mjs';
+import { discoveryResponse } from './discovery.mjs';
 
-const manifest = await verifyReference();
-const port = Number(process.env.WORLD_PREVIEW_PORT || 8490);
-if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid WORLD_PREVIEW_PORT');
-const resources = new Map(manifest.files.filter(f => f.serveAt).map(f => [f.serveAt, f]));
-resources.set('/', { path: 'web/index.html', contentType: 'text/html; charset=utf-8' });
-const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'";
-const server = http.createServer(async (request, response) => {
-  let route;
-  try { route = new URL(request.url, 'http://localhost').pathname; }
-  catch { response.writeHead(400).end(); return; }
-  if (!['GET', 'HEAD'].includes(request.method)) { response.writeHead(405).end(); return; }
-  const resource = resources.get(route);
-  if (!resource) { response.writeHead(404).end('No game backend is implemented.'); return; }
-  try {
-    const body = await readFile(path.join(root, resource.path));
-    response.writeHead(200, {
-      'Content-Type': resource.contentType,
-      'Content-Length': body.length,
-      'Cache-Control': 'no-store',
-      'Content-Security-Policy': csp,
-      'X-Content-Type-Options': 'nosniff',
+export async function startWorldHost({ port = 0, staticOnly = false,
+  nativeBinary = path.join(root, 'build/world/native/world_host'),
+  database = path.join(root, 'data/local/guests.sqlite'), discovery = 'normal' } = {}) {
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
+  if (!['normal', 'offline', 'empty'].includes(discovery)) throw new Error('Invalid discovery fixture');
+  const manifest = await verifyReference();
+  const resources = new Map(manifest.files.filter(f => f.serveAt).map(f => [f.serveAt, f]));
+  resources.set('/', { path: 'web/index.html', contentType: 'text/html; charset=utf-8' });
+  resources.set('/local.js', { path: 'web/local.js', contentType: 'text/javascript; charset=utf-8' });
+  const adapted = staticOnly ? null : adaptClient();
+  const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'";
+  let backendPort, child;
+  const sockets = new Set();
+  const upstreamSockets = new Set();
+  const server = http.createServer(async (request, response) => {
+    let route;
+    try { route = new URL(request.url, 'http://localhost').pathname; }
+    catch { response.writeHead(400).end(); return; }
+    const testPost = !staticOnly && request.method === 'POST' &&
+      ['/world/test/disconnect', '/world/test/projection'].includes(route);
+    if (!['GET', 'HEAD'].includes(request.method) && !testPost) { response.writeHead(405).end(); return; }
+    const found = staticOnly ? null : discoveryResponse(route);
+    if (found) {
+      response.writeHead(discovery === 'offline' ? 503 : found.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      response.end(request.method === 'HEAD' ? undefined : JSON.stringify(discovery === 'empty' ? { servers: {} } : found.body));
+      return;
+    }
+    if (!staticOnly && route.startsWith('/world/')) {
+      if (!backendPort) { response.writeHead(503).end('Local backend unavailable'); return; }
+      const upstream = http.request({ hostname: '127.0.0.1', port: backendPort, path: request.url,
+        method: request.method, headers: request.headers }, incoming => {
+        response.writeHead(incoming.statusCode, incoming.headers); incoming.pipe(response);
+      });
+      upstream.on('error', () => { if (!response.headersSent) response.writeHead(503); response.end(); });
+      upstream.setTimeout(10000, () => upstream.destroy(new Error('Local backend timeout')));
+      request.on('aborted', () => upstream.destroy());
+      response.on('close', () => { if (!response.writableFinished) upstream.destroy(); });
+      request.pipe(upstream); return;
+    }
+    const resource = resources.get(route);
+    if (!resource) { response.writeHead(404).end('Unknown local resource'); return; }
+    try {
+      let body = route === '/client.js' && adapted ? Buffer.from(adapted.source) : await readFile(path.join(root, resource.path));
+      if (route === '/' && adapted) body = Buffer.from(body.toString().replace('<script src="/client.js">', '<script src="/local.js"></script>\n  <script src="/client.js">'));
+      response.writeHead(200, { 'Content-Type': resource.contentType, 'Content-Length': body.length,
+        'Cache-Control': 'no-store', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff' });
+      response.end(request.method === 'HEAD' ? undefined : body);
+    } catch { response.writeHead(500).end('Missing preview resource'); }
+  });
+  server.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
+  server.on('upgrade', (request, socket, head) => {
+    const fail = status => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    if (!backendPort) { fail('503 Service Unavailable'); return; }
+    if (!['/world/socket/world-map-0', '/world/socket/world-latency'].includes(request.url)) {
+      fail('404 Not Found'); return;
+    }
+    if (request.headers.origin !== `http://localhost:${server.address().port}`) {
+      fail('403 Forbidden'); return;
+    }
+    socket.pause();
+    const upstream = net.connect(backendPort, '127.0.0.1', () => {
+      let handshake = `${request.method} ${request.url} HTTP/${request.httpVersion}\r\n`;
+      for (let i = 0; i < request.rawHeaders.length; i += 2) handshake += `${request.rawHeaders[i]}: ${request.rawHeaders[i + 1]}\r\n`;
+      upstream.write(handshake + '\r\n');
+      if (head.length) upstream.write(head);
+      socket.pipe(upstream).pipe(socket);
+      socket.resume();
     });
-    response.end(request.method === 'HEAD' ? undefined : body);
-  } catch {
-    response.writeHead(500).end('Missing preview resource');
+    upstreamSockets.add(upstream);
+    upstream.on('close', () => { upstreamSockets.delete(upstream); socket.destroy(); });
+    upstream.on('error', () => socket.destroy());
+    socket.on('error', () => upstream.destroy());
+    socket.on('close', () => upstream.destroy());
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
+  const url = `http://localhost:${server.address().port}/`;
+  let nativeLog = '';
+  let closePromise;
+  let childExit;
+  function close() {
+    return closePromise ??= (async () => {
+      backendPort = undefined;
+      for (const socket of sockets) socket.destroy();
+      for (const socket of upstreamSockets) socket.destroy();
+      server.closeAllConnections();
+      await new Promise(resolve => server.close(resolve));
+      if (child && child.exitCode === null && child.signalCode === null && child.pid) {
+        child.kill('SIGTERM');
+        const killTimeout = setTimeout(() => child.kill('SIGKILL'), 2000);
+        try { await childExit; } finally { clearTimeout(killTimeout); }
+      }
+    })();
   }
-});
-server.on('upgrade', (_request, socket) => socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'));
-server.listen(port, '127.0.0.1', () => {
-  console.log(`Original client resource preview: http://localhost:${server.address().port}/`);
-  console.log('Preview reaches the original login screen. Local game services are planned in goals/.');
-});
+  try {
+    if (!staticOnly) {
+      child = spawn(nativeBinary, ['--port', '0', '--database', database, '--origin', new URL(url).origin], { stdio: ['ignore', 'pipe', 'pipe'] });
+      childExit = new Promise(resolve => { child.once('exit', resolve); child.once('error', resolve); });
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Native host startup timeout')), 10000);
+        const fail = error => { clearTimeout(timeout); reject(error); };
+        child.once('error', fail);
+        let started = false;
+        child.once('exit', code => {
+          backendPort = undefined;
+          if (!started) fail(new Error(`Native host exited ${code}: ${nativeLog}`));
+        });
+        let pending = '';
+        const log = chunk => { nativeLog = (nativeLog + chunk).slice(-1024 * 1024); };
+        child.stdout.on('data', chunk => {
+          log(chunk); pending += chunk;
+          const lines = pending.split('\n'); pending = lines.pop();
+          if (pending.length > 1024 * 1024) { fail(new Error('Native host log line too long')); return; }
+          for (const line of lines) {
+            try {
+              const item = JSON.parse(line);
+              if (!started && item.event === 'listening' && Number.isInteger(item.port) && item.port > 0 && item.port <= 65535) {
+                backendPort = item.port; started = true; clearTimeout(timeout); resolve();
+              }
+            }
+            catch { /* incomplete line */ }
+          }
+        });
+        child.stderr.on('data', log);
+      });
+    }
+  } catch (error) { await close(); throw error; }
+  return { url, manifest, adaptation: adapted?.audit, close, get nativeLog() { return nativeLog; } };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.WORLD_PREVIEW_PORT || 8490);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid WORLD_PREVIEW_PORT');
+  const host = await startWorldHost({ port, staticOnly: process.argv.includes('--static') });
+  console.log(`World original client: ${host.url}`);
+  console.log(host.adaptation ? `Local C++ backend; runtime JS ${host.adaptation.derived.sha256}` : 'Static original-client preview');
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await host.close(); process.exit(0); });
+}

@@ -21,6 +21,7 @@
     #status-container { color:white; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); font:700 32px sans-serif; text-align:center; }
     #status-container small { font-size:50%; }
     #xsolla-container { display:none; }
+    #local-network-status { position:fixed; z-index:2; bottom:24px; left:50%; transform:translateX(-50%); max-width:80%; padding:10px 16px; border-radius:6px; background:#342510; color:white; font:700 16px Game,sans-serif; text-align:center; pointer-events:none; }
   </style>
 </head>
 <body>
@@ -34,13 +35,19 @@
   <canvas id="canvas" oncontextmenu="return false;"></canvas>
   <div style="font-family:Game;display:none">&nbsp;花</div>
   <div id="textInputContainer"></div>
+  <div id="local-network-status" role="status" hidden></div>
   <script>
     // This shell is ours. The separate client.js and client.wasm are unmodified.
     window.cp6 = {};
     window.Module = {
       canvas: document.getElementById('canvas'),
       locateFile: (name) => '/' + name,
-      onAbort: () => { document.getElementById('errorDialog').style.display='block'; }
+      onRuntimeInitialized: () => { document.getElementById('loading').style.display='none'; },
+      onAbort: () => {
+        document.getElementById('loading').style.display='none';
+        document.getElementById('canvas').style.display='none';
+        document.getElementById('errorDialog').style.display='block';
+      }
     };
     window.baseHref = '/';
     window.versionHash = 'b7216fcfdce20df7d438dec9bec4a7284e66f6f3';

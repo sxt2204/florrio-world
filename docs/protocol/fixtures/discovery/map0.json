@@ -1,0 +1,19 @@
+{
+  "servers": {
+    "vultr-miami": {
+      "id": "world-map-0",
+      "ipv4": "127.0.0.1",
+      "ipv6": "::1"
+    },
+    "vultr-frankfurt": {
+      "id": "world-map-0",
+      "ipv4": "127.0.0.1",
+      "ipv6": "::1"
+    },
+    "vultr-tokyo": {
+      "id": "world-map-0",
+      "ipv4": "127.0.0.1",
+      "ipv6": "::1"
+    }
+  }
+}

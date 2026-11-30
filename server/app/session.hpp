@@ -1,0 +1,85 @@
+#pragma once
+#include "store/guests.hpp"
+#include "wire/b7216fcf/codec.hpp"
+#include <span>
+#include <chrono>
+#include <map>
+#include <memory>
+#include <set>
+#include <vector>
+#include <string>
+
+namespace world::app {
+using Bytes = std::vector<std::uint8_t>;
+struct Result { std::vector<Bytes> frames; bool close{}; std::string reason; };
+enum class ProjectionStep : std::uint8_t { delta = 1, deleted = 2, reused = 3, old_deleted = 4, stale = 5 };
+// A client group pools up to five physical sockets. Codec state belongs to
+// each socket; request sequencing and the projected world belong to the group.
+struct LogicalSession {
+  // Diagnostics group id for one logical client. The original client may open
+  // several physical World sockets that all resume into this one world state.
+  std::uint64_t group{};
+  std::string identity, connection_token;
+  std::uint32_t epoch{}, world_tick{}, last_confirmed_tick{}, request_ack{}, reliable_sequence{2};
+  std::uint32_t last_projection_tick{};
+  std::uint32_t entity_handle{32769};
+  // Projections committed to this world but not yet acknowledged by a client
+  // receipt, in commit order. The original client keeps its retained world
+  // across a physical socket close, so a resume replays exactly these records,
+  // one frame per projection: re-sending a full world rebuild duplicates its
+  // region/view components and crashes the original renderer, and merging the
+  // frames would apply a deleted entity's sparse update after its deletion
+  // (2026-11-30 browser evidence, W1-unconfirmed).
+  struct PendingProjection {
+    std::vector<Bytes> records;
+    std::vector<std::uint32_t> deleted;
+  };
+  std::vector<PendingProjection> pending;
+  // Center of Garden's embedded respawn_area rectangle, a local W1 fixture.
+  float entity_x{20736}, entity_y{24320};
+  std::uint8_t projection_phase{};
+  std::set<std::uint64_t> connections, unsupported;
+  std::uint64_t accepted_requests{}, duplicate_requests{}, gap_requests{}, stale_frames{}, receipts{};
+  std::uint64_t older_receipts{}, future_receipts{};
+  std::uint64_t resync_count{}, full_resyncs{};
+  std::chrono::steady_clock::time_point last_seen;
+};
+class Sessions {
+ public:
+  explicit Sessions(store::Guests& guests) : guests_(guests) {}
+ private:
+  friend class Session;
+  store::Guests& guests_;
+  std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
+  std::uint64_t next_connection_{1}, next_group_{1};
+  void prune();
+  std::shared_ptr<LogicalSession> create(const std::string& account_token);
+  std::shared_ptr<LogicalSession> resume(const std::string& connection_token);
+};
+class Session {
+ public:
+  explicit Session(Sessions& sessions) : sessions_(sessions) {}
+  ~Session() { disconnect(); }
+  Session(const Session&) = delete;
+  Session& operator=(const Session&) = delete;
+  Result receive(std::span<const std::uint8_t> bytes);
+  Result tick();
+  bool publishes() const;
+  Result project(ProjectionStep step);
+  // Development-only fixture control: forget the consumer's confirmed tick and
+  // the replayable projection backlog so the next resume exercises the
+  // full-rebuild recovery path instead of a pending-record replay. It changes
+  // no projected world state and is only reachable from the dev host.
+  void forget_confirmation();
+  void disconnect();
+  std::string diagnostic() const;
+ private:
+  Sessions& sessions_;
+  wire::b7216fcf::Codec codec_;
+  std::shared_ptr<LogicalSession> state_;
+  std::uint64_t connection_{};
+  bool identified_{}, closed_{};
+  std::uint64_t received_{}, sent_{};
+  Result unsupported(std::uint64_t code, std::string reason);
+};
+}

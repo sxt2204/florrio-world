@@ -10,10 +10,10 @@
 | --- | --- | --- |
 | 官方入口当前 build 识别与核心文件 | 已完成 | JS/Wasm/font/HTML/图标/manifest；[哈希清单](../reference/client-manifest.json) |
 | 原件静态结构与嵌入资源提取 | 已完成 | 252 文件及来源；[提取器](../tools/client/inspect_client.py)；WABT/REA 证据 |
-| 原件目录数据导出 | 已完成一次受控采集 | 118 petal、73 mob、96 talent JSONL；通用自动化探针仍待 N1 |
+| 原件目录数据导出 | 已实现可重放探针 | `probe:client` 重放两次导出并与归档逐字节比较；118 petal、73 mob、96 talent；Assembler 仍为占位 |
 | 本地原件启动预览 | 已完成 | `localhost` 登录截图、字体/资源消费；未实现游戏业务 |
 | wiki 与旧项目调查 | 已完成本轮研究 | 32 来源与冲突；逐文件复用审计；wiki 规则尚未全部实测 |
-| 当前 wire 协议与游戏服务端 | 未开始实现 | 下面 W1–W10 均为后续工作 |
+| 当前 wire 协议与游戏服务端 | W1 本地放行（残余未知已列）；W2 未开始 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；其余组件 full schema 与 W2+ 玩法未实现 |
 | 原服完整玩法采集 | 部分完成 | 入口和发现已观察；guest 停 Connecting，战斗/经济/特殊模式待采集 |
 
 ## W0 → W1：先形成当前原客户端可消费的服务
@@ -34,6 +34,25 @@
 | W1.7 | W1.6 | ACK/序号/可靠请求/重连和非法帧边界 | 重复请求不重复副作用、过期包不回退；W1报告列未知字段 |
 
 W0.4 的线上连接障碍不妨碍 W1.1/1.3 的本地静态分析。若暂时只能靠原件消费者建立最小回复，就明确证据等级，后续用线上采集校准；不能把该路径误记为真实原服抓包。
+
+### W1 实施记录（2026-11-30，进行中）
+
+当前 build 为 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`；原件清单 SHA-256 为 `af4b78612f379d3667c89a5f9fe1713ed0a4f8c595b45d2fe24be38d6169776a`。服务端改动尚未提交，不以不存在的 revision 充当验证身份。
+
+| 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
+| --- | --- | --- |
+| W1.1/1.2 | [发现链与 fixture](../docs/protocol/discovery.md)、[两处网络适配审计](../docs/client-adaptations.json)；浏览器 offline/empty 发现失败显示明确的本地重试状态，无官方外连 | **已关闭**（`W1-discovery-failure`）。残余：其他地图与完整邀请业务未实测，静态 fixture 不等于全部原 UI 路径 |
+| W1.3 | [codec](../docs/protocol/codec.md)、500 组原件函数样本（476 合法字节/状态一致，24 本地明确拒绝）；reader/writer 边界测试 | **已关闭**。残余：后续消息逐项恢复，不宣称全协议完成 |
+| W1.4 | SQLite 访客 token、原命令 8/59 与版本11空档；`W1-identity` 新 context 与宿主重启后的同身份恢复、`W1-boot` 空档不刷新 | **已关闭**。残余：官方新号赠送规则、完整档案字段未知 |
+| W1.5/1.6 | [投影字段](../docs/protocol/projection.md)、[字段字典](../docs/protocol/projection-fields.json)、[静态证据](../docs/protocol/evidence/projection-static.json)；`W1-world` 在原浏览器消费 full、delta、delete、handle 复用、旧 generation 删除、过期包，并对每步做可见场景采样（full/delta 角色像素 987/1334、质心相对裁剪中心 (0,0.2)，删除步 0）；`W1-unconfirmed`、`W1-rebuild` 覆盖未确认投影的两种恢复 | **已关闭**。残余：组件 2/6/7/11 的业务字节含义、其余组件 full schema、跳过字节语义、其他地图资源字段仍未知 |
+| W1.7 | [可靠请求与 ACK 恢复](../docs/protocol/transport.md)、[消息登记](../docs/protocol/messages.json)；26/51/87 边界已读出；`W1-world` 断言重复请求不重复副作用、过期包不回退、未支持请求渲染为原版 system message；`W1-wrong-build` 拒绝错 build 且不改登录 UI；`W1-reconnect`、`W1-unconfirmed`、`W1-rebuild` 覆盖三种物理恢复 | **已关闭**。残余：客户端可靠请求 65 的字段边界未恢复（只记录并以通知拒绝）、官方回执驱动的 baseline 保留策略未知 |
+
+`npm run test:browser -- --case 'W1-*'` 的八个 case（`W1-boot`、`W1-identity`、`W1-discovery-failure`、`W1-reconnect`、`W1-world`、`W1-unconfirmed`、`W1-rebuild`、`W1-wrong-build`）在 2026-11-30 本地全部通过，报告写入 `reports/local/w1-all/report.json`。该报告记录冻结清单文件数（280，其中 9 个由预览壳提供）、每个 case 的真实 socket 开启/关闭/协议结果数量，以及“已恢复消息 / 只读出但语义待证 / 尚未接入 UI”三张清单；三张清单的正文维护在 [messages.json](../docs/protocol/messages.json) 的 `releaseStatus`，报告直接引用同一来源，避免文档与报告分叉。报告目录是本地生成物、不入库，重跑会覆盖。
+
+W1 放行的两处实测修正值得单独记录：
+
+- **transform 顺序**：组件 4 的两个 f32 是 vertical、horizontal（与相机字段 94/95 同序），不是自然 (x,y)。按 (x,y) 发送时原浏览器把角色画在世界点 `(24320,20736)`（相机 `(20736,24320)`），中心采样区 0 个角色像素；改为 (y,x) 后角色落在屏幕中心。字节级原生测试、读取端与服务端 writer 已同步修正。
+- **恢复内容**：客户端确认过 tick 时只重播未读投影（一帧一条），从未确认时删除本世界全部 handle 后整份重建。原先把整份世界直接重发会造成 region/view 重复并让原渲染器内存越界（`W1-unconfirmed` 改造前实测的 wasm 栈为 `f1938`→`f1251`→`f450`→`f2584` 越界）。
 
 ## W2：单图真实游戏闭环
 

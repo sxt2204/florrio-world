@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "kind": "static-consumer-observation",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "reaEvidence": "ev_e75ad81091d5111ae532fc3489ac9c94dac24e24c4a704ee438f6cf0e3d9dd67",
+  "tool": "WABT 1.0.42 wasm2wat",
+  "excerpts": [
+    {
+      "functionIndex": 1418,
+      "wabtFunctionLines": [
+        1,
+        37
+      ],
+      "claim": "endpoint/findEach construction",
+      "wat": "  (func (;1418;) (type 0) (param i32 i32)\n    (local i32 i32 i32 i32 i32 i32 i32)\n    global.get 0\n    i32.const 128\n    i32.sub\n    local.tee 2\n    global.set 0\n    local.get 0\n    call 394\n    local.set 4\n    local.get 2\n    i32.const 0\n    i32.store offset=120\n    local.get 2\n    i64.const 0\n    i64.store offset=112\n    local.get 2\n    i32.const 112\n    i32.add\n    local.tee 3\n    local.get 4\n    i32.const 40\n    i32.add\n    call 538\n    local.get 3\n    i32.const 119347\n    call 477\n    local.get 0\n    call 477\n    i32.const 119454\n    call 477\n    local.tee 4\n    i32.load\n    local.set 7\n    local.get 4\n    i32.load offset=4\n    local.set 8"
+    },
+    {
+      "functionIndex": 1951,
+      "wabtFunctionLines": [
+        1526,
+        1540
+      ],
+      "claim": "append current -green suffix",
+      "wat": "          local.get 12\n          i32.const 344\n          i32.add\n          i32.const 5118444\n          i32.load\n          i32.const 5118448\n          i32.load\n          call 444\n        end\n        local.get 12\n        i32.const 344\n        i32.add\n        i32.const 81064\n        call 477\n        local.set 4"
+    },
+    {
+      "functionIndex": 1951,
+      "wabtFunctionLines": [
+        1053,
+        1081
+      ],
+      "claim": "server-ID lookup URL",
+      "wat": "          local.get 0\n          i32.const 119428\n          i32.load align=1\n          i32.store offset=24 align=1\n          local.get 0\n          i32.const 119420\n          i64.load align=1\n          i64.store offset=16 align=1\n          local.get 0\n          i32.const 119412\n          i64.load align=1\n          i64.store offset=8 align=1\n          local.get 0\n          i32.const 119404\n          i64.load align=1\n          i64.store align=1\n          local.get 0\n          i32.const 0\n          i32.store8 offset=28\n          local.get 12\n          i32.const 384\n          i32.add\n          local.get 2\n          i32.const 5118432\n          local.get 1\n          i32.const 0\n          i32.lt_s\n          select\n          call 477"
+    },
+    {
+      "functionIndex": 3996,
+      "wabtFunctionLines": [
+        32,
+        56
+      ],
+      "claim": "ws/wss prefix and :443",
+      "wat": "      i32.const 5355089\n      i32.load8_u\n      local.set 3\n    end\n    local.get 2\n    i32.const 0\n    i32.store offset=48\n    local.get 2\n    i64.const 0\n    i64.store offset=40\n    local.get 2\n    i32.const 40\n    i32.add\n    i32.const 119479\n    i32.const 119473\n    local.get 3\n    i32.const 255\n    i32.and\n    select\n    call 477\n    local.get 1\n    call 477\n    i32.const 117768\n    call 477\n    local.tee 4"
+    },
+    {
+      "functionIndex": 4043,
+      "wabtFunctionLines": [
+        39,
+        67
+      ],
+      "claim": "id and ipv4 required string",
+      "wat": "          i32.add\n          local.get 1\n          i32.const 56\n          i32.add\n          local.get 2\n          i32.load offset=8\n          call 495\n          local.tee 3\n          call 933\n          block  ;; label = @4\n            block  ;; label = @5\n              local.get 1\n              i32.load offset=12\n              i32.load offset=16\n              i32.const 3\n              i32.eq\n              if  ;; label = @6\n                local.get 1\n                i32.const 8\n                i32.add\n                local.get 3\n                i32.const 116991\n                call 577\n                local.get 1\n                i32.load offset=12\n                i32.load offset=16\n                i32.const 3\n                i32.eq\n                br_if 1 (;@5;)"
+    },
+    {
+      "functionIndex": 4043,
+      "wabtFunctionLines": [
+        165,
+        213
+      ],
+      "claim": "optional ipv6 string",
+      "wat": "            local.get 1\n            i32.const 80\n            i32.add\n            local.get 3\n            i32.const 116991\n            call 577\n            local.get 1\n            i32.load offset=84\n            local.tee 2\n            i32.load offset=16\n            i32.const 3\n            i32.ne\n            br_if 3 (;@1;)\n            local.get 1\n            i32.const 20\n            i32.add\n            local.get 2\n            i32.load offset=24\n            local.tee 2\n            i32.load\n            local.get 2\n            local.get 2\n            i32.load8_s offset=11\n            i32.const 0\n            i32.lt_s\n            select\n            call 580\n            local.get 1\n            i32.const 80\n            i32.add\n            local.get 3\n            i32.const 115636\n            call 577\n            local.get 1\n            i32.load offset=84\n            i32.load offset=16\n            i32.const 3\n            i32.eq\n            if  ;; label = @5\n              local.get 1\n              i32.const 80\n              i32.add\n              local.get 3\n              i32.const 115636\n              call 577\n              local.get 1\n              i32.load offset=84\n              local.tee 2\n              i32.load offset=16"
+    },
+    {
+      "functionIndex": 4097,
+      "wabtFunctionLines": [
+        36,
+        50
+      ],
+      "claim": "root servers field",
+      "wat": "        local.get 3\n        i32.const 7\n        i32.store8 offset=35\n        local.get 3\n        i32.const 0\n        i32.store8 offset=31\n        local.get 3\n        i32.const 70529\n        i32.load align=1\n        i32.store offset=24\n        local.get 3\n        i32.const 70532\n        i32.load align=1\n        i32.store offset=27 align=1\n        block  ;; label = @3"
+    },
+    {
+      "functionIndex": 4068,
+      "wabtFunctionLines": [
+        1,
+        34
+      ],
+      "claim": "latency open sends raw 00",
+      "wat": "  (func (;4068;) (type 1) (param i32)\n    (local i32)\n    global.get 0\n    i32.const 16\n    i32.sub\n    local.tee 1\n    global.set 0\n    local.get 1\n    local.get 0\n    i32.load offset=4\n    i32.load offset=60\n    i32.load\n    i32.store\n    local.get 1\n    i32.const 1\n    i32.store offset=8\n    local.get 1\n    i32.const 0\n    i32.store8 offset=15\n    local.get 1\n    local.get 1\n    i32.const 15\n    i32.add\n    i32.store offset=4\n    i32.const 4402965\n    i32.const 4265816\n    local.get 1\n    call 0\n    drop\n    local.get 1\n    i32.const 16\n    i32.add\n    global.set 0)\n"
+    },
+    {
+      "functionIndex": 4071,
+      "wabtFunctionLines": [
+        1,
+        54
+      ],
+      "claim": "latency echo consumer",
+      "wat": "  (func (;4071;) (type 2) (param i32 i32 i32)\n    (local i32 i32)\n    global.get 0\n    i32.const 16\n    i32.sub\n    local.tee 3\n    global.set 0\n    block  ;; label = @1\n      local.get 2\n      i32.load\n      local.tee 2\n      i32.eqz\n      br_if 0 (;@1;)\n      local.get 1\n      i32.load\n      local.tee 1\n      i32.load8_u\n      br_if 0 (;@1;)\n      local.get 0\n      i32.load offset=4\n      local.tee 0\n      local.get 0\n      i32.load offset=4\n      local.tee 4\n      i32.const 1\n      i32.add\n      i32.store offset=4\n      local.get 4\n      i32.const 9\n      i32.ge_s\n      if  ;; label = @2\n        local.get 0\n        i32.load\n        local.get 0\n        call 1416\n        br 1 (;@1;)\n      end\n      local.get 0\n      i32.load offset=60\n      i32.load\n      local.set 0\n      local.get 3\n      local.get 2\n      i32.store offset=8\n      local.get 3\n      local.get 1\n      i32.store offset=4\n      local.get 3\n      local.get 0\n      i32.store\n      i32.const 4402965\n      i32.const 4265816\n      local.get 3\n      call 0"
+    },
+    {
+      "functionIndex": 5660,
+      "wabtFunctionLines": [
+        1,
+        58
+      ],
+      "claim": "forceServerID only writes ID",
+      "wat": "  (func (;5660;) (type 1) (param i32)\n    (local i32)\n    local.get 0\n    call 394\n    local.set 1\n    block  ;; label = @1\n      i32.const 5118455\n      i32.load8_s\n      i32.const 0\n      i32.lt_s\n      if  ;; label = @2\n        i32.const 5118444\n        i32.load\n        i32.const 0\n        i32.store8\n        i32.const 5118448\n        i32.const 0\n        i32.store\n        br 1 (;@1;)\n      end\n      i32.const 5118455\n      i32.const 0\n      i32.store8\n      i32.const 5118444\n      i32.const 0\n      i32.store8\n    end\n    block  ;; label = @1\n      i32.const 5118467\n      i32.load8_s\n      i32.const 0\n      i32.lt_s\n      if  ;; label = @2\n        i32.const 5118456\n        i32.load\n        i32.const 0\n        i32.store8\n        i32.const 5118460\n        i32.const 0\n        i32.store\n        br 1 (;@1;)\n      end\n      i32.const 5118467\n      i32.const 0\n      i32.store8\n      i32.const 5118456\n      i32.const 0\n      i32.store8\n    end\n    i32.const 5118432\n    local.get 0\n    local.get 1\n    call 413)\n"
+    }
+  ],
+  "limitations": [
+    "Static instruction analysis does not establish official server behavior or exercise a browser.",
+    "Line numbers are local to the individual WABT function form."
+  ]
+}

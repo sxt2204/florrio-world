@@ -1,0 +1,128 @@
+{
+  "source": "reference/2026-11-30/embedded/m28n.json",
+  "routes": [
+    {
+      "id": "map-0",
+      "sourceEndpoint": "florrio-map-0",
+      "deployedEndpoint": "florrio-map-0-green",
+      "sourceTags": {
+        "dungeon": "training_grounds,garden,crystal_room"
+      },
+      "dungeons": [
+        "training_grounds",
+        "garden",
+        "crystal_room"
+      ],
+      "implemented": true
+    },
+    {
+      "id": "map-1",
+      "sourceEndpoint": "florrio-map-1",
+      "deployedEndpoint": "florrio-map-1-green",
+      "sourceTags": {
+        "dungeon": "desert"
+      },
+      "dungeons": [
+        "desert"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-2",
+      "sourceEndpoint": "florrio-map-2",
+      "deployedEndpoint": "florrio-map-2-green",
+      "sourceTags": {
+        "dungeon": "ocean"
+      },
+      "dungeons": [
+        "ocean"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-3",
+      "sourceEndpoint": "florrio-map-3",
+      "deployedEndpoint": "florrio-map-3-green",
+      "sourceTags": {
+        "dungeon": "jungle"
+      },
+      "dungeons": [
+        "jungle"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-4",
+      "sourceEndpoint": "florrio-map-4",
+      "deployedEndpoint": "florrio-map-4-green",
+      "sourceTags": {
+        "dungeon": "ant_hell"
+      },
+      "dungeons": [
+        "ant_hell"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-5",
+      "sourceEndpoint": "florrio-map-5",
+      "deployedEndpoint": "florrio-map-5-green",
+      "sourceTags": {
+        "dungeon": "hel,br/hel"
+      },
+      "dungeons": [
+        "hel",
+        "br/hel"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-6",
+      "sourceEndpoint": "florrio-map-6",
+      "deployedEndpoint": "florrio-map-6-green",
+      "sourceTags": {
+        "dungeon": "sewers"
+      },
+      "dungeons": [
+        "sewers"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-7",
+      "sourceEndpoint": "florrio-map-7",
+      "deployedEndpoint": "florrio-map-7-green",
+      "sourceTags": {
+        "dungeon": "factory"
+      },
+      "dungeons": [
+        "factory"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-8",
+      "sourceEndpoint": "florrio-map-8",
+      "deployedEndpoint": "florrio-map-8-green",
+      "sourceTags": {
+        "dungeon": "pyramid"
+      },
+      "dungeons": [
+        "pyramid"
+      ],
+      "implemented": false
+    },
+    {
+      "id": "map-9",
+      "sourceEndpoint": "florrio-map-9",
+      "deployedEndpoint": "florrio-map-9-green",
+      "sourceTags": {
+        "dungeon": "br/main"
+      },
+      "dungeons": [
+        "br/main"
+      ],
+      "implemented": false
+    }
+  ]
+}

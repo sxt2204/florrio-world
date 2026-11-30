@@ -1,0 +1,4568 @@
+{
+  "schemaVersion": 1,
+  "kind": "projection-field-dictionary",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "watSha256": "054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9",
+  "reaEvidence": "ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080",
+  "tool": "WABT 1.0.42 wasm2wat",
+  "scope": "Sparse field decoder f1412, IDs1..117, plus the verified W1 sequential full component2/component4 layout. This is not a complete component full schema.",
+  "tagEncoding": {
+    "kind": "positive-cumulative-delta-xor1-varuint",
+    "terminatorRaw": 1
+  },
+  "componentStorage": {
+    "1": {
+      "entityPointerOffset": 64
+    },
+    "2": {
+      "entityPointerOffset": 68,
+      "installer": "f1239",
+      "radiusInterpolation": {
+        "targetF32Offset": 16,
+        "previousF32Offset": 20,
+        "startedF64Offset": 24,
+        "enabledU8Offset": 32,
+        "durationMilliseconds": 120,
+        "installerDefaults": {
+          "target": 0,
+          "previous": 0,
+          "enabled": 0
+        },
+        "renderInputReader": "f874"
+      }
+    },
+    "4": {
+      "entityPointerOffset": 72
+    },
+    "7": {
+      "entityPointerOffset": 84
+    },
+    "11": {
+      "kind": "handle-hash-table",
+      "entityPresenceByteOffset": 58,
+      "presenceMask": 4,
+      "limitations": [
+        "No direct entity+108 pointer; f1235 returns the hash-backed component."
+      ]
+    },
+    "25": {
+      "entityPointerOffset": 104,
+      "worldListCountOffset": 1104,
+      "worldListPointerOffset": 1112,
+      "cameraInterpolationDefaults": {
+        "x": {
+          "target": 0,
+          "previous": 0,
+          "enabled": 0
+        },
+        "y": {
+          "target": 0,
+          "previous": 0,
+          "enabled": 0
+        },
+        "source": {
+          "function": "f730",
+          "wabtFunctionLines": [
+            330,
+            365
+          ]
+        }
+      }
+    },
+    "6": {
+      "entityPointerOffset": 80
+    },
+    "22": {
+      "kind": "handle-hash-table",
+      "installer": "f1066",
+      "entityPresenceByteOffset": 59,
+      "presenceMask": 32,
+      "ecsHashControlOffset": 948,
+      "ecsHashEntriesOffset": 952,
+      "ecsHashMaskOffset": 960,
+      "ecsListCountOffset": 972,
+      "ecsListPointerOffset": 980,
+      "worldListCountOffset": 980,
+      "worldListPointerOffset": 988,
+      "offsetBases": {
+        "ecs": "STATE+8",
+        "world": "STATE"
+      },
+      "componentSize": 304,
+      "limitations": [
+        "Hash-backed component; no direct entity pointer slot.",
+        "List offsets for component25 above are relative to STATE, not STATE+8."
+      ]
+    }
+  },
+  "fields": [
+    {
+      "id": 1,
+      "name": "unknown_flags",
+      "wireType": "varuint",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": {
+        "base": "component",
+        "offset": 12
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          28618,
+          29011
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Stored word; individual bits unknown."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          29013,
+          29339
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store16 offset=16",
+          "i32.store16 offset=16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          29341,
+          29386
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=18"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          29388,
+          29670
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=19",
+          "i32.store8 offset=19"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          29672,
+          29717
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=20"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          29719,
+          30111
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=24",
+          "i32.store offset=24"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30113,
+          30158
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=28"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 8,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30160,
+          30224
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "f32.store offset=32"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 9,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30226,
+          30338
+        ],
+        "calls": [
+          "f650",
+          "f375"
+        ],
+        "stores": [
+          "f32.store offset=44",
+          "f64.store offset=48",
+          "i32.store8 offset=56",
+          "i32.store offset=12",
+          "f32.store offset=40"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 10,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30340,
+          30385
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=64"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 11,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30387,
+          30476
+        ],
+        "calls": [
+          "f650",
+          "f392",
+          "f362"
+        ],
+        "stores": [
+          "i64.store offset=38 align=2",
+          "i64.store offset=32",
+          "i32.store offset=12",
+          "i64.store offset=32",
+          "i64.store offset=38 align=2",
+          "i64.store offset=71 align=1",
+          "i64.store offset=65 align=1"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 12,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30478,
+          30523
+        ],
+        "calls": [
+          "f650"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=79"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 13,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 1,
+      "componentInstaller": "f650",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30525,
+          30946
+        ],
+        "calls": [
+          "f650",
+          "f479"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 14,
+      "name": "unknown_radius_component_byte",
+      "wireType": "u8",
+      "componentId": 2,
+      "componentInstaller": "f1239",
+      "target": {
+        "base": "component",
+        "offset": 12
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30948,
+          30993
+        ],
+        "calls": [
+          "f1239"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12"
+        ]
+      },
+      "limitations": [
+        "The byte is also the first value in full component 2; its business meaning remains unknown. W1 uses the installer default 0."
+      ]
+    },
+    {
+      "id": 15,
+      "name": "radius",
+      "wireType": "f32le",
+      "componentId": 2,
+      "componentInstaller": "f1239",
+      "target": {
+        "base": "component",
+        "offset": 16
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          30995,
+          31107
+        ],
+        "calls": [
+          "f1239",
+          "f375"
+        ],
+        "stores": [
+          "f32.store offset=20",
+          "f64.store offset=24",
+          "i32.store8 offset=32",
+          "i32.store offset=12",
+          "f32.store offset=16"
+        ]
+      },
+      "limitations": [
+        "Sparse updates first save the currently interpolated radius into component+20, then set timestamp/enabled and replace target+16.",
+        "Initial installation through this sparse field starts interpolation from the installer default0; it does not copy the new target into previous+20.",
+        "W1 initializes radius through full component2 and omits this sparse field from initial appearance."
+      ]
+    },
+    {
+      "id": 16,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 3,
+      "componentInstaller": "f838",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          31109,
+          31501
+        ],
+        "calls": [
+          "f838"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=12",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 17,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 3,
+      "componentInstaller": "f838",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          31503,
+          31555
+        ],
+        "calls": [
+          "f838"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 18,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 3,
+      "componentInstaller": "f838",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          31557,
+          31602
+        ],
+        "calls": [
+          "f838"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=17"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 19,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 3,
+      "componentInstaller": "f838",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          31604,
+          31930
+        ],
+        "calls": [
+          "f838"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store16 offset=18",
+          "i32.store16 offset=18"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 20,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 3,
+      "componentInstaller": "f838",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          31932,
+          32573
+        ],
+        "calls": [
+          "f838",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=4",
+          "i32.store",
+          "i32.store offset=4",
+          "i32.store offset=4",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 21,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 3,
+      "componentInstaller": "f838",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          32575,
+          32620
+        ],
+        "calls": [
+          "f838"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=148"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 22,
+      "name": "parent",
+      "wireType": "u32le-handle",
+      "componentId": 4,
+      "componentInstaller": "f980",
+      "target": {
+        "base": "component",
+        "offset": 12
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          32622,
+          32887
+        ],
+        "calls": [
+          "f980",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=36",
+          "i32.store offset=40",
+          "i32.store",
+          "i32.store offset=16",
+          "i32.store offset=24",
+          "i32.store offset=20",
+          "i32.store offset=4",
+          "i32.store offset=20",
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=16",
+          "i32.store offset=20",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "Linked reference via f613; pointer is not a wire address."
+      ]
+    },
+    {
+      "id": 23,
+      "name": "position_vertical",
+      "wireType": "f32le",
+      "componentId": 4,
+      "componentInstaller": "f980",
+      "target": {
+        "base": "component",
+        "offset": 24
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          32889,
+          32969
+        ],
+        "calls": [
+          "f980"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "f32.store offset=24",
+          "i32.store8 offset=184",
+          "f64.store offset=176"
+        ]
+      },
+      "limitations": [
+        "Renders as screen y: f1938 pairs it with camera field 94 (+120). The earlier \"x\" label was transposed; see the 2026-11-30 W1-world browser evidence.",
+        "Also updates interpolation state at +176/+184."
+      ]
+    },
+    {
+      "id": 24,
+      "name": "position_horizontal",
+      "wireType": "f32le",
+      "componentId": 4,
+      "componentInstaller": "f980",
+      "target": {
+        "base": "component",
+        "offset": 28
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          32971,
+          33051
+        ],
+        "calls": [
+          "f980"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "f32.store offset=28",
+          "i32.store8 offset=168",
+          "f64.store offset=160"
+        ]
+      },
+      "limitations": [
+        "Renders as screen x: f1938 pairs it with camera field 95 (+144). The earlier \"y\" label was transposed; see the 2026-11-30 W1-world browser evidence.",
+        "Also updates interpolation state at +160/+168."
+      ]
+    },
+    {
+      "id": 25,
+      "name": "angle",
+      "wireType": "u16le",
+      "componentId": 4,
+      "componentInstaller": "f980",
+      "target": {
+        "base": "component",
+        "offset": 32
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33053,
+          33132
+        ],
+        "calls": [
+          "f980"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "f64.store offset=32",
+          "i32.store8 offset=200",
+          "f64.store offset=192"
+        ]
+      },
+      "limitations": [
+        "Converted to f64 radians by 2*pi/65535; interpolation state at +192/+200."
+      ]
+    },
+    {
+      "id": 26,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 5,
+      "componentInstaller": "f1238",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33134,
+          33146
+        ],
+        "calls": [
+          "f1238",
+          "f479"
+        ],
+        "stores": [
+          "i32.store16 offset=12 align=1"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 27,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 5,
+      "componentInstaller": "f1238",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33148,
+          33193
+        ],
+        "calls": [
+          "f1238"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=14"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 28,
+      "name": "alive_amount",
+      "wireType": "u8",
+      "componentId": 6,
+      "componentInstaller": "f1068",
+      "target": {
+        "base": "component",
+        "offset": 12
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33195,
+          33240
+        ],
+        "calls": [
+          "f1068"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12"
+        ]
+      },
+      "limitations": [
+        "f908 requires component6 at entity+80. f1247 normalizes byte12 by255; f4848/2079 test nonzero for live UI. Browser byte0 gives death/tutorial MustBeAlive. W1 sends255. Exact official semantics beyond these consumers unknown."
+      ]
+    },
+    {
+      "id": 29,
+      "name": "appearance_amount_2",
+      "wireType": "u8",
+      "componentId": 6,
+      "componentInstaller": "f1068",
+      "target": {
+        "base": "component",
+        "offset": 13
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33242,
+          33287
+        ],
+        "calls": [
+          "f1068"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=13"
+        ]
+      },
+      "limitations": [
+        "f1247 normalizes byte13 by255. W1 sends255; further business semantics unknown."
+      ]
+    },
+    {
+      "id": 30,
+      "name": "unknown_followed_entity_byte_3",
+      "wireType": "u8",
+      "componentId": 6,
+      "componentInstaller": "f1068",
+      "target": {
+        "base": "component",
+        "offset": 14
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33289,
+          33334
+        ],
+        "calls": [
+          "f1068"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=14"
+        ]
+      },
+      "limitations": [
+        "Business semantics remain unknown."
+      ]
+    },
+    {
+      "id": 31,
+      "name": "unknown_appearance_byte_1",
+      "wireType": "u8",
+      "componentId": 7,
+      "componentInstaller": "f1237",
+      "target": {
+        "base": "component",
+        "offset": 12
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33336,
+          33381
+        ],
+        "calls": [
+          "f1237"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12"
+        ]
+      },
+      "limitations": [
+        "W1 sends default0. f1237 initializes both bytes0; f874 uses byte12 bit0 as an inverted style flag. They are not the normalized amounts in component6."
+      ]
+    },
+    {
+      "id": 32,
+      "name": "unknown_appearance_byte_2",
+      "wireType": "u8",
+      "componentId": 7,
+      "componentInstaller": "f1237",
+      "target": {
+        "base": "component",
+        "offset": 13
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33383,
+          33428
+        ],
+        "calls": [
+          "f1237"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=13"
+        ]
+      },
+      "limitations": [
+        "W1 sends default0. f1237 initializes both bytes0; f874 uses byte12 bit0 as an inverted style flag. They are not the normalized amounts in component6."
+      ]
+    },
+    {
+      "id": 33,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33430,
+          33628
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8",
+          "i32.store offset=16",
+          "i32.store",
+          "i64.store",
+          "i32.store offset=16",
+          "i64.store",
+          "i64.store offset=32",
+          "i64.store offset=40",
+          "i64.store offset=48",
+          "i64.store offset=54 align=2",
+          "i32.store8 offset=58",
+          "i32.store16 offset=12",
+          "i32.store offset=416",
+          "i32.store offset=412",
+          "i32.store",
+          "i32.store offset=408",
+          "i32.store offset=12",
+          "f64.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 34,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33630,
+          33770
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361",
+          "f1340"
+        ],
+        "stores": [
+          "i32.store8",
+          "i32.store offset=16",
+          "i32.store",
+          "i64.store",
+          "i32.store offset=16",
+          "i64.store offset=24",
+          "i64.store offset=32",
+          "i64.store offset=40",
+          "i64.store offset=48",
+          "i64.store offset=54 align=2",
+          "i32.store8 offset=58",
+          "i32.store16 offset=12",
+          "i32.store offset=416",
+          "i32.store offset=412",
+          "i32.store",
+          "i32.store offset=408"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 35,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 10,
+      "componentInstaller": "f1236",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33772,
+          33817
+        ],
+        "calls": [
+          "f1236"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 36,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 10,
+      "componentInstaller": "f1236",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          33819,
+          34101
+        ],
+        "calls": [
+          "f1236"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=13",
+          "i32.store8 offset=13"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 37,
+      "name": "string_1",
+      "wireType": "nul-terminated-utf8",
+      "componentId": 11,
+      "componentInstaller": "f1235",
+      "target": {
+        "base": "component",
+        "offset": 12
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          34103,
+          34330
+        ],
+        "calls": [
+          "f1235",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store offset=12 align=4",
+          "i32.store offset=20"
+        ]
+      },
+      "limitations": [
+        "W1 sends display name; exact final label semantics remain to verify."
+      ]
+    },
+    {
+      "id": 38,
+      "name": "string_2",
+      "wireType": "nul-terminated-utf8",
+      "componentId": 11,
+      "componentInstaller": "f1235",
+      "target": {
+        "base": "component",
+        "offset": 24
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          34332,
+          34559
+        ],
+        "calls": [
+          "f1235",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store offset=24 align=4",
+          "i32.store offset=32"
+        ]
+      },
+      "limitations": [
+        "W1 sends empty string; exact final label semantics remain to verify."
+      ]
+    },
+    {
+      "id": 39,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          34561,
+          34731
+        ],
+        "calls": [
+          "f392",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=1",
+          "i32.store offset=72",
+          "i32.store16",
+          "i32.store8 offset=58",
+          "i32.store16 offset=76",
+          "i32.store offset=540",
+          "i32.store offset=536",
+          "i32.store",
+          "i32.store offset=532",
+          "i32.store offset=12",
+          "i32.store8"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 40,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          34733,
+          34904
+        ],
+        "calls": [
+          "f392",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=1",
+          "i32.store offset=72",
+          "i32.store8 offset=58",
+          "i32.store16 offset=76",
+          "i32.store offset=540",
+          "i32.store offset=536",
+          "i32.store",
+          "i32.store offset=532",
+          "i32.store offset=12",
+          "i32.store8"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 41,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          34906,
+          35237
+        ],
+        "calls": [
+          "f392",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=1",
+          "i32.store offset=72",
+          "i32.store8 offset=58",
+          "i32.store16 offset=76",
+          "i32.store offset=540",
+          "i32.store offset=536",
+          "i32.store",
+          "i32.store offset=532",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 42,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          35239,
+          36024
+        ],
+        "calls": [
+          "f392",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=1",
+          "i32.store offset=72",
+          "i32.store8 offset=58",
+          "i32.store16 offset=76",
+          "i32.store offset=540",
+          "i32.store offset=536",
+          "i32.store",
+          "i32.store offset=532",
+          "i32.store offset=12",
+          "i32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 43,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          36026,
+          36360
+        ],
+        "calls": [
+          "f392",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=1",
+          "i32.store offset=72",
+          "i32.store8 offset=58",
+          "i32.store16 offset=76",
+          "i32.store offset=540",
+          "i32.store offset=536",
+          "i32.store",
+          "i32.store offset=532",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 44,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          36362,
+          36502
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361",
+          "f2094"
+        ],
+        "stores": [
+          "i32.store8 offset=2",
+          "i32.store offset=6920",
+          "i32.store",
+          "i64.store align=4",
+          "i32.store",
+          "i64.store align=4",
+          "i32.store",
+          "i32.store8 offset=58",
+          "i32.store16",
+          "i32.store offset=552",
+          "i32.store offset=548",
+          "i32.store",
+          "i32.store offset=544"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 45,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          36504,
+          36698
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=2",
+          "i32.store offset=6920",
+          "i32.store",
+          "i64.store align=4",
+          "i32.store",
+          "i64.store align=4",
+          "i32.store",
+          "i32.store8 offset=58",
+          "i32.store16",
+          "i32.store offset=552",
+          "i32.store offset=548",
+          "i32.store",
+          "i32.store offset=544",
+          "i32.store offset=12",
+          "f64.store offset=6936"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 46,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          36700,
+          36922
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=3",
+          "i32.store offset=6952",
+          "i32.store",
+          "i64.store",
+          "i32.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i32.store8 offset=58",
+          "i32.store16",
+          "i32.store offset=564",
+          "i32.store offset=560",
+          "i32.store",
+          "i32.store offset=556",
+          "i32.store offset=12",
+          "f64.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 47,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          36924,
+          37143
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=3",
+          "i32.store offset=6952",
+          "i32.store",
+          "i64.store",
+          "i32.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i32.store8 offset=58",
+          "i32.store16",
+          "i32.store offset=564",
+          "i32.store offset=560",
+          "i32.store",
+          "i32.store offset=556",
+          "i32.store offset=12",
+          "f64.store offset=6976"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 48,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          37145,
+          37539
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361",
+          "f368"
+        ],
+        "stores": [
+          "i32.store8 offset=3",
+          "i32.store offset=6952",
+          "i32.store",
+          "i64.store",
+          "i32.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i32.store8 offset=58",
+          "i32.store16",
+          "i32.store offset=564",
+          "i32.store offset=560",
+          "i32.store",
+          "i32.store offset=556",
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 49,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          37541,
+          37935
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361",
+          "f368"
+        ],
+        "stores": [
+          "i32.store8 offset=3",
+          "i32.store offset=6952",
+          "i32.store",
+          "i64.store",
+          "i32.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i32.store8 offset=58",
+          "i32.store16",
+          "i32.store offset=564",
+          "i32.store offset=560",
+          "i32.store",
+          "i32.store offset=556",
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 50,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          37937,
+          38306
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=3",
+          "i32.store offset=6952",
+          "i32.store",
+          "i64.store",
+          "i32.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i64.store",
+          "i32.store8 offset=58",
+          "i32.store16",
+          "i32.store offset=564",
+          "i32.store offset=560",
+          "i32.store",
+          "i32.store offset=556",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 51,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          38308,
+          38497
+        ],
+        "calls": [
+          "f1479",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=4",
+          "i32.store offset=20",
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=16",
+          "i32.store offset=20",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 52,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          38499,
+          38511
+        ],
+        "calls": [
+          "f1234",
+          "f817"
+        ],
+        "stores": [
+          "i32.store16 offset=12 align=1"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 53,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          38513,
+          38565
+        ],
+        "calls": [
+          "f1234"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=14"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 54,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          38567,
+          39097
+        ],
+        "calls": [
+          "f906"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 55,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          39099,
+          39768
+        ],
+        "calls": [
+          "f906",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 56,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          39770,
+          40300
+        ],
+        "calls": [
+          "f906"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 57,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          40302,
+          40971
+        ],
+        "calls": [
+          "f906",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 58,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          40973,
+          41456
+        ],
+        "calls": [
+          "f906"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 59,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          41458,
+          41858
+        ],
+        "calls": [
+          "f1067",
+          "f2093"
+        ],
+        "stores": [
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 60,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          41860,
+          41905
+        ],
+        "calls": [
+          "f1067"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=15"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 61,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          41907,
+          42299
+        ],
+        "calls": [
+          "f1067"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 62,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          42301,
+          42784
+        ],
+        "calls": [
+          "f680"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 63,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          42786,
+          43013
+        ],
+        "calls": [
+          "f680",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store offset=532 align=4",
+          "i32.store offset=540"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 64,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          43015,
+          43684
+        ],
+        "calls": [
+          "f680",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 65,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          43686,
+          43917
+        ],
+        "calls": [
+          "f680",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 66,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          43919,
+          44588
+        ],
+        "calls": [
+          "f680",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 67,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          44590,
+          45214
+        ],
+        "calls": [
+          "f680"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 68,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          45216,
+          45447
+        ],
+        "calls": [
+          "f680",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 69,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          45449,
+          45680
+        ],
+        "calls": [
+          "f680",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 70,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          45682,
+          45913
+        ],
+        "calls": [
+          "f680",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 71,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          45915,
+          46615
+        ],
+        "calls": [
+          "f680",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=36",
+          "i32.store offset=40",
+          "i32.store",
+          "i32.store offset=16",
+          "i32.store offset=24",
+          "i32.store offset=20",
+          "i32.store offset=4",
+          "i32.store",
+          "i32.store offset=4",
+          "i32.store offset=4",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 72,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          46617,
+          47147
+        ],
+        "calls": [
+          "f680"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 73,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          47149,
+          47256
+        ],
+        "calls": [
+          "f1478"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12",
+          "i32.store8 offset=14",
+          "i32.store8 offset=13"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 74,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          47258,
+          47303
+        ],
+        "calls": [
+          "f795"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 75,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          47305,
+          47697
+        ],
+        "calls": [
+          "f795"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 76,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          47699,
+          48229
+        ],
+        "calls": [
+          "f795"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 77,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          48231,
+          48889
+        ],
+        "calls": [
+          "f795"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 78,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          48891,
+          49283
+        ],
+        "calls": [
+          "f795"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=180",
+          "i32.store offset=180"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 79,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          49285,
+          49954
+        ],
+        "calls": [
+          "f795",
+          "f368",
+          "f361"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 80,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          49956,
+          50348
+        ],
+        "calls": [
+          "f795"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=344",
+          "i32.store offset=344"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 81,
+      "name": "map_asset",
+      "wireType": "varuint-pair",
+      "componentId": 22,
+      "componentInstaller": "f1066",
+      "target": {
+        "base": "component",
+        "offset": 12,
+        "members": [
+          {
+            "name": "map_id",
+            "wireType": "varuint",
+            "storedType": "u16",
+            "offset": 12
+          },
+          {
+            "name": "map_seed_or_cache_key",
+            "wireType": "varuint",
+            "storedType": "u32",
+            "offset": 16
+          },
+          {
+            "name": "lazy_asset_shared_pointer",
+            "storedType": "u64",
+            "offset": 20,
+            "wireValue": null
+          }
+        ]
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          50350,
+          50416
+        ],
+        "calls": [
+          "f1066",
+          "f2092",
+          "f416"
+        ],
+        "stores": [
+          "i64.store offset=12 align=4",
+          "i64.store offset=40",
+          "i64.store offset=20 align=4",
+          "i32.store offset=4",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "f2092 reads two unsigned varuints and initializes its output shared pointer to zero; f1412 replaces the previous lazy asset reference.",
+        "f464 uses the second integer as the cache identity and procedural-map seed. The normal Garden fixture does not establish general gameplay seed semantics.",
+        "Local W1 writer emits map_id1 and seed/cache key1; final rendering acceptance belongs to the browser report."
+      ]
+    },
+    {
+      "id": 82,
+      "name": "unknown_map_boolean",
+      "wireType": "u8-bit0",
+      "componentId": 22,
+      "componentInstaller": "f1066",
+      "target": {
+        "base": "component",
+        "offset": 28
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          50418,
+          50470
+        ],
+        "calls": [
+          "f1066"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=28"
+        ]
+      },
+      "limitations": [
+        "Consumes one byte and stores only bit0. Business meaning is unknown; W1 leaves the installer default0.",
+        "This field is not established as the world-render enable flag."
+      ]
+    },
+    {
+      "id": 83,
+      "name": "unknown_map_reference",
+      "wireType": "u32le-handle",
+      "componentId": 22,
+      "componentInstaller": "f1066",
+      "target": {
+        "base": "component",
+        "offset": 32
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          50472,
+          50661
+        ],
+        "calls": [
+          "f1066",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=4",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store offset=36",
+          "i32.store offset=40",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "f613 resolves the handle into a linked reference moved into component+32/+36/+40. Its business role is unknown; W1 omits it.",
+        "A native pointer is not transmitted on the wire."
+      ]
+    },
+    {
+      "id": 84,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          50663,
+          50969
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=128",
+          "i32.store offset=120",
+          "i64.store offset=160 align=4",
+          "i32.store offset=156",
+          "i32.store offset=152",
+          "i32.store offset=148",
+          "i32.store offset=144",
+          "i32.store offset=140",
+          "i64.store offset=132 align=4",
+          "i32.store offset=128",
+          "i32.store8 offset=59",
+          "i32.store16 offset=124",
+          "i32.store offset=992",
+          "i32.store offset=988",
+          "i32.store",
+          "i32.store offset=984",
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=4",
+          "i32.store",
+          "i32.store",
+          "i32.store offset=140",
+          "i32.store offset=140",
+          "i32.store offset=144",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 85,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          50971,
+          51277
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=128",
+          "i32.store offset=120",
+          "i64.store offset=160 align=4",
+          "i32.store offset=156",
+          "i32.store offset=152",
+          "i32.store offset=148",
+          "i32.store offset=144",
+          "i32.store offset=140",
+          "i64.store offset=132 align=4",
+          "i32.store offset=128",
+          "i32.store8 offset=59",
+          "i32.store16 offset=124",
+          "i32.store offset=992",
+          "i32.store offset=988",
+          "i32.store",
+          "i32.store offset=984",
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=4",
+          "i32.store",
+          "i32.store",
+          "i32.store offset=152",
+          "i32.store offset=152",
+          "i32.store offset=156",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 86,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          51279,
+          51324
+        ],
+        "calls": [
+          "f1477"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 87,
+      "name": "unknown_optional_string",
+      "wireType": "bit-presence+optional-nul-terminated-utf8",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": {
+        "base": "component",
+        "offset": 12
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          51326,
+          51332
+        ],
+        "calls": [
+          "f730",
+          "f982"
+        ],
+        "stores": []
+      },
+      "limitations": [
+        "f982 uses a single presence bit; next byte operation aligns. Presence stored at component+24."
+      ]
+    },
+    {
+      "id": 88,
+      "name": "unknown_variant",
+      "wireType": "varuint-tag+variant",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": {
+        "base": "component",
+        "offset": 28
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          51334,
+          51340
+        ],
+        "calls": [
+          "f730",
+          "f2091"
+        ],
+        "stores": []
+      },
+      "limitations": [
+        "f2091: tag0 string; tag1 f817 packed pair; tag2 varuint narrowed to u8. Discriminator at component+40. Business semantics unknown."
+      ]
+    },
+    {
+      "id": 89,
+      "name": "view_flags",
+      "wireType": "u8",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": {
+        "base": "component",
+        "offset": 44
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          51342,
+          51387
+        ],
+        "calls": [
+          "f730"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=44"
+        ]
+      },
+      "limitations": [
+        "f701 tests bit2 (mask4); remaining bits unknown."
+      ]
+    },
+    {
+      "id": 90,
+      "name": "view_zoom",
+      "wireType": "f32le",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": {
+        "base": "component",
+        "offset": 48
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          51389,
+          51453
+        ],
+        "calls": [
+          "f730"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "f32.store offset=48"
+        ]
+      },
+      "limitations": [
+        "Default 1."
+      ]
+    },
+    {
+      "id": 91,
+      "name": "view_follow",
+      "wireType": "u32le-handle",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": {
+        "base": "component",
+        "offset": 52
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          51455,
+          51644
+        ],
+        "calls": [
+          "f730",
+          "f613"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=16",
+          "i32.store offset=4",
+          "i32.store offset=60",
+          "i32.store offset=52",
+          "i32.store offset=56",
+          "i32.store offset=56",
+          "i32.store offset=60",
+          "i32.store",
+          "i32.store offset=32",
+          "i32.store offset=40",
+          "i32.store offset=36",
+          "i32.store offset=4"
+        ]
+      },
+      "limitations": [
+        "Linked reference through f613; render4848 follows this pointer."
+      ]
+    },
+    {
+      "id": 92,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          51646,
+          52170
+        ],
+        "calls": [
+          "f730",
+          "f2090"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=4",
+          "i32.store offset=4",
+          "i32.store offset=4",
+          "i32.store offset=4",
+          "i32.store offset=4",
+          "i32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 93,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52172,
+          52178
+        ],
+        "calls": [
+          "f730",
+          "f2089"
+        ],
+        "stores": []
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 94,
+      "name": "camera_target_y",
+      "wireType": "f32le",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": {
+        "base": "component",
+        "offset": 120
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52180,
+          52292
+        ],
+        "calls": [
+          "f730",
+          "f375"
+        ],
+        "stores": [
+          "f32.store offset=124",
+          "f64.store offset=128",
+          "i32.store8 offset=136",
+          "i32.store offset=12",
+          "f32.store offset=120"
+        ]
+      },
+      "limitations": [
+        "This is the view camera target, before owner additive offsets, map-boundary clamping and renderer smoothing.",
+        "Sparse updates save the old interpolated value as previous, restart the 120 ms interpolation and replace target.",
+        "The followed entity handle in field 91 does not supply this target coordinate in this renderer path."
+      ],
+      "interpolation": {
+        "targetF32Offset": 120,
+        "previousF32Offset": 124,
+        "startedF64Offset": 128,
+        "enabledU8Offset": 136,
+        "durationMilliseconds": 120
+      },
+      "consumer": {
+        "function": "f1938",
+        "wabtFunctionLines": [
+          [
+            9724,
+            9815
+          ],
+          [
+            10212,
+            10354
+          ],
+          [
+            10418,
+            10512
+          ]
+        ],
+        "rendererPositionOffset": 8,
+        "ownerAdditiveOffset": 25508
+      }
+    },
+    {
+      "id": 95,
+      "name": "camera_target_x",
+      "wireType": "f32le",
+      "componentId": 25,
+      "componentInstaller": "f730",
+      "target": {
+        "base": "component",
+        "offset": 144
+      },
+      "status": "static-type-confirmed",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52294,
+          52406
+        ],
+        "calls": [
+          "f730",
+          "f375"
+        ],
+        "stores": [
+          "f32.store offset=148",
+          "f64.store offset=152",
+          "i32.store8 offset=160",
+          "i32.store offset=12",
+          "f32.store offset=144"
+        ]
+      },
+      "limitations": [
+        "This is the view camera target, before owner additive offsets, map-boundary clamping and renderer smoothing.",
+        "Sparse updates save the old interpolated value as previous, restart the 120 ms interpolation and replace target.",
+        "The followed entity handle in field 91 does not supply this target coordinate in this renderer path."
+      ],
+      "interpolation": {
+        "targetF32Offset": 144,
+        "previousF32Offset": 148,
+        "startedF64Offset": 152,
+        "enabledU8Offset": 160,
+        "durationMilliseconds": 120
+      },
+      "consumer": {
+        "function": "f1938",
+        "wabtFunctionLines": [
+          [
+            9724,
+            9815
+          ],
+          [
+            10212,
+            10354
+          ],
+          [
+            10418,
+            10512
+          ]
+        ],
+        "rendererPositionOffset": 4,
+        "ownerAdditiveOffset": 25504
+      }
+    },
+    {
+      "id": 96,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52408,
+          52498
+        ],
+        "calls": [
+          "f905",
+          "f392",
+          "f362"
+        ],
+        "stores": [
+          "i32.store16 offset=32",
+          "i32.store offset=12",
+          "i32.store16 offset=32",
+          "i32.store8 offset=33",
+          "i32.store16 offset=12 align=1"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 97,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52500,
+          52564
+        ],
+        "calls": [
+          "f905"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "f32.store offset=16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 98,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52566,
+          52630
+        ],
+        "calls": [
+          "f905"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "f32.store offset=20"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 99,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52632,
+          52699
+        ],
+        "calls": [
+          "f905",
+          "f1486"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=12",
+          "i32.store16 offset=24 align=1",
+          "i32.store8 offset=26"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 100,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          52701,
+          53220
+        ],
+        "calls": [
+          "f905",
+          "f2088"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store offset=12",
+          "i64.store align=4",
+          "i32.store8 offset=16",
+          "i64.store align=4",
+          "i32.store8 offset=16"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 101,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          53222,
+          53409
+        ],
+        "calls": [
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=5",
+          "i32.store offset=7408",
+          "i32.store",
+          "i32.store",
+          "i32.store8",
+          "i32.store",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1156",
+          "i32.store",
+          "i32.store offset=1152",
+          "i32.store offset=12",
+          "i32.store8"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 102,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          53411,
+          53456
+        ],
+        "calls": [
+          "f1476"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i32.store8 offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 103,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          53458,
+          53992
+        ],
+        "calls": [
+          "f1233"
+        ],
+        "stores": [
+          "i32.store offset=12",
+          "i64.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 104,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          53994,
+          54409
+        ],
+        "calls": [
+          "f1233",
+          "f982"
+        ],
+        "stores": [
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 105,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          54411,
+          54734
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 106,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          54736,
+          55362
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12",
+          "f64.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 107,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          55364,
+          55687
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 108,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          55689,
+          56012
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 109,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          56014,
+          56337
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 110,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          56339,
+          57053
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12",
+          "i32.store offset=12",
+          "i32.store offset=12",
+          "i32.store8 offset=4",
+          "i32.store",
+          "i32.store8 offset=4",
+          "i32.store8 offset=4",
+          "i32.store",
+          "i32.store offset=12",
+          "f32.store"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 111,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          57055,
+          57378
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 112,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          57380,
+          58009
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12",
+          "i32.store8",
+          "i32.store offset=12",
+          "i32.store offset=12",
+          "i32.store8"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 113,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          58011,
+          58793
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361",
+          "f368"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 114,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          58795,
+          59118
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 115,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          59120,
+          59902
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361",
+          "f368"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12",
+          "i32.store8 offset=43",
+          "i32.store offset=40",
+          "i32.store offset=32",
+          "i32.store offset=36",
+          "i32.store8",
+          "i32.store8",
+          "i32.store8 offset=1",
+          "i32.store8 offset=2",
+          "i32.store8 offset=3",
+          "i32.store8 offset=4",
+          "i32.store8 offset=5",
+          "i32.store8 offset=6",
+          "i32.store8 offset=7",
+          "i32.store8",
+          "i64.store align=4"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 116,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          59904,
+          60077
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12",
+          "f32.store offset=24728"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    },
+    {
+      "id": 117,
+      "name": "unknown",
+      "wireType": "unknown",
+      "componentId": null,
+      "componentInstaller": null,
+      "target": null,
+      "status": "located-type-and-semantics-unknown",
+      "source": {
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          60079,
+          60252
+        ],
+        "calls": [
+          "f649",
+          "f365",
+          "f362",
+          "f361"
+        ],
+        "stores": [
+          "i32.store8 offset=7",
+          "i32.store8 offset=60",
+          "i32.store16",
+          "i32.store",
+          "i32.store offset=1248",
+          "i32.store",
+          "i32.store offset=1244",
+          "i32.store offset=12",
+          "f64.store offset=24736"
+        ]
+      },
+      "limitations": [
+        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+      ]
+    }
+  ],
+  "limitations": [
+    "Unknown wire types cannot be emitted safely from this index alone.",
+    "Component IDs are recorded when installer mapping was read from f2095; storage and renderer evidence are recorded separately where recovered.",
+    "Static observations do not establish final browser UI, server rules, or official traffic.",
+    "Browser acceptance is tracked by W1 reports and must not be inferred from this dictionary."
+  ],
+  "snapshotTrailer": {
+    "after": "u32le entity handle zero",
+    "emptyHex": "0000000000",
+    "parts": [
+      {
+        "type": "u8",
+        "name": "unknown_skip",
+        "localValue": 0
+      },
+      {
+        "type": "varuint",
+        "name": "embedded_reliable_terminator",
+        "localValue": 0
+      },
+      {
+        "type": "u8[2]",
+        "name": "unknown_skip",
+        "localValue": [
+          0,
+          0
+        ]
+      },
+      {
+        "type": "varuint",
+        "name": "unknown_trailing_integer",
+        "localValue": 0
+      }
+    ],
+    "reader": "f1412",
+    "wabtFunctionLines": [
+      [
+        62692,
+        62698
+      ],
+      [
+        63130,
+        63184
+      ],
+      [
+        63285,
+        63374
+      ]
+    ],
+    "limitations": [
+      "Only an empty embedded reliable stream is implemented by the W1 writer.",
+      "The final XOR restoration boundary follows the consumed trailer; the entity terminator is not the frame boundary."
+    ],
+    "localWriter": {
+      "helper": "snapshot_frame",
+      "status": "implemented",
+      "emptyBytesAfterEntityTerminator": 5
+    }
+  },
+  "mapResources": {
+    "nameTable": {
+      "address": 4391728,
+      "entryType": "u32le C-string pointer",
+      "entryCount": 30,
+      "idBuilder": "f811",
+      "ids": [
+        {
+          "id": 0,
+          "namePointer": 73216,
+          "name": "training_grounds"
+        },
+        {
+          "id": 1,
+          "namePointer": 81098,
+          "name": "garden"
+        },
+        {
+          "id": 2,
+          "namePointer": 67624,
+          "name": "desert"
+        },
+        {
+          "id": 3,
+          "namePointer": 81195,
+          "name": "ocean"
+        },
+        {
+          "id": 4,
+          "namePointer": 93218,
+          "name": "jungle"
+        },
+        {
+          "id": 5,
+          "namePointer": 98943,
+          "name": "a"
+        },
+        {
+          "id": 6,
+          "namePointer": 98518,
+          "name": "b"
+        },
+        {
+          "id": 7,
+          "namePointer": 81912,
+          "name": "ant_hell"
+        },
+        {
+          "id": 8,
+          "namePointer": 118436,
+          "name": "ant_hole1"
+        },
+        {
+          "id": 9,
+          "namePointer": 118031,
+          "name": "ant_hole2"
+        },
+        {
+          "id": 10,
+          "namePointer": 117595,
+          "name": "ant_hole3"
+        },
+        {
+          "id": 11,
+          "namePointer": 117136,
+          "name": "ant_hole4"
+        },
+        {
+          "id": 12,
+          "namePointer": 116388,
+          "name": "ant_hole5"
+        },
+        {
+          "id": 13,
+          "namePointer": 118295,
+          "name": "pvp1"
+        },
+        {
+          "id": 14,
+          "namePointer": 117890,
+          "name": "pvp2"
+        },
+        {
+          "id": 15,
+          "namePointer": 117469,
+          "name": "pvp3"
+        },
+        {
+          "id": 16,
+          "namePointer": 82200,
+          "name": "hel"
+        },
+        {
+          "id": 17,
+          "namePointer": 70522,
+          "name": "sewers"
+        },
+        {
+          "id": 18,
+          "namePointer": 81289,
+          "name": "worm"
+        },
+        {
+          "id": 19,
+          "namePointer": 61583,
+          "name": "factory"
+        },
+        {
+          "id": 20,
+          "namePointer": 95965,
+          "name": "pyramid"
+        },
+        {
+          "id": 21,
+          "namePointer": 81389,
+          "name": "crystal_room"
+        },
+        {
+          "id": 22,
+          "namePointer": 80514,
+          "name": "br/main"
+        },
+        {
+          "id": 23,
+          "namePointer": 81909,
+          "name": "br/ant_hell"
+        },
+        {
+          "id": 24,
+          "namePointer": 61580,
+          "name": "br/factory"
+        },
+        {
+          "id": 25,
+          "namePointer": 82169,
+          "name": "br/hel"
+        },
+        {
+          "id": 26,
+          "namePointer": 81192,
+          "name": "br/ocean"
+        },
+        {
+          "id": 27,
+          "namePointer": 70519,
+          "name": "br/sewers"
+        },
+        {
+          "id": 28,
+          "namePointer": 95962,
+          "name": "br/pyramid"
+        },
+        {
+          "id": 29,
+          "namePointer": 61569,
+          "name": "br/victory"
+        }
+      ]
+    },
+    "resolver": {
+      "function": "f464",
+      "cacheBase": 4757936,
+      "cacheEntrySize": 12,
+      "pathPattern": "maps/{name}.tmj",
+      "invalidId": 65535
+    },
+    "renderRequirements": [
+      {
+        "function": "f1938",
+        "wabtFunctionLines": [
+          9539,
+          9563
+        ],
+        "requirement": "The first view and first component22 map must exist before the camera-follow section."
+      },
+      {
+        "function": "f1938",
+        "wabtFunctionLines": [
+          11042,
+          11073
+        ],
+        "requirement": "The main world map section reads the first component22 and calls f464(component+12)."
+      },
+      {
+        "function": "f812",
+        "wabtFunctionLines": [
+          34,
+          157
+        ],
+        "requirement": "The ordinary transform-parent path resolves component22 from the parent entity. W1 player parent is the map handle."
+      }
+    ],
+    "localFixture": {
+      "mapHandle": 32771,
+      "mapId": 1,
+      "mapName": "garden",
+      "seedOrCacheKey": 1,
+      "mapTransform": {
+        "parent": 0,
+        "x": 0,
+        "y": 0
+      },
+      "playerTransformParent": 32771,
+      "sourcePath": "reference/2026-11-30/embedded/maps/garden.tmj",
+      "sourceSha256": "798fd4992eb4b2889904cc51da754e9f7c573966803e0142c882fa4f9d163184",
+      "mapDimensions": {
+        "width": 121,
+        "height": 121,
+        "tilewidth": 512,
+        "tileheight": 512
+      },
+      "spawnSource": {
+        "objectGroup": "warps",
+        "objectId": 120,
+        "type": "respawn_area",
+        "x": 19456,
+        "y": 23040,
+        "width": 2560,
+        "height": 2560
+      },
+      "spawn": {
+        "x": 20736,
+        "y": 24320
+      },
+      "deltaPosition": {
+        "x": 20896,
+        "y": 24400
+      },
+      "reusePosition": {
+        "x": 20616,
+        "y": 24360
+      },
+      "limitations": [
+        "Spawn is the center of the frozen TMJ respawn_area, not a recovered server collision/spawn algorithm.",
+        "Map field81 and parent establish the minimum map asset projection; checkpoints, map transitions, collision, and procedural gameplay remain outside this fixture.",
+        "No W1 acceptance is implied by these static observations."
+      ]
+    }
+  },
+  "initialFullEntity": {
+    "helper": "full_transform_entity",
+    "header": 25,
+    "componentIds": [
+      2,
+      4
+    ],
+    "componentStreamHex": "030301",
+    "body": [
+      {
+        "componentId": 2,
+        "wireType": "u8",
+        "targetOffset": 12,
+        "localValue": 0,
+        "meaning": "unknown byte; installer default"
+      },
+      {
+        "componentId": 2,
+        "wireType": "f32le",
+        "targetOffset": 16,
+        "meaning": "radius; initial full also copies target into previous+20"
+      },
+      {
+        "componentId": 4,
+        "wireType": "u32le",
+        "meaning": "parent handle"
+      },
+      {
+        "componentId": 4,
+        "wireType": "f32le[2]",
+        "meaning": "x,y"
+      },
+      {
+        "componentId": 4,
+        "wireType": "u16le",
+        "meaning": "angle"
+      }
+    ],
+    "radiusInitializationSource": {
+      "reader": "f1412",
+      "wabtFunctionLines": [
+        4794,
+        4962
+      ]
+    },
+    "limitations": [
+      "The initial target-to-previous copy is conditional on the preexisting interpolation-enabled byte being zero.",
+      "This layout is used for newly installed entities. It is not a general full schema for all components."
+    ]
+  },
+  "radiusInitializationRace": {
+    "sparseInitialRadius": {
+      "previous": 0,
+      "target": 25,
+      "durationMilliseconds": 120
+    },
+    "calculation": {
+      "interpolatedRadius": "previous + (target - previous) * clamp((now - started) / 120, 0, 1)",
+      "f633Scale": "interpolatedRadius / 25",
+      "f633StrokeWidth": "3 / scale = 75 / interpolatedRadius",
+      "f633InnerArcRadius": "25 - strokeWidth / 2"
+    },
+    "example": {
+      "elapsedMilliseconds": 1,
+      "interpolatedRadius": 0.20833333333333334,
+      "strokeWidth": 360,
+      "innerArcRadius": -155
+    },
+    "fix": "Install component2 in the sequential full branch, initialize its u8/default0 and radius before component4 transform, and omit initial sparse15.",
+    "limitations": [
+      "The 1 ms calculation illustrates the deterministic arithmetic for a positive radius; actual first-render timing depends on browser scheduling.",
+      "Static recovery and the local reproduction do not establish official server packet layout beyond the consumed fields."
+    ],
+    "radiusDataFlow": [
+      "f1430 calls f874 to build renderer input",
+      "f874 output+4 carries the interpolated radius",
+      "f1430 passes that input to f633"
+    ],
+    "drawCallPath": [
+      "f1430",
+      "f633",
+      "f2649",
+      "f399"
+    ]
+  },
+  "cameraProjection": {
+    "helper": "camera_delta",
+    "apiArgumentOrder": [
+      "view_handle",
+      "x",
+      "y"
+    ],
+    "sparseFieldOrder": [
+      94,
+      95
+    ],
+    "wireValueOrder": [
+      "y_f32le",
+      "x_f32le"
+    ],
+    "fieldTagBytesHex": [
+      "5f",
+      "00",
+      "01"
+    ],
+    "tagBytesMeaning": [
+      "field94 delta94 XOR1",
+      "field95 delta1 XOR1",
+      "terminator delta0 XOR1"
+    ],
+    "renderer": "f1938",
+    "rendererStorage": {
+      "base": "*(ECS+1388)+25520",
+      "xF32Offset": 4,
+      "yF32Offset": 8
+    },
+    "mapChange": {
+      "source": {
+        "function": "f1938",
+        "wabtFunctionLines": [
+          9693,
+          9723
+        ]
+      },
+      "behavior": "When the current map entity handle changes, copies view camera x/y targets to their previous values before interpolation."
+    },
+    "clamping": {
+      "source": {
+        "function": "f1938",
+        "wabtFunctionLines": [
+          10212,
+          10354
+        ]
+      },
+      "condition": "Map asset is present and asset+132 is zero.",
+      "behavior": "Clamps camera targets against the visible viewport and map dimensions before smoothing into renderer+4/+8.",
+      "limitations": [
+        "The business meaning of map asset byte+132 is not recovered."
+      ]
+    },
+    "limitations": [
+      "A valid follow handle and map resource do not alone initialize nonzero camera targets.",
+      "Positioning, interpolation, map clamping and final visible browser acceptance are separate observations."
+    ]
+  }
+}

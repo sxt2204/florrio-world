@@ -1,0 +1,502 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "snapshotDate": "2026-11-30",
+  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "watSha256": "054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9",
+  "evidence": {
+    "static": "ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080",
+    "codecFixture": "fixtures/codec-original.json",
+    "browserReport": "../../reports/local/w1-all/report.json",
+    "scope": "Frozen original-client static analysis, original function replay and local-server frame consumption; no official-server gameplay capture."
+  },
+  "types": {
+    "varuint": "Unsigned base-128, at most five bytes and 32 bits; local parser rejects truncation/overflow without committing its cursor.",
+    "cstring": "NUL-terminated byte string; local writer forbids embedded NUL and message-specific parser limits apply. UTF-8 validation remains unimplemented.",
+    "u32le": "Four bytes, little endian.",
+    "f32le": "IEEE-754 binary32, little endian. Projection rejects non-finite authoritative values.",
+    "f64le": "IEEE-754 binary64, little endian.",
+    "reliableBody": "Repeating 256-byte XOR at linear-memory 4264064, starting after the epoch. Not the outer codec."
+  },
+  "outerFraming": {
+    "transport": "One WebSocket binary message per codec frame; independent codec state for every physical socket.",
+    "implementation": "server/wire/b7216fcf/codec.hpp",
+    "documentation": "codec.md",
+    "fixtureSamples": 500,
+    "legalExactMatches": 476,
+    "explicitLocalRejections": 24
+  },
+  "messages": [
+    {
+      "id": "guest-identification",
+      "direction": "C->S",
+      "opcode": 48,
+      "precondition": "First application frame of a new physical guest connection.",
+      "fields": [
+        {
+          "name": "protocolBuild",
+          "type": "cstring",
+          "maxBytes": 40,
+          "value": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3"
+        },
+        {
+          "name": "playerId",
+          "type": "cstring",
+          "maxBytes": 128,
+          "meaning": "Persisted cp6_player_id, empty for a new guest."
+        },
+        {
+          "name": "resourceBuild",
+          "type": "cstring",
+          "maxBytes": 40,
+          "value": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3"
+        }
+      ],
+      "trailingBytes": "rejected",
+      "source": {
+        "writer": "f3328",
+        "localReader": "identity.hpp:parse_guest_hello"
+      },
+      "evidenceLevel": "static-and-original-browser",
+      "consumer": "SQLite guest identity lookup/create, followed by commands 8 and 59.",
+      "verification": [
+        "W1-identity-new",
+        "W1-identity-restored"
+      ],
+      "unknown": [
+        "OAuth and other identification variants are outside this guest path."
+      ]
+    },
+    {
+      "id": "connection-token",
+      "direction": "S->C",
+      "opcode": 3,
+      "precondition": "Established group connection.",
+      "fields": [
+        {
+          "name": "connectionToken",
+          "type": "cstring",
+          "localMaxBytes": 128
+        }
+      ],
+      "source": {
+        "reader": "f3319",
+        "localWriter": "requests.hpp:connection_token_frame"
+      },
+      "evidenceLevel": "static-and-original-browser",
+      "consumer": "Group+120 connection recovery token, separate from cp6_player_id.",
+      "unknown": [
+        "Official token issuance/expiry policy."
+      ],
+      "localImplementation": "Issued after initial identity/profile and world baseline; a separate random 64-character token indexes shared logical state.",
+      "verification": [
+        "world_session:physical_resume",
+        "W1-reconnect"
+      ]
+    },
+    {
+      "id": "connection-resume",
+      "direction": "C->S",
+      "opcode": 49,
+      "precondition": "Replacement/additional physical socket using an existing group token and fresh outer codec.",
+      "fields": [
+        {
+          "name": "connectionToken",
+          "type": "cstring",
+          "localMaxBytes": 128,
+          "localConstraint": "nonempty"
+        }
+      ],
+      "trailingBytes": "rejected by local parser",
+      "source": {
+        "writer": "f3328",
+        "localReader": "requests.hpp:parse_resume_hello",
+        "tokenCopy": "f3319 group+120 -> f1202 new physical socket+108 -> f3328"
+      },
+      "evidenceLevel": "static-and-original-browser",
+      "consumer": "Must resolve to the same logical session rather than independently creating a world.",
+      "unknown": [
+        "Official cross-process session/baseline retention and expiry policy."
+      ],
+      "localImplementation": "At most five physical sockets join one logical state with separate Codecs; epoch/tick/request ACK/reliable sequence are retained, and one socket publishes the ordered world stream.",
+      "verification": [
+        "world_session:physical_resume",
+        "W1-reconnect"
+      ]
+    },
+    {
+      "id": "disconnect",
+      "direction": "S->C",
+      "opcode": 0,
+      "fields": [
+        {
+          "name": "reason",
+          "type": "varuint",
+          "confirmedValues": {
+            "4": "kProtocolError",
+            "10": "kServerError"
+          }
+        }
+      ],
+      "source": {
+        "reader": "f4027",
+        "localWriter": "identity.hpp:rejection_frame"
+      },
+      "evidenceLevel": "static",
+      "consumer": "Original disconnect UI; local protocol rejection uses reason 4 then closes socket.",
+      "constraints": [
+        "Reason 0/1 may trigger original version/reload handling and are excluded from the local rejection writer."
+      ],
+      "unknown": [
+        "Other disconnect reason meanings are not assigned here."
+      ]
+    },
+    {
+      "id": "reliable-client-requests",
+      "direction": "C->S",
+      "opcode": 1,
+      "precondition": "Identified logical session.",
+      "fields": [
+        {
+          "name": "epoch",
+          "type": "varuint"
+        },
+        {
+          "name": "records",
+          "type": "reliableBody",
+          "recordFields": [
+            "sequence:varuint",
+            "command:varuint",
+            "command-specific fields"
+          ]
+        }
+      ],
+      "source": {
+        "writer": "f1939",
+        "localReader": "requests.hpp:parse_client_requests"
+      },
+      "evidenceLevel": "static-and-original-browser",
+      "constraints": [
+        "No generic command length.",
+        "Sequence 0 cannot advance cumulative ACK.",
+        "Unknown command preserves complete known prefix plus opaque tail, then stops."
+      ],
+      "variants": [
+        {
+          "command": 26,
+          "fields": [],
+          "writer": "f1490",
+          "meaning": "Initial guest request; no gameplay semantics added."
+        },
+        {
+          "command": 51,
+          "fields": [
+            "u8 flags",
+            "cstring userAgent",
+            "cstring referrer",
+            "cstring language"
+          ],
+          "writer": "f1490"
+        },
+        {
+          "command": 87,
+          "fields": [
+            "varuint blobBytes",
+            "bytes[blobBytes] fingerprint",
+            "u8 packedBoolean",
+            "varuint zigzagSigned16",
+            "f64le timeSeconds"
+          ],
+          "writer": "f1490",
+          "unknown": [
+            "Fingerprint contents and packed boolean semantics."
+          ]
+        }
+      ],
+      "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary.",
+      "unknown": [
+        "Most gameplay requests are not yet recovered; do not infer their boundaries."
+      ]
+    },
+    {
+      "id": "reliable-server-commands",
+      "direction": "S->C",
+      "opcode": 5,
+      "fields": [
+        {
+          "name": "epoch",
+          "type": "varuint"
+        },
+        {
+          "name": "records",
+          "type": "reliableBody",
+          "recordFields": [
+            "sequence:varuint",
+            "command:varuint",
+            "command-specific fields"
+          ]
+        }
+      ],
+      "source": {
+        "reader": "f4027 -> f2108",
+        "localWriter": "identity.hpp:reliable_frame"
+      },
+      "evidenceLevel": "static-and-original-browser",
+      "consumer": "Older epochs discarded; higher epoch resets world. Repeated reliable sequence can still invoke command consumer.",
+      "variants": [
+        {
+          "command": 8,
+          "fields": [
+            "cstring accountToken"
+          ],
+          "reader": "f2108 -> f712",
+          "consumer": "localStorage cp6_player_id",
+          "verification": [
+            "W1-identity"
+          ]
+        },
+        {
+          "command": 59,
+          "fields": [
+            "varuint profileBytes",
+            "bytes[profileBytes] profile"
+          ],
+          "reader": "f2108 -> f1711",
+          "profileVersion": 11,
+          "consumer": "Original account/profile state",
+          "verification": [
+            "W1-identity"
+          ]
+        },
+        {
+          "command": 52,
+          "fields": [
+            "cstring message",
+            "u8 red",
+            "u8 green",
+            "u8 blue"
+          ],
+          "reader": "f2108",
+          "consumer": "Original system notification UI",
+          "verification": []
+        }
+      ],
+      "unknown": [
+        "Reliable ciphertext receipt is not a plain cumulative command ACK.",
+        "Full economy/profile semantics are outside W1 empty-profile projection."
+      ]
+    },
+    {
+      "id": "world-snapshot",
+      "direction": "S->C",
+      "opcode": 1,
+      "fields": [
+        {
+          "name": "epoch",
+          "type": "varuint"
+        },
+        {
+          "name": "tick",
+          "type": "varuint"
+        },
+        {
+          "name": "clientReliableAck",
+          "type": "varuint",
+          "consumer": "STATE+1436; prunes queued C->S reliable requests <= ACK."
+        },
+        {
+          "name": "deletionSectionBytes",
+          "type": "varuint"
+        },
+        {
+          "name": "deletedCount",
+          "type": "varuint"
+        },
+        {
+          "name": "deletionSkipByte",
+          "type": "u8",
+          "meaning": "unknown; local value 0"
+        },
+        {
+          "name": "deletedHandles",
+          "type": "u32le[deletedCount]"
+        },
+        {
+          "name": "entitySkipByte",
+          "type": "u8",
+          "meaning": "unknown; local value 0"
+        },
+        {
+          "name": "entities",
+          "type": "version-specific full/sparse entity records"
+        },
+        {
+          "name": "terminator",
+          "type": "u32le",
+          "value": 0
+        }
+      ],
+      "source": {
+        "reader": "f4027 -> f1412 -> f2095",
+        "localWriter": "projection.hpp:snapshot_frame"
+      },
+      "evidenceLevel": "static-and-original-browser-partial",
+      "consumer": "Original entity registry, interpolation and view components.",
+      "unknown": [
+        "Skip-byte semantics.",
+        "All-component full schema remains under recovery.",
+        "Visible playable scene and full/delta/delete/reuse release evidence must be verified separately."
+      ]
+    },
+    {
+      "id": "world-physical-receipt",
+      "direction": "C->S",
+      "opcode": 2,
+      "fields": [
+        {
+          "name": "epoch",
+          "type": "varuint"
+        },
+        {
+          "name": "worldTick",
+          "type": "varuint",
+          "meaning": "World epoch/tick copied by f1609 before application parsing."
+        }
+      ],
+      "source": {
+        "writer": "f1609",
+        "localReader": "requests.hpp:parse_client_receipt"
+      },
+      "evidenceLevel": "static-and-original-browser",
+      "consumer": "Physical frame receipt; no movement meaning.",
+      "unknown": [
+        "Official receipt-driven baseline retention/retry policy is not established by this observation."
+      ],
+      "localImplementation": "Matching-epoch receipt advances confirmedTick monotonically only when worldTick <= queuedTick; older/future receipts cannot roll back/advance the baseline. It never advances client request ACK.",
+      "verification": [
+        "world_session:world_receipts"
+      ]
+    },
+    {
+      "id": "reliable-physical-receipt",
+      "direction": "C->S",
+      "opcode": 4,
+      "fields": [
+        {
+          "name": "epoch",
+          "type": "varuint"
+        },
+        {
+          "name": "opaqueHeaderValue",
+          "type": "varuint",
+          "meaning": "First still-XORed reliable-body varuint, not plaintext sequence."
+        }
+      ],
+      "source": {
+        "writer": "f1609",
+        "localReader": "requests.hpp:parse_client_receipt"
+      },
+      "evidenceLevel": "static-and-original-browser",
+      "fixtureObservation": "04 00 c9 0b -> epoch 0, opaque value 1481 for reliable plaintext beginning sequence 1/command 8.",
+      "constraints": [
+        "Do not acknowledge or discard reliable commands by comparing their plaintext sequence with this opaque value."
+      ]
+    },
+    {
+      "id": "compressed-server-frame",
+      "direction": "S->C",
+      "opcode": 2,
+      "fields": [
+        {
+          "name": "uncompressedBytes",
+          "type": "u32le"
+        },
+        {
+          "name": "compressedBlock",
+          "type": "remaining bytes",
+          "encoding": "LZ4-style"
+        }
+      ],
+      "source": {
+        "reader": "f1609"
+      },
+      "evidenceLevel": "static",
+      "consumer": "Decompressed frame recursively enters f1609.",
+      "localImplementation": "Not emitted; W1 uses uncompressed server frames.",
+      "unknown": [
+        "Compressed block edge cases and exact decompression limits."
+      ]
+    }
+  ],
+  "releaseStatus": {
+    "w1": "local-acceptance-passed",
+    "report": "../../reports/local/w1-all/report.json",
+    "rule": "Update from an actual browser report; parser/helper presence alone does not prove original UI consumption.",
+    "confirmedBrowserCases": [
+      "W1-boot",
+      "W1-identity",
+      "W1-discovery-failure",
+      "W1-reconnect",
+      "W1-world",
+      "W1-unconfirmed",
+      "W1-rebuild",
+      "W1-wrong-build"
+    ],
+    "recoveredMessages": [
+      {
+        "id": "guest-identification",
+        "opcode": 48,
+        "evidence": "W1-identity new context creates and persists a 64-hex token"
+      },
+      {
+        "id": "connection-resume",
+        "opcode": 49,
+        "evidence": "W1-identity restore, W1-reconnect, W1-unconfirmed and W1-rebuild resume through the original writer"
+      },
+      {
+        "id": "connection-token",
+        "opcode": 3,
+        "evidence": "W1-identity restore resumed the same logical group after a host restart"
+      },
+      {
+        "id": "reliable-client-requests",
+        "opcode": 1,
+        "evidence": "26/51/87 accepted once; duplicate and gap sequences counted, not re-applied"
+      },
+      {
+        "id": "reliable-server-commands",
+        "opcode": 5,
+        "evidence": "identity 8 and empty profile 59 consumed; notice rendered as an original system message"
+      },
+      {
+        "id": "world-snapshot",
+        "opcode": 1,
+        "evidence": "W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; transform/region/asset/appearance/camera/view"
+      },
+      {
+        "id": "world-physical-receipt",
+        "opcode": 2,
+        "evidence": "confirmedTick advances only to sent ticks; confirmation drops replayed projections"
+      },
+      {
+        "id": "reliable-physical-receipt",
+        "opcode": 4,
+        "evidence": "opaque ciphertext header value parsed, never treated as a request sequence"
+      }
+    ],
+    "readOutButUnverified": [
+      "compressed-server-frame (S->C opcode 2): read only; this host never sends it",
+      "world-snapshot deletion-region skip byte, entity terminator skip byte, two pre-tail skip bytes and the trailing varuint: consumed, business meaning unknown",
+      "entity header bits 32 and 64: consumed by the original reader, exact effect not established",
+      "component 2 byte +12, component 7 style bytes, and dictionary fields 33-36/39-80/84-117: located or unknown, no writer",
+      "map asset +132 clamp inputs and the resource bytes' business meaning",
+      "client reliable request 65: boundary not recovered; rejected with a bounded notice instead of a guess"
+    ],
+    "notWiredToUi": [
+      "chat/enter-message flow, hotbar petal loadout and inventory economy",
+      "level/XP progression numbers, leaderboard and minimap entity dots beyond the local player",
+      "death/respawn transitions and map transfers",
+      "other maps (desert/ocean/jungle/training_grounds) and their assets"
+    ]
+  }
+}

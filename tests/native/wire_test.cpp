@@ -1,0 +1,105 @@
+#include "wire/b7216fcf/codec.hpp"
+#include "wire/b7216fcf/reader.hpp"
+#include "wire/b7216fcf/writer.hpp"
+#include <array>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+
+namespace wire = world::wire::b7216fcf;
+using Bytes = wire::Codec::Bytes;
+
+void require(bool condition, const std::string& message) {
+  if (!condition) throw std::runtime_error(message);
+}
+template<class F> void rejects(F&& action, const std::string& message) {
+  bool rejected = false;
+  try { action(); } catch (const std::runtime_error&) { rejected = true; }
+  require(rejected, message);
+}
+Bytes unhex(const std::string& text) {
+  if (text == "-") return {};
+  require(text.size() % 2 == 0, "Invalid fixture hex");
+  Bytes result;
+  for (std::size_t i = 0; i < text.size(); i += 2)
+    result.push_back(static_cast<std::uint8_t>(std::stoul(text.substr(i, 2), nullptr, 16)));
+  return result;
+}
+Bytes transform(wire::Codec& codec, const std::string& operation, const Bytes& bytes) {
+  if (operation == "encode_client") return codec.encode_client(bytes);
+  if (operation == "decode_client") return codec.decode_client(bytes);
+  if (operation == "encode_server") return codec.encode_server(bytes);
+  if (operation == "decode_server") return codec.decode_server(bytes);
+  throw std::runtime_error("Invalid fixture operation");
+}
+
+void original_codec_fixtures() {
+  std::ifstream input(WORLD_SOURCE_ROOT "/docs/protocol/fixtures/codec-original.tsv");
+  require(input.good(), "Missing original Wasm codec fixture");
+  std::map<std::string, wire::Codec> chains;
+  std::string line;
+  std::size_t count = 0;
+  while (std::getline(input, line)) {
+    if (line.empty() || line[0] == '#') continue;
+    std::string operation, chain, sourceHex, resultHex;
+    unsigned valid;
+    std::array<std::uint32_t, 2> before{}, after{};
+    std::istringstream row(line);
+    require(bool(row >> operation >> chain >> valid >> sourceHex >> resultHex >> before[0] >> before[1] >> after[0] >> after[1]), "Malformed codec fixture");
+    auto& codec = chains[operation + '/' + chain];
+    const std::string label = operation + '/' + chain;
+    require(codec.client_tx_state() == before[0] && codec.client_rx_state() == before[1], label + ": wrong state before original sample");
+    const auto bytes = unhex(sourceHex);
+    if (valid) {
+      require(transform(codec, operation, bytes) == unhex(resultHex), label + ": bytes differ from original Wasm");
+      require(codec.client_tx_state() == after[0] && codec.client_rx_state() == after[1], label + ": state differs from original Wasm");
+    } else {
+      rejects([&] { transform(codec, operation, bytes); }, label + ": invalid local frame accepted");
+      require(codec.client_tx_state() == before[0] && codec.client_rx_state() == before[1], label + ": rejected frame advanced state");
+    }
+    ++count;
+  }
+  require(count == 500, "Incomplete original codec fixture set");
+  auto& used = chains.at("encode_client/ordered-frames");
+  used.reset();
+  require(used.client_tx_state() == wire::Codec::client_tx_initial && used.client_rx_state() == wire::Codec::client_rx_initial,
+    "New physical connection did not reset both codec directions");
+  std::cout << "Validated " << count << " original Wasm codec samples\n";
+}
+
+void field_boundaries() {
+  const std::array<std::pair<std::uint32_t, Bytes>, 7> values{{
+    {0, {0}}, {127, {127}}, {128, {128, 1}}, {16383, {255, 127}},
+    {16384, {128, 128, 1}}, {0x0fffffffu, {255, 255, 255, 127}},
+    {0xffffffffu, {255, 255, 255, 255, 15}},
+  }};
+  for (const auto& [number, encoded] : values) {
+    require(wire::Writer{}.varuint(number).bytes == encoded, "Varuint canonical writer boundary");
+    wire::Reader reader(encoded);
+    require(reader.varuint() == number && reader.empty(), "Varuint reader boundary");
+  }
+  for (const auto& invalid : {Bytes{128}, Bytes{255,255,255,255}, Bytes{255,255,255,255,16}, Bytes{128,128,128,128,128,0}}) {
+    wire::Reader reader(invalid);
+    rejects([&] { reader.varuint(); }, "Truncated/overflow varuint accepted");
+    require(reader.position() == 0, "Failed varuint consumed bytes");
+  }
+  const Bytes fields{0x78,0x56,0x34,0x12,0x00,0x00,0x80,0x3f,'a','b',0};
+  wire::Reader reader(fields);
+  require(reader.u32() == 0x12345678 && reader.f32() == 1.0f && reader.cstring(2) == "ab" && reader.empty(), "LE integer/float/string fields");
+  require(wire::Writer{}.u32(0x12345678).f32(1.0f).cstring("ab").bytes == fields, "LE writer fields");
+  rejects([&] { reader.u8(); }, "Read past end accepted");
+  require(reader.position() == fields.size(), "Failed fixed read advanced cursor");
+  for (const auto& bad : {Bytes{'a','b'}, Bytes{'a','b','c',0}}) {
+    wire::Reader truncated(bad);
+    rejects([&] { truncated.cstring(2); }, "Invalid bounded C string accepted");
+    require(truncated.position() == 0, "Failed C string consumed bytes");
+  }
+  rejects([] { wire::Writer{}.cstring(std::string_view("a\0b", 3)); }, "Embedded NUL emitted in protocol string");
+}
+
+int main() {
+  try { original_codec_fixtures(); field_boundaries(); }
+  catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
+}

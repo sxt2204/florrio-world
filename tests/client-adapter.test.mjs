@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+import { adaptClient } from '../tools/client/adapt.mjs';
+import { discoveryResponse, routes } from '../tools/client/discovery.mjs';
+
+const localSource = readFileSync(new URL('../web/local.js', import.meta.url), 'utf8');
+function environment(origin = 'http://localhost:8490/') {
+  const window = { location: { href: origin } };
+  const events = [];
+  window.__worldObserve = event => events.push(event);
+  vm.runInNewContext(localSource, { window, URL, performance });
+  return { window, events };
+}
+
+test('only the frozen JS can produce an auditable network adaptation', () => {
+  const { source, audit } = adaptClient();
+  assert.equal(audit.changes.length, 2);
+  assert.match(source, /new URL\(a\)\)\.hostname!=\(new URL\(b.url\)\)\.hostname/);
+  const original = readFileSync(new URL('../reference/2026-11-30/client.js', import.meta.url));
+  original[0] ^= 1;
+  assert.throws(() => adaptClient({ source: original }), /Unsupported client build/);
+});
+
+test('discovery rewrites retain region/version input and never proxy unrelated APIs', () => {
+  const { window, events } = environment();
+  const adapter = window.__worldLocal;
+  assert.equal(adapter.http('https://api.n.m28.io/endpoint/florrio-map-0-green/findEach/'),
+    'http://localhost:8490/world/discovery/endpoint/florrio-map-0-green/findEach/');
+  assert.equal(adapter.http('https://api.n.m28.io/server/world-map-0'),
+    'http://localhost:8490/world/discovery/server/world-map-0');
+  assert.equal(adapter.http('https://api.n.m28.io/endpoint/latency/findEach/'),
+    'http://localhost:8490/world/discovery/endpoint/latency/findEach/');
+  for (const url of ['https://api.n.m28.io/endpoint/florrio-map-0-blue/findEach/',
+    'https://api.n.m28.io/account/token', 'https://example.org/endpoint/florrio-map-0-green/findEach/']) {
+    assert.equal(adapter.http(url), url);
+  }
+  assert.equal(events.length, 6);
+});
+
+test('HTTP IP transport and region probes reach the same configured local service', () => {
+  const { window } = environment();
+  for (const url of ['ws://127.0.0.1:443', 'ws://world-map-0.s.m28n.net', 'wss://world-map-0.s.m28n.net:443/']) {
+    assert.equal(window.__worldLocal.socket(url), 'ws://localhost:8490/world/socket/world-map-0');
+  }
+  assert.equal(environment('https://localhost:8443/').window.__worldLocal.socket('wss://world-map-0.s.m28n.net/'),
+    'wss://localhost:8443/world/socket/world-map-0');
+  for (const url of ['ws://198.51.100.1:443/', 'wss://example.org/', 'wss://world-map-0.s.m28n.net/private',
+    'wss://world-map-0.s.m28n.net/?token=unknown']) {
+    assert.throws(() => window.__worldLocal.socket(url), /Unsupported World socket URL/);
+  }
+});
+
+test('the actual adapted socket bridge retains hostname validation and message queue semantics', () => {
+  const { window } = environment();
+  const original = adaptClient().source;
+  const begin = original.indexOf('4401942:');
+  const end = original.indexOf(',4402695:', begin);
+  const bridge = original.slice(begin, end);
+  const buffers = new Uint8Array(64);
+  const sockets = [];
+  let signals = 0;
+  class Socket {
+    constructor(url) { this.url = url; sockets.push(this); }
+  }
+  const document = { getElementById() { throw new Error('Original hostname guard fired'); } };
+  const context = { window, URL, WebSocket: Socket, document, na: [], z: v => v,
+    ba: () => 8, Z: buffers, Sa: () => signals++ };
+  const methods = vm.runInNewContext('({' + bridge + '})', context);
+  assert.equal(methods[4401942]('ws://127.0.0.1:443'), 0);
+  const socket = sockets[0];
+  assert.equal(socket.url, 'ws://localhost:8490/world/socket/world-map-0');
+  assert.equal(socket.binaryType, 'arraybuffer');
+  socket.onopen();
+  const input = new Uint8Array([1, 128, 255]);
+  socket.onmessage({ data: input.buffer });
+  input.fill(0);
+  assert.deepEqual([...buffers.subarray(8, 11)], [1, 128, 255]);
+  assert.deepEqual(Array.from(socket.vh, row => Array.from(row)), [[2, 0, 0], [1, 8, 3]]);
+  assert.equal(signals, 2);
+});
+
+test('local routes preserve comma groups and fail closed for unimplemented worlds and invitations', () => {
+  assert.deepEqual(routes[0].dungeons, ['training_grounds', 'garden', 'crystal_room']);
+  assert.equal(routes[0].sourceTags.dungeon, 'training_grounds,garden,crystal_room');
+  const map0 = discoveryResponse('/world/discovery/endpoint/florrio-map-0-green/findEach/');
+  assert.deepEqual(Object.keys(map0.body.servers), ['vultr-miami', 'vultr-frankfurt', 'vultr-tokyo']);
+  assert.equal(new Set(Object.values(map0.body.servers).map(server => server.id)).size, 1);
+  assert.deepEqual(discoveryResponse('/world/discovery/endpoint/florrio-map-1-green/findEach/').body, { servers: {} });
+  assert.equal(discoveryResponse('/world/discovery/server/unknown').status, 404);
+  assert.equal(discoveryResponse('/world/discovery/endpoint/latency/findEach/').body.servers['vultr-tokyo'].id,
+    'world-latency');
+  assert.equal(discoveryResponse('/world/discovery/endpoint/florrio-map-0-blue/findEach/'), null);
+});

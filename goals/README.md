@@ -2,7 +2,7 @@
 
 基线为 2026-11-30 实际打开的 florr.io build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。最终目标是原版 UI、网络消费、世界与玩法尽量一致，不能以自绘客户端或只完成 Garden 小样替代。后续官方更新单独建立新快照，本轮不无限追逐变化。
 
-本目录交付的是可执行计划；截至本次提交，已完成资源保存、静态/受控本地目录提取和登录页预览，**当前协议与游戏服务端均未实现**。实施时以每项任务的产物和退出条件销项。
+本目录保留可执行计划及退出条件。当前已实现独立 C++20/Boost/SQLite 宿主、本地发现与网络适配、当前帧 codec、访客身份和空档案恢复，以及 W1 世界投影：原浏览器在真实 socket 上消费 full/delta/delete/handle 复用与三种物理恢复，并持续绘制 Garden 与本地角色。W1 的本地放行证据见 [执行backlog](08-execution-backlog.md) 与 `reports/local/w1-all/report.json`（本地生成物）；W1 放行不等于协议完成，其余组件 full schema、跳过字节语义、其他地图与 W2+ 玩法仍为未知。逐条消息和证据边界见 [协议登记](../docs/protocol/messages.json)。
 
 ## 阅读与工作顺序
 
@@ -46,4 +46,4 @@
 
 每项实现同时提交：代码/数据、证据定位、至少一条能触发关键风险的验收、遗留未知项。只读文件存在、截图相似、WebSocket 打开或 unit test 通过，都不足以证明原客户端已消费实际游戏状态。
 
-当前已存在命令仅为 `verify:reference`、`inspect:client`、`preview:client`。下文提及的 `test:unit`、`test:wire`、`test:browser`、`test:parity`、`build`、`package` 等是要求后续阶段新增的入口，不能在尚未实现时填写通过记录。
+现有命令包括 `verify:reference`、`inspect:client`、`preview:client`、`probe:client`、`probe:codec`、`build`、`build:dev`、`test:unit`、`test:wire`、`test:browser` 和 `start`。浏览器报告须按实际执行的 case 记录；`test:parity`、`package` 等仍是后续阶段要求，尚不能填写通过记录。
