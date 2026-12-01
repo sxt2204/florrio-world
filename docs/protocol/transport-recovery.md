@@ -112,6 +112,19 @@ for an unknown command. Sequence 0 is allowed by `f1939` for transient records;
 it cannot advance a cumulative reliable ACK. The local server must suppress
 duplicate side effects using its own per-session epoch/sequence state.
 
+Command 1 is periodic renderer/client state emitted by `f1938`. Its complete
+payload is one little-endian u32 followed by one u8 (five bytes). Stationary
+original-browser rendering produced `03 80 00 00 02`; treating that payload as
+an opaque tail stopped the cumulative ACK and left later command-65 input
+unprocessed. The host now consumes this exact boundary and retains the bytes
+without assigning semantics to either value.
+
+Command 93 is the current chat submission path from `f1985`. Its field boundary
+is `cstring message`, `varuint numericField`, `cstring target`; an ordinary
+local message therefore ends `hello 00 00 00`. The host consumes this boundary
+so the unencrypted command-65 records batched after it are not mistaken for an
+opaque tail. Message/channel delivery semantics remain unknown.
+
 S→C opcode 5 contains epoch followed by the same XORed sequence/command stream.
 `f4027` rejects an older epoch; a higher epoch clears its pending world queue
 and resets the world through `f1245/f1490`. For each reliable record it updates

@@ -183,6 +183,28 @@
       ],
       "variants": [
         {
+          "command": 1,
+          "fields": [
+            "u32 value",
+            "u8 state"
+          ],
+          "meaning": "Periodic renderer/client state emitted through f1938. The host retains the complete field boundary and advances the reliable ACK without assigning gameplay or telemetry semantics.",
+          "boundary": "Exactly five payload bytes: one little-endian u32 followed by one u8. Stationary original-browser rendering produced 03 80 00 00 02, immediately followed later by command-53 telemetry.",
+          "writer": "f1938",
+          "unknown": [
+            "u32 field semantics",
+            "u8 state semantics",
+            "whether every value pair occurs in ordinary sessions"
+          ],
+          "localReader": "requests.hpp:parse_client_requests (boundary only)",
+          "evidenceLevel": "static-and-original-browser-input",
+          "verification": [
+            "world_session:request_boundaries",
+            "world_session:idle_renderer_session",
+            "W1-idle"
+          ]
+        },
+        {
           "command": 2,
           "fields": [
             "5 opaque bytes"
@@ -193,6 +215,28 @@
             "world_session:request_boundaries",
             "world_session:command_two_session",
             "W1-local-ui-hotbar-reserve"
+          ]
+        },
+        {
+          "command": 93,
+          "fields": [
+            "cstring message",
+            "varuint numericField",
+            "cstring target"
+          ],
+          "meaning": "Chat submission emitted through f1985. The local host retains the complete field boundary and advances the reliable ACK; chat delivery semantics remain pending.",
+          "boundary": "One C string, one varuint and one C string. An ordinary local message 'hello' produced 68 65 6c 6c 6f 00 00 00 followed immediately by the next command-65 record.",
+          "writer": "f1985",
+          "unknown": [
+            "numeric field semantics",
+            "channel and whisper routing semantics"
+          ],
+          "localReader": "requests.hpp:parse_client_requests (boundary only)",
+          "evidenceLevel": "static-and-original-browser-input",
+          "verification": [
+            "world_session:request_boundaries",
+            "world_session:chat_session",
+            "W1-chat"
           ]
         },
         {
@@ -588,7 +632,7 @@
       {
         "id": "reliable-client-requests",
         "opcode": 1,
-        "evidence": "2 hotbar/reserve activation accepted; 26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied"
+        "evidence": "1 periodic renderer state, 2 hotbar/reserve activation and 93 chat boundary accepted; 26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied"
       },
       {
         "id": "reliable-server-commands",

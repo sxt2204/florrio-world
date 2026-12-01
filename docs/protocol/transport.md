@@ -31,7 +31,7 @@ op49 的恢复内容按确认状态分两种，均为本地策略，官方服务
 
 ## 可靠请求、世界 ACK 与物理回执
 
-可靠请求体没有通用记录长度。当前明确读取边界的 C→S 请求是 2、25、26、51、65、87；其中 command 2 在 hotbar/reserve 操作后出现，payload 为 5 个 opaque 字节（实测 `00 01 00 05 00`），本地保留字节并推进 ACK，不猜测尚未实现的装备语义。command 65 每记录恰好 14 字节（u8 + 两个 f32 + u8 + f32），是启动后持续出现的输入记录。G3 将其解释为按钮位、相对极坐标（angle/distance）、field3 与 zoom；服务端按相对方向与 distance 在 tick 边界移动，具体见 [玩家生命契约](../player-life.md)。`requests.hpp` 遇到未知 command 时保留已解出的前缀和完整 opaque tail，然后停止。不能扫描 tail 猜测下一条消息。
+可靠请求体没有通用记录长度。当前明确读取边界的 C→S 请求是 1、2、25、26、51、65、87、93。command 1 来自渲染循环中的 `f1938`，payload 固定为 little-endian u32 + u8，共 5 字节；原浏览器静止约数十秒后实测为 `03 80 00 00 02`，本地保留字节并推进 ACK，不猜测字段业务含义。command 2 在 hotbar/reserve 操作后出现，payload 为 5 个 opaque 字节（实测 `00 01 00 05 00`），本地保留字节并推进 ACK，不猜测尚未实现的装备语义。command 93 来自 `f1985` 的聊天提交，字段依次为 C string 消息、varuint 数值字段和 C string 目标；默认本频道发送 `hello` 时实测 payload 为 `hello\0 00 00`。本地只解析边界并推进 ACK，聊天投递语义仍未实现。command 65 每记录恰好 14 字节（u8 + 两个 f32 + u8 + f32），是启动后持续出现的输入记录。G3 将其解释为按钮位、相对极坐标（angle/distance）、field3 与 zoom；服务端按相对方向与 distance 在 tick 边界移动，具体见 [玩家生命契约](../player-life.md)。`requests.hpp` 遇到未知 command 时保留已解出的前缀和完整 opaque tail，然后停止。不能扫描 tail 猜测下一条消息。
 
 S→C 世界帧 opcode 1 在 epoch 后依次读取 tick、C→S 可靠请求累计 ACK 和删除区长度。`f1412` 将累计 ACK 写入 `STATE+1436`，移除 `sequence <= ACK` 的请求；`f1939` 约每 200 ms 重发未确认请求。服务端只能确认连续、完整解析并已处理的请求，不能跨过未知或未处理的序号。sequence 0 是瞬时记录，不能推动累计 ACK。
 

@@ -217,6 +217,119 @@ const cases = {
       await observed.context.close();
     }
   },
+  async 'W1-chat'() {
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'chat.sqlite'),
+    });
+    const observed = await observedPage(browser, host.url);
+    try {
+      await guest(observed);
+      await ready(observed);
+      await waitVisibleWorld(observed.page);
+      await observed.page.mouse.move(640, 450);
+      const before = (await nativeSession()).session;
+      await observed.page.keyboard.press('Enter');
+      await observed.page.keyboard.type('hello');
+      await observed.page.keyboard.press('Enter');
+      const deadline = Date.now() + 10000;
+      let delivered;
+      do {
+        delivered = (await nativeSession()).session;
+        if (delivered.requestAck > before.requestAck && delivered.unsupportedTypes === 0) break;
+        await observed.page.waitForTimeout(80);
+      } while (Date.now() < deadline);
+      assert.ok(
+        delivered.requestAck > before.requestAck,
+        `Chat submission was not acknowledged: ${JSON.stringify({ before, delivered })}`,
+      );
+      assert.equal(delivered.unsupportedTypes, 0, 'Ordinary chat emitted unsupported feedback');
+      assert.ok(
+        !(await observed.page.evaluate(() =>
+          window.__worldProbe.labels.some((label) =>
+            label.includes('this action is not available yet'),
+          ),
+        )),
+        'Ordinary chat displayed the unsupported-action notice',
+      );
+
+      // Chat used to stop the cumulative reliable ACK at command 93. Real
+      // movement after closing the chat box proves later command-65 records
+      // continue through the same queue.
+      await observed.page.mouse.move(1120, 450);
+      const moveDeadline = Date.now() + 10000;
+      let moved;
+      do {
+        moved = (await nativeSession()).session;
+        if (moved.bodyX > delivered.bodyX + 5) break;
+        await observed.page.waitForTimeout(80);
+      } while (Date.now() < moveDeadline);
+      assert.ok(moved.bodyX > delivered.bodyX + 5, 'Movement stalled after chat submission');
+      assert.equal(moved.unsupportedTypes, 0, 'Post-chat input emitted unsupported feedback');
+      await capture(observed, 'W1-chat');
+    } finally {
+      await observed.context.close();
+    }
+  },
+  async 'W1-idle'() {
+    host = await startWorldHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, 'idle.sqlite'),
+    });
+    const observed = await observedPage(browser, host.url);
+    try {
+      await guest(observed);
+      await ready(observed);
+      await waitVisibleWorld(observed.page);
+      await observed.page.mouse.move(640, 450);
+      await observed.page.mouse.move(1120, 450);
+      await observed.page.waitForTimeout(900);
+      await observed.page.mouse.move(640, 450);
+      await observed.page.waitForTimeout(900);
+      const before = (await nativeSession()).session;
+      const deadline = Date.now() + 70000;
+      let idle;
+      do {
+        idle = (await nativeSession()).session;
+        if (idle.unsupportedTypes > 0) break;
+        await observed.page.waitForTimeout(250);
+      } while (Date.now() < deadline);
+      assert.equal(
+        idle.unsupportedTypes,
+        0,
+        `Stationary rendering emitted unsupported feedback: ${JSON.stringify({
+          before,
+          idle,
+        })}`,
+      );
+      assert.ok(
+        idle.rendererStateRequests > before.rendererStateRequests,
+        `Stationary rendering did not emit periodic command 1: ${JSON.stringify({
+          before,
+          idle,
+        })}`,
+      );
+      assert.ok(
+        idle.scaleTelemetryRequests > before.scaleTelemetryRequests,
+        `Stationary rendering did not reach periodic telemetry: ${JSON.stringify({ before, idle })}`,
+      );
+      // The unsupported tail used to stop the cumulative ACK at command 1.
+      // Movement after the idle period proves the same reliable queue remains live.
+      await observed.page.mouse.move(1120, 450);
+      const moveDeadline = Date.now() + 10000;
+      let moved;
+      do {
+        moved = (await nativeSession()).session;
+        if (moved.bodyX > idle.bodyX + 5) break;
+        await observed.page.waitForTimeout(80);
+      } while (Date.now() < moveDeadline);
+      assert.ok(moved.bodyX > idle.bodyX + 5, 'Movement stalled after the idle period');
+      assert.equal(moved.unsupportedTypes, 0, 'Post-idle input emitted unsupported feedback');
+      await capture(observed, 'W1-idle');
+    } finally {
+      await observed.context.close();
+    }
+  },
   async 'W1-identity'() {
     const database = path.join(temporary, 'identity.sqlite');
     host = await startWorldHost({ database, nativeBinary: devBinary });

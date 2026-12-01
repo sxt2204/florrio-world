@@ -70,6 +70,10 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
     const auto command = reader.varuint();
     const auto payload_start = reader.position();
     switch (command) {
+      case 1:  // f1938: periodic renderer/client state, an i32 followed by a u8.
+        (void)reader.u32();
+        (void)reader.u8();
+        break;
       case 2:  // observed petal-slot activation: five opaque bytes.
         (void)reader.take(5);
         break;
@@ -112,6 +116,11 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         reader.take(8);
         break;
       }
+      case 93:  // f1985 chat submission: message, numeric selector, target.
+        (void)reader.cstring();
+        (void)reader.varuint();
+        (void)reader.cstring();
+        break;
       default: {
         const auto tail = reader.take(reader.remaining());
         result.opaque_tail = OpaqueRequestTail{sequence, command, {tail.begin(), tail.end()}};

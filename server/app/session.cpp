@@ -653,6 +653,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           // 26 initializes the empty account; 51 and 87 are telemetry; 65 is
           // the original client's periodic input record. Their complete
           // field boundaries are known, but none mutates the W1 economy.
+          if (request.command == 1) {
+            ++state_->renderer_state_requests;
+          }
           if (request.command == 53) {
             ++state_->scale_telemetry_requests;
           }
@@ -716,6 +719,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
         }
         if (batch.opaque_tail) {
           const auto& request = *batch.opaque_tail;
+          state_->last_unsupported_payload = core::hex_encode(request.bytes);
           return unsupported(request.command,
                              "Unsupported reliable request " + std::to_string(request.command) +
                                  " at sequence " + std::to_string(request.sequence));
@@ -1153,6 +1157,16 @@ std::string Session::diagnostic() const {
          ",\"entityHandle\":" + std::to_string(state.entity_handle) +
          ",\"entityX\":" + std::to_string(state.entity_x) +
          ",\"entityY\":" + std::to_string(state.entity_y) +
-         ",\"unsupportedTypes\":" + std::to_string(state.unsupported.size()) + "}";
+         ",\"rendererStateRequests\":" + std::to_string(state.renderer_state_requests) +
+         ",\"unsupportedTypes\":" + std::to_string(state.unsupported.size()) +
+         ",\"unsupportedCodes\":[" + [&]() {
+           std::string codes;
+           for (const auto code : state.unsupported) {
+             if (!codes.empty()) codes += ',';
+             codes += std::to_string(code);
+           }
+           return codes;
+         }() +
+         "],\"lastUnsupportedPayload\":\"" + state.last_unsupported_payload + "\"}";
 }
 }  // namespace florr::app

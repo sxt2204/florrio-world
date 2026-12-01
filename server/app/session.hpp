@@ -86,8 +86,9 @@ struct LogicalSession {
   float entity_x{20736}, entity_y{24320};
   std::uint8_t projection_phase{};
   std::set<std::uint64_t> connections, unsupported;
-  std::uint64_t accepted_requests{}, input_requests{}, scale_telemetry_requests{}, duplicate_requests{},
-      gap_requests{}, stale_frames{}, receipts{};
+  std::string last_unsupported_payload;
+  std::uint64_t accepted_requests{}, input_requests{}, renderer_state_requests{},
+      scale_telemetry_requests{}, duplicate_requests{}, gap_requests{}, stale_frames{}, receipts{};
   std::uint64_t older_receipts{}, future_receipts{};
   std::uint64_t resync_count{}, full_resyncs{};
   std::chrono::steady_clock::time_point last_seen;

@@ -117,6 +117,20 @@ void request_boundaries() {
           "Known opaque telemetry fields were not retained exactly");
   const auto ready = Bytes{1};
   const auto aim = wire::Writer{}.u8(4).f32(-1.5707964f).f32(11.0f).u8(255).f32(1.0f).bytes;
+  // Original idle rendering emits command 1 with an i32 then a u8.
+  const Bytes renderer_state{0x03, 0x80, 0x00, 0x00, 0x02};
+  const auto idled =
+      wire::parse_client_requests(batch(0, {{1, 1, renderer_state}, {2, 65, aim}}));
+  require(idled.records.size() == 2 && !idled.opaque_tail &&
+              idled.records[0].payload == renderer_state &&
+              idled.records[1].payload == aim &&
+              idled.max_complete_sequence() == 2,
+          "Periodic renderer state blocked the following reliable input");
+  for (std::size_t bytes = 0; bytes < renderer_state.size(); ++bytes) {
+    const Bytes truncated(renderer_state.begin(), renderer_state.begin() + bytes);
+    rejects([&] { wire::parse_client_requests(batch(0, {{1, 1, truncated}})); },
+            "Truncated renderer state accepted");
+  }
   const auto gameplay = batch(0, {{1, 26, {}}, {2, 25, ready}, {3, 65, aim}});
   const auto parsed_gameplay = wire::parse_client_requests(gameplay);
   require(parsed_gameplay.records.size() == 3 && !parsed_gameplay.opaque_tail &&
@@ -135,6 +149,20 @@ void request_boundaries() {
     const Bytes truncated(activation.begin(), activation.begin() + bytes);
     rejects([&] { wire::parse_client_requests(batch(0, {{1, 2, truncated}})); },
             "Truncated petal-slot activation accepted");
+  }
+  const auto chat = wire::Writer{}.cstring("hello").varuint(3).cstring("target").bytes;
+  const auto chatted =
+      wire::parse_client_requests(batch(0, {{1, 93, chat}, {2, 65, aim}}));
+  require(chatted.records.size() == 2 && !chatted.opaque_tail &&
+              chatted.records[0].payload == chat &&
+              chatted.records[1].payload == aim &&
+              chatted.max_complete_sequence() == 2,
+          "Chat submission blocked the following reliable input");
+  for (std::size_t missing = 1; missing <= chat.size(); ++missing) {
+    auto truncated = chat;
+    truncated.resize(truncated.size() - missing);
+    rejects([&] { wire::parse_client_requests(batch(0, {{1, 93, truncated}})); },
+            "Truncated chat submission accepted");
   }
   // Original f1938 emits 53 periodically, even during ordinary movement.
   // A later input/Abandon must remain parseable and cumulatively acknowledgeable.
@@ -181,6 +209,30 @@ void command_two_session(florr::app::Sessions& sessions) {
   require(client.tick_ack() == 2 &&
               client.session.diagnostic().find("\"unsupportedTypes\":0") != std::string::npos,
           "Known petal-slot request was not cumulatively acknowledged");
+}
+void chat_session(florr::app::Sessions& sessions) {
+  Client client(sessions);
+  client.identify();
+  const auto chat = wire::Writer{}.cstring("hello").varuint(0).cstring("").bytes;
+  const auto aim = wire::Writer{}.u8(4).f32(-1.5707964f).f32(11.0f).u8(255).f32(1.0f).bytes;
+  require(client.send(batch(0, {{1, 93, chat}, {2, 65, aim}})).frames.empty(),
+          "Known chat request emitted the unsupported-action notice");
+  require(client.tick_ack() == 2 &&
+              client.session.diagnostic().find("\"unsupportedTypes\":0") != std::string::npos,
+          "Known chat request was not cumulatively acknowledged");
+}
+void idle_renderer_session(florr::app::Sessions& sessions) {
+  Client client(sessions);
+  client.identify();
+  const Bytes renderer_state{0x03, 0x80, 0x00, 0x00, 0x02};
+  const auto aim = wire::Writer{}.u8(4).f32(-1.5707964f).f32(11.0f).u8(255).f32(1.0f).bytes;
+  require(client.send(batch(0, {{1, 1, renderer_state}, {2, 65, aim}})).frames.empty(),
+          "Periodic renderer state emitted the unsupported-action notice");
+  const auto diagnostic = client.session.diagnostic();
+  require(client.tick_ack() == 2 &&
+              diagnostic.find("\"rendererStateRequests\":1") != std::string::npos &&
+              diagnostic.find("\"unsupportedTypes\":0") != std::string::npos,
+          "Periodic renderer state was not cumulatively acknowledged");
 }
 void reliable_session(florr::app::Sessions& sessions) {
   Client client(sessions);
@@ -673,6 +725,8 @@ int main() {
     florr::app::Sessions sessions(guests);
     request_boundaries();
     command_two_session(sessions);
+    chat_session(sessions);
+    idle_renderer_session(sessions);
     reliable_session(sessions);
     physical_resume(sessions);
     projection_lifecycle(sessions);
