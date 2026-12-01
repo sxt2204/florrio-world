@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace world::world {
+namespace florr::world {
 
 // One solid polygon in Garden map space. Rectangles are a frequent special case
 // (the tilesets express most wall pieces as axis-aligned objects), but the
@@ -106,4 +106,4 @@ class GardenMap {
   std::unique_ptr<core::QuadTree> index_;
 };
 
-}  // namespace world::world
+}  // namespace florr::world

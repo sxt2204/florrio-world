@@ -12,9 +12,9 @@
 #include <string>
 #include <type_traits>
 
-namespace core = ::world::core;
-namespace app = ::world::app;
-namespace w = ::world::world;
+namespace core = florr::core;
+namespace app = florr::app;
+namespace w = florr::world;
 
 namespace {
 static_assert(!std::is_invocable_v<decltype(&w::WorldCatalog::petal),
@@ -226,8 +226,8 @@ int main() {
 
     check(identity.map.compiled_sha256.has_value(), "compiled map digest is present");
 
-    check(!world::catalog::build_info().revision.empty(), "build info revision is rendered");
-    check(!world::catalog::build_info().build_type.empty(), "build info build type is rendered");
+    check(!florr::catalog::build_info().revision.empty(), "build info revision is rendered");
+    check(!florr::catalog::build_info().build_type.empty(), "build info build type is rendered");
   } catch (const std::exception& error) {
     std::cerr << "catalog test threw: " << error.what() << '\n';
     return 1;

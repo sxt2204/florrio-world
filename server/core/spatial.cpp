@@ -4,7 +4,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace world::core {
+namespace florr::core {
 namespace {
 constexpr int maximum_node_index = std::numeric_limits<int>::max();
 }
@@ -239,4 +239,4 @@ void QuadTree::query_at(std::size_t node_index, const Aabb& area,
   }
 }
 
-}  // namespace world::core
+}  // namespace florr::core

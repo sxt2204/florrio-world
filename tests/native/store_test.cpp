@@ -52,7 +52,7 @@ struct Database {
 void identities_and_restart(const std::filesystem::path& path) {
   std::string first, second;
   {
-    world::store::Guests guests(path);
+    florr::store::Guests guests(path);
     const auto fresh = guests.identify("");
     require(!fresh.restored && fresh.token.size() == 64,
             "New guest must receive a generated token");
@@ -102,7 +102,7 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Only the committed owner's result belongs in their outbox");
   }
   {
-    world::store::Guests reopened(path);
+    florr::store::Guests reopened(path);
     require(reopened.identify(first).restored && reopened.identify(second).restored,
             "Committed guest identities must survive host restart");
     const auto inventory = reopened.inventory(first);
@@ -131,14 +131,14 @@ void identities_and_restart(const std::filesystem::path& path) {
 }
 
 void concurrent_claim(const std::filesystem::path& path) {
-  world::store::Guests first(path), second(path);
+  florr::store::Guests first(path), second(path);
   const auto a = first.identify("").token;
   const auto b = second.identify("").token;
   std::atomic<unsigned> ready{};
-  world::store::PickupResult result_a, result_b;
+  florr::store::PickupResult result_a, result_b;
   std::exception_ptr error_a, error_b;
-  auto claim = [&](world::store::Guests& store, const std::string& token,
-                   world::store::PickupResult& result, std::exception_ptr& error) {
+  auto claim = [&](florr::store::Guests& store, const std::string& token,
+                   florr::store::PickupResult& result, std::exception_ptr& error) {
     ++ready;
     while (ready.load() != 2) {
       std::this_thread::yield();
@@ -163,7 +163,7 @@ void concurrent_claim(const std::filesystem::path& path) {
 }
 
 void failure_boundaries(const std::filesystem::path& path) {
-  world::store::Guests guests(path);
+  florr::store::Guests guests(path);
   const auto account = guests.identify("").token;
   Database control(path);
   control.execute("CREATE TRIGGER fail_outbox BEFORE INSERT ON pickup_outbox "
@@ -212,7 +212,7 @@ void migrations(const std::filesystem::path& path) {
                 "INSERT INTO guests(token) VALUES('preserved-v1-identity'); PRAGMA user_version=1;");
   }
   {
-    world::store::Guests migrated(path);
+    florr::store::Guests migrated(path);
     require(migrated.identify("preserved-v1-identity").restored &&
                 migrated.profile_version("preserved-v1-identity") == 0 &&
                 migrated.pickup("preserved-v1-identity", "post-migration", 1, 1).committed,
@@ -224,7 +224,7 @@ void migrations(const std::filesystem::path& path) {
   }
   bool rejected = false;
   try {
-    world::store::Guests future(path);
+    florr::store::Guests future(path);
   } catch (const std::runtime_error&) {
     rejected = true;
   }

@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace world::world {
+namespace florr::world {
 namespace {
 constexpr std::size_t maximum_catalog_bytes = 8 * 1024 * 1024;
 constexpr std::size_t expected_petals = petal_registry.size();
@@ -415,4 +415,4 @@ const MobDefinition& WorldCatalog::mob(Mob kind) const {
   return *value;
 }
 
-}  // namespace world::world
+}  // namespace florr::world

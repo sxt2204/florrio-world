@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace world::catalog {
+namespace florr::catalog {
 namespace {
 constexpr std::size_t maximum_package_bytes = 1024 * 1024;
 
@@ -275,4 +275,4 @@ ClientSnapshot ClientSnapshot::load(const std::filesystem::path& path) {
   return snapshot;
 }
 
-}  // namespace world::catalog
+}  // namespace florr::catalog

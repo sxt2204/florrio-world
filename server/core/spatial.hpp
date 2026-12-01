@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace world::core {
+namespace florr::core {
 
 // Deterministic quadtree over a fixed world box, adapted from legacy
 // engine/sim/quadtree.{hpp,cpp} (commit 2f90eed9). Differences from the source:
@@ -66,4 +66,4 @@ class QuadTree {
   std::size_t size_{};
 };
 
-}  // namespace world::core
+}  // namespace florr::core

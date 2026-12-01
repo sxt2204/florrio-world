@@ -5,7 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace world::sim {
+namespace florr::sim {
 namespace {
 InputResult rejected(InputResult result, InputError error, core::Vec2 position) {
   result.status = InputStatus::rejected;
@@ -194,4 +194,4 @@ std::optional<core::EntityId> LifeAuthority::body_of(core::ConnectionId connecti
   return found->second.body;
 }
 
-}  // namespace world::sim
+}  // namespace florr::sim

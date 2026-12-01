@@ -16,7 +16,7 @@
 ## C++
 
 - 类型、枚举与结构体用 `PascalCase`；函数、变量、`constexpr` 常量与枚举值用 `snake_case`。
-- 命名空间写成 `world::<domain>`，闭合处注明 `}  // namespace world::<domain>`。
+- 命名空间写成 `florr::<domain>`，闭合处注明 `}  // namespace florr::<domain>`。
 - 头文件以 `#pragma once` 开始。包含顺序为项目头、第三方头、标准库，三段之间空行，段内按字母序。
 - 单行 `if`/`for` 必须带花括号；格式化器不重排包含顺序，也不拆分字符串字面量。
 - 注释记录证据来源（原客户端偏移、构建号、观测日期）与取舍原因，不复述代码表面行为。

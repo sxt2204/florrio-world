@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-namespace world::core {
+namespace florr::core {
 
 using Nanoseconds = std::int64_t;
 
@@ -145,4 +145,4 @@ class WallTimer {
   bool started_{};
 };
 
-}  // namespace world::core
+}  // namespace florr::core

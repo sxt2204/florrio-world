@@ -5,7 +5,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace world::core {
+namespace florr::core {
 
 // Typed identifiers. A zero value means "unset" and is never allocated. The
 // tags exist only to make accidental mixing a compile error.
@@ -133,4 +133,4 @@ class IdSequence {
   std::uint64_t next_;
 };
 
-}  // namespace world::core
+}  // namespace florr::core

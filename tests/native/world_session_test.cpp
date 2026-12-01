@@ -12,11 +12,11 @@
 #include <numeric>
 #include <stdexcept>
 
-namespace app = ::world::app;
-namespace core = ::world::core;
-namespace sim = ::world::sim;
-namespace wire = ::world::wire;
-namespace w = ::world::world;
+namespace app = florr::app;
+namespace core = florr::core;
+namespace sim = florr::sim;
+namespace wire = florr::wire;
+namespace w = florr::world;
 using Bytes = app::Bytes;
 
 namespace {
@@ -257,7 +257,7 @@ void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
 }
 
 void abandon_and_reenter(const std::filesystem::path& path) {
-  ::world::store::Guests guests(path);
+  florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(13), garden(), 37, content_catalog());
   world.enqueue_fixture("empty");
   world.step(0.05);
@@ -303,7 +303,7 @@ void abandon_and_reenter(const std::filesystem::path& path) {
 }
 
 void replacement_pickup_resume(const std::filesystem::path& path, std::string& identity) {
-  ::world::store::Guests guests(path);
+  florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(11), garden(), 37, content_catalog());
   world.set_drop_epoch("integration-first-boot");
   world.enqueue_fixture("empty");
@@ -380,7 +380,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
 }
 
 void restart_profile(const std::filesystem::path& path, const std::string& identity) {
-  ::world::store::Guests guests(path);
+  florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(12), garden(), 37, content_catalog());
   world.set_drop_epoch("integration-second-boot");
   app::Sessions sessions(guests, &world);

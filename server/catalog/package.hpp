@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace world::catalog {
+namespace florr::catalog {
 
 struct PackageIdentity {
   std::string schema;
@@ -78,4 +78,4 @@ struct ClientSnapshot {
   [[nodiscard]] static ClientSnapshot load(const std::filesystem::path& path);
 };
 
-}  // namespace world::catalog
+}  // namespace florr::catalog

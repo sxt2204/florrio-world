@@ -8,8 +8,8 @@
 #include <map>
 #include <stdexcept>
 
-namespace wire = ::world::wire;
-using Bytes = world::app::Bytes;
+namespace wire = florr::wire;
+using Bytes = florr::app::Bytes;
 namespace {
 void require(bool value, const char* message) {
   if (!value) {
@@ -55,14 +55,14 @@ Bytes batch(std::uint32_t epoch, std::initializer_list<Request> requests) {
   return wire::Writer{}.u8(1).varuint(epoch).append(body.bytes).bytes;
 }
 struct Client {
-  world::app::Session session;
+  florr::app::Session session;
   wire::Codec codec;
   std::string connection_token;
-  explicit Client(world::app::Sessions& sessions) : session(sessions) {}
-  world::app::Result send(const Bytes& frame) {
+  explicit Client(florr::app::Sessions& sessions) : session(sessions) {}
+  florr::app::Result send(const Bytes& frame) {
     return session.receive(codec.encode_client(frame));
   }
-  std::vector<Bytes> consume(const world::app::Result& result) {
+  std::vector<Bytes> consume(const florr::app::Result& result) {
     std::vector<Bytes> logical;
     for (const auto& frame : result.frames) {
       logical.push_back(codec.decode_server(frame));
@@ -160,7 +160,7 @@ void request_boundaries() {
   rejects([] { wire::parse_client_ack(Bytes{4, 0, 1, 2}); }, "Receipt trailing bytes accepted");
   rejects([] { wire::parse_resume_hello(Bytes{49, 0}); }, "Empty resume token accepted");
 }
-void reliable_session(world::app::Sessions& sessions) {
+void reliable_session(florr::app::Sessions& sessions) {
   Client client(sessions);
   require(client.session.tick().frames.empty(), "Unidentified connection emitted world state");
   const auto token = client.identify();
@@ -206,14 +206,14 @@ void reliable_session(world::app::Sessions& sessions) {
       restored.identify(token) == token && restored.tick_ack() == 0,
       "A fresh physical guest connection did not restore identity with a clean transport baseline");
 }
-void physical_resume(world::app::Sessions& sessions) {
+void physical_resume(florr::app::Sessions& sessions) {
   Client primary(sessions);
   primary.identify();
   const auto token = primary.connection_token;
   primary.send(batch(0, {{1, 26, {}}}));
   require(primary.tick_ack() == 1, "Primary socket did not ACK first request");
   const auto resume = wire::Writer{}.u8(49).cstring(token).bytes;
-  auto check_resume = [](Client& client, const world::app::Result& result, std::uint32_t ack) {
+  auto check_resume = [](Client& client, const florr::app::Result& result, std::uint32_t ack) {
     require(!result.close && result.frames.size() == 1,
             "Resume reapplied identity/profile or failed");
     const auto logical = client.consume(result);
@@ -254,8 +254,8 @@ void physical_resume(world::app::Sessions& sessions) {
   require(missing.close && unknown.consume(missing) == std::vector<Bytes>({{0, 4}}),
           "An unknown connection token created an independent logical world");
 }
-void projection_lifecycle(world::app::Sessions& sessions) {
-  using Step = world::app::ProjectionStep;
+void projection_lifecycle(florr::app::Sessions& sessions) {
+  using Step = florr::app::ProjectionStep;
   Client client(sessions);
   client.identify();
   // The baseline is the original start page: no local player is projected
@@ -347,7 +347,7 @@ void projection_lifecycle(world::app::Sessions& sessions) {
           "Stale test frame changed authoritative world state");
   rejects_step(Step::stale);
 }
-void world_receipts(world::app::Sessions& sessions) {
+void world_receipts(florr::app::Sessions& sessions) {
   Client client(sessions);
   client.identify();
   client.tick_ack();
@@ -503,8 +503,8 @@ struct RetainedWorld {
             "Recovery frame lost its complete trailer");
   }
 };
-void unconfirmed_projection_resume(world::app::Sessions& sessions) {
-  using Step = world::app::ProjectionStep;
+void unconfirmed_projection_resume(florr::app::Sessions& sessions) {
+  using Step = florr::app::ProjectionStep;
   for (unsigned phase = 0; phase <= 3; ++phase) {
     Client primary(sessions);
     const auto identity = primary.identify();
@@ -604,7 +604,7 @@ void unconfirmed_projection_resume(world::app::Sessions& sessions) {
             "One connection's pending projection polluted a fresh logical baseline");
   }
 }
-void ready_before_spawn_resume(world::app::Sessions& sessions) {
+void ready_before_spawn_resume(florr::app::Sessions& sessions) {
   Client primary(sessions);
   primary.identify();
   const auto token = primary.connection_token;
@@ -628,10 +628,10 @@ void ready_before_spawn_resume(world::app::Sessions& sessions) {
   require(retained.players.size() == 1 && retained.records_read == 0,
           "Spawn was duplicated after the rebuild already installed the player");
 }
-void rejected_identification(world::app::Sessions& sessions) {
+void rejected_identification(florr::app::Sessions& sessions) {
   for (const auto& frame : {hello("", "wrong-build"), Bytes{48, 'x'}, Bytes{255}, Bytes{}}) {
     Client client(sessions);
-    world::app::Result result;
+    florr::app::Result result;
     if (frame.empty() || frame[0] == 255) {
       result = client.session.receive(frame);
     } else {
@@ -647,8 +647,8 @@ void rejected_identification(world::app::Sessions& sessions) {
 int main() {
   try {
     TemporaryDirectory temporary;
-    world::store::Guests guests(temporary.path / "guests.sqlite");
-    world::app::Sessions sessions(guests);
+    florr::store::Guests guests(temporary.path / "guests.sqlite");
+    florr::app::Sessions sessions(guests);
     request_boundaries();
     reliable_session(sessions);
     physical_resume(sessions);

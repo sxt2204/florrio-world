@@ -7,7 +7,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace world::world {
+namespace florr::world {
 namespace {
 constexpr double player_radius = 25;
 constexpr double mob_radius = 30;
@@ -1127,4 +1127,4 @@ std::string WorldInstance::digest() const {
   return out.str();
 }
 
-}  // namespace world::world
+}  // namespace florr::world

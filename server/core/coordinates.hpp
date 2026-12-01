@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-namespace world::core {
+namespace florr::core {
 
 // The four coordinate spaces are kept separate on purpose:
 //   TilePosition       - map tile space, as stored in the original TMJ;
@@ -112,4 +112,4 @@ struct CoordinateMapping {
   }
 };
 
-}  // namespace world::core
+}  // namespace florr::core

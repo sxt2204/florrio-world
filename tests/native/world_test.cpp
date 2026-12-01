@@ -10,9 +10,9 @@
 #include <stdexcept>
 #include <string>
 
-namespace core = ::world::core;
-namespace sim = ::world::sim;
-namespace w = ::world::world;
+namespace core = florr::core;
+namespace sim = florr::sim;
+namespace w = florr::world;
 
 namespace {
 int failures{};

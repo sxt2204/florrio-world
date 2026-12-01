@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-namespace world::sim {
+namespace florr::sim {
 
 // One simulated body. A body survives connection changes; LifeId names the life
 // that currently owns it. Position is simulation space (binary64).
@@ -56,4 +56,4 @@ class EntityStore {
   std::size_t size_{};
 };
 
-}  // namespace world::sim
+}  // namespace florr::sim

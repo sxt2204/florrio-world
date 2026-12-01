@@ -35,9 +35,9 @@ struct Connection : std::enable_shared_from_this<Connection> {
   beast::flat_buffer buffer;
   http::request<http::string_body> request;
   asio::steady_timer timer;
-  world::app::Session app;
+  florr::app::Session app;
   Host& host;
-  std::deque<world::app::Bytes> outgoing;
+  std::deque<florr::app::Bytes> outgoing;
   std::size_t queued_bytes{};
   bool stopped{}, closing{}, latency{}, upgraded{};
   websocket::close_code close_code{websocket::close_code::protocol_error};
@@ -46,7 +46,7 @@ struct Connection : std::enable_shared_from_this<Connection> {
   void start();
   void read();
   void schedule();
-  void deliver(world::app::Result result);
+  void deliver(florr::app::Result result);
   void write();
   void close();
   void stop();
@@ -54,13 +54,13 @@ struct Connection : std::enable_shared_from_this<Connection> {
 struct Host {
   asio::io_context io{1};
   tcp::acceptor listener;
-  world::store::Guests guests;
-  ::world::world::WorldInstance world;
-  world::app::Sessions sessions;
+  florr::store::Guests guests;
+  florr::world::WorldInstance world;
+  florr::app::Sessions sessions;
   asio::steady_timer world_timer;
-  const world::app::StartupIdentity& startup;
-  world::core::Intervals intervals;
-  world::net::DevAccess dev;
+  const florr::app::StartupIdentity& startup;
+  florr::core::Intervals intervals;
+  florr::net::DevAccess dev;
   std::set<std::shared_ptr<Connection>> connections;
   std::uint64_t next_id{1}, accepted{}, closed{}, websocket_accepted{}, websocket_closed{};
   std::string origin;
@@ -69,10 +69,10 @@ struct Host {
   std::uint64_t queue_overflows{}, projection_failures{};
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
   Host(unsigned short port, std::filesystem::path database, std::string origin,
-       const world::app::StartupIdentity& startup)
+       const florr::app::StartupIdentity& startup)
       : listener(io, {asio::ip::address_v4::loopback(), port}),
         guests(database),
-        world(::world::core::WorldInstanceId(1), startup.garden, 1, startup.content),
+        world(florr::core::WorldInstanceId(1), startup.garden, 1, startup.content),
         sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256),
         world_timer(io),
         startup(startup),
@@ -81,7 +81,7 @@ struct Host {
     if (!startup.garden) {
       throw std::runtime_error("The host requires a compiled Garden map");
     }
-    ::world::world::CombatRules combat_rules;
+    florr::world::CombatRules combat_rules;
     combat_rules.contact_cooldown = startup.rules.numeric_parameter("combat.contact_cooldown");
     combat_rules.orbit_speed = startup.rules.numeric_parameter("combat.orbit_speed");
     combat_rules.neutral_radius = startup.rules.numeric_parameter("combat.neutral_radius");
@@ -169,7 +169,7 @@ struct Host {
                "\",\"session\":" + connection->app.diagnostic() + "}";
     }
     value += "],\"world\":{\"tick\":" + std::to_string(world.tick()) +
-             ",\"digest\":\"" + ::world::core::sha256_hex(world.digest()) + "\",\"manualClock\":" + (manual_clock ? "true" : "false") +
+             ",\"digest\":\"" + florr::core::sha256_hex(world.digest()) + "\",\"manualClock\":" + (manual_clock ? "true" : "false") +
              ",\"eventCursor\":" + std::to_string(world.event_cursor()) +
              ",\"committedPickups\":" + std::to_string(guests.pickup_count()) +
              ",\"entities\":[";
@@ -178,10 +178,10 @@ struct Host {
       if (!first) value += ',';
       first = false;
       value += "{\"slot\":" + std::to_string(entity.id.slot) + ",\"generation\":" + std::to_string(entity.id.generation) +
-               ",\"life\":" + std::to_string(entity.life.value()) + ",\"kind\":\"" + ::world::world::entity_kind_name(entity.kind) +
-               "\",\"type\":" + std::to_string(::world::world::client_entity_type(
+               ",\"life\":" + std::to_string(entity.life.value()) + ",\"kind\":\"" + florr::world::entity_kind_name(entity.kind) +
+               "\",\"type\":" + std::to_string(florr::world::client_entity_type(
                    entity.kind, entity.petal, entity.mob)) +
-               ",\"rarity\":" + std::to_string(::world::world::client_rarity(entity.rarity)) +
+               ",\"rarity\":" + std::to_string(florr::world::client_rarity(entity.rarity)) +
                ",\"x\":" + std::to_string(entity.position.x) + ",\"y\":" + std::to_string(entity.position.y) +
                ",\"blocked\":" + std::string(world.map().blocked(entity.position, entity.collision_radius) ? "true" : "false") +
                ",\"collisionRadius\":" + std::to_string(entity.collision_radius) +
@@ -196,7 +196,7 @@ struct Host {
       value += "{\"ownerLife\":" + std::to_string(petal.owner_life.value()) +
                ",\"slot\":" + std::to_string(petal.entity.slot) +
                ",\"generation\":" + std::to_string(petal.entity.generation) +
-               ",\"type\":" + std::to_string(::world::world::client_petal(petal.kind)) +
+               ",\"type\":" + std::to_string(florr::world::client_petal(petal.kind)) +
                ",\"phase\":" + std::to_string(petal.phase) +
                ",\"reloadRemaining\":" + std::to_string(petal.reload_remaining) + "}";
     }
@@ -223,16 +223,16 @@ Connection::Connection(tcp::socket socket, Host& owner, std::uint64_t connection
       id(connection_id) {}
 void Host::configure_dev_access() {
   dev.diagnostic = [this] { return diagnostic(); };
-  dev.each_game_session = [this](const std::function<bool(world::net::DevSession&)>& action) {
+  dev.each_game_session = [this](const std::function<bool(florr::net::DevSession&)>& action) {
     const auto snapshot = connections;
     for (const auto& connection : snapshot) {
       if (!connection->upgraded || connection->latency || connection->closing ||
           connection->stopped || !connection->app.publishes()) {
         continue;
       }
-      world::net::DevSession session{
+      florr::net::DevSession session{
           connection->app,
-          [connection](world::app::Result result) { connection->deliver(std::move(result)); }};
+          [connection](florr::app::Result result) { connection->deliver(std::move(result)); }};
       if (!action(session)) {
         break;
       }
@@ -262,7 +262,7 @@ void Host::configure_dev_access() {
   dev.kill_world_player = [this]() {
     for (const auto& [account, record] : world.players().records()) {
       (void)account;
-      if (record.phase == ::world::sim::PlayerPhase::alive) {
+      if (record.phase == florr::sim::PlayerPhase::alive) {
         world.enqueue_kill(record.life);
         return std::string("{\"life\":") + std::to_string(record.life.value()) + "}";
       }
@@ -272,7 +272,7 @@ void Host::configure_dev_access() {
   dev.respawn_world_player = [this]() {
     for (const auto& [account, record] : world.players().records()) {
       (void)account;
-      if (record.phase == ::world::sim::PlayerPhase::dead && record.controller.valid()) {
+      if (record.phase == florr::sim::PlayerPhase::dead && record.controller.valid()) {
         world.enqueue_respawn(record.controller, record.life);
         return std::string("{\"life\":") + std::to_string(record.life.value()) + "}";
       }
@@ -340,12 +340,12 @@ void Connection::start() {
         std::string body = "{\"error\":\"Unknown local World route\"}";
         if (request.target() == "/world/health" && request.method() == http::verb::get) {
           status = 200;
-          body = world::app::health_record(self->host.startup);
+          body = florr::app::health_record(self->host.startup);
         }
         const std::string_view method(request.method_string().data(),
                                       request.method_string().size());
         const std::string_view target(request.target().data(), request.target().size());
-        const auto dev = world::net::handle_dev_request({method, target}, self->host.dev);
+        const auto dev = florr::net::handle_dev_request({method, target}, self->host.dev);
         if (dev.handled) {
           status = dev.status;
           body = dev.body;
@@ -371,7 +371,7 @@ void Connection::read() {
       self->deliver({{}, true, "World requires binary frames"});
       return;
     }
-    world::app::Bytes bytes(length);
+    florr::app::Bytes bytes(length);
     asio::buffer_copy(asio::buffer(bytes), self->buffer.data());
     self->buffer.consume(length);
     if (self->latency) {
@@ -406,7 +406,7 @@ void Connection::schedule() {
     }
   });
 }
-void Connection::deliver(world::app::Result result) {
+void Connection::deliver(florr::app::Result result) {
   if (stopped || closing) {
     return;
   }
@@ -521,18 +521,18 @@ int main(int argc, char** argv) {
       throw std::runtime_error("Invalid port");
     }
     const std::filesystem::path data_root = data;
-    const auto identity = world::app::load_identity(data_root);
+    const auto identity = florr::app::load_identity(data_root);
     if (database.empty()) {
       database = (data_root / "local" / "guests.sqlite").string();
     }
-    std::cout << world::app::startup_record(identity) << std::endl;
+    std::cout << florr::app::startup_record(identity) << std::endl;
     Host host(static_cast<unsigned short>(port), database, origin, identity);
     asio::signal_set signals(host.io, SIGINT, SIGTERM);
     signals.async_wait([&host](beast::error_code, int) { host.io.stop(); });
     host.accept();
     std::cout << "{\"event\":\"listening\",\"port\":" << host.listener.local_endpoint().port()
               << ",\"build\":\"" << identity.client.build << "\",\"revision\":\""
-              << world::catalog::build_info().revision << "\"}" << std::endl;
+              << florr::catalog::build_info().revision << "\"}" << std::endl;
     host.io.run();
   } catch (const std::exception& error) {
     std::cerr << error.what() << std::endl;

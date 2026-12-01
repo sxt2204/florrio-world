@@ -7,7 +7,7 @@
 #include <iomanip>
 #include <sstream>
 
-namespace world::sim {
+namespace florr::sim {
 namespace {
 std::string bits(double value) {
   std::ostringstream out;
@@ -40,4 +40,4 @@ StateDigest state_digest(const EntityStore& store, const LifeAuthority& authorit
   return {std::move(canonical), std::move(digest)};
 }
 
-}  // namespace world::sim
+}  // namespace florr::sim

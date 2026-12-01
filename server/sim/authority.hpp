@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-namespace world::sim {
+namespace florr::sim {
 
 enum class ActivateStatus : std::uint8_t {
   activated,
@@ -94,4 +94,4 @@ class LifeAuthority {
   std::uint64_t rejected_inputs_{};
 };
 
-}  // namespace world::sim
+}  // namespace florr::sim

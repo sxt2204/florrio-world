@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace world::core {
+namespace florr::core {
 
 // Ported from legacy engine/core/byte_reader.hpp (commit 2f90eed9). The
 // little-endian framing and the cursor semantics are retained; the legacy
@@ -172,4 +172,4 @@ class ByteWriter {
   [[nodiscard]] std::vector<std::uint8_t> take() { return std::move(bytes); }
 };
 
-}  // namespace world::core
+}  // namespace florr::core

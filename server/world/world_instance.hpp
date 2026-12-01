@@ -19,7 +19,7 @@
 #include <string_view>
 #include <vector>
 
-namespace world::world {
+namespace florr::world {
 
 enum class EntityKind : std::uint8_t {
   player,
@@ -334,4 +334,4 @@ class WorldInstance {
   std::optional<std::string> fixture_requested_;
 };
 
-}  // namespace world::world
+}  // namespace florr::world

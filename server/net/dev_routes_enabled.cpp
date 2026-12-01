@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace world::net {
+namespace florr::net {
 namespace {
 std::optional<std::string_view> query_value(std::string_view target, std::string_view key) {
   const auto question = target.find('?');
@@ -144,4 +144,4 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
   return {};
 }
 
-}  // namespace world::net
+}  // namespace florr::net

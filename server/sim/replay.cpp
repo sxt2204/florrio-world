@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace world::sim {
+namespace florr::sim {
 namespace {
 constexpr std::size_t maximum_commands = 100'000;
 constexpr std::size_t maximum_lives = 4096;
@@ -175,4 +175,4 @@ ReplayOutcome run_replay(const ReplayLog& log) {
   return outcome;
 }
 
-}  // namespace world::sim
+}  // namespace florr::sim

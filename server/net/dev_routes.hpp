@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace world::net {
+namespace florr::net {
 
 struct DevRequest {
   std::string_view method;
@@ -41,4 +41,4 @@ struct DevAccess {
 
 [[nodiscard]] DevReply handle_dev_request(const DevRequest& request, const DevAccess& access);
 
-}  // namespace world::net
+}  // namespace florr::net

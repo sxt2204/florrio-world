@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 
-namespace world::sim {
+namespace florr::sim {
 
 struct StateDigest {
   std::string canonical;
@@ -20,4 +20,4 @@ struct StateDigest {
 [[nodiscard]] StateDigest state_digest(const EntityStore& store, const LifeAuthority& authority,
                                        std::uint64_t tick);
 
-}  // namespace world::sim
+}  // namespace florr::sim

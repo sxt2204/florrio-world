@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-namespace world::world {
+namespace florr::world {
 
 core::WorldInstanceId InstanceRegistry::create(core::MapId map) {
   if (!map.valid()) {
@@ -32,4 +32,4 @@ std::optional<core::MapId> InstanceRegistry::map_of(core::WorldInstanceId id) co
   return found->second;
 }
 
-}  // namespace world::world
+}  // namespace florr::world

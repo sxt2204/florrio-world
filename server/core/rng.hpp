@@ -7,7 +7,7 @@
 #include <span>
 #include <string_view>
 
-namespace world::core {
+namespace florr::core {
 
 // Separable random streams. Each stream advances independently so a change in
 // the number of nearby monsters cannot change an already committed economic
@@ -73,4 +73,4 @@ class SystemEntropy final : public EntropySource {
   std::random_device device_;
 };
 
-}  // namespace world::core
+}  // namespace florr::core

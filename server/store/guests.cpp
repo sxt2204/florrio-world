@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace world::store {
+namespace florr::store {
 namespace {
 void check(int rc, sqlite3* db) {
   if (rc != SQLITE_OK && rc != SQLITE_DONE && rc != SQLITE_ROW) {
@@ -335,4 +335,4 @@ void Guests::acknowledge_pickup(const std::string& token, const std::string& dro
   update.text(db_, 2, drop_key);
   update.step(db_);
 }
-}  // namespace world::store
+}  // namespace florr::store

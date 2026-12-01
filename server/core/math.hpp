@@ -3,7 +3,7 @@
 #include <cmath>
 #include <optional>
 
-namespace world::core {
+namespace florr::core {
 
 // Simulation-space vector. Coordinates are binary64 inside the server; the
 // original client receives f32 (see numeric.hpp). Whether the official server
@@ -116,4 +116,4 @@ struct Aabb {
   return {center.x - radius, center.y - radius, center.x + radius, center.y + radius};
 }
 
-}  // namespace world::core
+}  // namespace florr::core

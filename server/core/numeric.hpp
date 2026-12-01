@@ -5,7 +5,7 @@
 #include <limits>
 #include <optional>
 
-namespace world::core {
+namespace florr::core {
 
 // Numeric contract (docs/simulation-contract.md):
 //  - authoritative simulation state is binary64;
@@ -99,4 +99,4 @@ inline constexpr double tiny_speed = 1e-6;
   return value + amount;
 }
 
-}  // namespace world::core
+}  // namespace florr::core

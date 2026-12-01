@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace world::sim {
+namespace florr::sim {
 
 // One movement command in a replay log. The tick is advisory ordering: a replay
 // applies commands in file order at explicit tick boundaries, so a log cannot
@@ -48,4 +48,4 @@ struct ReplayOutcome {
 // seed produce the same digest on every run of the same executable.
 [[nodiscard]] ReplayOutcome run_replay(const ReplayLog& log);
 
-}  // namespace world::sim
+}  // namespace florr::sim

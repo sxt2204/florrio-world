@@ -9,7 +9,7 @@
 #include <sstream>
 #include <string>
 
-namespace wire = ::world::wire;
+namespace wire = florr::wire;
 using Bytes = wire::Codec::Bytes;
 
 void require(bool condition, const std::string& message) {

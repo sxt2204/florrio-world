@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace core = ::world::core;
+namespace core = florr::core;
 
 namespace {
 int failures{};

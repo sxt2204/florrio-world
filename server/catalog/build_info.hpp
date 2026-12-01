@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-namespace world::catalog {
+namespace florr::catalog {
 
 // Values generated at CMake configure time (cmake/build_info.cpp.in). The
 // revision is the repository commit visible to the configure step plus a dirty
@@ -18,4 +18,4 @@ struct BuildInfo {
 
 [[nodiscard]] const BuildInfo& build_info();
 
-}  // namespace world::catalog
+}  // namespace florr::catalog

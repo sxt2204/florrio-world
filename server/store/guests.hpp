@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace world::store {
+namespace florr::store {
 
 struct Guest {
   std::string token;
@@ -63,4 +63,4 @@ class Guests {
   sqlite3* db_{};
   mutable std::mutex mutex_;
 };
-}  // namespace world::store
+}  // namespace florr::store

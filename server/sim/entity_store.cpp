@@ -3,7 +3,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace world::sim {
+namespace florr::sim {
 namespace {
 constexpr std::uint32_t reserved_slot = 0;
 constexpr std::uint32_t maximum_generation = std::numeric_limits<std::uint32_t>::max();
@@ -93,4 +93,4 @@ void EntityStore::clear() {
   size_ = 0;
 }
 
-}  // namespace world::sim
+}  // namespace florr::sim

@@ -5,7 +5,7 @@
 #include <map>
 #include <optional>
 
-namespace world::world {
+namespace florr::world {
 
 // Long-lived world instances are owned by their instance ID and map, never by a
 // wave/match ordinal. The registry only allocates and records identity; G2 adds
@@ -28,4 +28,4 @@ class InstanceRegistry {
   std::map<core::WorldInstanceId, core::MapId> instances_;
 };
 
-}  // namespace world::world
+}  // namespace florr::world

@@ -133,8 +133,8 @@ G2/G3 已恢复/登记：
 
 ## 9. G2/G3 扩展
 
-- 地图：`world::world::GardenMap` 只依赖 `core`，从 `data/maps/garden.compiled.json` 加载 121×121、512 单位的 Garden；碰撞由 tileset 的 tile objectgroup（非 `covers_everything`）加 map 的 `collisions` objectgroup 生成，经 `QuadTree` 索引。
-- 世界：`world::world::WorldInstance` 拥有 `EntityStore`、`LifeAuthority`、`PlayerRegistry`、实体 profile、掉落容器、事件日志和有界队列。网络层只调用 `enqueue_join/leave/input/kill/respawn`；`step(dt)` 是唯一改变权威状态的入口。
+- 地图：`florr::world::GardenMap` 只依赖 `core`，从 `data/maps/garden.compiled.json` 加载 121×121、512 单位的 Garden；碰撞由 tileset 的 tile objectgroup（非 `covers_everything`）加 map 的 `collisions` objectgroup 生成，经 `QuadTree` 索引。
+- 世界：`florr::world::WorldInstance` 拥有 `EntityStore`、`LifeAuthority`、`PlayerRegistry`、实体 profile、掉落容器、事件日志和有界队列。网络层只调用 `enqueue_join/leave/input/kill/respawn`；`step(dt)` 是唯一改变权威状态的入口。
 - 生命：`PlayerRegistry` 实现 `alive → dead → alive(new LifeId)`、`disconnected` 保留、`voluntary/expired` 删除；重复账号连接重绑控制票据而不是创建第二身体。详见 `docs/player-life.md`。
 
 ## 10. 退出条件对照（W2.2 / G1）

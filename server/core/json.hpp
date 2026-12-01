@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace world::core {
+namespace florr::core {
 
 class JsonError : public std::runtime_error {
  public:
@@ -70,4 +70,4 @@ class JsonValue {
 [[nodiscard]] std::string read_text_file(const std::filesystem::path& path,
                                          std::size_t max_bytes = 1024 * 1024);
 
-}  // namespace world::core
+}  // namespace florr::core

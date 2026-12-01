@@ -6,7 +6,7 @@
 #include <optional>
 #include <stdexcept>
 
-namespace world::world {
+namespace florr::world {
 
 enum class PetalEffect {
   contact,
@@ -118,4 +118,4 @@ class RarityTable {
   std::array<std::optional<Row>, rarity_count> rows_{};
 };
 
-}  // namespace world::world
+}  // namespace florr::world

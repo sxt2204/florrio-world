@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace world::world {
+namespace florr::world {
 
 template <class Kind>
 struct ContentIdentity {
@@ -456,4 +456,4 @@ inline constexpr std::array<ContentIdentity<Rarity>, 10> rarity_registry{{
     {Rarity::unique, "unique", 9},
 }};
 
-}  // namespace world::world
+}  // namespace florr::world

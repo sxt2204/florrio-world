@@ -16,7 +16,7 @@
 #include <vector>
 #include <utility>
 
-namespace world::app {
+namespace florr::app {
 
 using Bytes = std::vector<std::uint8_t>;
 struct Result {
@@ -57,7 +57,7 @@ struct LogicalSession {
   bool world_baseline{};
   bool fixture_mode{};
   std::optional<sim::PlayerInput> pending_input;
-  ::world::world::WorldInstance* world{};
+  world::WorldInstance* world{};
   std::uint32_t next_handle{32772};
   std::vector<std::uint32_t> pending_deletions;
   std::uint32_t entity_handle{32769};
@@ -86,19 +86,19 @@ struct LogicalSession {
 };
 class Sessions {
  public:
-  explicit Sessions(store::Guests& guests, ::world::world::WorldInstance* world = nullptr,
+  explicit Sessions(store::Guests& guests, world::WorldInstance* world = nullptr,
                     std::string rules_version = "w2-local-pickup/1")
       : guests_(guests), rules_version_(std::move(rules_version)), world_(world) {}
-  [[nodiscard]] ::world::world::WorldInstance* world() const { return world_; }
+  [[nodiscard]] world::WorldInstance* world() const { return world_; }
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
-  bool commit_pickup(core::AccountId account, const ::world::world::DroppedItem& drop);
+  bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
 
  private:
   friend class Session;
   store::Guests& guests_;
   std::string rules_version_;
-  ::world::world::WorldInstance* world_{};
+  world::WorldInstance* world_{};
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   std::uint64_t next_connection_{1}, next_group_{1};
@@ -137,4 +137,4 @@ class Session {
   void leave_world();
   Result tick_world();
 };
-}  // namespace world::app
+}  // namespace florr::app

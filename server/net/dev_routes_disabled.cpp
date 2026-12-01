@@ -1,6 +1,6 @@
 #include "net/dev_routes.hpp"
 
-namespace world::net {
+namespace florr::net {
 
 // Production build: no development route exists. The host falls through to its
 // normal 404 path, and this translation unit contains no route string, so the
@@ -8,4 +8,4 @@ namespace world::net {
 // live world from local HTTP.
 DevReply handle_dev_request(const DevRequest&, const DevAccess&) { return {}; }
 
-}  // namespace world::net
+}  // namespace florr::net

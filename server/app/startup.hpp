@@ -9,7 +9,7 @@
 #include <memory>
 #include <string>
 
-namespace world::app {
+namespace florr::app {
 
 // Everything the host must log before it accepts a socket: build/revision
 // identity plus the exact rules, map and client packages it loaded.
@@ -17,12 +17,12 @@ struct StartupIdentity {
   catalog::ClientSnapshot client;
   catalog::RulesPackage rules;
   catalog::MapPackage map;
-  std::shared_ptr<::world::world::WorldCatalog> content;
+  std::shared_ptr<world::WorldCatalog> content;
   std::filesystem::path client_path;
   std::filesystem::path rules_path;
   std::filesystem::path map_path;
   std::filesystem::path catalog_path;
-  std::shared_ptr<::world::world::GardenMap> garden;
+  std::shared_ptr<world::GardenMap> garden;
   core::Intervals intervals;
   std::uint32_t max_catch_up_steps{};
 };
@@ -34,4 +34,4 @@ struct StartupIdentity {
 [[nodiscard]] std::string startup_record(const StartupIdentity& identity);
 [[nodiscard]] std::string health_record(const StartupIdentity& identity);
 
-}  // namespace world::app
+}  // namespace florr::app

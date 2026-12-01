@@ -4,7 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace world::sim {
+namespace florr::sim {
 namespace {
 constexpr double maximum_tick_seconds = 1.0;
 }  // namespace
@@ -253,4 +253,4 @@ std::size_t PlayerRegistry::live_count() const {
       records_.begin(), records_.end(),
       [](const auto& entry) { return entry.second.phase == PlayerPhase::alive; }));
 }
-}  // namespace world::sim
+}  // namespace florr::sim

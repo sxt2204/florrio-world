@@ -12,26 +12,25 @@
 #include <random>
 #include <sstream>
 
-namespace world::app {
+namespace florr::app {
 
-namespace wire = ::world::wire;
-namespace content = ::world::world;
+namespace content = world;
 namespace {
-::world::core::AccountId account_from_token(std::string_view token) {
+core::AccountId account_from_token(std::string_view token) {
   // Visitor tokens are opaque credentials; the account identity is a stable
   // non-reversible projection so the world never stores the credential itself.
-  const auto digest = ::world::core::sha256_hex(token);
+  const auto digest = core::sha256_hex(token);
   std::uint64_t value{};
   for (std::size_t i = 0; i < 16; ++i) {
     const char digit = digest[i];
     value = (value << 4) | static_cast<std::uint64_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
   }
-  return ::world::core::AccountId(value == 0 ? 1 : value);
+  return core::AccountId(value == 0 ? 1 : value);
 }
-std::uint16_t wire_angle(const ::world::world::WorldEntityView& entity) {
+std::uint16_t wire_angle(const world::WorldEntityView& entity) {
   // Player flowers stay upright; facing still drives authoritative movement
   // and aimed petals/projectiles, whose own transforms retain their rotation.
-  if (entity.kind == ::world::world::EntityKind::player) {
+  if (entity.kind == world::EntityKind::player) {
     return 0;
   }
   const double angle = std::atan2(entity.facing.y, entity.facing.x);
@@ -107,7 +106,7 @@ std::vector<Bytes> world_region_records() {
       wire::garden_region_delta(region_handle),
   };
 }
-std::uint32_t handle_for(LogicalSession& state, ::world::core::EntityId id) {
+std::uint32_t handle_for(LogicalSession& state, core::EntityId id) {
   if (id == state.body) {
     state.wire_handles[id] = state.entity_handle;
     return state.entity_handle;
@@ -124,7 +123,7 @@ std::uint32_t handle_for(LogicalSession& state, ::world::core::EntityId id) {
   return handle;
 }
 std::vector<Bytes> world_entity_records(LogicalSession& state,
-                                        const ::world::world::WorldEntityView& entity,
+                                        const world::WorldEntityView& entity,
                                         bool appearance = true) {
   const auto handle = handle_for(state, entity.id);
   // Simulation positions are absolute for every kind, including orbiting petals.
@@ -135,10 +134,10 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
                                     entity.name, 0};
   std::vector<Bytes> records{wire::full_transform_entity(projected, parent)};
   if (appearance) {
-    records.push_back(entity.kind == ::world::world::EntityKind::player
+    records.push_back(entity.kind == world::EntityKind::player
                           ? wire::basic_appearance_delta(projected)
                           : wire::entity_style_delta(projected.handle, entity.name));
-    using Kind = ::world::world::EntityKind;
+    using Kind = world::EntityKind;
     if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
       records.push_back(wire::petal_appearance_delta(handle, content::client_petal(entity.petal),
                                                     content::client_rarity(entity.rarity)));
@@ -191,7 +190,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
   const auto bodies = world->visible_entities();
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
-  std::set<::world::core::EntityId> present;
+  std::set<core::EntityId> present;
   const auto* player = world->players().find_life(state.life);
   const auto* player_body =
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
@@ -307,7 +306,7 @@ bool Sessions::current(const std::shared_ptr<LogicalSession>& state) const {
   return found != by_identity_.end() && found->second.lock() == state;
 }
 bool Sessions::commit_pickup(core::AccountId account,
-                             const ::world::world::DroppedItem& drop) {
+                             const world::DroppedItem& drop) {
   for (const auto& [token, state] : sessions_) {
     (void)token;
     if (state->account != account || !current(state)) {
@@ -356,13 +355,13 @@ void Session::disconnect() {
     state_->connections.erase(connection_);
     state_->last_seen = std::chrono::steady_clock::now();
     if (auto* world = sessions_.world(); world != nullptr && state_->account.valid()) {
-      world->enqueue_leave(::world::core::ConnectionId(connection),
-                             ::world::sim::LeaveKind::disconnected);
+      world->enqueue_leave(core::ConnectionId(connection),
+                           sim::LeaveKind::disconnected);
       if (state_->playing && !state_->connections.empty() && sessions_.current(state_)) {
         if (state_->control_connection == connection) {
           state_->control_connection = *state_->connections.begin();
           world->enqueue_join(state_->account,
-                              ::world::core::ConnectionId(state_->control_connection));
+                              core::ConnectionId(state_->control_connection));
         }
       }
     }
@@ -455,7 +454,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       }
       if (auto* world = sessions_.world(); world != nullptr && state_->playing &&
                                             state_->account.valid()) {
-        world->enqueue_join(state_->account, ::world::core::ConnectionId(connection_));
+        world->enqueue_join(state_->account, core::ConnectionId(connection_));
       }
       identified_ = true;
       if (resuming) {
@@ -605,9 +604,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               const auto distance = fields.f32();
               const auto field3 = fields.u8();
               const auto zoom = fields.f32();
-              const ::world::sim::PlayerInput input{request.sequence, buttons, angle, distance,
-                                                    field3, zoom};
-              const auto control = ::world::core::ConnectionId(
+              const sim::PlayerInput input{request.sequence, buttons, angle, distance,
+                                           field3, zoom};
+              const auto control = core::ConnectionId(
                   state_->control_connection != 0 ? state_->control_connection : connection_);
               if (auto* world = sessions_.world(); world != nullptr && state_->life.valid()) {
                 world->enqueue_input(control, state_->life, input);
@@ -625,7 +624,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->spawn_pending = true;
             state_->control_connection = connection_;
             if (auto* world = sessions_.world(); world != nullptr) {
-              world->enqueue_join(state_->account, ::world::core::ConnectionId(connection_));
+              world->enqueue_join(state_->account, core::ConnectionId(connection_));
             }
           }
           if (request.command == 91 && state_->playing && state_->life.valid()) {
@@ -1045,4 +1044,4 @@ std::string Session::diagnostic() const {
          ",\"entityY\":" + std::to_string(state.entity_y) +
          ",\"unsupportedTypes\":" + std::to_string(state.unsupported.size()) + "}";
 }
-}  // namespace world::app
+}  // namespace florr::app

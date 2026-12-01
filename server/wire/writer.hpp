@@ -2,10 +2,10 @@
 
 #include "core/bytes.hpp"
 
-namespace world::wire {
+namespace florr::wire {
 
 // Little-endian writer shared with the simulation core; the wire layer only
 // chooses which values belong in a frame.
-using Writer = ::world::core::ByteWriter;
+using Writer = core::ByteWriter;
 
-}  // namespace world::wire
+}  // namespace florr::wire

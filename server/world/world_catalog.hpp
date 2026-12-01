@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace world::world {
+namespace florr::world {
 
 // One sparse rarity row of a petal.  Absent export fields stay absent here;
 // `raw` is retained in the JSON package for evidence, while the fields below
@@ -112,4 +112,4 @@ class WorldCatalog {
   std::vector<Mob> ecology_;
 };
 
-}  // namespace world::world
+}  // namespace florr::world

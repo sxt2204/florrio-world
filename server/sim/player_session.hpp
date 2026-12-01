@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-namespace world::sim {
+namespace florr::sim {
 
 enum class PlayerPhase : std::uint8_t { none, alive, dead, departed };
 enum class LeaveKind : std::uint8_t { voluntary, disconnected, expired, transfer };
@@ -115,4 +115,4 @@ class PlayerRegistry {
   std::map<core::LifeId, core::AccountId> life_accounts_;
 };
 
-}  // namespace world::sim
+}  // namespace florr::sim

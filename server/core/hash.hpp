@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace world::core {
+namespace florr::core {
 
 // SHA-256 used for package identity, source/executable identity and deterministic
 // state digests. The implementation is self-contained so the build has no
@@ -43,4 +43,4 @@ template <std::size_t Size>
   return hex_encode(std::span<const std::uint8_t>(bytes));
 }
 
-}  // namespace world::core
+}  // namespace florr::core

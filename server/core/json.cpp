@@ -8,7 +8,7 @@
 #include <limits>
 #include <sstream>
 
-namespace world::core {
+namespace florr::core {
 namespace {
 constexpr unsigned maximum_depth = 32;
 constexpr std::size_t maximum_array_items = 65536;
@@ -476,4 +476,4 @@ const JsonValue& JsonValue::at(std::size_t index) const {
   return values[index];
 }
 
-}  // namespace world::core
+}  // namespace florr::core

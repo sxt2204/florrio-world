@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace world::wire {
+namespace florr::wire {
 
 // Components 2/4 supply geometry; component 7 supplies renderer state. Unlike
 // basic_appearance_delta this does not install the player-only component 1.
@@ -148,4 +148,4 @@ inline std::vector<std::uint8_t> pickup_notice_command(std::uint32_t type,
   return Writer{}.varuint(24).varuint(type).u8(rarity).varuint(count).bytes;
 }
 
-}  // namespace world::wire
+}  // namespace florr::wire

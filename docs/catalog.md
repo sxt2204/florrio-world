@@ -13,10 +13,10 @@ npm run catalog:check
 
 ## 运行时枚举
 
-运行时通过 `world::world::Petal`、`Mob`、`Rarity` 管理内容身份；`PetalEffect`、`MobAI`、`MobRole`、`CatalogStatus` 管理行为族和分类。Catalog 查询、起始装备、生态、生成接口、掉落与花瓣重生状态均使用枚举，不接受显示名、字符串 sid 或裸 ID。
+运行时通过 `florr::world::Petal`、`Mob`、`Rarity` 管理内容身份；`PetalEffect`、`MobAI`、`MobRole`、`CatalogStatus` 管理行为族和分类。Catalog 查询、起始装备、生态、生成接口、掉落与花瓣重生状态均使用枚举，不接受显示名、字符串 sid 或裸 ID。
 
 ```cpp
-using namespace world::world;
+using namespace florr::world;
 const auto& rose = catalog.petal(Petal::rose);
 const auto& common = rose.rarities[Rarity::common];
 instance.spawn_mob_from_catalog(Mob::rock, Rarity::epic, position);

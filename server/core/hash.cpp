@@ -4,7 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace world::core {
+namespace florr::core {
 namespace {
 constexpr std::array<std::uint32_t, 64> round_constants{
     0x428a2f98U, 0x71374491U, 0xb5c0fbcfU, 0xe9b5dba5U, 0x3956c25bU, 0x59f111f1U, 0x923f82a4U,
@@ -181,4 +181,4 @@ std::string sha256_hex(std::string_view text) {
   return hex_encode(digest);
 }
 
-}  // namespace world::core
+}  // namespace florr::core

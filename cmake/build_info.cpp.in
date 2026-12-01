@@ -1,6 +1,6 @@
 #include "catalog/build_info.hpp"
 
-namespace world::catalog {
+namespace florr::catalog {
 namespace {
 constexpr BuildInfo kIdentity{
     "@WORLD_SERVER_REVISION@",
@@ -13,4 +13,4 @@ constexpr BuildInfo kIdentity{
 
 const BuildInfo& build_info() { return kIdentity; }
 
-}  // namespace world::catalog
+}  // namespace florr::catalog

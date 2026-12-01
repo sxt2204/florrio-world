@@ -4,7 +4,7 @@
 
 #include <limits>
 
-namespace world::core {
+namespace florr::core {
 namespace {
 constexpr Nanoseconds maximum_catch_up_window = milliseconds(24 * 60 * 60);
 
@@ -112,4 +112,4 @@ bool WallTimer::due() {
   return true;
 }
 
-}  // namespace world::core
+}  // namespace florr::core

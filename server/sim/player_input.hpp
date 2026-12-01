@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace world::sim {
+namespace florr::sim {
 
 // Command 65's recovered field layout (one reliable record):
 //   u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom.
@@ -81,4 +81,4 @@ enum class InputApplyError : std::uint8_t {
   return "unknown";
 }
 
-}  // namespace world::sim
+}  // namespace florr::sim

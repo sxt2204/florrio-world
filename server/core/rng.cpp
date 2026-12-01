@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-namespace world::core {
+namespace florr::core {
 namespace {
 constexpr std::uint64_t increment = 0x9E3779B97F4A7C15ULL;
 
@@ -94,4 +94,4 @@ void SystemEntropy::fill(std::span<std::uint8_t> bytes) {
   }
 }
 
-}  // namespace world::core
+}  // namespace florr::core

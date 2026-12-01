@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace world::world {
+namespace florr::world {
 namespace {
 constexpr std::size_t maximum_compiled_bytes = 8 * 1024 * 1024;
 constexpr std::size_t maximum_polygons = 200'000;
@@ -311,4 +311,4 @@ core::Vec2 GardenMap::resolve_move(core::Vec2 from, core::Vec2 delta, double rad
   return position;
 }
 
-}  // namespace world::world
+}  // namespace florr::world

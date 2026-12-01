@@ -8,7 +8,7 @@
 #include <iomanip>
 #include <sstream>
 
-namespace world::app {
+namespace florr::app {
 namespace {
 constexpr char hex_digits[] = "0123456789abcdef";
 
@@ -81,14 +81,14 @@ StartupIdentity load_identity(const std::filesystem::path& data_root) {
   identity.client = catalog::ClientSnapshot::load(identity.client_path);
   identity.rules = catalog::RulesPackage::load(identity.rules_path);
   identity.map = catalog::MapPackage::load(identity.map_path);
-  identity.content = std::make_shared<::world::world::WorldCatalog>(
-      ::world::world::WorldCatalog::load(identity.catalog_path));
+  identity.content = std::make_shared<world::WorldCatalog>(
+      world::WorldCatalog::load(identity.catalog_path));
   if (!identity.map.compiled_path || !identity.map.compiled_sha256) {
     throw core::JsonError("The Garden map package has no compiled asset");
   }
   const auto compiled_path = identity.map_path.parent_path() / *identity.map.compiled_path;
-  identity.garden = std::make_shared<::world::world::GardenMap>(
-      ::world::world::GardenMap::load(compiled_path, *identity.map.compiled_sha256));
+  identity.garden = std::make_shared<world::GardenMap>(
+      world::GardenMap::load(compiled_path, *identity.map.compiled_sha256));
   identity.intervals = identity.rules.intervals();
   identity.max_catch_up_steps = identity.rules.max_catch_up_steps();
   // Constructing the scheduler here rejects a rules package whose cadence
@@ -191,4 +191,4 @@ std::string health_record(const StartupIdentity& identity) {
   return out.str();
 }
 
-}  // namespace world::app
+}  // namespace florr::app

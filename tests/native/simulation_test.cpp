@@ -12,8 +12,8 @@
 #include <string>
 #include <vector>
 
-namespace sim = ::world::sim;
-namespace core = ::world::core;
+namespace sim = florr::sim;
+namespace core = florr::core;
 
 namespace {
 int failures{};
@@ -138,7 +138,7 @@ void life_authority() {
 }
 
 void instance_identity() {
-  world::world::InstanceRegistry registry;
+  florr::world::InstanceRegistry registry;
   const auto garden = registry.create(core::MapId(1));
   const auto second = registry.create(core::MapId(1));
   check(garden.valid() && second.valid() && !(garden == second),
