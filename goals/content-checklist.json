@@ -1436,6 +1436,19 @@
       "tests": []
     },
     {
+      "id": 13,
+      "sid": "centipede_body",
+      "name": "Centipede",
+      "role": "segment",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 188,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
+      "tests": []
+    },
+    {
       "id": 14,
       "sid": "centipede_evil",
       "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -1447,6 +1460,19 @@
       "tests": []
     },
     {
+      "id": 15,
+      "sid": "centipede_evil_body",
+      "name": "Centipede",
+      "role": "segment",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 194,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
+      "tests": []
+    },
+    {
       "id": 16,
       "sid": "centipede_desert",
       "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -1455,6 +1481,19 @@
       "status": "not-implemented",
       "wireIdStatus": "unverified",
       "rarityValidation": "pending",
+      "tests": []
+    },
+    {
+      "id": 17,
+      "sid": "centipede_desert_body",
+      "name": "Centipede",
+      "role": "segment",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 200,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
       "tests": []
     },
     {
@@ -1642,6 +1681,19 @@
       "status": "not-implemented",
       "wireIdStatus": "unverified",
       "rarityValidation": "pending",
+      "tests": []
+    },
+    {
+      "id": 35,
+      "sid": "leech_body",
+      "name": "Leech",
+      "role": "segment",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 255,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
       "tests": []
     },
     {
@@ -1898,6 +1950,19 @@
       "tests": []
     },
     {
+      "id": 60,
+      "sid": "centipede_hel_body",
+      "name": "Centipede",
+      "role": "segment",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 334,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
+      "tests": []
+    },
+    {
       "id": 61,
       "sid": "wasp_hel",
       "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -1906,6 +1971,19 @@
       "status": "not-implemented",
       "wireIdStatus": "unverified",
       "rarityValidation": "pending",
+      "tests": []
+    },
+    {
+      "id": 62,
+      "sid": "trader",
+      "name": "Trader",
+      "role": "npc",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 342,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
       "tests": []
     },
     {
@@ -1920,6 +1998,19 @@
       "tests": []
     },
     {
+      "id": 64,
+      "sid": "oracle",
+      "name": "Oracle",
+      "role": "npc",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 349,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
+      "tests": []
+    },
+    {
       "id": 65,
       "sid": "firefly_magic",
       "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -1928,6 +2019,19 @@
       "status": "not-implemented",
       "wireIdStatus": "unverified",
       "rarityValidation": "pending",
+      "tests": []
+    },
+    {
+      "id": 66,
+      "sid": "titan",
+      "name": "Titan",
+      "role": "boss",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 355,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
       "tests": []
     },
     {
@@ -1950,6 +2054,19 @@
       "status": "not-implemented",
       "wireIdStatus": "unverified",
       "rarityValidation": "pending",
+      "tests": []
+    },
+    {
+      "id": 69,
+      "sid": "worm_guts",
+      "name": "Worm guts",
+      "role": "segment",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 364,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
       "tests": []
     },
     {
@@ -2104,6 +2221,19 @@
       "status": "not-implemented",
       "wireIdStatus": "unverified",
       "rarityValidation": "pending",
+      "tests": []
+    },
+    {
+      "id": 84,
+      "sid": "crystal",
+      "name": "Crystal",
+      "role": "object",
+      "source": "reference/2026-11-30/analysis/catalog-candidates.json",
+      "line": 409,
+      "task": "W4.3",
+      "status": "name-only",
+      "wireIdStatus": "unverified",
+      "rarityValidation": "not-exported",
       "tests": []
     }
   ],

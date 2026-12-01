@@ -8,7 +8,7 @@
 | [原件清单](../reference/client-manifest.json) | URL、大小、SHA-256；JS/Wasm、字体、HTML 和图标已保存 | `index.remote.html` 是浏览器公开响应文本；不是 HTTP wire capture |
 | [静态结构](../reference/2026-11-30/analysis/wasm-layout.json) | Wasm v1；361 imports、46 exports、6,528 个内部函数、3,659 个 data segments；WABT 1.0.42 验证有效 | stripped Wasm 无 debug name；函数号只对此哈希成立，WAT 不是作者源码 |
 | [嵌入资源表](../reference/2026-11-30/analysis/embedded-files.json) | 252 原件内嵌文件、3,800,606 bytes：29 maps、85 i18n、137 tiles、1 m28n 配置 | 文件存在不代表当前可进入；历史/占位资源也保留 |
-| [原件目录导出](../reference/2026-11-30/exports/provenance.json) | 本地原件导出 118 petal、73 mob、96 talent 记录；id/sid、tooltip、部分 drops/cost/deps/flags 已可直接使用为调查输入 | 这些是客户端数据；不自动证明服务器运算、缺省继承、ID wire 用法或合法获得方式 |
+| [原件目录导出](../reference/2026-11-30/exports/provenance.json) | 本地原件导出 118 petal、73 mob、96 talent 记录（怪物登记 ID 为 1..84，Crystal 计入；57 为调试用 Target Dummy，导出缺 10 个）；id/sid、tooltip、部分 drops/cost/deps/flags 已可直接使用为调查输入 | 这些是客户端数据；不自动证明服务器运算、缺省继承、ID wire 用法或合法获得方式 |
 | [文本候选](../reference/2026-11-30/analysis/catalog-candidates.json) | 23 maps、84 mob names、120 petal names、10 rarity names、113 talent names | 含模板、部件、别名；不能当实体/天赋的实际数量 |
 | [线上发现响应](../reference/2026-11-30/evidence/discovery-green.json) | 实际 XHR GET `https://api.n.m28.io/endpoint/florrio-map-0-green/findEach/` 为 200；`servers` 按 region 分组，条目含 `id/ipv4/ipv6` | 本次仅一个 endpoint 的公开样本；服务器 ID/IP 会变，不写成运行时常量 |
 | [预览实测](../reference/2026-11-30/evidence/local-preview-summary.json) | `localhost` 下原件 `calledRun=true`、Canvas 1864×869、字体就绪，显示原版登录画面 | 未提供本地访客鉴权/世界服；不是可玩服务端 |

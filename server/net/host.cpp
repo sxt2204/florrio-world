@@ -72,7 +72,7 @@ struct Host {
        const world::app::StartupIdentity& startup)
       : listener(io, {asio::ip::address_v4::loopback(), port}),
         guests(database),
-        world(::world::core::WorldInstanceId(1), startup.garden, 1),
+        world(::world::core::WorldInstanceId(1), startup.garden, 1, startup.content),
         sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256),
         world_timer(io),
         startup(startup),
@@ -179,7 +179,9 @@ struct Host {
       first = false;
       value += "{\"slot\":" + std::to_string(entity.id.slot) + ",\"generation\":" + std::to_string(entity.id.generation) +
                ",\"life\":" + std::to_string(entity.life.value()) + ",\"kind\":\"" + ::world::world::entity_kind_name(entity.kind) +
-               "\",\"type\":" + std::to_string(entity.type) + ",\"rarity\":" + std::to_string(entity.rarity) +
+               "\",\"type\":" + std::to_string(::world::world::client_entity_type(
+                   entity.kind, entity.petal, entity.mob)) +
+               ",\"rarity\":" + std::to_string(::world::world::client_rarity(entity.rarity)) +
                ",\"x\":" + std::to_string(entity.position.x) + ",\"y\":" + std::to_string(entity.position.y) +
                ",\"blocked\":" + std::string(world.map().blocked(entity.position, entity.collision_radius) ? "true" : "false") +
                ",\"collisionRadius\":" + std::to_string(entity.collision_radius) +
@@ -194,7 +196,7 @@ struct Host {
       value += "{\"ownerLife\":" + std::to_string(petal.owner_life.value()) +
                ",\"slot\":" + std::to_string(petal.entity.slot) +
                ",\"generation\":" + std::to_string(petal.entity.generation) +
-               ",\"type\":" + std::to_string(petal.type) +
+               ",\"type\":" + std::to_string(::world::world::client_petal(petal.kind)) +
                ",\"phase\":" + std::to_string(petal.phase) +
                ",\"reloadRemaining\":" + std::to_string(petal.reload_remaining) + "}";
     }

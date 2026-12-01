@@ -4,14 +4,26 @@
 #include "core/json.hpp"
 
 #include <cstdlib>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 namespace core = ::world::core;
 namespace app = ::world::app;
+namespace w = ::world::world;
 
 namespace {
+static_assert(!std::is_invocable_v<decltype(&w::WorldCatalog::petal),
+                                  const w::WorldCatalog&, const char*>);
+static_assert(!std::is_invocable_v<decltype(&w::WorldCatalog::petal),
+                                  const w::WorldCatalog&, w::Mob>);
+static_assert(!std::is_invocable_v<decltype(&w::WorldCatalog::mob),
+                                  const w::WorldCatalog&, unsigned>);
+
 int failures{};
 void check(bool condition, const std::string& message) {
   if (!condition) {
@@ -28,6 +40,85 @@ void rejects(F&& action, const std::string& message) {
     rejected = true;
   }
   check(rejected, message);
+}
+
+void enum_contracts(const w::WorldCatalog& catalog) {
+  check(w::client_petal(w::Petal::basic) == 1 && w::client_petal(w::Petal::rose) == 5 &&
+            w::client_petal(w::Petal::magic_leaf) == 85 &&
+            w::client_mob(w::Mob::spider_hel) == 58 &&
+            w::client_rarity(w::Rarity::unique) == 9,
+        "typed identities retain the current client ids, including the mob gap");
+  check(!w::petal_from_client(0) && !w::petal_from_client(119) &&
+            !w::mob_from_client(57) && !w::mob_from_client(85) &&
+            !w::rarity_from_client(-1) && !w::rarity_from_client(10),
+        "boundary conversion refuses absent, debug and out-of-range ids");
+  check(catalog.petal(w::Petal::leaf).name == catalog.petal(w::Petal::magic_leaf).name &&
+            catalog.petal(w::Petal::leaf).kind != catalog.petal(w::Petal::magic_leaf).kind,
+        "shared display names cannot alias distinct petal enums");
+  check(catalog.mob(w::Mob::centipede_body).role == w::MobRole::segment &&
+            catalog.mob(w::Mob::crystal).status == w::CatalogStatus::name_only &&
+            !catalog.mob(w::Mob::crystal).rarities[w::Rarity::common] &&
+            !catalog.petal(w::Petal::basic).rarities[w::Rarity::unique],
+        "enum lookup preserves name-only mobs and sparse rarity slots");
+  check(catalog.starting_petals() ==
+            std::vector{w::Petal::basic, w::Petal::rose, w::Petal::missile} &&
+            catalog.ecology() == std::vector{w::Mob::rock, w::Mob::ladybug, w::Mob::ant_baby},
+        "package sids become typed loadout and ecology entries");
+  rejects([&] { (void)catalog.petal(w::Petal::none); }, "none is not a catalog petal");
+  rejects([&] { (void)catalog.mob(static_cast<w::Mob>(57)); },
+          "an explicitly cast debug mob enum cannot enter the catalog");
+  rejects([&] { (void)catalog.petal(w::Petal::basic).rarities[static_cast<w::Rarity>(10)]; },
+          "rarity table refuses an explicitly cast out-of-range enum");
+}
+
+void malformed_enum_packages() {
+  struct TemporaryDirectory {
+    std::filesystem::path path =
+        std::filesystem::temp_directory_path() /
+        ("world-catalog-enums-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    TemporaryDirectory() { std::filesystem::create_directory(path); }
+    ~TemporaryDirectory() {
+      std::error_code ignored;
+      std::filesystem::remove_all(path, ignored);
+    }
+  } temporary;
+  const auto original = core::read_text_file(
+      std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json", 8 * 1024 * 1024);
+  const auto path = temporary.path / "catalog.json";
+  const auto reject_edit = [&](const std::string& before, const std::string& after,
+                               const std::string& message) {
+    auto text = original;
+    const auto offset = text.find(before);
+    if (offset == std::string::npos) throw std::runtime_error("Missing catalog test anchor");
+    text.replace(offset, before.size(), after);
+    {
+      std::ofstream file(path);
+      file << text;
+      if (!file) throw std::runtime_error("Cannot write malformed catalog fixture");
+    }
+    rejects([&] { (void)w::WorldCatalog::load(path); }, message);
+  };
+  reject_edit("\"sid\": \"basic\"", "\"sid\": \"rose\"",
+              "petal sid/id mismatch is rejected");
+  reject_edit("\"id\": 2,\n      \"sid\": \"light\"",
+              "\"id\": 1,\n      \"sid\": \"basic\"",
+              "duplicate typed petal identity is rejected even with matching coverage counts");
+  reject_edit("\"id\": 58,\n      \"sid\": \"spider_hel\"",
+              "\"id\": 57,\n      \"sid\": \"dummy\"",
+              "debug mob 57 cannot replace a real registry entry");
+  reject_edit("\"type\": 1", "\"type\": 119", "unknown drop petal id is rejected");
+  reject_edit("\"key\": \"common\"", "\"key\": \"unknown\"",
+              "rarity declaration must match the enum registry");
+  reject_edit("\"rarity\": 0", "\"rarity\": 10", "out-of-range rarity row is rejected");
+  reject_edit("\"effect\": \"contact\"", "\"effect\": \"unknown\"",
+              "unknown effect enum is rejected");
+  reject_edit("\"ai\": \"stationary\"", "\"ai\": \"unknown\"",
+              "unknown ai enum is rejected");
+  reject_edit("\"role\": \"mob\"", "\"role\": \"unknown\"",
+              "unknown role enum is rejected");
+  reject_edit("\"status\": \"exported\"", "\"status\": \"unknown\"",
+              "unknown catalog status enum is rejected");
 }
 
 }  // namespace
@@ -48,6 +139,22 @@ int main() {
     check(identity.map.source_sha256 ==
               "798fd4992eb4b2889904cc51da754e9f7c573966803e0142c882fa4f9d163184",
           "Garden source digest matches the frozen TMJ");
+    check(identity.content && identity.content->petal_count() == 118 &&
+              identity.content->mob_count() == 83,
+          "content catalog carries all 118 petals and 83 mob ids");
+    check(identity.content->exported_mob_count() == 73 &&
+              identity.content->gap_mob_count() == 10,
+          "content catalog keeps 73 exported mobs plus 10 named gaps");
+    check(identity.content->petal(w::Petal::basic).kind == w::Petal::basic &&
+              identity.content->mob(w::Mob::rock).kind == w::Mob::rock,
+          "content catalog resolves typed petal/mob identities");
+    check(identity.content->find_mob(w::Mob::crystal) != nullptr &&
+              !w::mob_from_sid("dummy") && !w::mob_from_client(57),
+          "crystal is counted as a mob while the debug dummy is excluded");
+    check(identity.content->sha256().size() == 64,
+          "content catalog identity hashes the exact catalog file");
+    enum_contracts(*identity.content);
+    malformed_enum_packages();
 
     // The rules package must declare every cadence it is used for, and unknown
     // values must stay explicitly absent instead of becoming zero.
@@ -95,6 +202,9 @@ int main() {
     check(startup.at("client").at("manifestSha256").as_string() ==
               identity.client.manifest_sha256,
           "startup record client manifest digest");
+    check(startup.at("catalog").at("petals").as_integer() == 118 &&
+              startup.at("catalog").at("mobs").as_integer() == 83,
+          "startup record exposes catalog coverage");
 
     const auto health = core::parse_json(app::health_record(identity));
     check(health.at("build").as_string() == identity.client.build, "health record build");

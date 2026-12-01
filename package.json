@@ -17,7 +17,9 @@
     "test:browser": "node tools/client/browser-test.mjs",
     "verify:standalone": "node tools/verification/standalone.mjs",
     "start": "node tools/client/serve.mjs",
-    "compile:map": "node tools/maps/compile_garden.mjs"
+    "compile:map": "node tools/maps/compile_garden.mjs",
+    "catalog:generate": "python3 tools/catalog/generate.py",
+    "catalog:check": "python3 tools/catalog/generate.py --check"
   },
   "engines": {
     "node": ">=22"

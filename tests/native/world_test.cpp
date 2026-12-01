@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -35,6 +36,11 @@ std::string compiled_path() {
   return std::string(WORLD_SOURCE_ROOT) + "/data/maps/garden.compiled.json";
 }
 w::GardenMap garden() { return w::GardenMap::load(compiled_path()); }
+std::shared_ptr<const w::WorldCatalog> content_catalog() {
+  static const auto catalog = std::make_shared<const w::WorldCatalog>(
+      w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return catalog;
+}
 
 sim::PlayerInput input(std::uint32_t sequence, double angle, double distance,
                        std::uint8_t buttons = sim::input_baseline_bit) {
@@ -71,18 +77,78 @@ void map_contract() {
   check(map.blocked({0, 0}, 25), "map boundary is solid");
   rejects([&] { (void)w::GardenMap::load(compiled_path(), std::string(64, '0')); },
           "compiled map digest mismatch is rejected");
-  const auto catalog =
-      core::load_json(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/w2-basic.json", 1 << 20);
-  check(catalog.at("schema").as_string() == "world.basic-catalog/1", "basic catalog schema");
-  check(catalog.at("petals").size() == 3 && catalog.at("mobs").size() == 3,
-        "basic catalog has Basic/Rose/Missile and three low-level mobs");
-  check(catalog.at("petals").at(0).at("sid").as_string() == "basic" &&
-            catalog.at("petals").at(1).at("sid").as_string() == "rose",
-        "basic catalog ids/sids come from the current export");
+  const auto catalog = content_catalog();
+  check(catalog->schema() == "world.content-catalog/1", "content catalog schema");
+  check(catalog->petal_count() == 118 && catalog->mob_count() == 83,
+        "content catalog holds all 118 petals and 83 mob ids");
+  check(catalog->exported_mob_count() == 73 && catalog->gap_mob_count() == 10,
+        "mob catalog distinguishes 73 export rows from 10 named gaps");
+  check(catalog->find_mob(w::Mob::crystal) != nullptr &&
+            w::client_mob(catalog->find_mob(w::Mob::crystal)->kind) == 84,
+        "crystal is a normal catalog mob, not a separate extra-name list");
+  check(!w::mob_from_sid("dummy"), "debug target dummy stays outside the playable catalog");
+  const auto& basic = catalog->petal(w::Petal::basic);
+  check(basic.kind == w::Petal::basic && basic.name == "Basic", "basic identity/name come from the current export");
+  check(basic.rarities[w::Rarity::common] && basic.rarities[w::Rarity::common]->health == 10 &&
+            basic.rarities[w::Rarity::common]->damage == 10,
+        "basic common tooltip values are derived");
+  const auto& rose = catalog->petal(w::Petal::rose);
+  check(rose.kind == w::Petal::rose && rose.effect == w::PetalEffect::heal && rose.rarities[w::Rarity::common] &&
+            rose.rarities[w::Rarity::common]->heal == 7.5,
+        "rose keeps its heal family and tooltip value");
+  const auto& rock = catalog->mob(w::Mob::rock);
+  check(rock.kind == w::Mob::rock && rock.ai == w::MobAI::stationary && rock.rarities[w::Rarity::common] &&
+            rock.rarities[w::Rarity::common]->health == 75,
+        "rock keeps its id, local ai and midpoint health");
+}
+
+void catalog_spawns_every_entity() {
+  w::WorldInstance instance(core::WorldInstanceId(5), garden(), 5, content_catalog());
+  instance.enqueue_join(core::AccountId(5), core::ConnectionId(50));
+  instance.step(0.05);
+  const auto life = instance.players().find_connection(core::ConnectionId(50))->life;
+  const auto start = instance.spawn_point();
+  std::size_t petals{};
+  for (const auto& definition : instance.catalog()->petals()) {
+    if (!definition.rarities[w::Rarity::common]) {
+      continue;
+    }
+    const auto entity =
+        instance.spawn_petal_from_catalog(life, definition.kind, w::Rarity::common, start, 65, 0);
+    const auto* profile = instance.profile(entity);
+    check(profile && profile->petal == definition.kind && profile->name == definition.name,
+          "catalog petal spawns with its identity and name: " + std::string(w::petal_sid(definition.kind)));
+    ++petals;
+  }
+  std::size_t mobs{};
+  for (const auto& definition : instance.catalog()->mobs()) {
+    if (!definition.rarities[w::Rarity::common]) {
+      continue;
+    }
+    const auto entity = instance.spawn_mob_from_catalog(
+        definition.kind, w::Rarity::common, start + core::Vec2{static_cast<double>(mobs + 1) * 40.0, 0});
+    const auto* profile = instance.profile(entity);
+    check(profile && profile->mob == definition.kind && profile->name == definition.name,
+          "catalog mob spawns with its identity and name: " + std::string(w::mob_sid(definition.kind)));
+    ++mobs;
+  }
+  check(petals == 118, "every one of the 118 petals can be spawned from the catalog");
+  check(mobs == 73, "every exported mob can be spawned from the catalog (got " + std::to_string(mobs) + ")");
+  const auto before = instance.bodies().size();
+  rejects([&] {
+    instance.spawn_petal_from_catalog(life, w::Petal::basic, w::Rarity::unique, start, 65, 0);
+  }, "an empty rarity slot cannot spawn a petal");
+  rejects([&] {
+    instance.spawn_mob_from_catalog(w::Mob::crystal, w::Rarity::common, start);
+  }, "a name-only mob cannot fabricate exported rarity values");
+  rejects([&] {
+    instance.spawn_drop(w::Petal::basic, static_cast<w::Rarity>(10), start);
+  }, "an invalid rarity enum cannot spawn a drop");
+  check(instance.bodies().size() == before, "rejected enum spawns leave no partial entities");
 }
 
 void join_move_and_duplicate() {
-  w::WorldInstance instance(core::WorldInstanceId(1), garden(), 7);
+  w::WorldInstance instance(core::WorldInstanceId(1), garden(), 7, content_catalog());
   check(instance.spawn_area_count() == 41, "world retains all Garden spawn containers");
   instance.ensure_dev_fixture(instance.spawn_point());
   instance.enqueue_join(core::AccountId(1), core::ConnectionId(1));
@@ -129,7 +195,7 @@ void join_move_and_duplicate() {
 }
 
 void death_respawn_and_leave() {
-  w::WorldInstance instance(core::WorldInstanceId(2), garden(), 11);
+  w::WorldInstance instance(core::WorldInstanceId(2), garden(), 11, content_catalog());
   instance.enqueue_join(core::AccountId(2), core::ConnectionId(10));
   instance.step(0.05);
   const auto* initial = instance.players().find_connection(core::ConnectionId(10));
@@ -188,7 +254,8 @@ void death_respawn_and_leave() {
 
 void deterministic_world() {
   auto make = [] {
-    auto instance = std::make_unique<w::WorldInstance>(core::WorldInstanceId(3), garden(), 99);
+    auto instance = std::make_unique<w::WorldInstance>(core::WorldInstanceId(3), garden(), 99,
+                                                             content_catalog());
     instance->enqueue_join(core::AccountId(3), core::ConnectionId(20));
     instance->step(0.05);
     const auto* record = instance->players().find_connection(core::ConnectionId(20));
@@ -203,7 +270,7 @@ void deterministic_world() {
 }
 
 void attack_defend_and_stop() {
-  w::WorldInstance instance(core::WorldInstanceId(4), garden(), 3);
+  w::WorldInstance instance(core::WorldInstanceId(4), garden(), 3, content_catalog());
   instance.enqueue_join(core::AccountId(4), core::ConnectionId(30));
   instance.step(0.05);
   const auto* record = instance.players().find_connection(core::ConnectionId(30));
@@ -237,6 +304,7 @@ void attack_defend_and_stop() {
 int main() {
   try {
     map_contract();
+    catalog_spawns_every_entity();
     join_move_and_duplicate();
     death_respawn_and_leave();
     deterministic_world();

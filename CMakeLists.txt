@@ -34,6 +34,7 @@ add_library(
   server/world/instances.cpp
   server/world/garden_map.cpp
   server/world/world_instance.cpp
+  server/world/world_catalog.cpp
 )
 target_include_directories(world_core PUBLIC server)
 target_compile_features(world_core PUBLIC cxx_std_20)

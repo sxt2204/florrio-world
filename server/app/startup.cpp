@@ -77,9 +77,12 @@ StartupIdentity load_identity(const std::filesystem::path& data_root) {
   identity.client_path = data_root / "client.json";
   identity.rules_path = data_root / "rules" / "rules.json";
   identity.map_path = data_root / "maps" / "garden.package.json";
+  identity.catalog_path = data_root / "catalog" / "catalog.json";
   identity.client = catalog::ClientSnapshot::load(identity.client_path);
   identity.rules = catalog::RulesPackage::load(identity.rules_path);
   identity.map = catalog::MapPackage::load(identity.map_path);
+  identity.content = std::make_shared<::world::world::WorldCatalog>(
+      ::world::world::WorldCatalog::load(identity.catalog_path));
   if (!identity.map.compiled_path || !identity.map.compiled_sha256) {
     throw core::JsonError("The Garden map package has no compiled asset");
   }
@@ -144,6 +147,12 @@ std::string startup_record(const StartupIdentity& identity) {
       << (identity.garden ? identity.garden->playable_region().max_x : 0) << ",\"maxY\":"
       << (identity.garden ? identity.garden->playable_region().max_y : 0) << '}'
       << '}'
+      << ",\"catalog\":{\"schema\":" << quote(identity.content->schema())
+      << ",\"version\":" << quote(identity.content->version())
+      << ",\"sha256\":" << quote(identity.content->sha256())
+      << ",\"petals\":" << identity.content->petal_count()
+      << ",\"mobs\":" << identity.content->mob_count()
+      << ",\"exportedMobs\":" << identity.content->exported_mob_count() << '}'
       << ",\"coordinateScale\":{\"tileToSimulation\":"
       << quote(core::scale_status_name(mapping.tile_to_sim_scale.status))
       << ",\"simulationToWire\":"
@@ -155,7 +164,8 @@ std::string startup_record(const StartupIdentity& identity) {
       << ",\"maxCatchUpSteps\":" << identity.max_catch_up_steps << '}'
       << ",\"paths\":{\"client\":" << quote(identity.client_path.string())
       << ",\"rules\":" << quote(identity.rules_path.string())
-      << ",\"map\":" << quote(identity.map_path.string()) << "}}";
+      << ",\"map\":" << quote(identity.map_path.string())
+      << ",\"catalog\":" << quote(identity.catalog_path.string()) << "}}";
   return out.str();
 }
 
@@ -173,7 +183,11 @@ std::string health_record(const StartupIdentity& identity) {
       << ",\"sha256\":" << quote(identity.map.identity.sha256)
       << ",\"status\":" << quote(identity.map.status)
       << ",\"collisionPolygons\":"
-      << (identity.garden ? identity.garden->collision_shapes().size() : 0) << "}}";
+      << (identity.garden ? identity.garden->collision_shapes().size() : 0)
+      << "},\"catalog\":{\"version\":" << quote(identity.content->version())
+      << ",\"sha256\":" << quote(identity.content->sha256())
+      << ",\"petals\":" << identity.content->petal_count()
+      << ",\"mobs\":" << identity.content->mob_count() << "}}";
   return out.str();
 }
 

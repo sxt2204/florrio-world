@@ -2,6 +2,7 @@
 
 #include "catalog/package.hpp"
 #include "world/garden_map.hpp"
+#include "world/world_catalog.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -16,16 +17,18 @@ struct StartupIdentity {
   catalog::ClientSnapshot client;
   catalog::RulesPackage rules;
   catalog::MapPackage map;
+  std::shared_ptr<::world::world::WorldCatalog> content;
   std::filesystem::path client_path;
   std::filesystem::path rules_path;
   std::filesystem::path map_path;
+  std::filesystem::path catalog_path;
   std::shared_ptr<::world::world::GardenMap> garden;
   core::Intervals intervals;
   std::uint32_t max_catch_up_steps{};
 };
 
-// Loads data/client.json, data/rules/rules.json and
-// data/maps/garden.package.json, then validates the declared cadences.
+// Loads data/client.json, data/rules/rules.json, data/maps/garden.package.json
+// and data/catalog/catalog.json, then validates the declared cadences.
 [[nodiscard]] StartupIdentity load_identity(const std::filesystem::path& data_root);
 
 [[nodiscard]] std::string startup_record(const StartupIdentity& identity);

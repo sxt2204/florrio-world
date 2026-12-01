@@ -8,6 +8,7 @@
 #include "sim/player_input.hpp"
 #include "sim/player_session.hpp"
 #include "world/garden_map.hpp"
+#include "world/world_catalog.hpp"
 
 #include <cstdint>
 #include <deque>
@@ -44,6 +45,10 @@ enum class EntityKind : std::uint8_t {
   return "unknown";
 }
 
+[[nodiscard]] inline std::uint32_t client_entity_type(EntityKind kind, Petal petal, Mob mob) {
+  return kind == EntityKind::mob ? client_mob(mob) : client_petal(petal);
+}
+
 // All combat values below are LOCAL-CHOICE. Tooltip numbers in the frozen
 // catalog are display evidence, not recovered official server algorithms.
 // The rules can be replaced without changing the collision/event pipeline.
@@ -77,9 +82,9 @@ struct EntityProfile {
   bool orbit{};
   double orbit_radius{};
   double orbit_phase{};
-  std::string item;
-  int rarity{};
-  std::uint32_t type{};
+  Rarity rarity{Rarity::common};
+  Petal petal{Petal::none};
+  Mob mob{Mob::none};
   double damage{};
   double speed{};
   double aggro_radius{};
@@ -102,8 +107,9 @@ struct WorldEntityView {
   double max_health{1};
   bool alive{true};
   core::AccountId owner;
-  std::uint32_t type{};
-  int rarity{};
+  Petal petal{Petal::none};
+  Mob mob{Mob::none};
+  Rarity rarity{Rarity::common};
   core::LifeId owner_life;
   double collision_radius{25};
 };
@@ -112,7 +118,7 @@ struct PetalStateView {
   core::LifeId owner_life;
   core::EntityId entity;
   std::string name;
-  std::uint32_t type{};
+  Petal kind{Petal::none};
   double phase{};
   double reload_remaining{};
   double reload_seconds{};
@@ -136,11 +142,11 @@ struct WorldEvent {
 struct DroppedItem {
   core::EntityId entity;
   std::string item;
-  int rarity{};
+  Rarity rarity{Rarity::common};
   core::Vec2 position;
   core::LifeId owner;
   std::string key;
-  std::uint32_t type{};
+  Petal kind{Petal::none};
   std::uint64_t count{1};
 };
 
@@ -167,9 +173,11 @@ struct RespawnQueueEntry {
 // synchronously before a drop is removed or a pickup event becomes visible.
 class WorldInstance {
  public:
-  WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1);
+  WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1,
+                std::shared_ptr<const WorldCatalog> catalog = nullptr);
   WorldInstance(core::WorldInstanceId id, std::shared_ptr<const GardenMap> map,
-                std::uint64_t seed = 1);
+                std::uint64_t seed = 1,
+                std::shared_ptr<const WorldCatalog> catalog = nullptr);
 
   [[nodiscard]] core::WorldInstanceId id() const { return id_; }
   [[nodiscard]] const GardenMap& map() const { return *map_; }
@@ -186,6 +194,8 @@ class WorldInstance {
   [[nodiscard]] double elapsed() const { return elapsed_; }
   [[nodiscard]] std::vector<PetalStateView> petal_states() const;
   [[nodiscard]] const CombatRules& combat_rules() const { return combat_rules_; }
+  [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
+  void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
   void set_combat_rules(const CombatRules& rules);
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
@@ -213,10 +223,14 @@ class WorldInstance {
   core::EntityId spawn_entity(EntityKind kind, std::string name, core::Vec2 position, double radius,
                               double health, core::AccountId owner = {},
                               core::LifeId owner_life = {});
-  core::EntityId spawn_mob(std::string name, core::Vec2 position, double radius, double health);
-  core::EntityId spawn_petal(core::LifeId owner_life, std::string name, core::Vec2 position,
+  core::EntityId spawn_mob(Mob kind, core::Vec2 position, double radius, double health);
+  core::EntityId spawn_mob_from_catalog(Mob kind, Rarity rarity, core::Vec2 position);
+  core::EntityId spawn_petal(core::LifeId owner_life, Petal kind, core::Vec2 position,
                              double radius, double health, double orbit_radius, double orbit_phase);
-  core::EntityId spawn_drop(std::string item, int rarity, core::Vec2 position,
+  core::EntityId spawn_petal_from_catalog(core::LifeId owner_life, Petal kind, Rarity rarity,
+                                          core::Vec2 position, double orbit_radius,
+                                          double orbit_phase);
+  core::EntityId spawn_drop(Petal kind, Rarity rarity, core::Vec2 position,
                             core::LifeId owner = {});
   bool erase_entity(core::EntityId entity);
   void ensure_dev_fixture(core::Vec2 spawn);
@@ -226,12 +240,21 @@ class WorldInstance {
   [[nodiscard]] std::size_t spawn_area_count() const { return spawn_slots_.size(); }
 
  private:
+  const PetalDefinition& petal_definition(Petal kind) const;
+  const MobDefinition& mob_definition(Mob kind) const;
+
   struct PetalSlot {
     core::LifeId owner_life;
     core::EntityId entity;
     std::string name;
+    Petal kind{Petal::none};
+    Rarity rarity{Rarity::common};
+    PetalEffect effect{PetalEffect::contact};
     double radius{};
     double health{};
+    double damage{};
+    double heal{};
+    double activation_seconds{};
     double phase{};
     double reload_seconds{};
     double reload_remaining{};
@@ -272,6 +295,7 @@ class WorldInstance {
 
   core::WorldInstanceId id_;
   std::shared_ptr<const GardenMap> map_;
+  std::shared_ptr<const WorldCatalog> catalog_;
   core::IdSequence<core::LifeTag> lives_;
   sim::EntityStore store_;
   sim::LifeAuthority authority_;

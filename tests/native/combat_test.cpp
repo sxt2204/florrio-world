@@ -22,10 +22,16 @@ void check(bool condition, const std::string& message) {
     std::cerr << "FAIL " << message << '\n';
   }
 }
+std::shared_ptr<const w::WorldCatalog> content_catalog() {
+  static const auto catalog = std::make_shared<const w::WorldCatalog>(
+      w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return catalog;
+}
 std::unique_ptr<w::WorldInstance> make_world() {
   auto result = std::make_unique<w::WorldInstance>(
       core::WorldInstanceId(1),
-      w::GardenMap::load(std::string(WORLD_SOURCE_ROOT) + "/data/maps/garden.compiled.json"), 42);
+      w::GardenMap::load(std::string(WORLD_SOURCE_ROOT) + "/data/maps/garden.compiled.json"), 42,
+      content_catalog());
   result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
   result->enqueue_fixture("empty");
   result->step(0.05);
@@ -63,13 +69,52 @@ void action(w::WorldInstance& instance, std::uint32_t sequence, std::uint8_t but
   instance.step(0.05);
 }
 
+void catalog_enum_rarity_lifecycle() {
+  auto instance = make_world();
+  const auto life = player(*instance).life;
+  const auto start = instance->bodies().find(player(*instance).body)->position;
+  const auto missile = instance->spawn_petal_from_catalog(
+      life, w::Petal::missile, w::Rarity::rare, start, 65, 0);
+  const auto mob = instance->spawn_mob_from_catalog(
+      w::Mob::rock, w::Rarity::epic, start + core::Vec2{1000, 1000});
+  const auto drop = instance->spawn_drop(
+      w::Petal::magic_leaf, w::Rarity::super, start + core::Vec2{1000, 0});
+  check(instance->view(missile)->petal == w::Petal::missile &&
+            instance->view(missile)->rarity == w::Rarity::rare &&
+            instance->view(mob)->mob == w::Mob::rock &&
+            instance->view(mob)->rarity == w::Rarity::epic,
+        "catalog spawns project the selected enum identities and rarities");
+  check(instance->view(drop)->petal == w::Petal::magic_leaf &&
+            instance->view(drop)->rarity == w::Rarity::super &&
+            instance->drops().back().kind == w::Petal::magic_leaf,
+        "drop identity is independent of the duplicate Leaf display name");
+
+  action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
+  bool launched{};
+  for (const auto& entity : instance->visible_entities()) {
+    launched |= entity.kind == w::EntityKind::projectile &&
+                entity.petal == w::Petal::missile && entity.rarity == w::Rarity::rare;
+  }
+  check(launched && !instance->bodies().find(missile),
+        "launch copies petal enum and rarity into the projectile");
+
+  action(*instance, 2, sim::input_baseline_bit);
+  bool recharged{};
+  for (const auto& entity : instance->visible_entities()) {
+    recharged |= entity.kind == w::EntityKind::petal &&
+                 entity.petal == w::Petal::missile && entity.rarity == w::Rarity::rare &&
+                 entity.id != missile;
+  }
+  check(recharged, "recharge retains the selected rarity in the replacement petal");
+}
+
 void collision_death_recharge_and_pickup() {
   auto instance = make_world();
   const auto life = player(*instance).life;
   const auto body_id = player(*instance).body;
   const auto position = instance->bodies().find(body_id)->position;
   const auto old_petal = entity_named(*instance, w::EntityKind::petal, "Basic");
-  const auto target = instance->spawn_mob("Rock", position + core::Vec2{45, 0}, 35, 15);
+  const auto target = instance->spawn_mob(w::Mob::rock, position + core::Vec2{45, 0}, 35, 15);
   instance->step(0.05);
   check(!instance->bodies().find(target), "real body/petal contacts kill the target");
   check(events(*instance, "death", target) == 1, "simultaneous contacts settle one death");
@@ -97,7 +142,7 @@ void collision_death_recharge_and_pickup() {
   unsigned attempts{};
   instance->set_pickup_handler([&](core::AccountId account, const w::DroppedItem& drop) {
     ++attempts;
-    check(account == core::AccountId(1) && drop.type == 1 && drop.rarity == 1 && drop.count == 1,
+    check(account == core::AccountId(1) && drop.kind == w::Petal::basic && drop.rarity == w::Rarity::unusual && drop.count == 1,
           "pickup uses a typed local Basic drop");
     return committed.insert(drop.key).second;
   });
@@ -118,7 +163,7 @@ void commit_failure_and_two_player_race() {
   const auto position = instance->bodies().find(player(*instance).body)->position;
   instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
   instance->step(0.05);
-  instance->spawn_drop("Basic", 1, position + core::Vec2{32, 0});
+  instance->spawn_drop(w::Petal::basic, w::Rarity::unusual, position + core::Vec2{32, 0});
   unsigned attempts{};
   core::AccountId winner;
   instance->set_pickup_handler([&](core::AccountId account, const w::DroppedItem&) {
@@ -167,7 +212,7 @@ void orbit_rose_and_projectile() {
   if (projectile.valid()) {
     const auto position = shots->bodies().find(projectile)->position;
     const auto velocity = shots->profile(projectile)->velocity;
-    const auto target = shots->spawn_mob("Rock", position + velocity * 0.2, 30, 20);
+    const auto target = shots->spawn_mob(w::Mob::rock, position + velocity * 0.2, 30, 20);
     step(*shots, 5);
     check(!shots->bodies().find(projectile) && !shots->bodies().find(target),
           "flying Missile sweeps its path, deals damage and expires on first hit");
@@ -245,8 +290,8 @@ void pursuit_determinism_and_event_bounds() {
   auto first = make_world();
   auto second = make_world();
   const auto start = first->bodies().find(player(*first).body)->position;
-  const auto mob = first->spawn_mob("Ladybug", start + core::Vec2{300, 0}, 30, 60);
-  second->spawn_mob("Ladybug", start + core::Vec2{300, 0}, 30, 60);
+  const auto mob = first->spawn_mob(w::Mob::ladybug, start + core::Vec2{300, 0}, 30, 60);
+  second->spawn_mob(w::Mob::ladybug, start + core::Vec2{300, 0}, 30, 60);
   const auto before = first->bodies().find(mob)->position;
   step(*first, 10);
   step(*second, 10);
@@ -274,6 +319,7 @@ void pursuit_determinism_and_event_bounds() {
 
 int main() {
   try {
+    catalog_enum_rarity_lifecycle();
     collision_death_recharge_and_pickup();
     commit_failure_and_two_player_race();
     orbit_rose_and_projectile();

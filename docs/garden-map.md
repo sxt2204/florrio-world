@@ -62,4 +62,4 @@ npm run compile:map
 
 ## 6. 基础内容输入
 
-首条闭环的 ID/sid 与显示/暂定战斗值登记在 `data/catalog/w2-basic.json`：Basic (`1/basic`)、Rose (`5/rose`)、Missile (`9/missile`)、Rock (`1/rock`)、Ladybug (`3/ladybug`) 与 Ant Baby (`5/ant_baby`)。Tooltip 数值只用于显示/夹具，不代表官方服务端伤害、冷却或碰撞；`projectile.speed/lifetimeMs/collisionRadius` 明确为 `null`，留给 G4。
+首条闭环的 ID/sid 与显示/暂定战斗值登记在 [当前内容目录](catalog.md)（`data/catalog/catalog.json`）：Basic (`1/basic`)、Rose (`5/rose`)、Missile (`9/missile`)、Rock (`1/rock`)、Ladybug (`3/ladybug`) 与 Baby Ant (`5/ant_baby`)。目录覆盖 118 花瓣 / 83 怪物 ID；Tooltip 数值只用于显示/夹具，不代表官方服务端伤害、冷却或碰撞；`projectile.speed/lifetimeMs/collisionRadius` 明确为 `null`，留给 G4。

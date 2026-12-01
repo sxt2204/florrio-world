@@ -11,6 +11,7 @@
 | 官方入口当前 build 识别与核心文件 | 已完成 | JS/Wasm/font/HTML/图标/manifest；[哈希清单](../reference/client-manifest.json) |
 | 原件静态结构与嵌入资源提取 | 已完成 | 252 文件及来源；[提取器](../tools/client/inspect_client.py)；WABT/REA 证据 |
 | 原件目录数据导出 | 已实现可重放探针 | `probe:client` 重放两次导出并与归档逐字节比较；118 petal、73 mob、96 talent；Assembler 仍为占位 |
+| 花瓣/怪物内容目录 | 已完成 W4.1 数据层 | `data/catalog/catalog.json`：118 花瓣 ID、83 怪物 ID（73 导出 + 10 名称缺口）；生成器、自检、启动加载与实体生成接入；旧 `w2-basic.json` 已删除 |
 | 本地原件启动预览 | 已完成 | `localhost` 登录截图、字体/资源消费；未实现游戏业务 |
 | wiki 与旧项目调查 | 已完成本轮研究 | 32 来源与冲突；逐文件复用审计；wiki 规则尚未全部实测 |
 | 当前 wire 协议与游戏服务端 | W1 本地放行；W2 G0–G5 已完成 | 独立 C++20/Boost/SQLite 宿主、本地发现/适配、codec、身份/空档案、世界 full/delta/delete/复用、原 UI 可见场景与三种物理恢复全部有原浏览器证据；W2.1 的四目标与独立构建、W2.2 的 ID/时钟/数值/单位/RNG 契约、W2.3 的 Garden 编译地图/碰撞/索引、W2.4 的玩家输入/生命/控制状态机、W2.5 的基础战斗/回充/事件链、W2.6 的唯一拾取事务与阵亡/继续/重连、W2.7 的 W2-01..08 原浏览器闭环均已落地；完整内容与经济成长仍属 W4/W5 |
@@ -97,7 +98,7 @@ npm run test:browser -- --case 'W1-*'                # 9 个 W1 case 通过（�
 
 | 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
 | --- | --- | --- |
-| W2.3 G2（最小 Garden 世界与内容输入） | [Garden 编译地图](../docs/garden-map.md)与 `data/maps/garden.compiled.json`（602606 字节，SHA-256 `eb566a7c500d9c659392719a6f5d3c25df7fe8a5a9867b35c7ef49df39fd6b26`）；121×121、512 单位 tile、3345 个 tile-objectgroup 碰撞多边形、41 spawn area、20 checkpoint、8 warp；`server/world/garden_map.*` 的 QuadTree/圆-多边形碰撞；`server/world/world_instance.*` 的实例、实体 profile、宠物/怪物/掉落容器、事件日志与入队接口；Basic/Rose/Missile/Rock/Ladybug/Ant Baby 开发 fixture；`W2-G2` 浏览器 case 证明原版内存安装了 32772–32777 六个额外实体 handle，画面继续绘制 Garden/玩家 | **已关闭 G2 退出条件**：编译地图、碰撞 overlay、出生点/坐标样本与原件消费吻合；原件地图、自身、花瓣和怪物均被消费。残余：`covers_everything` 的水/泥土/城堡中心可行走语义需 CAP-02 逐区域复核；完整地图层数据保留在冻结 TMJ，运行资产只编译碰撞/生成点/传送/检查点；生态刷怪与掉落归属仍留给 G4/W3 |
+| W2.3 G2（最小 Garden 世界与内容输入） | [Garden 编译地图](../docs/garden-map.md)与 `data/maps/garden.compiled.json`（602606 字节，SHA-256 `eb566a7c500d9c659392719a6f5d3c25df7fe8a5a9867b35c7ef49df39fd6b26`）；121×121、512 单位 tile、3345 个 tile-objectgroup 碰撞多边形、41 spawn area、20 checkpoint、8 warp；`server/world/garden_map.*` 的 QuadTree/圆-多边形碰撞；`server/world/world_instance.*` 的实例、实体 profile、宠物/怪物/掉落容器、事件日志与入队接口；Basic/Rose/Missile/Rock/Ladybug/Baby Ant 开发 fixture；`W2-G2` 浏览器 case 证明原版内存安装了 32772–32777 六个额外实体 handle，画面继续绘制 Garden/玩家 | **已关闭 G2 退出条件**：编译地图、碰撞 overlay、出生点/坐标样本与原件消费吻合；原件地图、自身、花瓣和怪物均被消费。残余：`covers_everything` 的水/泥土/城堡中心可行走语义需 CAP-02 逐区域复核；完整地图层数据保留在冻结 TMJ，运行资产只编译碰撞/生成点/传送/检查点；生态刷怪与掉落归属仍留给 G4/W3 |
 | W2.4 G3（玩家控制与生命状态机） | [玩家生命契约](../docs/player-life.md)、`server/sim/player_input.*`、`server/sim/player_session.*`；command 65 的 14 字节边界与相对极坐标语义；`LifeAuthority` 移动过滤器接入 `GardenMap::resolve_move`；重复连接重绑控制、死亡/重生新 `LifeId`、断开保留/主动离场删除、旧输入/旧序列拒斥；`W2-G3` 浏览器 case 验证原版四方向、attack/defend、停止、死亡后输入无效、重生 LifeId 改变；原生 `world_world` 覆盖重复身份/旧 life/旧 ACK/重复退出/同时连接边界 | **已关闭 G3 退出条件**：四方向、攻防、停止和重复身份均通过。残余：command 65 bit0/bit1 的左右键标签、官方 movement speed/acceleration 与真正停止阈值仍是 LOCAL-CHOICE；原版 Continue/退出按钮的精确请求、尸体/召唤物/弹体存续逐类规则未恢复（不能复制 Wave opcode 21/34）；主动切图只保留 `LeaveKind::transfer` 事件类型，实际跨图在 W3 |
 | 验证 | `npm run compile:map`（compiled SHA 见上）；`ctest --test-dir build/world/native --output-on-failure` 9/9；`npm run test:unit` 15/15；`npm run verify:standalone` 9/9；`npm run test:browser -- --case 'W1-*'` 9/9；`--case W2-G2`、`--case W2-G3` 通过。报告目录：`reports/local/w2-g2/`、`reports/local/w2-g3/`、`reports/local/w2-w1-regression2/` | **通过**。这些是本地生成物，不入库；重跑会覆盖 |
 
@@ -107,10 +108,16 @@ npm run test:browser -- --case 'W1-*'                # 9 个 W1 case 通过（�
 
 | 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
 | --- | --- | --- |
-| W2.5 G4（基础战斗、回充与事件顺序） | [战斗与提交顺序](../docs/combat.md)、[战斗投影](../docs/protocol/combat-projection.md)、`server/wire/combat_projection.hpp`、`server/world/world_instance.*`、`data/catalog/w2-basic.json#localSimulation`、`data/rules/rules.json`；`world_combat` 原生测试；`W2-03`/`W2-04`/`W2-08` 浏览器 case | **已关闭 G4 退出条件**：真实 Garden 坐标上完成一次花瓣/本体接触→HealthChange（cause/attacker/owner/life/tick）→唯一死亡→掉落→拾取；Basic/Rose/Missile/Rock/Ladybug/Ant Baby 的行为、接触冷却、花瓣回充新代际、Missile 首撞/寿命、Rose 治疗、两人竞争与击退均有原生断言。残余：全部伤害/冷却/半径/速度/AI 为 LOCAL-CHOICE；分节共伤、护甲/debuff、PvP、完整效果族、命中闪光/伤害数字/拾取飞行动画仍 UNKNOWN，留 W4 |
+| W2.5 G4（基础战斗、回充与事件顺序） | [战斗与提交顺序](../docs/combat.md)、[战斗投影](../docs/protocol/combat-projection.md)、`server/wire/combat_projection.hpp`、`server/world/world_instance.*`、`data/catalog/catalog.json#localSimulation`、`data/rules/rules.json`；`world_combat` 原生测试；`W2-03`/`W2-04`/`W2-08` 浏览器 case | **已关闭 G4 退出条件**：真实 Garden 坐标上完成一次花瓣/本体接触→HealthChange（cause/attacker/owner/life/tick）→唯一死亡→掉落→拾取；Basic/Rose/Missile/Rock/Ladybug/Baby Ant 的行为、接触冷却、花瓣回充新代际、Missile 首撞/寿命、Rose 治疗、两人竞争与击退均有原生断言。残余：全部伤害/冷却/半径/速度/AI 为 LOCAL-CHOICE；分节共伤、护甲/debuff、PvP、完整效果族、命中闪光/伤害数字/拾取飞行动画仍 UNKNOWN，留 W4 |
 | W2.6（最小拾取事务、阵亡/继续/重生/重连） | [拾取提交契约](../docs/pickup-transactions.md)；`server/store/guests.*` schema v2、`pickup_operations` 不可变账本、`pickup_outbox`、`user_version` 迁移；`world_store`/`world_world_session` 原生测试；`W2-04`、`W2-05`、`W2-06` 浏览器 case | **已关闭退出条件**：世界同步调用 `Guests::pickup`，只有 SQLite `BEGIN IMMEDIATE` 提交成功才删除掉落/投影 pickup；同 key 重放不重复奖励、异账号 claim/冲突拒绝、崩溃回滚、重启恢复库存/版本/未投递通知；原版 Continue 请求91+16创建新 LifeId/EntityId 并删除尸体，旧 life/旧 ACK/旧输入不移动新生命。残余：官方掉率、共享/归属规则、新号赠送仍 UNKNOWN |
 | W2.7 G5（隔离真实浏览器闭环） | `tools/client/w2-cases.mjs` 的 `W2-01`..`W2-08`：单人四方向/攻防、双人同图、墙/角落/花瓣碰撞、正常战斗阵亡+原 Continue、掉落三客户端争抢/重连/重启、物理断线重连+重复身份重绑、丢包/延时/抖动/队列饱和、手动时钟与实时时钟及正式宿主无开发路由；报告 `reports/local/w2-final4/report.json`；W1 全回归 `reports/local/w2-w1-regression4/report.json` | **已关闭 G5 退出条件**：10 个 W2 case（含 W2-G2/G3）全部通过；每个 case 记录真实 socket 开关、协议结果数与最终画面；最终页面 tick 不超过服务端已发送 tick，控制 handle 与权威 body 一致。残余：W2-06 的“替换 document 旧输入/旧 ACK”由 `world_session_test` 原生覆盖，浏览器 case 覆盖物理断线重连与重复身份重绑定；真实跨进程/公网条件仍留 W9 |
 | 验证 | `npm run build`；`ctest --test-dir build/world/native --output-on-failure` 11/11；`npm run test:unit` 18/18；`npm run verify:standalone` 11/11；`npm run test:browser -- --case 'W2-*'` 10/10；`npm run test:browser -- --case 'W1-*'` 9/9 | **通过**。所有战斗/拾取数值仍是本地选择，不能据此宣称官方同版校准 |
+
+### W4.1 内容目录（2026-12-01）
+
+| 项目 | 已有产物与证据 | 退出条件状态与残余未知 |
+| --- | --- | --- |
+| W4.1 C0/C1（花瓣/怪物目录） | [内容目录](../docs/catalog.md)、[`data/catalog/catalog.json`](../data/catalog/catalog.json)、生成器 [`tools/catalog/generate.py`](../tools/catalog/generate.py)；118 花瓣 ID `1..118` 连续，83 怪物 ID（`1..84` 去掉调试用 57；73 导出 + 10 名称缺口，含 Crystal）；每个 ID 固定 10 个稀有度槽，`raw` 保留导出原对象，`derived` 只做机械投影；启动时校验 schema/计数/ID/10 档并写入 startup/health 记录；`WorldInstance` 的生成、类型、显示名、生命/伤害/回充/激活值均改为目录驱动，旧三花瓣/三怪物占位目录已删除 | **数据层已关闭**。剩余未知：10 个名称缺口的数值/AI 未导出；稀有度继承与默认值、全部 118 花瓣效果族、83 怪物 AI、掉落权重和官方服务端结算仍未恢复；`localSimulation` 的起始装备/生态/半径/行为族为 LOCAL-CHOICE。`catalog:check` 与 `ctest` 只证明目录与当前导出/代码一致，不证明官方行为 |
 
 下一项：W3.1（M0/M1：全量 map/tileset 转换），前置 W2.3 已满足。W2 的完成只表示单图基础闭环成立，不表示完整花瓣/怪物/经济/特殊模式完成。
 
@@ -131,7 +138,7 @@ npm run test:browser -- --case 'W1-*'                # 9 个 W1 case 通过（�
 
 | ID | 前置 | 执行动作 | 具体交付与退出条件 |
 | --- | --- | --- | --- |
-| W4.1 | W0.2/3 | C0/C1：导出默认值/继承、sid与wire-ID | 118/73/96及名称差集可解释；稀疏记录保留语义 |
+| W4.1 | W0.2/3 | C0/C1：导出默认值/继承、sid与wire-ID | 118/83/96 及名称差集可解释；稀疏记录保留语义 |
 | W4.2 | W4.1、W2.5 | C2/C3：所有花瓣按行为族和合法rarity接入 | 逐项清单有实际效果/限制/组合测试；无只库存不作用占位 |
 | W4.3 | W4.1、W3.3 | C5：怪物AI/变体/部件/NPC差集 | 追击/退避/召唤/分节/首领等逐族，导出缺项继续恢复 |
 | W4.4 | W4.2/3 | C4/C6、C7效果部分：状态/伤害/敌友、掉落与天赋效果夹具 | 关键组合与同时死亡可重复，实际结算有证据；购买验收转W5.3 |
@@ -186,5 +193,3 @@ S 编号的分项与原件/社区证据边界见 [06](06-social-and-special-mode
 剩余未知/冲突、最小下一实验：
 下一任务及其前置是否已满足：
 ```
-
-优先执行的下一批是 W0.2/0.3、W1.1/1.3、W2.1/2.2；它们主要依赖已在库的固定输入。完成第一份本地世界快照后立即做 W2.4–2.7，避免把大量业务堆在未经原版客户端验证的协议上。

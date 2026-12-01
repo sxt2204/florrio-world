@@ -1,6 +1,6 @@
 # W2 基础战斗与提交顺序
 
-本章对应 G4/W2.5–6。`server/world/world_instance.*` 处理权威模拟，wire 层只消费视图与有界事件。当前 build 仍为冻结的 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。本文所有战斗数字、时序、奖励和竞争规则均为 **LOCAL-CHOICE**；目录 tooltip 只证明显示数字，官方服务端算法仍 UNKNOWN。参数逐项登记在 `data/catalog/w2-basic.json#localSimulation`，不得将本地浏览器通过写成官方战斗校准通过。
+本章对应 G4/W2.5–6。`server/world/world_instance.*` 处理权威模拟，wire 层只消费视图与有界事件。实体身份与显示数值来自 [当前内容目录](catalog.md)：118 花瓣 / 83 怪物 ID；行为族与 AI 仍按本文的 LOCAL-CHOICE 边界执行。当前 build 仍为冻结的 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。本文所有战斗数字、时序、奖励和竞争规则均为 **LOCAL-CHOICE**；目录 tooltip 只证明显示数字，官方服务端算法仍 UNKNOWN。参数逐项登记在 `data/catalog/catalog.json#localSimulation` 与 `data/rules/rules.json`，不得将本地浏览器通过写成官方战斗校准通过。
 
 ## 暂定 tick 相位
 
@@ -24,7 +24,7 @@ Basic 接触伤害 10、生命 10。Rose 接触伤害/生命均 5；主人受伤
 
 玩家与同一怪物的本体、花瓣是不同接触对，允许同 tick 都命中。每对接触冷却 500 ms；本轮没有分节共伤、护甲/debuff 或 PvP，相关官方规则继续 UNKNOWN。玩家接触伤害是本地 5，低级怪伤害 10，击退距离 18；所有击退通过 `GardenMap::resolve_move`，不会绕过墙/边界碰撞。
 
-阵亡立即撤销输入效果，清除所属花瓣、回充槽与弹体。尸体为非 alive、health=0，不再碰撞/拾取/治疗；重生分配新 LifeId、EntityId 与控制票据，并给 2 秒本地保护，防止出生点残留接触立即再次阵亡；保护事件不产生伤害，击退仍经地图解析。旧生命输入仍被拒绝。断线保留同一生命和世界体，重连仅重绑控制。正式运行会在出生区域放置一只 Rock 和远处 Ladybug/Ant Baby，能通过同一模拟发生战斗；W2 不创建 Wave 波次，持续生态和地图 spawn budget 在 W3。
+阵亡立即撤销输入效果，清除所属花瓣、回充槽与弹体。尸体为非 alive、health=0，不再碰撞/拾取/治疗；重生分配新 LifeId、EntityId 与控制票据，并给 2 秒本地保护，防止出生点残留接触立即再次阵亡；保护事件不产生伤害，击退仍经地图解析。旧生命输入仍被拒绝。断线保留同一生命和世界体，重连仅重绑控制。正式运行会在出生区域放置一只 Rock 和远处 Ladybug/Baby Ant，能通过同一模拟发生战斗；W2 不创建 Wave 波次，持续生态和地图 spawn budget 在 W3。
 
 ## 因果事件与经济边界
 

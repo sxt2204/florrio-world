@@ -4,13 +4,14 @@
 
 仓库包含固定原版客户端、数据与证据、分步实施计划，以及独立的 C++20 本地宿主。W1 已在本地放行：本地发现、网络适配、帧 codec、SQLite 访客身份与空档案已接通原客户端；登录后显示带 Ready 的开始页，点击后进入 Garden 世界，并覆盖 full/delta/delete/handle 复用与物理恢复。
 
-W2 已完成 G0–G5：`world_core`／`world_server`／`world_host`／`world_host_dev` 四个目标可从干净导出目录构建并启动，`server/core` 与 `server/sim` 不引用 wire 或网络层，正式宿主不含任何开发路由；类型化身份、可注入单调时钟与固定步调度、可分离 RNG 流、坐标空间契约、生命控制票据与确定性重放摘要均已落地。G2 从冻结 Garden TMJ/tileset 编译了 121×121、512 单位 tile、3345 个碰撞多边形的运行地图，并建立带空间索引、实体/刷怪/掉落容器和事件日志的 `WorldInstance`；G3 接入 command 65 输入、碰撞移动与 `alive → dead → alive(new LifeId)` 生命/控制状态机；G4 完成 Basic/Rose/Missile 与低级怪的基础战斗、回充、因果事件链；G5 通过 `W2-01`..`W2-08` 原浏览器闭环验证双人同图、战斗死亡/Continue、三客户端掉落争抢与重启、断线重连、丢包/延时/饱和、手动/实时时钟与正式宿主隔离。完整内容、经济成长与特殊模式仍属 W4–W7。
+W2 已完成 G0–G5：`world_core`／`world_server`／`world_host`／`world_host_dev` 四个目标可从干净导出目录构建并启动，`server/core` 与 `server/sim` 不引用 wire 或网络层，正式宿主不含任何开发路由；类型化身份、可注入单调时钟与固定步调度、可分离 RNG 流、坐标空间契约、生命控制票据与确定性重放摘要均已落地。G2 从冻结 Garden TMJ/tileset 编译了 121×121、512 单位 tile、3345 个碰撞多边形的运行地图，并建立带空间索引、实体/刷怪/掉落容器和事件日志的 `WorldInstance`；G3 接入 command 65 输入、碰撞移动与 `alive → dead → alive(new LifeId)` 生命/控制状态机；G4 完成 Basic/Rose/Missile 与低级怪的基础战斗、回充、因果事件链；W4.1 已把全部 118 花瓣 / 83 怪物 ID 落成目录并接入实体生成；G5 通过 `W2-01`..`W2-08` 原浏览器闭环验证双人同图、战斗死亡/Continue、三客户端掉落争抢与重启、断线重连、丢包/延时/饱和、手动/实时时钟与正式宿主隔离。完整内容、经济成长与特殊模式仍属 W4–W7。
 
 - [实施计划入口](goals/README.md)
 - [当前版本与证据边界](goals/00-current-version-and-evidence.md)
 - [客户端文件清单](reference/client-manifest.json)
 - [原版资源及提取结果](reference/2026-11-30/README.md)
 - [当前协议与证据](docs/protocol/transport.md)
+- [花瓣/怪物内容目录（118 / 83）](docs/catalog.md)
 - [消息登记与未知项](docs/protocol/messages.json)
 - [模拟契约（单位/时间/身份/RNG）](docs/simulation-contract.md)
 - [Garden 编译地图与碰撞](docs/garden-map.md)

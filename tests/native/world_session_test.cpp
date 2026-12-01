@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 #include <numeric>
 #include <stdexcept>
 
@@ -182,6 +183,13 @@ struct Client {
 w::GardenMap garden() {
   return w::GardenMap::load(std::string(WORLD_SOURCE_ROOT) + "/data/maps/garden.compiled.json");
 }
+
+std::shared_ptr<const w::WorldCatalog> content_catalog() {
+  static const auto catalog = std::make_shared<const w::WorldCatalog>(
+      w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return catalog;
+}
+
 const sim::PlayerRecord& sole_player(const w::WorldInstance& world) {
   require(world.players().records().size() == 1, "An identity created multiple player records");
   return world.players().records().begin()->second;
@@ -250,7 +258,7 @@ void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
 
 void abandon_and_reenter(const std::filesystem::path& path) {
   ::world::store::Guests guests(path);
-  w::WorldInstance world(core::WorldInstanceId(13), garden(), 37);
+  w::WorldInstance world(core::WorldInstanceId(13), garden(), 37, content_catalog());
   world.enqueue_fixture("empty");
   world.step(0.05);
   app::Sessions sessions(guests, &world);
@@ -296,7 +304,7 @@ void abandon_and_reenter(const std::filesystem::path& path) {
 
 void replacement_pickup_resume(const std::filesystem::path& path, std::string& identity) {
   ::world::store::Guests guests(path);
-  w::WorldInstance world(core::WorldInstanceId(11), garden(), 37);
+  w::WorldInstance world(core::WorldInstanceId(11), garden(), 37, content_catalog());
   world.set_drop_epoch("integration-first-boot");
   world.enqueue_fixture("empty");
   world.step(0.05);
@@ -335,7 +343,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
           "New document did not own movement after replacement");
 
   const auto position = world.bodies().find(body)->position;
-  world.spawn_drop("Basic", 1, position + core::Vec2{20, 0});
+  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, position + core::Vec2{20, 0});
   world.step(0.05);
   require(guests.pickup_count() == 1 && guests.inventory(identity).size() == 1 &&
               guests.inventory(identity)[0].count == 1 && guests.pending_pickups(identity).size() == 1 &&
@@ -373,7 +381,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
 
 void restart_profile(const std::filesystem::path& path, const std::string& identity) {
   ::world::store::Guests guests(path);
-  w::WorldInstance world(core::WorldInstanceId(12), garden(), 37);
+  w::WorldInstance world(core::WorldInstanceId(12), garden(), 37, content_catalog());
   world.set_drop_epoch("integration-second-boot");
   app::Sessions sessions(guests, &world);
   Client restored(sessions);

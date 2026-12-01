@@ -15,6 +15,7 @@
 namespace world::app {
 
 namespace wire = ::world::wire;
+namespace content = ::world::world;
 namespace {
 ::world::core::AccountId account_from_token(std::string_view token) {
   // Visitor tokens are opaque credentials; the account identity is a stable
@@ -139,11 +140,14 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
                           : wire::entity_style_delta(projected.handle, entity.name));
     using Kind = ::world::world::EntityKind;
     if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
-      records.push_back(wire::petal_appearance_delta(handle, entity.type, entity.rarity));
+      records.push_back(wire::petal_appearance_delta(handle, content::client_petal(entity.petal),
+                                                    content::client_rarity(entity.rarity)));
     } else if (entity.kind == Kind::mob) {
-      records.push_back(wire::mob_appearance_delta(handle, entity.type, entity.rarity));
+      records.push_back(wire::mob_appearance_delta(handle, content::client_mob(entity.mob),
+                                                  content::client_rarity(entity.rarity)));
     } else if (entity.kind == Kind::drop) {
-      records.push_back(wire::drop_appearance_delta(handle, entity.type, entity.rarity));
+      records.push_back(wire::drop_appearance_delta(handle, content::client_petal(entity.petal),
+                                                   content::client_rarity(entity.rarity)));
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health));
   }
@@ -313,14 +317,16 @@ bool Sessions::commit_pickup(core::AccountId account,
       if (drop.count == 0 || drop.count > std::numeric_limits<std::uint32_t>::max()) {
         return false;
       }
+      const auto type = content::client_petal(drop.kind);
+      const auto rarity = static_cast<int>(content::client_rarity(drop.rarity));
       for (const auto& entry : guests_.inventory(state->identity)) {
-        if (entry.type == drop.type && entry.rarity == drop.rarity &&
+        if (entry.type == type && entry.rarity == rarity &&
             (drop.count > std::numeric_limits<std::uint32_t>::max() ||
              static_cast<std::uint64_t>(entry.count) > std::numeric_limits<std::uint32_t>::max() - drop.count)) {
           return false;
         }
       }
-      const auto result = guests_.pickup(state->identity, drop.key, drop.type, drop.rarity,
+      const auto result = guests_.pickup(state->identity, drop.key, type, rarity,
                                          static_cast<std::int64_t>(drop.count), rules_version_);
       return result.committed;
     } catch (const std::exception&) {
