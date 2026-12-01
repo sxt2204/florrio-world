@@ -87,6 +87,12 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
     result.inventory[wire::inventory_slot_index(entry.type, entry.rarity)] =
         static_cast<std::uint32_t>(entry.count);
   }
+  for (const auto& entry : guests.mob_defeats(state.identity)) {
+    constexpr auto rarities = wire::GuestProfile::gallery_rarities;
+    if (entry.type < wire::GuestProfile::gallery_species && entry.rarity < rarities) {
+      result.mob_defeats[entry.type * rarities + entry.rarity] = entry.count;
+    }
+  }
   return result;
 }
 constexpr std::uint32_t region_handle = 32771;
@@ -98,6 +104,7 @@ constexpr std::uint8_t petal_layer = 15;
 // Ready button. Clearing it enters the world. This is an observed consumer
 // state, not a value the host writes into browser memory.
 constexpr std::uint8_t ready_view_flags = 4;
+
 std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
   const wire::BasicEntity entity{
       state.entity_handle, state.entity_x, state.entity_y, 25, 0, "Local guest", 0};
@@ -197,6 +204,15 @@ void clear_petal_slots(LogicalSession& state, std::vector<std::uint32_t>& delete
   }
   state.petal_slots = {};
 }
+Bytes death_source_record(const LogicalSession& state) {
+  const auto* player = state.world->profile(state.body);
+  if (player && player->killer_mob) {
+    const auto [mob, rarity] = *player->killer_mob;
+    return wire::death_source_delta(view_handle, content::client_mob(mob),
+                                   content::client_rarity(rarity));
+  }
+  return wire::death_source_delta(view_handle);
+}
 std::vector<Bytes> world_entity_records(LogicalSession& state,
                                         const world::WorldEntityView& entity,
                                         bool appearance = true) {
@@ -230,6 +246,9 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          entity.kind == Kind::mob ? 2 : 0));
+    if (entity.id == state.body && !entity.alive) {
+      records.push_back(death_source_record(state));
+    }
     if (entity.kind == Kind::player) {
       records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing));
       const auto equipment = projected_equipment(state, entity);
@@ -324,6 +343,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     if (health == state.last_health.end() || health->second != entity.health) {
       records.push_back(wire::health_delta(known->second, entity.health, entity.max_health,
                                            entity.kind == world::EntityKind::mob ? 2 : 0));
+      if (entity.id == state.body && !entity.alive) {
+        records.push_back(death_source_record(state));
+      }
       state.last_health[entity.id] = entity.health;
     }
     state.last_entities[entity.id] = entity;
@@ -482,6 +504,20 @@ bool Sessions::commit_pickup(core::AccountId account,
     }
   }
   return false;
+}
+bool Sessions::commit_mob_defeat(core::AccountId account, world::Mob mob, world::Rarity rarity) {
+  for (const auto& [token, state] : sessions_) {
+    (void)token;
+    if (state->account != account || !current(state)) continue;
+    try {
+      guests_.record_mob_defeat(state->identity, content::client_mob(mob),
+                               static_cast<std::uint8_t>(content::client_rarity(rarity)));
+      return true;
+    } catch (const std::exception&) {
+      return false;
+    }
+  }
+  return true;
 }
 std::shared_ptr<LogicalSession> Sessions::resume(const std::string& connection_token) {
   prune();
@@ -801,25 +837,16 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             }
           }
           if (request.command == 91 && state_->playing && state_->life.valid()) {
-            // Frozen f2078 -> f2442: the original Continue button sends empty
-            // reliable request 91. A stale/alive life is rejected by the world.
+            // Continue sends 91 before the shared exit request 16.
             if (auto* world = sessions_.world(); world != nullptr) {
               const auto* player = world->players().find_life(state_->life);
               if (player != nullptr && player->phase == sim::PlayerPhase::dead) {
-                state_->pending_input.reset();
-                state_->respawn_cleanup_pending = true;
-                world->enqueue_respawn(core::ConnectionId(state_->control_connection), state_->life);
+                leave_world();
               }
             }
           }
-          if (request.command == 16) {
-            // f1501 is shared by Abandon and Continue. Continue's 91 then 16
-            // may cross physical frames; consume its cleanup without leaving.
-            if (state_->respawn_cleanup_pending) {
-              state_->respawn_cleanup_pending = false;
-            } else if (state_->playing) {
-              leave_world();
-            }
+          if (request.command == 16 && state_->playing) {
+            leave_world();
           }
           if (request.command == 2 || request.command == 7 || request.command == 10 ||
               request.command == 12 || request.command == 14 || request.command == 23) {
@@ -1024,9 +1051,9 @@ Result Session::tick_world() {
   }
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
+  state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   const auto* player = world->players().find_life(state_->life);
-  // A dead player retains its zero-health body until Continue. The frozen
-  // consumer follows it to draw the real death UI; deleting it hides that UI.
+  // The client follows the zero-health body until the player leaves the run.
   if (player != nullptr && world->bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
       records = world_baseline_records(*state_);
@@ -1053,7 +1080,6 @@ Result Session::tick_world() {
   }
   const auto tick = ++state_->world_tick;
   std::vector<Bytes> frames;
-  state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   if (state_->profile_version != state_->sent_profile_version) {
     std::vector<wire::ReliableCommand> commands;
     for (const auto& pickup : sessions_.guests_.pending_pickups(state_->identity)) {

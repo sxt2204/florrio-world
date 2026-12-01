@@ -2379,7 +2379,7 @@
     },
     {
       "id": 88,
-      "name": "unknown_variant",
+      "name": "view_death_source",
       "wireType": "varuint-tag+variant",
       "componentId": 25,
       "componentInstaller": "f730",
@@ -2395,7 +2395,7 @@
         "stores": []
       },
       "limitations": [
-        "f2091: tag0 string; tag1 f817 packed pair; tag2 varuint narrowed to u8. Discriminator at component+40. Business semantics unknown."
+        "f2078 reads the discriminator at view+40 and the source at view+28. f2091 tag 1 encodes the f817 mob type and rarity pair. An empty tag 0 string displays the localized fallback. The enum values for tag 2 remain unknown."
       ]
     },
     {

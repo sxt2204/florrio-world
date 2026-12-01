@@ -57,9 +57,17 @@ npm run compile:map
 
 - 地面 tile 的 `covers_everything` 语义来自当前 tileset 数据与原始消费者画面；水/泥土/城堡中心是否全部可行走仍应由 CAP-02 逐区域复核。
 - 碰撞只使用 tile objectgroup 与显式 collision object；Garden 当前 `collisions` objectgroup 为空。
-- `spawnAreas`/`checkpoints`/`warps` 已解析并保留，但 G2 只消费出生点；生态刷怪、检查点恢复和跨图在 W3+ 才实现。
+- 正式世界按 `spawnAreas` 刷怪。检查点和跨图数据已解析并保留，仍待接入相应的玩家流程。
 - `playableRegion` 是本地验收范围，不是官方边界。
 
-## 6. 基础内容输入
+## 6. 刷怪
+
+Garden 的 41 个刷怪多边形来自冻结 TMJ。每个区独立维护存量，按 `mobs` 的权重抽物种，以
+`difficulty` 加权选择目录中存在的稀有度，并在多边形内选择避开墙壁和现有实体的位置。首个活体入场时启动刷怪，怪物移除后按区补充。地图的 `extraSpawnDelay` 会推迟初次刷怪，并叠加到重刷间隔。当前地图的 `team` 保留供后续队伍行为使用。
+
+本地选择包括 Garden 默认池内物种等权、每 16 个 tile 面积按密度折算存量（每区最多 32 只）及 4 秒基础重刷间隔。
+稀有度曲线根据本地官方英文 Wiki 的难度档位建立。地图生成的怪物静止，接触战斗使用现有结算。
+
+## 7. 基础内容输入
 
 首条闭环的 ID/sid 与显示/暂定战斗值登记在 [当前内容目录](catalog.md)（`data/catalog/catalog.json`）：Basic (`1/basic`)、Rose (`5/rose`)、Missile (`9/missile`)、Rock (`1/rock`)、Ladybug (`3/ladybug`) 与 Baby Ant (`5/ant_baby`)。目录覆盖 118 花瓣 / 83 怪物 ID；Tooltip 数值只用于显示/夹具，不代表官方服务端伤害、冷却或碰撞；`projectile.speed/lifetimeMs/collisionRadius` 明确为 `null`，留给 G4。

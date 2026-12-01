@@ -108,18 +108,13 @@
   ],
   "localSimulation": {
     "status": "LOCAL-CHOICE",
-    "note": "Only ids/sids/names and displayed tooltip/drop values come from the frozen client. Starting loadout, ecology, radius and ai values are local development choices; they do not claim official server rules. See docs/catalog.md.",
+    "note": "Only ids/sids/names and displayed tooltip/drop values come from the frozen client. Starting loadout, radius and ai values are local development choices; they do not claim official server rules. See docs/catalog.md.",
     "startingPetals": [
       "basic",
       "basic",
       "basic",
       "basic",
       "basic"
-    ],
-    "ecology": [
-      "rock",
-      "ladybug",
-      "ant_baby"
     ],
     "petalEffect": "derived from tooltip family / sid and used only for the local W2 behavior dispatch",
     "mobAi": "stationary for a small local list, chase otherwise"

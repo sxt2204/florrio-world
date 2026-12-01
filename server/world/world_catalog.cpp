@@ -196,7 +196,55 @@ MobRarityRules parse_mob_rarity(const core::JsonValue& object, Rarity expected) 
   return rules;
 }
 
+// Thresholds and mob weights used by the frozen client's f1293. The
+// rarity export emits a droppable flag whenever it changes between tiers.
+constexpr std::array<double, rarity_count> drop_thresholds{
+    0, 0.8589559816476333, 0.9963889387112547, 0.9998247626378451,
+    0.9999965538341747, 0.9999999896581012, 0.999999999965573,
+    0.9999999999999313, 0.9999999999999656, 0.9999999999999656};
+constexpr std::array<double, rarity_count> mob_drop_weights{
+    60000, 15000, 1500, 100, 5, 0.1, 0.000675, 0.0000025, 0.0000025, 0.0000025};
+
+void derive_drop_chances(MobDropDefinition& drop, const PetalDefinition& petal, Mob mob) {
+  // The default-context Orb roll is available from Magic Firefly.
+  if (petal.kind == Petal::orb && mob != Mob::firefly_magic) return;
+  std::array<bool, rarity_count> droppable{};
+  bool enabled = false;
+  for (const auto& tier : rarity_registry) {
+    const auto& rules = petal.rarities[tier.kind];
+    if (rules && rules->has_droppable) enabled = rules->droppable;
+    droppable[tier.client_id] = enabled;
+  }
+  for (std::size_t mob_tier = 0; mob_tier < rarity_count; ++mob_tier) {
+    const auto cap = mob_tier <= client_rarity(Rarity::ultra)
+                         ? std::max(std::size_t{1}, mob_tier)
+                         : rarity_count - 1;
+    const double exponent = (mob_drop_weights[0] / mob_drop_weights[mob_tier]) * 5;
+    double upper = 1;
+    for (std::size_t tier = cap + 1; tier-- > 0;) {
+      if (!droppable[tier]) continue;
+      // Wasm rounds the multiplication separately before adding. Contracting
+      // them loses agreement after the large exponents at higher rarities.
+      const volatile double scaled_threshold = drop_thresholds[tier] * drop.base_chance;
+      const double lower = std::pow(1 - drop.base_chance + scaled_threshold, exponent);
+      if (petal.rarities[rarity_registry[tier].kind]) {
+        drop.chances[mob_tier][tier] = upper - lower;
+      }
+      upper = lower;
+    }
+  }
+}
 }  // namespace
+
+std::optional<Rarity> MobDropDefinition::roll(Rarity mob_rarity, double sample) const {
+  const auto& row = chances.at(client_rarity(mob_rarity));
+  for (const auto& tier : rarity_registry) {
+    const double chance = row[tier.client_id];
+    if (sample < chance) return tier.kind;
+    sample -= chance;
+  }
+  return std::nullopt;
+}
 
 WorldCatalog WorldCatalog::load(const std::filesystem::path& path) {
   const auto text = core::read_text_file(path, maximum_catalog_bytes);
@@ -331,7 +379,11 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path) {
       if (!petal) {
         throw core::JsonError("Catalog mob drop names an unknown petal id");
       }
+      if (!(parsed.base_chance >= 0 && parsed.base_chance <= 1)) {
+        throw core::JsonError("Catalog mob drop baseChance must be in [0, 1]");
+      }
       parsed.petal = *petal;
+      derive_drop_chances(parsed, result.petal(*petal), mob.kind);
       mob.drops.push_back(parsed);
     }
     const auto& rarities = entry.at("rarities");
@@ -365,18 +417,6 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path) {
       throw core::JsonError("localSimulation names an unknown petal: " + key);
     }
     result.starting_petals_.push_back(*kind);
-  }
-  const auto& ecology = simulation->at("ecology");
-  if (!ecology.is_array()) {
-    throw core::JsonError("localSimulation.ecology must be an array");
-  }
-  for (const auto& value : ecology.items()) {
-    const auto key = value.as_string();
-    const auto kind = mob_from_sid(key);
-    if (!kind || result.find_mob(*kind) == nullptr) {
-      throw core::JsonError("localSimulation names an unknown mob: " + key);
-    }
-    result.ecology_.push_back(*kind);
   }
   return result;
 }

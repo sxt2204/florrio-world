@@ -68,7 +68,7 @@ async function guest(observed) {
 }
 // The original client shows its start page after identification; the Ready
 // button is drawn at this position in the observed 1280x900 viewport.
-async function ready(observed) {
+async function ready(observed, handle = 32769) {
   await waitFor(
     observed.page,
     () => {
@@ -83,7 +83,7 @@ async function ready(observed) {
   for (let attempt = 0; attempt < 5; ++attempt) {
     await observed.page.mouse.click(709, 464);
     try {
-      await waitWorld(observed.page, (world) => world.handle === 32769 && world.viewFlags === 0,
+      await waitWorld(observed.page, (world) => world.followedHandle === handle && world.viewFlags === 0,
         'original Ready transition', 1200);
       return;
     } catch {}

@@ -18,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace florr::world {
@@ -95,6 +96,8 @@ struct EntityProfile {
   double lifetime{};
   double next_action_time{};
   double invulnerable_until{};
+  std::optional<std::pair<Mob, Rarity>> killer_mob;
+  std::optional<std::size_t> spawn_area;
 };
 
 struct WorldEntityView {
@@ -216,6 +219,10 @@ class WorldInstance {
   [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
   void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
   void set_combat_rules(const CombatRules& rules);
+  using MobDefeatHandler = std::function<bool(core::AccountId, Mob, Rarity)>;
+  void set_mob_defeat_handler(MobDefeatHandler handler) {
+    mob_defeat_handler_ = std::move(handler);
+  }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
   // A host supplies a fresh, durable namespace on each boot. Tests use the
@@ -309,7 +316,9 @@ class WorldInstance {
   void resolve_contacts(double dt);
   void apply_health_changes();
   void settle_deaths();
+  void commit_mob_defeats();
   void collect_drops();
+  void update_spawn_areas();
   void separate_players();
   void apply_fixture(std::string_view name);
   void rebuild_index();
@@ -342,6 +351,14 @@ class WorldInstance {
   std::map<core::EntityId, std::map<core::AccountId, double>> contributions_;
   std::map<core::EntityId, PendingHealthChange> last_damage_;
   PickupHandler pickup_handler_;
+  MobDefeatHandler mob_defeat_handler_;
+  struct MobDefeat {
+    core::AccountId account;
+    Mob kind;
+    Rarity rarity;
+  };
+  std::deque<MobDefeat> pending_mob_defeats_;
+  double next_defeat_commit_{};
   std::string drop_epoch_;
   std::uint64_t drop_sequence_{};
   std::uint64_t event_sequence_{};
@@ -349,13 +366,14 @@ class WorldInstance {
   core::QuadTree entity_index_;
   struct SpawnSlot {
     const MapSpawnArea* area{};
-    std::uint64_t next_tick{};
-    std::uint32_t budget{};
+    double next_spawn{};
+    std::size_t capacity{};
+    std::size_t population{};
   };
   std::vector<SpawnSlot> spawn_slots_;
   std::uint64_t tick_{};
   bool fixture_spawned_{};
-  bool ecology_seeded_{};
+  bool ecology_started_{};
   std::optional<std::string> fixture_requested_;
 };
 

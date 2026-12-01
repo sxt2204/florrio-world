@@ -130,6 +130,14 @@ constexpr char migration_4[] =
     "produced INTEGER NOT NULL, consumed INTEGER NOT NULL, error TEXT NOT NULL,"
     "committed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(account,operation_key));";
 
+constexpr char migration_5[] =
+    "CREATE TABLE mob_defeats("
+    "account TEXT NOT NULL REFERENCES profiles(account),"
+    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 84 AND type<>57),"
+    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
+    "count INTEGER NOT NULL CHECK(count BETWEEN 1 AND 4294967295),"
+    "PRIMARY KEY(account,type,rarity));";
+
 std::vector<EquipmentEntry> read_equipment(sqlite3* db, const std::string& token) {
   Statement select(db, "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot");
   select.text(db, 1, token);
@@ -221,7 +229,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 4) {
+    if (schema > 5) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -233,7 +241,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 4) {
+    if (schema > 5) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -254,6 +262,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_4);
       record_migration(db_, 4, migration_4);
       execute(db_, "PRAGMA user_version=4");
+    }
+    if (schema < 5) {
+      execute(db_, migration_5);
+      record_migration(db_, 5, migration_5);
+      execute(db_, "PRAGMA user_version=5");
     }
     migration.commit();
   } catch (...) {
@@ -584,6 +597,44 @@ std::vector<InventoryEntry> Guests::inventory(const std::string& token) const {
   while (select.step(db_) == SQLITE_ROW) {
     result.push_back({static_cast<std::uint32_t>(sqlite3_column_int64(select.value, 0)),
                       sqlite3_column_int(select.value, 1), sqlite3_column_int64(select.value, 2)});
+  }
+  return result;
+}
+
+void Guests::record_mob_defeat(const std::string& token, std::uint32_t type,
+                              std::uint8_t rarity) {
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  Statement count(db_,
+                  "INSERT INTO mob_defeats(account,type,rarity,count) VALUES(?1,?2,?3,1) "
+                  "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1 "
+                  "WHERE count<4294967295");
+  count.text(db_, 1, token);
+  count.integer(db_, 2, type);
+  count.integer(db_, 3, rarity);
+  count.step(db_);
+  if (sqlite3_changes(db_) != 0) {
+    Statement advance(db_, "UPDATE profiles SET version=version+1 WHERE account=?1 "
+                           "AND version<9223372036854775807");
+    advance.text(db_, 1, token);
+    advance.step(db_);
+    if (sqlite3_changes(db_) != 1) {
+      throw std::runtime_error("Mob Gallery profile version exhausted");
+    }
+  }
+  transaction.commit();
+}
+
+std::vector<MobDefeatCount> Guests::mob_defeats(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement select(db_, "SELECT type,rarity,count FROM mob_defeats WHERE account=?1 "
+                        "ORDER BY type,rarity");
+  select.text(db_, 1, token);
+  std::vector<MobDefeatCount> result;
+  while (select.step(db_) == SQLITE_ROW) {
+    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(select.value, 0)),
+                      static_cast<std::uint8_t>(sqlite3_column_int(select.value, 1)),
+                      static_cast<std::uint32_t>(sqlite3_column_int64(select.value, 2))});
   }
   return result;
 }

@@ -59,7 +59,6 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 `localSimulation` 明确标为 `LOCAL-CHOICE`：
 
 - `startingPetals`：五个 `basic` 活动槽。账号首次登录获得 5 Common Basic 和 1 Common Rose；库存数量包含装备中的副本，Rose 保留在库存。赠送规则是本项目的明确产品选择，取代旧的 Basic/Rose/Missile 占位。
-- `ecology`：当前单图开发生态 `rock`、`ladybug`、`ant_baby`（显示名 `Baby Ant`）。
 - `petalEffect`：把花瓣归到 `contact`、`heal`、`projectile` 三个本地行为族；只有这三个族由当前 `WorldInstance` 执行。
 - `mobAi`：只区分 `stationary` / `chase`；所有其他官方 AI（远程、召唤、分节、钻地等）仍是 UNKNOWN。
 - 每个条目的 `simulation.radius` 是碰撞/显示半径的本地值，不是导出字段。
@@ -71,7 +70,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 - `server/app/startup.cpp` 在启动时加载目录，并把文件 SHA-256、版本、`118/83/73` 覆盖计数写入 startup/health 记录；哈希不符或计数不符会启动失败。
 - `server/world/world_catalog.*` 解析目录，校验完整枚举注册表、每个 10 档、ID/sid 对应关系和身份唯一性，以及本地分类枚举值。
 - `WorldInstance` 的 `spawn_petal`、`spawn_petal_from_catalog`、`spawn_mob`、`spawn_mob_from_catalog`、`spawn_drop` 接受枚举，从目录取显示名、生命/伤害/回充/激活值；所选稀有度会保留到投影、花瓣重生和投射物。
-- 旧的 `data/catalog/w2-basic.json` 三花瓣/三怪物占位目录已删除。
+- `drops` 保留每项 `baseChance`。加载时按冻结客户端的默认情境计算每档概率，使用花瓣导出的 `droppable` 状态变化、怪物稀有度权重和掉落档位阈值。各掉落项独立抽取，剩余概率代表未掉落。
 
 ## 证据边界
 

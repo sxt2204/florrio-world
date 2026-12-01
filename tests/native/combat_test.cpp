@@ -154,8 +154,8 @@ void collision_death_recharge_and_pickup() {
   unsigned attempts{};
   instance->set_pickup_handler([&](core::AccountId account, const w::DroppedItem& drop) {
     ++attempts;
-    check(account == core::AccountId(1) && drop.kind == w::Petal::basic && drop.rarity == w::Rarity::unusual && drop.count == 1,
-          "pickup uses a typed local Basic drop");
+    check(account == core::AccountId(1) && drop.kind == w::Petal::rock && drop.count == 1,
+          "pickup uses the Rock drop from the defeated Rock's catalog");
     return committed.insert(drop.key).second;
   });
   instance->step(0.05);

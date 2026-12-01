@@ -4,7 +4,9 @@
 #include "world/garden_map.hpp"
 #include "world/world_instance.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <set>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -264,6 +266,60 @@ void death_respawn_and_leave() {
         "joining a departed account creates a fresh life");
 }
 
+void garden_ecology() {
+  w::WorldInstance world(core::WorldInstanceId(4), garden(), 99, content_catalog());
+  const auto& areas = world.map().spawn_areas();
+  const auto population = [&](std::size_t area) {
+    return std::ranges::count_if(world.visible_entities(), [&](const auto& entity) {
+      return world.profile(entity.id)->spawn_area == area;
+    });
+  };
+  const auto delayed = static_cast<std::size_t>(std::ranges::find_if(areas, [](const auto& area) {
+    return area.extra_spawn_delay > 0;
+  }) - areas.begin());
+  check(delayed < areas.size(), "Garden retains a delayed spawn area");
+
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world.step(0.05);
+  std::set<w::Mob> species;
+  std::set<w::Rarity> rarities;
+  core::EntityId victim;
+  std::size_t victim_area{};
+  for (const auto& entity : world.visible_entities()) {
+    if (entity.kind != w::EntityKind::mob) continue;
+    const auto* profile = world.profile(entity.id);
+    if (!profile->spawn_area) {
+      check(false, "every production mob belongs to a map area");
+      continue;
+    }
+    const auto& area = areas.at(*profile->spawn_area);
+    check(area.contains(entity.position) && !world.map().blocked(entity.position, entity.collision_radius),
+          "a production mob is inside its polygon and outside collision");
+    check(std::ranges::any_of(area.mobs, [&](const auto& entry) {
+            return entry.kind == entity.mob && entry.weight > 0;
+          }) && profile->speed == 0,
+          "a production mob belongs to the local pool and starts stationary");
+    species.insert(entity.mob);
+    rarities.insert(entity.rarity);
+    if (area.difficulty == 0 && !victim.valid()) {
+      victim = entity.id;
+      victim_area = *profile->spawn_area;
+    }
+  }
+  check(species.size() > 3 && rarities.size() > 3 && victim.valid() && population(delayed) == 0,
+        "production population follows diverse map pools, rarity bands and the initial delay");
+
+  const auto initial = population(victim_area);
+  world.erase_entity(victim);
+  world.step(1);
+  check(population(victim_area) == initial - 1 && !world.bodies().find(victim),
+        "a depleted area respects its refill delay");
+  for (int step = 0; step < 4; ++step) world.step(1);
+  check(population(victim_area) == initial, "the area replaces a removed mob after its delay");
+  for (int step = 0; step < 60; ++step) world.step(1);
+  check(population(delayed) == 1, "the delayed Garden spawner eventually fills");
+}
+
 void deterministic_world() {
   auto make = [] {
     auto instance = std::make_unique<w::WorldInstance>(core::WorldInstanceId(3), garden(), 99,
@@ -319,6 +375,7 @@ int main() {
     catalog_spawns_every_entity();
     join_move_and_duplicate();
     death_respawn_and_leave();
+    garden_ecology();
     deterministic_world();
     attack_defend_and_stop();
   } catch (const std::exception& error) {

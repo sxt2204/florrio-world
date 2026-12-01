@@ -77,6 +77,23 @@ inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double healt
       .bytes;
 }
 
+// f2078 draws the death source from view field 88. f2091 reads variant 1 as
+// an f817 mob descriptor. An empty variant 0 string uses the localized fallback.
+inline std::vector<std::uint8_t> death_source_delta(std::uint32_t view_handle,
+                                                   std::uint32_t mob = 0,
+                                                   std::uint8_t rarity = 0) {
+  if (!view_handle || mob > 84 || rarity >= 10) {
+    throw std::runtime_error("Invalid death source projection");
+  }
+  auto writer = Writer{}.u32(view_handle).u8(24).varuint(1).varuint(88u ^ 1u);
+  if (mob) {
+    writer.varuint(1).varuint(mob).u8(rarity);
+  } else {
+    writer.varuint(0).cstring("");
+  }
+  return writer.varuint(1).bytes;
+}
+
 // f2585 consumes component 7's flags. Bit 0 starts the native 150 ms
 // disappearance animation; retain the entity until that animation completes.
 inline std::vector<std::uint8_t> entity_render_flags_delta(std::uint32_t handle,

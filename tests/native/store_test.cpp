@@ -136,8 +136,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 4 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 4 &&
+  require(inspect.scalar("PRAGMA user_version") == 5 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 5 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=

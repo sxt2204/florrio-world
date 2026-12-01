@@ -14,6 +14,9 @@ constexpr double mob_radius = 30;
 constexpr std::size_t maximum_event_log = 2048;
 constexpr std::size_t maximum_drops = 1024;
 constexpr std::size_t maximum_entities = 4096;
+constexpr std::size_t maximum_ecology_mobs = 1024;
+constexpr double mob_respawn_seconds = 4;
+constexpr double mob_drop_lifetime = 90;
 constexpr double tau = 6.28318530717958647692;
 // Recovered legacy petal spring. The position update uses the same millisecond
 // distance factor and 0.992 damping curve as the legacy engine.
@@ -66,6 +69,41 @@ bool swept_overlap(core::Vec2 from, core::Vec2 to, core::Vec2 target_from, core:
   return (relative_from + (relative_to - relative_from) * fraction).squared_length() <
          radius * radius;
 }
+// Interpolate Garden's difficulty bands. Relative rarity weights and
+// population timing are local settings, independent of the client display.
+double rarity_center(double difficulty) {
+  constexpr std::pair<double, double> centers[] = {
+      {-5, -0.15}, {0, 0.2}, {10, 1.2}, {20, 2.2}, {30, 3.2},
+      {45, 4.2}, {65, 5.2}, {75, 5.7}};
+  const auto upper = std::upper_bound(std::begin(centers), std::end(centers), difficulty,
+                                      [](double value, auto point) { return value < point.first; });
+  if (upper == std::begin(centers)) return upper->second;
+  if (upper == std::end(centers)) return centers[std::size(centers) - 1].second;
+  const auto lower = upper - 1;
+  return std::lerp(lower->second, upper->second,
+                   (difficulty - lower->first) / (upper->first - lower->first));
+}
+
+std::optional<Rarity> choose_spawn_rarity(const MobDefinition& mob, double difficulty,
+                                          double sample) {
+  const double center = rarity_center(difficulty);
+  std::array<double, rarity_count> weights{};
+  double total = 0;
+  for (const auto& rarity : rarity_registry) {
+    if (rarity.kind > Rarity::super || !mob.rarities[rarity.kind]) continue;
+    const double distance = rarity.client_id - center;
+    const double weight = std::exp(-2.5 * distance * distance);
+    weights[rarity.client_id] = weight;
+    total += weight;
+  }
+  double roll = sample * total;
+  for (const auto& rarity : rarity_registry) {
+    const double weight = weights[rarity.client_id];
+    if (roll < weight) return rarity.kind;
+    roll -= weight;
+  }
+  return std::nullopt;
+}
 }  // namespace
 
 WorldInstance::WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed,
@@ -83,8 +121,11 @@ WorldInstance::WorldInstance(core::WorldInstanceId id, std::shared_ptr<const Gar
     throw std::invalid_argument("WorldInstance requires a valid identity");
   }
   spawn_slots_.reserve(map_->spawn_areas().size());
+  const double spacing = map_->tile_size() * 4;
   for (const auto& area : map_->spawn_areas()) {
-    spawn_slots_.push_back(SpawnSlot{&area, 0, 0});
+    const double capacity = std::clamp(
+        std::ceil(area.area / (spacing * spacing) * area.density), 0.0, 32.0);
+    spawn_slots_.push_back({&area, area.extra_spawn_delay, static_cast<std::size_t>(capacity)});
   }
   authority_.set_movement_filter([this](core::EntityId body, core::Vec2 from, core::Vec2 target) {
     const auto* profile_value = profile(body);
@@ -229,18 +270,6 @@ void WorldInstance::apply_join(const JoinQueueEntry& entry) {
   const auto* body = store_.find(result.body);
   record(previous_life == result.life ? "reattach" : "join", result.body, result.life,
          body ? body->position : map_->spawn_point());
-  // A small local ecology makes the production runtime playable. Full map
-  // ecology and measured spawn rules remain W3; this is not a wave scheduler.
-  if (!ecology_seeded_ && !fixture_spawned_ && catalog_) {
-    ecology_seeded_ = true;
-    const auto spawn = map_->spawn_point();
-    const core::Vec2 offsets[] = {{320, 0}, {800, 240}, {-800, -280}};
-    const auto& ecology = catalog_->ecology();
-    for (std::size_t index = 0; index < ecology.size(); ++index) {
-      spawn_mob_from_catalog(ecology[index], Rarity::common,
-                             spawn + offsets[index % std::size(offsets)]);
-    }
-  }
 }
 void WorldInstance::remove_owned_entities(core::LifeId life) {
   std::vector<core::EntityId> removed;
@@ -292,6 +321,9 @@ void WorldInstance::apply_death(core::LifeId life) {
     input_queue_.erase(player->controller);
   }
   if (auto* value = profile(result.body)) {
+    if (value->health > 0) {
+      value->killer_mob.reset();
+    }
     value->health = 0;
   }
   const auto damage = last_damage_.find(result.body);
@@ -765,6 +797,14 @@ void WorldInstance::apply_health_changes() {
            change.attacker, change.owner, change.attacker_life);
     if (applied < 0) {
       last_damage_[change.target] = change;
+      if (value->kind == EntityKind::player && value->health == 0) {
+        // Capture the mob descriptor while the source still exists, before settling deaths.
+        value->killer_mob.reset();
+        if (const auto* attacker = profile(change.attacker);
+            attacker && attacker->kind == EntityKind::mob && attacker->mob != Mob::none) {
+          value->killer_mob.emplace(attacker->mob, attacker->rarity);
+        }
+      }
       if (value->kind == EntityKind::mob && change.owner.valid()) {
         contributions_[change.target][change.owner] += -applied;
       }
@@ -812,25 +852,50 @@ void WorldInstance::settle_deaths() {
     if (const auto* player = players_.find_account(winner)) {
       winner_life = player->life;
     }
-    // One public Unusual Basic drop is the explicit local W2 reward.
-    // Basic rarity 0 is non-droppable in the current export; use rarity 1.
-    if (drops_.size() < maximum_drops) {
-      const auto drop = spawn_drop(Petal::basic, Rarity::unusual, position, winner_life);
-      record("drop-created", drop, winner_life, position, 1, "mob-death", id, winner);
-    } else {
-      record("drop-capacity", id, life, position, 0, "mob-death");
+    const auto mob = value->mob;
+    const auto rarity = value->rarity;
+    if (winner.valid() && mob_defeat_handler_) {
+      pending_mob_defeats_.push_back({winner, mob, rarity});
     }
     erase_entity(id);
+    std::size_t dropped = 0;
+    for (const auto& loot : mob_definition(mob).drops) {
+      const auto reward_rarity = loot.roll(rarity, rng_.unit(core::RngStream::effects));
+      if (!reward_rarity) continue;
+      if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
+        record("drop-capacity", id, life, position, 0, "mob-death");
+        break;
+      }
+      const double angle = static_cast<double>(dropped++) * 2.4;
+      const auto nearby = position + core::Vec2{std::cos(angle), std::sin(angle)} * 24;
+      const auto drop_position = dropped == 1 || map_->blocked(nearby, 12) ? position : nearby;
+      const auto drop = spawn_drop(loot.petal, *reward_rarity, drop_position, winner_life);
+      profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
+      record("drop-created", drop, winner_life, drop_position, 1, "mob-death", id, winner);
+    }
   }
 }
-void WorldInstance::collect_drops() {
-  if (!pickup_handler_) {
-    return;
+void WorldInstance::commit_mob_defeats() {
+  if (!mob_defeat_handler_ || elapsed_ < next_defeat_commit_) return;
+  while (!pending_mob_defeats_.empty()) {
+    const auto defeat = pending_mob_defeats_.front();
+    if (!mob_defeat_handler_(defeat.account, defeat.kind, defeat.rarity)) {
+      next_defeat_commit_ = elapsed_ + 0.5;
+      return;
+    }
+    pending_mob_defeats_.pop_front();
   }
+}
+
+void WorldInstance::collect_drops() {
   std::vector<core::EntityId> collected;
   for (const auto& drop : drops_) {
     auto* value = profile(drop.entity);
-    if (!value || value->next_action_time > elapsed_) {
+    if (value && value->lifetime > 0 && elapsed_ >= value->lifetime) {
+      collected.push_back(drop.entity);
+      continue;
+    }
+    if (!pickup_handler_ || !value || value->next_action_time > elapsed_) {
       continue;
     }
     for (const auto& [account, player] : players_.records()) {
@@ -863,6 +928,71 @@ void WorldInstance::collect_drops() {
     erase_entity(entity);
   }
 }
+void WorldInstance::update_spawn_areas() {
+  if (fixture_spawned_ || !catalog_) return;
+  if (!ecology_started_) {
+    if (std::ranges::none_of(players_.records(), [](const auto& entry) {
+          return entry.second.phase == sim::PlayerPhase::alive;
+        })) return;
+    ecology_started_ = true;
+    for (auto& slot : spawn_slots_) slot.next_spawn += elapsed_;
+  }
+
+  if (std::ranges::none_of(spawn_slots_, [this](const auto& slot) {
+        return slot.population < slot.capacity && slot.next_spawn <= elapsed_;
+      })) return;
+
+  auto occupied = store_.snapshot();
+  auto population = std::size_t{};
+  for (const auto& slot : spawn_slots_) population += slot.population;
+  for (std::size_t index = 0; index < spawn_slots_.size(); ++index) {
+    auto& slot = spawn_slots_[index];
+    const auto& area = *slot.area;
+    if (slot.population >= slot.capacity || slot.next_spawn > elapsed_) continue;
+    slot.next_spawn = elapsed_ + mob_respawn_seconds + area.extra_spawn_delay;
+    double total = 0;
+    for (const auto& mob : area.mobs) total += mob.weight;
+    if (total <= 0) continue;
+
+    while (slot.population < slot.capacity && population < maximum_ecology_mobs &&
+           store_.size() < maximum_entities - maximum_drops) {
+      double roll = rng_.unit(core::RngStream::ecology) * total;
+      const auto choice = std::ranges::find_if(area.mobs, [&roll](const auto& mob) {
+        if (roll < mob.weight) return true;
+        roll -= mob.weight;
+        return false;
+      });
+      if (choice == area.mobs.end()) break;
+      const auto& definition = catalog_->mob(choice->kind);
+      const auto rarity = choose_spawn_rarity(definition, area.difficulty,
+                                              rng_.unit(core::RngStream::ecology));
+      if (!rarity) break;
+      const double radius = definition.simulation_radius;
+      bool spawned = false;
+      for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
+        const core::Vec2 position{
+            std::lerp(area.bounds.min_x, area.bounds.max_x, rng_.unit(core::RngStream::ecology)),
+            std::lerp(area.bounds.min_y, area.bounds.max_y, rng_.unit(core::RngStream::ecology))};
+        if (!area.contains(position) || map_->blocked(position, radius)) continue;
+        if (std::ranges::any_of(occupied, [&](const auto& body) {
+              const auto* other = profile(body.id);
+              return body.alive && other && core::overlaps(position, radius, body.position, other->radius);
+            })) continue;
+        const auto entity = spawn_mob_from_catalog(choice->kind, *rarity, position);
+        auto& value = profiles_.at(entity);
+        value.speed = 0;
+        value.spawn_area = index;
+        occupied.push_back(*store_.find(entity));
+        ++slot.population;
+        ++population;
+        spawned = true;
+        record("mob-spawn", entity, {}, position);
+      }
+      if (!spawned) break;
+    }
+  }
+}
+
 void WorldInstance::rebuild_index() {
   entity_index_.clear();
   for (const auto& body : store_.snapshot()) {
@@ -979,7 +1109,9 @@ void WorldInstance::step(double dt) {
   resolve_contacts(dt);
   apply_health_changes();
   settle_deaths();
+  commit_mob_defeats();
   collect_drops();
+  update_spawn_areas();
   rebuild_index();
   std::erase_if(last_damage_, [this](const auto& entry) { return !store_.find(entry.first); });
   std::erase_if(contributions_, [this](const auto& entry) { return !store_.find(entry.first); });
@@ -1165,6 +1297,12 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   if (!store_.erase(entity)) {
     return false;
   }
+  if (const auto* value = profile(entity); value && value->spawn_area) {
+    auto& slot = spawn_slots_.at(*value->spawn_area);
+    --slot.population;
+    slot.next_spawn = std::max(slot.next_spawn, elapsed_ + mob_respawn_seconds +
+                                                   slot.area->extra_spawn_delay);
+  }
   profiles_.erase(entity);
   std::erase_if(drops_, [entity](const auto& drop) { return drop.entity == entity; });
   return true;
@@ -1174,12 +1312,11 @@ void WorldInstance::ensure_dev_fixture(core::Vec2 spawn) {
     return;
   }
   fixture_spawned_ = true;
-  ecology_seeded_ = true;
   spawn_mob(Mob::rock, spawn + core::Vec2{320, 0}, mob_radius, 75);
   const auto ladybug = spawn_mob(Mob::ladybug, spawn + core::Vec2{-260, 260}, mob_radius, 60);
   const auto ant = spawn_mob(Mob::ant_baby, spawn + core::Vec2{0, -320}, 24, 25);
-  // G2 retains its static display fixture; active pursuit is separately
-  // exercised by arena/death and by the normal production world.
+  // G2 retains its static display fixture. The arena and death fixtures
+  // separately exercise active pursuit.
   profiles_.at(ladybug).speed = 0;
   profiles_.at(ant).speed = 0;
   const auto missile =
@@ -1193,7 +1330,6 @@ void WorldInstance::apply_fixture(std::string_view name) {
     return;
   }
   fixture_spawned_ = true;
-  ecology_seeded_ = true;
   std::vector<core::EntityId> removed;
   for (const auto& [entity, value] : profiles_) {
     if (value.kind != EntityKind::player) {
@@ -1314,6 +1450,11 @@ std::string WorldInstance::digest() const {
     }
   }
   out << "event " << event_sequence_ << "\ndrop " << drop_sequence_ << '\n';
+  out << "rng " << rng_.seed() << ' ' << rng_.draws(core::RngStream::ecology) << ' '
+      << rng_.draws(core::RngStream::effects) << '\n';
+  for (const auto& slot : spawn_slots_) {
+    out << "spawn " << slot.population << ' ' << slot.next_spawn << '\n';
+  }
   return out.str();
 }
 

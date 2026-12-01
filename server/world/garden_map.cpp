@@ -4,6 +4,7 @@
 #include "core/json.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -56,6 +57,47 @@ core::Aabb box(const core::JsonValue& value, std::string_view context) {
   }
   return result;
 }
+std::string_view trim(std::string_view value) {
+  const auto first = value.find_first_not_of(" \t\r\n");
+  if (first == std::string_view::npos) return {};
+  return value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
+}
+
+std::vector<MapMobWeight> parse_mob_weights(std::string_view value) {
+  // Garden's roaming species. The map supplies weights for the whole pool
+  // and additional species. The pool's internal weights are a local choice.
+  constexpr Mob garden[] = {Mob::rock, Mob::ladybug, Mob::bee, Mob::ant_baby,
+                            Mob::ant_worker, Mob::ant_soldier, Mob::ant_hole,
+                            Mob::centipede};
+  std::vector<MapMobWeight> choices;
+  while (!value.empty()) {
+    const auto end = value.find(';');
+    const auto entry = trim(value.substr(0, end));
+    value = end == std::string_view::npos ? std::string_view{} : value.substr(end + 1);
+    if (entry.empty()) continue;
+    const auto colon = entry.find(':');
+    const auto sid = trim(entry.substr(0, colon));
+    double weight = 1;
+    if (colon != std::string_view::npos) {
+      const auto field = trim(entry.substr(colon + 1));
+      if (field.empty()) throw core::JsonError("Missing spawn mob weight");
+      const auto [last, error] = std::from_chars(field.data(), field.data() + field.size(), weight);
+      if (error != std::errc{} || last != field.data() + field.size() ||
+          !std::isfinite(weight) || weight < 0) {
+        throw core::JsonError("Invalid spawn mob weight: " + std::string(entry));
+      }
+    }
+    if (sid == "garden") {
+      for (const auto kind : garden) choices.push_back({kind, weight / std::size(garden)});
+    } else if (const auto kind = mob_from_sid(sid)) {
+      choices.push_back({*kind, weight});
+    } else {
+      throw core::JsonError("Unknown spawn mob or pool: " + std::string(sid));
+    }
+  }
+  return choices;
+}
+
 double edge_distance_squared(core::Vec2 value, core::Vec2 first, core::Vec2 second) {
   const auto edge = second - first;
   const auto relative = value - first;
@@ -107,6 +149,11 @@ bool shape_hits(const CollisionShape& shape, core::Vec2 center, double radius) {
   return false;
 }
 }  // namespace
+
+bool MapSpawnArea::contains(core::Vec2 position) const {
+  return !points.empty() && bounds.contains({position.x, position.y, position.x, position.y}) &&
+         inside_polygon(position, points);
+}
 
 GardenMap GardenMap::load(const std::filesystem::path& path, std::string_view expected_sha256) {
   const auto text_bytes = core::read_text_file(path, maximum_compiled_bytes);
@@ -194,13 +241,22 @@ GardenMap GardenMap::load_from_text(std::string_view text_value,
     if (area.points.size() < 3) {
       throw core::JsonError("Spawn area polygon has fewer than three points");
     }
-    area.mobs = text(require(entry, "mobs", "spawnAreas[]"), "spawnAreas[].mobs", 512);
+    for (std::size_t i = 0, j = area.points.size() - 1; i < area.points.size(); j = i++) {
+      area.area += area.points[j].x * area.points[i].y - area.points[j].y * area.points[i].x;
+    }
+    area.area = std::abs(area.area) / 2;
+    area.mobs = parse_mob_weights(
+        text(require(entry, "mobs", "spawnAreas[]"), "spawnAreas[].mobs", 512));
     area.density = number(require(entry, "density", "spawnAreas[]"), "spawnAreas[].density");
     area.difficulty =
         number(require(entry, "difficulty", "spawnAreas[]"), "spawnAreas[].difficulty");
     area.team = static_cast<int>(number(require(entry, "team", "spawnAreas[]"), "spawnAreas[].team"));
     area.extra_spawn_delay = number(require(entry, "extraSpawnDelay", "spawnAreas[]"),
                                     "spawnAreas[].extraSpawnDelay");
+    if (!(area.area > 0) || !std::isfinite(area.area) || area.density < 0 ||
+        area.extra_spawn_delay < 0) {
+      throw core::JsonError("Invalid spawn area, density or delay");
+    }
     map.spawn_areas_.push_back(std::move(area));
   }
 

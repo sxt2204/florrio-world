@@ -103,18 +103,62 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
     assert.ok(scene.now - scene.lastDraw < 500, 'Frozen renderer stopped drawing');
     return scene;
   };
-  const continueLife = async (o, manual = false) => {
-    await until(() => readCombatScene(o.page), s => s.entities.some(e => e.handle === (s.entities.find(e => e.player)?.handle) && e.health === 0) && Object.keys(s.labels).some(k => /Continue/.test(k)), 'original death UI');
-    // The frozen UI hit target is observed in the 1280x900 canvas.
-    for (let attempt = 0; attempt < 8; ++attempt) {
-      await o.page.mouse.click(640, 525);
-      if (manual) await post('clock?mode=step&steps=4');
-      await o.page.waitForTimeout(180);
-      if ((await session(o.group))?.playerPhase === 1) return;
-    }
-    throw new Error('Original Continue did not create a new life');
-  };
   return {
+    async 'W3-gallery'() {
+      const database = path.join(temporary, 'mob-gallery.sqlite');
+      await start('mob-gallery', { database });
+      const original = await enter();
+      let restored;
+      const recent = (o, label) => o.page.evaluate(text =>
+        performance.now() - window.__worldProbe.labelLastSeen[text] < 300, label);
+      const showRock = async o => {
+        const rockDetails = "A rock. It doesn't do much.";
+        for (let attempt = 0; attempt < 5; ++attempt) {
+          await o.page.mouse.move(165, 27);
+          await until(() => recent(o, 'Mob Gallery'), Boolean, 'original Gallery toolbar');
+          await o.page.waitForTimeout(200);
+          await o.page.mouse.click(165, 27, { delay: 120 });
+          await o.page.waitForTimeout(250);
+          await o.page.mouse.move(46, 136, { steps: 4 });
+          await o.page.waitForTimeout(550);
+          if (await recent(o, rockDetails)) {
+            assert.equal(await recent(o, '45.5%'), true, 'Common Rock tooltip shows its loot odds');
+            assert.equal(await recent(o, '1'), true, 'Common Rock tile displays one defeat');
+            return;
+          }
+        }
+        assert.fail('The original Gallery did not open and show the Rock tooltip');
+      };
+      try {
+        const initial = await state();
+        const mobs = initial.world.entities.filter(entity => entity.kind === 'mob');
+        assert.ok(mobs.length > 3, 'Production Garden populated its spawn areas');
+        assert.ok(new Set(mobs.map(entity => entity.type)).size > 3, 'Garden spawned multiple species');
+        const before = initial.world.eventCursor;
+        await post('fixture?name=target');
+        await stop(original);
+        await original.page.mouse.down({ button: 'left' });
+        await until(state, value => value.world.events.some(event =>
+          event.sequence > before && event.type === 'death'), 'original controls defeat fixture Rock');
+        await original.page.mouse.up({ button: 'left' });
+        await showRock(original);
+        await capture(original, 'W3-gallery');
+
+        const storage = await original.context.storageState();
+        const oldOrigin = new URL(host.url).origin;
+        await original.context.close();
+        await host.close();
+        await start('mob-gallery-restart', { database });
+        storage.origins = storage.origins.map(entry => entry.origin === oldOrigin
+          ? { ...entry, origin: new URL(host.url).origin } : entry);
+        restored = await enter(storage);
+        await showRock(restored);
+        await capture(restored, 'W3-gallery-restart');
+      } finally {
+        await original.context.close();
+        await restored?.context.close();
+      }
+    },
     async 'W2-abandon'() {
       await start('w2-abandon');
       const o = await enter();
@@ -327,7 +371,7 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         await stop(o);
         const before = await session(o.group);
         await o.page.mouse.down({button:'left'});
-        const killed = await until(state, s => s.world.events.some(e => e.type === 'death' && e.life !== before.life) && s.world.entities.some(e=>e.kind==='drop'), 'normal combat kill/drop');
+        const killed = await until(state, s => s.world.events.some(e => e.type === 'death' && e.life !== before.life), 'normal combat kill');
         await o.page.mouse.up({button:'left'});
         await capture(o,'W2-04-kill');
         await post('fixture?name=death');
@@ -335,18 +379,45 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         await move(o,1120,450,350);
         const afterDead = await session(o.group);
         assert.equal(dead.bodyX,afterDead.bodyX);
+        await post('fixture?name=empty');
+        const deathScreen = (source) => until(() => liveScene(o), s =>
+          s.entities.some(e => e.player && e.health === 0) && !s.entities.some(e => e.mob) &&
+          s.now - s.labels['You were destroyed by:'] < 500 && s.now - s.labels.Continue < 500 &&
+          Object.entries(s.labels).some(([label, seen]) => source.test(label) && s.now - seen < 500),
+        `death screen names ${source}`);
+        const rockDeath = await deathScreen(/\bRock\b/);
         await capture(o,'W2-04-dead');
         await o.page.mouse.move(640,450);
         await o.page.waitForTimeout(3100);
-        await continueLife(o);
-        const respawn = await session(o.group);
-        assert.notEqual(respawn.life,before.life);
-        assert.equal(navigations,0,'Death/Continue reloaded the document');
-        await waitWorld(o.page,w=>w.followedHandle===65537,'new wire generation');
+        const returnedHome = async (button) => {
+          await waitWorld(o.page, w => w.viewFlags === 4 && !w.followedEntity && !w.transform,
+            `${button} returned to the original Ready page`);
+          await until(() => liveScene(o), s => s.now - s.labels.Ready < 500,
+            `Ready label after ${button}`);
+          const left = await session(o.group);
+          assert.equal(left.playing, false);
+          assert.equal(left.life, 0);
+          return left;
+        };
+        // The frozen Continue hit target is at (640,525) in the 1280x900 canvas.
+        await o.page.mouse.click(640,525,{delay:80});
+        const left = await returnedHome('Continue');
+        await capture(o,'W2-04-home');
+        await ready(o, before.entityHandle + 32768);
+        const reentered = await session(o.group);
+        assert.ok(reentered.life && reentered.life !== before.life, 'Ready did not create a fresh life');
         await waitVisibleWorld(o.page);
-        await capture(o,'W2-04-respawn');
+        await post('kill');
+        const unknownDeath = await deathScreen(/^A mysterious entity$/i);
+        // The first kill adds the Gallery button and moves Abandon one slot right.
+        await o.page.mouse.move(394,27);
+        await until(() => liveScene(o), s => s.now - s.labels['Abandon game'] < 500,
+          'Abandon toolbar while dead after unlocking the Gallery');
+        await o.page.mouse.click(394,27,{delay:80});
+        const abandoned = await returnedHome('Abandon');
+        assert.equal(navigations,0,'Leaving a run reloaded the document');
         const decoded = await decodeObservedFrames(o.page);
-        await save('W2-04',{before,killed,dead,afterDead,respawn,navigations,decoded,scene:await liveScene(o),native:await state()});
+        await save('W2-04',{before,killed,dead,afterDead,rockDeath,left,reentered,unknownDeath,abandoned,navigations,decoded,native:await state()});
       } finally { await o.context.close(); }
     },
     async 'W2-05'() {

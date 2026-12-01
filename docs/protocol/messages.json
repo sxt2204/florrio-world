@@ -334,7 +334,7 @@
           "command": 91,
           "fields": [],
           "writer": "f2078 -> f2442",
-          "meaning": "Original death overlay Continue. The local host requests respawn only for the current controller and dead LifeId. No wave transition.",
+          "meaning": "Continue on the death overlay leaves the current dead life and returns to Ready. A new life starts when the client sends Ready (command 25).",
           "verification": [
             "world_world_session",
             "W2-04"
@@ -344,7 +344,7 @@
           "command": 16,
           "fields": [],
           "writer": "f1501 (called by f2442)",
-          "meaning": "Abandon game leaves the controlled life and returns to Ready: delete projected entities, clear follow and set view flag4, retaining region/view and the same epoch/reliable sequence. Continue's preceding91 marks its16 as UI cleanup and preserves respawn, including across physical frames.",
+          "meaning": "Abandon game leaves the controlled life and returns to Ready by deleting projected entities, clearing follow and setting view flag 4. The region, view, epoch and reliable sequence are retained. A 16 following Continue's 91 is acknowledged while on the Ready page.",
           "verification": [
             "world_world_session:abandon_and_reenter",
             "W2-abandon",
@@ -403,9 +403,11 @@
           ],
           "reader": "f2108 -> f1711",
           "profileVersion": 11,
-          "consumer": "Original account/profile state",
+          "consumer": "Original account/profile state. Extension tag 2 is the f1704 Mob Gallery blob with species masks and absolute kill counts.",
           "verification": [
-            "W1-identity"
+            "W1-identity",
+            "world_world_session:mob_gallery",
+            "W3-gallery"
           ]
         },
         {

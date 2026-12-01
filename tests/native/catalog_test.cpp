@@ -60,15 +60,33 @@ void enum_contracts(const w::WorldCatalog& catalog) {
             !catalog.mob(w::Mob::crystal).rarities[w::Rarity::common] &&
             !catalog.petal(w::Petal::basic).rarities[w::Rarity::unique],
         "enum lookup preserves name-only mobs and sparse rarity slots");
-  check(catalog.starting_petals() ==
-            std::vector(5, w::Petal::basic) &&
-            catalog.ecology() == std::vector{w::Mob::rock, w::Mob::ladybug, w::Mob::ant_baby},
-        "package sids become typed loadout and ecology entries");
+  check(catalog.starting_petals() == std::vector(5, w::Petal::basic),
+        "package sids become typed loadout entries");
   rejects([&] { (void)catalog.petal(w::Petal::none); }, "none is not a catalog petal");
   rejects([&] { (void)catalog.mob(static_cast<w::Mob>(57)); },
           "an explicitly cast debug mob enum cannot enter the catalog");
   rejects([&] { (void)catalog.petal(w::Petal::basic).rarities[static_cast<w::Rarity>(10)]; },
           "rarity table refuses an explicitly cast out-of-range enum");
+}
+
+void drop_chance_contract(const w::WorldCatalog& catalog) {
+  const auto& rock = catalog.mob(w::Mob::rock).drops;
+  const auto& stone = rock.at(0);
+  const auto& heavy = rock.at(1);
+  const auto& moon = rock.at(2);
+  // Values observed by calling the frozen client's f1293 with each petal ID.
+  check(stone.petal == w::Petal::rock &&
+            std::abs(stone.chances[0][0] - 0.4548939922912994) < 1e-9 &&
+            std::abs(stone.chances[0][1] - 0.10140069520870065) < 1e-9,
+        "baseChance expands into petal-tier chances");
+  check(stone.roll(w::Rarity::common, 0.2) == w::Rarity::common &&
+            stone.roll(w::Rarity::common, 0.5) == w::Rarity::unusual &&
+            !stone.roll(w::Rarity::common, 0.9),
+        "a low-rarity roll can return different rewards or no reward");
+  check(!heavy.roll(w::Rarity::common, 0.0) && !moon.roll(w::Rarity::epic, 0.0) &&
+            moon.roll(w::Rarity::super, 0.01) == w::Rarity::ultra &&
+            !moon.roll(w::Rarity::super, 0.03),
+        "each petal keeps its actual droppable tier mask");
 }
 
 void malformed_enum_packages() {
@@ -154,6 +172,7 @@ int main() {
     check(identity.content->sha256().size() == 64,
           "content catalog identity hashes the exact catalog file");
     enum_contracts(*identity.content);
+    drop_chance_contract(*identity.content);
     malformed_enum_packages();
 
     // The rules package must declare every cadence it is used for, and unknown

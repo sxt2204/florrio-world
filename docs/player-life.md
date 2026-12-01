@@ -22,7 +22,7 @@ none ─────────────────────────
 - `kill` 只把身体标为非 alive，停止攻击/防御并记录死亡；旧输入仍以 `dead` 拒绝。
 - `respawn` 先删除旧尸体，再分配**新 LifeId**、新代际身体与新控制票据；旧 `LifeId` 的输入为 stale。
 - `disconnected` 释放控制但保留身体，允许重连；`voluntary`/`expired` 删除身体并进入 departed。
-- 原版 Abandon game 发送空请求16：删除当前生命及所属花瓣/弹体，清除客户端的实体投影与 follow，再以 view flag4 回到 Ready。region/view、epoch 与可靠请求序号保留；再次 Ready 创建新生命及 wire 代际。Continue 的91之后附带的16只做 UI 清理，可跨物理帧，不能取消重生。
+- Abandon game 的空请求16和死亡界面 Continue 的空请求91均退出当前生命，清除实体投影与 follow，再以 view flag4 回到 Ready。region/view、epoch 与可靠请求序号保留。Continue 随后发出的16在主页仍会得到确认。再次点击 Ready 才创建新生命及 wire 代际。
 
 ## 2. command 65 输入
 
@@ -59,13 +59,13 @@ u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 - 原生：`tests/native/world_test.cpp` 覆盖 `join → move → duplicate identity → kill → dead input → respawn new LifeId → old life input rejected → voluntary leave/rejoin`、attack/defend/stop、确定性与碰撞样本。
 - 浏览器：`npm run test:browser -- --case W2-G3` 用原版客户端验证四方向移动、attack/defend、停止、死亡后输入与重生新生命；`W2-G2` 验证原版消费 Garden 实体 fixture。
 - 表情专项：`npm run test:faces` 检查真实嘴型、攻击眼神、松键恢复和四方向瞳孔；普通 attack/defend 的状态染色插值必须为0，截图与报告写入 `reports/local/faces/`。
-- W2 G4/G5：原版 `f2078 → f2442` 的 Continue 发送空可靠请求91，`f1501` 的空请求16清理原UI。服务端保留零血尸体供原UI绘制，Continue 后删除旧身体并分配新LifeId/EntityId与wire代际；新生命有2秒明确本地的伤害保护。
-- `tests/native/world_session_test.cpp` 覆盖实际协议批次、旧life/旧resume、唯一拾取与receipt/outbox；W2-04使用真实战斗阵亡与原Continue按钮，无刷新或开发respawn代替。
+- 服务端保留零血尸体供死亡界面绘制，并通过视图字段88发送致命一击的怪物类型和稀有度。来源未知时由客户端显示本地化的默认提示。
+- `tests/native/world_session_test.cpp` 覆盖实际协议批次、旧life/旧resume、唯一拾取与receipt/outbox。W2-04验证真实战斗阵亡、怪物死因、Continue 返回主页和点击 Ready 后的新生命。
 - `W2-01` 验证初始满health/零shield与四方向移动时脸部保持正向；`W2-abandon` 运行至实际收到周期遥测，再验证连续两次 Abandon → Ready → 新生命。原生测试另覆盖未确认退出投影的物理恢复与旧退出请求重传。
 
 ## 6. 残余未知
 
 - 官方 movement speed/acceleration、停止阈值、tick 率。
 - command65 field3/zoom的完整游戏语义。
-- 完整救援与召唤物规则留W3/W4。本地当前死亡立即删除所属花瓣/弹体，尸体保留至Continue。
+- 完整救援与召唤物规则留W3/W4。本地当前死亡立即删除所属花瓣/弹体，尸体保留至退出本局。
 - 官方重复连接/旧连接策略；当前是本地“一个账号一个生命、一个控制者”的确定性策略。

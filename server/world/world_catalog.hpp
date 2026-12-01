@@ -58,6 +58,9 @@ struct MobRarityRules {
 struct MobDropDefinition {
   double base_chance{};
   Petal petal{Petal::none};
+  std::array<std::array<double, rarity_count>, rarity_count> chances{};
+
+  [[nodiscard]] std::optional<Rarity> roll(Rarity mob_rarity, double sample) const;
 };
 
 struct MobDefinition {
@@ -97,7 +100,6 @@ class WorldCatalog {
   [[nodiscard]] const std::vector<Petal>& starting_petals() const {
     return starting_petals_;
   }
-  [[nodiscard]] const std::vector<Mob>& ecology() const { return ecology_; }
 
  private:
   std::string schema_;
@@ -109,7 +111,6 @@ class WorldCatalog {
   std::map<Petal, std::size_t> petal_by_kind_;
   std::map<Mob, std::size_t> mob_by_kind_;
   std::vector<Petal> starting_petals_;
-  std::vector<Mob> ecology_;
 };
 
 }  // namespace florr::world

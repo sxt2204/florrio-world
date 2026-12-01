@@ -22,6 +22,12 @@ struct InventoryEntry {
   std::int64_t count{};
 };
 
+struct MobDefeatCount {
+  std::uint32_t type{};
+  std::uint8_t rarity{};
+  std::uint32_t count{};
+};
+
 struct EquipmentEntry {
   std::uint32_t slot{};
   std::uint32_t type{};
@@ -76,6 +82,8 @@ class Guests {
                       std::uint32_t type, int rarity, std::int64_t count = 1,
                       const std::string& rules_version = "w2-local-pickup/1");
   [[nodiscard]] std::vector<InventoryEntry> inventory(const std::string& token) const;
+  void record_mob_defeat(const std::string& token, std::uint32_t type, std::uint8_t rarity);
+  [[nodiscard]] std::vector<MobDefeatCount> mob_defeats(const std::string& token) const;
   [[nodiscard]] std::uint64_t profile_version(const std::string& token) const;
   [[nodiscard]] std::uint64_t pickup_count() const;
   // Notifications are available only after the inventory and operation commit.

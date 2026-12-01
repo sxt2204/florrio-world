@@ -2,6 +2,7 @@
 
 #include "core/math.hpp"
 #include "core/spatial.hpp"
+#include "world/catalog_types.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -22,14 +23,22 @@ struct CollisionShape {
   bool rectangle{};
 };
 
+struct MapMobWeight {
+  Mob kind;
+  double weight;
+};
+
 struct MapSpawnArea {
   core::Aabb bounds;
   std::vector<core::Vec2> points;
-  std::string mobs;
+  std::vector<MapMobWeight> mobs;
+  double area{};
   double density{1};
   double difficulty{};
   int team{};
   double extra_spawn_delay{};
+
+  [[nodiscard]] bool contains(core::Vec2 position) const;
 };
 
 struct MapCheckpoint {

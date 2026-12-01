@@ -45,7 +45,7 @@ struct LogicalSession {
   // The original client opens on a start page until it asks to play. This
   // session state is the server's authority over that transition; it is not
   // inferred from a view flag or written into browser memory.
-  bool playing{}, spawn_pending{}, start_page_pending{}, respawn_cleanup_pending{};
+  bool playing{}, spawn_pending{}, start_page_pending{};
   core::AccountId account;
   std::uint64_t control_connection{};
   core::LifeId life;
@@ -110,6 +110,7 @@ class Sessions {
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
+  bool commit_mob_defeat(core::AccountId account, world::Mob mob, world::Rarity rarity);
 
  private:
   friend class Session;

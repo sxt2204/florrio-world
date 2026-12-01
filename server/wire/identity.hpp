@@ -49,15 +49,19 @@ inline std::vector<std::uint8_t> identity_command(std::string_view token) {
 // These are fixed widths in f1711, independently of the sparse catalog export.
 // The meaning of the extra inventory row and individual progress bits is unknown.
 struct GuestProfile {
+  static constexpr std::size_t gallery_species = 85;
+  static constexpr std::size_t gallery_rarities = 8;
+
   std::string token;
   std::string name;
   std::array<std::uint32_t, 1190> inventory{};
   std::array<std::uint8_t, 142> progress{};
+  std::array<std::uint32_t, gallery_species * gallery_rarities> mob_defeats{};
 };
 
 // f2108 command 59 -> length-prefixed blob -> f1711 version 11 full account.
-// W1 creates a new, empty authoritative profile. Extended tagged settings use
-// their original defaults; raw tag 1 terminates that stream (read_tag ^ 1 == 0).
+// f1711's extension tag 2 sends an f1704 Gallery blob. Each species has an
+// eight-rarity presence mask, with absolute counts for set bits in bit order.
 inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   if (profile.token.empty() || profile.token.size() > 128 || profile.name.size() > 96) {
     throw std::runtime_error("Invalid local profile strings");
@@ -73,6 +77,22 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   body.u8(0);       // three boolean flags, followed by aligned integer.
   body.u8(0);       // signed varint zero.
   body.varuint(0);  // consumed but not used by this client build.
+
+  std::array<std::uint8_t, GuestProfile::gallery_species> gallery_masks{};
+  Writer gallery_counts;
+  for (std::size_t index = 0; index < profile.mob_defeats.size(); ++index) {
+    const auto count = profile.mob_defeats[index];
+    if (count == 0) continue;
+    constexpr auto rarities = GuestProfile::gallery_rarities;
+    gallery_masks[index / rarities] |= static_cast<std::uint8_t>(1u << (index % rarities));
+    gallery_counts.varuint(count);
+  }
+  if (!gallery_counts.bytes.empty()) {
+    auto gallery = Writer{}.varuint(static_cast<std::uint32_t>(gallery_masks.size()))
+                        .append(gallery_masks).append(gallery_counts.bytes);
+    body.varuint(2u xor 1u).varuint(static_cast<std::uint32_t>(gallery.bytes.size()))
+        .append(gallery.bytes);
+  }
   body.varuint(1);  // end of tagged settings.
   Writer result;
   result.varuint(59).varuint(static_cast<std::uint32_t>(body.bytes.size())).append(body.bytes);

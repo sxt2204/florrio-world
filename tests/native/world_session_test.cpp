@@ -78,6 +78,7 @@ struct Client {
   std::uint32_t tick{}, request_ack{};
   std::vector<std::uint32_t> deleted;
   std::array<std::uint32_t, 1190> inventory{};
+  std::map<std::uint32_t, std::uint32_t> gallery;
   std::uint64_t profiles{};
   std::vector<std::array<std::uint32_t, 3>> pickup_notices;
   std::vector<std::array<std::uint32_t, 5>> craft_results;
@@ -180,6 +181,16 @@ struct Client {
         case 85:
           entity.petal_owner = reader.u32();
           break;
+        case 88: {
+          const auto source = reader.varuint();
+          if (source == 1) {
+            (void)reader.varuint();
+            (void)reader.u8();
+          } else {
+            require(source == 0 && reader.cstring().empty(), "Unexpected death source");
+          }
+          break;
+        }
         case 94:
         case 95:
           (void)reader.f32();
@@ -249,8 +260,25 @@ struct Client {
       count = profile.varuint();
     }
     (void)profile.take(142);
-    require(profile.u8() == 0 && profile.u8() == 0 && profile.varuint() == 0 &&
-                profile.varuint() == 1 && profile.empty(),
+    require(profile.u8() == 0 && profile.u8() == 0 && profile.varuint() == 0,
+            "Unexpected profile settings prefix");
+    gallery.clear();
+    auto tag = profile.varuint();
+    if (tag == 3) {
+      const auto size = profile.varuint();
+      wire::Reader counts(profile.take(size));
+      const auto mask_size = counts.varuint();
+      require(mask_size == 85, "Unexpected Mob Gallery masks");
+      const auto masks = counts.take(mask_size);
+      for (std::uint32_t type = 0; type < masks.size(); ++type) {
+        for (std::uint32_t rarity = 0; rarity < 8; ++rarity) {
+          if (masks[type] & (1u << rarity)) gallery[type * 8 + rarity] = counts.varuint();
+        }
+      }
+      require(counts.empty(), "Mob Gallery count blob length mismatch");
+      tag = profile.varuint();
+    }
+    require(tag == 1 && profile.empty(),
             "Profile cursor did not reach the frozen settings terminator");
     ++profiles;
   }
@@ -375,7 +403,7 @@ void advance(w::WorldInstance& world, Client& client, bool acknowledge = true) {
   client.publish(acknowledge);
 }
 
-void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
+void ready_input_death_continue(w::WorldInstance& world, Client& client) {
   client.identify();
   require(client.inventory[10] == 5 && client.inventory[50] == 1 &&
               std::accumulate(client.inventory.begin(), client.inventory.end(), std::uint64_t{}) == 6,
@@ -409,24 +437,35 @@ void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
   require(world.bodies().find(entity)->position == corpse && !sole_player(world).attack,
           "Dead input moved the corpse or kept attack active");
 
-  // The actual original Continue flow queues empty request 91 plus request 16.
+  // Continue queues empty requests 91 and 16, which can reach different ticks.
   client.send(requests({{4, 91, {}}}));
+  advance(world, client);
+  require(client.request_ack == 4 && !client.diagnostic().at("playing").as_bool() &&
+              sole_player(world).phase == sim::PlayerPhase::departed && !world.bodies().find(entity),
+          "Continue did not immediately leave the dead life and return to Ready");
+  require(client.diagnostic().at("entityHandle").as_integer() == handle + 32768 &&
+              std::find(client.deleted.begin(), client.deleted.end(), static_cast<std::uint32_t>(handle)) !=
+                  client.deleted.end(),
+          "Continue did not delete the dead wire generation");
   client.send(requests({{5, 16, {}}}));
+  advance(world, client);
+  require(client.request_ack == 5 && world.players().live_count() == 0 &&
+              client.diagnostic().at("entityHandle").as_integer() == handle + 32768,
+          "Continue's follow-up exit request changed the departed life");
+
+  client.send(requests({{6, 25, {1}}}));
   advance(world, client);
   const auto reborn = sole_player(world).body;
   const auto new_life = sole_player(world).life;
   require(sole_player(world).phase == sim::PlayerPhase::alive && new_life != life &&
-              reborn != entity && !world.bodies().find(entity) && world.profile(reborn)->health > 0,
-          "Continue did not create a new life and retire the old body");
-  require(client.diagnostic().at("entityHandle").as_integer() == handle + 32768 &&
-              std::find(client.deleted.begin(), client.deleted.end(), static_cast<std::uint32_t>(handle)) !=
-                  client.deleted.end(),
-          "Respawn did not delete the old wire generation before following its replacement");
+              reborn != entity && world.profile(reborn)->health == world.profile(reborn)->max_health &&
+              client.diagnostic().at("entityHandle").as_integer() == handle + 32768,
+          "Ready did not create a new full-health life after Continue");
   const auto reborn_position = world.bodies().find(reborn)->position;
   client.send(requests({{3, 65, input(0, 100, 5)}}));
   advance(world, client);
   require(world.bodies().find(reborn)->position == reborn_position &&
-              sole_player(world).life == new_life && client.request_ack == 5,
+              sole_player(world).life == new_life && client.request_ack == 6,
           "Replayed dead-life input contaminated the reborn life");
   const sim::PlayerInput stale{999, 5, 0, 100, 0, 1};
   world.enqueue_input(sole_player(world).controller, life, stale);
@@ -535,16 +574,19 @@ void abandon_and_reenter(const std::filesystem::path& path) {
   world.step(0.05);
   app::Sessions sessions(guests, &world);
   Client client(sessions);
-  ready_input_death_respawn(world, client);
+  ready_input_death_continue(world, client);
   const auto life = sole_player(world).life;
   const auto body = sole_player(world).body;
   const auto handle = static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
   const auto token = client.connection_token;
   const auto scale = wire::Writer{}.f32(1).bytes;
-  client.send(requests({{6, 53, scale}, {7, 74, {2}}, {8, 16, {}}}));
-  client.send(requests({{6, 53, scale}, {7, 74, {2}}, {8, 16, {}}}));
+  world.enqueue_kill(life);
+  advance(world, client);
+  require(sole_player(world).phase == sim::PlayerPhase::dead, "Abandon fixture was not dead");
+  client.send(requests({{7, 53, scale}, {8, 74, {2}}, {9, 16, {}}}));
+  client.send(requests({{7, 53, scale}, {8, 74, {2}}, {9, 16, {}}}));
   advance(world, client, false);
-  require(client.request_ack == 8 && !client.diagnostic().at("playing").as_bool() &&
+  require(client.request_ack == 9 && !client.diagnostic().at("playing").as_bool() &&
               sole_player(world).phase == sim::PlayerPhase::departed && !world.bodies().find(body) &&
               world.players().live_count() == 0,
           "Abandon did not retire the controlled life after periodic telemetry");
@@ -560,7 +602,7 @@ void abandon_and_reenter(const std::filesystem::path& path) {
   advance(world, resumed);
   require(world.players().live_count() == 0,
           "Physical recovery on the start page silently rejoined the world");
-  resumed.send(requests({{9, 25, {1}}}));
+  resumed.send(requests({{10, 25, {1}}}));
   advance(world, resumed);
   const auto reborn = sole_player(world).body;
   require(sole_player(world).life != life && reborn != body &&
@@ -568,7 +610,7 @@ void abandon_and_reenter(const std::filesystem::path& path) {
               world.profile(reborn)->health == world.profile(reborn)->max_health &&
               resumed.diagnostic().at("entityHandle").as_integer() == handle + 32768,
           "Ready after Abandon did not create a fresh full-health life and wire generation");
-  resumed.send(requests({{8, 16, {}}}));
+  resumed.send(requests({{9, 16, {}}}));
   advance(world, resumed);
   require(sole_player(world).body == reborn && world.players().live_count() == 1,
           "A retransmitted Abandon retired the new life");
@@ -585,7 +627,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
     return sessions.commit_pickup(account, drop);
   });
   Client old(sessions);
-  ready_input_death_respawn(world, old);
+  ready_input_death_continue(world, old);
   identity = old.identity;
   const auto life = sole_player(world).life;
   const auto body = sole_player(world).body;
@@ -600,7 +642,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
               world.players().live_count() == 1,
           "Duplicate identity spawned a second live body");
   const auto before_stale = world.bodies().find(body)->position;
-  const auto stale = old.send(requests({{6, 65, input(0, 100, 5)}}));
+  const auto stale = old.send(requests({{7, 65, input(0, 100, 5)}}));
   require(!stale.close && stale.frames.empty(),
           "Replaced document input must be ignored without forcing a reconnect");
   Client old_resume(sessions);
@@ -788,6 +830,50 @@ void equipment_visibility(const std::filesystem::path& path) {
           "Equipment changes must reach other players through a delta without a full respawn");
 }
 
+void mob_gallery(const std::filesystem::path& path) {
+  std::string identity;
+  {
+    florr::store::Guests guests(path);
+    w::WorldInstance world(core::WorldInstanceId(19), garden(), 37, content_catalog());
+    world.enqueue_fixture("empty");
+    world.step(0.05);
+    app::Sessions sessions(guests, &world);
+    world.set_mob_defeat_handler([&](auto account, auto mob, auto rarity) {
+      return sessions.commit_mob_defeat(account, mob, rarity);
+    });
+    Client winner(sessions);
+    winner.identify();
+    winner.receipt(winner.tick);
+    winner.send(requests({{1, 25, {1}}}));
+    advance(world, winner);
+    identity = winner.identity;
+    const auto player = sole_player(world).body;
+    const auto position = world.bodies().find(player)->position;
+    for (int defeat = 0; defeat < 2; ++defeat) {
+      const auto rock = world.spawn_mob(w::Mob::rock, position + core::Vec2{45, 0}, 30, 1);
+      world.profile(rock)->damage = 0;
+      advance(world, winner);
+      require(!world.bodies().find(rock), "Contact did not defeat the low-HP Rock");
+    }
+    require(winner.gallery.at(8) == 2,
+            "Two real kills did not update the native Gallery slot");
+    const auto fresh = guests.identify("").token;
+    require(guests.mob_defeats(fresh).empty(), "Gallery credits leaked to another account");
+  }
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(20), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  Client reconnect(sessions);
+  reconnect.identify(identity);
+  reconnect.receipt(reconnect.tick);
+  reconnect.send(requests({{1, 25, {1}}}));
+  advance(world, reconnect);
+  require(reconnect.gallery.at(8) == 2,
+          "Fresh account profile did not restore Gallery counts after host restart");
+}
+
 void restart_profile(const std::filesystem::path& path, const std::string& identity) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(12), garden(), 37, content_catalog());
@@ -816,6 +902,7 @@ int main() {
     restart_profile(database, identity);
     equipment_lifecycle(temporary.path / "equipment.sqlite");
     equipment_visibility(temporary.path / "equipment-visibility.sqlite");
+    mob_gallery(temporary.path / "gallery.sqlite");
     std::cout
         << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";
   } catch (const std::exception& error) {
