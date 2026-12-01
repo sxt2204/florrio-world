@@ -148,10 +148,27 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
       records.push_back(wire::drop_appearance_delta(handle, content::client_petal(entity.petal),
                                                    content::client_rarity(entity.rarity)));
     }
-    records.push_back(wire::health_delta(handle, entity.health, entity.max_health));
+    records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
+                                         entity.kind == Kind::mob ? 2 : 0));
+    if (entity.kind == Kind::player) {
+      wire::Equipment equipment;
+      if (entity.owner == state.account) {
+        equipment = state.equipment;
+      } else {
+        // Project the other flower's actual slots, including broken/reloading petals.
+        std::size_t slot{};
+        for (const auto& petal : state.world->petal_states()) {
+          if (petal.owner_life != entity.life) continue;
+          if (slot == 10) break;
+          equipment[slot++] = {content::client_petal(petal.kind), 0};
+        }
+      }
+      records.push_back(wire::equipment_delta(handle, equipment));
+    }
   }
   state.last_positions[entity.id] = entity.position;
   state.last_health[entity.id] = entity.health;
+  state.last_entities[entity.id] = entity;
   return records;
 }
 std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_region = false) {
@@ -218,15 +235,48 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     }
     const auto health = state.last_health.find(entity.id);
     if (health == state.last_health.end() || health->second != entity.health) {
-      records.push_back(wire::health_delta(known->second, entity.health, entity.max_health));
+      records.push_back(wire::health_delta(known->second, entity.health, entity.max_health,
+                                           entity.kind == world::EntityKind::mob ? 2 : 0));
       state.last_health[entity.id] = entity.health;
     }
+    state.last_entities[entity.id] = entity;
   }
   for (auto it = state.wire_handles.begin(); it != state.wire_handles.end();) {
     if (!present.contains(it->first)) {
+      const auto cached = state.last_entities.find(it->first);
+      auto retiring = state.retiring_entities.find(it->first);
+      if (retiring == state.retiring_entities.end() && cached != state.last_entities.end() &&
+          cached->second.kind != world::EntityKind::player && !world->view(it->first)) {
+        core::EntityId pickup_target;
+        for (const auto& event : world->events()) {
+          if (event.sequence > state.event_cursor && event.entity == it->first &&
+              event.type == "pickup") {
+            pickup_target = event.attacker;
+            break;
+          }
+        }
+        retiring = state.retiring_entities.emplace(
+            it->first, LogicalSession::RetiringEntity{world->elapsed() + 0.4, pickup_target}).first;
+        if (pickup_target.valid()) {
+          const auto target = state.wire_handles.find(pickup_target);
+          if (target != state.wire_handles.end()) {
+            records.push_back(wire::drop_state_delta(it->second, true, target->second));
+          } else {
+            records.push_back(wire::entity_render_flags_delta(it->second, 1));
+          }
+        } else {
+          records.push_back(wire::entity_render_flags_delta(it->second, 1));
+        }
+      }
+      if (retiring != state.retiring_entities.end() && world->elapsed() < retiring->second.expires) {
+        ++it;
+        continue;
+      }
       deleted.push_back(it->second);
       state.last_positions.erase(it->first);
       state.last_health.erase(it->first);
+      state.last_entities.erase(it->first);
+      state.retiring_entities.erase(it->first);
       it = state.wire_handles.erase(it);
     } else {
       ++it;
@@ -292,6 +342,12 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
   state->group = next_group_++;
   state->identity = identity;
   state->account = account_from_token(identity);
+  for (const auto& item : guests_.equipment(identity)) {
+    if (item.slot < state->equipment.size()) {
+      state->equipment[item.slot] = {static_cast<std::uint32_t>(item.type),
+                                     static_cast<std::uint8_t>(item.rarity)};
+    }
+  }
   state->world = world_;
   do {
     state->connection_token = random_connection_token();
@@ -410,6 +466,8 @@ void Session::leave_world() {
   state_->wire_handles.clear();
   state_->last_positions.clear();
   state_->last_health.clear();
+  state_->last_entities.clear();
+  state_->retiring_entities.clear();
   state_->life = {};
   state_->body = {};
   state_->pending_input.reset();
@@ -506,6 +564,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->wire_handles.clear();
             state_->last_positions.clear();
             state_->last_health.clear();
+            state_->last_entities.clear();
+            state_->retiring_entities.clear();
             auto rebuilt = current_world_records(*state_);
             if (auto* world = sessions_.world();
                 world != nullptr && state_->playing && !state_->fixture_mode) {
@@ -624,6 +684,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->spawn_pending = true;
             state_->control_connection = connection_;
             if (auto* world = sessions_.world(); world != nullptr) {
+              // Effects before the Ready transition are not part of this view.
+              state_->event_cursor = world->event_cursor();
               world->enqueue_join(state_->account, core::ConnectionId(connection_));
             }
           }
@@ -725,6 +787,28 @@ Result Session::tick_world() {
                          *state_->pending_input);
     state_->pending_input.reset();
   }
+  struct FeedbackEvent {
+    world::WorldEvent event;
+    std::uint32_t handle{};
+    double max_health{};
+  };
+  std::vector<FeedbackEvent> feedback_events;
+  for (const auto& event : world->events()) {
+    if (event.sequence <= state_->event_cursor || event.type != "health-change" ||
+        event.value >= 0) {
+      continue;
+    }
+    FeedbackEvent feedback{event};
+    if (const auto known = state_->wire_handles.find(event.entity);
+        known != state_->wire_handles.end()) {
+      feedback.handle = known->second;
+    }
+    if (const auto cached = state_->last_entities.find(event.entity);
+        cached != state_->last_entities.end()) {
+      feedback.max_health = cached->second.max_health;
+    }
+    feedback_events.push_back(std::move(feedback));
+  }
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
   const auto* player = world->players().find_life(state_->life);
@@ -772,11 +856,37 @@ Result Session::tick_world() {
     state_->sent_profile_version = state_->profile_version;
     state_->profile_delivery_tick = tick;
   }
+  std::vector<wire::ReliableCommand> feedback;
+  for (auto& pending : feedback_events) {
+    if (!pending.handle) {
+      if (const auto known = state_->wire_handles.find(pending.event.entity);
+          known != state_->wire_handles.end()) {
+        pending.handle = known->second;
+      }
+    }
+    if (!pending.max_health) {
+      if (const auto cached = state_->last_entities.find(pending.event.entity);
+          cached != state_->last_entities.end()) {
+        pending.max_health = cached->second.max_health;
+      }
+    }
+    if (!pending.handle || pending.max_health <= 0) continue;
+    const auto damage = -pending.event.value;
+    feedback.push_back({++state_->reliable_sequence,
+                        wire::hit_flash_command(pending.handle, damage, pending.max_health)});
+    feedback.push_back({++state_->reliable_sequence,
+                        wire::damage_number_command(pending.handle, damage,
+                                                    static_cast<float>(pending.event.position.x),
+                                                    static_cast<float>(pending.event.position.y))});
+  }
   if (!records.empty() || !deleted.empty()) {
     state_->last_projection_tick = tick;
     state_->pending.push_back({records, deleted, tick});
   }
   state_->event_cursor = world->event_cursor();
+  if (!feedback.empty()) {
+    frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, feedback)));
+  }
   frames.push_back(codec_.encode_server(
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records)));
   sent_ += frames.size();

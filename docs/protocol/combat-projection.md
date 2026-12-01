@@ -23,11 +23,13 @@ the last `1` ends fields. Values are not JSON and are not host-endian C++ struct
 | 27 | `u8(0)` | component 5 byte `+14`; only the zero state is emitted |
 | 28 | `u8(health_fraction)` | f1068 installs component 6 at `entity+80`; stores byte `+12` |
 | 29 | `u8(0)` | component 6 byte `+13`; normalized shield amount; current world mechanics grant no shield |
+| 30 | `u8(health_flags)` | component 6 byte `+14`; `2` selects the native mob health bar, while players retain the death/Continue behavior |
 | 31,32 | `u8(0), u8(0)` | component 7 at `entity+84`; required original renderer state |
 | 37,38 | `cstring(name), cstring("")` | component 7 text, bounded to 96 server-side bytes |
 | 52 | `varuint(mob_type), u8(rarity)` | f1234 installs component 14 at `entity+96`; f817 reads descriptor at `component+12` |
 | 53 | `u8(flags & 3)` | component 14 byte `+14`; supported emitter defaults to zero |
 | 59 | `varuint(0), varuint(petal_type), u8(rarity)` | f1067 installs component 17 at `entity+100`; f2093 variant 0 delegates to f479 |
+| 60 | `u8(collected), varuint(target_handle)` | component 17 `+15/+16`; starts and targets the native drop pickup flight |
 
 f479 accepts types 1–118 and rarities 0–9; f817 accepts types 1–84 and rarities
 0–9. Type zero has a special shorter representation and is deliberately excluded
@@ -67,14 +69,16 @@ entry in the original queue rooted at `5415084/5415092`, and invokes the
 descriptor's renderer. A drop does not need a counterfeit player or petal
 component. Its normal full transform and component 7 are still required.
 
-`health_delta(handle, health, max_health)` writes
+`health_delta(handle, health, max_health, flags)` writes
 `round(255 * health/max_health)`, clamped to at least one for a living object.
 Only authoritative health zero becomes byte zero. The shield field is zero for
 new players and health updates; health changes do not grant a shield. f1247 converts component 6
 bytes `+12/+13` to floats by dividing each by 255. The followed player's byte
 `+12 == 0` is also f2078's original death UI condition. There is no recovered
 absolute maximum-health field here: `max_health` is server authority used to
-normalize health; byte `+13` is the independent shield fraction.
+normalize health; byte `+13` is the independent shield fraction. Mob
+projections use flags `2` so the original renderer draws its name, rarity and
+health presentation together.
 
 Example complete sparse records (hex, handles 32772–32774):
 
@@ -82,7 +86,7 @@ Example complete sparse records (hex, handles 32772–32774):
 petal type 1 rarity 0: 04 80 00 00 18 01 1b 01 00 00 00 01
 mob type 1 rarity 0:   05 80 00 00 18 01 35 01 00 00 00 01
 drop type 1 rarity 0:  06 80 00 00 18 01 3a 00 01 00 01
-health 25/100, 32769:  01 80 00 00 18 01 1d 40 00 00 01
+health 25/100, 32769:  01 80 00 00 18 01 1d 40 00 00 00 02 01
 ```
 
 Original names recovered from f427's table initialization and f487→f486's
@@ -110,19 +114,23 @@ transaction commits, before publishing removal of the drop.
 
 ## Visible event boundary
 
-The supported visible combat effects are original sprite motion, reduced health
-bars, petal deletion when broken, reappearance with a new generation after the
-authoritative recharge, original projectile appearance, loot appearance, and
-drop removal plus an updated inventory profile after pickup commits. The health
-projection also supplies the original death condition; Continue is documented
-by the session implementation.
+The supported visible combat effects are original sprite motion, mob names,
+rarity, native health bars, hit flash, numeric damage, petal fade on break and
+reappearance with a new generation after recharge, original projectile
+appearance, loot appearance, pickup flight, loot fade/removal, and an updated
+inventory profile after pickup commits. The health projection also supplies the
+original death condition; Continue is documented by the session implementation.
 
-A dedicated hit-flash, numeric damage popup, hotbar recharge countdown, pickup
-flight animation, and the remaining component flags have not been recovered in
-this subset. Component 7 byte `+12` is **not** a general hit flag: f2585 uses it
-for timed fade/scale behavior (including a 150 ms fade and an optional 3000 ms
-delay). Emitting guessed flags would claim behavior the original consumer has
-not verified.
+Command 86 carries `handle, normalized_flash_intensity`. Command 17 carries
+`handle, kind=0, absolute_damage_f32`; the original client resolves the current
+transform and merges repeated damage text. The server publishes those reliable
+commands before the corresponding snapshot so a killing hit still has an
+existing target when its popup is created.
+
+Component 7 byte `+12` is a timed fade/scale flag, not a relative time. The
+server sets bit 0 on a disappearing nonplayer entity and keeps its last record
+alive for 400 ms, exceeding the native 150 ms fade. Pickup uses component 17's
+collected bit and target handle instead, then follows the same delayed removal.
 
 ## Validation
 

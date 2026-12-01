@@ -194,10 +194,15 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
       await start('w2-01');
       const o = await enter();
       try {
-        const initialPlayer = (await liveScene(o)).entities.find(e => e.player);
+        const initialScene = await liveScene(o);
+        const initialPlayer = initialScene.entities.find(e => e.player);
         assert.equal(initialPlayer?.health, 255, 'Player must enter with full health');
         assert.equal(initialPlayer.secondaryHealth, 0, 'Player must enter without a shield');
         assert.equal(initialPlayer.angle, 0, 'Player flower must start upright');
+        assert.equal(initialScene.entities.filter(e => e.petal?.type === 1 && e.petal.rarity === 0).length,
+          5, 'First entry must equip five Common Basic petals');
+        assert.ok(!initialScene.entities.some(e => e.petal && e.petal.type !== 1),
+          'First entry retained a Rose or Missile placeholder');
         const first = await stop(o);
         const still = await stop(o);
         assert.ok(Math.hypot(still.bodyX - first.bodyX, still.bodyY - first.bodyY) < 2);
@@ -239,7 +244,7 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         await stop(o);
         const scene = await liveScene(o);
         assert.ok(scene.entities.some(e => e.petal?.type === 1));
-        assert.ok(scene.entities.some(e => e.petal?.type === 5));
+        assert.ok(scene.entities.filter(e => e.petal).every(e => e.petal.type === 1));
         assert.ok(scene.entities.some(e => e.mob?.renderer));
         await save('W2-01', { first, still, right, left, up, down, attack, defend, scene, native: await state() });
         await capture(o, 'W2-01');
@@ -280,8 +285,10 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
       await start('w2-03');
       const o = await enter();
       try {
+        const beforeWall = (await state()).world.eventCursor;
         await post('fixture?name=wall');
-        const contact = await until(state, s => s.world.events.some(e => e.type === 'knockback'), 'body contact knockback');
+        const contact = await until(state, s => s.world.events.some(e =>
+          e.sequence > beforeWall && e.type === 'knockback'), 'body contact knockback');
         const trajectory = [];
         for (const [x,y] of [[640,80],[80,80],[1200,80],[640,800]]) {
           trajectory.push(await move(o,x,y,700));
@@ -291,10 +298,13 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
             assert.equal(entity.blocked, false, 'Player entered solid Garden geometry');
           }
         }
+        const beforeOrbit = (await state()).world.eventCursor;
         await post('fixture?name=orbit');
         await stop(o);
         await o.page.mouse.down({ button:'left' });
-        const petalContact = await until(state, s => s.world.events.some(e => e.type === 'health-change' && e.cause === 'petal-contact'), 'petal narrow-phase contact');
+        const petalContact = await until(state, s => s.world.events.some(e =>
+          e.sequence > beforeOrbit && e.type === 'health-change' && e.cause === 'petal-contact'),
+        'petal narrow-phase contact');
         await o.page.mouse.up({ button:'left' });
         await capture(o,'W2-03');
         await save('W2-03',{contact, trajectory, petalContact, scene:await liveScene(o)});
@@ -356,8 +366,12 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
           if ((await state()).world.committedPickups===1) break;
         }
         const committed=await until(state,s=>s.world.committedPickups===1,'single race transaction');
-        const sceneA=await readCombatScene(a.page),sceneB=await readCombatScene(b.page),sceneC=await readCombatScene(c.page);
         const count=s=>s.inventory[11];
+        const [sceneA,sceneB,sceneC]=await until(
+          ()=>Promise.all([a,b,c].map(o=>readCombatScene(o.page))),
+          scenes=>scenes.reduce((sum,s)=>sum+count(s),0)===1&&
+            scenes.every(s=>!s.entities.some(e=>e.drop)),
+          'committed inventory and completed pickup animation');
         assert.equal(count(sceneA)+count(sceneB)+count(sceneC),1);
         assert.equal(sceneA.entities.filter(e=>e.drop).length,0);
         await move(a,160,450,350);await move(a,1120,450,350);await stop(a);

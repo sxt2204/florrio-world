@@ -158,6 +158,12 @@ void join_move_and_duplicate() {
         "join creates a live player");
   const auto life = record->life;
   const auto body = record->body;
+  const auto initial_petals = instance.petal_states();
+  check(initial_petals.size() == 5 &&
+            std::ranges::all_of(initial_petals, [](const auto& slot) {
+              return slot.kind == w::Petal::basic;
+            }),
+        "initial active loadout contains the five owned Common Basic petals");
   check(instance.view(body).has_value(), "player body is in the world");
   const auto before = instance.bodies().find(body)->position;
 
@@ -223,6 +229,12 @@ void death_respawn_and_leave() {
   check(respawned->life != old_life, "respawn allocates a new LifeId");
   check(respawned->body != old_body, "respawn allocates a new body generation");
   check(instance.bodies().find(old_body) == nullptr, "old corpse is removed");
+  const auto restored_petals = instance.petal_states();
+  check(restored_petals.size() == 5 &&
+            std::ranges::all_of(restored_petals, [&](const auto& slot) {
+              return slot.kind == w::Petal::basic && slot.owner_life == respawned->life;
+            }),
+        "new life restores five Basic slots without Rose or Missile placeholders");
   check(instance.enqueue_input(core::ConnectionId(10), old_life, input(2, 0, 100)),
         "old-life input is queued");
   const auto respawn_position = instance.bodies().find(respawned->body)->position;

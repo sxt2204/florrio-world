@@ -201,6 +201,9 @@ void advance(w::WorldInstance& world, Client& client, bool acknowledge = true) {
 
 void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
   client.identify();
+  require(client.inventory[10] == 5 && client.inventory[50] == 1 &&
+              std::accumulate(client.inventory.begin(), client.inventory.end(), std::uint64_t{}) == 6,
+          "Initial profile must contain exactly five Common Basic and one Common Rose");
   client.receipt(client.tick);
   require(world.players().records().empty(), "Identification spawned before the original Ready request");
   require(!client.send(requests({{1, 25, {1}}})).close, "Ready request failed");
@@ -345,8 +348,8 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   const auto position = world.bodies().find(body)->position;
   world.spawn_drop(w::Petal::basic, w::Rarity::unusual, position + core::Vec2{20, 0});
   world.step(0.05);
-  require(guests.pickup_count() == 1 && guests.inventory(identity).size() == 1 &&
-              guests.inventory(identity)[0].count == 1 && guests.pending_pickups(identity).size() == 1 &&
+  require(guests.pickup_count() == 1 && guests.inventory(identity).size() == 3 &&
+              guests.inventory(identity)[1].count == 1 && guests.pending_pickups(identity).size() == 1 &&
               world.drops().empty(),
           "Real world proximity did not commit a unique pickup before removing the drop");
   const auto confirmed_before_profile = current.tick;
@@ -354,7 +357,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   current.publish(false);
   // Frozen type-major inventory layout: Basic(type 1), Unusual(rarity 1) is slot 11.
   require(current.profiles == profiles_before + 1 && current.inventory[11] == 1 &&
-              std::accumulate(current.inventory.begin(), current.inventory.end(), std::uint64_t{}) == 1 &&
+              std::accumulate(current.inventory.begin(), current.inventory.end(), std::uint64_t{}) == 7 &&
               guests.pending_pickups(identity).size() == 1,
           "Post-commit profile must contain absolute inventory, with outbox pending until receipt");
   current.receipt(confirmed_before_profile);
@@ -375,7 +378,8 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
           "Current physical session could not resume");
   advance(world, resumed);
   require(sole_player(world).life == life && sole_player(world).body == body &&
-              world.players().live_count() == 1 && guests.inventory(identity)[0].count == 1,
+              world.players().live_count() == 1 && guests.inventory(identity)[1].count == 1 &&
+              guests.inventory(identity)[0].count == 5,
           "Physical recovery changed life ownership or duplicated an already committed pickup");
 }
 
@@ -388,7 +392,8 @@ void restart_profile(const std::filesystem::path& path, const std::string& ident
   restored.identify(identity);
   restored.receipt(restored.tick);
   require(restored.identity == identity && restored.inventory[11] == 1 &&
-              guests.profile_version(identity) == 1 && guests.pickup_count() == 1 &&
+              restored.inventory[10] == 5 && restored.inventory[50] == 1 &&
+              guests.profile_version(identity) == 2 && guests.pickup_count() == 1 &&
               guests.pending_pickups(identity).empty(),
           "Restart did not restore the committed inventory through the actual profile protocol");
 }

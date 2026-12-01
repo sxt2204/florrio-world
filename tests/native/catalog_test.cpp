@@ -61,7 +61,7 @@ void enum_contracts(const w::WorldCatalog& catalog) {
             !catalog.petal(w::Petal::basic).rarities[w::Rarity::unique],
         "enum lookup preserves name-only mobs and sparse rarity slots");
   check(catalog.starting_petals() ==
-            std::vector{w::Petal::basic, w::Petal::rose, w::Petal::missile} &&
+            std::vector(5, w::Petal::basic) &&
             catalog.ecology() == std::vector{w::Mob::rock, w::Mob::ladybug, w::Mob::ant_baby},
         "package sids become typed loadout and ecology entries");
   rejects([&] { (void)catalog.petal(w::Petal::none); }, "none is not a catalog petal");

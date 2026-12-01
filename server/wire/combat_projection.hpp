@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -40,7 +41,8 @@ inline std::vector<std::uint8_t> entity_style_delta(std::uint32_t handle,
 // The client consumes normalized health/shield bytes, not absolute values.
 // No current world mechanic grants a shield, so field 29 remains zero.
 inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double health,
-                                              double max_health) {
+                                              double max_health,
+                                              std::uint8_t flags = 0) {
   if (!handle || !std::isfinite(health) || !std::isfinite(max_health) || max_health <= 0 ||
       health < 0 || health > max_health) {
     throw std::runtime_error("Invalid health projection");
@@ -56,8 +58,58 @@ inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double healt
       .u8(amount)
       .varuint(1u ^ 1u)
       .u8(0)
+      .varuint(1u ^ 1u)
+      .u8(flags)
       .varuint(1)
       .bytes;
+}
+
+// f2585 consumes component 7's flags. Bit 0 starts the native 150 ms
+// disappearance animation; retain the entity until that animation completes.
+inline std::vector<std::uint8_t> entity_render_flags_delta(std::uint32_t handle,
+                                                         std::uint8_t flags) {
+  if (!handle) {
+    throw std::runtime_error("Invalid entity render flags projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(31u ^ 1u)
+      .u8(flags).varuint(1).bytes;
+}
+
+// Command 86 in this frozen build queues a timestamped hit flash on component
+// 7. Its intensity is normalized damage, not an absolute health value.
+inline std::vector<std::uint8_t> hit_flash_command(std::uint32_t handle,
+                                                  double damage,
+                                                  double max_health) {
+  if (!handle || !std::isfinite(damage) || !std::isfinite(max_health) ||
+      damage <= 0 || max_health <= 0) {
+    throw std::runtime_error("Invalid hit flash projection");
+  }
+  const auto amount = static_cast<std::uint8_t>(
+      std::clamp(std::round(damage / max_health * 255.0), 1.0, 255.0));
+  return Writer{}.varuint(86).u32(handle).u8(amount).bytes;
+}
+
+// Command 17 reads a handle, text kind, and absolute f32 amount. The original
+// client resolves the handle's transform when creating its floating text and
+// merges repeated damage of the same kind within 200 ms. Kind 0 is damage.
+inline std::vector<std::uint8_t> damage_number_command(std::uint32_t handle,
+                                                       double amount) {
+  if (!handle || !std::isfinite(amount) || amount <= 0 ||
+      amount > std::numeric_limits<float>::max()) {
+    throw std::runtime_error("Invalid damage number projection");
+  }
+  return Writer{}.varuint(17).u32(handle).u8(0).f32(static_cast<float>(amount)).bytes;
+}
+
+// Position is deliberately resolved by the frozen client, from the retained
+// entity. Keep the adapter for callers that also hold the authoritative impact.
+inline std::vector<std::uint8_t> damage_number_command(std::uint32_t handle,
+                                                       double amount,
+                                                       double x, double y) {
+  if (!std::isfinite(x) || !std::isfinite(y)) {
+    throw std::runtime_error("Invalid damage number position");
+  }
+  return damage_number_command(handle, amount);
 }
 
 // f479 reads the current petal ID as varuint (stored u8), then rarity as u8.
@@ -123,6 +175,19 @@ inline std::vector<std::uint8_t> drop_appearance_delta(std::uint32_t handle, std
       .u8(rarity)
       .varuint(1)
       .bytes;
+}
+
+// Component 17 +15/+16 hold collected state and its target entity handle.
+// Send this before deletion and retain the drop for its pickup animation.
+inline std::vector<std::uint8_t> drop_state_delta(std::uint32_t handle,
+                                                 bool collected,
+                                                 std::uint32_t target_handle = 0) {
+  if (!handle || (collected && !target_handle)) {
+    throw std::runtime_error("Invalid drop state projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(60u ^ 1u)
+      .u8(collected ? 1 : 0).varuint(1u ^ 1u).varuint(target_handle)
+      .varuint(1).bytes;
 }
 
 // f1711 stores 1190 varuints at 5429328. f1292/f1256 consumers address each

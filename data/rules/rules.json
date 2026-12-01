@@ -96,12 +96,6 @@
       "status": "LOCAL-CHOICE",
       "note": "Baseline bit observed in every in-world command 65 sample."
     },
-    "combat.contact_cooldown": {
-      "value": 0.5,
-      "unit": "s",
-      "status": "LOCAL-CHOICE",
-      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
-    },
     "combat.orbit_speed": {
       "value": 2,
       "unit": "rad/s",
@@ -130,7 +124,7 @@
       "value": 18,
       "unit": "simulation-units",
       "status": "LOCAL-CHOICE",
-      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+      "note": "Baseline total rebound travel, shared by body radius squared after collision separation. Exponential impulse drag is 8/s, following the wave response structure; all travel resolves against the Garden map."
     },
     "combat.pickup_radius": {
       "value": 65,

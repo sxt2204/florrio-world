@@ -53,7 +53,6 @@ enum class EntityKind : std::uint8_t {
 // catalog are display evidence, not recovered official server algorithms.
 // The rules can be replaced without changing the collision/event pipeline.
 struct CombatRules {
-  double contact_cooldown{0.5};
   double orbit_speed{2};
   double neutral_radius{65};
   double attack_radius{110};
@@ -89,6 +88,7 @@ struct EntityProfile {
   double speed{};
   double aggro_radius{};
   core::Vec2 velocity;
+  core::Vec2 knockback;
   core::Vec2 previous_position;
   double lifetime{};
   double next_action_time{};
@@ -281,7 +281,8 @@ class WorldInstance {
   void update_petals(double dt);
   void update_mobs(double dt);
   void update_projectiles(double dt);
-  void resolve_contacts();
+  void update_knockback(double dt);
+  void resolve_contacts(double dt);
   void apply_health_changes();
   void settle_deaths();
   void collect_drops();
@@ -313,7 +314,6 @@ class WorldInstance {
   std::vector<DroppedItem> drops_;
   std::vector<WorldEvent> events_;
   std::vector<PendingHealthChange> pending_health_;
-  std::map<std::pair<core::EntityId, core::EntityId>, double> contact_times_;
   std::map<core::EntityId, std::map<core::AccountId, double>> contributions_;
   std::map<core::EntityId, PendingHealthChange> last_damage_;
   PickupHandler pickup_handler_;

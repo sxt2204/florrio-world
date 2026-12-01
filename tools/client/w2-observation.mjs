@@ -18,6 +18,10 @@ export async function readCombatScene(page) {
         const style = u32(entity + 84), mob = u32(entity + 96), drop = u32(entity + 100);
         result.push({
           handle, entity, player: u32(entity + 64), transform,
+          equipment: u32(entity + 64) ? Array.from({ length: 20 }, (_, slot) => ({
+            type: Module.HEAPU8[u32(entity + 64) + 80 + slot * 2],
+            rarity: Module.HEAPU8[u32(entity + 64) + 81 + slot * 2],
+          })) : null,
           style: style ? {
             pointer: style, flags: Module.HEAPU8[style + 12],
             type: Module.HEAPU8[style + 13], visible: Module.HEAPU8[style + 24],
@@ -27,6 +31,7 @@ export async function readCombatScene(page) {
           angle: Module.HEAPF64[(transform + 32) >>> 3],
           health: health ? Module.HEAPU8[health + 12] : null,
           secondaryHealth: health ? Module.HEAPU8[health + 13] : null,
+          healthFlags: health ? Module.HEAPU8[health + 14] : null,
           petal: petal ? {
             pointer: petal, type: Module.HEAPU8[petal + 12],
             rarity: Module.HEAPU8[petal + 13], renderer: u32(petal + 24),
@@ -38,6 +43,7 @@ export async function readCombatScene(page) {
           drop: drop ? {
             pointer: drop, type: Module.HEAPU8[drop + 12],
             rarity: Module.HEAPU8[drop + 13], variant: Module.HEAPU8[drop + 14],
+            collected: Module.HEAPU8[drop + 15], target: u32(drop + 16),
             renderer: u32(drop + 32),
           } : null,
         });

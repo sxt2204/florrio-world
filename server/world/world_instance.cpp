@@ -79,7 +79,7 @@ const MobDefinition& WorldInstance::mob_definition(Mob kind) const {
 
 void WorldInstance::set_combat_rules(const CombatRules& rules) {
   const double values[]{
-      rules.contact_cooldown, rules.orbit_speed,         rules.neutral_radius,
+      rules.orbit_speed,      rules.neutral_radius,
       rules.attack_radius,    rules.defend_radius,       rules.knockback_distance,
       rules.pickup_radius,    rules.mob_speed,           rules.mob_aggro_radius,
       rules.projectile_speed, rules.projectile_lifetime, rules.missile_activation,
@@ -456,7 +456,6 @@ void WorldInstance::update_mobs(double dt) {
       continue;
     }
     const auto direction = core::normalized_or(target->position - body->position, {1, 0}, 1e-9);
-    value.previous_position = body->position;
     body->position =
         map_->resolve_move(body->position, direction * (value.speed * dt), value.radius);
     body->facing = direction;
@@ -515,13 +514,32 @@ void WorldInstance::separate_players() {
     }
   }
 }
-void WorldInstance::resolve_contacts() {
+void WorldInstance::update_knockback(double dt) {
+  // As in wave, rebound is velocity that decays independently of input/AI.
+  // Integrate its exponential decay so changing the step does not change travel.
+  constexpr double drag = 8;
+  const double retention = std::exp(-drag * dt);
+  for (auto& [entity, value] : profiles_) {
+    auto* body = store_.find(entity);
+    if (!body || !body->alive || value.knockback.squared_length() < 1e-6 ||
+        (value.kind != EntityKind::player && value.kind != EntityKind::mob)) {
+      continue;
+    }
+    const auto travel = value.knockback * ((1 - retention) / drag);
+    const auto before = body->position;
+    body->position = map_->resolve_move(before, travel, value.radius);
+    value.knockback = value.knockback * retention;
+    if (value.knockback.length() < 1e-3) value.knockback = {};
+  }
+}
+void WorldInstance::resolve_contacts(double dt) {
   const auto bodies = store_.snapshot();
   std::map<std::size_t, core::EntityId> by_slot;
   for (const auto& body : bodies) {
     by_slot.emplace(body.id.slot, body.id);
   }
   std::vector<core::EntityId> spent_projectiles;
+  std::vector<std::pair<core::EntityId, core::EntityId>> body_contacts;
   for (const auto& snapshot : bodies) {
     auto* first = store_.find(snapshot.id);
     const auto* first_profile = profile(snapshot.id);
@@ -558,13 +576,6 @@ void WorldInstance::resolve_contacts() {
                          second->position, first_profile->radius + second_profile->radius)) {
         continue;
       }
-      const auto pair = std::minmax(first->id, second->id);
-      const auto key = std::make_pair(pair.first, pair.second);
-      if (const auto found = contact_times_.find(key);
-          found != contact_times_.end() && elapsed_ + 1e-9 < found->second) {
-        continue;
-      }
-      contact_times_[key] = elapsed_ + combat_rules_.contact_cooldown;
       const auto cause = first_profile->kind == EntityKind::projectile ? "projectile-contact"
                          : first_profile->kind == EntityKind::petal    ? "petal-contact"
                                                                        : "body-contact";
@@ -577,19 +588,59 @@ void WorldInstance::resolve_contacts() {
             {first->id, second->id, {}, second->life, -second_profile->damage, "mob-contact"});
       }
       if (first_profile->kind == EntityKind::player) {
-        const auto direction =
-            core::normalized_or(first->position - second->position, {1, 0}, 1e-9);
-        const auto before = first->position;
-        first->position = map_->resolve_move(before, direction * combat_rules_.knockback_distance,
-                                             first_profile->radius);
-        record("knockback", first->id, first->life, first->position,
-               (first->position - before).length(), "mob-contact", second->id);
+        body_contacts.emplace_back(first->id, second->id);
       }
       if (first_profile->kind == EntityKind::projectile) {
         spent_projectiles.push_back(first->id);
         break;
       }
     }
+  }
+  // Resolve responses after detecting every contact, so separating a body does
+  // not hide another petal's simultaneous hit against the same mob.
+  for (const auto& [flower_id, mob_id] : body_contacts) {
+    auto* flower = store_.find(flower_id);
+    auto* mob = store_.find(mob_id);
+    auto* flower_profile = profile(flower_id);
+    auto* mob_profile = profile(mob_id);
+    if (!flower || !mob || !flower_profile || !mob_profile) continue;
+    const auto delta = flower->position - mob->position;
+    const auto normal = core::normalized_or(delta, {1, 0}, 1e-9);
+    const double depth = std::max(0., flower_profile->radius + mob_profile->radius - delta.length());
+    const double flower_mass = flower_profile->radius * flower_profile->radius;
+    const double mob_mass = mob_profile->radius * mob_profile->radius;
+    double flower_share = mob_mass / (flower_mass + mob_mass);
+    const auto flower_before = flower->position;
+    const auto mob_before = mob->position;
+    flower->position = map_->resolve_move(flower->position, normal * (depth * flower_share),
+                                          flower_profile->radius);
+    const double flower_shift = std::max(0., (flower->position - flower_before).dot(normal));
+    mob->position = map_->resolve_move(mob->position, normal * -(depth - flower_shift),
+                                       mob_profile->radius);
+    const double mob_shift = std::max(0., (mob_before - mob->position).dot(normal));
+    // Let the other body take separation that a wall prevented on this side.
+    flower->position = map_->resolve_move(flower->position,
+                                          normal * std::max(0., depth - flower_shift - mob_shift),
+                                          flower_profile->radius);
+    const bool flower_free = (map_->resolve_move(flower->position, normal, flower_profile->radius) -
+                              flower->position).dot(normal) > 1e-6;
+    const bool mob_free = (map_->resolve_move(mob->position, normal * -1, mob_profile->radius) -
+                           mob->position).dot(normal * -1) > 1e-6;
+    if (!mob_free) flower_share = 1;
+    else if (!flower_free) flower_share = 0;
+    const auto flower_velocity = (flower_before - flower_profile->previous_position) * (1 / dt);
+    const auto mob_velocity = (mob_before - mob_profile->previous_position) * (1 / dt);
+    const double closing = (mob_velocity - flower_velocity).dot(normal);
+    const double impulse = flower_free || mob_free
+        ? std::max(0., closing + std::max(0., closing) * .25 + combat_rules_.knockback_distance * 8)
+        : 0;
+    flower_profile->knockback += normal * (impulse * flower_share);
+    mob_profile->knockback += normal * (-impulse * (1 - flower_share));
+    record("knockback", flower_id, flower->life, flower->position,
+           (flower->position - flower_before).length(), "mob-contact", mob_id);
+    record("knockback", mob_id, mob->life, mob->position,
+           (mob->position - mob_before).length(), "body-contact", flower_id,
+           flower_profile->owner, flower->life);
   }
   for (const auto entity : spent_projectiles) {
     const auto* body = store_.find(entity);
@@ -792,20 +843,17 @@ void WorldInstance::step(double dt) {
     apply_input(entry, dt);
   }
   input_queue_.clear();
+  update_knockback(dt);
   update_petals(dt);
   update_mobs(dt);
   update_projectiles(dt);
   separate_players();
   rebuild_index();
-  resolve_contacts();
+  resolve_contacts(dt);
   apply_health_changes();
   settle_deaths();
   collect_drops();
   rebuild_index();
-  std::erase_if(contact_times_, [this](const auto& entry) {
-    return !store_.find(entry.first.first) || !store_.find(entry.first.second) ||
-           entry.second + 1 < elapsed_;
-  });
   std::erase_if(last_damage_, [this](const auto& entry) { return !store_.find(entry.first); });
   std::erase_if(contributions_, [this](const auto& entry) { return !store_.find(entry.first); });
 }
@@ -1011,7 +1059,6 @@ void WorldInstance::apply_fixture(std::string_view name) {
     erase_entity(entity);
   }
   petal_slots_.clear();
-  contact_times_.clear();
   contributions_.clear();
   last_damage_.clear();
   unsigned player_index{};
@@ -1026,6 +1073,7 @@ void WorldInstance::apply_fixture(std::string_view name) {
         name == "wall" ? core::Vec2{20736, 22360} : map_->spawn_point() + core::Vec2{offset, 0};
     auto* value = profile(player.body);
     value->health = value->max_health;
+    value->knockback = {};
     if (name != "death" && name != "wall") {
       equip_initial_petals(player.life);
     }
@@ -1100,7 +1148,8 @@ std::string WorldInstance::digest() const {
           << value->display_radius << ' ' << value->max_health << ' ' << value->damage << ' '
           << value->speed << ' ' << value->aggro_radius << ' ' << value->velocity.x << ' '
           << value->velocity.y << ' ' << value->lifetime << ' ' << value->next_action_time << ' '
-          << value->invulnerable_until << '\n';
+          << value->invulnerable_until << ' ' << value->knockback.x << ' '
+          << value->knockback.y << '\n';
     }
   }
   for (const auto& slot : petal_slots_) {
@@ -1108,10 +1157,6 @@ std::string WorldInstance::digest() const {
         << slot.entity.generation << ' ' << client_petal(slot.kind) << ' '
         << client_rarity(slot.rarity) << ' ' << slot.phase << ' '
         << slot.reload_remaining << ' ' << slot.active_seconds << '\n';
-  }
-  for (const auto& [pair, time] : contact_times_) {
-    out << "contact " << pair.first.slot << ' ' << pair.first.generation << ' ' << pair.second.slot
-        << ' ' << pair.second.generation << ' ' << time << '\n';
   }
   for (const auto& drop : drops_) {
     out << "drop " << drop.key << ' ' << client_petal(drop.kind) << ' '

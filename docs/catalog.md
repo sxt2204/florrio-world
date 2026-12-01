@@ -58,7 +58,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 
 `localSimulation` 明确标为 `LOCAL-CHOICE`：
 
-- `startingPetals`：当前 W2 起始装备 `basic`、`rose`、`missile`。它们是目录里的真实对象，但“新号送这三件”不是官方规则。
+- `startingPetals`：五个 `basic` 活动槽。账号首次登录获得 5 Common Basic 和 1 Common Rose；库存数量包含装备中的副本，Rose 保留在库存。赠送规则是本项目的明确产品选择，取代旧的 Basic/Rose/Missile 占位。
 - `ecology`：当前单图开发生态 `rock`、`ladybug`、`ant_baby`（显示名 `Baby Ant`）。
 - `petalEffect`：把花瓣归到 `contact`、`heal`、`projectile` 三个本地行为族；只有这三个族由当前 `WorldInstance` 执行。
 - `mobAi`：只区分 `stationary` / `chase`；所有其他官方 AI（远程、召唤、分节、钻地等）仍是 UNKNOWN。

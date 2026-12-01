@@ -7,6 +7,7 @@
 #include <random>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace florr::store {
 namespace {
@@ -109,6 +110,15 @@ constexpr char migration_2[] =
     "CREATE TABLE schema_migrations("
     "version INTEGER PRIMARY KEY, checksum TEXT NOT NULL,"
     "applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);";
+constexpr char migration_3[] =
+    "ALTER TABLE profiles ADD COLUMN starter_granted INTEGER NOT NULL DEFAULT 0 "
+    "CHECK(starter_granted IN(0,1));"
+    "CREATE TABLE equipment("
+    "account TEXT NOT NULL REFERENCES guests(token),"
+    "slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 19),"
+    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 65535),"
+    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
+    "PRIMARY KEY(account,slot));";
 
 void record_migration(sqlite3* db, int version, std::string_view sql) {
   Statement insert(db, "INSERT INTO schema_migrations(version,checksum) VALUES(?1,?2)");
@@ -133,7 +143,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 2) {
+    if (schema > 3) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -145,7 +155,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 2) {
+    if (schema > 3) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -156,6 +166,11 @@ Guests::Guests(const std::filesystem::path& path) {
       record_migration(db_, 1, migration_1);
       record_migration(db_, 2, migration_2);
       execute(db_, "PRAGMA user_version=2");
+    }
+    if (schema < 3) {
+      execute(db_, migration_3);
+      record_migration(db_, 3, migration_3);
+      execute(db_, "PRAGMA user_version=3");
     }
     migration.commit();
   } catch (...) {
@@ -170,9 +185,14 @@ Guests::~Guests() {
 Guest Guests::identify(const std::string& token) {
   std::lock_guard lock(mutex_);
   if (bounded_text(token, 128)) {
-    Statement find(db_, "SELECT token FROM guests WHERE token=?1");
-    find.text(db_, 1, token);
-    if (find.step(db_) == SQLITE_ROW) {
+    bool restored{};
+    {
+      Statement find(db_, "SELECT token FROM guests WHERE token=?1");
+      find.text(db_, 1, token);
+      restored = find.step(db_) == SQLITE_ROW;
+    }
+    if (restored) {
+      ensure_starter_locked(token);
       return {token, true};
     }
   }
@@ -187,7 +207,79 @@ Guest Guests::identify(const std::string& token) {
     profile.step(db_);
   }
   transaction.commit();
+  ensure_starter_locked(guest.token);
   return guest;
+}
+
+bool Guests::ensure_starter(const std::string& token) {
+  std::lock_guard lock(mutex_);
+  return ensure_starter_locked(token);
+}
+
+bool Guests::ensure_starter_locked(const std::string& token) {
+  Transaction transaction(db_);
+  std::int64_t version{};
+  {
+    Statement profile(db_, "SELECT starter_granted,version FROM profiles WHERE account=?1");
+    profile.text(db_, 1, token);
+    if (profile.step(db_) != SQLITE_ROW) {
+      return false;
+    }
+    if (sqlite3_column_int(profile.value, 0)) {
+      transaction.commit();
+      return true;
+    }
+    version = sqlite3_column_int64(profile.value, 1);
+  }
+  if (version == std::numeric_limits<std::int64_t>::max()) {
+    throw std::overflow_error("Starter profile version overflow");
+  }
+  // Petal IDs follow the frozen current client registry: Basic=1, Rose=5.
+  for (const auto& [type, quantity] : {std::pair{1, 5}, std::pair{5, 1}}) {
+    std::int64_t current{};
+    {
+      Statement select(db_, "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=0");
+      select.text(db_, 1, token);
+      select.integer(db_, 2, type);
+      if (select.step(db_) == SQLITE_ROW) {
+        current = sqlite3_column_int64(select.value, 0);
+      }
+    }
+    if (current > std::numeric_limits<std::int64_t>::max() - quantity) {
+      throw std::overflow_error("Starter inventory overflow");
+    }
+    Statement insert(db_,
+        "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,0,?3) "
+        "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
+    insert.text(db_, 1, token);
+    insert.integer(db_, 2, type);
+    insert.integer(db_, 3, current + quantity);
+    insert.step(db_);
+  }
+  for (int slot = 0; slot < 5; ++slot) {
+    Statement equip(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,1,0)");
+    equip.text(db_, 1, token);
+    equip.integer(db_, 2, slot);
+    equip.step(db_);
+  }
+  Statement update(db_, "UPDATE profiles SET starter_granted=1,version=version+1 WHERE account=?1");
+  update.text(db_, 1, token);
+  update.step(db_);
+  transaction.commit();
+  return true;
+}
+
+std::vector<EquipmentEntry> Guests::equipment(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement select(db_, "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot");
+  select.text(db_, 1, token);
+  std::vector<EquipmentEntry> result;
+  while (select.step(db_) == SQLITE_ROW) {
+    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(select.value, 0)),
+                      static_cast<std::uint32_t>(sqlite3_column_int(select.value, 1)),
+                      sqlite3_column_int(select.value, 2)});
+  }
+  return result;
 }
 
 PickupResult Guests::pickup(const std::string& token, const std::string& drop_key,

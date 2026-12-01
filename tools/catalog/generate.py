@@ -427,7 +427,7 @@ def build_catalog() -> dict[str, Any]:
                 "Starting loadout, ecology, radius and ai values are local development choices; they "
                 "do not claim official server rules. See docs/catalog.md."
             ),
-            "startingPetals": ["basic", "rose", "missile"],
+            "startingPetals": ["basic"] * 5,
             "ecology": ["rock", "ladybug", "ant_baby"],
             "petalEffect": "derived from tooltip family / sid and used only for the local W2 behavior dispatch",
             "mobAi": "stationary for a small local list, chase otherwise",

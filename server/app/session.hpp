@@ -4,6 +4,7 @@
 #include "sim/player_input.hpp"
 #include "store/guests.hpp"
 #include "wire/codec.hpp"
+#include "wire/equipment_projection.hpp"
 #include "world/world_instance.hpp"
 
 #include <chrono>
@@ -51,6 +52,13 @@ struct LogicalSession {
   std::map<core::EntityId, std::uint32_t> wire_handles;
   std::map<core::EntityId, core::Vec2> last_positions;
   std::map<core::EntityId, double> last_health;
+  wire::Equipment equipment;
+  std::map<core::EntityId, world::WorldEntityView> last_entities;
+  struct RetiringEntity {
+    double expires{};
+    core::EntityId pickup_target;
+  };
+  std::map<core::EntityId, RetiringEntity> retiring_entities;
   std::uint64_t profile_version{}, sent_profile_version{}, event_cursor{};
   std::uint32_t profile_delivery_tick{};
   bool follow_pending{};

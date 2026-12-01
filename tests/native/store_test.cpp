@@ -70,13 +70,26 @@ void identities_and_restart(const std::filesystem::path& path) {
     const auto separate = guests.identify("");
     require(!separate.restored && separate.token != first && separate.token != second,
             "Separate anonymous contexts must receive separate identities");
-    require(guests.profile_version(first) == 0 && guests.inventory(first).empty(),
-            "Fresh profile must start empty at version zero");
+    const auto starter = guests.inventory(first);
+    require(guests.profile_version(first) == 1 && starter.size() == 2 &&
+                starter[0].type == 1 && starter[0].rarity == 0 && starter[0].count == 5 &&
+                starter[1].type == 5 && starter[1].rarity == 0 && starter[1].count == 1,
+            "Fresh profile owns exactly five Common Basic and one Common Rose");
+    const auto equipped = guests.equipment(first);
+    require(equipped.size() == 5 && guests.ensure_starter(first),
+            "Initial starter grant equips five Basic and can be retried");
+    for (std::size_t slot = 0; slot < equipped.size(); ++slot) {
+      require(equipped[slot].slot == slot && equipped[slot].type == 1 && equipped[slot].rarity == 0,
+              "Five active starter slots refer to owned Common Basic copies");
+    }
+    require(guests.profile_version(first) == 1 && guests.pickup_count() == 0 &&
+                guests.pending_pickups(first).empty() && !guests.ensure_starter("unknown"),
+            "Starter retries never duplicate ownership or create pickup operations");
     const auto pickup = guests.pickup(first, "persistent-world/drop/1", 5, 1);
-    require(pickup.committed && !pickup.replayed && pickup.count == 1 && pickup.version == 1,
+    require(pickup.committed && !pickup.replayed && pickup.count == 1 && pickup.version == 2,
             "Pickup must commit inventory and profile version");
     const auto replay = guests.pickup(first, "persistent-world/drop/1", 5, 1);
-    require(replay.committed && replay.replayed && replay.count == 1 && replay.version == 1 &&
+    require(replay.committed && replay.replayed && replay.count == 1 && replay.version == 2 &&
                 guests.pickup_count() == 1,
             "Repeating a committed drop may return its result but must not credit it again");
     require(!guests.pickup(second, "persistent-world/drop/1", 5, 1).committed,
@@ -97,7 +110,7 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Invalid pickup parameters must not commit");
     const auto outbox = guests.pending_pickups(first);
     require(outbox.size() == 1 && outbox[0].key == "persistent-world/drop/1" &&
-                outbox[0].type == 5 && outbox[0].count == 1 && outbox[0].version == 1 &&
+                outbox[0].type == 5 && outbox[0].count == 1 && outbox[0].version == 2 &&
                 guests.pending_pickups(second).empty(),
             "Only the committed owner's result belongs in their outbox");
   }
@@ -106,8 +119,10 @@ void identities_and_restart(const std::filesystem::path& path) {
     require(reopened.identify(first).restored && reopened.identify(second).restored,
             "Committed guest identities must survive host restart");
     const auto inventory = reopened.inventory(first);
-    require(inventory.size() == 1 && inventory[0].type == 5 && inventory[0].rarity == 1 &&
-                inventory[0].count == 1 && reopened.profile_version(first) == 1 &&
+    require(inventory.size() == 3 && inventory[0].type == 1 && inventory[0].count == 5 &&
+                inventory[1].type == 5 && inventory[1].rarity == 0 && inventory[1].count == 1 &&
+                inventory[2].type == 5 && inventory[2].rarity == 1 && inventory[2].count == 1 &&
+                reopened.profile_version(first) == 2 && reopened.equipment(first).size() == 5 &&
                 reopened.pending_pickups(first).size() == 1 && reopened.pickup_count() == 1,
             "Committed inventory, version and outbox must survive restart");
     require(reopened.pickup(first, "persistent-world/drop/1", 5, 1).replayed,
@@ -121,8 +136,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 2 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 2 &&
+  require(inspect.scalar("PRAGMA user_version") == 3 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 3 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -158,7 +173,7 @@ void concurrent_claim(const std::filesystem::path& path) {
           "Two accounts racing on independent SQLite connections must produce one winner");
   const auto inventory_a = first.inventory(a);
   const auto inventory_b = first.inventory(b);
-  require(inventory_a.size() + inventory_b.size() == 1,
+  require(inventory_a.size() + inventory_b.size() == 5,
           "A contested drop must credit only the winning account");
 }
 
@@ -174,7 +189,7 @@ void failure_boundaries(const std::filesystem::path& path) {
   } catch (const std::runtime_error&) {
     failed = true;
   }
-  require(failed && guests.inventory(account).empty() && guests.profile_version(account) == 0 &&
+  require(failed && guests.inventory(account).size() == 2 && guests.profile_version(account) == 1 &&
               guests.pickup_count() == 0 && guests.pending_pickups(account).empty(),
           "Failure after inventory writes must roll back balance, version, operation and outbox");
   control.execute("DROP TRIGGER fail_outbox;");
@@ -204,6 +219,59 @@ void failure_boundaries(const std::filesystem::path& path) {
           "A locked database must fail within a bounded wait without leaving a transaction");
 }
 
+void starter_for_existing_accounts(const std::filesystem::path& path) {
+  {
+    // Version 2 accounts already own loot but have never received a starter.
+    Database old(path);
+    old.execute("CREATE TABLE guests(token TEXT PRIMARY KEY);"
+                "INSERT INTO guests VALUES('existing-account');"
+                "CREATE TABLE profiles(account TEXT PRIMARY KEY,version INTEGER NOT NULL);"
+                "INSERT INTO profiles VALUES('existing-account',7);"
+                "CREATE TABLE inventory(account TEXT,type INTEGER,rarity INTEGER,count INTEGER,"
+                "PRIMARY KEY(account,type,rarity));"
+                "INSERT INTO inventory VALUES('existing-account',1,0,2),('existing-account',5,0,3);"
+                "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,checksum TEXT);"
+                "PRAGMA user_version=2;");
+  }
+  florr::store::Guests first(path), second(path);
+  Database control(path);
+  control.execute("CREATE TRIGGER fail_starter BEFORE INSERT ON equipment "
+                  "BEGIN SELECT RAISE(ABORT,'injected starter failure'); END;");
+  bool failed{};
+  try {
+    (void)first.identify("existing-account");
+  } catch (const std::runtime_error&) {
+    failed = true;
+  }
+  auto inventory = first.inventory("existing-account");
+  require(failed && inventory.size() == 2 && inventory[0].count == 2 && inventory[1].count == 3 &&
+              first.profile_version("existing-account") == 7 &&
+              first.equipment("existing-account").empty(),
+          "Starter failure rolls back both item grants, equipment, version and marker");
+  control.execute("DROP TRIGGER fail_starter;");
+  std::atomic<unsigned> ready{};
+  std::exception_ptr errors[2];
+  auto admit = [&](florr::store::Guests& guests, unsigned index) {
+    ++ready;
+    while (ready.load() != 2) {
+      std::this_thread::yield();
+    }
+    try {
+      require(guests.identify("existing-account").restored, "Existing identity must restore");
+    } catch (...) {
+      errors[index] = std::current_exception();
+    }
+  };
+  std::thread one(admit, std::ref(first), 0), two(admit, std::ref(second), 1);
+  one.join();
+  two.join();
+  inventory = first.inventory("existing-account");
+  require(!errors[0] && !errors[1] && inventory.size() == 2 && inventory[0].count == 7 &&
+              inventory[1].count == 4 && first.profile_version("existing-account") == 8 &&
+              first.equipment("existing-account").size() == 5,
+          "Concurrent admissions grant an old account exactly once and preserve earned loot");
+}
+
 void migrations(const std::filesystem::path& path) {
   {
     Database old(path);
@@ -214,9 +282,10 @@ void migrations(const std::filesystem::path& path) {
   {
     florr::store::Guests migrated(path);
     require(migrated.identify("preserved-v1-identity").restored &&
-                migrated.profile_version("preserved-v1-identity") == 0 &&
+                migrated.profile_version("preserved-v1-identity") == 1 &&
+                migrated.inventory("preserved-v1-identity").size() == 2 &&
                 migrated.pickup("preserved-v1-identity", "post-migration", 1, 1).committed,
-            "Schema 1 migration must retain credentials and create usable empty profiles");
+            "Schema 1 migration retains credentials and grants the starter once on admission");
   }
   {
     Database future(path);
@@ -242,6 +311,7 @@ int main() {
     identities_and_restart(temporary.path / "identities.sqlite");
     concurrent_claim(temporary.path / "race.sqlite");
     failure_boundaries(temporary.path / "failure.sqlite");
+    starter_for_existing_accounts(temporary.path / "starter.sqlite");
     migrations(temporary.path / "migration.sqlite");
     std::cout << "Guest identity, pickup transactions, concurrency, rollback, restart and migrations passed\n";
   } catch (const std::exception& error) {

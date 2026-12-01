@@ -22,6 +22,12 @@ struct InventoryEntry {
   std::int64_t count{};
 };
 
+struct EquipmentEntry {
+  std::uint32_t slot{};
+  std::uint32_t type{};
+  int rarity{};
+};
+
 struct PickupResult {
   bool committed{};
   bool replayed{};
@@ -45,6 +51,10 @@ class Guests {
   Guests(const Guests&) = delete;
   Guests& operator=(const Guests&) = delete;
   Guest identify(const std::string& token);
+  // Inventory counts include equipped copies. The first admission grants the
+  // starter once, including for accounts created before starter grants existed.
+  bool ensure_starter(const std::string& token);
+  [[nodiscard]] std::vector<EquipmentEntry> equipment(const std::string& token) const;
 
   // `drop_key` is a server-generated persistent identity, shared by every
   // claimant. Never use a client request number or a wire handle here.
@@ -62,5 +72,6 @@ class Guests {
  private:
   sqlite3* db_{};
   mutable std::mutex mutex_;
+  bool ensure_starter_locked(const std::string& token);
 };
 }  // namespace florr::store

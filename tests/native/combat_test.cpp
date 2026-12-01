@@ -113,17 +113,23 @@ void collision_death_recharge_and_pickup() {
   const auto life = player(*instance).life;
   const auto body_id = player(*instance).body;
   const auto position = instance->bodies().find(body_id)->position;
-  const auto old_petal = entity_named(*instance, w::EntityKind::petal, "Basic");
+  std::set<core::EntityId> original_petals;
+  for (const auto& entity : instance->visible_entities()) {
+    if (entity.kind == w::EntityKind::petal) original_petals.insert(entity.id);
+  }
+  core::EntityId old_petal;
   const auto target = instance->spawn_mob(w::Mob::rock, position + core::Vec2{45, 0}, 35, 15);
   instance->step(0.05);
   check(!instance->bodies().find(target), "real body/petal contacts kill the target");
   check(events(*instance, "death", target) == 1, "simultaneous contacts settle one death");
   check(instance->drops().size() == 1, "one mob death creates one drop");
-  check(!instance->bodies().find(old_petal), "contact breaks the fragile Basic petal");
   bool traced{};
   bool body_contact{};
   for (const auto& event : instance->events()) {
     if (event.type == "health-change" && event.entity == target && event.value < 0) {
+      if (event.cause == "petal-contact" && original_petals.contains(event.attacker)) {
+        old_petal = event.attacker;
+      }
       traced |= event.cause == "petal-contact" && event.attacker == old_petal &&
                 event.owner == core::AccountId(1) && event.attacker_life == life &&
                 event.tick == instance->tick();
@@ -132,9 +138,14 @@ void collision_death_recharge_and_pickup() {
   }
   check(traced && body_contact,
         "the same mob can receive body and petal damage with exact attacker/cause/life/tick");
+  check(old_petal.valid() && !instance->bodies().find(old_petal),
+        "contact breaks the colliding Basic petal");
   step(*instance, 52);
-  const auto new_petal = entity_named(*instance, w::EntityKind::petal, "Basic");
-  check(new_petal.valid() && new_petal != old_petal,
+  bool recharged{};
+  for (const auto& entity : instance->visible_entities()) {
+    recharged |= entity.kind == w::EntityKind::petal && !original_petals.contains(entity.id);
+  }
+  check(recharged,
         "recharge materializes a fresh generational entity");
   check(events(*instance, "death", target) == 1 && instance->drops().size() == 1,
         "later snapshots cannot settle the old death or drop twice");
@@ -194,6 +205,9 @@ void orbit_rose_and_projectile() {
         "defend retracts the orbit independently from attack");
   action(*instance, 3, sim::input_baseline_bit);
   instance->profile(player(*instance).body)->health = 50;
+  instance->spawn_petal_from_catalog(
+      player(*instance).life, w::Petal::rose, w::Rarity::common,
+      instance->bodies().find(player(*instance).body)->position, 65, 3.14);
   const auto old_rose = entity_named(*instance, w::EntityKind::petal, "Rose");
   step(*instance, 30);
   check(instance->profile(player(*instance).body)->health == 57.5,
@@ -205,6 +219,9 @@ void orbit_rose_and_projectile() {
         "Rose returns after a separate cooldown");
 
   auto shots = make_world();
+  shots->spawn_petal_from_catalog(
+      player(*shots).life, w::Petal::missile, w::Rarity::common,
+      shots->bodies().find(player(*shots).body)->position, 65, 0);
   action(*shots, 1, sim::input_baseline_bit | sim::input_attack_bit);
   step(*shots, 9);
   const auto projectile = entity_named(*shots, w::EntityKind::projectile, "Missile");
@@ -225,6 +242,9 @@ void orbit_rose_and_projectile() {
         "Missile emitter recharges independently from its launched shot");
 
   auto lifetime = make_world();
+  lifetime->spawn_petal_from_catalog(
+      player(*lifetime).life, w::Petal::missile, w::Rarity::common,
+      lifetime->bodies().find(player(*lifetime).body)->position, 65, 0);
   action(*lifetime, 1, sim::input_baseline_bit | sim::input_attack_bit);
   step(*lifetime, 9);
   const auto expired = entity_named(*lifetime, w::EntityKind::projectile, "Missile");
@@ -234,7 +254,7 @@ void orbit_rose_and_projectile() {
         "a missed projectile has a bounded lifetime");
 }
 
-void cooldown_knockback_and_death_life() {
+void continuous_contacts_knockback_and_death_life() {
   auto instance = make_world();
   instance->enqueue_fixture("wall");
   auto rules = instance->combat_rules();
@@ -242,17 +262,39 @@ void cooldown_knockback_and_death_life() {
   instance->set_combat_rules(rules);
   instance->step(0.05);
   const auto body = player(*instance).body;
+  const auto mob = entity_named(*instance, w::EntityKind::mob, "Rock");
   check(instance->profile(body)->health == 90, "first wall contact damages once");
-  step(*instance, 8);
-  check(instance->profile(body)->health == 90, "held contact respects a per-pair cooldown");
-  step(*instance, 3);
-  check(instance->profile(body)->health == 80, "contact can damage again after cooldown");
+  for (unsigned contact = 0; contact < 3; ++contact) {
+    instance->bodies().find(body)->position = {20736, 22360};
+    instance->bodies().find(mob)->position = {20736, 22405};
+    instance->profile(body)->knockback = {};
+    instance->profile(mob)->knockback = {};
+    instance->step(0.05);
+  }
+  check(instance->profile(body)->health == 60 && events(*instance, "collision", mob) == 4,
+        "overlap damages on every simulation step without a contact cooldown");
   rules.knockback_distance = 18;
   instance->set_combat_rules(rules);
   step(*instance, 80);
   const auto position = instance->bodies().find(body)->position;
   check(position.finite() && !instance->map().blocked(position, 25),
         "repeated knockback toward a real Garden wall remains finite and outside collision");
+
+  auto rebound = make_world();
+  // Use a nonlethal contact with both bodies free to move in the spawn clearing.
+  const auto rebound_body = player(*rebound).body;
+  const auto center = rebound->bodies().find(rebound_body)->position;
+  const auto pushed = rebound->spawn_mob(w::Mob::rock, center + core::Vec2{45, 0}, 35, 10000);
+  rebound->profile(pushed)->damage = 0;
+  rebound->step(0.05);
+  const auto flower_at_contact = rebound->bodies().find(rebound_body)->position;
+  const auto mob_at_contact = rebound->bodies().find(pushed)->position;
+  check(flower_at_contact.x < center.x && mob_at_contact.x > center.x + 45,
+        "body collision separates both the flower and mob");
+  rebound->step(0.05);
+  check(rebound->bodies().find(rebound_body)->position.x < flower_at_contact.x &&
+            rebound->bodies().find(pushed)->position.x > mob_at_contact.x,
+        "rebound keeps moving both bodies after contact ends");
 
   auto death = make_world();
   const auto old_life = player(*death).life;
@@ -279,6 +321,10 @@ void cooldown_knockback_and_death_life() {
             events(*death, "damage-blocked") == 1,
         "respawn protection prevents the remaining contact hazard from killing the new life");
   const auto new_position = death->bodies().find(player(*death).body)->position;
+  death->profile(player(*death).body)->knockback = {};
+  for (const auto& entity : death->visible_entities()) {
+    if (entity.kind == w::EntityKind::mob) death->erase_entity(entity.id);
+  }
   death->enqueue_input(core::ConnectionId(1), old_life,
                        {2, sim::input_baseline_bit, 0, 100, 255, 1});
   death->step(0.05);
@@ -323,7 +369,7 @@ int main() {
     collision_death_recharge_and_pickup();
     commit_failure_and_two_player_race();
     orbit_rose_and_projectile();
-    cooldown_knockback_and_death_life();
+    continuous_contacts_knockback_and_death_life();
     pursuit_determinism_and_event_bounds();
   } catch (const std::exception& error) {
     std::cerr << "combat test threw: " << error.what() << '\n';

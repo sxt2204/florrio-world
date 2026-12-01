@@ -111,8 +111,10 @@
     "note": "Only ids/sids/names and displayed tooltip/drop values come from the frozen client. Starting loadout, ecology, radius and ai values are local development choices; they do not claim official server rules. See docs/catalog.md.",
     "startingPetals": [
       "basic",
-      "rose",
-      "missile"
+      "basic",
+      "basic",
+      "basic",
+      "basic"
     ],
     "ecology": [
       "rock",

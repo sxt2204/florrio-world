@@ -19,13 +19,15 @@ W2 仅提前实现 P0 中拾取必需的库存、操作账本、档案版本、�
 
 ## 持久化与通知
 
-SQLite 使用 WAL、`synchronous=FULL`、外键。`user_version=2` 与客户端 build 分离。首次建库和 version 1 的迁移同样在事务内完成；旧 guest token 保留并获得 version 0 空档案；未来版本拒绝启动且不降级。迁移 SQL 的 SHA-256 保存于 `schema_migrations`。
+SQLite 使用 WAL、`synchronous=FULL`、外键。`user_version=3` 与客户端 build 分离。首次建库以及旧版本迁移同样在事务内完成；旧 guest token 与已有库存保留；未来版本拒绝启动且不降级。迁移 SQL 的 SHA-256 保存于 `schema_migrations`。
+
+`Guests::identify` 在返回账号前调用幂等的 starter 事务：5 Common Basic（type=1, rarity=0）加 1 Common Rose（type=5, rarity=0），并把五个 Basic 放入活动槽 0..4。`profiles.starter_granted` 与库存、`equipment` 和档案版本在同一个事务提交；已有账号首次在此版本登录也获得一次赠送。重连、重启、复活均不重新赠送，原有战利品保留。库存数量包含已装备副本，赠送不创建掉落 claim 或拾取 outbox。
 
 `inventory(token)` 与 `profile_version(token)` 是重连/重启后的权威恢复源。`pending_pickups(token)` 只返回该账号已经提交、尚未标记投递的通知，按操作顺序有界读取。`acknowledge_pickup(token,key)` 幂等标记通知，不改变库存或操作账本；调用者应在实际可靠投影被确认后调用。库存快照和动画的重复消费不能重新调用奖励逻辑。操作账本有禁止 update/delete 的 trigger。
 
 ## 验收
 
-`tests/native/store_test.cpp` 覆盖：新身份与恢复、空档案、同 key 重放、异参数/规则身份冲突、未知账号/非法参数、两个账号在独立 SQLite 连接上同时争抢、重启恢复库存/版本/未投递通知、跨账号 ack 拒绝、不可变账本、版本 1 迁移和未来版本拒绝。`tests/native/world_session_test.cpp` 从真实 `WorldInstance` 接近拾取，验证 drop 在提交后才删除、profile 命令携带绝对库存、receipt 驱动的 outbox 确认和独立宿主重启恢复；浏览器 `W2-05` 用三个隔离原客户端争抢同一掉落并重启，断言三份库存合计恰为 1。
+`tests/native/store_test.cpp` 覆盖：新身份与恢复、starter 赠送/槽位、旧账号并发登录只赠一次、赠送事务回滚、同 key 重放、异参数/规则身份冲突、未知账号/非法参数、两个账号在独立 SQLite 连接上同时争抢、重启恢复库存/版本/未投递通知、跨账号 ack 拒绝、不可变账本、旧库迁移和未来版本拒绝。`tests/native/world_session_test.cpp` 从真实 `WorldInstance` 接近拾取，验证 drop 在提交后才删除、profile 命令携带绝对库存、receipt 驱动的 outbox 确认和独立宿主重启恢复；浏览器 `W2-05` 用三个隔离原客户端争抢同一掉落并重启，断言三份库存中的新增战利品合计恰为 1。
 
 故障夹具在 outbox 插入前安装 SQLite trigger，强制在库存/版本/操作已写但 commit 尚未发生时失败；验证四者全部回滚，并用同 key 成功重试。另测库存与版本 `INT64_MAX` 边界、写锁饱和的有界失败，确认没有浮点余额、残留事务或半份经济结果。
 

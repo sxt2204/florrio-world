@@ -82,7 +82,6 @@ struct Host {
       throw std::runtime_error("The host requires a compiled Garden map");
     }
     florr::world::CombatRules combat_rules;
-    combat_rules.contact_cooldown = startup.rules.numeric_parameter("combat.contact_cooldown");
     combat_rules.orbit_speed = startup.rules.numeric_parameter("combat.orbit_speed");
     combat_rules.neutral_radius = startup.rules.numeric_parameter("combat.neutral_radius");
     combat_rules.attack_radius = startup.rules.numeric_parameter("combat.attack_radius");

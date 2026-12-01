@@ -1,4 +1,6 @@
 #include "wire/codec.hpp"
+#include "wire/combat_projection.hpp"
+#include "wire/equipment_projection.hpp"
 #include "wire/reader.hpp"
 #include "wire/writer.hpp"
 
@@ -137,10 +139,39 @@ void field_boundaries() {
           "Embedded NUL emitted in protocol string");
 }
 
+void combat_feedback_bytes() {
+  wire::Equipment equipment;
+  for (std::size_t slot = 0; slot < 5; ++slot) equipment[slot] = {1, 0};
+  require(wire::health_delta(32769, 25, 100, 2) ==
+              unhex("0180000018011d400000000201"),
+          "Mob health bar flags changed wire layout");
+  require(wire::entity_render_flags_delta(32769, 1) ==
+              unhex("0180000018011e0101"),
+          "Native disappearance flags changed wire layout");
+  require(wire::hit_flash_command(32769, 10, 100) == unhex("56018000001a"),
+          "Hit flash command changed wire layout");
+  require(wire::damage_number_command(32769, 10) ==
+              unhex("11018000000000002041"),
+          "Damage number command changed wire layout");
+  require(wire::drop_state_delta(32772, true, 32769) ==
+              unhex("0480000018013d010081800201"),
+          "Pickup target state changed wire layout");
+  const auto equipped = wire::equipment_delta(32769, equipment);
+  require(equipped.size() == 54 && equipped[8] == 1 && equipped[20] == 1 &&
+              equipped[22] == 0 &&
+              equipped[51] == 0 && equipped[52] == 1 && equipped[53] == 1,
+          "Five Basic equipment slots did not use sparse nested descriptors");
+  rejects([&] { (void)wire::drop_state_delta(32772, true); },
+          "Collected drop accepted a missing animation target");
+  rejects([&] { (void)wire::hit_flash_command(32769, 0, 100); },
+          "Hit flash accepted nonpositive damage");
+}
+
 int main() {
   try {
     original_codec_fixtures();
     field_boundaries();
+    combat_feedback_bytes();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;
