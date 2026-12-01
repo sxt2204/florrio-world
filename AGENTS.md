@@ -1,0 +1,9 @@
+这是当前版本 florr.io 的服务端重建项目。
+
+若遇到不确定的玩法、工作机理等，请按以下优先级查找：
+
+1. reference 中原 client.wasm 中的提取物
+2. reference/wiki/en 中的英文官方维基（爬取自 https://official-florrio.fandom.com/）
+3. reference/wiki/zh 中的中文维基（爬取自 https://florrio.fandom.com/zh/wiki/）
+
+在查找维基时，请特别注意，不应参考任何标有「过时」或「非 florr.io 本体相关」的内容。
