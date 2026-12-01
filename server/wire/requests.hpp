@@ -70,6 +70,9 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
     const auto command = reader.varuint();
     const auto payload_start = reader.position();
     switch (command) {
+      case 2:  // observed petal-slot activation: five opaque bytes.
+        (void)reader.take(5);
+        break;
       case 16:  // f1501: leave the active run / clear its UI state, no payload.
       case 91:  // f2078 Continue -> f2442: respawn/leave-death-screen request.
         break;

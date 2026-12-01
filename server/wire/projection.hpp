@@ -60,10 +60,14 @@ inline void projection_tags(Writer& writer, std::span<const std::uint32_t> ids) 
 // Add other presentation components through sparse fields. Other components' full
 // schemas remain unsupported until the original reader verifies their bytes.
 inline std::vector<std::uint8_t> full_transform_entity(const BasicEntity& entity,
-                                                       std::uint32_t parent_handle = 0) {
+                                                       std::uint32_t parent_handle = 0,
+                                                       bool arriving = false) {
   check_projection_entity(entity);
   Writer writer;
-  writer.u32(entity.handle).u8(25);
+  // f1412 XORs the header with 24. Bit 1 is the sequential-full branch; bit 32
+  // marks a newly arriving entity and sets its internal +56 bit 0. The latter
+  // drives the original loot appearance rather than a teleport interpolation.
+  writer.u32(entity.handle).u8(25u | (arriving ? 32u : 0u));
   constexpr std::array<std::uint32_t, 2> components{2, 4};
   projection_tags(writer, components);
   writer.u8(0).f32(entity.radius).u32(parent_handle).f32(entity.y).f32(entity.x);

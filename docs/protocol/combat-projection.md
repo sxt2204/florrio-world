@@ -64,6 +64,12 @@ f1430 checks component 5 and constructs its renderer from the factory table at
 `4540608 + type * 40`. Its packed type/rarity is passed to the original factory.
 For mobs, f1430 calls f487(type)'s factory and original drawing method.
 
+Orbiting petals now publish their authoritative spring position. The world
+simulation starts a recharged petal at the owner's center, applies the recovered
+radial spring and damping each tick, and lets the rotating orbit target move
+continuously. Newly created drops keep their actual position and use the
+full-record arrival bit.
+
 Drops have their own pass: f1967 layer 10 reads component 17, builds a 20-byte
 entry in the original queue rooted at `5415084/5415092`, and invokes the
 descriptor's renderer. A drop does not need a counterfeit player or petal
@@ -120,6 +126,12 @@ reappearance with a new generation after recharge, original projectile
 appearance, loot appearance, pickup flight, loot fade/removal, and an updated
 inventory profile after pickup commits. The health projection also supplies the
 original death condition; Continue is documented by the session implementation.
+
+The drop's first full record carries header 57 (`25 | 32`), which f1412 consumes
+as the entity arrival flag. This is distinct from the full-component bit and
+does not change the component stream or body bytes. A browser regression on
+2026-12-01 observed entity `+56 == 1` and a visible drop crop converging to its
+settled frame after the arrival animation.
 
 Command 86 carries `handle, normalized_flash_intensity`. Command 17 carries
 `handle, kind=0, absolute_damage_f32`; the original client resolves the current

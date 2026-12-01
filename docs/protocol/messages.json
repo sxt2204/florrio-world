@@ -183,6 +183,19 @@
       ],
       "variants": [
         {
+          "command": 2,
+          "fields": [
+            "5 opaque bytes"
+          ],
+          "meaning": "Observed after hotbar/reserve interaction. Bytes are retained so the request and following records can be cumulatively acknowledged; loadout economy semantics remain pending.",
+          "boundary": "Exactly five bytes. The observed payload was 00 01 00 05 00.",
+          "verification": [
+            "world_session:request_boundaries",
+            "world_session:command_two_session",
+            "W1-local-ui-hotbar-reserve"
+          ]
+        },
+        {
           "command": 25,
           "fields": [
             "u8 requested"
@@ -575,7 +588,7 @@
       {
         "id": "reliable-client-requests",
         "opcode": 1,
-        "evidence": "26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied"
+        "evidence": "2 hotbar/reserve activation accepted; 26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied"
       },
       {
         "id": "reliable-server-commands",
@@ -585,7 +598,7 @@
       {
         "id": "world-snapshot",
         "opcode": 1,
-        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; W2 petal/mob/drop appearance, health, camera/view and respawn generation"
+        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; W2 petal/mob/drop appearance, health, camera/view and respawn generation; petal center-to-orbit interpolation and drop arrival header observed in the frozen browser"
       },
       {
         "id": "world-physical-receipt",
@@ -601,7 +614,7 @@
     "readOutButUnverified": [
       "compressed-server-frame (S->C opcode 2): read only; this host never sends it",
       "world-snapshot deletion-region skip byte, entity terminator skip byte, two pre-tail skip bytes and the trailing varuint: consumed, business meaning unknown",
-      "entity header bits 32 and 64: consumed by the original reader, exact effect not established",
+      "entity header bit 64: consumed by the original reader, exact effect not established",
       "component 2 byte +12, component 7 style bytes, and dictionary fields 33-36/39-80/84-117: located or unknown, no writer",
       "map asset +132 clamp inputs and the resource bytes' business meaning"
     ],

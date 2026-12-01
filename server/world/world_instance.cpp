@@ -15,6 +15,41 @@ constexpr std::size_t maximum_event_log = 2048;
 constexpr std::size_t maximum_drops = 1024;
 constexpr std::size_t maximum_entities = 4096;
 constexpr double tau = 6.28318530717958647692;
+// Recovered legacy petal spring. The position update uses the same millisecond
+// distance factor and 0.992 damping curve as the legacy engine.
+constexpr double orbit_spring_distance_scale = 0.0011111111111111111;
+constexpr double orbit_spring_min_factor = 0.009999999776482582;
+constexpr double orbit_spring_max_factor = 2.0;
+constexpr double orbit_spring_acceleration = 0.007;
+constexpr double motion_damping = 0.992;
+constexpr double motion_drag_scale = 124.99999999999989;
+constexpr double velocity_epsilon = 2.220446049250313e-16;
+
+core::Vec2 advance_orbit_spring(core::Vec2 position, core::Vec2 target,
+                                core::Vec2& velocity, double dt) {
+  const auto delta = target - position;
+  const double distance_squared = delta.squared_length();
+  const double distance = std::sqrt(distance_squared);
+  const auto direction =
+      distance >= velocity_epsilon ? delta * (1 / distance) : core::Vec2{1, 0};
+  const double factor =
+      std::clamp(distance_squared * orbit_spring_distance_scale, orbit_spring_min_factor,
+                 orbit_spring_max_factor);
+  const double milliseconds = dt * 1000;
+  velocity += direction * (milliseconds * orbit_spring_acceleration * factor);
+
+  const double damping = std::pow(motion_damping, milliseconds);
+  const double drag = motion_drag_scale - damping * motion_drag_scale;
+  position += velocity * drag;
+  velocity = velocity * damping;
+  if (std::abs(velocity.x) < velocity_epsilon) {
+    velocity.x = 0;
+  }
+  if (std::abs(velocity.y) < velocity_epsilon) {
+    velocity.y = 0;
+  }
+  return position;
+}
 
 // Swept circle predicate, independently of broad-phase indexing. Relative
 // movement also catches a pursuing mob crossing a stationary petal/body.
@@ -334,8 +369,7 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   if (!owner || player->phase != sim::PlayerPhase::alive) {
     return {};
   }
-  const auto position = owner->position + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
-                                              combat_rules_.neutral_radius;
+  const auto position = owner->position;
   const auto entity = spawn_entity(EntityKind::petal, slot.name, position, slot.radius, slot.health,
                                    player->account, slot.owner_life);
   auto& value = profiles_.at(entity);
@@ -395,8 +429,9 @@ void WorldInstance::update_petals(double dt) {
                           : player->attack ? combat_rules_.attack_radius
                                            : combat_rules_.neutral_radius;
     value->orbit_phase = slot.phase;
-    body->position = owner_position +
-                     core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} * value->orbit_radius;
+    const auto target =
+        owner_position + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} * value->orbit_radius;
+    body->position = advance_orbit_spring(body->position, target, value->orbit_velocity, dt);
     body->facing = {std::cos(slot.phase), std::sin(slot.phase)};
     const auto* owner_profile = profile(player->body);
     const bool injured = owner_profile && owner_profile->health < owner_profile->max_health;

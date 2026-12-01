@@ -88,6 +88,7 @@ struct EntityProfile {
   double speed{};
   double aggro_radius{};
   core::Vec2 velocity;
+  core::Vec2 orbit_velocity;
   core::Vec2 knockback;
   core::Vec2 previous_position;
   double lifetime{};

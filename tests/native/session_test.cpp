@@ -124,6 +124,18 @@ void request_boundaries() {
               parsed_gameplay.records[1].payload == ready &&
               parsed_gameplay.records[2].payload == aim,
           "Ready/aim request boundaries were not retained exactly");
+  const auto activation = Bytes{0, 1, 0, 5, 0};
+  const auto activated =
+      wire::parse_client_requests(batch(0, {{1, 2, activation}, {2, 65, aim}}));
+  require(activated.records.size() == 2 && !activated.opaque_tail &&
+              activated.records[0].payload == activation &&
+              activated.max_complete_sequence() == 2,
+          "Petal-slot activation blocked the following reliable input");
+  for (std::size_t bytes = 0; bytes < activation.size(); ++bytes) {
+    const Bytes truncated(activation.begin(), activation.begin() + bytes);
+    rejects([&] { wire::parse_client_requests(batch(0, {{1, 2, truncated}})); },
+            "Truncated petal-slot activation accepted");
+  }
   // Original f1938 emits 53 periodically, even during ordinary movement.
   // A later input/Abandon must remain parseable and cumulatively acknowledgeable.
   const Bytes scale{0x01, 0x00, 0x80, 0x3f};
@@ -159,6 +171,16 @@ void request_boundaries() {
   }
   rejects([] { wire::parse_client_ack(Bytes{4, 0, 1, 2}); }, "Receipt trailing bytes accepted");
   rejects([] { wire::parse_resume_hello(Bytes{49, 0}); }, "Empty resume token accepted");
+}
+void command_two_session(florr::app::Sessions& sessions) {
+  Client client(sessions);
+  client.identify();
+  const auto activation = Bytes{0, 1, 0, 5, 0};
+  require(client.send(batch(0, {{1, 2, activation}, {2, 26, {}}})).frames.empty(),
+          "Known petal-slot request emitted the unsupported-action notice");
+  require(client.tick_ack() == 2 &&
+              client.session.diagnostic().find("\"unsupportedTypes\":0") != std::string::npos,
+          "Known petal-slot request was not cumulatively acknowledged");
 }
 void reliable_session(florr::app::Sessions& sessions) {
   Client client(sessions);
@@ -650,6 +672,7 @@ int main() {
     florr::store::Guests guests(temporary.path / "guests.sqlite");
     florr::app::Sessions sessions(guests);
     request_boundaries();
+    command_two_session(sessions);
     reliable_session(sessions);
     physical_resume(sessions);
     projection_lifecycle(sessions);

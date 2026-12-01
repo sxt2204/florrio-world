@@ -140,6 +140,15 @@ void field_boundaries() {
 }
 
 void combat_feedback_bytes() {
+  const wire::BasicEntity entity{32769, 20736, 24320, 25, 0, "Local guest", 0};
+  const auto normal = wire::full_transform_entity(entity, 32771);
+  const auto arriving = wire::full_transform_entity(entity, 32771, true);
+  require(normal.size() == arriving.size() && normal.size() > 5,
+          "Arriving transform changed the full-record schema");
+  require(normal[4] == 25 && arriving[4] == 57,
+          "Full entity header did not expose the f1412 arrival bit");
+  require(std::equal(normal.begin() + 5, normal.end(), arriving.begin() + 5),
+          "Arrival flag changed transform or component bytes");
   wire::Equipment equipment;
   for (std::size_t slot = 0; slot < 5; ++slot) equipment[slot] = {1, 0};
   require(wire::health_delta(32769, 25, 100, 2) ==

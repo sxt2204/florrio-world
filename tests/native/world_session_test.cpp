@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <stdexcept>
@@ -61,6 +62,11 @@ Bytes input(float angle, float distance, std::uint8_t buttons = 4) {
 // This observer reads only the frozen protocol envelope and full profile. The
 // live Garden, player authority, pickup transaction and projection are real.
 struct Client {
+  struct EntityRecord {
+    std::uint32_t handle{};
+    float x{}, y{};
+    bool full{}, arriving{}, player{}, petal{}, drop{};
+  };
   app::Session session;
   wire::Codec codec;
   std::string identity, connection_token;
@@ -69,8 +75,140 @@ struct Client {
   std::array<std::uint32_t, 1190> inventory{};
   std::uint64_t profiles{};
   std::vector<std::array<std::uint32_t, 3>> pickup_notices;
+  std::map<std::uint32_t, EntityRecord> entities;
   bool closed{};
   explicit Client(app::Sessions& sessions) : session(sessions) {}
+
+  static void read_sparse_fields(wire::Reader& reader, EntityRecord& entity) {
+    require(reader.varuint() == 1, "Sparse component stream was not empty");
+    std::uint32_t field{};
+    for (;;) {
+      const auto encoded = reader.varuint();
+      if (encoded == 1) break;
+      field += encoded ^ 1u;
+      switch (field) {
+        case 1:
+          (void)reader.varuint();
+          break;
+        case 13:  // Twenty nested equipment descriptors, then their terminator.
+          entity.player = true;
+          for (unsigned slot = 0; slot < 20; ++slot) {
+            (void)reader.varuint();
+            const auto type = reader.varuint();
+            if (type) (void)reader.u8();
+          }
+          require(reader.varuint() == 1, "Equipment descriptor terminator changed");
+          break;
+        case 14:
+        case 27:
+        case 28:
+        case 29:
+        case 30:
+        case 31:
+        case 32:
+        case 53:
+        case 86:
+        case 89:
+          (void)reader.u8();
+          break;
+        case 15:
+        case 90:
+          (void)reader.f32();
+          break;
+        case 22:
+        case 91:
+          (void)reader.u32();
+          break;
+        case 23:
+          entity.y = reader.f32();
+          break;
+        case 24:
+          entity.x = reader.f32();
+          break;
+        case 25:
+          (void)reader.u16();
+          break;
+        case 26:
+          (void)reader.varuint();
+          (void)reader.u8();
+          entity.petal = true;
+          break;
+        case 37:
+        case 38:
+          (void)reader.cstring();
+          break;
+        case 52:
+          (void)reader.varuint();
+          (void)reader.u8();
+          break;
+        case 59:
+          (void)reader.varuint();
+          (void)reader.varuint();
+          (void)reader.u8();
+          entity.drop = true;
+          break;
+        case 60:
+          (void)reader.u8();
+          (void)reader.varuint();
+          break;
+        case 81:
+          (void)reader.varuint();
+          (void)reader.varuint();
+          break;
+        case 94:
+        case 95:
+          (void)reader.f32();
+          break;
+        default:
+          throw std::runtime_error("Unexpected sparse field " + std::to_string(field));
+      }
+    }
+  }
+
+  void read_entity_records(wire::Reader& reader) {
+    require(reader.u8() == 0, "Unexpected entity-section skip byte");
+    while (const auto handle = reader.u32()) {
+      auto& entity = entities[handle];
+      const auto header = reader.u8();
+      if (header == 24) {
+        entity.handle = handle;
+        read_sparse_fields(reader, entity);
+        continue;
+      }
+      require(header == 25 || header == 57, "Unexpected full entity header");
+      entity = EntityRecord{};
+      entity.handle = handle;
+      entity.full = true;
+      entity.arriving = (header & 32u) != 0;
+      std::vector<std::uint32_t> components;
+      std::uint32_t component{};
+      for (;;) {
+        const auto encoded = reader.varuint();
+        if (encoded == 1) break;
+        component += encoded ^ 1u;
+        components.push_back(component);
+      }
+      for (const auto component_id : components) {
+        if (component_id == 2) {
+          (void)reader.u8();
+          (void)reader.f32();
+        } else if (component_id == 4) {
+          (void)reader.u32();
+          entity.y = reader.f32();
+          entity.x = reader.f32();
+          (void)reader.u16();
+        } else {
+          throw std::runtime_error("Unexpected full component " +
+                                   std::to_string(component_id) + " for handle " +
+                                   std::to_string(handle) + " with header " +
+                                   std::to_string(header));
+        }
+      }
+    }
+    require(reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 &&
+                reader.u8() == 0 && reader.varuint() == 0 && reader.empty(),
+            "World snapshot trailer changed");
+  }
 
   void read_profile(std::span<const std::uint8_t> payload) {
     wire::Reader profile(payload);
@@ -110,9 +248,12 @@ struct Client {
           require(deletion.u8() == 0, "Unexpected deletion prefix");
           deleted.clear();
           for (std::uint32_t i = 0; i < count; ++i) {
-            deleted.push_back(deletion.u32());
+            const auto handle = deletion.u32();
+            deleted.push_back(handle);
+            entities.erase(handle);
           }
           require(deletion.empty(), "Deletion section length mismatch");
+          read_entity_records(envelope);
           break;
         }
         case 3:
@@ -257,6 +398,50 @@ void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
   advance(world, client);
   require(world.bodies().find(reborn)->position == reborn_position,
           "A delayed old LifeId input acquired the new body");
+}
+
+void projection_arrivals(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(14), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  client.receipt(client.tick);
+  client.send(requests({{1, 25, {1}}}));
+  advance(world, client);
+
+  const auto player_handle =
+      static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+  const auto& player = client.entities.at(player_handle);
+  std::vector<std::uint32_t> petals;
+  for (const auto& [handle, entity] : client.entities) {
+    if (!entity.petal) continue;
+    const auto distance = std::hypot(entity.x - player.x, entity.y - player.y);
+    require(entity.full && distance > 0 && distance < 65,
+            "New petal did not leave the flower center on its spring path");
+    petals.push_back(handle);
+  }
+  require(petals.size() == 5, "Initial loadout did not install five petal entities");
+
+  advance(world, client);
+  std::size_t moved{};
+  for (const auto handle : petals) {
+    const auto& entity = client.entities.at(handle);
+    moved += entity.x != player.x || entity.y != player.y;
+  }
+  require(moved == petals.size(),
+          "Following tick did not advance the recharge springs");
+
+  world.enqueue_fixture("drop");
+  advance(world, client);
+  std::size_t arriving_drops{};
+  for (const auto& [handle, entity] : client.entities) {
+    (void)handle;
+    arriving_drops += entity.drop && entity.full && entity.arriving;
+  }
+  require(arriving_drops == 1, "New loot did not use the f1412 arrival header");
 }
 
 void abandon_and_reenter(const std::filesystem::path& path) {
@@ -406,6 +591,7 @@ int main() {
     const auto database = temporary.path / "world.sqlite";
     std::string identity;
     replacement_pickup_resume(database, identity);
+    projection_arrivals(temporary.path / "projection-arrivals.sqlite");
     restart_profile(database, identity);
     std::cout << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";
   } catch (const std::exception& error) {

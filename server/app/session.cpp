@@ -132,7 +132,8 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
                                     static_cast<float>(entity.position.y),
                                     static_cast<float>(entity.radius), wire_angle(entity),
                                     entity.name, 0};
-  std::vector<Bytes> records{wire::full_transform_entity(projected, parent)};
+  const auto arriving = entity.kind == world::EntityKind::drop;
+  std::vector<Bytes> records{wire::full_transform_entity(projected, parent, arriving)};
   if (appearance) {
     records.push_back(entity.kind == world::EntityKind::player
                           ? wire::basic_appearance_delta(projected)
