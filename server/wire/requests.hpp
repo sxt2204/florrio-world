@@ -74,8 +74,36 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         (void)reader.u32();
         (void)reader.u8();
         break;
-      case 2:  // observed petal-slot activation: five opaque bytes.
-        (void)reader.take(5);
+      case 2:  // f1989/f1988: two slots, each followed by a packed descriptor.
+        for (int item = 0; item < 2; ++item) {
+          (void)reader.u8();
+          if (reader.varuint()) {
+            (void)reader.u8();
+          }
+        }
+        break;
+      case 7:  // f5791: selected material count, observed owned count, descriptor.
+        (void)reader.varuint();
+        (void)reader.varuint();
+        if (reader.varuint()) {
+          (void)reader.u8();
+        }
+        break;
+      case 10:  // f2077/f1485: save the twenty descriptors (O / auto-save).
+        (void)reader.u8();
+        for (int item = 0; item < 20; ++item) {
+          if (reader.varuint()) {
+            (void)reader.u8();
+          }
+        }
+        break;
+      case 12:  // f2077: inventory -> slot.
+      case 14:  // f2077: slot assignment through the secondary drag path.
+      case 23:  // f2077: slot -> inventory, with expected current descriptor.
+        (void)reader.u8();
+        if (reader.varuint()) {
+          (void)reader.u8();
+        }
         break;
       case 16:  // f1501: leave the active run / clear its UI state, no payload.
       case 91:  // f2078 Continue -> f2442: respawn/leave-death-screen request.

@@ -7,6 +7,8 @@
   if (!['localhost', '127.0.0.1', '[::1]'].includes(local.hostname)) {
     throw new Error('World local adapter requires a loopback host');
   }
+  // Apply before the frozen runtime reads its tutorial state.
+  window.localStorage?.setItem('florrio_tutorial', 'complete');
   const log = [];
   let pendingDiscovery,
     attempts = 0;

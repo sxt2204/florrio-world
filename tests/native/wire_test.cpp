@@ -2,6 +2,7 @@
 #include "wire/combat_projection.hpp"
 #include "wire/equipment_projection.hpp"
 #include "wire/reader.hpp"
+#include "wire/requests.hpp"
 #include "wire/writer.hpp"
 
 #include <array>
@@ -139,6 +140,65 @@ void field_boundaries() {
           "Embedded NUL emitted in protocol string");
 }
 
+void economy_request_boundaries() {
+  const auto frame = [](Bytes body) {
+    for (std::size_t i = 0; i < body.size(); ++i) {
+      body[i] ^= wire::reliable_payload_key[i & 255];
+    }
+    return wire::Writer{}.u8(1).varuint(0).append(body).bytes;
+  };
+  // Original writers omit rarity for an empty descriptor; commands share a
+  // stream without lengths, so one wrong boundary corrupts every later action.
+  auto body = wire::Writer{}
+                  .varuint(1)
+                  .varuint(2)
+                  .u8(0)
+                  .varuint(5)
+                  .u8(1)
+                  .u8(5)
+                  .varuint(0)
+                  .varuint(2)
+                  .varuint(7)
+                  .varuint(5)
+                  .varuint(128)
+                  .varuint(5)
+                  .u8(0)
+                  .varuint(3)
+                  .varuint(10)
+                  .u8(1);
+  for (int slot = 0; slot < 20; ++slot) {
+    body.varuint(slot < 5 ? 1 : 0);
+    if (slot < 5) {
+      body.u8(0);
+    }
+  }
+  body.varuint(4)
+      .varuint(12)
+      .u8(5)
+      .varuint(5)
+      .u8(1)
+      .varuint(5)
+      .varuint(14)
+      .u8(0)
+      .varuint(0)
+      .varuint(6)
+      .varuint(23)
+      .u8(5)
+      .varuint(5)
+      .u8(1);
+  const auto batch = wire::parse_client_requests(frame(body.bytes));
+  require(batch.records.size() == 6 && !batch.opaque_tail &&
+              batch.records[0].payload == Bytes({0, 5, 1, 5, 0}) &&
+              batch.records[1].payload == Bytes({5, 128, 1, 5, 0}) &&
+              batch.records[4].payload == Bytes({0, 0}) && batch.max_complete_sequence() == 6,
+          "Economy descriptor boundaries corrupted the following request");
+  for (const auto& truncated : {Bytes{1, 2, 0, 5, 0, 5}, Bytes{1, 7, 5, 5, 5}, Bytes{1, 10, 0, 0},
+                                Bytes{1, 12, 0, 5}, Bytes{1, 14, 0, 5}, Bytes{1, 23, 0, 5}}) {
+    rejects([&] { (void)wire::parse_client_requests(frame(truncated)); },
+            "Truncated economy request was accepted");
+  }
+}
+
 void combat_feedback_bytes() {
   const wire::BasicEntity entity{32769, 20736, 24320, 25, 0, "Local guest", 0};
   const auto normal = wire::full_transform_entity(entity, 32771);
@@ -180,6 +240,7 @@ int main() {
   try {
     original_codec_fixtures();
     field_boundaries();
+    economy_request_boundaries();
     combat_feedback_bytes();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

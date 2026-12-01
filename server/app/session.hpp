@@ -52,7 +52,8 @@ struct LogicalSession {
   std::map<core::EntityId, std::uint32_t> wire_handles;
   std::map<core::EntityId, core::Vec2> last_positions;
   std::map<core::EntityId, double> last_health;
-  wire::Equipment equipment;
+  wire::Equipment equipment{};
+  std::map<core::EntityId, wire::Equipment> last_equipment;
   std::map<core::EntityId, world::WorldEntityView> last_entities;
   struct RetiringEntity {
     double expires{};
@@ -145,5 +146,6 @@ class Session {
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
   Result tick_world();
+  void refresh_equipment();
 };
 }  // namespace florr::app

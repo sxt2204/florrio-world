@@ -27,6 +27,43 @@ core::AccountId account_from_token(std::string_view token) {
   }
   return core::AccountId(value == 0 ? 1 : value);
 }
+world::Loadout world_loadout(const wire::Equipment& equipment) {
+  world::Loadout result{};
+  for (std::size_t i = 0; i < equipment.size(); ++i) {
+    if (!equipment[i].type) {
+      continue;
+    }
+    const auto kind = content::petal_from_client(equipment[i].type);
+    const auto rarity = content::rarity_from_client(equipment[i].rarity);
+    if (!kind || !rarity) {
+      throw std::runtime_error("Unknown equipped item");
+    }
+    result[i] = {*kind, *rarity};
+  }
+  return result;
+}
+wire::Equipment projected_equipment(const LogicalSession& state,
+                                    const world::WorldEntityView& entity) {
+  if (entity.owner == state.account) {
+    return state.equipment;
+  }
+  wire::Equipment result{};
+  if (const auto* saved = state.world->loadout(entity.owner)) {
+    for (std::size_t i = 0; i < result.size(); ++i) {
+      result[i] = {content::client_petal((*saved)[i].kind),
+                   static_cast<std::uint8_t>(content::client_rarity((*saved)[i].rarity))};
+    }
+  } else {
+    std::size_t index{};
+    for (const auto& petal : state.world->petal_states()) {
+      if (petal.owner_life != entity.life || index == 10) {
+        continue;
+      }
+      result[index++] = {content::client_petal(petal.kind), 0};
+    }
+  }
+  return result;
+}
 std::uint16_t wire_angle(const world::WorldEntityView& entity) {
   // Player flowers stay upright; facing still drives authoritative movement
   // and aimed petals/projectiles, whose own transforms retain their rotation.
@@ -152,19 +189,9 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          entity.kind == Kind::mob ? 2 : 0));
     if (entity.kind == Kind::player) {
-      wire::Equipment equipment;
-      if (entity.owner == state.account) {
-        equipment = state.equipment;
-      } else {
-        // Project the other flower's actual slots, including broken/reloading petals.
-        std::size_t slot{};
-        for (const auto& petal : state.world->petal_states()) {
-          if (petal.owner_life != entity.life) continue;
-          if (slot == 10) break;
-          equipment[slot++] = {content::client_petal(petal.kind), 0};
-        }
-      }
+      const auto equipment = projected_equipment(state, entity);
       records.push_back(wire::equipment_delta(handle, equipment));
+      state.last_equipment[entity.id] = equipment;
     }
   }
   state.last_positions[entity.id] = entity.position;
@@ -218,6 +245,14 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       continue;
     }
     present.insert(entity.id);
+    if (entity.kind == world::EntityKind::player && state.wire_handles.contains(entity.id)) {
+      const auto equipment = projected_equipment(state, entity);
+      if (!state.last_equipment.contains(entity.id) ||
+          state.last_equipment.at(entity.id) != equipment) {
+        records.push_back(wire::equipment_delta(handle_for(state, entity.id), equipment));
+        state.last_equipment[entity.id] = equipment;
+      }
+    }
     const auto known = state.wire_handles.find(entity.id);
     if (known == state.wire_handles.end()) {
       auto added = world_entity_records(state, entity);
@@ -277,6 +312,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       state.last_positions.erase(it->first);
       state.last_health.erase(it->first);
       state.last_entities.erase(it->first);
+      state.last_equipment.erase(it->first);
       state.retiring_entities.erase(it->first);
       it = state.wire_handles.erase(it);
     } else {
@@ -350,6 +386,9 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
     }
   }
   state->world = world_;
+  if (world_ && world_->catalog()) {
+    world_->enqueue_loadout(state->account, world_loadout(state->equipment));
+  }
   do {
     state->connection_token = random_connection_token();
   } while (sessions_.contains(state->connection_token));
@@ -468,6 +507,7 @@ void Session::leave_world() {
   state_->last_positions.clear();
   state_->last_health.clear();
   state_->last_entities.clear();
+  state_->last_equipment.clear();
   state_->retiring_entities.clear();
   state_->life = {};
   state_->body = {};
@@ -479,6 +519,16 @@ void Session::leave_world() {
   state_->fixture_mode = false;
   state_->projection_phase = 0;
   state_->start_page_pending = true;
+}
+void Session::refresh_equipment() {
+  state_->last_equipment.erase(state_->body);
+  state_->equipment = {};
+  for (const auto& item : sessions_.guests_.equipment(state_->identity)) {
+    state_->equipment.at(item.slot) = {item.type, static_cast<std::uint8_t>(item.rarity)};
+  }
+  if (state_->world && state_->world->catalog()) {
+    state_->world->enqueue_loadout(state_->account, world_loadout(state_->equipment));
+  }
 }
 Result Session::receive(std::span<const std::uint8_t> bytes) {
   if (closed_) {
@@ -566,6 +616,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->last_positions.clear();
             state_->last_health.clear();
             state_->last_entities.clear();
+            state_->last_equipment.clear();
             state_->retiring_entities.clear();
             auto rebuilt = current_world_records(*state_);
             if (auto* world = sessions_.world();
@@ -638,6 +689,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           return {};
         }
         const auto batch = wire::parse_client_requests(frame);
+        std::vector<wire::ReliableCommand> economy_feedback;
+        bool economy_changed{};
         for (const auto& request : batch.records) {
           if (!request.sequence) {
             continue;  // known transient records have no W1 side effect.
@@ -714,6 +767,95 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               leave_world();
             }
           }
+          if (request.command == 2 || request.command == 7 || request.command == 10 ||
+              request.command == 12 || request.command == 14 || request.command == 23) {
+            wire::Reader fields(request.payload);
+            const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
+            const auto descriptor = [&](std::uint32_t slot) {
+              const auto type = fields.varuint();
+              const int rarity = type ? fields.u8() : 0;
+              return store::EquipmentEntry{slot, type, rarity};
+            };
+            store::EconomyResult outcome;
+            if (request.command == 7) {
+              const auto selected = fields.varuint();
+              const auto observed = fields.varuint();
+              const auto item = descriptor(0);
+              bool valid = true;
+              if (const auto* world = sessions_.world(); world && world->catalog()) {
+                const auto type = content::petal_from_client(item.type);
+                const auto from = content::rarity_from_client(item.rarity);
+                const auto to = content::rarity_from_client(item.rarity + 1);
+                valid = type && from && to && world->catalog()->petal(*type).rarities[*from] &&
+                        world->catalog()->petal(*type).rarities[*to];
+              }
+              if (valid) {
+                std::random_device entropy;
+                const double roll = std::generate_canonical<double, 32>(entropy);
+                outcome = sessions_.guests_.craft(state_->identity, key, item.type, item.rarity,
+                                                  selected, observed, roll, 1u + entropy() % 4u);
+              } else {
+                outcome.error = "invalid-craft";
+              }
+              // f2108 command 34: bool, source descriptor, outputs, consumed.
+              // Command 59 below supplies the authoritative absolute inventory.
+              auto result =
+                  wire::Writer{}.varuint(34).u8(outcome.success ? 1 : 0).varuint(item.type);
+              if (item.type) {
+                result.u8(static_cast<std::uint8_t>(item.rarity));
+              }
+              result.varuint(outcome.produced).varuint(outcome.consumed);
+              economy_feedback.push_back({++state_->reliable_sequence, result.bytes});
+            } else {
+              std::vector<store::EquipmentEntry> items;
+              if (request.command == 10) {
+                (void)fields.u8();
+                for (std::uint32_t slot = 0; slot < 20; ++slot) {
+                  const auto item = descriptor(slot);
+                  if (item.type) {
+                    items.push_back(item);
+                  }
+                }
+                // Empty saved loadouts still need an explicit empty descriptor.
+                if (items.empty()) {
+                  items.push_back({0, 0, 0});
+                }
+              } else {
+                const auto slot = fields.u8();
+                items.push_back(descriptor(slot));
+                if (request.command == 2) {
+                  const auto other = fields.u8();
+                  items.push_back(descriptor(other));
+                }
+              }
+              bool valid = true;
+              if (const auto* world = sessions_.world(); world && world->catalog()) {
+                for (const auto& item : items) {
+                  if (!item.type) {
+                    continue;
+                  }
+                  const auto type = content::petal_from_client(item.type);
+                  const auto rarity = content::rarity_from_client(item.rarity);
+                  if (!type || !rarity || !world->catalog()->petal(*type).rarities[*rarity]) {
+                    valid = false;
+                  }
+                }
+              }
+              if (valid) {
+                outcome = sessions_.guests_.change_equipment(state_->identity, key, request.command,
+                                                             items);
+              } else {
+                outcome.error = "invalid-equipment";
+              }
+              refresh_equipment();
+            }
+            economy_changed = true;
+            if (!outcome.error.empty()) {
+              economy_feedback.push_back(
+                  {++state_->reliable_sequence,
+                   wire::notice_command("Action rejected: " + outcome.error)});
+            }
+          }
           ++state_->accepted_requests;
           state_->request_ack = request.sequence;
         }
@@ -723,6 +865,18 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           return unsupported(request.command,
                              "Unsupported reliable request " + std::to_string(request.command) +
                                  " at sequence " + std::to_string(request.sequence));
+        }
+        if (economy_changed) {
+          economy_feedback.push_back(
+              {++state_->reliable_sequence,
+               wire::profile_command(stored_profile(sessions_.guests_, *state_))});
+          ++sent_;
+          state_->profile_version = sessions_.guests_.profile_version(state_->identity);
+          state_->sent_profile_version = state_->profile_version;
+          state_->profile_delivery_tick = state_->world_tick + 1;
+          return {{codec_.encode_server(wire::reliable_frame(state_->epoch, economy_feedback))},
+                  false,
+                  {}};
         }
         return {};
       }

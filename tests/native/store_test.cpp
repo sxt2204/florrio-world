@@ -136,8 +136,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 3 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 3 &&
+  require(inspect.scalar("PRAGMA user_version") == 4 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 4 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -272,6 +272,117 @@ void starter_for_existing_accounts(const std::filesystem::path& path) {
           "Concurrent admissions grant an old account exactly once and preserve earned loot");
 }
 
+std::int64_t item_count(florr::store::Guests& guests, const std::string& token, std::uint32_t type,
+                        int rarity) {
+  for (const auto& item : guests.inventory(token)) {
+    if (item.type == type && item.rarity == rarity) {
+      return item.count;
+    }
+  }
+  return 0;
+}
+
+void equipment_and_crafting(const std::filesystem::path& path) {
+  std::string token;
+  std::uint64_t version{};
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    const auto unequip = guests.change_equipment(token, "unequip", 23, {{0, 1, 0}});
+    require(unequip.committed && guests.equipment(token).size() == 4 &&
+                item_count(guests, token, 1, 0) == 5,
+            "Unequipping releases a copy without changing total ownership");
+    require(guests.change_equipment(token, "unequip", 23, {{0, 1, 0}}).replayed &&
+                guests.change_equipment(token, "unequip", 23, {{1, 1, 0}}).error ==
+                    "operation-conflict",
+            "Equipment retries must be idempotent and bind their original arguments");
+    require(guests.change_equipment(token, "equip", 12, {{0, 5, 0}}).committed &&
+                guests.change_equipment(token, "duplicate", 12, {{5, 5, 0}}).error ==
+                    "item-not-available" &&
+                guests.change_equipment(token, "locked", 12, {{10, 1, 0}}).error ==
+                    "invalid-equipment",
+            "Only owned free copies and unlocked equipment slots may be assigned");
+    require(guests.change_equipment(token, "reserve", 14, {{5, 1, 0}}).committed &&
+                guests.change_equipment(token, "swap", 2, {{0, 5, 0}, {5, 1, 0}}).committed &&
+                guests.equipment(token).back() == florr::store::EquipmentEntry{5, 5, 0},
+            "Main and reserve slots swap their descriptors atomically");
+    const auto before = guests.profile_version(token);
+    require(guests.change_equipment(token, "stale", 2, {{0, 5, 0}, {5, 1, 0}}).error ==
+                    "stale-equipment" &&
+                guests.profile_version(token) == before,
+            "Stale equipment actions cannot alter the loadout or profile version");
+    require(guests.pickup(token, "craft-materials", 5, 0, 9).committed,
+            "Craft material fixture failed");
+    const auto success = guests.craft(token, "success", 5, 0, 5, 10, 0.0, 1);
+    require(success.committed && success.success && success.produced == 1 &&
+                success.consumed == 5 && item_count(guests, token, 5, 0) == 5 &&
+                item_count(guests, token, 5, 1) == 1,
+            "Successful craft consumes five free copies and produces the next rarity");
+    const auto replay = guests.craft(token, "success", 5, 0, 5, 10, 0.99, 4);
+    require(replay.replayed && replay.success && replay.version == success.version &&
+                item_count(guests, token, 5, 0) == 5,
+            "Retrying a craft must preserve its result rather than roll or spend again");
+    require(guests.craft(token, "protected", 5, 0, 5, 5, 0.0, 1).error == "insufficient-materials",
+            "Reserve equipment is protected from crafting just like active equipment");
+    require(guests.change_equipment(token, "release", 23, {{5, 5, 0}}).committed,
+            "Cannot release reserve craft material");
+    const auto failure = guests.craft(token, "failure", 5, 0, 5, 5, 0.99, 3);
+    require(failure.committed && !failure.success && failure.consumed == 3 &&
+                failure.produced == 0 && item_count(guests, token, 5, 0) == 2 &&
+                item_count(guests, token, 5, 1) == 1,
+            "Failed craft loses its committed material count without granting an upgrade");
+    require(guests.craft(token, "bad", 5, 0, 500, 500, 0.0, 1).error == "invalid-craft" &&
+                guests.craft(token, "basic", 1, 0, 5, 5, 0.0, 1).error == "invalid-craft",
+            "Untrusted material counts and noncraftable Common Basic must be rejected");
+
+    Database control(path);
+    control.execute("CREATE TRIGGER fail_economy BEFORE INSERT ON economy_operations "
+                    "BEGIN SELECT RAISE(ABORT,'injected economy failure'); END;");
+    bool failed{};
+    try {
+      (void)guests.change_equipment(token, "rollback", 23, {{0, 1, 0}});
+    } catch (const std::runtime_error&) {
+      failed = true;
+    }
+    require(failed && guests.equipment(token).size() == 5,
+            "Failed ledger insertion must roll back equipment changes");
+    control.execute("DROP TRIGGER fail_economy;");
+    version = guests.profile_version(token);
+  }
+  florr::store::Guests reopened(path);
+  require(reopened.identify(token).restored && reopened.profile_version(token) == version &&
+              reopened.equipment(token).size() == 5 && item_count(reopened, token, 5, 0) == 2 &&
+              item_count(reopened, token, 5, 1) == 1 &&
+              reopened.craft(token, "failure", 5, 0, 5, 5, 0.0, 1).replayed,
+          "Equipment, crafted inventory and original operation results survive restart");
+}
+
+void concurrent_crafting(const std::filesystem::path& path) {
+  florr::store::Guests first(path), second(path);
+  const auto token = first.identify("").token;
+  require(first.pickup(token, "materials", 5, 0, 4).committed, "Material fixture failed");
+  std::atomic<unsigned> ready{};
+  florr::store::EconomyResult results[2];
+  std::exception_ptr errors[2];
+  auto attempt = [&](florr::store::Guests& guests, unsigned index) {
+    ++ready;
+    while (ready.load() != 2) {
+      std::this_thread::yield();
+    }
+    try {
+      results[index] = guests.craft(token, "attempt-" + std::to_string(index), 5, 0, 5, 5, 0.0, 1);
+    } catch (...) {
+      errors[index] = std::current_exception();
+    }
+  };
+  std::thread one(attempt, std::ref(first), 0), two(attempt, std::ref(second), 1);
+  one.join();
+  two.join();
+  require(!errors[0] && !errors[1] && results[0].committed != results[1].committed &&
+              item_count(first, token, 5, 0) == 0 && item_count(first, token, 5, 1) == 1,
+          "Concurrent attempts cannot spend the same five materials twice");
+}
+
 void migrations(const std::filesystem::path& path) {
   {
     Database old(path);
@@ -313,7 +424,10 @@ int main() {
     failure_boundaries(temporary.path / "failure.sqlite");
     starter_for_existing_accounts(temporary.path / "starter.sqlite");
     migrations(temporary.path / "migration.sqlite");
-    std::cout << "Guest identity, pickup transactions, concurrency, rollback, restart and migrations passed\n";
+    equipment_and_crafting(temporary.path / "economy.sqlite");
+    concurrent_crafting(temporary.path / "craft-race.sqlite");
+    std::cout
+        << "Guest identity, pickup transactions, concurrency, rollback, restart and migrations passed\n";
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;

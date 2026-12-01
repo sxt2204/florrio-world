@@ -12,6 +12,7 @@ namespace florr::wire {
 struct EquippedPetal {
   std::uint32_t type{};
   std::uint8_t rarity{};
+  bool operator==(const EquippedPetal&) const = default;
 };
 using Equipment = std::array<EquippedPetal, 20>;
 

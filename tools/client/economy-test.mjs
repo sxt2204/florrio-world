@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { launchBrowser, observedPage } from './browser.mjs';
+import { startWorldHost } from './serve.mjs';
+
+// Real frozen-client controls; SQLite is used only to seed/read the isolated fixture.
+const temporary = await mkdtemp(path.join(os.tmpdir(), 'world-economy-browser-'));
+const database = path.join(temporary, 'guests.sqlite');
+const output = path.resolve('reports/local/economy');
+await mkdir(output, { recursive: true });
+const sql = (query, parameters = []) =>
+  JSON.parse(
+    execFileSync(
+      'python3',
+      [
+        '-c',
+        'import sqlite3,json,sys\n' +
+          'with sqlite3.connect(sys.argv[1]) as db:\n' +
+          ' rows=db.execute(sys.argv[2],json.loads(sys.argv[3])).fetchall()\n' +
+          ' print(json.dumps(rows))',
+        database,
+        query,
+        JSON.stringify(parameters),
+      ],
+      { encoding: 'utf8' },
+    ),
+  );
+const host = await startWorldHost({
+  nativeBinary: path.resolve('build/world/native/world_host_dev'),
+  database,
+});
+const browser = await launchBrowser();
+try {
+  const observed = await observedPage(browser, host.url);
+  const { page } = observed;
+  const until = async (read, predicate, description) => {
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      const value = await read();
+      if (predicate(value)) return value;
+      await page.waitForTimeout(50);
+    }
+    throw new Error(`Timed out: ${description}`);
+  };
+  const state = async () =>
+    (await (await fetch(host.url + 'world/test/state')).json()).connections
+      .map((c) => c.session)
+      .filter((s) => s?.identified && s.currentController);
+  const click = (x, y) => page.mouse.click(x, y, { delay: 80 });
+  const enter = async () => {
+    await until(
+      () => page.evaluate(() => window.__worldProbe.labels.includes('Play as guest')),
+      Boolean,
+      'guest login',
+    );
+    await click(640, 415);
+    await until(
+      () => page.evaluate(() => window.__worldProbe.labels.includes('Ready')),
+      Boolean,
+      'Ready view',
+    );
+    // Frozen Ready hit testing races its first canvas resize, including reloads.
+    for (let attempt = 0; attempt < 5; ++attempt) {
+      await click(709, 464);
+      await page.waitForTimeout(400);
+      if ((await state()).some((s) => s.playing && s.life)) break;
+    }
+    await until(state, (sessions) => sessions.some((s) => s.playing && s.life), 'Ready spawn');
+    await page.waitForTimeout(1500);
+  };
+  const drag = async (from, to) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 15 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+  };
+  await enter();
+  assert.equal(await page.evaluate(() => localStorage.florrio_tutorial), 'complete');
+  const token = await page.evaluate(() => localStorage.cp6_player_id);
+  const equipment = () =>
+    sql('SELECT slot,type,rarity FROM equipment WHERE account=? ORDER BY slot', [token]);
+  const count = (rarity) =>
+    sql('SELECT count FROM inventory WHERE account=? AND type=5 AND rarity=?', [
+      token,
+      rarity,
+    ])[0]?.[0] ?? 0;
+  await click(33, 742);
+  await until(
+    () => page.evaluate(() => window.__worldProbe.labels.includes('Inventory')),
+    Boolean,
+    'inventory panel',
+  );
+  await page.waitForTimeout(400);
+  await drag([239, 846], [506, 801]);
+  assert.deepEqual(equipment()[0], [0, 5, 0]);
+  assert.equal(count(0), 1);
+  await drag([506, 801], [545, 858]);
+  assert.deepEqual(equipment().at(-1), [5, 5, 0]);
+  await click(640, 450);
+  await page.keyboard.press('1');
+  await until(equipment, (items) => items[0]?.[1] === 5, 'reserve hotkey swap');
+
+  await click(33, 742);
+  await drag([506, 801], [245, 730]);
+  assert.equal(
+    equipment().some(([slot]) => slot === 0),
+    false,
+  );
+  assert.equal(count(0), 1);
+  await page.screenshot({ path: path.join(output, 'unequipped.png') });
+
+  // A real profile update exposes enough free Rose for the original craft control.
+  sql('UPDATE inventory SET count=30 WHERE account=? AND type=5 AND rarity=0', [token]);
+  sql('UPDATE profiles SET version=version+1 WHERE account=?', [token]);
+  await page.waitForTimeout(500);
+  await click(33, 866);
+  await until(
+    () => page.evaluate(() => window.__worldProbe.labels.includes('?% success chance')),
+    Boolean,
+    'craft panel',
+  );
+  await page.waitForTimeout(400);
+  await drag([123, 842], [250, 525]);
+  await until(
+    () => page.evaluate(() => window.__worldProbe.labels.includes('64% success chance')),
+    Boolean,
+    'craft materials',
+  );
+  await click(442, 600);
+  const result = (
+    await until(
+      () =>
+        sql(
+          'SELECT success,produced,consumed FROM economy_operations WHERE account=? AND fingerprint LIKE ?',
+          [token, 'craft/%'],
+        ),
+      (rows) => rows.length === 1,
+      'craft commit',
+    )
+  )[0];
+  assert.equal(count(0), 30 - result[2]);
+  assert.equal(count(1), result[1]);
+  assert.equal(result[1], result[0] ? 1 : 0);
+  assert.ok(result[0] ? result[2] === 5 : result[2] >= 1 && result[2] <= 4);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(output, 'craft-result.png') });
+  await click(565, 474);
+  await page.waitForTimeout(300);
+  await click(33, 742);
+  await page.waitForTimeout(400);
+  await drag([269, 846], [545, 858]);
+  await until(
+    equipment,
+    (items) => items.at(-1)?.[0] === 5 && items.at(-1)?.[1] === 5,
+    'saved reserve equipment',
+  );
+  const saved = equipment();
+  await page.reload();
+  await enter();
+  assert.equal(await page.evaluate(() => localStorage.cp6_player_id), token);
+  assert.deepEqual(equipment(), saved);
+  assert.equal(count(0), 30 - result[2]);
+  assert.equal(count(1), result[1]);
+  const sessions = await state();
+  assert.ok(sessions.every((s) => s.unsupportedTypes === 0));
+  assert.deepEqual(observed.errors, []);
+  await page.screenshot({ path: path.join(output, 'restored.png') });
+  await writeFile(
+    path.join(output, 'report.json'),
+    JSON.stringify(
+      {
+        passed: true,
+        tutorial: 'complete',
+        craft: result,
+        equipment: saved,
+        errors: observed.errors,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  console.log('Original browser: equip, unequip, reserve swap, craft and refresh passed');
+  await observed.context.close();
+} catch (error) {
+  const page = browser.contexts().flatMap((context) => context.pages())[0];
+  if (page) {
+    await page.screenshot({ path: path.join(output, 'failure.png') });
+    await writeFile(
+      path.join(output, 'failure.json'),
+      JSON.stringify(
+        await page.evaluate(() => ({
+          labels: window.__worldProbe?.labels,
+          events: window.__worldProbe?.events.filter((e) => e.event !== 'frame'),
+        })),
+        null,
+        2,
+      ),
+    );
+  }
+  throw error;
+} finally {
+  await browser.close();
+  await host.close();
+  await rm(temporary, { recursive: true, force: true });
+}

@@ -7,12 +7,20 @@ import { discoveryResponse, routes } from '../tools/client/discovery.mjs';
 
 const localSource = readFileSync(new URL('../web/local.js', import.meta.url), 'utf8');
 function environment(origin = 'http://localhost:8490/') {
-  const window = { location: { href: origin } };
+  const storage = new Map([['florrio_tutorial', 'in-progress']]);
+  const window = {
+    location: { href: origin },
+    localStorage: { setItem: (key, value) => storage.set(key, value) },
+  };
   const events = [];
   window.__worldObserve = (event) => events.push(event);
   vm.runInNewContext(localSource, { window, URL, performance });
-  return { window, events };
+  return { window, events, storage };
 }
+
+test('local startup completes the tutorial before the frozen runtime loads', () => {
+  assert.equal(environment().storage.get('florrio_tutorial'), 'complete');
+});
 
 test('only the frozen JS can produce an auditable network adaptation', () => {
   const { source, audit } = adaptClient();

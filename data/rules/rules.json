@@ -1,9 +1,33 @@
 {
   "schema": "world.rules/1",
   "packageId": "world-rules",
-  "version": "2026.11.30-w2",
+  "version": "2026.12.01-economy",
   "description": "Local development rules package. Every numeric value states its evidence status; UNKNOWN values are intentionally null and must not be replaced by a guess.",
   "parameters": {
+    "craft.materialCount": {
+      "value": 5,
+      "unit": "petals",
+      "status": "LOCAL-CHOICE",
+      "note": "Normal five-material attempts in Guests::craft; batch and special recipes remain disabled. See docs/economy.md."
+    },
+    "craft.commonBaseChance": {
+      "value": 0.64,
+      "unit": "probability",
+      "status": "LOCAL-CHOICE",
+      "note": "Guests::craft uses 0.64 / 2^sourceRarity. Common Rose's local original-client display agrees; official server odds and pity are not recovered."
+    },
+    "craft.failureLossMinimum": {
+      "value": 1,
+      "unit": "petals",
+      "status": "LOCAL-CHOICE",
+      "note": "Session::receive draws a uniform loss in 1..4 for an unsuccessful normal attempt. Original Common Rose UI displays 1-4; other recipes are not inferred."
+    },
+    "craft.failureLossMaximum": {
+      "value": 4,
+      "unit": "petals",
+      "status": "LOCAL-CHOICE",
+      "note": "Upper loss bound of the implemented local normal-craft policy; no official server algorithm is claimed."
+    },
     "simulation.stepMs": {
       "value": 50,
       "unit": "ms",

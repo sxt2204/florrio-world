@@ -3,7 +3,10 @@
 #include "core/hash.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
+#include <map>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string_view>
@@ -120,6 +123,81 @@ constexpr char migration_3[] =
     "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
     "PRIMARY KEY(account,slot));";
 
+constexpr char migration_4[] =
+    "CREATE TABLE economy_operations("
+    "account TEXT NOT NULL REFERENCES guests(token), operation_key TEXT NOT NULL,"
+    "fingerprint TEXT NOT NULL, version INTEGER NOT NULL, success INTEGER NOT NULL,"
+    "produced INTEGER NOT NULL, consumed INTEGER NOT NULL, error TEXT NOT NULL,"
+    "committed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(account,operation_key));";
+
+std::vector<EquipmentEntry> read_equipment(sqlite3* db, const std::string& token) {
+  Statement select(db, "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot");
+  select.text(db, 1, token);
+  std::vector<EquipmentEntry> result;
+  while (select.step(db) == SQLITE_ROW) {
+    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(select.value, 0)),
+                      static_cast<std::uint32_t>(sqlite3_column_int(select.value, 1)),
+                      sqlite3_column_int(select.value, 2)});
+  }
+  return result;
+}
+std::int64_t owned(sqlite3* db, const std::string& token, std::uint32_t type, int rarity) {
+  Statement query(db, "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3");
+  query.text(db, 1, token);
+  query.integer(db, 2, type);
+  query.integer(db, 3, rarity);
+  return query.step(db) == SQLITE_ROW ? sqlite3_column_int64(query.value, 0) : 0;
+}
+std::optional<EconomyResult> replay_economy(sqlite3* db, const std::string& token,
+                                            const std::string& key,
+                                            const std::string& fingerprint) {
+  Statement query(db, "SELECT fingerprint,version,success,produced,consumed,error "
+                      "FROM economy_operations WHERE account=?1 AND operation_key=?2");
+  query.text(db, 1, token);
+  query.text(db, 2, key);
+  if (query.step(db) != SQLITE_ROW) {
+    return std::nullopt;
+  }
+  if (column_text(query.value, 0) != fingerprint) {
+    return EconomyResult{false, false, false, 0, 0, 0, "operation-conflict"};
+  }
+  return EconomyResult{true,
+                       true,
+                       sqlite3_column_int(query.value, 2) != 0,
+                       static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 1)),
+                       static_cast<std::uint32_t>(sqlite3_column_int(query.value, 3)),
+                       static_cast<std::uint32_t>(sqlite3_column_int(query.value, 4)),
+                       column_text(query.value, 5)};
+}
+void finish_economy(sqlite3* db, const std::string& token, const std::string& key,
+                    const std::string& fingerprint, EconomyResult& result) {
+  Statement advance(db, "UPDATE profiles SET version=version+1 WHERE account=?1 "
+                        "AND version<9223372036854775807");
+  advance.text(db, 1, token);
+  advance.step(db);
+  if (sqlite3_changes(db) != 1) {
+    throw std::runtime_error("Economy profile version exhausted");
+  }
+  Statement version(db, "SELECT version FROM profiles WHERE account=?1");
+  version.text(db, 1, token);
+  version.step(db);
+  result.version = static_cast<std::uint64_t>(sqlite3_column_int64(version.value, 0));
+  Statement record(db,
+                   "INSERT INTO economy_operations "
+                   "(account,operation_key,fingerprint,version,success,produced,consumed,error) "
+                   "VALUES(?1,?2,?3,?4,?5,?6,?7,?8)");
+  record.text(db, 1, token);
+  record.text(db, 2, key);
+  record.text(db, 3, fingerprint);
+  record.integer(db, 4, static_cast<std::int64_t>(result.version));
+  record.integer(db, 5, result.success);
+  record.integer(db, 6, result.produced);
+  record.integer(db, 7, result.consumed);
+  record.text(db, 8, result.error);
+  record.step(db);
+  result.committed = true;
+}
+
 void record_migration(sqlite3* db, int version, std::string_view sql) {
   Statement insert(db, "INSERT INTO schema_migrations(version,checksum) VALUES(?1,?2)");
   insert.integer(db, 1, version);
@@ -143,7 +221,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 3) {
+    if (schema > 4) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -155,7 +233,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 3) {
+    if (schema > 4) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -171,6 +249,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_3);
       record_migration(db_, 3, migration_3);
       execute(db_, "PRAGMA user_version=3");
+    }
+    if (schema < 4) {
+      execute(db_, migration_4);
+      record_migration(db_, 4, migration_4);
+      execute(db_, "PRAGMA user_version=4");
     }
     migration.commit();
   } catch (...) {
@@ -271,14 +354,136 @@ bool Guests::ensure_starter_locked(const std::string& token) {
 
 std::vector<EquipmentEntry> Guests::equipment(const std::string& token) const {
   std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot");
-  select.text(db_, 1, token);
-  std::vector<EquipmentEntry> result;
-  while (select.step(db_) == SQLITE_ROW) {
-    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(select.value, 0)),
-                      static_cast<std::uint32_t>(sqlite3_column_int(select.value, 1)),
-                      sqlite3_column_int(select.value, 2)});
+  return read_equipment(db_, token);
+}
+
+EconomyResult Guests::change_equipment(const std::string& token, const std::string& key,
+                                       std::uint32_t command,
+                                       const std::vector<EquipmentEntry>& items) {
+  if (!bounded_text(key, 256) || items.empty() || items.size() > 20) {
+    return {false, false, false, 0, 0, 0, "invalid-equipment"};
   }
+  std::string fingerprint = "equipment/1:" + std::to_string(command);
+  for (const auto& item : items) {
+    if (item.slot >= 10 || item.type > 118 || item.rarity < 0 || item.rarity > 9) {
+      return {false, false, false, 0, 0, 0, "invalid-equipment"};
+    }
+    fingerprint += ":" + std::to_string(item.slot) + "," + std::to_string(item.type) + "," +
+                   std::to_string(item.rarity);
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
+    return *replay;
+  }
+  auto before = read_equipment(db_, token);
+  std::map<std::uint32_t, EquipmentEntry> after;
+  for (const auto& item : before) {
+    after[item.slot] = item;
+  }
+  const auto matches = [&](const EquipmentEntry& expected) {
+    const auto found = after.find(expected.slot);
+    return found == after.end() ? expected.type == 0 : found->second == expected;
+  };
+  const auto set = [&](const EquipmentEntry& item) {
+    if (item.type) {
+      after[item.slot] = item;
+    } else {
+      after.erase(item.slot);
+    }
+  };
+  if ((command == 12 || command == 14) && items.size() == 1) {
+    set(items[0]);
+  } else if (command == 23 && items.size() == 1 && matches(items[0])) {
+    after.erase(items[0].slot);
+  } else if (command == 2 && items.size() == 2 && items[0].slot != items[1].slot &&
+             matches(items[0]) && matches(items[1])) {
+    set({items[0].slot, items[1].type, items[1].rarity});
+    set({items[1].slot, items[0].type, items[0].rarity});
+  } else if (command == 10) {
+    after.clear();
+    for (const auto& item : items) {
+      set(item);
+    }
+  } else {
+    return {false, false, false, 0, 0, 0, "stale-equipment"};
+  }
+  std::map<std::pair<std::uint32_t, int>, std::int64_t> used;
+  for (const auto& [slot, item] : after) {
+    if (++used[{item.type, item.rarity}] > owned(db_, token, item.type, item.rarity)) {
+      return {false, false, false, 0, 0, 0, "item-not-available"};
+    }
+  }
+  Statement remove(db_, "DELETE FROM equipment WHERE account=?1");
+  remove.text(db_, 1, token);
+  remove.step(db_);
+  for (const auto& [slot, item] : after) {
+    Statement insert(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
+    insert.text(db_, 1, token);
+    insert.integer(db_, 2, slot);
+    insert.integer(db_, 3, item.type);
+    insert.integer(db_, 4, item.rarity);
+    insert.step(db_);
+  }
+  EconomyResult result;
+  result.success = true;
+  finish_economy(db_, token, key, fingerprint, result);
+  transaction.commit();
+  return result;
+}
+
+EconomyResult Guests::craft(const std::string& token, const std::string& key, std::uint32_t type,
+                            int rarity, std::uint32_t selected, std::uint32_t observed_count,
+                            double roll, std::uint32_t failure_loss) {
+  // LOCAL-CHOICE: five-material attempts, 64% / 2^rarity chance, 1..4 loss.
+  // Official server pity/boost rules remain unknown; this never consumes equipment.
+  if (!bounded_text(key, 256) || type == 0 || type > 118 || rarity < 0 || rarity > 7 ||
+      (type == 1 && rarity == 0) || selected != 5 || !std::isfinite(roll) || roll < 0 ||
+      roll >= 1 || failure_loss < 1 || failure_loss > 4) {
+    return {false, false, false, 0, 0, 0, "invalid-craft"};
+  }
+  const auto fingerprint = "craft/1:" + std::to_string(type) + ":" + std::to_string(rarity) + ":" +
+                           std::to_string(selected) + ":" + std::to_string(observed_count);
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
+    return *replay;
+  }
+  const auto count = owned(db_, token, type, rarity);
+  std::int64_t equipped{};
+  for (const auto& item : read_equipment(db_, token)) {
+    if (item.type == type && item.rarity == rarity) {
+      ++equipped;
+    }
+  }
+  if (count - equipped < selected) {
+    return {false, false, false, 0, 0, 0, "insufficient-materials"};
+  }
+  EconomyResult result;
+  result.success = roll < std::ldexp(0.64, -rarity);
+  result.produced = result.success ? 1 : 0;
+  result.consumed = result.success ? selected : failure_loss;
+  const auto target = owned(db_, token, type, rarity + 1);
+  if (result.produced && target >= std::numeric_limits<std::uint32_t>::max()) {
+    return {false, false, false, 0, 0, 0, "inventory-overflow"};
+  }
+  Statement consume(db_, "UPDATE inventory SET count=count-?4 "
+                         "WHERE account=?1 AND type=?2 AND rarity=?3");
+  consume.text(db_, 1, token);
+  consume.integer(db_, 2, type);
+  consume.integer(db_, 3, rarity);
+  consume.integer(db_, 4, result.consumed);
+  consume.step(db_);
+  if (result.produced) {
+    Statement produce(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,1) "
+                           "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1");
+    produce.text(db_, 1, token);
+    produce.integer(db_, 2, type);
+    produce.integer(db_, 3, rarity + 1);
+    produce.step(db_);
+  }
+  finish_economy(db_, token, key, fingerprint, result);
+  transaction.commit();
   return result;
 }
 

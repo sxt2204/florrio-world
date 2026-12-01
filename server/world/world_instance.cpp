@@ -347,20 +347,46 @@ void WorldInstance::apply_input(const InputQueueEntry& entry, double dt) {
   }
 }
 
+const Loadout* WorldInstance::loadout(core::AccountId account) const {
+  const auto found = loadouts_.find(account);
+  return found == loadouts_.end() ? nullptr : &found->second;
+}
+void WorldInstance::enqueue_loadout(core::AccountId account, const Loadout& loadout_value) {
+  if (!account.valid()) {
+    throw std::invalid_argument("Invalid loadout account");
+  }
+  for (const auto& item : loadout_value) {
+    if (item.kind != Petal::none &&
+        (!catalog_ || !catalog_->petal(item.kind).rarities[item.rarity])) {
+      throw std::invalid_argument("Loadout item is absent from the catalog");
+    }
+  }
+  pending_loadouts_[account] = loadout_value;
+}
 void WorldInstance::equip_initial_petals(core::LifeId life) {
   const auto* player = players_.find_life(life);
   const auto* body = player ? store_.find(player->body) : nullptr;
   if (!body || !catalog_) {
     return;
   }
+  Loadout initial{};
+  if (const auto* saved = loadout(player->account)) {
+    initial = *saved;
+  } else {
+    const auto& starter = catalog_->starting_petals();
+    for (std::size_t i = 0; i < starter.size() && i < 5; ++i) {
+      initial[i].kind = starter[i];
+    }
+  }
   const auto position = body->position;
-  const auto& loadout = catalog_->starting_petals();
-  for (std::size_t index = 0; index < loadout.size(); ++index) {
-    const double phase = loadout.size() == 0
-                             ? 0.0
-                             : tau * static_cast<double>(index) / static_cast<double>(loadout.size());
-    spawn_petal_from_catalog(life, loadout[index], Rarity::common, position,
-                             combat_rules_.neutral_radius, phase);
+  for (std::size_t index = 0; index < 5; ++index) {
+    const auto& item = initial[index];
+    if (item.kind == Petal::none) {
+      continue;
+    }
+    spawn_petal_from_catalog(life, item.kind, item.rarity, position, combat_rules_.neutral_radius,
+                             tau * static_cast<double>(index) / 5.0);
+    petal_slots_.back().loadout_slot = index;
   }
 }
 core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
@@ -834,6 +860,44 @@ void WorldInstance::step(double dt) {
   }
   ++tick_;
   elapsed_ += dt;
+  // Apply committed account loadouts at a tick boundary; unchanged slots keep
+  // their health/reload timers, so swapping cannot heal unrelated petals.
+  for (const auto& [account, next] : pending_loadouts_) {
+    const auto* player = players_.find_account(account);
+    const auto* body = player ? store_.find(player->body) : nullptr;
+    if (player && body && player->phase == sim::PlayerPhase::alive) {
+      const auto position = body->position;
+      for (std::size_t index = 0; index < 5; ++index) {
+        const auto found =
+            std::find_if(petal_slots_.begin(), petal_slots_.end(), [&](const auto& slot) {
+              return slot.owner_life == player->life && slot.loadout_slot == index;
+            });
+        if (found != petal_slots_.end() && found->kind == next[index].kind &&
+            found->rarity == next[index].rarity) {
+          continue;
+        }
+        if (found != petal_slots_.end()) {
+          if (found->entity.valid()) {
+            erase_entity(found->entity);
+          }
+          petal_slots_.erase(found);
+        }
+        if (next[index].kind == Petal::none) {
+          continue;
+        }
+        spawn_petal_from_catalog(player->life, next[index].kind, next[index].rarity, position,
+                                 combat_rules_.neutral_radius,
+                                 tau * static_cast<double>(index) / 5.0);
+        auto& slot = petal_slots_.back();
+        slot.loadout_slot = index;
+        erase_entity(slot.entity);
+        slot.entity = {};
+        slot.reload_remaining = std::max(2.0, slot.reload_seconds);
+      }
+    }
+    loadouts_[account] = next;
+  }
+  pending_loadouts_.clear();
   while (!join_queue_.empty()) {
     const auto entry = join_queue_.front();
     join_queue_.pop_front();
@@ -847,6 +911,7 @@ void WorldInstance::step(double dt) {
   while (!expire_queue_.empty()) {
     const auto account = expire_queue_.front();
     expire_queue_.pop_front();
+    loadouts_.erase(account);
     if (const auto* player = players_.find_account(account)) {
       const auto life = player->life;
       (void)players_.expire(account);

@@ -26,6 +26,14 @@ struct EquipmentEntry {
   std::uint32_t slot{};
   std::uint32_t type{};
   int rarity{};
+  bool operator==(const EquipmentEntry&) const = default;
+};
+
+struct EconomyResult {
+  bool committed{}, replayed{}, success{};
+  std::uint64_t version{};
+  std::uint32_t produced{}, consumed{};
+  std::string error;
 };
 
 struct PickupResult {
@@ -55,6 +63,12 @@ class Guests {
   // starter once, including for accounts created before starter grants existed.
   bool ensure_starter(const std::string& token);
   [[nodiscard]] std::vector<EquipmentEntry> equipment(const std::string& token) const;
+  // Counts include equipped copies; all mutations serialize with pickup transactions.
+  EconomyResult change_equipment(const std::string& token, const std::string& key,
+                                 std::uint32_t command, const std::vector<EquipmentEntry>& items);
+  EconomyResult craft(const std::string& token, const std::string& key, std::uint32_t type,
+                      int rarity, std::uint32_t selected, std::uint32_t observed_count, double roll,
+                      std::uint32_t failure_loss);
 
   // `drop_key` is a server-generated persistent identity, shared by every
   // claimant. Never use a client request number or a wire handle here.

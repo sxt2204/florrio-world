@@ -66,6 +66,7 @@ struct Client {
     std::uint32_t handle{};
     float x{}, y{};
     bool full{}, arriving{}, player{}, petal{}, drop{};
+    wire::Equipment equipment{};
   };
   app::Session session;
   wire::Codec codec;
@@ -75,6 +76,8 @@ struct Client {
   std::array<std::uint32_t, 1190> inventory{};
   std::uint64_t profiles{};
   std::vector<std::array<std::uint32_t, 3>> pickup_notices;
+  std::vector<std::array<std::uint32_t, 5>> craft_results;
+  std::vector<std::string> notices;
   std::map<std::uint32_t, EntityRecord> entities;
   bool closed{};
   explicit Client(app::Sessions& sessions) : session(sessions) {}
@@ -95,7 +98,8 @@ struct Client {
           for (unsigned slot = 0; slot < 20; ++slot) {
             (void)reader.varuint();
             const auto type = reader.varuint();
-            if (type) (void)reader.u8();
+            const auto rarity = type ? reader.u8() : std::uint8_t{};
+            entity.equipment[slot] = {type, rarity};
           }
           require(reader.varuint() == 1, "Equipment descriptor terminator changed");
           break;
@@ -282,6 +286,16 @@ struct Client {
               const auto rarity = commands.u8();
               const auto count = commands.varuint();
               pickup_notices.push_back({type, rarity, count});
+            } else if (command == 34) {
+              const auto success = commands.u8();
+              const auto type = commands.varuint();
+              const auto rarity = type ? commands.u8() : std::uint8_t{};
+              const auto produced = commands.varuint();
+              const auto consumed = commands.varuint();
+              craft_results.push_back({success, type, rarity, produced, consumed});
+            } else if (command == 52) {
+              notices.push_back(commands.cstring());
+              (void)commands.take(3);
             } else {
               throw std::runtime_error("Unexpected reliable command in world integration");
             }
@@ -568,6 +582,105 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
           "Physical recovery changed life ownership or duplicated an already committed pickup");
 }
 
+void equipment_lifecycle(const std::filesystem::path& path) {
+  std::string identity;
+  {
+    florr::store::Guests guests(path);
+    w::WorldInstance world(core::WorldInstanceId(13), garden(), 43, content_catalog());
+    app::Sessions sessions(guests, &world);
+    Client client(sessions);
+    client.identify();
+    identity = client.identity;
+    client.send(requests({{1, 25, {1}}}));
+    advance(world, client);
+    const auto account = sole_player(world).account;
+    const auto life = sole_player(world).life;
+    const auto handle =
+        static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+    require(client.entities.at(handle).equipment[0].type == 1,
+            "Starter equipment was not projected through the original descriptor field");
+    client.send(requests({{2, 23, {0, 1, 0}}, {3, 12, {0, 5, 0}}}));
+    advance(world, client);
+    require(world.loadout(account)->at(0).kind == w::Petal::rose &&
+                client.entities.at(handle).equipment[0].type == 5 && client.inventory[10] == 5 &&
+                client.inventory[50] == 1,
+            "Inventory drag replacement must update authoritative and projected equipment");
+    const auto slots = world.petal_states();
+    require(slots.size() == 5 && std::count_if(slots.begin(), slots.end(),
+                                               [](const auto& slot) {
+                                                 return slot.kind == w::Petal::rose &&
+                                                        !slot.entity.valid() &&
+                                                        slot.reload_remaining > 0;
+                                               }) == 1,
+            "Changed combat petal must replace its old entity and enter recharge");
+    client.send(requests({{4, 12, {5, 5, 0}}}));
+    advance(world, client);
+    require(!client.notices.empty() && client.entities.at(handle).equipment[5].type == 0,
+            "Unavailable inventory copies must be rejected and the loadout corrected");
+    client.send(requests({{5, 14, {5, 1, 0}}, {6, 2, {0, 5, 0, 5, 1, 0}}}));
+    advance(world, client);
+    require(world.loadout(account)->at(0).kind == w::Petal::basic &&
+                world.loadout(account)->at(5).kind == w::Petal::rose &&
+                client.entities.at(handle).equipment[5].type == 5,
+            "Reserve swap must update simulation and both projected equipment rows");
+    world.enqueue_kill(life);
+    advance(world, client);
+    client.send(requests({{7, 91, {}}}));
+    advance(world, client);
+    require(sole_player(world).life != life && world.loadout(account)->at(5).kind == w::Petal::rose,
+            "Continue must preserve the saved loadout across a new life");
+    require(guests.pickup(identity, "craft-fixture", 5, 0, 5).committed,
+            "Cannot seed free craft materials");
+    client.send(requests({{8, 7, {5, 6, 5, 0}}}));
+    const auto result = client.craft_results.back();
+    require(result[1] == 5 && result[2] == 0 && result[4] >= 1 && result[4] <= 5 &&
+                client.inventory[50] == 6 - result[4] && client.inventory[51] == result[3] &&
+                guests.equipment(identity).back() == florr::store::EquipmentEntry{5, 5, 0},
+            "Craft feedback and full profile must agree without consuming reserve equipment");
+    const auto version = guests.profile_version(identity);
+    client.send(requests({{8, 7, {5, 6, 5, 0}}}));
+    require(client.craft_results.size() == 1 && guests.profile_version(identity) == version,
+            "Reliable request retries cannot consume or roll craft materials twice");
+  }
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(14), garden(), 47, content_catalog());
+  app::Sessions sessions(guests, &world);
+  Client restored(sessions);
+  restored.identify(identity);
+  restored.send(requests({{1, 25, {1}}}));
+  advance(world, restored);
+  const auto handle =
+      static_cast<std::uint32_t>(restored.diagnostic().at("entityHandle").as_integer());
+  require(
+      world.loadout(sole_player(world).account)->at(5).kind == w::Petal::rose &&
+          restored.entities.at(handle).equipment[5].type == 5,
+      "Host restart must restore the saved reserve and active equipment through the real protocol");
+}
+
+void equipment_visibility(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(15), garden(), 53, content_catalog());
+  app::Sessions sessions(guests, &world);
+  Client owner(sessions), viewer(sessions);
+  owner.identify();
+  owner.send(requests({{1, 25, {1}}}));
+  advance(world, owner);
+  viewer.identify();
+  viewer.send(requests({{1, 25, {1}}}));
+  advance(world, owner);
+  viewer.publish();
+  const auto viewer_handle = viewer.diagnostic().at("entityHandle").as_integer();
+  const auto other = std::find_if(viewer.entities.begin(), viewer.entities.end(),
+      [&](const auto& entry) { return entry.second.player && entry.first != viewer_handle; });
+  require(other != viewer.entities.end() && other->second.equipment[0].type == 1,
+          "Another player must initially project their saved starter equipment");
+  owner.send(requests({{2, 12, {0, 5, 0}}}));
+  advance(world, owner);
+  viewer.publish();
+  require(other->second.equipment[0].type == 5 && other->second.equipment[1].type == 1,
+          "Equipment changes must reach other players through a delta without a full respawn");
+}
+
 void restart_profile(const std::filesystem::path& path, const std::string& identity) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(12), garden(), 37, content_catalog());
@@ -593,7 +706,10 @@ int main() {
     replacement_pickup_resume(database, identity);
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
     restart_profile(database, identity);
-    std::cout << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";
+    equipment_lifecycle(temporary.path / "equipment.sqlite");
+    equipment_visibility(temporary.path / "equipment-visibility.sqlite");
+    std::cout
+        << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;

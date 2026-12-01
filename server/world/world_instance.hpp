@@ -10,6 +10,7 @@
 #include "world/garden_map.hpp"
 #include "world/world_catalog.hpp"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -172,6 +173,13 @@ struct RespawnQueueEntry {
 // One authoritative world. Network callbacks enqueue work; step() applies the
 // documented provisional phases. The pickup callback commits durable state
 // synchronously before a drop is removed or a pickup event becomes visible.
+struct LoadoutPetal {
+  Petal kind{Petal::none};
+  Rarity rarity{Rarity::common};
+  bool operator==(const LoadoutPetal&) const = default;
+};
+using Loadout = std::array<LoadoutPetal, 20>;
+
 class WorldInstance {
  public:
   WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1,
@@ -205,6 +213,8 @@ class WorldInstance {
   void set_drop_epoch(std::string epoch);
 
   void enqueue_join(core::AccountId account, core::ConnectionId connection);
+  void enqueue_loadout(core::AccountId account, const Loadout& loadout);
+  [[nodiscard]] const Loadout* loadout(core::AccountId account) const;
   void enqueue_leave(core::ConnectionId connection, sim::LeaveKind kind);
   bool enqueue_input(core::ConnectionId connection, core::LifeId life,
                      const sim::PlayerInput& input);
@@ -247,6 +257,7 @@ class WorldInstance {
   struct PetalSlot {
     core::LifeId owner_life;
     core::EntityId entity;
+    std::size_t loadout_slot{20};
     std::string name;
     Petal kind{Petal::none};
     Rarity rarity{Rarity::common};
@@ -306,6 +317,7 @@ class WorldInstance {
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
   std::vector<PetalSlot> petal_slots_;
+  std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
   std::deque<JoinQueueEntry> join_queue_;
   std::deque<LeaveQueueEntry> leave_queue_;
   std::map<core::ConnectionId, InputQueueEntry> input_queue_;

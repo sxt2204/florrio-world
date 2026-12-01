@@ -204,8 +204,9 @@ void command_two_session(florr::app::Sessions& sessions) {
   Client client(sessions);
   client.identify();
   const auto activation = Bytes{0, 1, 0, 5, 0};
-  require(client.send(batch(0, {{1, 2, activation}, {2, 26, {}}})).frames.empty(),
-          "Known petal-slot request emitted the unsupported-action notice");
+  const auto result = client.send(batch(0, {{1, 2, activation}, {2, 26, {}}}));
+  require(!result.close, "Known petal-slot request closed the connection");
+  client.consume(result);
   require(client.tick_ack() == 2 &&
               client.session.diagnostic().find("\"unsupportedTypes\":0") != std::string::npos,
           "Known petal-slot request was not cumulatively acknowledged");
