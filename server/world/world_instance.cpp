@@ -964,10 +964,12 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   if (!body || !value) {
     return std::nullopt;
   }
+  const auto* player = value->kind == EntityKind::player ? players_.find_life(body->life) : nullptr;
   return WorldEntityView{body->id,          body->life,        value->kind,           value->name,
                          body->position,    body->facing,      value->display_radius, value->health,
                          value->max_health, body->alive,       value->owner,          value->petal,
-                         value->mob,        value->rarity,     value->owner_life,     value->radius};
+                         value->mob,        value->rarity,     value->owner_life,     value->radius,
+                         player && player->attack, player && player->defend};
 }
 std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;

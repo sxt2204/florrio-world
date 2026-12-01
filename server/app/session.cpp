@@ -189,6 +189,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          entity.kind == Kind::mob ? 2 : 0));
     if (entity.kind == Kind::player) {
+      records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing));
       const auto equipment = projected_equipment(state, entity);
       records.push_back(wire::equipment_delta(handle, equipment));
       state.last_equipment[entity.id] = equipment;
@@ -258,6 +259,13 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       auto added = world_entity_records(state, entity);
       records.insert(records.end(), added.begin(), added.end());
       continue;
+    }
+    const auto last = state.last_entities.find(entity.id);
+    if (entity.kind == world::EntityKind::player &&
+        (last == state.last_entities.end() || last->second.attack != entity.attack ||
+         last->second.defend != entity.defend || !(last->second.facing == entity.facing))) {
+      records.push_back(wire::player_face_delta(known->second, entity.attack, entity.defend,
+                                               entity.facing));
     }
     const auto previous = state.last_positions.find(entity.id);
     if (previous == state.last_positions.end() || !(previous->second == entity.position)) {

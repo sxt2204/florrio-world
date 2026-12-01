@@ -18,6 +18,15 @@ export async function readCombatScene(page) {
         const style = u32(entity + 84), mob = u32(entity + 96), drop = u32(entity + 100);
         result.push({
           handle, entity, player: u32(entity + 64), transform,
+          gaze: u32(entity + 64) ? Module.HEAPU8[u32(entity + 64) + 20] : null,
+          actions: u32(entity + 64) ? u32(u32(entity + 64) + 12) & 3 : null,
+          faceRender: u32(entity + 64) ? {
+            mouth: Module.HEAPF32[(u32(entity + 64) + 296) >>> 2],
+            expression: Module.HEAPF32[(u32(entity + 64) + 300) >>> 2],
+            poison: Module.HEAPF32[(u32(entity + 64) + 316) >>> 2],
+            dandelion: Module.HEAPF32[(u32(entity + 64) + 320) >>> 2],
+            otherTint: Module.HEAPF32[(u32(entity + 64) + 324) >>> 2],
+          } : null,
           equipment: u32(entity + 64) ? Array.from({ length: 20 }, (_, slot) => ({
             type: Module.HEAPU8[u32(entity + 64) + 80 + slot * 2],
             rarity: Module.HEAPU8[u32(entity + 64) + 81 + slot * 2],

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/math.hpp"
 #include "writer.hpp"
 
 #include <array>
@@ -117,6 +118,25 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
       .cstring("")
       .varuint(1);
   return writer.bytes;
+}
+
+// Frozen f1412 fields 1/5 update component 1's appearance flags and gaze.
+// f874 passes the flags at +12 to f633 (attack=1, defend=2), and converts
+// gaze at +20 to radians using 2*pi/255, independently of body rotation.
+// Component 26 / field 96 owns effect tints and must not carry action buttons.
+inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool attack,
+                                                 bool defend, core::Vec2 facing) {
+  if (!handle || !facing.finite()) {
+    throw std::runtime_error("Invalid player face projection");
+  }
+  constexpr double tau = 6.28318530717958647692;
+  const double turns = std::atan2(facing.y, facing.x) / tau;
+  const auto gaze = static_cast<std::uint8_t>(std::round((turns - std::floor(turns)) * 255));
+  Writer writer;
+  writer.u32(handle).u8(24).varuint(1).varuint(1u ^ 1u)
+      .varuint((attack ? 1u : 0u) | (defend ? 2u : 0u))
+      .varuint((5u - 1u) ^ 1u).u8(gaze);
+  return writer.varuint(1).bytes;
 }
 
 // Component 25 / f730 (entity+104) owns view state. Its presence populates

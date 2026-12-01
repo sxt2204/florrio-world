@@ -65,6 +65,8 @@ struct Client {
   struct EntityRecord {
     std::uint32_t handle{};
     float x{}, y{};
+    std::uint8_t gaze{};
+    std::uint16_t actions{}, angle{};
     bool full{}, arriving{}, player{}, petal{}, drop{};
     wire::Equipment equipment{};
   };
@@ -91,7 +93,10 @@ struct Client {
       field += encoded ^ 1u;
       switch (field) {
         case 1:
-          (void)reader.varuint();
+          entity.actions = static_cast<std::uint16_t>(reader.varuint());
+          break;
+        case 5:
+          entity.gaze = reader.u8();
           break;
         case 13:  // Twenty nested equipment descriptors, then their terminator.
           entity.player = true;
@@ -130,7 +135,7 @@ struct Client {
           entity.x = reader.f32();
           break;
         case 25:
-          (void)reader.u16();
+          entity.angle = reader.u16();
           break;
         case 26:
           (void)reader.varuint();
@@ -200,7 +205,7 @@ struct Client {
           (void)reader.u32();
           entity.y = reader.f32();
           entity.x = reader.f32();
-          (void)reader.u16();
+          entity.angle = reader.u16();
         } else {
           throw std::runtime_error("Unexpected full component " +
                                    std::to_string(component_id) + " for handle " +
@@ -412,6 +417,55 @@ void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
   advance(world, client);
   require(world.bodies().find(reborn)->position == reborn_position,
           "A delayed old LifeId input acquired the new body");
+}
+
+void player_face_visibility(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(17), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions), observer(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, 25, {1}}}));
+  advance(world, actor);
+  const auto body = sole_player(world).body;
+  const auto handle = static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, 25, {1}}}));
+  advance(world, observer);
+  actor.publish();
+  const auto check_face = [&](std::uint16_t actions, std::uint8_t gaze) {
+    const auto& face = actor.entities.at(handle);
+    require(face.actions == actions && face.gaze == gaze && face.angle == 0,
+            "Controlled flower did not receive upright expression and independent gaze");
+    require(std::ranges::any_of(observer.entities, [&](const auto& item) {
+              return item.second.player && item.second.actions == actions &&
+                     item.second.gaze == gaze && item.second.angle == 0;
+            }), "Other player did not receive the flower's expression and gaze");
+  };
+  check_face(0, 0);
+  actor.send(requests({{2, 65, input(1.57079632679f, 100, 5)}}));
+  advance(world, actor);
+  observer.publish();
+  check_face(1, 64);
+  const auto stopped = world.bodies().find(body)->position;
+  actor.send(requests({{3, 65, input(1.57079632679f, 0, 6)}}));
+  advance(world, actor);
+  observer.publish();
+  require(world.bodies().find(body)->position == stopped,
+          "Stationary expression test unexpectedly moved the player");
+  check_face(2, 64);
+  actor.send(requests({{4, 65, input(3.14159265359f, 100, 7)}}));
+  advance(world, actor);
+  observer.publish();
+  check_face(3, 128);
+  actor.send(requests({{5, 65, input(3.14159265359f, 0, 4)}}));
+  advance(world, actor);
+  observer.publish();
+  check_face(0, 128);
 }
 
 void projection_arrivals(const std::filesystem::path& path) {
@@ -700,6 +754,7 @@ void restart_profile(const std::filesystem::path& path, const std::string& ident
 int main() {
   try {
     TemporaryDirectory temporary;
+    player_face_visibility(temporary.path / "faces.sqlite");
     abandon_and_reenter(temporary.path / "abandon.sqlite");
     const auto database = temporary.path / "world.sqlite";
     std::string identity;

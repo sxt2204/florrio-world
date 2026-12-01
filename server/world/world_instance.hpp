@@ -114,6 +114,8 @@ struct WorldEntityView {
   Rarity rarity{Rarity::common};
   core::LifeId owner_life;
   double collision_radius{25};
+  bool attack{};
+  bool defend{};
 };
 
 struct PetalStateView {

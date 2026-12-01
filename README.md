@@ -50,6 +50,7 @@ npm run probe:codec
 npm run test:wire          # 重新构建并运行内建测试，含分层与独立路径检查
 npm run test:unit
 npm run test:economy       # 原版浏览器：装备、卸下、交换、合成与刷新恢复
+npm run test:faces         # 原版浏览器：攻防嘴眼、正常颜色与四方向瞳孔
 npm run verify:standalone  # 复制到临时目录、离线构建、跑测试并启动宿主
 npm run test:browser -- --case 'W1-*'
 ```

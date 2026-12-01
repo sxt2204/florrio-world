@@ -36,7 +36,7 @@ u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 - `distance <= movement.inputTargetStop (0.001)` 是显式停止，不移动。
 - `buttons` 的 bit0/bit1 被本地映射为 attack/defend（`input.attackBit=1`、`input.defendBit=2`）；bit2 是每次都出现的 baseline。原版真实鼠标输入验证左键对应 attack，右键对应 defend；官方速度/半径仍为 LOCAL-CHOICE。
 - `field3`、`zoom` 保留但当前不改世界状态。
-- 玩家身体投影始终使用角度0，脸部保持正向；模拟朝向继续用于移动与瞄准，花瓣/弹体保留各自旋转。新玩家 health 满、shield 为0，后续 health 更新不增加 shield。
+- 玩家身体投影始终使用角度0，脸部保持直立；模拟朝向通过独立瞳孔方向字段发送，attack/defend 通过独立表情字段发送。停止移动时也会同步按键变化，其他玩家能看到同样的表情。花瓣/弹体保留各自旋转。新玩家 health 满、shield 为0，后续 health 更新不增加 shield。
 - `f1938` 每1231个渲染帧另发 command53，正文为单个f32显示比例。宿主完整消费并确认这条遥测，避免将正常移动误报为未实现操作、阻塞后续输入或退出。
 - `f1501 → f2150/f2149` 在退出清理16之前可发送 command74，正文为单个u8状态上报。它同样只被消费和确认，不改变生命状态。识别53、74的精确边界后，后续16才能正常到达退出处理。
 - 每条可靠记录带 `sequence`。同一连接的新序列才覆盖旧输入；重复/旧序列不重复移动。
@@ -58,6 +58,7 @@ u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 
 - 原生：`tests/native/world_test.cpp` 覆盖 `join → move → duplicate identity → kill → dead input → respawn new LifeId → old life input rejected → voluntary leave/rejoin`、attack/defend/stop、确定性与碰撞样本。
 - 浏览器：`npm run test:browser -- --case W2-G3` 用原版客户端验证四方向移动、attack/defend、停止、死亡后输入与重生新生命；`W2-G2` 验证原版消费 Garden 实体 fixture。
+- 表情专项：`npm run test:faces` 检查真实嘴型、攻击眼神、松键恢复和四方向瞳孔；普通 attack/defend 的状态染色插值必须为0，截图与报告写入 `reports/local/faces/`。
 - W2 G4/G5：原版 `f2078 → f2442` 的 Continue 发送空可靠请求91，`f1501` 的空请求16清理原UI。服务端保留零血尸体供原UI绘制，Continue 后删除旧身体并分配新LifeId/EntityId与wire代际；新生命有2秒明确本地的伤害保护。
 - `tests/native/world_session_test.cpp` 覆盖实际协议批次、旧life/旧resume、唯一拾取与receipt/outbox；W2-04使用真实战斗阵亡与原Continue按钮，无刷新或开发respawn代替。
 - `W2-01` 验证初始满health/零shield与四方向移动时脸部保持正向；`W2-abandon` 运行至实际收到周期遥测，再验证连续两次 Abandon → Ready → 新生命。原生测试另覆盖未确认退出投影的物理恢复与旧退出请求重传。

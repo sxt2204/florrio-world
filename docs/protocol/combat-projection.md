@@ -19,6 +19,8 @@ the last `1` ends fields. Values are not JSON and are not host-endian C++ struct
 
 | Field | Serialized value | Installed component and consumer |
 | --- | --- | --- |
+| 1 | `varuint(appearance_flags)` | f650 installs player component 1 at `entity+64`; f874 passes flags at `+12` to f633. Bits 0/1 drive attack/defend face geometry |
+| 5 | `u8(gaze)` | component 1 `+20` is converted by f874 to `gaze * 2π/255`, independently of body rotation |
 | 26 | `varuint(petal_type), u8(rarity)` | f1238 installs component 5 at `entity+76`; f479 reads the descriptor into `component+12` |
 | 27 | `u8(0)` | component 5 byte `+14`; only the zero state is emitted |
 | 28 | `u8(health_fraction)` | f1068 installs component 6 at `entity+80`; stores byte `+12` |
@@ -56,6 +58,14 @@ including imports, not wasm2c source line numbers.
 Create geometry with `full_transform_entity`, then use `entity_style_delta` for
 nonplayer objects. The style helper installs component 7 without component 1,
 which identifies player flowers. Players retain `basic_appearance_delta`.
+`player_face_delta` publishes authoritative action flags and gaze on creation
+and whenever either changes, including stationary button presses and releases.
+The body transform remains upright. The current artifact/WAT identities were
+reconfirmed with REA `ev_079e0550415aaecfc26fb60d055cddaa870efd2940b745f7597f8dc2987a2e3c`;
+f1412's sparse fields 1/5 and f874 establish the separate gaze/action consumers.
+Field 96 belongs to effect tints (component 26 at `entity+108`); it is not
+emitted for ordinary attack/defend. Poison purple and dandelion pale effects
+are separate from the action-driven face geometry.
 
 `petal_appearance_delta` is also the supported projectile appearance: the
 authoritative entity kind and motion distinguish orbiting petals from fired
