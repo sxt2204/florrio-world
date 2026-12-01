@@ -37,7 +37,8 @@ inline std::vector<std::uint8_t> entity_style_delta(std::uint32_t handle,
 
 // Frozen build b7216f: f1412 sparse fields 28/29 store component 6 bytes
 // +12/+13. f2078 tests +12 == 0 before drawing the original death/Continue UI.
-// The client consumes normalized bytes, not absolute server health values.
+// The client consumes normalized health/shield bytes, not absolute values.
+// No current world mechanic grants a shield, so field 29 remains zero.
 inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double health,
                                               double max_health) {
   if (!handle || !std::isfinite(health) || !std::isfinite(max_health) || max_health <= 0 ||
@@ -54,7 +55,7 @@ inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double healt
       .varuint(28u ^ 1u)
       .u8(amount)
       .varuint(1u ^ 1u)
-      .u8(255)
+      .u8(0)
       .varuint(1)
       .bytes;
 }

@@ -22,7 +22,7 @@ the last `1` ends fields. Values are not JSON and are not host-endian C++ struct
 | 26 | `varuint(petal_type), u8(rarity)` | f1238 installs component 5 at `entity+76`; f479 reads the descriptor into `component+12` |
 | 27 | `u8(0)` | component 5 byte `+14`; only the zero state is emitted |
 | 28 | `u8(health_fraction)` | f1068 installs component 6 at `entity+80`; stores byte `+12` |
-| 29 | `u8(255)` | component 6 byte `+13`; secondary normalized quantity, kept at its established full value |
+| 29 | `u8(0)` | component 6 byte `+13`; normalized shield amount; current world mechanics grant no shield |
 | 31,32 | `u8(0), u8(0)` | component 7 at `entity+84`; required original renderer state |
 | 37,38 | `cstring(name), cstring("")` | component 7 text, bounded to 96 server-side bytes |
 | 52 | `varuint(mob_type), u8(rarity)` | f1234 installs component 14 at `entity+96`; f817 reads descriptor at `component+12` |
@@ -69,11 +69,12 @@ component. Its normal full transform and component 7 are still required.
 
 `health_delta(handle, health, max_health)` writes
 `round(255 * health/max_health)`, clamped to at least one for a living object.
-Only authoritative health zero becomes byte zero. f1247 converts component 6
+Only authoritative health zero becomes byte zero. The shield field is zero for
+new players and health updates; health changes do not grant a shield. f1247 converts component 6
 bytes `+12/+13` to floats by dividing each by 255. The followed player's byte
 `+12 == 0` is also f2078's original death UI condition. There is no recovered
 absolute maximum-health field here: `max_health` is server authority used to
-normalize health, and byte `+13` must not be described as an absolute maximum.
+normalize health; byte `+13` is the independent shield fraction.
 
 Example complete sparse records (hex, handles 32772–32774):
 
@@ -81,7 +82,7 @@ Example complete sparse records (hex, handles 32772–32774):
 petal type 1 rarity 0: 04 80 00 00 18 01 1b 01 00 00 00 01
 mob type 1 rarity 0:   05 80 00 00 18 01 35 01 00 00 00 01
 drop type 1 rarity 0:  06 80 00 00 18 01 3a 00 01 00 01
-health 25/100, 32769:  01 80 00 00 18 01 1d 40 00 ff 01
+health 25/100, 32769:  01 80 00 00 18 01 1d 40 00 00 01
 ```
 
 Original names recovered from f427's table initialization and f487→f486's

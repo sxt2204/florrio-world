@@ -43,7 +43,7 @@ struct LogicalSession {
   // The original client opens on a start page until it asks to play. This
   // session state is the server's authority over that transition; it is not
   // inferred from a view flag or written into browser memory.
-  bool playing{}, spawn_pending{};
+  bool playing{}, spawn_pending{}, start_page_pending{}, respawn_cleanup_pending{};
   core::AccountId account;
   std::uint64_t control_connection{};
   core::LifeId life;
@@ -78,8 +78,8 @@ struct LogicalSession {
   float entity_x{20736}, entity_y{24320};
   std::uint8_t projection_phase{};
   std::set<std::uint64_t> connections, unsupported;
-  std::uint64_t accepted_requests{}, input_requests{}, duplicate_requests{}, gap_requests{},
-      stale_frames{}, receipts{};
+  std::uint64_t accepted_requests{}, input_requests{}, scale_telemetry_requests{}, duplicate_requests{},
+      gap_requests{}, stale_frames{}, receipts{};
   std::uint64_t older_receipts{}, future_receipts{};
   std::uint64_t resync_count{}, full_resyncs{};
   std::chrono::steady_clock::time_point last_seen;
@@ -134,6 +134,7 @@ class Session {
   bool identified_{}, closed_{};
   std::uint64_t received_{}, sent_{};
   Result unsupported(std::uint64_t code, std::string reason);
+  void leave_world();
   Result tick_world();
 };
 }  // namespace world::app

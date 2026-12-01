@@ -84,6 +84,9 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         reader.cstring();
         reader.cstring();
         break;
+      case 53:  // f1938: renderer scale telemetry, once per 1231 drawn frames.
+        reader.f32();
+        break;
       case 65:  // observed periodic input: u8, f32, f32, u8, f32. Its observed
                 // boundary is exactly 14 bytes; W1 keeps the bytes without
                 // assigning field meanings or a gameplay side effect.
@@ -92,6 +95,9 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         reader.f32();
         reader.u8();
         reader.f32();
+        break;
+      case 74:  // f1501 -> f2150/f2149: opaque exit/ad-status telemetry.
+        reader.u8();
         break;
       case 87: {  // f1490: opaque fingerprint, packed bool, signed16 varint, f64.
         const auto blob_size = reader.varuint();

@@ -27,8 +27,13 @@ namespace {
   }
   return ::world::core::AccountId(value == 0 ? 1 : value);
 }
-std::uint16_t wire_angle(::world::core::Vec2 facing) {
-  const double angle = std::atan2(facing.y, facing.x);
+std::uint16_t wire_angle(const ::world::world::WorldEntityView& entity) {
+  // Player flowers stay upright; facing still drives authoritative movement
+  // and aimed petals/projectiles, whose own transforms retain their rotation.
+  if (entity.kind == ::world::world::EntityKind::player) {
+    return 0;
+  }
+  const double angle = std::atan2(entity.facing.y, entity.facing.x);
   const double turns = angle / (2.0 * 3.14159265358979323846);
   const double normalized = turns - std::floor(turns);
   return static_cast<std::uint16_t>(std::min(65535.0, std::floor(normalized * 65536.0)));
@@ -125,7 +130,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
   const auto parent = region_handle;
   const wire::BasicEntity projected{handle, static_cast<float>(entity.position.x),
                                     static_cast<float>(entity.position.y),
-                                    static_cast<float>(entity.radius), wire_angle(entity.facing),
+                                    static_cast<float>(entity.radius), wire_angle(entity),
                                     entity.name, 0};
   std::vector<Bytes> records{wire::full_transform_entity(projected, parent)};
   if (appearance) {
@@ -203,7 +208,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       const wire::BasicEntity projected{handle_for(state, entity.id),
                                         static_cast<float>(entity.position.x),
                                         static_cast<float>(entity.position.y),
-                                        static_cast<float>(entity.radius), wire_angle(entity.facing),
+                                        static_cast<float>(entity.radius), wire_angle(entity),
                                         entity.name, 0};
       records.push_back(wire::position_delta(projected));
       state.last_positions[entity.id] = entity.position;
@@ -347,7 +352,7 @@ void Session::disconnect() {
     if (auto* world = sessions_.world(); world != nullptr && state_->account.valid()) {
       world->enqueue_leave(::world::core::ConnectionId(connection),
                              ::world::sim::LeaveKind::disconnected);
-      if (!state_->connections.empty() && sessions_.current(state_)) {
+      if (state_->playing && !state_->connections.empty() && sessions_.current(state_)) {
         if (state_->control_connection == connection) {
           state_->control_connection = *state_->connections.begin();
           world->enqueue_join(state_->account,
@@ -376,6 +381,40 @@ Result Session::unsupported(std::uint64_t code, std::string reason) {
   return {{codec_.encode_server(wire::reliable_frame(state_->epoch, commands))},
           false,
           std::move(reason)};
+}
+void Session::leave_world() {
+  if (state_->entity_handle > std::numeric_limits<std::uint32_t>::max() - 32768) {
+    throw std::runtime_error("Player wire generation exhausted");
+  }
+  if (auto* world = sessions_.world(); world != nullptr) {
+    world->enqueue_leave(core::ConnectionId(state_->control_connection), sim::LeaveKind::voluntary);
+    const auto spawn = world->spawn_point();
+    state_->entity_x = static_cast<float>(spawn.x);
+    state_->entity_y = static_cast<float>(spawn.y);
+  }
+  for (const auto& [entity, handle] : state_->wire_handles) {
+    (void)entity;
+    state_->pending_deletions.push_back(handle);
+  }
+  // Also covers the standalone projection fixture, which has no world handles.
+  state_->pending_deletions.push_back(state_->entity_handle);
+  std::sort(state_->pending_deletions.begin(), state_->pending_deletions.end());
+  const auto end = std::unique(state_->pending_deletions.begin(), state_->pending_deletions.end());
+  state_->pending_deletions.erase(end, state_->pending_deletions.end());
+  state_->entity_handle += 32768;
+  state_->wire_handles.clear();
+  state_->last_positions.clear();
+  state_->last_health.clear();
+  state_->life = {};
+  state_->body = {};
+  state_->pending_input.reset();
+  state_->playing = false;
+  state_->spawn_pending = false;
+  state_->follow_pending = false;
+  state_->world_baseline = false;
+  state_->fixture_mode = false;
+  state_->projection_phase = 0;
+  state_->start_page_pending = true;
 }
 Result Session::receive(std::span<const std::uint8_t> bytes) {
   if (closed_) {
@@ -548,6 +587,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           // 26 initializes the empty account; 51 and 87 are telemetry; 65 is
           // the original client's periodic input record. Their complete
           // field boundaries are known, but none mutates the W1 economy.
+          if (request.command == 53) {
+            ++state_->scale_telemetry_requests;
+          }
           if (request.command == 65) {
             ++state_->input_requests;
             if (request.payload.size() == 14) {
@@ -584,12 +626,23 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             // Frozen f2078 -> f2442: the original Continue button sends empty
             // reliable request 91. A stale/alive life is rejected by the world.
             if (auto* world = sessions_.world(); world != nullptr) {
-              state_->pending_input.reset();
-              world->enqueue_respawn(core::ConnectionId(state_->control_connection), state_->life);
+              const auto* player = world->players().find_life(state_->life);
+              if (player != nullptr && player->phase == sim::PlayerPhase::dead) {
+                state_->pending_input.reset();
+                state_->respawn_cleanup_pending = true;
+                world->enqueue_respawn(core::ConnectionId(state_->control_connection), state_->life);
+              }
             }
           }
-          // Empty request 16 accompanies Continue via f1501 and clears the
-          // client's run UI. It must not cancel the same batch's respawn.
+          if (request.command == 16) {
+            // f1501 is shared by Abandon and Continue. Continue's 91 then 16
+            // may cross physical frames; consume its cleanup without leaving.
+            if (state_->respawn_cleanup_pending) {
+              state_->respawn_cleanup_pending = false;
+            } else if (state_->playing) {
+              leave_world();
+            }
+          }
           ++state_->accepted_requests;
           state_->request_ack = request.sequence;
         }
@@ -749,6 +802,28 @@ Result Session::tick() {
             false,
             {}};
   }
+  if (state_->start_page_pending) {
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("World tick exhausted");
+    }
+    // f1501 retains the ECS and reliable stream. Remove the old projection
+    // and clear follow in one tick, preserving its existing region and view.
+    std::vector<Bytes> records{
+        wire::camera_delta(view_handle, state_->entity_x, state_->entity_y),
+        wire::view_delta(view_handle, 0, ready_view_flags),
+    };
+    auto deleted = std::move(state_->pending_deletions);
+    state_->pending_deletions.clear();
+    state_->start_page_pending = false;
+    const auto tick = ++state_->world_tick;
+    state_->last_projection_tick = tick;
+    state_->pending.push_back({records, deleted, tick});
+    ++sent_;
+    return {{codec_.encode_server(wire::snapshot_frame(
+                 state_->epoch, tick, state_->request_ack, deleted, records))},
+            false,
+            {}};
+  }
   if (sessions_.world() != nullptr && state_->playing && !state_->fixture_mode) {
     return tick_world();
   }
@@ -890,6 +965,7 @@ std::string Session::diagnostic() const {
          ",\"fullResyncs\":" + std::to_string(state.full_resyncs) +
          ",\"acceptedRequests\":" + std::to_string(state.accepted_requests) +
          ",\"inputRequests\":" + std::to_string(state.input_requests) +
+         ",\"scaleTelemetryRequests\":" + std::to_string(state.scale_telemetry_requests) +
          ",\"duplicateRequests\":" + std::to_string(state.duplicate_requests) +
          ",\"gapRequests\":" + std::to_string(state.gap_requests) +
          ",\"staleFrames\":" + std::to_string(state.stale_frames) +

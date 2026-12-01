@@ -115,10 +115,89 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
     throw new Error('Original Continue did not create a new life');
   };
   return {
+    async 'W2-abandon'() {
+      await start('w2-abandon');
+      const o = await enter();
+      try {
+        await post('fixture?name=empty');
+        const entered = await session(o.group);
+        // Run past f1938's 1231-frame telemetry interval (~21 seconds).
+        for (const [x, y] of [[1120, 450], [160, 450], [640, 140], [640, 780],
+          [1120, 450], [160, 450]]) {
+          await move(o, x, y, 4500);
+        }
+        await stop(o);
+        const moving = await until(() => session(o.group),
+          s => s?.scaleTelemetryRequests > 0, 'original periodic renderer telemetry', 30000);
+        const scene = await liveScene(o);
+        assert.equal(moving.unsupportedTypes, 0, 'Ordinary movement emitted unsupported feedback');
+        assert.ok(moving.requestAck > entered.requestAck + 60, 'Periodic telemetry stalled input ACKs');
+        assert.ok(!Object.keys(scene.labels).some(label => label.includes('this action is not available yet')));
+        const upright = scene.entities.find(e => e.player);
+        assert.equal(upright?.angle, 0);
+        assert.equal(upright.secondaryHealth, 0);
+        const abandon = async () => {
+          const before = await session(o.group);
+          const hoveredAt = await o.page.evaluate(() => performance.now());
+          await o.page.mouse.move(210, 27);
+          await until(() => o.page.evaluate(since =>
+            window.__worldProbe.labelLastSeen['Abandon game'] >= since, hoveredAt),
+          Boolean, 'active Abandon toolbar after title transition');
+          await o.page.mouse.click(210, 27);
+          const world = await waitWorld(o.page,
+            w => w.viewFlags === 4 && !w.followedEntity && !w.transform,
+            'Abandon returned to the original Ready page');
+          await until(() => o.page.evaluate(() => {
+            const seen = window.__worldProbe.labelLastSeen.Ready;
+            return seen && performance.now() - seen < 500;
+          }), Boolean, 'Ready label after Abandon');
+          const left = await session(o.group);
+          assert.equal(left.playing, false);
+          assert.equal(left.life, 0);
+          assert.ok(!(await liveScene(o)).entities.some(e => e.player));
+          // The Ready hit target appears during the original title fade. As
+          // with initial login, inspect state before retrying an early click.
+          for (let attempt = 0; attempt < 5; ++attempt) {
+            await o.page.mouse.click(709, 464);
+            try {
+              await waitWorld(o.page,
+                w => w.viewFlags === 0 && w.followedHandle === before.entityHandle + 32768 && w.transform,
+                'Ready after Abandon installed a new player', 1200);
+              break;
+            } catch (error) {
+              const current = await session(o.group);
+              const view = await readWorld(o.page);
+              if (attempt === 4 || current.playing || view.viewFlags !== 4) throw error;
+            }
+          }
+          const next = await until(() => session(o.group),
+            s => s?.playing && s.life && s.life !== before.life, 'new life after Abandon');
+          const player = (await liveScene(o)).entities.find(e => e.player);
+          assert.equal(player?.health, 255);
+          assert.equal(player.secondaryHealth, 0);
+          assert.equal(player.angle, 0);
+          await waitVisibleWorld(o.page);
+          await stop(o);
+          return { before, world, left, next };
+        };
+        const first = await abandon();
+        const second = await abandon();
+        await save('W2-abandon', { entered, moving, first, second, scene, native: await state() });
+        await capture(o, 'W2-abandon');
+      } catch (error) {
+        await save('W2-abandon-failure', { native: await state(), scene: await liveScene(o), world: await readWorld(o.page) });
+        await capture(o, 'W2-abandon-failure');
+        throw error;
+      } finally { await o.context.close(); }
+    },
     async 'W2-01'() {
       await start('w2-01');
       const o = await enter();
       try {
+        const initialPlayer = (await liveScene(o)).entities.find(e => e.player);
+        assert.equal(initialPlayer?.health, 255, 'Player must enter with full health');
+        assert.equal(initialPlayer.secondaryHealth, 0, 'Player must enter without a shield');
+        assert.equal(initialPlayer.angle, 0, 'Player flower must start upright');
         const first = await stop(o);
         const still = await stop(o);
         assert.ok(Math.hypot(still.bodyX - first.bodyX, still.bodyY - first.bodyY) < 2);
@@ -138,6 +217,9 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
           }
           await o.page.mouse.move(640, 450);
           await o.page.waitForTimeout(300);
+          const player = (await liveScene(o)).entities.find(e => e.player);
+          assert.equal(player?.angle, 0, 'Movement rotated the player flower');
+          assert.equal(player.secondaryHealth, 0, 'Movement granted a shield');
           return current;
         };
         const right = await shuttle(1120, 450), left = await shuttle(160, 450);

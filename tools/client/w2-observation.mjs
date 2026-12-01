@@ -24,6 +24,7 @@ export async function readCombatScene(page) {
           } : null,
           x: Module.HEAPF32[(transform + 28) >>> 2],
           y: Module.HEAPF32[(transform + 24) >>> 2],
+          angle: Module.HEAPF64[(transform + 32) >>> 3],
           health: health ? Module.HEAPU8[health + 12] : null,
           secondaryHealth: health ? Module.HEAPU8[health + 13] : null,
           petal: petal ? {

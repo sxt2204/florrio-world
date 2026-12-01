@@ -706,7 +706,7 @@
         "stores": ["i32.store offset=12", "i32.store8 offset=13"]
       },
       "limitations": [
-        "f1247 normalizes byte13 by255. W1 sends255; further business semantics unknown."
+        "f1247 normalizes byte13 by255. Shield fraction; current local mechanics grant no shield, so the host sends0 independently of health."
       ]
     },
     {

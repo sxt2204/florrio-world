@@ -218,11 +218,11 @@ export async function runReconnectCase({ browser, host, output }) {
     assert.equal(runtime.observer.dropped, 0, 'Observation buffer overflow');
     assert.equal(runtime.errorDialog, false, 'Original error dialog became visible');
     const resumed = gameSessions(after)[0].session;
-    // Periodic aim input (65) is accepted before and after the reconnect, so it
-    // must not hide whether a one-time startup/Ready request was reapplied.
+    // Periodic input (65) and renderer telemetry (53) may arrive on either side
+    // of reconnect; exclude both when checking one-time startup/Ready effects.
     assert.equal(
-      resumed.acceptedRequests - resumed.inputRequests,
-      beforeSession.acceptedRequests - beforeSession.inputRequests,
+      resumed.acceptedRequests - resumed.inputRequests - resumed.scaleTelemetryRequests,
+      beforeSession.acceptedRequests - beforeSession.inputRequests - beforeSession.scaleTelemetryRequests,
       'Reconnect repeated an accepted startup side effect',
     );
     await page.screenshot({ path: path.join(output, 'W1-reconnect.png') });

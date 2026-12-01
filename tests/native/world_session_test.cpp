@@ -223,7 +223,8 @@ void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
           "Dead input moved the corpse or kept attack active");
 
   // The actual original Continue flow queues empty request 91 plus request 16.
-  client.send(requests({{4, 91, {}}, {5, 16, {}}}));
+  client.send(requests({{4, 91, {}}}));
+  client.send(requests({{5, 16, {}}}));
   advance(world, client);
   const auto reborn = sole_player(world).body;
   const auto new_life = sole_player(world).life;
@@ -245,6 +246,52 @@ void ready_input_death_respawn(w::WorldInstance& world, Client& client) {
   advance(world, client);
   require(world.bodies().find(reborn)->position == reborn_position,
           "A delayed old LifeId input acquired the new body");
+}
+
+void abandon_and_reenter(const std::filesystem::path& path) {
+  ::world::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(13), garden(), 37);
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  ready_input_death_respawn(world, client);
+  const auto life = sole_player(world).life;
+  const auto body = sole_player(world).body;
+  const auto handle = static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+  const auto token = client.connection_token;
+  const auto scale = wire::Writer{}.f32(1).bytes;
+  client.send(requests({{6, 53, scale}, {7, 74, {2}}, {8, 16, {}}}));
+  client.send(requests({{6, 53, scale}, {7, 74, {2}}, {8, 16, {}}}));
+  advance(world, client, false);
+  require(client.request_ack == 8 && !client.diagnostic().at("playing").as_bool() &&
+              sole_player(world).phase == sim::PlayerPhase::departed && !world.bodies().find(body) &&
+              world.players().live_count() == 0,
+          "Abandon did not retire the controlled life after periodic telemetry");
+  require(std::find(client.deleted.begin(), client.deleted.end(), handle) != client.deleted.end() &&
+              world.visible_entities().empty(),
+          "Abandon retained its player or owned petals");
+  client.session.disconnect();
+  Client resumed(sessions);
+  resumed.send(wire::Writer{}.u8(49).cstring(token).bytes);
+  require(std::find(resumed.deleted.begin(), resumed.deleted.end(), handle) != resumed.deleted.end(),
+          "Reconnect failed to replay the unconfirmed Abandon projection");
+  resumed.receipt(resumed.tick);
+  advance(world, resumed);
+  require(world.players().live_count() == 0,
+          "Physical recovery on the start page silently rejoined the world");
+  resumed.send(requests({{9, 25, {1}}}));
+  advance(world, resumed);
+  const auto reborn = sole_player(world).body;
+  require(sole_player(world).life != life && reborn != body &&
+              sole_player(world).phase == sim::PlayerPhase::alive &&
+              world.profile(reborn)->health == world.profile(reborn)->max_health &&
+              resumed.diagnostic().at("entityHandle").as_integer() == handle + 32768,
+          "Ready after Abandon did not create a fresh full-health life and wire generation");
+  resumed.send(requests({{8, 16, {}}}));
+  advance(world, resumed);
+  require(sole_player(world).body == reborn && world.players().live_count() == 1,
+          "A retransmitted Abandon retired the new life");
 }
 
 void replacement_pickup_resume(const std::filesystem::path& path, std::string& identity) {
@@ -342,6 +389,7 @@ void restart_profile(const std::filesystem::path& path, const std::string& ident
 int main() {
   try {
     TemporaryDirectory temporary;
+    abandon_and_reenter(temporary.path / "abandon.sqlite");
     const auto database = temporary.path / "world.sqlite";
     std::string identity;
     replacement_pickup_resume(database, identity);

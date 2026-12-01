@@ -124,6 +124,22 @@ void request_boundaries() {
               parsed_gameplay.records[1].payload == ready &&
               parsed_gameplay.records[2].payload == aim,
           "Ready/aim request boundaries were not retained exactly");
+  // Original f1938 emits 53 periodically, even during ordinary movement.
+  // A later input/Abandon must remain parseable and cumulatively acknowledgeable.
+  const Bytes scale{0x01, 0x00, 0x80, 0x3f};
+  const auto periodic = wire::parse_client_requests(
+      batch(0, {{1, 53, scale}, {2, 65, aim}, {3, 74, {2}}, {4, 16, {}}}));
+  require(periodic.records.size() == 4 && !periodic.opaque_tail &&
+              periodic.records[0].payload == scale && periodic.records[2].payload == Bytes{2} &&
+              periodic.max_complete_sequence() == 4,
+          "Periodic renderer telemetry blocked input or Abandon");
+  rejects([&] { wire::parse_client_requests(batch(0, {{1, 74, {}}})); },
+          "Truncated exit telemetry accepted");
+  for (std::size_t bytes = 0; bytes < scale.size(); ++bytes) {
+    const Bytes truncated(scale.begin(), scale.begin() + bytes);
+    rejects([&] { wire::parse_client_requests(batch(0, {{1, 53, truncated}})); },
+            "Truncated renderer telemetry accepted");
+  }
   for (std::size_t missing = 1; missing <= 14; ++missing) {
     auto truncated = gameplay;
     truncated.resize(truncated.size() - missing);
@@ -444,8 +460,10 @@ struct RetainedWorld {
             reader.u8();
             break;  // u16le angle, one revolution = 65535
           case 28:
+            require(reader.u8() == 255, "Recovery lost full health");
+            break;
           case 29:
-            require(reader.u8() == 255, "Recovery lost live presentation");
+            require(reader.u8() == 0, "Recovery granted an unearned shield");
             break;
           case 31:
           case 32:

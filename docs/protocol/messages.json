@@ -211,6 +211,19 @@
           "writer": "f1490"
         },
         {
+          "command": 53,
+          "fields": [
+            "f32le rendererScale"
+          ],
+          "writer": "f1938",
+          "meaning": "Periodic renderer-scale telemetry, emitted once per 1231 rendered frames. The local host consumes its four-byte payload and advances the reliable ACK without changing gameplay.",
+          "verification": [
+            "world_session:request_boundaries",
+            "world_world_session:abandon_and_reenter",
+            "W2-abandon"
+          ]
+        },
+        {
           "command": 65,
           "fields": [
             "u8 buttons",
@@ -231,6 +244,19 @@
           "verification": [
             "world_world:attack_defend_and_stop",
             "W2-G3"
+          ]
+        },
+        {
+          "command": 74,
+          "fields": [
+            "u8 exitStatus"
+          ],
+          "writer": "f1501 -> f2150/f2149",
+          "meaning": "Opaque exit/ad-status telemetry, optionally queued before16. The host consumes and acknowledges its single byte without changing the world.",
+          "verification": [
+            "world_session:request_boundaries",
+            "world_world_session:abandon_and_reenter",
+            "W2-abandon"
           ]
         },
         {
@@ -261,13 +287,18 @@
           "command": 16,
           "fields": [],
           "writer": "f1501 (called by f2442)",
-          "meaning": "Original run/UI cleanup, including the same Continue batch. Does not cancel a valid respawn. Standalone Close/exit business semantics remain UNKNOWN."
+          "meaning": "Abandon game leaves the controlled life and returns to Ready: delete projected entities, clear follow and set view flag4, retaining region/view and the same epoch/reliable sequence. Continue's preceding91 marks its16 as UI cleanup and preserves respawn, including across physical frames.",
+          "verification": [
+            "world_world_session:abandon_and_reenter",
+            "W2-abandon",
+            "W2-04"
+          ]
         }
       ],
       "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary. A Ready batch steps 1/26, 2/51, 3/87, 4/65 (14 bytes), 5/25 (1 byte) to the exact frame boundary. The original client retries 65 and 25 every tick until the host ACK covers them.",
       "unknown": [
         "Most other gameplay request boundaries remain unrecovered.",
-        "Command65 field3 and zoom gameplay policy; command25 values other than1; standalone command16 Close/exit semantics."
+        "Command65 field3 and zoom gameplay policy; command25 values other than1."
       ]
     },
     {
@@ -577,7 +608,7 @@
     "notWiredToUi": [
       "chat/enter-message flow and editable hotbar equipment",
       "level/XP progression, leaderboard and minimap dots beyond the local player",
-      "standalone Close/exit and map transfers",
+      "map transfers",
       "other maps and their assets"
     ]
   }

@@ -97,11 +97,11 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
   writer.varuint(1u ^ 1u)
       .varuint(entity.flags)
       // f908 requires component 6 / f1068 at entity+80. f1247 normalizes its
-      // bytes+12/+13 by 255; the original UI also tests byte+12 for alive state.
+      // health/shield bytes+12/+13 by 255. Start alive with no shield.
       .varuint(27u ^ 1u)
       .u8(255)
       .varuint(1u ^ 1u)
-      .u8(255)
+      .u8(0)
       // Component 7's style bytes default to zero; these are not opacity.
       .varuint(0x2u ^ 1u)
       .u8(0)

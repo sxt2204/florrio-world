@@ -61,7 +61,7 @@ skip 字节的业务含义未确认，不能将它们命名为保留 flag。客�
 | 22 | 4 / `f980` | u32le handle | parent 引用，经 `f613` 链接 |
 | 23、24 | 4 / `f980` | 各 f32le | component+24/+28；分别是 vertical/horizontal（与相机 94/95 同序），不是自然 (x,y) 顺序；同时更新插值状态 |
 | 25 | 4 / `f980` | u16le | component+32 的 f64 radians；乘 `2π/65535` |
-| 28、29 | 6 / `f1068` | 各 u8 | component+12/+13；`f1247` 各除以 255；UI 还用 +12 非零判断活体，W1 发 255/255 |
+| 28、29 | 6 / `f1068` | 各 u8 | component+12/+13；health/shield，`f1247` 各除以 255；UI 还用 +12 非零判断活体，初始发 255/0 |
 | 31、32 | 7 / `f1237` | 各 u8 | component+12/+13；样式字节，W1 发默认 0；`f874` 使用 +12 的 bit 0，完整语义待补证 |
 | 37、38 | 11 / `f1235` | 各 NUL UTF-8 | component+12/+24 的 C++ string；W1 发名称/空串，最终 label 语义仍需原 UI 验证 |
 | 81 | 22 / `f1066` | 两个 varuint | map ID 存为 component+12 的 u16，seed/cache key 存为 +16 的 u32；`f464` 延迟解析地图资源，W1 发 `(1,1)` |
