@@ -6,6 +6,7 @@
 #include "wire/reader.hpp"
 #include "wire/requests.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -90,6 +91,8 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
 }
 constexpr std::uint32_t region_handle = 32771;
 constexpr std::uint32_t view_handle = 32770;
+constexpr std::uint8_t flower_layer = 16;
+constexpr std::uint8_t petal_layer = 15;
 // Field 89 bit 2 is the original client's start-page gate: with this bit set
 // and no local player entity the title screen reaches status 0 and draws the
 // Ready button. Clearing it enters the world. This is an observed consumer
@@ -143,6 +146,12 @@ std::vector<Bytes> world_region_records() {
       wire::garden_region_delta(region_handle),
   };
 }
+std::uint32_t allocate_wire_handle(LogicalSession& state) {
+  if (state.next_handle > 65535) {
+    throw std::runtime_error("Projection entity slots exhausted");
+  }
+  return state.next_handle++;
+}
 std::uint32_t handle_for(LogicalSession& state, core::EntityId id) {
   if (id == state.body) {
     state.wire_handles[id] = state.entity_handle;
@@ -152,12 +161,41 @@ std::uint32_t handle_for(LogicalSession& state, core::EntityId id) {
   if (found != state.wire_handles.end()) {
     return found->second;
   }
-  if (state.next_handle > 65535) {
-    throw std::runtime_error("Projection entity slots exhausted");
-  }
-  const auto handle = state.next_handle++;
+  const auto handle = allocate_wire_handle(state);
   state.wire_handles.emplace(id, handle);
   return handle;
+}
+void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
+  constexpr auto full_health = std::numeric_limits<std::uint8_t>::max();
+  constexpr auto ready = std::numeric_limits<std::uint16_t>::max();
+  const auto slots = state.world->petal_slot_status(state.life);
+  for (std::size_t slot = 0; slot < slots.size(); ++slot) {
+    const auto health = static_cast<std::uint8_t>(
+        std::clamp(std::lround(slots[slot].health_fraction * full_health), 1L, 255L));
+    const auto recharge = static_cast<std::uint16_t>(
+        std::clamp(slots[slot].recharge_progress, 0.0, 1.0) * ready);
+    auto& previous = state.petal_slots[slot];
+    if (!previous.handle && health == full_health && recharge == ready) {
+      continue;
+    }
+    if (!previous.handle || previous.health != health || previous.recharge != recharge) {
+      if (!previous.handle) {
+        previous.handle = allocate_wire_handle(state);
+      }
+      records.push_back(wire::petal_slot_delta(previous.handle, static_cast<std::uint8_t>(slot),
+                                              health, recharge));
+      previous.health = health;
+      previous.recharge = recharge;
+    }
+  }
+}
+void clear_petal_slots(LogicalSession& state, std::vector<std::uint32_t>& deleted) {
+  for (const auto& previous : state.petal_slots) {
+    if (previous.handle) {
+      deleted.push_back(previous.handle);
+    }
+  }
+  state.petal_slots = {};
 }
 std::vector<Bytes> world_entity_records(LogicalSession& state,
                                         const world::WorldEntityView& entity,
@@ -172,13 +210,17 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
   const auto arriving = entity.kind == world::EntityKind::drop;
   std::vector<Bytes> records{wire::full_transform_entity(projected, parent, arriving)};
   if (appearance) {
-    records.push_back(entity.kind == world::EntityKind::player
-                          ? wire::basic_appearance_delta(projected)
-                          : wire::entity_style_delta(projected.handle, entity.name));
     using Kind = world::EntityKind;
+    records.push_back(entity.kind == Kind::player
+                          ? wire::basic_appearance_delta(projected, flower_layer)
+                          : wire::entity_style_delta(handle, entity.name,
+                                                     entity.kind == Kind::petal ? petal_layer : 0));
     if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
       records.push_back(wire::petal_appearance_delta(handle, content::client_petal(entity.petal),
                                                     content::client_rarity(entity.rarity)));
+      if (entity.kind == Kind::petal && entity.owner_life == state.life) {
+        records.push_back(wire::petal_owner_delta(handle, state.entity_handle));
+      }
     } else if (entity.kind == Kind::mob) {
       records.push_back(wire::mob_appearance_delta(handle, content::client_mob(entity.mob),
                                                   content::client_rarity(entity.rarity)));
@@ -221,6 +263,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
     auto entity_records = world_entity_records(state, entity);
     records.insert(records.end(), entity_records.begin(), entity_records.end());
   }
+  append_petal_slots(state, records);
   if (const auto* body = world->bodies().find(player->body)) {
     state.entity_x = static_cast<float>(body->position.x);
     state.entity_y = static_cast<float>(body->position.y);
@@ -328,6 +371,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     }
   }
   if (player != nullptr && player_body != nullptr) {
+    append_petal_slots(state, records);
     if (const auto* body = player_body) {
       if (state.entity_x != static_cast<float>(body->position.x) ||
           state.entity_y != static_cast<float>(body->position.y)) {
@@ -505,6 +549,7 @@ void Session::leave_world() {
     (void)entity;
     state_->pending_deletions.push_back(handle);
   }
+  clear_petal_slots(*state_, state_->pending_deletions);
   // Also covers the standalone projection fixture, which has no world handles.
   state_->pending_deletions.push_back(state_->entity_handle);
   std::sort(state_->pending_deletions.begin(), state_->pending_deletions.end());
@@ -620,6 +665,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               (void)entity;
               rebuild_deleted.push_back(handle);
             }
+            clear_petal_slots(*state_, rebuild_deleted);
             state_->wire_handles.clear();
             state_->last_positions.clear();
             state_->last_health.clear();

@@ -126,6 +126,7 @@ struct PetalStateView {
   double phase{};
   double reload_remaining{};
   double reload_seconds{};
+  std::size_t loadout_slot{};
 };
 
 struct WorldEvent {
@@ -181,6 +182,11 @@ struct LoadoutPetal {
   bool operator==(const LoadoutPetal&) const = default;
 };
 using Loadout = std::array<LoadoutPetal, 20>;
+inline constexpr std::size_t active_loadout_slots = 5;
+struct PetalSlotStatus {
+  double health_fraction{1};
+  double recharge_progress{1};
+};
 
 class WorldInstance {
  public:
@@ -204,6 +210,8 @@ class WorldInstance {
   [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
   [[nodiscard]] double elapsed() const { return elapsed_; }
   [[nodiscard]] std::vector<PetalStateView> petal_states() const;
+  [[nodiscard]] std::array<PetalSlotStatus, active_loadout_slots> petal_slot_status(
+      core::LifeId life) const;
   [[nodiscard]] const CombatRules& combat_rules() const { return combat_rules_; }
   [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
   void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
@@ -272,6 +280,7 @@ class WorldInstance {
     double phase{};
     double reload_seconds{};
     double reload_remaining{};
+    double reload_duration{};
     double active_seconds{};
   };
   struct PendingHealthChange {
@@ -288,6 +297,7 @@ class WorldInstance {
   void apply_respawn(const RespawnQueueEntry& entry);
   void apply_input(const InputQueueEntry& entry, double dt);
   void equip_initial_petals(core::LifeId life);
+  void space_equipped_petals(core::LifeId life, double phase);
   core::EntityId materialize_petal(PetalSlot& slot);
   void break_petal(core::EntityId entity, std::string cause);
   void remove_owned_entities(core::LifeId life);

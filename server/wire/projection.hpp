@@ -95,7 +95,8 @@ inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::
       .bytes;
 }
 
-inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entity) {
+inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entity,
+                                                        std::uint8_t render_layer = 0) {
   check_projection_entity(entity);
   Writer writer;
   writer.u32(entity.handle).u8(24).varuint(1);
@@ -107,11 +108,11 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
       .u8(255)
       .varuint(1u ^ 1u)
       .u8(0)
-      // Component 7's style bytes default to zero; these are not opacity.
+      // Component 7 render flags and draw layer (sparse fields 31 and 32).
       .varuint(0x2u ^ 1u)
       .u8(0)
       .varuint(1u ^ 1u)
-      .u8(0)
+      .u8(render_layer)
       .varuint(5u ^ 1u)
       .cstring(entity.name)
       .varuint(1u ^ 1u)

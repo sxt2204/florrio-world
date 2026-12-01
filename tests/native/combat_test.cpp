@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <numbers>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -254,6 +255,43 @@ void orbit_rose_and_projectile() {
         "a missed projectile has a bounded lifetime");
 }
 
+void sparse_equipment_orbit() {
+  auto instance = make_world();
+  const auto life = player(*instance).life;
+  w::Loadout loadout{};
+  loadout[0].kind = w::Petal::basic;
+  loadout[2].kind = w::Petal::rose;
+  loadout[4].kind = w::Petal::basic;
+  instance->enqueue_loadout(player(*instance).account, loadout);
+  step(*instance, 1);
+
+  const auto check_spacing = [&](const auto& slots) {
+    auto ordered = slots;
+    std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) {
+      return a.loadout_slot < b.loadout_slot;
+    });
+    constexpr double turn = 2 * std::numbers::pi;
+    for (std::size_t i = 0; i < ordered.size(); ++i) {
+      const double gap = ordered[(i + 1) % ordered.size()].phase - ordered[i].phase;
+      check(std::abs(std::fmod(gap + turn, turn) - turn / 3) < 1e-9,
+            "Sparse active slots divide the orbit into three equal arcs");
+    }
+  };
+  const auto recharging = instance->petal_states();
+  check(recharging.size() == 3, "Empty active slots have no orbit positions");
+  check(std::count_if(recharging.begin(), recharging.end(), [](const auto& slot) {
+          return !slot.entity.valid() && slot.reload_remaining > 0;
+        }) == 1,
+        "The replacement petal reserves its angle while recharging");
+  check_spacing(recharging);
+  step(*instance, 80);
+  const auto ready = instance->petal_states();
+  check(std::all_of(ready.begin(), ready.end(), [](const auto& slot) { return slot.entity.valid(); }) &&
+            instance->petal_slot_status(life)[2].recharge_progress == 1,
+        "The replacement petal materializes once recharge reaches completion");
+  check_spacing(ready);
+}
+
 void continuous_contacts_knockback_and_death_life() {
   auto instance = make_world();
   instance->enqueue_fixture("wall");
@@ -369,6 +407,7 @@ int main() {
     collision_death_recharge_and_pickup();
     commit_failure_and_two_player_race();
     orbit_rose_and_projectile();
+    sparse_equipment_orbit();
     continuous_contacts_knockback_and_death_life();
     pursuit_determinism_and_event_bounds();
   } catch (const std::exception& error) {

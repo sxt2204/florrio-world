@@ -64,9 +64,11 @@ Bytes input(float angle, float distance, std::uint8_t buttons = 4) {
 struct Client {
   struct EntityRecord {
     std::uint32_t handle{};
+    std::uint32_t petal_owner{};
     float x{}, y{};
-    std::uint8_t gaze{};
-    std::uint16_t actions{}, angle{};
+    std::uint8_t gaze{}, render_layer{};
+    std::uint8_t petal_slot{}, petal_health{};
+    std::uint16_t actions{}, angle{}, recharge_progress{};
     bool full{}, arriving{}, player{}, petal{}, drop{};
     wire::Equipment equipment{};
   };
@@ -114,11 +116,19 @@ struct Client {
         case 29:
         case 30:
         case 31:
-        case 32:
         case 53:
         case 86:
         case 89:
           (void)reader.u8();
+          break;
+        case 18:
+          entity.petal_health = reader.u8();
+          break;
+        case 19:
+          entity.recharge_progress = static_cast<std::uint16_t>(reader.varuint());
+          break;
+        case 21:
+          entity.petal_slot = reader.u8();
           break;
         case 15:
         case 90:
@@ -142,6 +152,9 @@ struct Client {
           (void)reader.u8();
           entity.petal = true;
           break;
+        case 32:
+          entity.render_layer = reader.u8();
+          break;
         case 37:
         case 38:
           (void)reader.cstring();
@@ -163,6 +176,9 @@ struct Client {
         case 81:
           (void)reader.varuint();
           (void)reader.varuint();
+          break;
+        case 85:
+          entity.petal_owner = reader.u32();
           break;
         case 94:
         case 95:
@@ -667,6 +683,37 @@ void equipment_lifecycle(const std::filesystem::path& path) {
                                                         slot.reload_remaining > 0;
                                                }) == 1,
             "Changed combat petal must replace its old entity and enter recharge");
+    const auto active_slot = std::find_if(client.entities.begin(), client.entities.end(),
+        [](const auto& entry) { return entry.second.petal_health != 0; });
+    require(active_slot != client.entities.end() && active_slot->second.petal_slot == 0 &&
+                active_slot->second.recharge_progress < 65535 && active_slot->second.petal_health == 255,
+            "A recharging slot must suppress the health mask");
+    const auto slot_handle = active_slot->first;
+    const auto early = active_slot->second.recharge_progress;
+    for (int i = 0; i < 10; ++i) {
+      advance(world, client);
+    }
+    require(client.entities.at(slot_handle).recharge_progress > early &&
+                client.entities.at(slot_handle).recharge_progress < 65535 &&
+                client.entities.at(slot_handle).petal_health == 255,
+            "Recharge must advance while the health mask stays clear");
+    for (int i = 0; i < 60 && client.entities.at(slot_handle).recharge_progress < 65535; ++i) {
+      advance(world, client);
+    }
+    const auto equipped = world.petal_states();
+    const auto rose = std::find_if(equipped.begin(), equipped.end(), [](const auto& slot) {
+      return slot.loadout_slot == 0;
+    });
+    require(rose != equipped.end() && rose->entity.valid() &&
+                client.entities.at(slot_handle).recharge_progress == 65535,
+            "Recharge must end when the petal is available");
+    auto* rose_profile = world.profile(rose->entity);
+    require(rose_profile != nullptr, "A recharged petal must have a combat profile");
+    rose_profile->health = rose_profile->max_health * .5;
+    advance(world, client);
+    require(client.entities.at(slot_handle).petal_health == 128 &&
+                client.entities.at(slot_handle).recharge_progress == 65535,
+            "An equipped petal at half health must show a half mask with no recharge");
     client.send(requests({{4, 12, {5, 5, 0}}}));
     advance(world, client);
     require(!client.notices.empty() && client.entities.at(handle).equipment[5].type == 0,
@@ -728,6 +775,12 @@ void equipment_visibility(const std::filesystem::path& path) {
       [&](const auto& entry) { return entry.second.player && entry.first != viewer_handle; });
   require(other != viewer.entities.end() && other->second.equipment[0].type == 1,
           "Another player must initially project their saved starter equipment");
+  require(other->second.render_layer == 16 && viewer.entities.at(viewer_handle).render_layer == 16 &&
+              std::count_if(viewer.entities.begin(), viewer.entities.end(), [&](const auto& entry) {
+                const auto& petal = entry.second;
+                return petal.petal && petal.render_layer == 15 && petal.petal_owner == viewer_handle;
+              }) == 5,
+          "The viewer's petals must use the owner's flower for native draw ordering");
   owner.send(requests({{2, 12, {0, 5, 0}}}));
   advance(world, owner);
   viewer.publish();

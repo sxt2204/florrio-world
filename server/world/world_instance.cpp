@@ -374,19 +374,39 @@ void WorldInstance::equip_initial_petals(core::LifeId life) {
     initial = *saved;
   } else {
     const auto& starter = catalog_->starting_petals();
-    for (std::size_t i = 0; i < starter.size() && i < 5; ++i) {
+    for (std::size_t i = 0; i < starter.size() && i < active_loadout_slots; ++i) {
       initial[i].kind = starter[i];
     }
   }
   const auto position = body->position;
-  for (std::size_t index = 0; index < 5; ++index) {
+  for (std::size_t index = 0; index < active_loadout_slots; ++index) {
     const auto& item = initial[index];
     if (item.kind == Petal::none) {
       continue;
     }
-    spawn_petal_from_catalog(life, item.kind, item.rarity, position, combat_rules_.neutral_radius,
-                             tau * static_cast<double>(index) / 5.0);
+    spawn_petal_from_catalog(life, item.kind, item.rarity, position, combat_rules_.neutral_radius, 0);
     petal_slots_.back().loadout_slot = index;
+  }
+  space_equipped_petals(life, 0);
+}
+void WorldInstance::space_equipped_petals(core::LifeId life, double phase) {
+  std::array<PetalSlot*, active_loadout_slots> equipped{};
+  std::size_t count{};
+  for (auto& slot : petal_slots_) {
+    if (slot.owner_life == life && slot.loadout_slot < equipped.size()) {
+      equipped[slot.loadout_slot] = &slot;
+      ++count;
+    }
+  }
+  if (count == 0) {
+    return;
+  }
+  const double step = tau / static_cast<double>(count);
+  for (auto* slot : equipped) {
+    if (slot) {
+      slot->phase = std::fmod(phase, tau);
+      phase += step;
+    }
   }
 }
 core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
@@ -407,6 +427,7 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   value.damage = slot.damage;
   value.previous_position = position;
   slot.entity = entity;
+  slot.reload_remaining = 0;
   slot.active_seconds = 0;
   return entity;
 }
@@ -420,7 +441,8 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
   for (auto& slot : petal_slots_) {
     if (slot.entity == entity) {
       slot.entity = {};
-      slot.reload_remaining = slot.reload_seconds;
+      slot.reload_duration = slot.reload_seconds;
+      slot.reload_remaining = slot.reload_duration;
       slot.active_seconds = 0;
       break;
     }
@@ -867,11 +889,15 @@ void WorldInstance::step(double dt) {
     const auto* body = player ? store_.find(player->body) : nullptr;
     if (player && body && player->phase == sim::PlayerPhase::alive) {
       const auto position = body->position;
-      for (std::size_t index = 0; index < 5; ++index) {
+      std::optional<double> phase;
+      for (std::size_t index = 0; index < active_loadout_slots; ++index) {
         const auto found =
             std::find_if(petal_slots_.begin(), petal_slots_.end(), [&](const auto& slot) {
               return slot.owner_life == player->life && slot.loadout_slot == index;
             });
+        if (!phase && found != petal_slots_.end()) {
+          phase = found->phase;
+        }
         if (found != petal_slots_.end() && found->kind == next[index].kind &&
             found->rarity == next[index].rarity) {
           continue;
@@ -886,14 +912,15 @@ void WorldInstance::step(double dt) {
           continue;
         }
         spawn_petal_from_catalog(player->life, next[index].kind, next[index].rarity, position,
-                                 combat_rules_.neutral_radius,
-                                 tau * static_cast<double>(index) / 5.0);
+                                 combat_rules_.neutral_radius, 0);
         auto& slot = petal_slots_.back();
         slot.loadout_slot = index;
         erase_entity(slot.entity);
         slot.entity = {};
-        slot.reload_remaining = std::max(2.0, slot.reload_seconds);
+        slot.reload_duration = std::max(2.0, slot.reload_seconds);
+        slot.reload_remaining = slot.reload_duration;
       }
+      space_equipped_petals(player->life, phase.value_or(0));
     }
     loadouts_[account] = next;
   }
@@ -975,9 +1002,25 @@ std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;
   for (const auto& slot : petal_slots_) {
     result.push_back({slot.owner_life, slot.entity, slot.name, slot.kind, slot.phase,
-                      slot.reload_remaining, slot.reload_seconds});
+                      slot.reload_remaining, slot.reload_seconds, slot.loadout_slot});
   }
   return result;
+}
+std::array<PetalSlotStatus, active_loadout_slots> WorldInstance::petal_slot_status(
+    core::LifeId life) const {
+  std::array<PetalSlotStatus, active_loadout_slots> status{};
+  for (const auto& slot : petal_slots_) {
+    if (slot.owner_life != life || slot.loadout_slot >= status.size()) {
+      continue;
+    }
+    auto& current = status[slot.loadout_slot];
+    if (const auto* petal = profile(slot.entity)) {
+      current.health_fraction = petal->health / petal->max_health;
+    } else if (slot.reload_duration > 0) {
+      current.recharge_progress = 1 - slot.reload_remaining / slot.reload_duration;
+    }
+  }
+  return status;
 }
 std::vector<WorldEntityView> WorldInstance::visible_entities() const {
   std::vector<WorldEntityView> result;

@@ -277,6 +277,13 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         const sceneA = await liveScene(a), sceneB = await liveScene(b);
         assert.equal(sceneA.entities.filter(e => e.player).length, 2);
         assert.equal(sceneB.entities.filter(e => e.player).length, 2);
+        for (const scene of [sceneA, sceneB]) {
+          const players = scene.entities.filter(e => e.player);
+          const own = players.find(e => e.handle === 32769);
+          assert.ok(players.every(e => e.style?.type === 16), 'Native flower layer');
+          assert.equal(scene.entities.filter(e => e.style?.type === 15 && e.petal?.owner === own.handle && !(e.style.flags & 1)).length, 5,
+            'Only the local orbiting petals are promoted above the other flower');
+        }
         for (const [o, label] of [[a,'A'],[b,'B']]) await capture(o, `W2-02-${label}`);
         await save('W2-02', { initial, movedA, stationaryB, movedB, sceneA, sceneB, native: await state() });
       } finally { await a.context.close(); await b.context.close(); }

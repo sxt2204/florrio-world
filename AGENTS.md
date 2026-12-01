@@ -7,3 +7,5 @@
 3. reference/wiki/zh 中的中文维基（爬取自 https://florrio.fandom.com/zh/wiki/）
 
 在查找维基时，请特别注意，不应参考任何标有「过时」或「非 florr.io 本体相关」的内容。
+
+可适当参考同级项目 florrio-wave 的实现并复用，但不得以其为基准。

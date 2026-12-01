@@ -7,6 +7,7 @@
 #include "wire/equipment_projection.hpp"
 #include "world/world_instance.hpp"
 
+#include <array>
 #include <chrono>
 #include <map>
 #include <memory>
@@ -54,6 +55,12 @@ struct LogicalSession {
   std::map<core::EntityId, double> last_health;
   wire::Equipment equipment{};
   std::map<core::EntityId, wire::Equipment> last_equipment;
+  struct PetalSlotProjection {
+    std::uint32_t handle{};
+    std::uint8_t health{};
+    std::uint16_t recharge{};
+  };
+  std::array<PetalSlotProjection, world::active_loadout_slots> petal_slots{};
   std::map<core::EntityId, world::WorldEntityView> last_entities;
   struct RetiringEntity {
     double expires{};

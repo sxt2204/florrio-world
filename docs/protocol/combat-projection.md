@@ -21,17 +21,19 @@ the last `1` ends fields. Values are not JSON and are not host-endian C++ struct
 | --- | --- | --- |
 | 1 | `varuint(appearance_flags)` | f650 installs player component 1 at `entity+64`; f874 passes flags at `+12` to f633. Bits 0/1 drive attack/defend face geometry |
 | 5 | `u8(gaze)` | component 1 `+20` is converted by f874 to `gaze * 2π/255`, independently of body rotation |
+| 18,19,21 | `u8(health_fraction), varuint(recharge_progress), u8(slot)` | f838 installs the per-slot HUD record. f2074 draws the remaining-Health mask from field 18 (1–255). f903 supplies the rotating Recharge fill from field 19 (0–65535). A recharging slot sends full health to suppress the Health mask. Active slot indices are zero-based |
 | 26 | `varuint(petal_type), u8(rarity)` | f1238 installs component 5 at `entity+76`; f479 reads the descriptor into `component+12` |
 | 27 | `u8(0)` | component 5 byte `+14`; only the zero state is emitted |
 | 28 | `u8(health_fraction)` | f1068 installs component 6 at `entity+80`; stores byte `+12` |
 | 29 | `u8(0)` | component 6 byte `+13`; normalized shield amount; current world mechanics grant no shield |
 | 30 | `u8(health_flags)` | component 6 byte `+14`; `2` selects the native mob health bar, while players retain the death/Continue behavior |
-| 31,32 | `u8(0), u8(0)` | component 7 at `entity+84`; required original renderer state |
+| 31,32 | `u8(0), u8(layer)` | component 7 at `entity+84`. Orbiting petals use layer 15 and flowers use layer 16 |
 | 37,38 | `cstring(name), cstring("")` | component 7 text, bounded to 96 server-side bytes |
 | 52 | `varuint(mob_type), u8(rarity)` | f1234 installs component 14 at `entity+96`; f817 reads descriptor at `component+12` |
 | 53 | `u8(flags & 3)` | component 14 byte `+14`; supported emitter defaults to zero |
 | 59 | `varuint(0), varuint(petal_type), u8(rarity)` | f1067 installs component 17 at `entity+100`; f2093 variant 0 delegates to f479 |
 | 60 | `u8(collected), varuint(target_handle)` | component 17 `+15/+16`; starts and targets the native drop pickup flight |
+| 85 | `u32(owner_handle)` | f613 links an orbiting petal to the followed flower. The renderer orders the followed player's petals above other flowers and below the followed flower |
 
 f479 accepts types 1–118 and rarities 0–9; f817 accepts types 1–84 and rarities
 0–9. Type zero has a special shorter representation and is deliberately excluded

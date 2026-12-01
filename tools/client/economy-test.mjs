@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { launchBrowser, observedPage } from './browser.mjs';
 import { startWorldHost } from './serve.mjs';
+import { readCombatScene } from './w2-observation.mjs';
 
 // Real frozen-client controls; SQLite is used only to seed/read the isolated fixture.
 const temporary = await mkdtemp(path.join(os.tmpdir(), 'world-economy-browser-'));
@@ -103,6 +104,39 @@ try {
   await click(640, 450);
   await page.keyboard.press('1');
   await until(equipment, (items) => items[0]?.[1] === 5, 'reserve hotkey swap');
+  const readRecharge = async () => {
+    const scene = await readCombatScene(page);
+    const brightFraction = await page.evaluate(() => {
+      const context = document.getElementById('canvas').getContext('2d');
+      // Compare the first slot's background with the adjacent ready slot at
+      // the edges of the icons, outside their labels and central artwork.
+      const width = 3;
+      const height = 44;
+      const charging = context.getImageData(486, 778, width, height).data;
+      const ready = context.getImageData(553, 778, width, height).data;
+      let bright = 0;
+      for (let i = 1; i < charging.length; i += 4) {
+        if (Math.abs(charging[i] - ready[i]) <= 2) ++bright;
+      }
+      return bright / (width * height);
+    });
+    return {
+      server: scene.recharge.find(item => item.slot === 0)?.progress,
+      health: scene.rechargeWidgets.find(item => item.slot === 0)?.health,
+      rotation: scene.rechargeWidgets.find(item => item.slot === 0)?.progress,
+      brightFraction,
+    };
+  };
+  const early = await until(readRecharge,
+    value => value.server > 4096 && value.server < 24576 && value.rotation < 0.35 &&
+      value.health > 0.9999 && value.brightFraction < 0.45,
+    'recharge starts with the health mask clear');
+  await until(readRecharge,
+    value => value.server > 32768 && value.server < 63000 && value.rotation > early.rotation + 0.25 &&
+      value.health > 0.9999 && value.brightFraction > early.brightFraction + 0.25 && value.brightFraction < 0.95,
+    'the original slot visibly rotates without a health mask');
+  await until(readRecharge, value => value.server === 65535 && value.brightFraction > 0.98,
+    'the original slot returns to the ready color');
 
   await click(33, 742);
   await drag([506, 801], [245, 730]);

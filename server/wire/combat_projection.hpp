@@ -16,7 +16,8 @@ namespace florr::wire {
 // Components 2/4 supply geometry; component 7 supplies renderer state. Unlike
 // basic_appearance_delta this does not install the player-only component 1.
 inline std::vector<std::uint8_t> entity_style_delta(std::uint32_t handle,
-                                                    const std::string& name = {}) {
+                                                    const std::string& name = {},
+                                                    std::uint8_t render_layer = 0) {
   if (!handle || name.size() > 96) {
     throw std::runtime_error("Invalid entity style projection");
   }
@@ -27,13 +28,25 @@ inline std::vector<std::uint8_t> entity_style_delta(std::uint32_t handle,
       .varuint(31u ^ 1u)
       .u8(0)
       .varuint(1u ^ 1u)
-      .u8(0)
+      .u8(render_layer)
       .varuint(5u ^ 1u)
       .cstring(name)
       .varuint(1u ^ 1u)
       .cstring("")
       .varuint(1)
       .bytes;
+}
+
+// Field 85 links a petal to its owner's flower independently of its transform.
+// f1938 uses the link and layers 15/16 to sort the followed player's petals
+// above other flowers and immediately below the followed flower.
+inline std::vector<std::uint8_t> petal_owner_delta(std::uint32_t handle,
+                                                   std::uint32_t owner_handle) {
+  if (!handle || !owner_handle) {
+    throw std::runtime_error("Invalid petal owner projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(85u ^ 1u)
+      .u32(owner_handle).varuint(1).bytes;
 }
 
 // Frozen build b7216f: f1412 sparse fields 28/29 store component 6 bytes

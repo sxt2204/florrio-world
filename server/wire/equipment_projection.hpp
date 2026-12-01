@@ -35,4 +35,16 @@ inline std::vector<std::uint8_t> equipment_delta(std::uint32_t handle,
   return writer.bytes;
 }
 
+// f2074 draws the health mask from field 18. f903 supplies the rotating
+// recharge fill to f2074 from field 19. A zero health byte is read as full.
+inline std::vector<std::uint8_t> petal_slot_delta(std::uint32_t handle, std::uint8_t slot,
+                                                std::uint8_t health, std::uint16_t recharge) {
+  if (!handle || slot >= 10) {
+    throw std::runtime_error("Invalid petal slot projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(18u ^ 1u).u8(health)
+      .varuint((19u - 18u) ^ 1u).varuint(recharge)
+      .varuint((21u - 19u) ^ 1u).u8(slot).varuint(1).bytes;
+}
+
 }  // namespace florr::wire

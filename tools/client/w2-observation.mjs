@@ -16,6 +16,7 @@ export async function readCombatScene(page) {
         if (!transform) continue;
         const petal = u32(entity + 76), health = u32(entity + 80);
         const style = u32(entity + 84), mob = u32(entity + 96), drop = u32(entity + 100);
+        const petalOwner = (Module.HEAPU8[entity + 59] & 64) ? u32(entity + 148) : 0;
         result.push({
           handle, entity, player: u32(entity + 64), transform,
           gaze: u32(entity + 64) ? Module.HEAPU8[u32(entity + 64) + 20] : null,
@@ -44,6 +45,7 @@ export async function readCombatScene(page) {
           petal: petal ? {
             pointer: petal, type: Module.HEAPU8[petal + 12],
             rarity: Module.HEAPU8[petal + 13], renderer: u32(petal + 24),
+            owner: petalOwner ? u32(petalOwner + 28) : 0,
           } : null,
           mob: mob ? {
             pointer: mob, type: Module.HEAPU8[mob + 12],
@@ -58,9 +60,27 @@ export async function readCombatScene(page) {
         });
       }
     }
+    const recharge = Array.from({ length: u32(root + 160) }, (_, index) => {
+      const slot = u32(u32(root + 168) + index * 4);
+      return {
+        slot: Module.HEAPU8[slot + 148],
+        health: Module.HEAPU8[slot + 17],
+        progress: Module.HEAPU16[(slot + 18) >>> 1],
+      };
+    });
+    const rechargeWidgets = Array.from({ length: u32(5401672) }, (_, index) => {
+      const widget = u32(5401680) + index * 384;
+      return {
+        slot: Module.HEAP32[(widget + 4) >>> 2],
+        health: Module.HEAPF32[(widget + 300) >>> 2],
+        progress: Module.HEAPF32[(widget + 304) >>> 2],
+      };
+    });
     const inventory = Array.from(Module.HEAPU32.subarray(5429328 >>> 2, (5429328 >>> 2) + 1190));
     return {
       entities: result,
+      recharge,
+      rechargeWidgets,
       inventory,
       nonzeroInventory: inventory.flatMap((count, index) => count ? [{ type: Math.floor(index / 10), rarity: index % 10, count }] : []),
       now: performance.now(),
