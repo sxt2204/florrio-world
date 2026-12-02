@@ -1,0 +1,28 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; background: #101b19; color: #e8f2e9; }
+* { box-sizing: border-box; }
+body { min-width: 430px; margin: 0; }
+main { max-width: 940px; padding: 26px; margin: auto; }
+header { border-bottom: 1px solid #3c5448; padding-bottom: 16px; }
+.eyebrow { font-size: 10px; color: #a9cf9d; letter-spacing: 2px; }
+h1 { font-size: 26px; margin: 10px 0 0; }
+h2 { font-size: 17px; }
+p { line-height: 1.65; font-size: 13px; }
+.hint { color: #aab9ae; font-size: 12px; }
+.settings, .actions, .section-label { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+.section-label { justify-content: space-between; }
+label { font-size: 12px; }
+input, select { border: 1px solid #4f6759; background: #1c2c24; color: inherit; padding: 9px; border-radius: 6px; }
+button { border: 0; border-radius: 6px; padding: 10px 13px; background: #bddb85; color: #172117; cursor: pointer; font-weight: 600; }
+button.secondary { color: #e8f2e9; background: #2c4035; }
+button.danger { color: #ffbcb3; background: #46302e; }
+button:disabled { opacity: .5; cursor: wait; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #bddb85; outline-offset: 3px; }
+.marker { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 22px 0; }
+.marker input { flex: 1; min-width: 200px; }
+.session { border: 1px solid #3c5448; padding: 16px; margin: 12px 0; border-radius: 10px; }
+.session h3 { margin: 0 0 8px; font-size: 14px; }
+.session p { margin: 6px 0; }
+.session .actions { margin-bottom: 0; }
+.tag { display: inline-block; color: #bddb85; margin-left: 8px; font-size: 12px; }
+.warning, #notice.error { color: #ffc4a3; }
+#notice { min-height: 20px; font-size: 13px; overflow-wrap: anywhere; }

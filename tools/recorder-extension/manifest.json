@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "florr.io 本地研究录制器",
+  "version": "1.0.0",
+  "description": "将 florr.io 的 WebSocket 通讯与 Canvas 视频保存在本机，用于协议和服务端重建研究。",
+  "minimum_chrome_version": "125",
+  "permissions": ["debugger", "storage", "unlimitedStorage", "activeTab"],
+  "host_permissions": ["https://florr.io/*", "https://*.florr.io/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "ui.html", "default_title": "florr.io 本地录制" },
+  "options_page": "ui.html",
+  "content_scripts": [{
+    "matches": ["https://florr.io/*", "https://*.florr.io/*"],
+    "js": ["capture.js"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "match_origin_as_fallback": true
+  }]
+}

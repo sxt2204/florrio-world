@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>florr.io 本地研究录制器</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <main>
+    <header><span class="eyebrow">FLORRIO WORLD · LOCAL RECORDER</span><h1>留下可重建的现场</h1></header>
+    <p>记录当前 florr.io 标签页的 WebSocket 双向载荷与 Canvas 视频，仅保存在本机。</p>
+    <div class="settings">
+      <label>游戏标签页 <select id="game-tab"><option value="">未找到 florr.io</option></select></label>
+      <label>采样帧率 <select id="fps"><option>15</option><option selected>30</option><option>60</option></select></label>
+      <label>视频码率 <select id="bitrate"><option value="3000000">3 Mbps</option><option value="6000000" selected>6 Mbps</option><option value="12000000">12 Mbps</option></select></label>
+    </div>
+    <label><input type="checkbox" id="auto-record"> 打开新的游戏标签页时自动录制（会自动刷新一次）</label>
+    <div class="actions"><button id="start">开始录制并刷新游戏</button><button id="library" class="secondary">打开独立管理页</button></div>
+    <p class="hint">开始会刷新游戏，请在进入需要观察的场景前操作。录制期间保持游戏可见；打开游戏的 DevTools 会中断网络采集。</p>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <label class="marker">场景标记 <input id="marker" maxlength="2000" placeholder="如：进入 Garden / 更换花瓣 / 死亡重生"><button id="mark" class="secondary">添加标记</button></label>
+    <div class="section-label"><h2>本地录制</h2><button id="refresh" class="secondary">刷新</button></div>
+    <div id="sessions"></div>
+    <p class="hint">数据可能包含握手凭据、聊天和账号信息，分享前请检查。卸载扩展或清理其数据会移除本地录制；需要保留时请先导出。</p>
+  </main>
+  <script type="module" src="ui.js"></script>
+</body>
+</html>
