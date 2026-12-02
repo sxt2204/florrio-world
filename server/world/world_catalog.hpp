@@ -1,5 +1,6 @@
 #pragma once
 
+#include "world/behavior_types.hpp"
 #include "world/catalog_types.hpp"
 
 #include <filesystem>
@@ -30,6 +31,8 @@ struct PetalRarityRules {
   std::optional<double> activation_seconds;
   std::optional<double> num_copies;
   std::optional<double> spawn_mana_cost;
+  // Numeric tooltip attributes exactly as exported (poison, bounces, ...).
+  std::map<std::string, double> attributes;
 };
 
 struct PetalDefinition {
@@ -53,6 +56,7 @@ struct MobRarityRules {
   std::optional<double> damage;
   std::optional<double> armor;
   std::optional<double> exp;
+  std::map<std::string, double> attributes;
 };
 
 struct MobDropDefinition {
@@ -77,14 +81,23 @@ struct MobDefinition {
 // Immutable current-build content catalog loaded from data/catalog/catalog.json.
 // The package is evidence-bound by the exact file SHA-256, but behavior fields
 // marked LOCAL-CHOICE in the JSON are development choices, not official rules.
+//
+// `behaviors` is the wiki-derived AI/ability table (data/behaviors/behaviors.json).
+// When the path is omitted the sibling file is used if it exists; a catalog
+// loaded from an isolated copy therefore keeps working without behaviors, while
+// the shipped package always carries them.
 class WorldCatalog {
  public:
-  [[nodiscard]] static WorldCatalog load(const std::filesystem::path& path);
+  [[nodiscard]] static WorldCatalog load(const std::filesystem::path& path,
+                                         const std::filesystem::path& behaviors = {});
 
   [[nodiscard]] const std::string& schema() const { return schema_; }
   [[nodiscard]] const std::string& version() const { return version_; }
   [[nodiscard]] const std::string& build() const { return build_; }
   [[nodiscard]] const std::string& sha256() const { return sha256_; }
+  [[nodiscard]] const std::string& behavior_version() const { return behavior_version_; }
+  [[nodiscard]] const std::string& behavior_sha256() const { return behavior_sha256_; }
+  [[nodiscard]] bool has_behaviors() const { return !mob_behaviors_.empty(); }
   [[nodiscard]] std::size_t petal_count() const { return petals_.size(); }
   [[nodiscard]] std::size_t mob_count() const { return mobs_.size(); }
   [[nodiscard]] std::size_t exported_mob_count() const;
@@ -97,19 +110,31 @@ class WorldCatalog {
   [[nodiscard]] const PetalDefinition& petal(Petal kind) const;
   [[nodiscard]] const MobDefinition& mob(Mob kind) const;
 
+  // Empty (defined == false) records are only returned for a catalog loaded
+  // without a behavior package; the shipped package defines every identity.
+  [[nodiscard]] const MobBehavior& mob_behavior(Mob kind) const;
+  [[nodiscard]] const PetalBehavior& petal_behavior(Petal kind) const;
+  [[nodiscard]] std::size_t defined_mob_behaviors() const;
+  [[nodiscard]] std::size_t defined_petal_behaviors() const;
+
   [[nodiscard]] const std::vector<Petal>& starting_petals() const {
     return starting_petals_;
   }
 
  private:
+  friend class BehaviorLoader;
   std::string schema_;
   std::string version_;
   std::string build_;
   std::string sha256_;
+  std::string behavior_version_;
+  std::string behavior_sha256_;
   std::vector<PetalDefinition> petals_;
   std::vector<MobDefinition> mobs_;
   std::map<Petal, std::size_t> petal_by_kind_;
   std::map<Mob, std::size_t> mob_by_kind_;
+  std::map<Petal, PetalBehavior> petal_behaviors_;
+  std::map<Mob, MobBehavior> mob_behaviors_;
   std::vector<Petal> starting_petals_;
 };
 

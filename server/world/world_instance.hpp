@@ -7,7 +7,9 @@
 #include "sim/entity_store.hpp"
 #include "sim/player_input.hpp"
 #include "sim/player_session.hpp"
+#include "world/behavior_types.hpp"
 #include "world/garden_map.hpp"
+#include "world/status_effects.hpp"
 #include "world/world_catalog.hpp"
 
 #include <array>
@@ -95,10 +97,87 @@ struct EntityProfile {
   core::Vec2 previous_position;
   double lifetime{};
   double next_action_time{};
-  double invulnerable_until{};
   std::optional<std::pair<Mob, Rarity>> killer_mob;
   std::optional<std::size_t> spawn_area;
+  // Combat and status state shared by every body kind. Armor is catalogue
+  // Armor for mobs, and equipped-petal armor for flowers. Evasion is 0..1.
+  double armor{};
+  double evasion{};
+  bool invisible{};
+  StatusEffects status;
+  // Projectile / aura payload. A projectile or ground petal carries exactly the
+  // effects its source petal or mob attack describes.
+  double effect_radius{};
+  double poison_on_hit{};
+  double poison_seconds{};
+  double armor_debuff_on_hit{};
+  double armor_debuff_seconds{};
+  double heal_reduction_on_hit{};
+  double heal_reduction_seconds{};
+  double slow_on_hit{1};
+  double slow_seconds{};
+  bool slow_electric{};
+  int bounces{};
+  int chain_bounces{};
+  double chain_damage{};
+  bool homing{};
+  bool piercing{};
+  bool hostile{};
+  core::EntityId ignore;
+  double growth{};
+  double knockback_amount{};
+  bool segment{};
+  double heal_on_hit{};
 };
+
+// Per-mob decision state. Kept outside EntityProfile so projection code never
+// depends on AI internals and so a body can be re-used without stale timers.
+struct MobBrain {
+  const MobBehavior* behavior{};
+  bool aggro{};
+  bool provoked{};
+  core::EntityId target;
+  double memory_until{};
+  core::Vec2 home;
+  core::Vec2 wander_direction{1, 0};
+  double wander_until{};
+  double phase{};
+  double attack_timer{};
+  double dash_until{};
+  double dash_cooldown{};
+  core::Vec2 dash_direction{1, 0};
+  bool underground{};
+  double burrow_until{};
+  double trail_timer{};
+  double summon_timer{};
+  double lightning_timer{};
+  double teleport_timer{};
+  double aura_timer{};
+  core::EntityId leader;
+  core::EntityId carrying;
+  bool carry_spawned{};
+  core::EntityId carrier;
+  double flee_until{};
+  core::EntityId attached;
+  double attach_angle{};
+  double follow_distance{};
+  double undead_until{};
+  bool fled{};
+  int mitigation_charges{};
+  double mitigation_timer{};
+  double last_damage_time{};
+};
+
+[[nodiscard]] inline bool is_friendly_body(const EntityProfile& profile) {
+  return profile.kind == EntityKind::player || profile.owner.valid();
+}
+[[nodiscard]] inline bool is_hostile_mob_body(const EntityProfile& profile) {
+  return profile.kind == EntityKind::mob && !profile.owner.valid();
+}
+[[nodiscard]] inline bool is_friendly_target_body(const EntityProfile& profile) {
+  return profile.kind == EntityKind::player ||
+         (profile.kind == EntityKind::petal && profile.orbit) || profile.owner.valid();
+}
 
 struct WorldEntityView {
   core::EntityId id;
@@ -156,6 +235,33 @@ struct DroppedItem {
   std::string key;
   Petal kind{Petal::none};
   std::uint64_t count{1};
+};
+
+// One queued damage application. Mitigation (armor, evasion, shield, status)
+// happens in apply_health_changes after every contact of the tick is known.
+struct DamageEvent {
+  core::EntityId target;
+  core::EntityId attacker;
+  core::AccountId owner;
+  core::LifeId attacker_life;
+  double amount{};
+  DamageKind kind{DamageKind::physical};
+  std::string cause;
+  double armor_pierce{};
+  double lifesteal{};
+  double slow_factor{1};
+  double slow_seconds{};
+  Rarity slow_rarity{Rarity::common};
+  bool slow_electric{};
+  double armor_debuff{};
+  double armor_debuff_seconds{};
+  double heal_reduction{};
+  double heal_reduction_seconds{};
+  double poison_dps{};
+  double poison_seconds{};
+  double knockback{};
+  int chain{};
+  double chain_damage{};
 };
 
 struct JoinQueueEntry {
@@ -236,6 +342,8 @@ class WorldInstance {
       core::LifeId life) const;
   [[nodiscard]] const CombatRules& combat_rules() const { return combat_rules_; }
   [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
+  [[nodiscard]] PlayerStats player_stats(core::LifeId life) const;
+  [[nodiscard]] int absorb_charges(core::LifeId life) const;
   void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
   void set_combat_rules(const CombatRules& rules);
   using MobDefeatHandler = std::function<bool(const MobDefeat&)>;
@@ -295,6 +403,7 @@ class WorldInstance {
  private:
   const PetalDefinition& petal_definition(Petal kind) const;
   const MobDefinition& mob_definition(Mob kind) const;
+  [[nodiscard]] const PetalRarityRules* definition_for_rarity(Petal kind, Rarity rarity) const;
 
   struct PetalSlot {
     core::LifeId owner_life;
@@ -304,6 +413,7 @@ class WorldInstance {
     Petal kind{Petal::none};
     Rarity rarity{Rarity::common};
     PetalEffect effect{PetalEffect::contact};
+    const PetalBehavior* behavior{};
     double radius{};
     double health{};
     double damage{};
@@ -314,15 +424,14 @@ class WorldInstance {
     double reload_remaining{};
     double reload_duration{};
     double active_seconds{};
+    double attack_timer{};
+    double ability_timer{};
+    double orbit_scale{1};
+    int charges{};
+    core::EntityId placed{};
+    core::EntityId anchor{};
   };
-  struct PendingHealthChange {
-    core::EntityId target;
-    core::EntityId attacker;
-    core::AccountId owner;
-    core::LifeId attacker_life;
-    double delta{};
-    std::string cause;
-  };
+
   void apply_join(const JoinQueueEntry& entry);
   void apply_leave(const LeaveQueueEntry& entry);
   void apply_death(core::LifeId life);
@@ -337,6 +446,39 @@ class WorldInstance {
   void update_petals(double dt);
   void update_mobs(double dt);
   void update_projectiles(double dt);
+  void update_statuses(double dt);
+  void update_mob_attack(core::EntityId entity, EntityProfile& mob, MobBrain& brain, double dt);
+  void mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
+  void spawn_mob_projectile(core::EntityId source, EntityProfile& mob, const MobAbility& ability,
+                            core::Vec2 direction);
+  void spawn_lightning(core::EntityId source, core::AccountId owner, core::LifeId life,
+                       core::Vec2 position, double damage, int bounces, double radius,
+                       double shock_seconds);
+  void apply_damage(const DamageEvent& event);
+  void apply_contact_damage(core::EntityId attacker, core::EntityId target, EntityProfile& source,
+                            EntityProfile& victim, std::string cause);
+  core::EntityId spawn_ground_petal(Petal kind, Rarity rarity, core::Vec2 position, double radius,
+                          double lifetime, double damage, core::LifeId owner_life = {});
+  core::EntityId spawn_effect_petal(Petal kind, Rarity rarity, std::string name, core::Vec2 position,
+                                    double radius, core::Vec2 velocity, double lifetime,
+                                    core::LifeId owner_life, core::AccountId owner);
+  void recompute_player_stats(core::LifeId life);
+  void update_mana(double dt);
+  void resolve_mimics(core::LifeId life);
+  [[nodiscard]] bool is_magic_petal(Petal kind) const;
+  [[nodiscard]] double mana_cost(const PetalSlot& slot) const;
+  void apply_petal_on_death(core::LifeId life);
+  void apply_petal_on_hit(core::LifeId life, core::EntityId attacker);
+  void trigger_web_contact(core::EntityId entity, EntityProfile& web, EntityProfile& other);
+  void trigger_lightning_petal(core::EntityId entity, EntityProfile& petal, EntityProfile& target);
+  void explode_petal(core::EntityId entity, EntityProfile& petal, core::Vec2 position);
+  void update_ground_petals(double dt);
+  [[nodiscard]] const MobBehavior& behavior(Mob kind) const;
+  [[nodiscard]] const PetalBehavior& petal_behavior(Petal kind) const;
+  [[nodiscard]] PlayerStats& stats(core::LifeId life);
+  [[nodiscard]] double mob_speed_for(const MobBrain& brain, const EntityProfile& mob) const;
+  void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,
+                    double radius, bool force);
   void update_knockback(double dt);
   void resolve_contacts(double dt);
   void apply_health_changes();
@@ -362,6 +504,10 @@ class WorldInstance {
   core::RngStreams rng_;
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
+  std::map<core::EntityId, MobBrain> mob_brains_;
+  int spawn_area_hint_{-1};
+  std::map<core::LifeId, PlayerStats> stats_;
+  std::map<core::LifeId, double> mana_;
   std::vector<PetalSlot> petal_slots_;
   std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
   std::map<core::AccountId, std::string> names_, pending_names_;
@@ -373,9 +519,9 @@ class WorldInstance {
   std::deque<core::AccountId> expire_queue_;
   std::vector<DroppedItem> drops_;
   std::vector<WorldEvent> events_;
-  std::vector<PendingHealthChange> pending_health_;
+  std::vector<DamageEvent> pending_health_;
   std::map<core::EntityId, std::map<core::AccountId, double>> contributions_;
-  std::map<core::EntityId, PendingHealthChange> last_damage_;
+  std::map<core::EntityId, DamageEvent> last_damage_;
   PickupHandler pickup_handler_;
   MobDefeatHandler mob_defeat_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;

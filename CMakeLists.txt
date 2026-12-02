@@ -35,6 +35,10 @@ add_library(
   server/world/garden_map.cpp
   server/world/world_instance.cpp
   server/world/world_catalog.cpp
+  server/world/behavior_types.cpp
+  server/world/combat.cpp
+  server/world/mob_ai.cpp
+  server/world/petal_abilities.cpp
 )
 target_include_directories(world_core PUBLIC server)
 target_compile_features(world_core PUBLIC cxx_std_20)
@@ -131,6 +135,13 @@ if(BUILD_TESTING)
   target_link_libraries(world_combat_test PRIVATE world_core)
   target_compile_definitions(world_combat_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
   add_test(NAME world_combat COMMAND world_combat_test)
+
+  add_executable(world_behavior_test tests/native/behavior_test.cpp)
+  target_link_libraries(world_behavior_test PRIVATE world_core)
+  target_compile_definitions(
+    world_behavior_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_behavior COMMAND world_behavior_test)
 
   add_executable(world_layering_test tests/native/layering_test.cpp)
   target_link_libraries(world_layering_test PRIVATE world_core)

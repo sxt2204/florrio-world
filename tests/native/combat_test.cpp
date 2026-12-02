@@ -374,8 +374,10 @@ void pursuit_determinism_and_event_bounds() {
   auto first = make_world();
   auto second = make_world();
   const auto start = first->bodies().find(player(*first).body)->position;
-  const auto mob = first->spawn_mob(w::Mob::ladybug, start + core::Vec2{300, 0}, 30, 60);
-  second->spawn_mob(w::Mob::ladybug, start + core::Vec2{300, 0}, 30, 60);
+  // Beetles are aggressive at every rarity, so an idle flower is a valid target
+  // without a provocation step.
+  const auto mob = first->spawn_mob(w::Mob::beetle, start + core::Vec2{300, 0}, 30, 60);
+  second->spawn_mob(w::Mob::beetle, start + core::Vec2{300, 0}, 30, 60);
   const auto before = first->bodies().find(mob)->position;
   step(*first, 10);
   step(*second, 10);

@@ -857,6 +857,9 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
                                                      position + core::Vec2{45, 0});
       world.profile(rock)->health = 1;
       world.profile(rock)->damage = 0;
+      // The defeat bookkeeping under test is independent of Armor; a Common
+      // petal cannot penetrate an Epic Rock's catalog Armor otherwise.
+      world.profile(rock)->armor = 0;
       advance(world, winner);
       require(!world.bodies().find(rock), "Contact did not defeat the low-HP Rock");
     };

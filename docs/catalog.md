@@ -59,11 +59,14 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 `localSimulation` 明确标为 `LOCAL-CHOICE`：
 
 - `startingPetals`：五个 `basic` 活动槽。账号首次登录获得 5 Common Basic 和 1 Common Rose；库存数量包含装备中的副本，Rose 保留在库存。赠送规则是本项目的明确产品选择，取代旧的 Basic/Rose/Missile 占位。
-- `petalEffect`：把花瓣归到 `contact`、`heal`、`projectile` 三个本地行为族；只有这三个族由当前 `WorldInstance` 执行。
-- `mobAi`：只区分 `stationary` / `chase`；所有其他官方 AI（远程、召唤、分节、钻地等）仍是 UNKNOWN。
+- `petalEffect` / `mobAi`：W3 的占位分类，只服务旧显示与旧生成路径。W4 起真实机理由
+  `data/behaviors/behaviors.json` 驱动（见 [behaviors.md](behaviors.md)），这两个字段不再决定行为。
 - 每个条目的 `simulation.radius` 是碰撞/显示半径的本地值，不是导出字段。
 
-这些字段让 118/83 个条目都能被目录驱动地创建、查询和投影；它们不表示 118 种花瓣效果或 83 种怪物 AI 已实现。未实现的行为族仍按 [W4 计划](../goals/04-combat-and-content.md) 留在覆盖表中，不能把“能生成实体”当成“行为已同版”。
+这些字段让 118/83 个条目都能被目录驱动地创建、查询和投影。W4 已把 118/118 花瓣、
+83/83 怪物的机理记录进 `data/behaviors/behaviors.json`，由 `mob_ai.cpp`、`petal_abilities.cpp`
+与 `combat.cpp` 执行；尚未还原的部分（法力循环、Relic 分摊、Transform、Moon 锚点、区域规则）
+逐条列在 [behaviors.md](behaviors.md) §6，不能把"能生成实体"当成"行为已同版"。
 
 ## 运行时接入
 

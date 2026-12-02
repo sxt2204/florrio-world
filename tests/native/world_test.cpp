@@ -424,6 +424,10 @@ void garden_ecology() {
   for (const auto& entity : world.visible_entities()) {
     if (entity.kind != w::EntityKind::mob) continue;
     const auto* profile = world.profile(entity.id);
+    if (profile->segment) {
+      // Centipede/leech body segments follow a head from the same pool.
+      continue;
+    }
     if (!profile->spawn_area) {
       check(false, "every production mob belongs to a map area");
       continue;
@@ -433,8 +437,8 @@ void garden_ecology() {
           "a production mob is inside its polygon and outside collision");
     check(std::ranges::any_of(area.mobs, [&](const auto& entry) {
             return entry.kind == entity.mob && entry.weight > 0;
-          }) && profile->speed == 0,
-          "a production mob belongs to the local pool and starts stationary");
+          }),
+          "a production mob belongs to the local pool");
     species.insert(entity.mob);
     rarities.insert(entity.rarity);
     if (area.difficulty == 0 && !victim.valid()) {

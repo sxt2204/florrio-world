@@ -1,6 +1,18 @@
 # 战斗与全量内容恢复（C0–C9）
 
-目标：让当前原版客户端消费自行开发的权威模拟，覆盖完整内容目录及相互作用。以下为执行计划，未实现服务端。
+目标：让当前原版客户端消费自行开发的权威模拟，覆盖完整内容目录及相互作用。以下为执行计划。
+
+## W4 状态（2026-12-02）
+
+* **C3 花瓣**：118/118 条记录已入库（`data/behaviors/behaviors.json`），`petal_abilities.cpp` 执行
+  contact/heal_burst/heal_aura/projectile/multi/bouncing/web/lightning/poison/radiation/armor/absorb/
+  reflect/knockback/summon/teleport/revive/undead/block/buff/debuff_aura/passive 等能力；
+  transform、mana 循环、Relic 分摊、区域规则仍为已知近似，见 [docs/behaviors.md](../docs/behaviors.md) §6。
+* **C5 怪物 AI**：83/83 条记录已入库，`mob_ai.cpp` 执行 13 种追击状态机、6 种仇恨族、
+  23 种技能（导弹/闪电/光环/召唤/钻地/分节/传送/吸血/灵能等），并接线护甲、闪避、免疫、隐身、减伤。
+* **验收**：`world_behavior` 断言 83/118 全量覆盖与代表性机制；`world_combat`、`world_world` 保持全绿。
+* **未完成**：Soul Splitter 需要多身体生命周期（见 docs/behaviors.md §6），属架构阻塞；
+  C8 的原客户端逐能力截图/差分用例尚未为每个新能力补齐；C6 掉率仍按旧规则包。
 
 ## 已有输入与证据边界
 

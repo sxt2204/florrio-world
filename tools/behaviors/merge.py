@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+"""Merge wiki-derived behavior records into data/behaviors/behaviors.json.
+
+Inputs (evidence, committed):
+  data/behaviors/raw/mobs-g1..g4.json
+  data/behaviors/raw/petals-p1..p5.json
+
+Output (runtime source of truth): data/behaviors/behaviors.json
+
+The merge is deliberately mechanical: raw records state *what* the wiki says,
+this script maps that onto the engine vocabulary (MobAbilityKind / PetalAbility)
+and supplies engine parameters (speeds, intervals, counts) that are
+LOCAL-CHOICE. Every engine parameter is marked in `engine` so a later
+calibration pass can find it. Unknown values stay absent; the runtime uses
+documented defaults.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CATALOG = ROOT / "data" / "catalog" / "catalog.json"
+RAW = ROOT / "data" / "behaviors" / "raw"
+OUTPUT = ROOT / "data" / "behaviors" / "behaviors.json"
+
+RARITIES = [
+    "common",
+    "unusual",
+    "rare",
+    "epic",
+    "legendary",
+    "mythic",
+    "ultra",
+    "super",
+    "eternal",
+    "unique",
+]
+
+# Attack kinds that become a MobAbility. `contact` is implicit body damage and
+# is not emitted as a separate ability.
+ATTACK_ABILITIES = {
+    "missile",
+    "curved_missile",
+    "homing_missile",
+    "shotgun_missile",
+    "poison_missile",
+    "pea",
+    "pollen",
+    "pearl",
+    "dandelion_missile",
+    "lightning_chain",
+    "lightning_contact",
+    "laser",
+    "poison_contact",
+    "poison_aura",
+    "radiation_aura",
+    "web_trail",
+    "electric_web_trail",
+    "lifesteal",
+    "swallow",
+    "psionic",
+    "summon",
+    "undead_revive",
+    "explode_on_death",
+    "dash",
+}
+
+# Default cadence (seconds) for periodic attacks. LOCAL-CHOICE: the wiki rarely
+# states server intervals; these keep the families distinguishable.
+ABILITY_INTERVAL = {
+    "missile": 1.6,
+    "curved_missile": 1.6,
+    "homing_missile": 1.8,
+    "shotgun_missile": 2.2,
+    "poison_missile": 5.0,
+    "pea": 2.0,
+    "pollen": 3.0,
+    "pearl": 4.0,
+    "dandelion_missile": 2.5,
+    "lightning_chain": 2.2,
+    "lightning_contact": 1.2,
+    "laser": 2.4,
+    "poison_aura": 0.5,
+    "radiation_aura": 0.5,
+    "web_trail": 2.5,
+    "electric_web_trail": 2.5,
+    "psionic": 6.0,
+    "undead_revive": 0.0,
+    "explode_on_death": 0.0,
+    "swallow": 1.0,
+}
+
+# Rarity gates that the raw records express only through mechanics text.
+ABILITY_GATE_KEYS = {
+    "web_trail": ("webTrailMinRarity", None),
+    "electric_web_trail": ("electricWebMinRarity", "electricWebMinRarity"),
+    "swallow": ("swallowMinRarity", None),
+    "psionic": ("psionicConnectionMinRarity", "petalSlotDisableMinRarity"),
+    "laser": (None, None),
+    "summon": (None, None),
+}
+
+# Per-mob summon gates and cadence extracted from the mechanic notes.
+SUMMON_RULES = {
+    "rock": {"minRarity": "super", "interval": 3.0},
+    "bubble": {"minRarity": "super", "interval": 2.0},
+    "bush": {"minRarity": "super", "interval": 2.0},
+    "ant_hole": {"interval": 1.5},
+    "fire_ant_burrow": {"interval": 1.0},
+    "termite_mound": {"interval": 1.5},
+    "queen_ant": {"interval": 3.0},
+    "fire_ant_queen": {"interval": 3.0},
+    "hornet": {"minRarity": "super", "interval": 2.5, "count": 5},
+    "wasp": {"minRarity": "super", "interval": 2.5, "count": 5},
+    "wasp_mecha": {"minRarity": "super", "interval": 2.5, "count": 5},
+    "beetle_pharaoh": {"minRarity": "super", "interval": 2.0},
+    "garbage": {"interval": 10.0},
+}
+
+# Segment families: head sid -> body sid. Body entities follow their leader.
+SEGMENTS = {
+    "centipede": ("centipede_body", 10),
+    "centipede_evil": ("centipede_evil_body", 10),
+    "centipede_desert": ("centipede_desert_body", 10),
+    "centipede_hel": ("centipede_hel_body", 10),
+    "leech": ("leech_body", 10),
+}
+
+# Mechanics numeric fields copied into the runtime `mechanics` map. Keys are
+# raw mechanic names, values are runtime names.
+MOB_MECHANIC_COPY = {
+    "standoff": "standoff",
+    "sineAmplitude": "sineAmplitude",
+    "sineFrequency": "sineFrequency",
+    "curveTurn": "curveTurn",
+    "idleSpeedScale": "idleSpeedScale",
+    "dashSeconds": "dashSeconds",
+    "dashInterval": "dashInterval",
+    "dashSpeedScale": "dashSpeedScale",
+    "surfaceSeconds": "surfaceSeconds",
+    "burrowSeconds": "burrowSeconds",
+    "teleportInterval": "teleportInterval",
+    "aggroRadiusScale": "aggroRadiusScale",
+    "speedScale": "speedScale",
+    "fleeBelow": "fleeBelow",
+    "maxSummons": "maxSummons",
+    "evasion": "evasion",
+}
+
+# Petal engine parameters. `count`, `speed`, `lifetime`, `bounces` etc. are
+# LOCAL-CHOICE unless the wiki states them; the catalog supplies damage/health.
+PETAL_PARAMS = {
+    "missile": {"count": 1, "speed": 520, "lifetime": 1.8, "aimRange": 340, "aimCone": 0.85,
+                "damageMultiplier": 0.2},
+    "magic_missile": {"count": 1, "speed": 520, "lifetime": 1.8, "aimRange": 340, "homing": 1,
+                      "homingRange": 420},
+    "mecha_missile": {"count": 1, "speed": 480, "lifetime": 2.0, "aimRange": 420, "homing": 1,
+                      "homingRange": 520},
+    "peas": {"count": 4, "speed": 440, "lifetime": 1.4},
+    "blueberries": {"count": 4, "speed": 440, "lifetime": 1.4, "chain": 2},
+    "grapes": {"count": 4, "speed": 420, "lifetime": 1.6, "bounces": 2},
+    "carrot": {"count": 1, "speed": 460, "lifetime": 2.0, "bounces": 3},
+    "pearl": {"count": 1, "speed": 420, "lifetime": 1.2, "bounces": 1},
+    "sand": {"count": 4, "speed": 430, "lifetime": 1.3},
+    "corn": {"count": 1, "speed": 430, "lifetime": 1.3},
+    "stinger": {"count": 1, "speed": 460, "lifetime": 1.3},
+    "web": {"speed": 380, "travel": 0.42},
+    "electric_web": {"speed": 380, "travel": 0.42},
+    "rose": {"searchRadius": 240},
+    "dahlia": {"searchRadius": 240},
+    "jelly": {"knockback": 300},
+    "bubble": {"propel": 460},
+    "magic_bubble": {"propel": 460},
+    "ant_egg": {"count": 4},
+    "beetle_egg": {"count": 1},
+    "stick": {"count": 4},
+    "magic_stick": {"count": 4},
+    "pharaoh_crown": {"count": 1},
+    "square": {"count": 1},
+    "sacrifice": {"count": 1},
+    "champion_crown": {"count": 1},
+    "uranium": {"radius": 220, "tickScale": 1.0},
+    "leaf": {"radius": 220, "healPerSecond": 3},
+    "starfish": {"radius": 240, "healPerSecond": 6.8},
+    "monstera": {"radius": 260, "healPerSecond": 6.8},
+    "totem": {"radius": 220, "healPerSecond": 1},
+    "yucca": {"radius": 220, "healPerSecond": 6.8},
+    "bulb": {"radius": 300},
+    "honey": {"radius": 220},
+    "poo": {"radius": 220},
+    "ankh": {"radius": 26},
+    "mark": {"radius": 26},
+    "pincer": {"slowFactor": 0.5, "slowSeconds": 0.75, "poisonSeconds": 3},
+    "privet": {"poisonSeconds": 3},
+    "bur": {"armorDebuff": 4, "armorDebuffSeconds": 3},
+    "iris": {"poisonSeconds": 3},
+    "heavy": {"slowFactor": 1.0},
+    "laser": {"radius": 320},
+    "mjolnir": {"bounces": 0},
+}
+
+
+def load_catalog() -> dict:
+    return json.loads(CATALOG.read_text())
+
+
+def load_raw(prefix: str) -> dict:
+    records: dict[str, dict] = {}
+    for path in sorted(RAW.glob(f"{prefix}-*.json")):
+        for record in json.loads(path.read_text()):
+            sid = record["sid"]
+            if sid in records:
+                raise SystemExit(f"duplicate {prefix} record: {sid}")
+            records[sid] = record
+    return records
+
+
+def clean(value):
+    """Drop None / empty values so the emitted file stays dense."""
+    if isinstance(value, dict):
+        return {k: clean(v) for k, v in value.items() if v is not None and v != [] and v != {}}
+    if isinstance(value, list):
+        return [clean(v) for v in value if v is not None]
+    return value
+
+
+def mechanic_number(record: dict, *keys: str):
+    mechanics = record.get("mechanics") or {}
+    for key in keys:
+        value = mechanics.get(key)
+        if isinstance(value, (int, float)):
+            return value
+    return None
+
+
+def rarity_max(mapping) -> str | None:
+    if not isinstance(mapping, dict):
+        return None
+    for rarity in reversed(RARITIES):
+        if rarity in mapping:
+            return rarity
+    return None
+
+
+def mob_abilities(record: dict, sid: str) -> list[dict]:
+    abilities: list[dict] = []
+    mechanics = record.get("mechanics") or {}
+    for kind in record.get("attackKinds") or []:
+        if kind not in ATTACK_ABILITIES or kind in ("contact", "summon"):
+            continue
+        ability: dict = {"kind": kind}
+        interval = mechanic_number(record, f"{kind}IntervalSeconds", "missileIntervalSeconds")
+        if interval is None:
+            interval = ABILITY_INTERVAL.get(kind)
+        if interval:
+            ability["interval"] = interval
+        gate_key, alternate = ABILITY_GATE_KEYS.get(kind, (None, None))
+        for key in (gate_key, alternate):
+            if key and mechanics.get(key):
+                ability["minRarity"] = mechanics[key]
+                break
+        if kind in ("poison_missile", "poison_aura", "poison_contact"):
+            ability["poison"] = True
+        if kind in ("homing_missile",):
+            ability["homing"] = True
+        if kind == "shotgun_missile":
+            ability["count"] = int(mechanic_number(record, "missilesPerVolley") or 5)
+        if kind == "lavender":
+            pass
+        if kind == "pea":
+            ability["count"] = int(mechanic_number(record, "peaVolleyCount") or 3)
+        if kind == "lightning_chain":
+            bounces = rarity_max(mechanics.get("lightningBouncesByRarity"))
+            del bounces  # damage/bounces come from catalog attributes at runtime
+        if kind == "undead_revive":
+            seconds = mechanics.get("reviveSecondsByRarity")
+            if isinstance(seconds, dict):
+                ability["duration"] = max(float(v) for v in seconds.values())
+        if kind == "explode_on_death":
+            ability["radius"] = 120
+            ability["damage"] = 0
+        if kind == "psionic":
+            ability["interval"] = 6.0
+        if kind == "poison_aura":
+            ability["interval"] = 0.5
+        if kind == "radiation_aura":
+            ability["interval"] = 0.5
+        if kind == "swallow":
+            ability["interval"] = 1.0
+        if kind == "pollen":
+            ability["interval"] = 4.0
+        if kind == "pearl":
+            ability["interval"] = 4.0
+        if kind == "laser":
+            ability["interval"] = 2.4
+        abilities.append(ability)
+
+    for spawn in record.get("spawns") or []:
+        rule = SUMMON_RULES.get(sid, {})
+        ability = {
+            "kind": "summon",
+            "summon": spawn["mob"],
+            "trigger": spawn.get("trigger", "periodic"),
+            "count": int(spawn.get("count") or rule.get("count") or 1),
+        }
+        interval = spawn.get("intervalSeconds") or rule.get("interval")
+        if interval:
+            ability["interval"] = float(interval)
+        if rule.get("minRarity"):
+            ability["minRarity"] = rule["minRarity"]
+        if spawn.get("trigger") == "on_death":
+            ability["count"] = int(spawn.get("count") or 1)
+        if sid == "garbage":
+            ability["maxSummons"] = 6
+        if sid in ("ant_hole", "termite_mound"):
+            ability["maxSummons"] = int(mechanic_number(record, "totalSoldierAnts") or 40)
+        abilities.append(ability)
+
+    # Some mechanics express an ability that the attackKinds list missed.
+    if mechanics.get("swallows") and not any(a["kind"] == "swallow" for a in abilities):
+        abilities.append({"kind": "swallow", "minRarity": "super", "interval": 1.0})
+    return abilities
+
+
+def mob_record(record: dict, sid: str) -> dict:
+    mechanics = record.get("mechanics") or {}
+    result = {
+        "aggro": record.get("aggro", "passive"),
+        "aggroMinRarity": record.get("aggroMinRarity"),
+        "idle": record.get("idle", "stationary"),
+        "pursuit": record.get("pursuit", "none"),
+        "speedClass": record.get("speedClass") or "moderate",
+        "abilities": mob_abilities(record, sid),
+        "defenses": record.get("defenseKinds") or [],
+        "family": record.get("family"),
+        "summary": record.get("summary"),
+        "notes": record.get("notes"),
+        "evidence": record.get("evidence") or [],
+        "unknowns": record.get("unknowns") or [],
+    }
+    runtime_mechanics = {}
+    for key, target in MOB_MECHANIC_COPY.items():
+        value = mechanics.get(key)
+        if isinstance(value, (int, float)):
+            runtime_mechanics[target] = value
+    # Family-specific numbers the engine reads directly.
+    for source, target in (
+        ("missilesPerVolley", "volley"),
+        ("teleportIntervalSeconds", "teleportInterval"),
+        ("speedsUpTo", "speedScale"),
+    ):
+        value = mechanics.get(source)
+        if isinstance(value, (int, float)):
+            runtime_mechanics[target] = value
+    if sid == "silverfish":
+        result["carry"] = {"mobSid": "garbage", "fleeSeconds": 4.0, "seekRadius": 320}
+    if sid in SEGMENTS:
+        body, count = SEGMENTS[sid]
+        result["segments"] = {"bodySid": body, "count": count}
+    # Orbiting-attacker families (wiki: the Mecha Flower spins 5-10 Cogwheels).
+    if sid == "mecha_flower":
+        runtime_mechanics.setdefault("cogwheelRadius", 95.0)
+        runtime_mechanics.setdefault("cogwheelInterval", 0.7)
+    if runtime_mechanics:
+        result["mechanics"] = runtime_mechanics
+    return clean(result)
+
+
+SUMMON_ALIAS = {
+    "soldier_ant": "ant_soldier",
+    "mummy_beetle": "beetle_mummy",
+    "soldier_termite": "termite_soldier",
+    "worker_ant": "ant_worker",
+}
+
+
+def petal_record(record: dict, sid: str) -> dict:
+    ability = record.get("ability") or "passive"
+    activation = record.get("activation") or "passive"
+    params = dict(PETAL_PARAMS.get(sid, {}))
+    record_params = record.get("params") or {}
+    # Copy a few wiki-stated numbers that the engine reads with the same name.
+    for key in (
+        "healPerSecond",
+        "damageMultiplier",
+        "radius",
+        "durationSeconds",
+        "count",
+        "bounces",
+        "knockback",
+        "propel",
+        "slowFactor",
+        "searchRadius",
+    ):
+        if key in record_params and isinstance(record_params[key], (int, float)):
+            params.setdefault(key, record_params[key])
+    summon = (
+        (record.get("params") or {}).get("summonMob")
+        or (record.get("params") or {}).get("summons")
+        or (record.get("params") or {}).get("summon")
+    )
+    if summon:
+        summon = SUMMON_ALIAS.get(summon, summon)
+    result = {
+        "ability": ability,
+        "activation": activation,
+        "buff": record.get("buff"),
+        "summon": summon,
+        "params": params,
+        "summary": record.get("summary"),
+        "notes": record.get("notes"),
+        "evidence": record.get("evidence") or [],
+        "unknowns": record.get("unknowns") or [],
+    }
+    return clean(result)
+
+
+def build() -> dict:
+    catalog = load_catalog()
+    mob_raw = load_raw("mobs")
+    petal_raw = load_raw("petals")
+    mob_sids = [entry["sid"] for entry in catalog["mobs"]]
+    petal_sids = [entry["sid"] for entry in catalog["petals"]]
+    missing_mobs = [sid for sid in mob_sids if sid not in mob_raw]
+    missing_petals = [sid for sid in petal_sids if sid not in petal_raw]
+    extra_mobs = [sid for sid in mob_raw if sid not in mob_sids]
+    extra_petals = [sid for sid in petal_raw if sid not in petal_sids]
+    if missing_mobs or missing_petals or extra_mobs or extra_petals:
+        raise SystemExit(
+            "behavior coverage mismatch: "
+            f"missing mobs={missing_mobs} missing petals={missing_petals} "
+            f"extra mobs={extra_mobs} extra petals={extra_petals}"
+        )
+    mobs = {sid: mob_record(mob_raw[sid], sid) for sid in mob_sids}
+    petals = {sid: petal_record(petal_raw[sid], sid) for sid in petal_sids}
+    return {
+        "schema": "world.behaviors/1",
+        "version": "2026-12-02-w4.2",
+        "sources": {
+            "catalog": "data/catalog/catalog.json",
+            "raw": "data/behaviors/raw/",
+            "wiki": "reference/wiki/en",
+        },
+        "mobs": mobs,
+        "petals": petals,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="verify the committed file")
+    args = parser.parse_args()
+    data = build()
+    text = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+    if args.check:
+        if not OUTPUT.exists() or OUTPUT.read_text() != text:
+            print(f"{OUTPUT} is stale; run tools/behaviors/merge.py", file=sys.stderr)
+            return 1
+        print(f"{OUTPUT} is up to date")
+        return 0
+    OUTPUT.write_text(text)
+    print(f"wrote {OUTPUT}: {len(data['mobs'])} mobs, {len(data['petals'])} petals")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
