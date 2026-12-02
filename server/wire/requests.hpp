@@ -131,6 +131,12 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         reader.u8();
         reader.f32();
         break;
+      case 68:
+        // Observed original name dialog submission: one C string. The dialog's
+        // own rules bound it to 3..13 chars; the server validates and persists
+        // the permanent nickname.
+        (void)reader.cstring(64);
+        break;
       case 74:  // f1501 -> f2150/f2149: opaque exit/ad-status telemetry.
         reader.u8();
         break;

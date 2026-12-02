@@ -40,7 +40,7 @@ npm start
 
 打开 **http://localhost:8490/**。原版入口检查主机名，直接打开 `127.0.0.1` 会停在 Loading。Node 启动壳提供固定资源、发现和 socket 代理，并启动本仓库的 C++ 服务；默认存档为 `data/local/guests.sqlite`。端口可用 `WORLD_PREVIEW_PORT` 修改。只查看原始登录页可运行 `npm run preview:client -- --static`，此模式不应用网络适配、不启动后端。
 
-本地启动默认跳过教程。现支持库存拖放装备／卸下、主副栏交换及普通五件合成，配装和库存随档案持久保存。`Z` 打开库存，`C` 打开合成，`1`–`5` 交换对应主副槽；概率与当前限制见[经济功能说明](docs/economy.md)。
+本地启动默认跳过教程。现支持库存拖放装备／卸下、主副栏交换及普通五件合成，配装和库存随档案持久保存。访客达到原客户端等级 10 后可在标题页设置一次永久唯一昵称；标题页、HUD 和其他客户端随后显示该昵称，不再显示 `Guest` / `Local guest`。`Z` 打开库存，`C` 打开合成，`1`–`5` 交换对应主副槽；概率与当前限制见[经济功能说明](docs/economy.md)。
 
 验证入口：
 
@@ -50,6 +50,7 @@ npm run probe:codec
 npm run test:wire          # 重新构建并运行内建测试，含分层与独立路径检查
 npm run test:unit
 npm run test:economy       # 原版浏览器：装备、卸下、交换、合成与刷新恢复
+npm run test:name          # 原版浏览器：设置永久昵称、标题/HUD 显示与重名拒绝
 npm run test:faces         # 原版浏览器：攻防嘴眼、正常颜色与四方向瞳孔
 npm run verify:standalone  # 复制到临时目录、离线构建、跑测试并启动宿主
 npm run test:browser -- --case 'W1-*'

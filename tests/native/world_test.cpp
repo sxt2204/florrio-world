@@ -89,6 +89,7 @@ void safe_spawn_fallback() {
   w::WorldInstance world(core::WorldInstanceId(1), std::move(map));
   const core::AccountId first(1), second(2);
   const core::ConnectionId first_connection(1), second_connection(2);
+  world.enqueue_name(first, "Petal_1");
   world.enqueue_join(first, first_connection);
   world.step(0.05);
   const auto* player = world.players().find_account(first);
@@ -97,6 +98,9 @@ void safe_spawn_fallback() {
   const auto life = player->life;
   const auto* body = world.bodies().find(player->body);
   check(body && body->position == core::Vec2{35, 35}, "fallback is inside the designated region");
+  const auto* joined_profile = world.profile(player->body);
+  check(joined_profile && joined_profile->name == "Petal_1",
+        "an enqueued nickname is applied before the join profile is created");
 
   world.enqueue_join(second, second_connection);
   world.step(0.05);
@@ -121,6 +125,9 @@ void safe_spawn_fallback() {
   player = world.players().find_account(first);
   check(player && player->life != life && player->phase == sim::PlayerPhase::alive,
         "the next successful respawn allocates a new life");
+  const auto* respawned_profile = world.profile(player->body);
+  check(respawned_profile && respawned_profile->name == "Petal_1",
+        "respawn keeps the permanent nickname");
 }
 
 void spawn_area_metrics() {

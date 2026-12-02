@@ -58,6 +58,14 @@ struct PickupOutbox {
   std::uint64_t version{};
 };
 
+struct NameResult {
+  bool committed{};
+  bool replayed{};
+  std::uint64_t version{};
+  std::string name;
+  std::string error;
+};
+
 class Guests {
  public:
   explicit Guests(const std::filesystem::path& path);
@@ -86,6 +94,10 @@ class Guests {
                          std::uint8_t rarity, std::uint32_t experience);
   [[nodiscard]] std::vector<MobDefeatCount> mob_defeats(const std::string& token) const;
   [[nodiscard]] std::int64_t experience(const std::string& token) const;
+  // The permanent nickname is empty until the original client's name dialog
+  // commits once. A committed name is never replaced by a later request.
+  [[nodiscard]] std::string name(const std::string& token) const;
+  NameResult set_name(const std::string& token, const std::string& name);
   [[nodiscard]] std::uint64_t profile_version(const std::string& token) const;
   [[nodiscard]] std::uint64_t pickup_count() const;
   // Notifications are available only after the inventory and operation commit.

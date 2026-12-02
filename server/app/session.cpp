@@ -66,6 +66,12 @@ wire::Equipment projected_equipment(const LogicalSession& state,
   }
   return result;
 }
+std::string name_feedback(const std::string& error) {
+  if (error == "name-taken") return "Nickname already taken.";
+  if (error == "name-permanent") return "This name is permanent and cannot be changed later.";
+  if (error == "invalid-name") return "Your name must be alphanumeric or _-, and contain 3~13 chars.";
+  return "Internal error, try again later.";
+}
 std::uint16_t wire_angle(const world::WorldEntityView& entity) {
   // Player flowers stay upright; facing still drives authoritative movement
   // and aimed petals/projectiles, whose own transforms retain their rotation.
@@ -80,6 +86,7 @@ std::uint16_t wire_angle(const world::WorldEntityView& entity) {
 wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state) {
   wire::GuestProfile result;
   result.token = state.identity;
+  result.nickname = state.name;
   result.experience = guests.experience(state.identity);
   for (const auto& entry : guests.inventory(state.identity)) {
     if (entry.count < 0 || static_cast<std::uint64_t>(entry.count) >
@@ -108,8 +115,8 @@ constexpr std::uint8_t petal_layer = 15;
 constexpr std::uint8_t ready_view_flags = 4;
 
 std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
-  const wire::BasicEntity entity{
-      state.entity_handle, state.entity_x, state.entity_y, 25, 0, "Local guest", 0};
+  const wire::BasicEntity entity{state.entity_handle, state.entity_x, state.entity_y, 25, 0,
+                                 state.name.empty() ? "Local guest" : state.name, 0};
   return {
       wire::full_transform_entity(entity, region_handle),
       wire::basic_appearance_delta(entity),
@@ -446,6 +453,7 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
   auto state = std::make_shared<LogicalSession>();
   state->group = next_group_++;
   state->identity = identity;
+  state->name = guests_.name(identity);
   state->account = account_from_token(identity);
   for (const auto& item : guests_.equipment(identity)) {
     if (item.slot < state->equipment.size()) {
@@ -454,6 +462,9 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
     }
   }
   state->world = world_;
+  if (world_ && !state->name.empty()) {
+    world_->enqueue_name(state->account, state->name);
+  }
   if (world_ && world_->catalog()) {
     world_->enqueue_loadout(state->account, world_loadout(state->equipment));
   }
@@ -773,6 +784,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
         const auto batch = wire::parse_client_requests(frame);
         std::vector<wire::ReliableCommand> economy_feedback;
         bool economy_changed{};
+        bool name_changed{};
+        bool name_rejected{};
+        std::string name_error;
         for (const auto& request : batch.records) {
           if (!request.sequence) {
             continue;  // known transient records have no W1 side effect.
@@ -839,6 +853,29 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           }
           if (request.command == 16 && state_->playing) {
             leave_world();
+          }
+          if (request.command == 68) {
+            // The original title dialog submits its permanent nickname as one
+            // C string. Accept it once, persist it, and project the accepted
+            // name through the profile and world entity names.
+            wire::Reader fields(request.payload);
+            const auto requested = fields.cstring(64);
+            if (!fields.empty()) {
+              name_error = "invalid-name";
+            } else {
+              const auto outcome = sessions_.guests_.set_name(state_->identity, requested);
+              if (outcome.committed) {
+                state_->name = outcome.name;
+                state_->profile_version = outcome.version;
+                name_changed = true;
+                if (auto* world = sessions_.world(); world != nullptr) {
+                  world->enqueue_name(state_->account, outcome.name);
+                }
+              } else {
+                name_error = outcome.error;
+                name_rejected = true;
+              }
+            }
           }
           if (request.command == 2 || request.command == 7 || request.command == 10 ||
               request.command == 12 || request.command == 14 || request.command == 23) {
@@ -939,7 +976,11 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                              "Unsupported reliable request " + std::to_string(request.command) +
                                  " at sequence " + std::to_string(request.sequence));
         }
-        if (economy_changed) {
+        if (!name_error.empty()) {
+          economy_feedback.push_back(
+              {++state_->reliable_sequence, wire::notice_command(name_feedback(name_error))});
+        }
+        if (economy_changed || name_changed || name_rejected) {
           economy_feedback.push_back(
               {++state_->reliable_sequence,
                wire::profile_command(stored_profile(sessions_.guests_, *state_))});
@@ -947,6 +988,12 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           state_->profile_version = sessions_.guests_.profile_version(state_->identity);
           state_->sent_profile_version = state_->profile_version;
           state_->profile_delivery_tick = state_->world_tick + 1;
+          return {{codec_.encode_server(wire::reliable_frame(state_->epoch, economy_feedback))},
+                  false,
+                  {}};
+        }
+        if (!economy_feedback.empty()) {
+          ++sent_;
           return {{codec_.encode_server(wire::reliable_frame(state_->epoch, economy_feedback))},
                   false,
                   {}};
@@ -1234,7 +1281,8 @@ Result Session::project(ProjectionStep step) {
     state_->entity_x = 20896;
     state_->entity_y = 24400;
     records.push_back(wire::position_delta(
-        {state_->entity_handle, state_->entity_x, state_->entity_y, 25, 0, "Local guest", 0}));
+        {state_->entity_handle, state_->entity_x, state_->entity_y, 25, 0,
+         state_->name.empty() ? "Local guest" : state_->name, 0}));
     records.push_back(wire::camera_delta(32770, state_->entity_x, state_->entity_y));
   } else if (step == ProjectionStep::deleted) {
     deleted.push_back(state_->entity_handle);
@@ -1245,7 +1293,8 @@ Result Session::project(ProjectionStep step) {
     state_->entity_x = 20616;
     state_->entity_y = 24360;
     const wire::BasicEntity entity{
-        state_->entity_handle, state_->entity_x, state_->entity_y, 25, 0, "Local guest", 0};
+        state_->entity_handle, state_->entity_x, state_->entity_y, 25, 0,
+        state_->name.empty() ? "Local guest" : state_->name, 0};
     records = {wire::full_transform_entity(entity, region_handle),
                wire::basic_appearance_delta(entity),
                wire::camera_delta(32770, state_->entity_x, state_->entity_y),
@@ -1257,7 +1306,8 @@ Result Session::project(ProjectionStep step) {
     // original consumer's confirmed generation, position or camera target.
     deleted.push_back(state_->entity_handle);
     records.push_back(
-        wire::position_delta({state_->entity_handle, 900, 900, 25, 0, "Local guest", 0}));
+        wire::position_delta({state_->entity_handle, 900, 900, 25, 0,
+                                          state_->name.empty() ? "Local guest" : state_->name, 0}));
   }
   // Bound the replay backlog independently of the development trigger so a
   // repeated projection cannot grow browser-delivered state without limit.

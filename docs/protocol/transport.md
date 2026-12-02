@@ -31,7 +31,7 @@ op49 的恢复内容按确认状态分两种，均为本地策略，官方服务
 
 ## 可靠请求、世界 ACK 与物理回执
 
-可靠请求体没有通用记录长度。当前明确读取边界的 C→S 请求是 1、2、25、26、51、65、87、93。command 1 来自渲染循环中的 `f1938`，payload 固定为 little-endian u32 + u8，共 5 字节；原浏览器静止约数十秒后实测为 `03 80 00 00 02`，本地保留字节并推进 ACK，不猜测字段业务含义。command 2 在 hotbar/reserve 操作后出现，payload 为 5 个 opaque 字节（实测 `00 01 00 05 00`），本地保留字节并推进 ACK，不猜测尚未实现的装备语义。command 93 来自 `f1985` 的聊天提交，字段依次为 C string 消息、varuint 数值字段和 C string 目标；默认本频道发送 `hello` 时实测 payload 为 `hello\0 00 00`。本地只解析边界并推进 ACK，聊天投递语义仍未实现。command 65 每记录恰好 14 字节（u8 + 两个 f32 + u8 + f32），是启动后持续出现的输入记录。G3 将其解释为按钮位、相对极坐标（angle/distance）、field3 与 zoom；服务端按相对方向与 distance 在 tick 边界移动，具体见 [玩家生命契约](../player-life.md)。`requests.hpp` 遇到未知 command 时保留已解出的前缀和完整 opaque tail，然后停止。不能扫描 tail 猜测下一条消息。
+可靠请求体没有通用记录长度。当前明确读取边界的 C→S 请求是 1、2、25、26、51、65、68、87、93。command 1 来自渲染循环中的 `f1938`，payload 固定为 little-endian u32 + u8，共 5 字节；原浏览器静止约数十秒后实测为 `03 80 00 00 02`，本地保留字节并推进 ACK，不猜测字段业务含义。command 2 在 hotbar/reserve 操作后出现，payload 为 5 个 opaque 字节（实测 `00 01 00 05 00`），本地保留字节并推进 ACK，不猜测尚未实现的装备语义。command 93 来自 `f1985` 的聊天提交，字段依次为 C string 消息、varuint 数值字段和 C string 目标；默认本频道发送 `hello` 时实测 payload 为 `hello\0 00 00`。本地只解析边界并推进 ACK，聊天投递语义仍未实现。command 65 每记录恰好 14 字节（u8 + 两个 f32 + u8 + f32），是启动后持续出现的输入记录。G3 将其解释为按钮位、相对极坐标（angle/distance）、field3 与 zoom；服务端按相对方向与 distance 在 tick 边界移动，具体见 [玩家生命契约](../player-life.md)。`requests.hpp` 遇到未知 command 时保留已解出的前缀和完整 opaque tail，然后停止。不能扫描 tail 猜测下一条消息。
 
 S→C 世界帧 opcode 1 在 epoch 后依次读取 tick、C→S 可靠请求累计 ACK 和删除区长度。`f1412` 将累计 ACK 写入 `STATE+1436`，移除 `sequence <= ACK` 的请求；`f1939` 约每 200 ms 重发未确认请求。服务端只能确认连续、完整解析并已处理的请求，不能跨过未知或未处理的序号。sequence 0 是瞬时记录，不能推动累计 ACK。
 
@@ -52,7 +52,17 @@ S→C 世界帧 opcode 1 在 epoch 后依次读取 tick、C→S 可靠请求累�
 
 opcode 48 携带空凭证时创建随机 32 字节、编码为 64 个十六进制字符的 token；已知 token 恢复同一 SQLite 账号；未知的外来 token 创建新 token，不采用外来字符串作为身份。W1 档案是显式的本地空档，不代表官方新号赠送规则。
 
-command 59 的 blob 由 `f1711` 读取，版本为 11，含账号 token、名称、额外字符串、打包标志、两个 ZigZag 编码的 64 位有符号 varint、1190 个库存 varuint、142 字节进度和尾部设置。第二个有符号 varint 是累计 Exp。`f1711` 通过 `f1142` 解码后交给 `f1705`，由客户端更新原生等级条。库存额外一行及进度各 bit 的含义仍未知。扩展设置以 raw tag 1 结束。
+command 59 的 blob 由 `f1711` 读取，版本为 11，含账号 token、关联账号显示名、永久昵称、打包标志、两个 ZigZag 编码的 64 位有符号 varint、1190 个库存 varuint、142 字节进度和尾部设置。三个字符串中第二个是 Discord/Apple 关联账号的显示名，访客为空；第三个才是标题页读取的永久昵称。第二个有符号 varint 是累计 Exp。`f1711` 通过 `f1142` 解码后交给 `f1705`，由客户端更新原生等级条。库存额外一行及进度各 bit 的含义仍未知。扩展设置以 raw tag 1 结束。
+
+### 永久用户名
+
+原客户端在开始页判断当前访客已达到等级 10（等级由客户端按累计 Exp 自行计算）时，用标题页的名字对话框替换 Ready。对话框文本和数据段中的规则是：3~13 个 `[A-Za-z0-9_-]` 字符，至少 3 个字母或数字，不能出现连续 `_-`，且名称永久、唯一。点击 OK 时客户端通过 `f4319` 在可靠请求缓冲区写入 command 68 和一个 C string 昵称，随后把 Ready（command 25）一并排队；2026-12-02 的原浏览器输入 `Tester` 实测同批请求为 `54 65 73 74 65 72 00` + `06 19 01`。
+
+宿主在 `requests.hpp` 只把 command 68 解析为一个 C string，并在 `Session::receive` 中交给 `Guests::set_name`。数据库迁移 7 为 `profiles` 增加 `name` 列和 `COLLATE NOCASE` 唯一索引；已设置的名称不会被后续请求替换，同值重试幂等，大小写不同的同名会被拒绝。通过后立即发 command 59，昵称放在第三个字符串。标题页因此显示昵称而不是 `Guest`，不再重复弹窗；世界中的玩家实体名由 `WorldInstance::enqueue_name` 在 tick 边界应用，所以本人 HUD 和其他客户端看到的是同一昵称。重连、重生和重新加入都从 SQLite 的 `profiles.name` 恢复。
+
+拒绝路径（例如 `name-taken`）不写档案，发送 command 52 系统通知 `Nickname already taken.`（与原件 `UI/Title/Name/AlreadyTaken` 文案一致）；永久名变更使用原件 `This name is permanent and cannot be changed later.` 文案。原客户端在提交时会乐观地继续 Ready，因此本地宿主不会把玩家停在不可重试的空白页：本次仍以 `Local guest` 进入世界，通知留在左下角，下一次开始页会再次要求选择名称。官方服务器对拒绝的具体恢复命令尚无抓包，不能声称已还原；`UI/Title/Name/AlreadyTaken` 等字符串只作为静态资源证据保留。
+
+验证：`world_session:nickname_session` 覆盖边界、幂等、永久与重名；`npm run test:name` 用原浏览器覆盖设置、HUD 显示、标题恢复和重名拒绝，报告写入 `reports/local/name/report.json`。
 
 Mob Gallery 使用设置 tag 2（首次出现时 raw tag 3）。该 tag 后跟 varuint 长度和 `f1704` 数据块。数据块以 varuint 掩码长度 85 开始，每个物种占一个字节，按客户端物种 ID 排列。字节的低八位依次对应 Common 至 Super。掩码之后按物种 ID、稀有度顺序写入置位项的 varuint 累计击杀数。`f3454` 在账号档案可用且任一物种掩码非零时显示图鉴按钮。首次击杀、之后的击杀和恢复账号都通过绝对档案值同步。
 

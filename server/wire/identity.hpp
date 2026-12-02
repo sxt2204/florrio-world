@@ -53,7 +53,11 @@ struct GuestProfile {
   static constexpr std::size_t gallery_rarities = 8;
 
   std::string token;
-  std::string name;
+  // The original version-11 profile carries two name strings: the linked
+  // account's display name (empty for a guest) and the permanent nickname the
+  // title screen reads. A guest nickname belongs in the second one.
+  std::string account_name;
+  std::string nickname;
   std::int64_t experience{};
   std::array<std::uint32_t, 1190> inventory{};
   std::array<std::uint8_t, 142> progress{};
@@ -64,11 +68,15 @@ struct GuestProfile {
 // f1711's extension tag 2 sends an f1704 Gallery blob. Each species has an
 // eight-rarity presence mask, with absolute counts for set bits in bit order.
 inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
-  if (profile.token.empty() || profile.token.size() > 128 || profile.name.size() > 96) {
+  if (profile.token.empty() || profile.token.size() > 128 ||
+      profile.account_name.size() > 96 || profile.nickname.size() > 96) {
     throw std::runtime_error("Invalid local profile strings");
   }
   Writer body;
-  body.varuint(11).cstring(profile.token).cstring(profile.name).cstring("");
+  body.varuint(11)
+      .cstring(profile.token)
+      .cstring(profile.account_name)
+      .cstring(profile.nickname);
   body.u8(0);  // optional u64 absent, following boolean false; next read aligns.
   // The second ZigZag i64 feeds f1705, which updates the native Level Bar.
   body.varint64(0).varint64(profile.experience);
@@ -101,10 +109,11 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   return result.bytes;
 }
 
-inline std::vector<std::uint8_t> profile_command(std::string_view token, std::string_view name) {
+inline std::vector<std::uint8_t> profile_command(std::string_view token,
+                                                 std::string_view nickname) {
   GuestProfile profile;
   profile.token = token;
-  profile.name = name;
+  profile.nickname = nickname;
   return profile_command(profile);
 }
 

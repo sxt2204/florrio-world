@@ -292,7 +292,12 @@ void WorldInstance::apply_join(const JoinQueueEntry& entry) {
   if (!profiles_.contains(result.body)) {
     EntityProfile profile_value;
     profile_value.kind = EntityKind::player;
-    profile_value.name = "Local guest";
+    if (const auto found = names_.find(entry.account);
+        found != names_.end() && !found->second.empty()) {
+      profile_value.name = found->second;
+    } else {
+      profile_value.name = "Local guest";
+    }
     profile_value.radius = player_radius;
     profile_value.health = 100;
     profile_value.max_health = 100;
@@ -381,6 +386,7 @@ void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
     return;
   }
   const auto previous_body = previous->body;
+  const auto account = previous->account;
   const auto result = players_.respawn(entry.connection, entry.life, *spawn);
   if (!result.ok) {
     record("respawn-rejected", {}, entry.life, map_->spawn_point());
@@ -390,7 +396,12 @@ void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
   profiles_.erase(previous_body);
   EntityProfile profile_value;
   profile_value.kind = EntityKind::player;
-  profile_value.name = "Local guest";
+  if (const auto found = names_.find(account);
+      found != names_.end() && !found->second.empty()) {
+    profile_value.name = found->second;
+  } else {
+    profile_value.name = "Local guest";
+  }
   profile_value.radius = player_radius;
   profile_value.health = 100;
   profile_value.max_health = 100;
@@ -426,6 +437,12 @@ void WorldInstance::apply_input(const InputQueueEntry& entry, double dt) {
 const Loadout* WorldInstance::loadout(core::AccountId account) const {
   const auto found = loadouts_.find(account);
   return found == loadouts_.end() ? nullptr : &found->second;
+}
+void WorldInstance::enqueue_name(core::AccountId account, std::string name) {
+  if (!account.valid()) {
+    throw std::invalid_argument("Invalid name account");
+  }
+  pending_names_[account] = std::move(name);
 }
 void WorldInstance::enqueue_loadout(core::AccountId account, const Loadout& loadout_value) {
   if (!account.valid()) {
@@ -1075,6 +1092,17 @@ void WorldInstance::step(double dt) {
   ++tick_;
   interest_index_current_ = false;
   elapsed_ += dt;
+  // Names are display-only and never change collision or combat. Apply them
+  // before this tick's joins so a new player profile carries its nickname.
+  for (auto& [account, next] : pending_names_) {
+    names_[account] = next;
+    if (const auto* player = players_.find_account(account)) {
+      if (auto* value = profile(player->body)) {
+        value->name = next;
+      }
+    }
+  }
+  pending_names_.clear();
   // Apply committed account loadouts at a tick boundary; unchanged slots keep
   // their health/reload timers, so swapping cannot heal unrelated petals.
   for (const auto& [account, next] : pending_loadouts_) {
@@ -1132,6 +1160,7 @@ void WorldInstance::step(double dt) {
     const auto account = expire_queue_.front();
     expire_queue_.pop_front();
     loadouts_.erase(account);
+    names_.erase(account);
     if (const auto* player = players_.find_account(account)) {
       const auto life = player->life;
       (void)players_.expire(account);

@@ -39,7 +39,7 @@ struct LogicalSession {
   // Diagnostics group id for one logical client. The original client may open
   // several physical World sockets that all resume into this one world state.
   std::uint64_t group{};
-  std::string identity, connection_token;
+  std::string identity, connection_token, name;
   std::uint32_t epoch{}, world_tick{}, last_confirmed_tick{}, request_ack{}, reliable_sequence{2};
   std::uint32_t last_projection_tick{};
   // The original client opens on a start page until it asks to play. This

@@ -146,6 +146,39 @@ constexpr char migration_6[] =
     "CREATE TABLE mob_defeat_events("
     "key TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES profiles(account)) WITHOUT ROWID;";
 
+// The original dialog states 3~13 chars from [A-Za-z0-9_-], at least three
+// alphanumeric chars and no consecutive _- pair. A nickname is permanent and
+// unique; SQLite NOCASE is sufficient because the accepted alphabet is ASCII.
+constexpr char migration_7[] =
+    "ALTER TABLE profiles ADD COLUMN name TEXT;"
+    "CREATE UNIQUE INDEX profiles_name_unique ON profiles(name COLLATE NOCASE) "
+    "WHERE name IS NOT NULL;";
+
+bool valid_nickname(const std::string& value) {
+  if (value.size() < 3 || value.size() > 13) {
+    return false;
+  }
+  std::size_t alphanumeric{};
+  char previous{};
+  for (const char raw : value) {
+    const auto character = static_cast<unsigned char>(raw);
+    const bool digit = character >= '0' && character <= '9';
+    const bool letter = (character >= 'a' && character <= 'z') ||
+                        (character >= 'A' && character <= 'Z');
+    if (!digit && !letter && character != '_' && character != '-') {
+      return false;
+    }
+    if (digit || letter) {
+      ++alphanumeric;
+    }
+    if ((character == '_' || character == '-') && (previous == '_' || previous == '-')) {
+      return false;
+    }
+    previous = static_cast<char>(character);
+  }
+  return alphanumeric >= 3;
+}
+
 std::vector<EquipmentEntry> read_equipment(sqlite3* db, const std::string& token) {
   Statement select(db, "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot");
   select.text(db, 1, token);
@@ -237,7 +270,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 6) {
+    if (schema > 7) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -249,7 +282,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 6) {
+    if (schema > 7) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -280,6 +313,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_6);
       record_migration(db_, 6, migration_6);
       execute(db_, "PRAGMA user_version=6");
+    }
+    if (schema < 7) {
+      execute(db_, migration_7);
+      record_migration(db_, 7, migration_7);
+      execute(db_, "PRAGMA user_version=7");
     }
     migration.commit();
   } catch (...) {
@@ -670,6 +708,71 @@ std::int64_t Guests::experience(const std::string& token) const {
   Statement select(db_, "SELECT experience FROM profiles WHERE account=?1");
   select.text(db_, 1, token);
   return select.step(db_) == SQLITE_ROW ? sqlite3_column_int64(select.value, 0) : 0;
+}
+
+std::string Guests::name(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement select(db_, "SELECT name FROM profiles WHERE account=?1");
+  select.text(db_, 1, token);
+  return select.step(db_) == SQLITE_ROW ? column_text(select.value, 0) : std::string{};
+}
+
+NameResult Guests::set_name(const std::string& token, const std::string& value) {
+  if (!bounded_text(token, 128) || !valid_nickname(value)) {
+    return {false, false, 0, {}, "invalid-name"};
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  std::string current;
+  std::int64_t version{};
+  {
+    Statement profile(db_, "SELECT name,version FROM profiles WHERE account=?1");
+    profile.text(db_, 1, token);
+    if (profile.step(db_) != SQLITE_ROW) {
+      return {false, false, 0, {}, "unknown-account"};
+    }
+    current = column_text(profile.value, 0);
+    version = sqlite3_column_int64(profile.value, 1);
+  }
+  if (current == value) {
+    transaction.commit();
+    return {true, true, static_cast<std::uint64_t>(version), current, {}};
+  }
+  if (!current.empty()) {
+    return {false, false, 0, current, "name-permanent"};
+  }
+  {
+    Statement taken(db_,
+                    "SELECT account FROM profiles WHERE name=?1 COLLATE NOCASE AND account<>?2");
+    taken.text(db_, 1, value);
+    taken.text(db_, 2, token);
+    if (taken.step(db_) == SQLITE_ROW) {
+      return {false, false, 0, {}, "name-taken"};
+    }
+  }
+  if (version == std::numeric_limits<std::int64_t>::max()) {
+    return {false, false, 0, {}, "profile-version-exhausted"};
+  }
+  {
+    // Only an unset name can be committed; a concurrent writer's value is
+    // preserved instead of overwritten.
+    Statement update(db_, "UPDATE profiles SET name=?1,version=version+1 "
+                         "WHERE account=?2 AND name IS NULL");
+    update.text(db_, 1, value);
+    update.text(db_, 2, token);
+    update.step(db_);
+    if (sqlite3_changes(db_) != 1) {
+      return {false, false, 0, {}, "name-permanent"};
+    }
+  }
+  {
+    Statement read(db_, "SELECT version FROM profiles WHERE account=?1");
+    read.text(db_, 1, token);
+    read.step(db_);
+    version = sqlite3_column_int64(read.value, 0);
+  }
+  transaction.commit();
+  return {true, false, static_cast<std::uint64_t>(version), value, {}};
 }
 
 std::uint64_t Guests::profile_version(const std::string& token) const {

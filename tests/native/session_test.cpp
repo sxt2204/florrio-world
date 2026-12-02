@@ -164,6 +164,19 @@ void request_boundaries() {
     rejects([&] { wire::parse_client_requests(batch(0, {{1, 93, truncated}})); },
             "Truncated chat submission accepted");
   }
+  const auto nickname = wire::Writer{}.cstring("Tester").bytes;
+  const auto named =
+      wire::parse_client_requests(batch(0, {{1, 68, nickname}, {2, 25, {1}}}));
+  require(named.records.size() == 2 && !named.opaque_tail &&
+              named.records[0].payload == nickname && named.records[1].payload == Bytes{1} &&
+              named.max_complete_sequence() == 2,
+          "Nickname submission blocked the following Ready request");
+  for (std::size_t missing = 1; missing <= nickname.size(); ++missing) {
+    auto truncated = nickname;
+    truncated.resize(truncated.size() - missing);
+    rejects([&] { wire::parse_client_requests(batch(0, {{1, 68, truncated}})); },
+            "Truncated nickname submission accepted");
+  }
   // Original f1938 emits 53 periodically, even during ordinary movement.
   // A later input/Abandon must remain parseable and cumulatively acknowledgeable.
   const Bytes scale{0x01, 0x00, 0x80, 0x3f};
@@ -199,6 +212,59 @@ void request_boundaries() {
   }
   rejects([] { wire::parse_client_ack(Bytes{4, 0, 1, 2}); }, "Receipt trailing bytes accepted");
   rejects([] { wire::parse_resume_hello(Bytes{49, 0}); }, "Empty resume token accepted");
+}
+std::string reliable_nickname(const Bytes& logical) {
+  wire::Reader envelope(logical);
+  require(envelope.u8() == 5 && envelope.varuint() == 0, "Unexpected reliable envelope");
+  auto ciphertext = envelope.take(envelope.remaining());
+  Bytes plaintext(ciphertext.begin(), ciphertext.end());
+  for (std::size_t i = 0; i < plaintext.size(); ++i) {
+    plaintext[i] ^= wire::reliable_payload_key[i & 255];
+  }
+  wire::Reader commands(plaintext);
+  (void)commands.varuint();
+  require(commands.varuint() == 59, "Nickname update did not use command 59");
+  auto body = commands.take(commands.varuint());
+  wire::Reader reader(body);
+  require(reader.varuint() == 11, "Unexpected profile version");
+  (void)reader.cstring(128);
+  (void)reader.cstring(96);
+  return reader.cstring(96);
+}
+void nickname_session(florr::app::Sessions& sessions, florr::store::Guests& guests) {
+  Client client(sessions);
+  const auto token = client.identify();
+  require(guests.name(token).empty(), "Fresh guest unexpectedly had a nickname");
+  const auto accepted = client.send(batch(0, {{1, 68, wire::Writer{}.cstring("Tester").bytes}}));
+  require(!accepted.close && accepted.frames.size() == 1,
+          "Accepted nickname did not deliver one profile update");
+  const auto logical = client.consume(accepted);
+  require(logical.size() == 1 && reliable_nickname(logical.front()) == "Tester",
+          "Accepted nickname was not delivered through the profile");
+  require(guests.name(token) == "Tester", "Accepted nickname was not persisted");
+
+  const auto repeated = client.send(batch(0, {{2, 68, wire::Writer{}.cstring("Tester").bytes}}));
+  require(!repeated.close && repeated.frames.size() == 1 &&
+              reliable_nickname(client.consume(repeated).front()) == "Tester",
+          "Idempotent nickname retry did not resend the accepted profile");
+
+  const auto changed = client.send(batch(0, {{3, 68, wire::Writer{}.cstring("Other").bytes}}));
+  require(!changed.close && changed.frames.size() == 1,
+          "Permanent name change lacked rejection feedback");
+  (void)client.consume(changed);
+  require(guests.name(token) == "Tester", "A later request replaced the permanent nickname");
+
+  Client second(sessions);
+  const auto other = second.identify();
+  const auto taken = second.send(batch(0, {{1, 68, wire::Writer{}.cstring("tester").bytes}}));
+  require(!taken.close && taken.frames.size() == 1, "Duplicate nickname lacked feedback");
+  (void)second.consume(taken);
+  require(guests.name(other).empty(), "Duplicate nickname was committed to a second account");
+
+  const auto invalid = second.send(batch(0, {{2, 68, wire::Writer{}.cstring("ab").bytes}}));
+  require(!invalid.close && invalid.frames.size() == 1, "Invalid nickname lacked feedback");
+  (void)second.consume(invalid);
+  require(guests.name(other).empty(), "Invalid nickname was committed");
 }
 void command_two_session(florr::app::Sessions& sessions) {
   Client client(sessions);
@@ -726,6 +792,7 @@ int main() {
     florr::app::Sessions sessions(guests);
     request_boundaries();
     command_two_session(sessions);
+    nickname_session(sessions, guests);
     chat_session(sessions);
     idle_renderer_session(sessions);
     reliable_session(sessions);

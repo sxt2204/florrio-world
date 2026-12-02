@@ -304,6 +304,22 @@
           ]
         },
         {
+          "command": 68,
+          "fields": [
+            "cstring nickname"
+          ],
+          "meaning": "Original title name-dialog submission. The host validates the dialog's stated 3~13 char [A-Za-z0-9_-] rule, commits the nickname once and uniquely, then sends command 59 with it in the third profile string. A rejected name is not stored; command 52 carries the reason.",
+          "boundary": "Exactly one C string. An original-browser dialog submission of 'Tester' emitted 54 65 73 74 65 72 00 followed by a Ready record 06 19 01 in the same request batch.",
+          "writer": "f4319 -> f543 (cstring into the reliable request buffer)",
+          "localReader": "requests.hpp:parse_client_requests; app/session.cpp",
+          "evidenceLevel": "static-and-original-browser-input",
+          "verification": [
+            "world_session:request_boundaries",
+            "world_session:nickname_session",
+            "tools/client/name-test.mjs"
+          ]
+        },
+        {
           "command": 74,
           "fields": [
             "u8 exitStatus"
@@ -634,12 +650,12 @@
       {
         "id": "reliable-client-requests",
         "opcode": 1,
-        "evidence": "1 periodic renderer state, 2 hotbar/reserve activation and 93 chat boundary accepted; 26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied"
+        "evidence": "1 periodic renderer state, 2 hotbar/reserve activation and 93 chat boundary accepted; 26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied; 68 permanent nickname accepted, persisted and projected through profile 59 and world entity names"
       },
       {
         "id": "reliable-server-commands",
         "opcode": 5,
-        "evidence": "identity 8, profile 59, pickup notice 24 and notice 52 consumed; profile carries absolute inventory after durable pickup commit; system message rendered through the development fixture"
+        "evidence": "identity 8, profile 59, pickup notice 24 and notice 52 consumed; profile carries absolute inventory after durable pickup commit and the permanent nickname in its third string; system message rendered through the development fixture"
       },
       {
         "id": "world-snapshot",

@@ -249,6 +249,9 @@ class WorldInstance {
   void set_drop_epoch(std::string epoch);
 
   void enqueue_join(core::AccountId account, core::ConnectionId connection);
+  // Display-only permanent nickname for one account. Applied at a tick
+  // boundary, before joins, so a new player profile uses it immediately.
+  void enqueue_name(core::AccountId account, std::string name);
   void enqueue_loadout(core::AccountId account, const Loadout& loadout);
   [[nodiscard]] const Loadout* loadout(core::AccountId account) const;
   void enqueue_leave(core::ConnectionId connection, sim::LeaveKind kind);
@@ -361,6 +364,7 @@ class WorldInstance {
   std::map<core::EntityId, EntityProfile> profiles_;
   std::vector<PetalSlot> petal_slots_;
   std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
+  std::map<core::AccountId, std::string> names_, pending_names_;
   std::deque<JoinQueueEntry> join_queue_;
   std::deque<LeaveQueueEntry> leave_queue_;
   std::map<core::ConnectionId, InputQueueEntry> input_queue_;

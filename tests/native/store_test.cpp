@@ -136,8 +136,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 6 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 6 &&
+  require(inspect.scalar("PRAGMA user_version") == 7 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 7 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -450,12 +450,50 @@ void mob_experience(const std::filesystem::path& path) {
               guests.mob_defeats(account).front().count == 4,
           "XP must stay exactly representable in the client while Gallery credits continue");
 }
+void permanent_nickname(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto first = guests.identify("").token;
+  const auto second = guests.identify("").token;
+  require(guests.name(first).empty() && guests.name(second).empty(),
+          "Fresh profiles unexpectedly carried a nickname");
+  for (const std::string invalid : {"", "ab", "abcdefghijklmn", "ab cd", "a__bc", "a--bc", "_-_-",
+                                    "abc\n", "a-b", "___"}) {
+    const auto result = guests.set_name(first, invalid);
+    require(!result.committed && result.error == "invalid-name",
+            "Invalid nickname was accepted");
+  }
+  require(guests.name(first).empty(), "Rejected nickname changed the stored profile");
+
+  const auto version = guests.profile_version(first);
+  const auto accepted = guests.set_name(first, "Flower_1");
+  require(accepted.committed && !accepted.replayed && accepted.name == "Flower_1" &&
+              accepted.version == version + 1 && guests.name(first) == "Flower_1",
+          "Valid nickname was not committed once with a profile version advance");
+  const auto retried = guests.set_name(first, "Flower_1");
+  require(retried.committed && retried.replayed && retried.version == accepted.version,
+          "An identical nickname retry must be idempotent");
+  const auto changed = guests.set_name(first, "Flower_2");
+  require(!changed.committed && changed.error == "name-permanent" &&
+              guests.name(first) == "Flower_1",
+          "A permanent nickname was replaced");
+  const auto taken = guests.set_name(second, "flower_1");
+  require(!taken.committed && taken.error == "name-taken" && guests.name(second).empty(),
+          "Case-insensitive duplicate nickname was accepted");
+  const auto other = guests.set_name(second, "Second_F");
+  require(other.committed && other.name == "Second_F", "Second account could not choose a name");
+  {
+    florr::store::Guests reopened(path);
+    require(reopened.name(first) == "Flower_1" && reopened.name(second) == "Second_F",
+            "Nicknames did not survive a store restart");
+  }
+}
 }  // namespace
 
 int main() {
   try {
     TemporaryDirectory temporary;
     identities_and_restart(temporary.path / "identities.sqlite");
+    permanent_nickname(temporary.path / "names.sqlite");
     concurrent_claim(temporary.path / "race.sqlite");
     failure_boundaries(temporary.path / "failure.sqlite");
     starter_for_existing_accounts(temporary.path / "starter.sqlite");
