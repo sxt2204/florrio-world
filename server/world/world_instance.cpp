@@ -22,6 +22,11 @@ constexpr double motion_damping = 0.992;
 constexpr double motion_drag_scale = 124.99999999999989;
 constexpr double velocity_epsilon = 2.220446049250313e-16;
 
+double mob_radius_for_rarity(const MobDefinition& definition, Rarity rarity) {
+  constexpr double radius_increase_per_tier = 0.15;
+  return definition.simulation_radius * (1.0 + radius_increase_per_tier * client_rarity(rarity));
+}
+
 // Interpolate Garden's difficulty bands. Relative rarity weights and
 // population timing are local settings, independent of the client display.
 double rarity_center(double difficulty) {
@@ -74,10 +79,10 @@ WorldInstance::WorldInstance(core::WorldInstanceId id, std::shared_ptr<const Gar
     throw std::invalid_argument("WorldInstance requires a valid identity");
   }
   spawn_slots_.reserve(map_->spawn_areas().size());
-  const double spacing = map_->tile_size() * 4;
+  constexpr double area_per_mob = 1000.0 * 1000.0;
   for (const auto& area : map_->spawn_areas()) {
-    const double capacity = std::clamp(
-        std::ceil(area.area / (spacing * spacing) * area.density), 0.0, 32.0);
+    const double capacity = std::min(std::ceil(area.area / area_per_mob * area.density),
+                                     static_cast<double>(maximum_ecology_mobs));
     spawn_slots_.push_back({&area, area.extra_spawn_delay, static_cast<std::size_t>(capacity)});
   }
   authority_.set_movement_filter([this](core::EntityId body, core::Vec2 from, core::Vec2 target) {
@@ -745,7 +750,8 @@ void WorldInstance::update_spawn_areas() {
         return slot.population < slot.capacity && slot.next_spawn <= elapsed_;
       })) return;
 
-  auto occupied = store_.snapshot();
+  rebuild_index(false);
+  std::vector<std::size_t> nearby;
   auto population = std::size_t{};
   for (const auto& slot : spawn_slots_) population += slot.population;
   for (std::size_t index = 0; index < spawn_slots_.size(); ++index) {
@@ -770,7 +776,7 @@ void WorldInstance::update_spawn_areas() {
       const auto rarity = choose_spawn_rarity(definition, area.difficulty,
                                               rng_.unit(core::RngStream::ecology));
       if (!rarity) break;
-      const double radius = definition.simulation_radius;
+      const double radius = mob_radius_for_rarity(definition, *rarity);
       bool spawned = false;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
         ++slot.attempted_positions;
@@ -778,17 +784,18 @@ void WorldInstance::update_spawn_areas() {
             std::lerp(area.bounds.min_x, area.bounds.max_x, rng_.unit(core::RngStream::ecology)),
             std::lerp(area.bounds.min_y, area.bounds.max_y, rng_.unit(core::RngStream::ecology))};
         if (!area.contains(position) || map_->blocked(position, radius)) continue;
-        if (std::ranges::any_of(occupied, [&](const auto& body) {
-              const auto* other = profile(body.id);
-              return body.alive && other && core::overlaps(position, radius, body.position, other->radius);
+        const auto bounds = core::aabb_around(position, radius);
+        entity_index_.query(bounds, nearby);
+        if (std::ranges::any_of(nearby, [&](const auto candidate) {
+              const auto* body = store_.find_slot(candidate);
+              const auto* other = body ? profile(body->id) : nullptr;
+              return other && core::overlaps(position, radius, body->position, other->radius);
             })) continue;
-        spawn_area_hint_ = static_cast<int>(index);
         const auto entity = spawn_mob_from_catalog(choice->kind, *rarity, position);
-        spawn_area_hint_ = -1;
         auto& value = profiles_.at(entity);
         value.speed = 0;
         value.spawn_area = index;
-        occupied.push_back(*store_.find(entity));
+        entity_index_.insert(entity.slot, bounds);
         ++slot.population;
         ++slot.successful_spawns;
         ++population;
@@ -1087,7 +1094,8 @@ core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity,
   }
   const auto& rules = *definition.rarities[rarity];
   const double health = rules.health.value_or(1.0);
-  const auto entity = spawn_mob(kind, position, definition.simulation_radius, health);
+  const double radius = mob_radius_for_rarity(definition, rarity);
+  const auto entity = spawn_mob(kind, position, radius, health);
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
   value.damage = rules.damage.value_or(0.0);
@@ -1124,14 +1132,14 @@ core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity,
                          behavior_value.mechanic("aggroRadiusScale", 1.0);
     if (behavior_value.segment_body != Mob::none && behavior_value.segment_count > 1) {
       core::EntityId leader = entity;
-      const core::Vec2 spacing{definition.simulation_radius * 1.4, 0};
+      const core::Vec2 spacing{radius * 1.4, 0};
       // Body segments have no catalogue stat rows (status: missing); they
       // inherit a share of the head's stats instead.
       const double segment_health = std::max(1.0, value.max_health * 0.5);
       for (int index = 1; index < behavior_value.segment_count; ++index) {
         const auto segment_position = position - spacing * static_cast<double>(index);
         const auto segment = spawn_mob(behavior_value.segment_body, segment_position,
-                                       definition.simulation_radius, segment_health);
+                                       radius, segment_health);
         {
           auto& segment_profile = profiles_.at(segment);
           segment_profile.rarity = rarity;
@@ -1139,14 +1147,11 @@ core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity,
           segment_profile.armor = value.armor;
           segment_profile.invisible = value.invisible;
           segment_profile.segment = true;
-          if (spawn_area_hint_ >= 0) {
-            segment_profile.spawn_area = static_cast<std::size_t>(spawn_area_hint_);
-          }
         }
         auto& brain = mob_brains_[segment];
         brain.behavior = &catalog_->mob_behavior(behavior_value.segment_body);
         brain.leader = leader;
-        brain.follow_distance = definition.simulation_radius * 1.3;
+        brain.follow_distance = radius * 1.3;
         brain.home = segment_position;
         brain.attack_timer = elapsed_ + 0.6;
         leader = segment;

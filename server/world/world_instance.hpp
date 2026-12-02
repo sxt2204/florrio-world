@@ -98,7 +98,7 @@ struct EntityProfile {
   double lifetime{};
   double next_action_time{};
   std::optional<std::pair<Mob, Rarity>> killer_mob;
-  std::optional<std::size_t> spawn_area;
+  std::optional<std::size_t> spawn_area;  // Set for mobs counted in a spawn area's population.
   // Combat and status state shared by every body kind. Armor is catalogue
   // Armor for mobs, and equipped-petal armor for flowers. Evasion is 0..1.
   double armor{};
@@ -505,7 +505,6 @@ class WorldInstance {
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
   std::map<core::EntityId, MobBrain> mob_brains_;
-  int spawn_area_hint_{-1};
   std::map<core::LifeId, PlayerStats> stats_;
   std::map<core::LifeId, double> mana_;
   std::vector<PetalSlot> petal_slots_;

@@ -285,6 +285,25 @@ void catalog_spawns_every_entity() {
   check(instance.bodies().size() == before, "rejected enum spawns leave no partial entities");
 }
 
+void mob_radii_follow_rarity() {
+  w::WorldInstance instance(core::WorldInstanceId(6), garden(), 6, content_catalog());
+  for (const auto kind : {w::Mob::rock, w::Mob::ant_baby, w::Mob::jellyfish}) {
+    const auto& definition = instance.catalog()->mob(kind);
+    double previous_radius = 0;
+    for (const auto& tier : w::rarity_registry) {
+      if (!definition.rarities[tier.kind]) continue;
+      const auto id = instance.spawn_mob_from_catalog(kind, tier.kind, instance.spawn_point());
+      const auto mob = instance.view(id);
+      const double expected = definition.simulation_radius * (1.0 + 0.15 * tier.client_id);
+      check(mob && mob->radius > previous_radius && std::abs(mob->radius - expected) < 1e-9 &&
+                mob->collision_radius == mob->radius,
+            "higher rarity increases both display and collision radius: " +
+                std::string(definition.name) + " / " + std::string(tier.sid));
+      if (mob) previous_radius = mob->radius;
+    }
+  }
+}
+
 void join_move_and_duplicate() {
   w::WorldInstance instance(core::WorldInstanceId(1), garden(), 7, content_catalog());
   check(instance.spawn_area_count() == 41, "world retains all Garden spawn containers");
@@ -417,15 +436,24 @@ void garden_ecology() {
 
   world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
   world.step(0.05);
+  const auto initial_zones = world.spawn_area_status();
+  for (std::size_t index = 0; index < areas.size(); ++index) {
+    const auto& area = areas[index];
+    if (area.area < 1000000 || area.density < 1 || area.density > 2) continue;
+    const double density = initial_zones[index].population / (area.area / 1000000);
+    check(density >= 1 && density <= 2,
+          "Garden area " + std::to_string(index) + " spawns 1 to 2 mobs per million square units");
+  }
   std::set<w::Mob> species;
   std::set<w::Rarity> rarities;
   core::EntityId victim;
+  core::EntityId segment;
   std::size_t victim_area{};
   for (const auto& entity : world.visible_entities()) {
     if (entity.kind != w::EntityKind::mob) continue;
     const auto* profile = world.profile(entity.id);
     if (profile->segment) {
-      // Centipede/leech body segments follow a head from the same pool.
+      segment = entity.id;
       continue;
     }
     if (!profile->spawn_area) {
@@ -448,6 +476,10 @@ void garden_ecology() {
   }
   check(species.size() > 3 && rarities.size() > 3 && victim.valid() && population(delayed) == 0,
         "production population follows diverse map pools, rarity bands and the initial delay");
+  check(segment.valid() && world.erase_entity(segment) &&
+            std::ranges::equal(initial_zones, world.spawn_area_status(), {},
+                               &w::SpawnAreaStatus::population, &w::SpawnAreaStatus::population),
+        "removing a mob segment does not free a spawn slot");
 
   const auto initial = population(victim_area);
   world.erase_entity(victim);
@@ -516,6 +548,7 @@ int main() {
     spawn_area_metrics();
     map_contract();
     catalog_spawns_every_entity();
+    mob_radii_follow_rarity();
     join_move_and_duplicate();
     death_respawn_and_leave();
     garden_ecology();

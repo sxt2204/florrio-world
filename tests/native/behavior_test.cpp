@@ -159,16 +159,24 @@ void mob_summons() {
 void mob_segments() {
   auto instance = make_world();
   const auto start = instance->bodies().find(player(*instance).body)->position;
-  const auto head = instance->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::common,
+  const auto head = instance->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::rare,
                                                      start + core::Vec2{260, 0});
+  const auto head_position = instance->bodies().find(head)->position;
+  const double head_radius = instance->profile(head)->radius;
   std::size_t segments = 0;
   for (const auto& entity : instance->visible_entities()) {
     if (entity.kind != w::EntityKind::mob) continue;
     const auto* value = instance->profile(entity.id);
-    if (value && value->segment) ++segments;
+    if (!value || !value->segment) continue;
+    ++segments;
+    check(entity.rarity == w::Rarity::rare && entity.radius == head_radius &&
+              entity.collision_radius == head_radius,
+          "Centipede segments inherit the head's scaled radius");
+    const double offset = (head_position - entity.position).length();
+    check(std::abs(offset - head_radius * 1.4 * static_cast<double>(segments)) < 1e-9,
+          "Centipede segment spacing uses the scaled radius");
   }
   check(segments == 9, "Centipede spawns nine body segments behind its head");
-  const auto head_position = instance->bodies().find(head)->position;
   step(*instance, 30);
   check(instance->events().size() > 0, "a segmented mob steps deterministically");
   const auto moved = instance->bodies().find(head)->position;

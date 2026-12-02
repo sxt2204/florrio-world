@@ -18,8 +18,8 @@ inline constexpr double tau = 6.28318530717958647692;
 inline constexpr double velocity_epsilon = 2.220446049250313e-16;
 inline constexpr std::size_t maximum_event_log = 2048;
 inline constexpr std::size_t maximum_drops = 1024;
-inline constexpr std::size_t maximum_entities = 4096;
-inline constexpr std::size_t maximum_ecology_mobs = 1024;
+inline constexpr std::size_t maximum_entities = 8192;
+inline constexpr std::size_t maximum_ecology_mobs = 4096;
 inline constexpr double mob_respawn_seconds = 4;
 inline constexpr double mob_drop_lifetime = 90;
 

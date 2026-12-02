@@ -166,9 +166,6 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     const auto position = body->position + core::Vec2{std::cos(angle), std::sin(angle)} *
                                               (mob.radius + 18);
     const auto spawned = spawn_mob_from_catalog(summon->summon_kind, mob.rarity, position);
-    if (auto* spawned_profile = profile(spawned)) {
-      spawned_profile->spawn_area = mob.spawn_area;
-    }
     record("mob-summon", spawned, {}, position, 1, std::string(mob_sid(summon->summon_kind)));
   }
   brain.summon_timer = elapsed_ + std::max(1.0, summon->interval_seconds);
