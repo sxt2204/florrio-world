@@ -199,6 +199,14 @@ struct MobDefeat {
   std::uint32_t experience;
 };
 
+struct SpawnAreaStatus {
+  std::size_t capacity{};
+  std::size_t population{};
+  double next_attempt{};
+  std::uint64_t attempted_positions{};
+  std::uint64_t successful_spawns{};
+};
+
 class WorldInstance {
  public:
   WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1,
@@ -211,7 +219,10 @@ class WorldInstance {
   [[nodiscard]] const GardenMap& map() const { return *map_; }
   [[nodiscard]] std::uint64_t tick() const { return tick_; }
   [[nodiscard]] const sim::EntityStore& bodies() const { return store_; }
-  [[nodiscard]] sim::EntityStore& bodies() { return store_; }
+  [[nodiscard]] sim::EntityStore& bodies() {
+    interest_index_current_ = false;
+    return store_;
+  }
   [[nodiscard]] const sim::PlayerRegistry& players() const { return players_; }
   [[nodiscard]] sim::PlayerRegistry& players() { return players_; }
   [[nodiscard]] const sim::LifeAuthority& authority() const { return authority_; }
@@ -251,6 +262,8 @@ class WorldInstance {
 
   [[nodiscard]] std::optional<WorldEntityView> view(core::EntityId id) const;
   [[nodiscard]] std::vector<WorldEntityView> visible_entities() const;
+  [[nodiscard]] std::vector<WorldEntityView> entities_in_interest(core::Vec2 center,
+                                                                 double radius) const;
   [[nodiscard]] const EntityProfile* profile(core::EntityId id) const;
   [[nodiscard]] EntityProfile* profile(core::EntityId id);
 
@@ -274,6 +287,7 @@ class WorldInstance {
   [[nodiscard]] core::Vec2 spawn_point() const { return map_->spawn_point(); }
   [[nodiscard]] std::string digest() const;
   [[nodiscard]] std::size_t spawn_area_count() const { return spawn_slots_.size(); }
+  [[nodiscard]] std::vector<SpawnAreaStatus> spawn_area_status() const;
 
  private:
   const PetalDefinition& petal_definition(Petal kind) const;
@@ -329,8 +343,8 @@ class WorldInstance {
   void update_spawn_areas();
   void separate_players();
   void apply_fixture(std::string_view name);
-  void rebuild_index();
-  core::Vec2 available_spawn() const;
+  void rebuild_index(bool for_projection);
+  std::optional<core::Vec2> available_spawn() const;
   void record(std::string type, core::EntityId entity, core::LifeId life, core::Vec2 position,
               double value = 0, std::string cause = {}, core::EntityId attacker = {},
               core::AccountId owner = {}, core::LifeId attacker_life = {});
@@ -367,11 +381,14 @@ class WorldInstance {
   std::uint64_t event_sequence_{};
   double elapsed_{};
   core::QuadTree entity_index_;
+  bool interest_index_current_{};
   struct SpawnSlot {
     const MapSpawnArea* area{};
     double next_spawn{};
     std::size_t capacity{};
     std::size_t population{};
+    std::uint64_t attempted_positions{};
+    std::uint64_t successful_spawns{};
   };
   std::vector<SpawnSlot> spawn_slots_;
   std::uint64_t tick_{};

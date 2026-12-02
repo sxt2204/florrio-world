@@ -148,6 +148,29 @@ bool shape_hits(const CollisionShape& shape, core::Vec2 center, double radius) {
   }
   return false;
 }
+
+bool swept_circle_hits_edge(core::Vec2 from, core::Vec2 to, double radius,
+                            core::Vec2 first, core::Vec2 second) {
+  const auto cross = [](core::Vec2 a, core::Vec2 b) { return a.x * b.y - a.y * b.x; };
+  const auto path = to - from;
+  const auto edge = second - first;
+  const double divisor = cross(path, edge);
+  if (divisor != 0) {
+    const auto relative = first - from;
+    const double along_path = cross(relative, edge) / divisor;
+    const double along_edge = cross(relative, path) / divisor;
+    if (along_path > 0 && along_path < 1 && along_edge >= 0 && along_edge <= 1) {
+      return true;
+    }
+  }
+  if (radius == 0) return false;
+  const double radius_squared = radius * radius;
+  // For disjoint planar segments, the closest pair includes at least one endpoint.
+  return edge_distance_squared(first, from, to) < radius_squared ||
+         edge_distance_squared(second, from, to) < radius_squared ||
+         edge_distance_squared(from, first, second) < radius_squared ||
+         edge_distance_squared(to, first, second) < radius_squared;
+}
 }  // namespace
 
 bool MapSpawnArea::contains(core::Vec2 position) const {
@@ -221,6 +244,8 @@ GardenMap GardenMap::load_from_text(std::string_view text_value,
     shape.rectangle = shape.points.size() == 4 && shape.bounds.min_x == shape.points[0].x &&
                       shape.bounds.min_y == shape.points[0].y &&
                       shape.bounds.max_x == shape.points[1].x &&
+                      shape.bounds.min_y == shape.points[1].y &&
+                      shape.bounds.max_x == shape.points[2].x &&
                       shape.bounds.max_y == shape.points[2].y &&
                       shape.points[3].x == shape.points[0].x &&
                       shape.points[3].y == shape.points[2].y;
@@ -336,31 +361,62 @@ core::Vec2 GardenMap::resolve_move(core::Vec2 from, core::Vec2 delta, double rad
     return from;
   }
   const double length = delta.length();
-  if (!(length > 0) || blocked(from, radius)) {
+  const auto target = from + delta;
+  if (!(length > 0) || !std::isfinite(length) || !target.finite() || blocked(from, radius)) {
     return from;
   }
+  std::vector<std::size_t> candidates;
+  const auto path_blocked = [&](core::Vec2 start, core::Vec2 end) {
+    if (!bounds_.contains(core::aabb_around(end, radius))) return true;
+    index_->query({std::min(start.x, end.x) - radius, std::min(start.y, end.y) - radius,
+                   std::max(start.x, end.x) + radius, std::max(start.y, end.y) + radius},
+                  candidates);
+    for (const auto index : candidates) {
+      const auto& shape = collision_[index];
+      if (shape_hits(shape, end, radius)) return true;
+      for (std::size_t i = 0, j = shape.points.size() - 1; i < shape.points.size(); j = i++) {
+        if (swept_circle_hits_edge(start, end, radius, shape.points[j], shape.points[i])) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+  if (!path_blocked(from, target)) return target;
+
   const double maximum_step = std::max(radius * 0.5, 1.0);
-  const auto steps = static_cast<int>(std::ceil(length / maximum_step));
+  // Sweeping each step keeps wall sliding bounded even for large displacements.
+  const auto steps = static_cast<int>(std::clamp(std::ceil(length / maximum_step), 1.0, 256.0));
   const core::Vec2 increment = delta / static_cast<double>(steps);
   core::Vec2 position = from;
   for (int i = 0; i < steps; ++i) {
     const auto candidate = position + increment;
-    if (!blocked(candidate, radius)) {
+    if (!path_blocked(position, candidate)) {
       position = candidate;
       continue;
     }
-    bool slid = false;
+    const auto before_slide = position;
     const core::Vec2 horizontal{position.x + increment.x, position.y};
-    if (!blocked(horizontal, radius)) {
+    if (horizontal != position && !path_blocked(position, horizontal)) {
       position = horizontal;
-      slid = true;
     }
     const core::Vec2 vertical{position.x, position.y + increment.y};
-    if (!blocked(vertical, radius)) {
+    if (vertical != position && !path_blocked(position, vertical)) {
       position = vertical;
-      slid = true;
     }
-    if (!slid) {
+    if (position == before_slide) {
+      // Every prefix of the path up to the first contact is safe.
+      double low = 0;
+      double high = 1;
+      for (int j = 0; j < 32; ++j) {
+        const double middle = (low + high) * 0.5;
+        if (path_blocked(position, position + increment * middle)) {
+          high = middle;
+        } else {
+          low = middle;
+        }
+      }
+      position += increment * low;
       break;
     }
   }

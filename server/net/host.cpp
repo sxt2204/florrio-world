@@ -35,6 +35,7 @@ struct Connection : std::enable_shared_from_this<Connection> {
   beast::flat_buffer buffer;
   http::request<http::string_body> request;
   asio::steady_timer timer;
+  asio::steady_timer write_deadline;
   florr::app::Session app;
   Host& host;
   std::deque<florr::app::Bytes> outgoing;
@@ -202,6 +203,18 @@ struct Host {
                ",\"phase\":" + std::to_string(petal.phase) +
                ",\"reloadRemaining\":" + std::to_string(petal.reload_remaining) + "}";
     }
+    value += "],\"spawnAreas\":[";
+    first = true;
+    for (const auto& area : world.spawn_area_status()) {
+      if (!first) value += ',';
+      first = false;
+      value += "{\"capacity\":" + std::to_string(area.capacity) +
+               ",\"population\":" + std::to_string(area.population) +
+               ",\"nextAttempt\":" + std::to_string(area.next_attempt) +
+               ",\"successfulSpawns\":" + std::to_string(area.successful_spawns) +
+               ",\"blockedPositions\":" +
+               std::to_string(area.attempted_positions - area.successful_spawns) + "}";
+    }
     value += "],\"events\":[";
     first = true;
     for (const auto& event : world.events()) {
@@ -221,8 +234,8 @@ struct Host {
   }
 };
 Connection::Connection(tcp::socket socket, Host& owner, std::uint64_t connection_id)
-    : ws(std::move(socket)), timer(ws.get_executor()), app(owner.sessions), host(owner),
-      id(connection_id) {}
+    : ws(std::move(socket)), timer(ws.get_executor()), write_deadline(ws.get_executor()),
+      app(owner.sessions), host(owner), id(connection_id) {}
 void Host::configure_dev_access() {
   dev.diagnostic = [this] { return diagnostic(); };
   dev.each_game_session = [this](const std::function<bool(florr::net::DevSession&)>& action) {
@@ -427,18 +440,29 @@ void Connection::deliver(florr::app::Result result) {
     std::cout << "\"}" << std::endl;
   }
   const bool idle = outgoing.empty();
-  for (auto& frame : result.frames) {
-    if (frame.size() > 1024 * 1024 || queued_bytes > 4 * 1024 * 1024 - frame.size() ||
-        outgoing.size() >= 128) {
+  constexpr std::size_t maximum_frame = 1024 * 1024;
+  constexpr std::size_t maximum_queue = 4 * 1024 * 1024;
+  constexpr std::size_t maximum_frames = 128;
+  if (result.frames.size() > maximum_frames - outgoing.size()) {
+    ++host.queue_overflows;
+    stop();
+    return;
+  }
+  auto total = queued_bytes;
+  for (const auto& frame : result.frames) {
+    if (frame.size() > maximum_frame || frame.size() > maximum_queue - total) {
       ++host.queue_overflows;
       stop();
       return;
     }
-    queued_bytes += frame.size();
-    outgoing.push_back(std::move(frame));
-    host.maximum_queued_bytes = std::max(host.maximum_queued_bytes, queued_bytes);
-    host.maximum_queued_frames = std::max(host.maximum_queued_frames, outgoing.size());
+    total += frame.size();
   }
+  for (auto& frame : result.frames) {
+    outgoing.push_back(std::move(frame));
+  }
+  queued_bytes = total;
+  host.maximum_queued_bytes = std::max(host.maximum_queued_bytes, queued_bytes);
+  host.maximum_queued_frames = std::max(host.maximum_queued_frames, outgoing.size());
   if (result.close) {
     closing = true;
     timer.cancel();
@@ -450,8 +474,16 @@ void Connection::deliver(florr::app::Result result) {
   }
 }
 void Connection::write() {
+  write_deadline.expires_after(std::chrono::seconds(5));
+  const auto expires = write_deadline.expiry();
+  write_deadline.async_wait([self = shared_from_this(), expires](beast::error_code error) {
+    if (!error && self->write_deadline.expiry() == expires) self->stop();
+  });
   ws.async_write(asio::buffer(outgoing.front()),
                  [self = shared_from_this()](beast::error_code error, std::size_t) {
+                   if (self->stopped) return;
+                   // Changing the expiry also disarms a handler already queued to run.
+                   self->write_deadline.expires_at(std::chrono::steady_clock::time_point::max());
                    if (error) {
                      self->stop();
                      return;
@@ -481,6 +513,7 @@ void Connection::stop() {
   }
   stopped = true;
   timer.cancel();
+  write_deadline.cancel();
   app.disconnect();
   beast::error_code ignored;
   beast::get_lowest_layer(ws).socket().shutdown(tcp::socket::shutdown_both, ignored);

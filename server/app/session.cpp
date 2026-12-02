@@ -12,6 +12,7 @@
 #include <limits>
 #include <random>
 #include <sstream>
+#include <utility>
 
 namespace florr::app {
 
@@ -267,7 +268,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   if (include_region) {
     records = world_region_records();
   }
-  auto* world = state.world;
+  const auto* world = state.world;
   const auto* player = world->players().find_life(state.life);
   if (player == nullptr || !player->body.valid()) {
     return records;
@@ -275,11 +276,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   const auto* player_body =
       player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto bodies = world->visible_entities();
-  for (const auto& entity : bodies) {
-    if ((entity.position - center).length() > 4096) {
-      continue;
-    }
+  for (const auto& entity : world->entities_in_interest(center, 4096)) {
     auto entity_records = world_entity_records(state, entity);
     records.insert(records.end(), entity_records.begin(), entity_records.end());
   }
@@ -295,8 +292,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   return records;
 }
 std::vector<Bytes> world_delta_records(LogicalSession& state) {
-  auto* world = state.world;
-  const auto bodies = world->visible_entities();
+  const auto* world = state.world;
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
   std::set<core::EntityId> present;
@@ -304,10 +300,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
   const auto* player_body =
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto player_position = player_body != nullptr ? player_body->position : world->spawn_point();
-  for (const auto& entity : bodies) {
-    if ((entity.position - player_position).length() > 4096) {
-      continue;
-    }
+  for (const auto& entity : world->entities_in_interest(player_position, 4096)) {
     present.insert(entity.id);
     if (entity.kind == world::EntityKind::player && state.wire_handles.contains(entity.id)) {
       const auto equipment = projected_equipment(state, entity);
@@ -1053,7 +1046,7 @@ Result Session::tick_world() {
   state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   const auto* player = world->players().find_life(state_->life);
   // The client follows the zero-health body until the player leaves the run.
-  if (player != nullptr && world->bodies().find(player->body) != nullptr) {
+  if (player != nullptr && std::as_const(*world).bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
       records = world_baseline_records(*state_);
       state_->spawn_pending = false;
@@ -1332,7 +1325,7 @@ std::string Session::diagnostic() const {
          ",\"bodySlot\":" + std::to_string(state.body.slot) +
          ",\"bodyGeneration\":" + std::to_string(state.body.generation) +
          ",\"bodyX\":" + [&]() {
-           if (auto* world = sessions_.world(); world != nullptr && state.body.valid()) {
+           if (const auto* world = sessions_.world(); world != nullptr && state.body.valid()) {
              if (const auto* body = world->bodies().find(state.body)) {
                return std::to_string(body->position.x);
              }
@@ -1380,7 +1373,7 @@ std::string Session::diagnostic() const {
            return std::string("null");
          }() +
          ",\"bodyY\":" + [&]() {
-           if (auto* world = sessions_.world(); world != nullptr && state.body.valid()) {
+           if (const auto* world = sessions_.world(); world != nullptr && state.body.valid()) {
              if (const auto* body = world->bodies().find(state.body)) {
                return std::to_string(body->position.y);
              }

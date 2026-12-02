@@ -49,6 +49,135 @@ sim::PlayerInput input(std::uint32_t sequence, double angle, double distance,
   return sim::PlayerInput{sequence, buttons, angle, distance, 255, 1.0};
 }
 
+void swept_collision() {
+  const auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":10,"height":10,"tileWidth":16},
+    "bounds":{"minX":0,"minY":0,"maxX":160,"maxY":160},
+    "playableRegion":{"minX":0,"minY":0,"maxX":160,"maxY":160},"spawn":[10,20],
+    "collision":[[[80.25,0],[80.3,0],[80.3,90],[80.25,90]],
+                 [[10,100],[20,101],[19,110],[10,110]]],
+    "spawnAreas":[],"checkpoints":[],"warps":[],"respawnAreas":[]
+  })");
+  const auto point = map.resolve_move({10, 20}, {140, 0}, 0);
+  check(point.x <= 80.25 && point.x > 80.24, "point sweep stops at a sub-unit wall");
+  for (const double radius : {0.01, 4.0, 18.0}) {
+    const auto left = map.resolve_move({20, 20}, {120, 0}, radius);
+    const auto right = map.resolve_move({140, 20}, {-120, 0}, radius);
+    check(left.x <= 80.25 - radius && left.x > 80.24 - radius && !map.blocked(left, radius),
+          "circle sweep stops before the left side of a narrow wall");
+    check(right.x >= 80.3 + radius && right.x < 80.31 + radius && !map.blocked(right, radius),
+          "circle sweep stops before the right side of a narrow wall");
+  }
+  const auto tangent = map.resolve_move({60, 95}, {45, 0}, 5);
+  check(tangent == core::Vec2{105, 95}, "tangent movement passes a narrow wall corner");
+  check(!map.blocked({19.9, 108}, 0), "non-rectangular polygons are not replaced by their bounds");
+  const auto large = map.resolve_move({20, 20}, {1e20, 0}, 0.01);
+  check(large.x < 80.25 && !map.blocked(large, 0.01), "very large displacement cannot overflow or tunnel");
+}
+
+void safe_spawn_fallback() {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":10,"height":10,"tileWidth":16},
+    "bounds":{"minX":0,"minY":0,"maxX":160,"maxY":160},
+    "playableRegion":{"minX":0,"minY":0,"maxX":160,"maxY":160},"spawn":[96,96],
+    "collision":[[[70,70],[160,70],[160,160],[70,160]]],
+    "spawnAreas":[],"checkpoints":[],"warps":[],
+    "respawnAreas":[{"x":5,"y":5,"width":60,"height":60,"center":[35,35]}]
+  })");
+  w::WorldInstance world(core::WorldInstanceId(1), std::move(map));
+  const core::AccountId first(1), second(2);
+  const core::ConnectionId first_connection(1), second_connection(2);
+  world.enqueue_join(first, first_connection);
+  world.step(0.05);
+  const auto* player = world.players().find_account(first);
+  check(player != nullptr, "a blocked primary spawn uses the fallback region");
+  if (!player) return;
+  const auto life = player->life;
+  const auto* body = world.bodies().find(player->body);
+  check(body && body->position == core::Vec2{35, 35}, "fallback is inside the designated region");
+
+  world.enqueue_join(second, second_connection);
+  world.step(0.05);
+  check(!world.players().find_account(second) && world.events().back().cause == "no-safe-spawn",
+        "a full map rejects admission without changing active players or throwing");
+
+  world.enqueue_kill(life);
+  world.step(0.05);
+  world.enqueue_join(second, second_connection);
+  world.step(0.05);
+  world.enqueue_respawn(first_connection, life);
+  world.step(0.05);
+  player = world.players().find_account(first);
+  check(player && player->life == life && player->phase == sim::PlayerPhase::dead &&
+            world.events().back().cause == "no-safe-spawn",
+        "an unavailable respawn preserves the existing dead life for retry");
+
+  world.enqueue_leave(second_connection, sim::LeaveKind::voluntary);
+  world.step(0.05);
+  world.enqueue_respawn(first_connection, life);
+  world.step(0.05);
+  player = world.players().find_account(first);
+  check(player && player->life != life && player->phase == sim::PlayerPhase::alive,
+        "the next successful respawn allocates a new life");
+}
+
+void spawn_area_metrics() {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":32,"height":32,"tileWidth":16},
+    "bounds":{"minX":0,"minY":0,"maxX":512,"maxY":512},
+    "playableRegion":{"minX":0,"minY":0,"maxX":512,"maxY":512},"spawn":[55,55],
+    "collision":[[[330,330],[495,330],[495,495],[330,495]]],
+    "spawnAreas":[
+      {"points":[[160,160],[288,160],[288,288],[160,288]],"mobs":"rock",
+       "density":0.25,"difficulty":0,"team":0,"extraSpawnDelay":0},
+      {"points":[[160,160],[288,160],[288,288],[160,288]],"mobs":"rock",
+       "density":0.25,"difficulty":1,"team":0,"extraSpawnDelay":0},
+      {"points":[[350,350],[478,350],[478,478],[350,478]],"mobs":"rock",
+       "density":0.25,"difficulty":0,"team":0,"extraSpawnDelay":0}],
+    "checkpoints":[],"warps":[],"respawnAreas":[]
+  })");
+  w::WorldInstance world(core::WorldInstanceId(1), std::move(map), 43, content_catalog());
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world.step(0.05);
+  const auto zones = world.spawn_area_status();
+  check(zones.size() == 3, "overlapping spawn areas retain separate counters");
+  if (zones.size() != 3) return;
+  check(zones[0].population == 1 && zones[1].population == 1 && zones[0].capacity == 1 &&
+            zones[1].successful_spawns == 1,
+        "each overlapping area fills its own capacity");
+  check(zones[2].population == 0 && zones[2].attempted_positions == 32 &&
+            zones[2].successful_spawns == 0 && zones[2].next_attempt > world.elapsed(),
+        "an entirely blocked area accounts for every attempt and schedules a retry");
+  const auto* owner = world.players().find_account(core::AccountId(1));
+  check(owner != nullptr, "the fixture has a projectile owner");
+  if (!owner) return;
+  const auto shot = world.spawn_entity(w::EntityKind::projectile, "Fixture", {405, 100}, 4, 1,
+                                       owner->account, owner->life);
+  world.profile(shot)->lifetime = 2;
+  const auto outside_circle = world.spawn_entity(w::EntityKind::drop, "Fixture", {415, 110}, 2, 1);
+  world.step(0.05);
+  const auto near_shot = world.entities_in_interest({405, 100}, 12);
+  std::set<core::EntityId> reference;
+  for (const auto& entity : world.visible_entities()) {
+    if ((entity.position - core::Vec2{405, 100}).length() <= 12) reference.insert(entity.id);
+  }
+  reference.insert(owner->body);
+  std::set<core::EntityId> projected;
+  for (const auto& entity : near_shot) projected.insert(entity.id);
+  check(projected == reference && projected.contains(shot) && !projected.contains(outside_circle),
+        "indexed interest matches distance filtering and includes a distant projectile owner");
+  check(world.entities_in_interest({495, 100}, 12).empty() && world.view(shot).has_value(),
+        "querying a different viewport leaves authoritative entities intact");
+  world.enqueue_leave(core::ConnectionId(1), sim::LeaveKind::voluntary);
+  world.step(0.05);
+  const auto empty = world.spawn_area_status();
+  check(empty[0].population == 1 && empty[1].population == 1,
+        "departing players do not remove a zone population");
+}
+
 void map_contract() {
   const auto map = garden();
   check(map.map_id() == "garden", "compiled map identity");
@@ -371,6 +500,9 @@ void attack_defend_and_stop() {
 
 int main() {
   try {
+    swept_collision();
+    safe_spawn_fallback();
+    spawn_area_metrics();
     map_contract();
     catalog_spawns_every_entity();
     join_move_and_duplicate();

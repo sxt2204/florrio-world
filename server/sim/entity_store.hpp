@@ -3,6 +3,7 @@
 #include "core/id.hpp"
 #include "core/math.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -33,6 +34,7 @@ class EntityStore {
 
   [[nodiscard]] Body* find(core::EntityId id);
   [[nodiscard]] const Body* find(core::EntityId id) const;
+  [[nodiscard]] const Body* find_slot(std::size_t slot) const;
   // Erases only when `id` names the live generation; an old generation is a
   // no-op and cannot delete its successor.
   bool erase(core::EntityId id);

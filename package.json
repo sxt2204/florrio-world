@@ -20,6 +20,8 @@
     "verify:standalone": "node tools/verification/standalone.mjs",
     "start": "node tools/client/serve.mjs",
     "compile:map": "node tools/maps/compile_garden.mjs",
+    "map:import": "python3 tools/maps/import.py",
+    "test:maps": "python3 tests/tiled_import_test.py",
     "catalog:generate": "python3 tools/catalog/generate.py",
     "catalog:check": "python3 tools/catalog/generate.py --check"
   },

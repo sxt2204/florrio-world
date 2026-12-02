@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iomanip>
 #include <limits>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -240,35 +241,50 @@ void WorldInstance::enqueue_respawn(core::ConnectionId connection, core::LifeId 
   }
 }
 
-core::Vec2 WorldInstance::available_spawn() const {
-  for (unsigned attempt = 0; attempt < 128; ++attempt) {
-    const auto candidate = map_->spawn_point() + core::Vec2{static_cast<double>(attempt % 16) * 64,
-                                                            static_cast<double>(attempt / 16) * 64};
-    if (map_->blocked(candidate, player_radius)) {
-      continue;
-    }
-    bool occupied{};
-    for (const auto& [account, player] : players_.records()) {
-      (void)account;
-      const auto* body = store_.find(player.body);
-      if (body && body->alive &&
-          core::overlaps(candidate, player_radius, body->position, player_radius + 2)) {
-        occupied = true;
-        break;
-      }
-    }
-    if (!occupied) {
-      return candidate;
+std::optional<core::Vec2> WorldInstance::available_spawn() const {
+  std::vector<core::Vec2> occupied;
+  for (const auto& [account, player] : players_.records()) {
+    (void)account;
+    if (const auto* body = store_.find(player.body); body && body->alive) {
+      occupied.push_back(body->position);
     }
   }
-  throw std::length_error("Garden spawn area is full");
+  const auto available = [&](core::Vec2 point) {
+    return !map_->blocked(point, player_radius) &&
+           std::ranges::none_of(occupied, [&](core::Vec2 other) {
+             return core::overlaps(point, player_radius, other, player_radius + 2);
+           });
+  };
+  for (unsigned attempt = 0; attempt < 128; ++attempt) {
+    const auto point = map_->spawn_point() + core::Vec2{static_cast<double>(attempt % 16) * 64,
+                                                        static_cast<double>(attempt / 16) * 64};
+    if (available(point)) return point;
+  }
+  for (const auto& area : map_->respawn_areas()) {
+    const core::Aabb interior{area.bounds.min_x + player_radius, area.bounds.min_y + player_radius,
+                              area.bounds.max_x - player_radius, area.bounds.max_y - player_radius};
+    if (!interior.valid()) continue;
+    if (interior.contains(core::aabb_around(area.center, 0)) && available(area.center)) {
+      return area.center;
+    }
+    for (unsigned sample = 0; sample < 25; ++sample) {
+      const core::Vec2 point{std::lerp(interior.min_x, interior.max_x, (sample % 5) / 4.0),
+                             std::lerp(interior.min_y, interior.max_y, (sample / 5) / 4.0)};
+      if (available(point)) return point;
+    }
+  }
+  return std::nullopt;
 }
 void WorldInstance::apply_join(const JoinQueueEntry& entry) {
   const auto* previous = players_.find_account(entry.account);
   const auto previous_life = previous ? previous->life : core::LifeId{};
   const bool new_life = !previous || previous->phase == sim::PlayerPhase::departed;
-  const auto result = players_.join(entry.account, entry.connection,
-                                    new_life ? available_spawn() : map_->spawn_point());
+  const auto spawn = new_life ? available_spawn() : std::optional{map_->spawn_point()};
+  if (!spawn) {
+    record("join-rejected", {}, {}, map_->spawn_point(), 0, "no-safe-spawn");
+    return;
+  }
+  const auto result = players_.join(entry.account, entry.connection, *spawn);
   if (!result.ok) {
     record("join-rejected", {}, {}, map_->spawn_point());
     return;
@@ -355,8 +371,17 @@ void WorldInstance::apply_death(core::LifeId life) {
 }
 void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
   const auto* previous = players_.find_connection(entry.connection);
-  const auto previous_body = previous ? previous->body : core::EntityId{};
-  const auto result = players_.respawn(entry.connection, entry.life, available_spawn());
+  if (!previous || previous->life != entry.life || previous->phase != sim::PlayerPhase::dead) {
+    record("respawn-rejected", {}, entry.life, map_->spawn_point());
+    return;
+  }
+  const auto spawn = available_spawn();
+  if (!spawn) {
+    record("respawn-rejected", {}, entry.life, map_->spawn_point(), 0, "no-safe-spawn");
+    return;
+  }
+  const auto previous_body = previous->body;
+  const auto result = players_.respawn(entry.connection, entry.life, *spawn);
   if (!result.ok) {
     record("respawn-rejected", {}, entry.life, map_->spawn_point());
     return;
@@ -994,6 +1019,7 @@ void WorldInstance::update_spawn_areas() {
       const double radius = definition.simulation_radius;
       bool spawned = false;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
+        ++slot.attempted_positions;
         const core::Vec2 position{
             std::lerp(area.bounds.min_x, area.bounds.max_x, rng_.unit(core::RngStream::ecology)),
             std::lerp(area.bounds.min_y, area.bounds.max_y, rng_.unit(core::RngStream::ecology))};
@@ -1008,6 +1034,7 @@ void WorldInstance::update_spawn_areas() {
         value.spawn_area = index;
         occupied.push_back(*store_.find(entity));
         ++slot.population;
+        ++slot.successful_spawns;
         ++population;
         spawned = true;
         record("mob-spawn", entity, {}, position);
@@ -1017,16 +1044,27 @@ void WorldInstance::update_spawn_areas() {
   }
 }
 
-void WorldInstance::rebuild_index() {
+std::vector<SpawnAreaStatus> WorldInstance::spawn_area_status() const {
+  std::vector<SpawnAreaStatus> result;
+  result.reserve(spawn_slots_.size());
+  for (const auto& slot : spawn_slots_) {
+    result.push_back({slot.capacity, slot.population, slot.next_spawn,
+                      slot.attempted_positions, slot.successful_spawns});
+  }
+  return result;
+}
+
+void WorldInstance::rebuild_index(bool for_projection) {
   entity_index_.clear();
   for (const auto& body : store_.snapshot()) {
     const auto* value = profile(body.id);
-    if (body.alive) {
+    if (body.alive || for_projection) {
       entity_index_.insert(body.id.slot,
                            core::aabb_around(body.position, value ? value->radius : 25));
     }
   }
   entity_index_.compact();
+  interest_index_current_ = for_projection;
 }
 
 void WorldInstance::step(double dt) {
@@ -1035,6 +1073,7 @@ void WorldInstance::step(double dt) {
     throw std::invalid_argument("World step requires a bounded positive interval and tick");
   }
   ++tick_;
+  interest_index_current_ = false;
   elapsed_ += dt;
   // Apply committed account loadouts at a tick boundary; unchanged slots keep
   // their health/reload timers, so swapping cannot heal unrelated petals.
@@ -1129,14 +1168,14 @@ void WorldInstance::step(double dt) {
   update_mobs(dt);
   update_projectiles(dt);
   separate_players();
-  rebuild_index();
+  rebuild_index(false);
   resolve_contacts(dt);
   apply_health_changes();
   settle_deaths();
   commit_mob_defeats();
   collect_drops();
   update_spawn_areas();
-  rebuild_index();
+  rebuild_index(true);
   std::erase_if(last_damage_, [this](const auto& entry) { return !store_.find(entry.first); });
   std::erase_if(contributions_, [this](const auto& entry) { return !store_.find(entry.first); });
 }
@@ -1190,6 +1229,38 @@ std::vector<WorldEntityView> WorldInstance::visible_entities() const {
             [](const auto& left, const auto& right) { return left.id < right.id; });
   return result;
 }
+std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 center,
+                                                               double radius) const {
+  const auto bounds = core::aabb_around(center, radius);
+  if (!bounds.valid()) throw std::invalid_argument("Invalid interest region");
+  std::set<core::EntityId> selected;
+  const auto consider = [&](const sim::Body& body) {
+    if ((body.position - center).length() > radius) return;
+    const auto* value = profile(body.id);
+    if (!value) return;
+    selected.insert(body.id);
+    if (value->kind == EntityKind::petal || value->kind == EntityKind::projectile) {
+      if (const auto* owner = players_.find_life(value->owner_life); owner && owner->body.valid()) {
+        selected.insert(owner->body);
+      }
+    }
+  };
+  if (interest_index_current_ && bounds.intersects(entity_index_.bounds())) {
+    std::vector<std::size_t> slots;
+    entity_index_.query(bounds, slots);
+    for (const auto slot : slots) {
+      if (const auto* body = store_.find_slot(slot)) consider(*body);
+    }
+  } else {
+    for (const auto& body : store_.snapshot()) consider(body);
+  }
+  std::vector<WorldEntityView> result;
+  result.reserve(selected.size());
+  for (const auto id : selected) {
+    if (auto entity = view(id)) result.push_back(std::move(*entity));
+  }
+  return result;
+}
 const EntityProfile* WorldInstance::profile(core::EntityId id) const {
   const auto found = profiles_.find(id);
   return found == profiles_.end() ? nullptr : &found->second;
@@ -1206,6 +1277,7 @@ core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, co
     throw std::invalid_argument("Invalid or saturated world entity spawn");
   }
   const auto entity = store_.insert(owner_life.valid() ? owner_life : lives_.next(), position);
+  interest_index_current_ = false;
   EntityProfile value;
   value.kind = kind;
   value.name = std::move(name);
@@ -1321,6 +1393,7 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   if (!store_.erase(entity)) {
     return false;
   }
+  interest_index_current_ = false;
   if (const auto* value = profile(entity); value && value->spawn_area) {
     auto& slot = spawn_slots_.at(*value->spawn_area);
     --slot.population;
