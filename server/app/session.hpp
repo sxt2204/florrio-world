@@ -110,7 +110,7 @@ class Sessions {
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
-  bool commit_mob_defeat(core::AccountId account, world::Mob mob, world::Rarity rarity);
+  bool commit_mob_defeat(const world::MobDefeat& defeat);
 
  private:
   friend class Session;
@@ -119,6 +119,8 @@ class Sessions {
   world::WorldInstance* world_{};
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
+  // A queued defeat can still commit after its logical session expires.
+  std::map<core::AccountId, std::string> known_accounts_;
   std::uint64_t next_connection_{1}, next_group_{1};
   void prune();
   std::shared_ptr<LogicalSession> create(const std::string& account_token);

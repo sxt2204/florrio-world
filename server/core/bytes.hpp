@@ -61,26 +61,11 @@ class ByteReader {
   // Unsigned LEB128 with the current-build limit: five groups, and the fifth
   // group may only carry the low four bits. An unterminated or oversized value
   // reports an error instead of wrapping.
-  [[nodiscard]] std::uint32_t varuint() {
-    const auto start = position_;
-    std::uint32_t value = 0;
-    for (unsigned shift = 0; shift <= 28; shift += 7) {
-      if (position_ >= bytes_.size()) {
-        position_ = start;
-        throw ByteError("Unterminated varuint");
-      }
-      const auto byte = bytes_[position_++];
-      if (shift == 28 && byte > 15) {
-        position_ = start;
-        throw ByteError("Varuint overflow");
-      }
-      value |= std::uint32_t(byte & 127) << shift;
-      if ((byte & 128) == 0) {
-        return value;
-      }
-    }
-    position_ = start;
-    throw ByteError("Varuint overflow");
+  [[nodiscard]] std::uint32_t varuint() { return read_varuint<std::uint32_t, 28, 15>(); }
+  [[nodiscard]] std::int64_t varint64() {
+    const auto value = read_varuint<std::uint64_t, 63, 1>();
+    const auto magnitude = static_cast<std::int64_t>(value >> 1);
+    return (value & 1) ? -1 - magnitude : magnitude;
   }
 
   // The current protocol carries NUL-terminated ASCII/UTF-8 names. The limit
@@ -104,6 +89,27 @@ class ByteReader {
   }
 
  private:
+  template <typename UInt, unsigned last_shift, std::uint8_t last_byte_max>
+  UInt read_varuint() {
+    const auto start = position_;
+    UInt value = 0;
+    for (unsigned shift = 0; shift <= last_shift; shift += 7) {
+      if (position_ >= bytes_.size()) {
+        position_ = start;
+        throw ByteError("Unterminated varuint");
+      }
+      const auto byte = bytes_[position_++];
+      if (shift == last_shift && byte > last_byte_max) {
+        position_ = start;
+        throw ByteError("Varuint overflow");
+      }
+      value |= static_cast<UInt>(byte & 127) << shift;
+      if ((byte & 128) == 0) return value;
+    }
+    position_ = start;
+    throw ByteError("Varuint overflow");
+  }
+
   void require(std::size_t size) const {
     if (size > remaining()) {
       throw ByteError("Truncated protocol field");
@@ -145,12 +151,10 @@ class ByteWriter {
   }
   ByteWriter& f32(float value) { return u32(std::bit_cast<std::uint32_t>(value)); }
   ByteWriter& f64(double value) { return u64(std::bit_cast<std::uint64_t>(value)); }
-  ByteWriter& varuint(std::uint32_t value) {
-    do {
-      u8(static_cast<std::uint8_t>((value & 127) | (value >= 128 ? 128 : 0)));
-      value >>= 7;
-    } while (value);
-    return *this;
+  ByteWriter& varuint(std::uint32_t value) { return write_varuint(value); }
+  ByteWriter& varint64(std::int64_t value) {
+    const auto shifted = static_cast<std::uint64_t>(value) << 1;
+    return write_varuint(value < 0 ? ~shifted : shifted);
   }
   ByteWriter& cstring(std::string_view value) {
     if (value.find('\0') != std::string_view::npos) {
@@ -170,6 +174,15 @@ class ByteWriter {
   void reserve(std::size_t size) { bytes.reserve(size); }
   [[nodiscard]] std::size_t size() const { return bytes.size(); }
   [[nodiscard]] std::vector<std::uint8_t> take() { return std::move(bytes); }
+
+ private:
+  ByteWriter& write_varuint(std::uint64_t value) {
+    do {
+      u8(static_cast<std::uint8_t>((value & 127) | (value >= 128 ? 128 : 0)));
+      value >>= 7;
+    } while (value);
+    return *this;
+  }
 };
 
 }  // namespace florr::core

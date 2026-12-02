@@ -136,8 +136,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 5 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 5 &&
+  require(inspect.scalar("PRAGMA user_version") == 6 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 6 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -397,6 +397,8 @@ void migrations(const std::filesystem::path& path) {
                 migrated.inventory("preserved-v1-identity").size() == 2 &&
                 migrated.pickup("preserved-v1-identity", "post-migration", 1, 1).committed,
             "Schema 1 migration retains credentials and grants the starter once on admission");
+    require(migrated.experience("preserved-v1-identity") == 0,
+            "Migrated accounts must start with no experience");
   }
   {
     Database future(path);
@@ -414,6 +416,40 @@ void migrations(const std::filesystem::path& path) {
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Rejecting a future schema must leave committed data unchanged");
 }
+
+void mob_experience(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto account = guests.identify("").token;
+  require(guests.experience(account) == 0, "A new account must start with no experience");
+  guests.record_mob_defeat(account, "defeat-1", 1, 0, 9);
+  require(guests.experience(account) == 9, "The defeat must increase total experience");
+
+  Database control(path);
+  control.execute("CREATE TRIGGER fail_xp BEFORE UPDATE OF experience ON profiles "
+                  "BEGIN SELECT RAISE(ABORT, 'injected write failure'); END;");
+  bool rejected = false;
+  try {
+    guests.record_mob_defeat(account, "defeat-2", 1, 0, 1);
+  } catch (const std::runtime_error&) {
+    rejected = true;
+  }
+  require(rejected && guests.mob_defeats(account).front().count == 1 &&
+              guests.profile_version(account) == 2 &&
+              guests.experience(account) == 9,
+          "A failed XP write must roll back the defeat count and profile version");
+  control.execute("DROP TRIGGER fail_xp;");
+  guests.record_mob_defeat(account, "defeat-2", 1, 0, 1);
+  require(guests.experience(account) == 10 && guests.mob_defeats(account).front().count == 2,
+          "A rolled-back defeat must remain retryable");
+
+  guests.record_mob_defeat(account, "defeat-3", 1, 0, std::numeric_limits<std::uint32_t>::max());
+  require(guests.experience(account) == 4'294'967'305, "Total XP must retain more than 32 bits");
+  control.execute("UPDATE profiles SET experience=9007199254740990;");
+  guests.record_mob_defeat(account, "defeat-4", 1, 0, 10);
+  require(guests.experience(account) == 9'007'199'254'740'991 &&
+              guests.mob_defeats(account).front().count == 4,
+          "XP must stay exactly representable in the client while Gallery credits continue");
+}
 }  // namespace
 
 int main() {
@@ -424,6 +460,7 @@ int main() {
     failure_boundaries(temporary.path / "failure.sqlite");
     starter_for_existing_accounts(temporary.path / "starter.sqlite");
     migrations(temporary.path / "migration.sqlite");
+    mob_experience(temporary.path / "progression.sqlite");
     equipment_and_crafting(temporary.path / "economy.sqlite");
     concurrent_crafting(temporary.path / "craft-race.sqlite");
     std::cout

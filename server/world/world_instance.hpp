@@ -191,6 +191,14 @@ struct PetalSlotStatus {
   double recharge_progress{1};
 };
 
+struct MobDefeat {
+  core::AccountId account;
+  Mob kind;
+  Rarity rarity;
+  std::string key;
+  std::uint32_t experience;
+};
+
 class WorldInstance {
  public:
   WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1,
@@ -219,13 +227,13 @@ class WorldInstance {
   [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
   void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
   void set_combat_rules(const CombatRules& rules);
-  using MobDefeatHandler = std::function<bool(core::AccountId, Mob, Rarity)>;
+  using MobDefeatHandler = std::function<bool(const MobDefeat&)>;
   void set_mob_defeat_handler(MobDefeatHandler handler) {
     mob_defeat_handler_ = std::move(handler);
   }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
-  // A host supplies a fresh, durable namespace on each boot. Tests use the
+  // A host supplies a fresh namespace for drop and defeat keys on each boot. Tests use the
   // deterministic constructor namespace so their replay digests are stable.
   void set_drop_epoch(std::string epoch);
 
@@ -352,11 +360,6 @@ class WorldInstance {
   std::map<core::EntityId, PendingHealthChange> last_damage_;
   PickupHandler pickup_handler_;
   MobDefeatHandler mob_defeat_handler_;
-  struct MobDefeat {
-    core::AccountId account;
-    Mob kind;
-    Rarity rarity;
-  };
   std::deque<MobDefeat> pending_mob_defeats_;
   double next_defeat_commit_{};
   std::string drop_epoch_;

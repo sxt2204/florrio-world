@@ -28,6 +28,25 @@ constexpr double motion_damping = 0.992;
 constexpr double motion_drag_scale = 124.99999999999989;
 constexpr double velocity_epsilon = 2.220446049250313e-16;
 
+std::uint32_t mob_experience(const MobDefinition& mob, Rarity rarity) {
+  if (mob.role != MobRole::mob && mob.role != MobRole::boss) return 0;
+
+  const auto to_experience = [](double value) {
+    return static_cast<std::uint32_t>(
+        std::clamp(value, 0.0, static_cast<double>(std::numeric_limits<std::uint32_t>::max())));
+  };
+  const auto& row = mob.rarities[rarity];
+  if (row && row->exp) return to_experience(*row->exp);
+
+  // Sparse catalog rows use a rarity-based minimum and the nearest lower reward.
+  const auto minimum = std::uint32_t{1} << client_rarity(rarity);
+  for (auto index = client_rarity(rarity); index > 0; --index) {
+    const auto& lower = mob.rarities[*rarity_from_client(index - 1)];
+    if (lower && lower->exp) return std::max(minimum, to_experience(*lower->exp));
+  }
+  return minimum;
+}
+
 core::Vec2 advance_orbit_spring(core::Vec2 position, core::Vec2 target,
                                 core::Vec2& velocity, double dt) {
   const auto delta = target - position;
@@ -854,12 +873,18 @@ void WorldInstance::settle_deaths() {
     }
     const auto mob = value->mob;
     const auto rarity = value->rarity;
+    const auto& definition = mob_definition(mob);
     if (winner.valid() && mob_defeat_handler_) {
-      pending_mob_defeats_.push_back({winner, mob, rarity});
+      pending_mob_defeats_.push_back({
+          winner, mob, rarity,
+          drop_epoch_ + ":" + std::to_string(id_.value()) + ":defeat:" +
+              std::to_string(id.slot) + ":" + std::to_string(id.generation),
+          mob_experience(definition, rarity),
+      });
     }
     erase_entity(id);
     std::size_t dropped = 0;
-    for (const auto& loot : mob_definition(mob).drops) {
+    for (const auto& loot : definition.drops) {
       const auto reward_rarity = loot.roll(rarity, rng_.unit(core::RngStream::effects));
       if (!reward_rarity) continue;
       if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
@@ -878,8 +903,7 @@ void WorldInstance::settle_deaths() {
 void WorldInstance::commit_mob_defeats() {
   if (!mob_defeat_handler_ || elapsed_ < next_defeat_commit_) return;
   while (!pending_mob_defeats_.empty()) {
-    const auto defeat = pending_mob_defeats_.front();
-    if (!mob_defeat_handler_(defeat.account, defeat.kind, defeat.rarity)) {
+    if (!mob_defeat_handler_(pending_mob_defeats_.front())) {
       next_defeat_commit_ = elapsed_ + 0.5;
       return;
     }

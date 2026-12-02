@@ -8,6 +8,7 @@
 #include <array>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <sstream>
 #include <string>
@@ -122,6 +123,22 @@ void field_boundaries() {
     rejects([&] { reader.varuint(); }, "Truncated/overflow varuint accepted");
     require(reader.position() == 0, "Failed varuint consumed bytes");
   }
+  const std::array<std::pair<std::int64_t, Bytes>, 3> profile_integers{{
+      {-1, {1}},
+      {4'294'967'297, {0x82, 0x80, 0x80, 0x80, 0x20}},
+      {std::numeric_limits<std::int64_t>::min(),
+       {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 1}},
+  }};
+  for (const auto& [number, encoded] : profile_integers) {
+    require(wire::Writer{}.varint64(number).bytes == encoded, "Profile ZigZag writer boundary");
+    wire::Reader reader(encoded);
+    require(reader.varint64() == number && reader.empty(), "Profile ZigZag reader boundary");
+  }
+  const Bytes oversized_profile_integer{0x80, 0x80, 0x80, 0x80, 0x80,
+                                        0x80, 0x80, 0x80, 0x80, 2};
+  wire::Reader oversized(oversized_profile_integer);
+  rejects([&] { (void)oversized.varint64(); }, "Overflowing profile integer accepted");
+  require(oversized.position() == 0, "Failed profile integer consumed bytes");
   const Bytes fields{0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x80, 0x3f, 'a', 'b', 0};
   wire::Reader reader(fields);
   require(reader.u32() == 0x12345678 && reader.f32() == 1.0f && reader.cstring(2) == "ab" &&

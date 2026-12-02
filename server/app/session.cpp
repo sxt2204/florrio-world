@@ -79,6 +79,7 @@ std::uint16_t wire_angle(const world::WorldEntityView& entity) {
 wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state) {
   wire::GuestProfile result;
   result.token = state.identity;
+  result.experience = guests.experience(state.identity);
   for (const auto& entry : guests.inventory(state.identity)) {
     if (entry.count < 0 || static_cast<std::uint64_t>(entry.count) >
                                std::numeric_limits<std::uint32_t>::max()) {
@@ -469,6 +470,7 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
   state->last_seen = std::chrono::steady_clock::now();
   sessions_.emplace(state->connection_token, state);
   by_identity_[identity] = state;
+  if (world_) known_accounts_.try_emplace(state->account, identity);
   return state;
 }
 bool Sessions::current(const std::shared_ptr<LogicalSession>& state) const {
@@ -505,19 +507,16 @@ bool Sessions::commit_pickup(core::AccountId account,
   }
   return false;
 }
-bool Sessions::commit_mob_defeat(core::AccountId account, world::Mob mob, world::Rarity rarity) {
-  for (const auto& [token, state] : sessions_) {
-    (void)token;
-    if (state->account != account || !current(state)) continue;
-    try {
-      guests_.record_mob_defeat(state->identity, content::client_mob(mob),
-                               static_cast<std::uint8_t>(content::client_rarity(rarity)));
-      return true;
-    } catch (const std::exception&) {
-      return false;
-    }
+bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
+  const auto identity = known_accounts_.find(defeat.account);
+  if (identity == known_accounts_.end()) return true;
+  try {
+    guests_.record_mob_defeat(identity->second, defeat.key, content::client_mob(defeat.kind),
+                             content::client_rarity(defeat.rarity), defeat.experience);
+    return true;
+  } catch (const std::exception&) {
+    return false;
   }
-  return true;
 }
 std::shared_ptr<LogicalSession> Sessions::resume(const std::string& connection_token) {
   prune();

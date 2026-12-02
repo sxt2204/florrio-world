@@ -79,6 +79,7 @@ struct Client {
   std::vector<std::uint32_t> deleted;
   std::array<std::uint32_t, 1190> inventory{};
   std::map<std::uint32_t, std::uint32_t> gallery;
+  std::int64_t experience{};
   std::uint64_t profiles{};
   std::vector<std::array<std::uint32_t, 3>> pickup_notices;
   std::vector<std::array<std::uint32_t, 5>> craft_results;
@@ -254,8 +255,8 @@ struct Client {
     identity = token;
     (void)profile.cstring(96);
     (void)profile.cstring();
-    require(profile.u8() == 0 && profile.u8() == 0 && profile.u8() == 0,
-            "Unexpected optional profile fields");
+    require(profile.u8() == 0 && profile.varint64() == 0, "Unexpected optional profile fields");
+    experience = profile.varint64();
     for (auto& count : inventory) {
       count = profile.varuint();
     }
@@ -830,7 +831,7 @@ void equipment_visibility(const std::filesystem::path& path) {
           "Equipment changes must reach other players through a delta without a full respawn");
 }
 
-void mob_gallery(const std::filesystem::path& path) {
+void mob_gallery_and_progression(const std::filesystem::path& path) {
   std::string identity;
   {
     florr::store::Guests guests(path);
@@ -838,8 +839,10 @@ void mob_gallery(const std::filesystem::path& path) {
     world.enqueue_fixture("empty");
     world.step(0.05);
     app::Sessions sessions(guests, &world);
-    world.set_mob_defeat_handler([&](auto account, auto mob, auto rarity) {
-      return sessions.commit_mob_defeat(account, mob, rarity);
+    unsigned deliveries = 0;
+    world.set_mob_defeat_handler([&](const auto& defeat) {
+      // Lose the first successful acknowledgement to exercise the world's retry.
+      return sessions.commit_mob_defeat(defeat) && ++deliveries != 1;
     });
     Client winner(sessions);
     winner.identify();
@@ -848,17 +851,38 @@ void mob_gallery(const std::filesystem::path& path) {
     advance(world, winner);
     identity = winner.identity;
     const auto player = sole_player(world).body;
-    const auto position = world.bodies().find(player)->position;
-    for (int defeat = 0; defeat < 2; ++defeat) {
-      const auto rock = world.spawn_mob(w::Mob::rock, position + core::Vec2{45, 0}, 30, 1);
+    const auto defeat_rock = [&](w::Rarity rarity) {
+      const auto position = world.bodies().find(player)->position;
+      const auto rock = world.spawn_mob_from_catalog(w::Mob::rock, rarity,
+                                                     position + core::Vec2{45, 0});
+      world.profile(rock)->health = 1;
       world.profile(rock)->damage = 0;
       advance(world, winner);
       require(!world.bodies().find(rock), "Contact did not defeat the low-HP Rock");
-    }
+    };
+    defeat_rock(w::Rarity::common);
+    for (int tick = 0; tick < 12; ++tick) advance(world, winner);
+    require(deliveries == 2 && winner.experience == 1 && guests.experience(identity) == 1,
+            "Retrying a committed defeat must credit its experience only once");
+    defeat_rock(w::Rarity::common);
+    defeat_rock(w::Rarity::unusual);
+    require(winner.experience == 4,
+            "A missing XP row must use the rarity fallback");
+    defeat_rock(w::Rarity::epic);
+    require(winner.experience == 26 && guests.experience(identity) == 26,
+            "Combat must publish cumulative catalog XP in the native profile");
+
+    const auto uncredited = world.spawn_mob(w::Mob::rock,
+        world.bodies().find(player)->position + core::Vec2{180, 0}, 30, 1);
+    world.profile(uncredited)->health = 0;
+    advance(world, winner);
+    require(winner.experience == 26 && guests.experience(identity) == 26,
+            "A defeat without a player contribution must not award experience");
     require(winner.gallery.at(8) == 2,
             "Two real kills did not update the native Gallery slot");
     const auto fresh = guests.identify("").token;
-    require(guests.mob_defeats(fresh).empty(), "Gallery credits leaked to another account");
+    require(guests.mob_defeats(fresh).empty() && guests.experience(fresh) == 0,
+            "Kill rewards must be credited to the winning account only");
   }
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(20), garden(), 37, content_catalog());
@@ -872,6 +896,8 @@ void mob_gallery(const std::filesystem::path& path) {
   advance(world, reconnect);
   require(reconnect.gallery.at(8) == 2,
           "Fresh account profile did not restore Gallery counts after host restart");
+  require(reconnect.experience == 26,
+          "Rejoining with the same account must restore native profile XP after host restart");
 }
 
 void restart_profile(const std::filesystem::path& path, const std::string& identity) {
@@ -902,7 +928,7 @@ int main() {
     restart_profile(database, identity);
     equipment_lifecycle(temporary.path / "equipment.sqlite");
     equipment_visibility(temporary.path / "equipment-visibility.sqlite");
-    mob_gallery(temporary.path / "gallery.sqlite");
+    mob_gallery_and_progression(temporary.path / "gallery.sqlite");
     std::cout
         << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";
   } catch (const std::exception& error) {

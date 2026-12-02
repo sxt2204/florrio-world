@@ -104,8 +104,8 @@ struct Host {
     world.set_pickup_handler([this](auto account, const auto& drop) {
       return sessions.commit_pickup(account, drop);
     });
-    world.set_mob_defeat_handler([this](auto account, auto mob, auto rarity) {
-      return sessions.commit_mob_defeat(account, mob, rarity);
+    world.set_mob_defeat_handler([this](const auto& defeat) {
+      return sessions.commit_mob_defeat(defeat);
     });
     configure_dev_access();
     schedule_world();

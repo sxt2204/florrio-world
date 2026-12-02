@@ -54,6 +54,7 @@ struct GuestProfile {
 
   std::string token;
   std::string name;
+  std::int64_t experience{};
   std::array<std::uint32_t, 1190> inventory{};
   std::array<std::uint8_t, 142> progress{};
   std::array<std::uint32_t, gallery_species * gallery_rarities> mob_defeats{};
@@ -68,8 +69,9 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   }
   Writer body;
   body.varuint(11).cstring(profile.token).cstring(profile.name).cstring("");
-  body.u8(0);        // optional u64 absent, following boolean false; next read aligns.
-  body.u8(0).u8(0);  // two signed varints, zero.
+  body.u8(0);  // optional u64 absent, following boolean false; next read aligns.
+  // The second ZigZag i64 feeds f1705, which updates the native Level Bar.
+  body.varint64(0).varint64(profile.experience);
   for (const auto count : profile.inventory) {
     body.varuint(count);
   }
