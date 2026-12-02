@@ -22,6 +22,9 @@ struct StartupIdentity {
   std::filesystem::path rules_path;
   std::filesystem::path map_path;
   std::filesystem::path catalog_path;
+  std::filesystem::path world_index_path;
+  std::string world_index_sha256, runtime_map_sha256;
+  std::size_t world_resource_count{}, enabled_map_count{};
   std::shared_ptr<world::GardenMap> garden;
   core::Intervals intervals;
   std::uint32_t max_catch_up_steps{};

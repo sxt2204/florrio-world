@@ -7,12 +7,13 @@
 #include <charconv>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <string>
 
 namespace florr::world {
 namespace {
-constexpr std::size_t maximum_compiled_bytes = 8 * 1024 * 1024;
+constexpr std::size_t maximum_compiled_bytes = 64 * 1024 * 1024;
 constexpr std::size_t maximum_polygons = 200'000;
 constexpr std::size_t maximum_points = 4'000'000;
 
@@ -57,40 +58,120 @@ core::Aabb box(const core::JsonValue& value, std::string_view context) {
   }
   return result;
 }
+MapShape parse_shape(const core::JsonValue& entry, core::Aabb fallback, core::Vec2 center) {
+  MapShape result;
+  result.center = center;
+  if (const auto* raw = entry.find("shape")) {
+    result.kind = text(require(*raw, "kind", "shape"), "shape.kind", 32);
+    if (const auto* vertices = raw->find("points")) {
+      for (const auto& vertex : vertices->items()) {
+        result.points.push_back(point(vertex, "shape.points"));
+      }
+    }
+    if (result.kind == "ellipse") {
+      result.center = point(require(*raw, "center", "shape"), "shape.center");
+      result.u = point(require(*raw, "u", "shape"), "shape.u");
+      result.v = point(require(*raw, "v", "shape"), "shape.v");
+      if (std::abs(result.u.x * result.v.y - result.u.y * result.v.x) < 1e-12) {
+        throw core::JsonError("Degenerate trigger ellipse");
+      }
+    } else if (result.kind != "point" && result.kind != "rectangle" && result.kind != "polygon" &&
+               result.kind != "polyline") {
+      throw core::JsonError("Unsupported trigger shape: " + result.kind);
+    }
+    return result;
+  }
+  result.points = {{fallback.min_x, fallback.min_y},
+                   {fallback.max_x, fallback.min_y},
+                   {fallback.max_x, fallback.max_y},
+                   {fallback.min_x, fallback.max_y}};
+  if (fallback.min_x == fallback.max_x && fallback.min_y == fallback.max_y) {
+    result.kind = "point";
+    result.points = {center};
+  }
+  return result;
+}
+std::string stable_id(const core::JsonValue& entry, const std::string& map, std::string_view kind,
+                      std::size_t ordinal) {
+  const auto* id = entry.find("id");
+  return id && id->is_string() ? text(*id, "object.id", 256)
+                               : map + "/" + std::string(kind) + "/" + std::to_string(ordinal);
+}
+std::optional<Rarity> optional_rarity(const core::JsonValue& entry, std::string_view key) {
+  const auto* value = entry.find(key);
+  if (!value || value->is_null()) {
+    return {};
+  }
+  const auto numeric = number(*value, key);
+  if (std::trunc(numeric) != numeric) {
+    throw core::JsonError("Noninteger spawn rarity");
+  }
+  const auto rarity = rarity_from_client(static_cast<std::int64_t>(numeric));
+  if (!rarity) {
+    throw core::JsonError("Spawn rarity outside catalog");
+  }
+  return rarity;
+}
 std::string_view trim(std::string_view value) {
   const auto first = value.find_first_not_of(" \t\r\n");
-  if (first == std::string_view::npos) return {};
+  if (first == std::string_view::npos) {
+    return {};
+  }
   return value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
 }
 
 std::vector<MapMobWeight> parse_mob_weights(std::string_view value) {
   // Garden's roaming species. The map supplies weights for the whole pool
   // and additional species. The pool's internal weights are a local choice.
-  constexpr Mob garden[] = {Mob::rock, Mob::ladybug, Mob::bee, Mob::ant_baby,
-                            Mob::ant_worker, Mob::ant_soldier, Mob::ant_hole,
-                            Mob::centipede};
+  // Pool membership and equal within-pool weights are LOCAL-CHOICE pending
+  // official server sampling. Explicit map sid:weight terms are preserved.
+  static const std::map<std::string_view, std::vector<std::string_view>> pools{
+      {"garden",
+       {"rock", "ladybug", "bee", "ant_baby", "ant_worker", "ant_soldier", "ant_hole",
+        "centipede"}},
+      {"desert",
+       {"cactus", "sandstorm", "beetle", "scorpion", "ladybug_shiny", "fire_ant_baby",
+        "fire_ant_worker", "fire_ant_soldier"}},
+      {"ocean", {"bubble", "jellyfish", "sponge", "shell", "starfish", "crab", "leech"}},
+      {"jungle",
+       {"bush", "leafbug", "mantis", "firefly", "wasp", "centipede", "termite_baby",
+        "termite_worker", "termite_soldier"}},
+      {"sewers", {"roach", "silverfish", "garbage", "spider", "moth"}}};
   std::vector<MapMobWeight> choices;
   while (!value.empty()) {
     const auto end = value.find(';');
     const auto entry = trim(value.substr(0, end));
     value = end == std::string_view::npos ? std::string_view{} : value.substr(end + 1);
-    if (entry.empty()) continue;
+    if (entry.empty()) {
+      continue;
+    }
     const auto colon = entry.find(':');
     const auto sid = trim(entry.substr(0, colon));
     double weight = 1;
     if (colon != std::string_view::npos) {
       const auto field = trim(entry.substr(colon + 1));
-      if (field.empty()) throw core::JsonError("Missing spawn mob weight");
+      if (field.empty()) {
+        throw core::JsonError("Missing spawn mob weight");
+      }
       const auto [last, error] = std::from_chars(field.data(), field.data() + field.size(), weight);
-      if (error != std::errc{} || last != field.data() + field.size() ||
-          !std::isfinite(weight) || weight < 0) {
+      if (error != std::errc{} || last != field.data() + field.size() || !std::isfinite(weight) ||
+          weight < 0) {
         throw core::JsonError("Invalid spawn mob weight: " + std::string(entry));
       }
     }
-    if (sid == "garden") {
-      for (const auto kind : garden) choices.push_back({kind, weight / std::size(garden)});
+    if (const auto pool = pools.find(sid); pool != pools.end()) {
+      for (const auto name : pool->second) {
+        const auto kind = mob_from_sid(name);
+        if (!kind) {
+          throw core::JsonError("Invalid configured biome pool member: " + std::string(name));
+        }
+        choices.push_back(
+            {*kind, weight / static_cast<double>(pool->second.size()), std::string(name)});
+      }
     } else if (const auto kind = mob_from_sid(sid)) {
-      choices.push_back({*kind, weight});
+      choices.push_back({*kind, weight, std::string(sid)});
+    } else if (const auto object = map_object_from_sid(sid)) {
+      choices.push_back({Mob::none, weight, std::string(sid), *object});
     } else {
       throw core::JsonError("Unknown spawn mob or pool: " + std::string(sid));
     }
@@ -114,10 +195,9 @@ bool inside_polygon(core::Vec2 value, const std::vector<core::Vec2>& points) {
   for (std::size_t i = 0, j = points.size() - 1; i < points.size(); j = i++) {
     const auto& left = points[i];
     const auto& right = points[j];
-    const bool crosses = ((left.y > value.y) != (right.y > value.y)) &&
-                         (value.x < (right.x - left.x) * (value.y - left.y) /
-                                            (right.y - left.y) +
-                                        left.x);
+    const bool crosses =
+        ((left.y > value.y) != (right.y > value.y)) &&
+        (value.x < (right.x - left.x) * (value.y - left.y) / (right.y - left.y) + left.x);
     if (crosses) {
       inside = !inside;
     }
@@ -129,9 +209,8 @@ bool shape_hits(const CollisionShape& shape, core::Vec2 center, double radius) {
     return false;
   }
   if (shape.rectangle) {
-    const auto closest = core::Vec2{
-        std::clamp(center.x, shape.bounds.min_x, shape.bounds.max_x),
-        std::clamp(center.y, shape.bounds.min_y, shape.bounds.max_y)};
+    const auto closest = core::Vec2{std::clamp(center.x, shape.bounds.min_x, shape.bounds.max_x),
+                                    std::clamp(center.y, shape.bounds.min_y, shape.bounds.max_y)};
     if ((center - closest).squared_length() < radius * radius) {
       return true;
     }
@@ -149,8 +228,8 @@ bool shape_hits(const CollisionShape& shape, core::Vec2 center, double radius) {
   return false;
 }
 
-bool swept_circle_hits_edge(core::Vec2 from, core::Vec2 to, double radius,
-                            core::Vec2 first, core::Vec2 second) {
+bool swept_circle_hits_edge(core::Vec2 from, core::Vec2 to, double radius, core::Vec2 first,
+                            core::Vec2 second) {
   const auto cross = [](core::Vec2 a, core::Vec2 b) { return a.x * b.y - a.y * b.x; };
   const auto path = to - from;
   const auto edge = second - first;
@@ -163,7 +242,9 @@ bool swept_circle_hits_edge(core::Vec2 from, core::Vec2 to, double radius,
       return true;
     }
   }
-  if (radius == 0) return false;
+  if (radius == 0) {
+    return false;
+  }
   const double radius_squared = radius * radius;
   // For disjoint planar segments, the closest pair includes at least one endpoint.
   return edge_distance_squared(first, from, to) < radius_squared ||
@@ -173,9 +254,36 @@ bool swept_circle_hits_edge(core::Vec2 from, core::Vec2 to, double radius,
 }
 }  // namespace
 
+bool MapShape::contains(core::Vec2 position, double point_radius) const {
+  if (!position.finite() || !(point_radius >= 0)) {
+    return false;
+  }
+  if (kind == "ellipse") {
+    const auto offset = position - center;
+    const double determinant = u.x * v.y - u.y * v.x;
+    if (std::abs(determinant) < 1e-12) {
+      return false;
+    }
+    const double a = (offset.x * v.y - offset.y * v.x) / determinant;
+    const double b = (u.x * offset.y - u.y * offset.x) / determinant;
+    return a * a + b * b <= 1;
+  }
+  if (kind == "point") {
+    return (position - (points.empty() ? center : points.front())).length() <= point_radius;
+  }
+  if (kind == "polyline") {
+    for (std::size_t i = 1; i < points.size(); ++i) {
+      if (edge_distance_squared(position, points[i - 1], points[i]) <=
+          point_radius * point_radius) {
+        return true;
+      }
+    }
+    return false;
+  }
+  return points.size() >= 3 && inside_polygon(position, points);
+}
 bool MapSpawnArea::contains(core::Vec2 position) const {
-  return !points.empty() && bounds.contains({position.x, position.y, position.x, position.y}) &&
-         inside_polygon(position, points);
+  return shape.contains(position, 1e-6);
 }
 
 GardenMap GardenMap::load(const std::filesystem::path& path, std::string_view expected_sha256) {
@@ -183,8 +291,7 @@ GardenMap GardenMap::load(const std::filesystem::path& path, std::string_view ex
   return load_from_text(text_bytes, expected_sha256);
 }
 
-GardenMap GardenMap::load_from_text(std::string_view text_value,
-                                    std::string_view expected_sha256) {
+GardenMap GardenMap::load_from_text(std::string_view text_value, std::string_view expected_sha256) {
   if (!expected_sha256.empty() && core::sha256_hex(text_value) != expected_sha256) {
     throw core::JsonError("Compiled Garden map digest does not match the map package");
   }
@@ -241,14 +348,12 @@ GardenMap GardenMap::load_from_text(std::string_view text_value,
     if (!shape.bounds.valid()) {
       throw core::JsonError("Collision polygon bounds are invalid");
     }
-    shape.rectangle = shape.points.size() == 4 && shape.bounds.min_x == shape.points[0].x &&
-                      shape.bounds.min_y == shape.points[0].y &&
-                      shape.bounds.max_x == shape.points[1].x &&
-                      shape.bounds.min_y == shape.points[1].y &&
-                      shape.bounds.max_x == shape.points[2].x &&
-                      shape.bounds.max_y == shape.points[2].y &&
-                      shape.points[3].x == shape.points[0].x &&
-                      shape.points[3].y == shape.points[2].y;
+    shape.rectangle =
+        shape.points.size() == 4 && shape.bounds.min_x == shape.points[0].x &&
+        shape.bounds.min_y == shape.points[0].y && shape.bounds.max_x == shape.points[1].x &&
+        shape.bounds.min_y == shape.points[1].y && shape.bounds.max_x == shape.points[2].x &&
+        shape.bounds.max_y == shape.points[2].y && shape.points[3].x == shape.points[0].x &&
+        shape.points[3].y == shape.points[2].y;
     map.collision_.push_back(std::move(shape));
   }
 
@@ -263,22 +368,35 @@ GardenMap GardenMap::load_from_text(std::string_view text_value,
       area.bounds.max_x = std::max(area.bounds.max_x, area.points.back().x);
       area.bounds.max_y = std::max(area.bounds.max_y, area.points.back().y);
     }
-    if (area.points.size() < 3) {
+    area.point_spawn = area.points.size() == 1;
+    if (area.points.size() < 3 && !area.point_spawn) {
       throw core::JsonError("Spawn area polygon has fewer than three points");
     }
     for (std::size_t i = 0, j = area.points.size() - 1; i < area.points.size(); j = i++) {
       area.area += area.points[j].x * area.points[i].y - area.points[j].y * area.points[i].x;
     }
     area.area = std::abs(area.area) / 2;
-    area.mobs = parse_mob_weights(
-        text(require(entry, "mobs", "spawnAreas[]"), "spawnAreas[].mobs", 512));
+    area.mobs =
+        parse_mob_weights(text(require(entry, "mobs", "spawnAreas[]"), "spawnAreas[].mobs", 512));
     area.density = number(require(entry, "density", "spawnAreas[]"), "spawnAreas[].density");
     area.difficulty =
         number(require(entry, "difficulty", "spawnAreas[]"), "spawnAreas[].difficulty");
-    area.team = static_cast<int>(number(require(entry, "team", "spawnAreas[]"), "spawnAreas[].team"));
-    area.extra_spawn_delay = number(require(entry, "extraSpawnDelay", "spawnAreas[]"),
-                                    "spawnAreas[].extraSpawnDelay");
-    if (!(area.area > 0) || !std::isfinite(area.area) || area.density < 0 ||
+    area.team =
+        static_cast<int>(number(require(entry, "team", "spawnAreas[]"), "spawnAreas[].team"));
+    area.extra_spawn_delay =
+        number(require(entry, "extraSpawnDelay", "spawnAreas[]"), "spawnAreas[].extraSpawnDelay");
+    area.id = stable_id(entry, map.map_id_, "spawn", map.spawn_areas_.size());
+    area.force_rarity = optional_rarity(entry, "forceRarity");
+    area.max_rarity = optional_rarity(entry, "maxRarity");
+    if (area.force_rarity && area.max_rarity && *area.force_rarity > *area.max_rarity) {
+      throw core::JsonError("Forced rarity exceeds maximum rarity");
+    }
+    area.shape = parse_shape(entry, area.bounds, area.points.front());
+    if (!entry.find("shape")) {
+      area.shape.kind = area.point_spawn ? "point" : "polygon";
+      area.shape.points = area.points;
+    }
+    if ((!area.point_spawn && !(area.area > 0)) || !std::isfinite(area.area) || area.density < 0 ||
         area.extra_spawn_delay < 0) {
       throw core::JsonError("Invalid spawn area, density or delay");
     }
@@ -287,16 +405,21 @@ GardenMap GardenMap::load_from_text(std::string_view text_value,
 
   for (const auto& entry : require(root, "checkpoints", "root").items()) {
     MapCheckpoint checkpoint;
-    checkpoint.bounds = {number(require(entry, "x", "checkpoints[]"), "checkpoints[].x"),
-                         number(require(entry, "y", "checkpoints[]"), "checkpoints[].y"),
-                         number(require(entry, "x", "checkpoints[]"), "checkpoints[].x") +
-                             number(require(entry, "width", "checkpoints[]"), "checkpoints[].width"),
-                         number(require(entry, "y", "checkpoints[]"), "checkpoints[].y") +
-                             number(require(entry, "height", "checkpoints[]"), "checkpoints[].height")};
-    checkpoint.center =
-        point(require(entry, "center", "checkpoints[]"), "checkpoints[].center");
+    checkpoint.bounds = {
+        number(require(entry, "x", "checkpoints[]"), "checkpoints[].x"),
+        number(require(entry, "y", "checkpoints[]"), "checkpoints[].y"),
+        number(require(entry, "x", "checkpoints[]"), "checkpoints[].x") +
+            number(require(entry, "width", "checkpoints[]"), "checkpoints[].width"),
+        number(require(entry, "y", "checkpoints[]"), "checkpoints[].y") +
+            number(require(entry, "height", "checkpoints[]"), "checkpoints[].height")};
+    checkpoint.center = point(require(entry, "center", "checkpoints[]"), "checkpoints[].center");
     checkpoint.level =
         static_cast<int>(number(require(entry, "level", "checkpoints[]"), "checkpoints[].level"));
+    checkpoint.id = stable_id(entry, map.map_id_, "checkpoint", map.checkpoints_.size());
+    checkpoint.shape = parse_shape(entry, checkpoint.bounds, checkpoint.center);
+    if (checkpoint.level < 0 || !checkpoint.bounds.valid()) {
+      throw core::JsonError("Invalid checkpoint");
+    }
     map.checkpoints_.push_back(checkpoint);
   }
   for (const auto& entry : require(root, "warps", "root").items()) {
@@ -305,6 +428,8 @@ GardenMap GardenMap::load_from_text(std::string_view text_value,
     warp.kind = text(require(entry, "kind", "warps[]"), "warps[].kind", 64);
     warp.position = {number(require(entry, "x", "warps[]"), "warps[].x"),
                      number(require(entry, "y", "warps[]"), "warps[].y")};
+    warp.id = stable_id(entry, map.map_id_, "warp", map.warps_.size());
+    warp.shape = parse_shape(entry, core::aabb_around(warp.position, 0), warp.position);
     const auto* target = entry.find("map");
     if (target != nullptr && target->is_string()) {
       warp.map = target->as_string();
@@ -324,6 +449,7 @@ GardenMap GardenMap::load_from_text(std::string_view text_value,
                    number(require(entry, "y", "respawnAreas[]"), "respawnAreas[].y") +
                        number(require(entry, "height", "respawnAreas[]"), "respawnAreas[].height")};
     area.center = point(require(entry, "center", "respawnAreas[]"), "respawnAreas[].center");
+    area.shape = parse_shape(entry, area.bounds, area.center);
     map.respawns_.push_back(area);
   }
   map.build_index();
@@ -367,13 +493,17 @@ core::Vec2 GardenMap::resolve_move(core::Vec2 from, core::Vec2 delta, double rad
   }
   std::vector<std::size_t> candidates;
   const auto path_blocked = [&](core::Vec2 start, core::Vec2 end) {
-    if (!bounds_.contains(core::aabb_around(end, radius))) return true;
+    if (!bounds_.contains(core::aabb_around(end, radius))) {
+      return true;
+    }
     index_->query({std::min(start.x, end.x) - radius, std::min(start.y, end.y) - radius,
                    std::max(start.x, end.x) + radius, std::max(start.y, end.y) + radius},
                   candidates);
     for (const auto index : candidates) {
       const auto& shape = collision_[index];
-      if (shape_hits(shape, end, radius)) return true;
+      if (shape_hits(shape, end, radius)) {
+        return true;
+      }
       for (std::size_t i = 0, j = shape.points.size() - 1; i < shape.points.size(); j = i++) {
         if (swept_circle_hits_edge(start, end, radius, shape.points[j], shape.points[i])) {
           return true;
@@ -382,7 +512,9 @@ core::Vec2 GardenMap::resolve_move(core::Vec2 from, core::Vec2 delta, double rad
     }
     return false;
   };
-  if (!path_blocked(from, target)) return target;
+  if (!path_blocked(from, target)) {
+    return target;
+  }
 
   const double maximum_step = std::max(radius * 0.5, 1.0);
   // Sweeping each step keeps wall sliding bounded even for large displacements.

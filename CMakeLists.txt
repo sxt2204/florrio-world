@@ -53,6 +53,7 @@ endif()
 add_library(
   world_server STATIC
   server/app/session.cpp
+  server/app/world_router.cpp
   server/app/startup.cpp
   server/catalog/package.cpp
   server/store/guests.cpp
@@ -142,6 +143,15 @@ if(BUILD_TESTING)
     world_behavior_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
   )
   add_test(NAME world_behavior COMMAND world_behavior_test)
+
+  foreach(world_case IN ITEMS continuity transfer route_session)
+    add_executable(world_${world_case}_test tests/native/world_${world_case}_test.cpp)
+    target_link_libraries(world_${world_case}_test PRIVATE world_server)
+    target_compile_definitions(
+      world_${world_case}_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME world_${world_case} COMMAND world_${world_case}_test)
+  endforeach()
 
   add_executable(world_layering_test tests/native/layering_test.cpp)
   target_link_libraries(world_layering_test PRIVATE world_core)

@@ -9,6 +9,7 @@ import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 import { runReconnectCase, decodeObservedFrames } from './reconnect-test.mjs';
 import { w2Cases } from './w2-cases.mjs';
+import { w3Cases } from './w3-cases.mjs';
 import { readWorld, readWorldScene, waitWorld, waitVisibleWorld } from './world-observation.mjs';
 
 const { values } = parseArgs({
@@ -83,8 +84,12 @@ async function ready(observed, handle = 32769) {
   for (let attempt = 0; attempt < 5; ++attempt) {
     await observed.page.mouse.click(709, 464);
     try {
-      await waitWorld(observed.page, (world) => world.followedHandle === handle && world.viewFlags === 0,
-        'original Ready transition', 1200);
+      await waitWorld(
+        observed.page,
+        (world) => world.followedHandle === handle && world.viewFlags === 0,
+        'original Ready transition',
+        1200,
+      );
       return;
     } catch {}
   }
@@ -122,7 +127,32 @@ async function capture(observed, name) {
   return evidence;
 }
 const cases = {
-  ...w2Cases({ browser, output, temporary, devBinary, startHost: startWorldHost, setHost: value => { host = value; }, capture, guest, ready }),
+  ...w3Cases({
+    browser,
+    output,
+    temporary,
+    devBinary,
+    startHost: startWorldHost,
+    setHost: (value) => {
+      host = value;
+    },
+    capture,
+    guest,
+    ready,
+  }),
+  ...w2Cases({
+    browser,
+    output,
+    temporary,
+    devBinary,
+    startHost: startWorldHost,
+    setHost: (value) => {
+      host = value;
+    },
+    capture,
+    guest,
+    ready,
+  }),
   async 'W1-boot'() {
     host = await startWorldHost({ staticOnly: true });
     const observed = await observedPage(browser, host.url);
@@ -281,6 +311,11 @@ const cases = {
       await guest(observed);
       await ready(observed);
       await waitVisibleWorld(observed.page);
+      // This W1 regression measures the long-lived protocol queue. Natural
+      // combat is covered by W2/W3 and can correctly kill an idle flower.
+      const arranged = await fetch(host.url + 'world/test/fixture?name=empty', { method: 'POST' });
+      assert.equal(arranged.status, 200);
+      await observed.page.waitForTimeout(150);
       await observed.page.mouse.move(640, 450);
       await observed.page.mouse.move(1120, 450);
       await observed.page.waitForTimeout(900);
@@ -294,6 +329,7 @@ const cases = {
         if (idle.unsupportedTypes > 0) break;
         await observed.page.waitForTimeout(250);
       } while (Date.now() < deadline);
+      assert.equal(idle.playerPhase, 1, 'Protocol idle fixture did not keep an alive flower');
       assert.equal(
         idle.unsupportedTypes,
         0,
@@ -323,9 +359,14 @@ const cases = {
         if (moved.bodyX > idle.bodyX + 5) break;
         await observed.page.waitForTimeout(80);
       } while (Date.now() < moveDeadline);
+      await writeFile(
+        path.join(output, 'W1-idle-state.json'),
+        JSON.stringify({ before, idle, moved, native: (await nativeSession()).state }, null, 2) +
+          '\n',
+      );
+      await capture(observed, 'W1-idle');
       assert.ok(moved.bodyX > idle.bodyX + 5, 'Movement stalled after the idle period');
       assert.equal(moved.unsupportedTypes, 0, 'Post-idle input emitted unsupported feedback');
-      await capture(observed, 'W1-idle');
     } finally {
       await observed.context.close();
     }
@@ -897,14 +938,21 @@ const cases = {
         );
       });
       const installed = Object.values(handles).filter((count) => count > 0).length;
-      assert.ok(installed >= 4, `Original client did not consume the petal/mob fixture: ${JSON.stringify(handles)}`);
+      assert.ok(
+        installed >= 4,
+        `Original client did not consume the petal/mob fixture: ${JSON.stringify(handles)}`,
+      );
       const afterFixtureScene = await readWorldScene(observed.page);
       const native = await nativeSession();
-      assert.ok(native.session && native.session.bodyX, 'Native player state survives fixture spawn');
+      assert.ok(
+        native.session && native.session.bodyX,
+        'Native player state survives fixture spawn',
+      );
       const evidence = await capture(observed, 'W2-G2');
       await writeFile(
         path.join(output, 'W2-G2-entities.json'),
-        JSON.stringify({ scene, afterFixtureScene, before, native, handles, installed }, null, 2) + '\n',
+        JSON.stringify({ scene, afterFixtureScene, before, native, handles, installed }, null, 2) +
+          '\n',
       );
     } finally {
       await observed.context.close();
@@ -928,13 +976,25 @@ const cases = {
         return (await nativeSession()).session;
       };
       const right = await move(1120, 450);
-      assert.ok(right.bodyX > start.bodyX + 5, `Right target did not move east: ${start.bodyX} -> ${right.bodyX}`);
+      assert.ok(
+        right.bodyX > start.bodyX + 5,
+        `Right target did not move east: ${start.bodyX} -> ${right.bodyX}`,
+      );
       const left = await move(160, 450);
-      assert.ok(left.bodyX < right.bodyX - 5, `Left target did not move west: ${right.bodyX} -> ${left.bodyX}`);
+      assert.ok(
+        left.bodyX < right.bodyX - 5,
+        `Left target did not move west: ${right.bodyX} -> ${left.bodyX}`,
+      );
       const up = await move(640, 140);
-      assert.ok(up.bodyY < left.bodyY - 5, `Up target did not move north: ${left.bodyY} -> ${up.bodyY}`);
+      assert.ok(
+        up.bodyY < left.bodyY - 5,
+        `Up target did not move north: ${left.bodyY} -> ${up.bodyY}`,
+      );
       const down = await move(640, 780);
-      assert.ok(down.bodyY > up.bodyY + 5, `Down target did not move south: ${up.bodyY} -> ${down.bodyY}`);
+      assert.ok(
+        down.bodyY > up.bodyY + 5,
+        `Down target did not move south: ${up.bodyY} -> ${down.bodyY}`,
+      );
       await observed.page.mouse.down({ button: 'left' });
       await observed.page.waitForTimeout(350);
       const attack = (await nativeSession()).session;
@@ -964,7 +1024,8 @@ const cases = {
       await observed.page.waitForTimeout(700);
       const afterDeadInput = (await nativeSession()).session;
       assert.ok(
-        Math.abs(afterDeadInput.bodyX - dead.bodyX) + Math.abs(afterDeadInput.bodyY - dead.bodyY) < 1,
+        Math.abs(afterDeadInput.bodyX - dead.bodyX) + Math.abs(afterDeadInput.bodyY - dead.bodyY) <
+          1,
         'Dead life reacted to movement input',
       );
       const respawned = await fetch(host.url + 'world/test/respawn', { method: 'POST' });
@@ -976,7 +1037,25 @@ const cases = {
       const evidence = await capture(observed, 'W2-G3');
       await writeFile(
         path.join(output, 'W2-G3-life.json'),
-        JSON.stringify({ start, right, left, up, down, attack, defend, stoppedA, stoppedB, beforeKill, dead, afterDeadInput, fresh }, null, 2) + '\n',
+        JSON.stringify(
+          {
+            start,
+            right,
+            left,
+            up,
+            down,
+            attack,
+            defend,
+            stoppedA,
+            stoppedB,
+            beforeKill,
+            dead,
+            afterDeadInput,
+            fresh,
+          },
+          null,
+          2,
+        ) + '\n',
       );
     } finally {
       await observed.context.close();

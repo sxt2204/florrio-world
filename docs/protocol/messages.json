@@ -604,10 +604,11 @@
   ],
   "releaseStatus": {
     "w1": "local-acceptance-passed",
-    "report": "../../reports/local/w1-all/report.json",
+    "report": "../verification/w3-acceptance.json",
     "w2": "local-acceptance-passed",
-    "w2Report": "../../reports/local/w2-final4/report.json",
+    "w2Report": "../verification/w3-acceptance.json",
     "w2ConfirmedBrowserCases": [
+      "W2-abandon",
       "W2-01",
       "W2-02",
       "W2-03",
@@ -623,6 +624,8 @@
     "confirmedBrowserCases": [
       "W1-boot",
       "W1-start",
+      "W1-chat",
+      "W1-idle",
       "W1-identity",
       "W1-discovery-failure",
       "W1-reconnect",
@@ -660,12 +663,12 @@
       {
         "id": "world-snapshot",
         "opcode": 1,
-        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; W2 petal/mob/drop appearance, health, camera/view and respawn generation; petal center-to-orbit interpolation and drop arrival header observed in the frozen browser"
+        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; W2 petal/mob/drop appearance, health, camera/view and respawn generation; petal center-to-orbit interpolation and drop arrival header observed in the frozen browser; W3 verifies eight static map resources and 21 warp edges, source region/view deletion, unique destination control, death/Continue/Ready and Yggdrasil rescue in the frozen renderer"
       },
       {
         "id": "world-physical-receipt",
         "opcode": 2,
-        "evidence": "confirmedTick advances only to sent ticks; confirmation drops replayed projections"
+        "evidence": "confirmedTick advances only to sent ticks; confirmation drops replayed projections; source-map receipts cannot authorize target input or complete a transfer; target baseline confirmation completes only after durable map progress succeeds"
       },
       {
         "id": "reliable-physical-receipt",
@@ -682,9 +685,24 @@
     ],
     "notWiredToUi": [
       "chat/enter-message flow and editable hotbar equipment",
-      "level/XP progression, leaderboard and minimap dots beyond the local player",
-      "map transfers",
-      "other maps and their assets"
+      "level/XP progression, leaderboard and minimap dots beyond the local player"
+    ],
+    "w3": "local-acceptance-passed",
+    "w3Report": "../verification/w3-acceptance.json",
+    "w3ConfirmedBrowserCases": [
+      "W3-map-training_grounds",
+      "W3-map-garden",
+      "W3-map-desert",
+      "W3-map-ocean",
+      "W3-map-jungle",
+      "W3-map-ant_hell",
+      "W3-map-sewers",
+      "W3-map-factory",
+      "W3-rescue",
+      "W3-checkpoint",
+      "W3-static-edges",
+      "W3-transfer-reconnect",
+      "W3-gallery"
     ]
   }
 }

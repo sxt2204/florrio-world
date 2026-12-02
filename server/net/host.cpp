@@ -1,4 +1,5 @@
 #include "app/session.hpp"
+#include "app/world_router.hpp"
 #include "app/startup.hpp"
 #include "catalog/build_info.hpp"
 #include "core/hash.hpp"
@@ -57,6 +58,7 @@ struct Host {
   tcp::acceptor listener;
   florr::store::Guests guests;
   florr::world::WorldInstance world;
+  florr::app::WorldRouter router;
   florr::app::Sessions sessions;
   asio::steady_timer world_timer;
   const florr::app::StartupIdentity& startup;
@@ -71,14 +73,11 @@ struct Host {
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
   Host(unsigned short port, std::filesystem::path database, std::string origin,
        const florr::app::StartupIdentity& startup)
-      : listener(io, {asio::ip::address_v4::loopback(), port}),
-        guests(database),
+      : listener(io, {asio::ip::address_v4::loopback(), port}), guests(database),
         world(florr::core::WorldInstanceId(1), startup.garden, 1, startup.content),
-        sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256),
-        world_timer(io),
-        startup(startup),
-        intervals(startup.intervals),
-        origin(std::move(origin)) {
+        router(world, startup.content),
+        sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router),
+        world_timer(io), startup(startup), intervals(startup.intervals), origin(std::move(origin)) {
     if (!startup.garden) {
       throw std::runtime_error("The host requires a compiled Garden map");
     }
@@ -92,24 +91,40 @@ struct Host {
     combat_rules.mob_speed = startup.rules.numeric_parameter("combat.mob_speed");
     combat_rules.mob_aggro_radius = startup.rules.numeric_parameter("combat.mob_aggro_radius");
     combat_rules.projectile_speed = startup.rules.numeric_parameter("combat.projectile_speed");
-    combat_rules.projectile_lifetime = startup.rules.numeric_parameter("combat.projectile_lifetime");
+    combat_rules.projectile_lifetime =
+        startup.rules.numeric_parameter("combat.projectile_lifetime");
     combat_rules.missile_activation = startup.rules.numeric_parameter("combat.missile_activation");
     combat_rules.rose_activation = startup.rules.numeric_parameter("combat.rose_activation");
     combat_rules.rose_heal = startup.rules.numeric_parameter("combat.rose_heal");
     combat_rules.respawn_protection = startup.rules.numeric_parameter("combat.respawn_protection");
-    world.set_combat_rules(combat_rules);
-    std::random_device entropy;
-    std::ostringstream epoch;
-    for (int i = 0; i < 4; ++i) epoch << std::hex << std::setw(8) << std::setfill('0') << entropy();
-    world.set_drop_epoch(epoch.str());
-    world.set_pickup_handler([this](auto account, const auto& drop) {
-      return sessions.commit_pickup(account, drop);
+    const auto world_index = startup.map_path.parent_path() / "index.json";
+    if (!std::filesystem::exists(world_index)) {
+      throw std::runtime_error("The world map index is missing");
+    }
+    router.load_maps(world_index);
+    router.set_initializer([this, combat_rules](florr::world::WorldInstance& instance) {
+      configure_instance(instance, combat_rules);
     });
-    world.set_mob_defeat_handler([this](const auto& defeat) {
-      return sessions.commit_mob_defeat(defeat);
-    });
+    configure_instance(world, combat_rules);
     configure_dev_access();
     schedule_world();
+  }
+  void configure_instance(florr::world::WorldInstance& instance,
+                          const florr::world::CombatRules& combat_rules) {
+    instance.set_combat_rules(combat_rules);
+    std::random_device entropy;
+    std::ostringstream epoch;
+    for (int i = 0; i < 4; ++i) {
+      epoch << std::hex << std::setw(8) << std::setfill('0') << entropy();
+    }
+    instance.set_drop_epoch(epoch.str());
+    instance.set_pickup_handler(
+        [this](auto account, const auto& drop) { return sessions.commit_pickup(account, drop); });
+    instance.set_mob_defeat_handler(
+        [this](const auto& defeat) { return sessions.commit_mob_defeat(defeat); });
+    instance.set_checkpoint_handler([this](auto account, const auto& progress) {
+      return sessions.commit_checkpoint(account, progress);
+    });
   }
   void configure_dev_access();
   void schedule_world() {
@@ -118,19 +133,26 @@ struct Host {
       if (error) {
         return;
       }
-      if (!manual_clock) advance_world(1);
+      if (!manual_clock) {
+        advance_world(1);
+      }
       schedule_world();
     });
   }
   void advance_world(std::size_t steps) {
     for (std::size_t step = 0; step < steps; ++step) {
-      world.step(static_cast<double>(intervals.simulation_step) / 1e9);
+      router.step(static_cast<double>(intervals.simulation_step) / 1e9);
       publish_elapsed += intervals.simulation_step;
-      if (publish_elapsed < intervals.publish) continue;
+      if (publish_elapsed < intervals.publish) {
+        continue;
+      }
       publish_elapsed %= intervals.publish;
       const auto snapshot = connections;
       for (const auto& connection : snapshot) {
-        if (!connection->upgraded || connection->latency || connection->stopped || connection->closing) continue;
+        if (!connection->upgraded || connection->latency || connection->stopped ||
+            connection->closing) {
+          continue;
+        }
         try {
           connection->deliver(connection->app.tick());
         } catch (const std::exception&) {
@@ -153,6 +175,90 @@ struct Host {
       }
     });
   }
+  std::string diagnostic_world(const florr::world::WorldInstance& world) {
+    std::string value = "{\"mapId\":\"" + world.map().map_id() +
+                        "\",\"worldInstance\":" + std::to_string(world.id().value()) +
+                        ",\"tick\":" + std::to_string(world.tick()) + ",\"digest\":\"" +
+                        florr::core::sha256_hex(world.digest()) +
+                        "\",\"manualClock\":" + (manual_clock ? "true" : "false") +
+                        ",\"eventCursor\":" + std::to_string(world.event_cursor()) +
+                        ",\"committedPickups\":" + std::to_string(guests.pickup_count()) +
+                        ",\"entities\":[";
+    bool first = true;
+    for (const auto& entity : world.visible_entities()) {
+      if (!first) {
+        value += ',';
+      }
+      first = false;
+      value +=
+          "{\"slot\":" + std::to_string(entity.id.slot) +
+          ",\"generation\":" + std::to_string(entity.id.generation) +
+          ",\"life\":" + std::to_string(entity.life.value()) + ",\"kind\":\"" +
+          florr::world::entity_kind_name(entity.kind) + "\",\"type\":" +
+          std::to_string(florr::world::client_entity_type(entity.kind, entity.petal, entity.mob,
+                                                          entity.map_object)) +
+          ",\"rarity\":" + std::to_string(florr::world::client_rarity(entity.rarity)) +
+          ",\"x\":" + std::to_string(entity.position.x) +
+          ",\"y\":" + std::to_string(entity.position.y) + ",\"blocked\":" +
+          std::string(world.map().blocked(entity.position, entity.collision_radius) ? "true"
+                                                                                    : "false") +
+          ",\"collisionRadius\":" + std::to_string(entity.collision_radius) +
+          ",\"radius\":" + std::to_string(entity.radius) +
+          ",\"health\":" + std::to_string(entity.health) +
+          ",\"maxHealth\":" + std::to_string(entity.max_health) +
+          ",\"ownerLife\":" + std::to_string(entity.owner_life.value()) + "}";
+    }
+    value += "],\"petals\":[";
+    first = true;
+    for (const auto& petal : world.petal_states()) {
+      if (!first) {
+        value += ',';
+      }
+      first = false;
+      value += "{\"ownerLife\":" + std::to_string(petal.owner_life.value()) +
+               ",\"slot\":" + std::to_string(petal.entity.slot) +
+               ",\"generation\":" + std::to_string(petal.entity.generation) +
+               ",\"type\":" + std::to_string(florr::world::client_petal(petal.kind)) +
+               ",\"phase\":" + std::to_string(petal.phase) +
+               ",\"reloadRemaining\":" + std::to_string(petal.reload_remaining) + "}";
+    }
+    value += "],\"spawnAreas\":[";
+    first = true;
+    for (const auto& area : world.spawn_area_status()) {
+      if (!first) {
+        value += ',';
+      }
+      first = false;
+      value += "{\"id\":\"" + area.id + "\",\"capacity\":" + std::to_string(area.capacity) +
+               ",\"population\":" + std::to_string(area.population) +
+               ",\"nextAttempt\":" + std::to_string(area.next_attempt) +
+               ",\"successfulSpawns\":" + std::to_string(area.successful_spawns) +
+               ",\"attemptedPositions\":" + std::to_string(area.attempted_positions) +
+               ",\"blockedAttempts\":" + std::to_string(area.blocked_attempts) +
+               ",\"unsupportedSpawns\":" + std::to_string(area.unsupported_spawns) +
+               ",\"rareSpawns\":" + std::to_string(area.rare_spawns) + ",\"blockedPositions\":" +
+               std::to_string(area.attempted_positions - area.successful_spawns) + "}";
+    }
+    value += "],\"events\":[";
+    first = true;
+    for (const auto& event : world.events()) {
+      if (!first) {
+        value += ',';
+      }
+      first = false;
+      value += "{\"sequence\":" + std::to_string(event.sequence) +
+               ",\"tick\":" + std::to_string(event.tick) + ",\"type\":\"" + event.type +
+               "\",\"cause\":\"" + event.cause +
+               "\",\"slot\":" + std::to_string(event.entity.slot) +
+               ",\"generation\":" + std::to_string(event.entity.generation) +
+               ",\"life\":" + std::to_string(event.life.value()) +
+               ",\"attackerSlot\":" + std::to_string(event.attacker.slot) +
+               ",\"attackerLife\":" + std::to_string(event.attacker_life.value()) +
+               ",\"value\":" + std::to_string(event.value) +
+               ",\"healthAfter\":" + std::to_string(event.health_after) + "}";
+    }
+    return value + "]}";
+  }
   std::string diagnostic() {
     std::string value =
         "{\"accepted\":" + std::to_string(accepted) + ",\"closed\":" + std::to_string(closed) +
@@ -171,63 +277,32 @@ struct Host {
                (connection->latency ? "latency" : "game") +
                "\",\"session\":" + connection->app.diagnostic() + "}";
     }
-    value += "],\"world\":{\"tick\":" + std::to_string(world.tick()) +
-             ",\"digest\":\"" + florr::core::sha256_hex(world.digest()) + "\",\"manualClock\":" + (manual_clock ? "true" : "false") +
-             ",\"eventCursor\":" + std::to_string(world.event_cursor()) +
-             ",\"committedPickups\":" + std::to_string(guests.pickup_count()) +
-             ",\"entities\":[";
-    first = true;
-    for (const auto& entity : world.visible_entities()) {
-      if (!first) value += ',';
-      first = false;
-      value += "{\"slot\":" + std::to_string(entity.id.slot) + ",\"generation\":" + std::to_string(entity.id.generation) +
-               ",\"life\":" + std::to_string(entity.life.value()) + ",\"kind\":\"" + florr::world::entity_kind_name(entity.kind) +
-               "\",\"type\":" + std::to_string(florr::world::client_entity_type(
-                   entity.kind, entity.petal, entity.mob)) +
-               ",\"rarity\":" + std::to_string(florr::world::client_rarity(entity.rarity)) +
-               ",\"x\":" + std::to_string(entity.position.x) + ",\"y\":" + std::to_string(entity.position.y) +
-               ",\"blocked\":" + std::string(world.map().blocked(entity.position, entity.collision_radius) ? "true" : "false") +
-               ",\"collisionRadius\":" + std::to_string(entity.collision_radius) +
-               ",\"radius\":" + std::to_string(entity.radius) + ",\"health\":" + std::to_string(entity.health) +
-               ",\"maxHealth\":" + std::to_string(entity.max_health) + ",\"ownerLife\":" + std::to_string(entity.owner_life.value()) + "}";
+    value += "],\"world\":" + diagnostic_world(world) + ",\"worlds\":[";
+    bool first_world = true;
+    for (const auto& [name, instance] : router.worlds()) {
+      (void)name;
+      if (!first_world) {
+        value += ',';
+      }
+      first_world = false;
+      value += diagnostic_world(*instance);
     }
-    value += "],\"petals\":[";
-    first = true;
-    for (const auto& petal : world.petal_states()) {
-      if (!first) value += ',';
-      first = false;
-      value += "{\"ownerLife\":" + std::to_string(petal.owner_life.value()) +
-               ",\"slot\":" + std::to_string(petal.entity.slot) +
-               ",\"generation\":" + std::to_string(petal.entity.generation) +
-               ",\"type\":" + std::to_string(florr::world::client_petal(petal.kind)) +
-               ",\"phase\":" + std::to_string(petal.phase) +
-               ",\"reloadRemaining\":" + std::to_string(petal.reload_remaining) + "}";
+    value += "],\"transfers\":[";
+    bool first_transfer = true;
+    for (const auto& [identity, operation] : router.operations()) {
+      (void)identity;
+      if (!first_transfer) {
+        value += ',';
+      }
+      first_transfer = false;
+      value += "{\"operation\":\"" + operation.key + "\",\"source\":\"" + operation.source +
+               "\",\"destination\":\"" + operation.destination + "\",\"status\":\"" +
+               florr::app::transfer_phase_name(operation.phase) +
+               "\",\"sourceLife\":" + std::to_string(operation.source_life.value()) +
+               ",\"destinationLife\":" + std::to_string(operation.destination_life.value()) + "}";
     }
-    value += "],\"spawnAreas\":[";
-    first = true;
-    for (const auto& area : world.spawn_area_status()) {
-      if (!first) value += ',';
-      first = false;
-      value += "{\"capacity\":" + std::to_string(area.capacity) +
-               ",\"population\":" + std::to_string(area.population) +
-               ",\"nextAttempt\":" + std::to_string(area.next_attempt) +
-               ",\"successfulSpawns\":" + std::to_string(area.successful_spawns) +
-               ",\"blockedPositions\":" +
-               std::to_string(area.attempted_positions - area.successful_spawns) + "}";
-    }
-    value += "],\"events\":[";
-    first = true;
-    for (const auto& event : world.events()) {
-      if (!first) value += ',';
-      first = false;
-      value += "{\"sequence\":" + std::to_string(event.sequence) + ",\"tick\":" + std::to_string(event.tick) +
-               ",\"type\":\"" + event.type + "\",\"cause\":\"" + event.cause +
-               "\",\"slot\":" + std::to_string(event.entity.slot) + ",\"generation\":" + std::to_string(event.entity.generation) +
-               ",\"life\":" + std::to_string(event.life.value()) + ",\"attackerSlot\":" + std::to_string(event.attacker.slot) +
-               ",\"attackerLife\":" + std::to_string(event.attacker_life.value()) + ",\"value\":" + std::to_string(event.value) +
-               ",\"healthAfter\":" + std::to_string(event.health_after) + "}";
-    }
-    return value + "]},\"transport\":{\"queueOverflows\":" + std::to_string(queue_overflows) +
+    value += "]";
+    return value + ",\"transport\":{\"queueOverflows\":" + std::to_string(queue_overflows) +
            ",\"projectionFailures\":" + std::to_string(projection_failures) +
            ",\"maximumQueuedBytes\":" + std::to_string(maximum_queued_bytes) +
            ",\"maximumQueuedFrames\":" + std::to_string(maximum_queued_frames) + "}}";
@@ -245,9 +320,9 @@ void Host::configure_dev_access() {
           connection->stopped || !connection->app.publishes()) {
         continue;
       }
-      florr::net::DevSession session{
-          connection->app,
-          [connection](florr::app::Result result) { connection->deliver(std::move(result)); }};
+      florr::net::DevSession session{connection->app, [connection](florr::app::Result result) {
+                                       connection->deliver(std::move(result));
+                                     }};
       if (!action(session)) {
         break;
       }
@@ -260,7 +335,9 @@ void Host::configure_dev_access() {
   dev.saturate_output = [this]() {
     const auto snapshot = connections;
     for (const auto& connection : snapshot) {
-      if (!connection->app.publishes() || connection->latency || connection->stopped) continue;
+      if (!connection->app.publishes() || connection->latency || connection->stopped) {
+        continue;
+      }
       for (std::size_t count = 0; count < 130 && !connection->stopped; ++count) {
         connection->deliver(connection->app.notice("W2 bounded transport fixture"));
       }
@@ -268,10 +345,15 @@ void Host::configure_dev_access() {
     return diagnostic();
   };
   dev.clock_control = [this](std::string_view mode, std::size_t steps) {
-    if (mode == "manual") manual_clock = true;
-    else if (mode == "realtime") manual_clock = false;
-    else if (manual_clock) advance_world(steps);
-    else return std::string("{\"error\":\"clock-is-realtime\"}");
+    if (mode == "manual") {
+      manual_clock = true;
+    } else if (mode == "realtime") {
+      manual_clock = false;
+    } else if (manual_clock) {
+      advance_world(steps);
+    } else {
+      return std::string("{\"error\":\"clock-is-realtime\"}");
+    }
     return diagnostic();
   };
   dev.kill_world_player = [this]() {
@@ -477,11 +559,15 @@ void Connection::write() {
   write_deadline.expires_after(std::chrono::seconds(5));
   const auto expires = write_deadline.expiry();
   write_deadline.async_wait([self = shared_from_this(), expires](beast::error_code error) {
-    if (!error && self->write_deadline.expiry() == expires) self->stop();
+    if (!error && self->write_deadline.expiry() == expires) {
+      self->stop();
+    }
   });
   ws.async_write(asio::buffer(outgoing.front()),
                  [self = shared_from_this()](beast::error_code error, std::size_t) {
-                   if (self->stopped) return;
+                   if (self->stopped) {
+                     return;
+                   }
                    // Changing the expiry also disarms a handler already queued to run.
                    self->write_deadline.expires_at(std::chrono::steady_clock::time_point::max());
                    if (error) {
@@ -531,10 +617,10 @@ int main(int argc, char** argv) {
     std::string database;
     std::string data = "data";
     std::string origin;
-  bool manual_clock{};
-  std::int64_t publish_elapsed{};
-  std::uint64_t queue_overflows{}, projection_failures{};
-  std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
+    bool manual_clock{};
+    std::int64_t publish_elapsed{};
+    std::uint64_t queue_overflows{}, projection_failures{};
+    std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
     for (int i = 1; i < argc; ++i) {
       const std::string argument = argv[i];
       if (i + 1 >= argc) {

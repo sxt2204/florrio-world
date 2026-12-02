@@ -80,7 +80,8 @@ inline std::vector<std::uint8_t> full_transform_entity(const BasicEntity& entity
 // Sparse field 81 calls f2092: resource kind (u16 carried as varuint), then
 // seed (u32 varuint). f811's current-build name table maps Garden to kind 1.
 // The original f464 lazily loads its embedded map and tiles from this pair.
-inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::uint32_t seed = 1) {
+inline std::vector<std::uint8_t> map_region_delta(std::uint32_t handle, std::uint16_t kind,
+                                                  std::uint32_t seed = 1) {
   if (!handle) {
     throw std::runtime_error("Invalid region projection");
   }
@@ -89,10 +90,42 @@ inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::
       .u8(24)
       .varuint(1)
       .varuint(81u ^ 1u)
-      .varuint(1)
+      .varuint(kind)
       .varuint(seed)
       .varuint(1)
       .bytes;
+}
+
+inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::uint32_t seed = 1) {
+  return map_region_delta(handle, 1, seed);
+}
+// Current-build f811 resource names, retained in projection-fields.json.
+inline std::uint16_t map_resource_kind(std::string_view name) {
+  if (name == "training_grounds") {
+    return 0;
+  }
+  if (name == "garden") {
+    return 1;
+  }
+  if (name == "desert") {
+    return 2;
+  }
+  if (name == "ocean") {
+    return 3;
+  }
+  if (name == "jungle") {
+    return 4;
+  }
+  if (name == "ant_hell") {
+    return 7;
+  }
+  if (name == "sewers") {
+    return 17;
+  }
+  if (name == "factory") {
+    return 19;
+  }
+  throw std::invalid_argument("Map resource is not enabled in this release");
 }
 
 inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entity,
@@ -125,8 +158,8 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
 // f874 passes the flags at +12 to f633 (attack=1, defend=2), and converts
 // gaze at +20 to radians using 2*pi/255, independently of body rotation.
 // Component 26 / field 96 owns effect tints and must not carry action buttons.
-inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool attack,
-                                                 bool defend, core::Vec2 facing) {
+inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool attack, bool defend,
+                                                   core::Vec2 facing) {
   if (!handle || !facing.finite()) {
     throw std::runtime_error("Invalid player face projection");
   }
@@ -134,9 +167,13 @@ inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool at
   const double turns = std::atan2(facing.y, facing.x) / tau;
   const auto gaze = static_cast<std::uint8_t>(std::round((turns - std::floor(turns)) * 255));
   Writer writer;
-  writer.u32(handle).u8(24).varuint(1).varuint(1u ^ 1u)
+  writer.u32(handle)
+      .u8(24)
+      .varuint(1)
+      .varuint(1u ^ 1u)
       .varuint((attack ? 1u : 0u) | (defend ? 2u : 0u))
-      .varuint((5u - 1u) ^ 1u).u8(gaze);
+      .varuint((5u - 1u) ^ 1u)
+      .u8(gaze);
   return writer.varuint(1).bytes;
 }
 

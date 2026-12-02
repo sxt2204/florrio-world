@@ -49,7 +49,11 @@ enum class EntityKind : std::uint8_t {
   return "unknown";
 }
 
-[[nodiscard]] inline std::uint32_t client_entity_type(EntityKind kind, Petal petal, Mob mob) {
+[[nodiscard]] inline std::uint32_t client_entity_type(EntityKind kind, Petal petal, Mob mob,
+                                                      MapObjectKind object = MapObjectKind::none) {
+  if (object != MapObjectKind::none) {
+    return client_map_object(object);
+  }
   return kind == EntityKind::mob ? client_mob(mob) : client_petal(petal);
 }
 
@@ -88,6 +92,7 @@ struct EntityProfile {
   Rarity rarity{Rarity::common};
   Petal petal{Petal::none};
   Mob mob{Mob::none};
+  MapObjectKind map_object{MapObjectKind::none};
   double damage{};
   double speed{};
   double aggro_radius{};
@@ -198,6 +203,7 @@ struct WorldEntityView {
   double collision_radius{25};
   bool attack{};
   bool defend{};
+  MapObjectKind map_object{MapObjectKind::none};
 };
 
 struct PetalStateView {
@@ -311,6 +317,26 @@ struct SpawnAreaStatus {
   double next_attempt{};
   std::uint64_t attempted_positions{};
   std::uint64_t successful_spawns{};
+  std::string id;
+  std::uint64_t blocked_attempts{}, unsupported_spawns{}, rare_spawns{};
+};
+
+struct CheckpointProgress {
+  std::string map_id, checkpoint_id;
+  int tier{};
+  std::uint64_t last_touched{}, death_count{};
+  bool eligible{true};
+};
+
+struct TransferPlayer {
+  core::AccountId account;
+  core::ConnectionId connection;
+  core::LifeId life;
+  core::Vec2 position;
+  double health{}, max_health{};
+  std::string name;
+  Loadout loadout{};
+  std::optional<CheckpointProgress> checkpoint;
 };
 
 class WorldInstance {
@@ -318,8 +344,7 @@ class WorldInstance {
   WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1,
                 std::shared_ptr<const WorldCatalog> catalog = nullptr);
   WorldInstance(core::WorldInstanceId id, std::shared_ptr<const GardenMap> map,
-                std::uint64_t seed = 1,
-                std::shared_ptr<const WorldCatalog> catalog = nullptr);
+                std::uint64_t seed = 1, std::shared_ptr<const WorldCatalog> catalog = nullptr);
 
   [[nodiscard]] core::WorldInstanceId id() const { return id_; }
   [[nodiscard]] const GardenMap& map() const { return *map_; }
@@ -338,10 +363,20 @@ class WorldInstance {
   [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
   [[nodiscard]] double elapsed() const { return elapsed_; }
   [[nodiscard]] std::vector<PetalStateView> petal_states() const;
-  [[nodiscard]] std::array<PetalSlotStatus, active_loadout_slots> petal_slot_status(
-      core::LifeId life) const;
+  [[nodiscard]] std::array<PetalSlotStatus, active_loadout_slots>
+  petal_slot_status(core::LifeId life) const;
   [[nodiscard]] const CombatRules& combat_rules() const { return combat_rules_; }
   [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
+  [[nodiscard]] std::optional<TransferPlayer> transfer_snapshot(core::AccountId account) const;
+  [[nodiscard]] bool can_receive_transfer(core::AccountId account, core::Vec2 position) const;
+  bool detach_transfer(core::AccountId account, core::LifeId expected_life);
+  bool accept_transfer(const TransferPlayer& player, core::Vec2 position);
+  [[nodiscard]] const CheckpointProgress* checkpoint_progress(core::AccountId account) const;
+  void restore_checkpoint(core::AccountId account, const CheckpointProgress& progress);
+  using CheckpointHandler = std::function<bool(core::AccountId, const CheckpointProgress&)>;
+  void set_checkpoint_handler(CheckpointHandler handler) {
+    checkpoint_handler_ = std::move(handler);
+  }
   [[nodiscard]] PlayerStats player_stats(core::LifeId life) const;
   [[nodiscard]] int absorb_charges(core::LifeId life) const;
   void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
@@ -367,6 +402,8 @@ class WorldInstance {
                      const sim::PlayerInput& input);
   void enqueue_kill(core::LifeId life);
   void enqueue_respawn(core::ConnectionId connection, core::LifeId life);
+  void enqueue_rescue(core::ConnectionId rescuer, core::LifeId rescuer_life,
+                      core::LifeId target_life);
   void enqueue_expire(core::AccountId account);
   void enqueue_fixture(std::string name = "default");
   void step(double dt);
@@ -374,7 +411,7 @@ class WorldInstance {
   [[nodiscard]] std::optional<WorldEntityView> view(core::EntityId id) const;
   [[nodiscard]] std::vector<WorldEntityView> visible_entities() const;
   [[nodiscard]] std::vector<WorldEntityView> entities_in_interest(core::Vec2 center,
-                                                                 double radius) const;
+                                                                  double radius) const;
   [[nodiscard]] const EntityProfile* profile(core::EntityId id) const;
   [[nodiscard]] EntityProfile* profile(core::EntityId id);
 
@@ -458,10 +495,11 @@ class WorldInstance {
   void apply_contact_damage(core::EntityId attacker, core::EntityId target, EntityProfile& source,
                             EntityProfile& victim, std::string cause);
   core::EntityId spawn_ground_petal(Petal kind, Rarity rarity, core::Vec2 position, double radius,
-                          double lifetime, double damage, core::LifeId owner_life = {});
-  core::EntityId spawn_effect_petal(Petal kind, Rarity rarity, std::string name, core::Vec2 position,
-                                    double radius, core::Vec2 velocity, double lifetime,
-                                    core::LifeId owner_life, core::AccountId owner);
+                                    double lifetime, double damage, core::LifeId owner_life = {});
+  core::EntityId spawn_effect_petal(Petal kind, Rarity rarity, std::string name,
+                                    core::Vec2 position, double radius, core::Vec2 velocity,
+                                    double lifetime, core::LifeId owner_life,
+                                    core::AccountId owner);
   void recompute_player_stats(core::LifeId life);
   void update_mana(double dt);
   void resolve_mimics(core::LifeId life);
@@ -486,10 +524,16 @@ class WorldInstance {
   void commit_mob_defeats();
   void collect_drops();
   void update_spawn_areas();
+  void update_checkpoints();
+  bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
+                     double cooldown = 600);
   void separate_players();
   void apply_fixture(std::string_view name);
   void rebuild_index(bool for_projection);
-  std::optional<core::Vec2> available_spawn() const;
+  std::optional<core::Vec2> available_spawn(core::AccountId account = {}) const;
+  std::optional<core::Vec2> safe_near(core::Vec2 center, double radius,
+                                      const MapShape* region = nullptr,
+                                      core::EntityId ignore = {}) const;
   void record(std::string type, core::EntityId entity, core::LifeId life, core::Vec2 position,
               double value = 0, std::string cause = {}, core::EntityId attacker = {},
               core::AccountId owner = {}, core::LifeId attacker_life = {});
@@ -510,6 +554,15 @@ class WorldInstance {
   std::vector<PetalSlot> petal_slots_;
   std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
   std::map<core::AccountId, std::string> names_, pending_names_;
+  std::map<core::AccountId, CheckpointProgress> checkpoints_;
+  CheckpointHandler checkpoint_handler_;
+  struct RescueRequest {
+    core::ConnectionId rescuer;
+    core::LifeId rescuer_life, target_life;
+    double cooldown{600};
+  };
+  std::deque<RescueRequest> rescue_queue_;
+  std::map<core::AccountId, double> unrevivable_until_;
   std::deque<JoinQueueEntry> join_queue_;
   std::deque<LeaveQueueEntry> leave_queue_;
   std::map<core::ConnectionId, InputQueueEntry> input_queue_;
@@ -538,6 +591,7 @@ class WorldInstance {
     std::size_t population{};
     std::uint64_t attempted_positions{};
     std::uint64_t successful_spawns{};
+    std::uint64_t blocked_attempts{}, unsupported_spawns{}, rare_spawns{};
   };
   std::vector<SpawnSlot> spawn_slots_;
   std::uint64_t tick_{};

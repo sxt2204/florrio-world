@@ -1,0 +1,389 @@
+#include "app/world_router.hpp"
+#include "core/json.hpp"
+#include "world/world_catalog.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+namespace app = florr::app;
+namespace core = florr::core;
+namespace sim = florr::sim;
+namespace world = florr::world;
+
+namespace {
+const std::filesystem::path root = WORLD_SOURCE_ROOT;
+void check(bool condition, const std::string& message) {
+  if (!condition) {
+    throw std::runtime_error(message);
+  }
+}
+
+std::shared_ptr<const world::WorldCatalog> catalog() {
+  static const auto value = std::make_shared<const world::WorldCatalog>(
+      world::WorldCatalog::load(root / "data/catalog/catalog.json"));
+  return value;
+}
+
+struct Fixture {
+  world::WorldInstance primary{
+      core::WorldInstanceId(1),
+      world::GardenMap::load(root / "data/maps/world/garden.compiled.json"), 19, catalog()};
+  app::WorldRouter router{primary, catalog()};
+  core::AccountId account{17};
+  core::ConnectionId connection{23};
+
+  Fixture() { router.load_maps(root / "data/maps/index.json"); }
+
+  world::WorldInstance& join(const std::string& map) {
+    check(router.restore_map(account, map), "cannot restore enabled map " + map);
+    auto& instance = *router.world_for(account);
+    instance.enqueue_name(account, "World transfer test");
+    instance.enqueue_join(account, connection);
+    instance.step(0.0001);
+    const auto* player = instance.players().find_account(account);
+    check(player && player->phase == sim::PlayerPhase::alive,
+          "enabled map has no safe initial spawn: " + map);
+    check(!instance.map().blocked(instance.bodies().find(player->body)->position, 25),
+          "initial player was placed in a collision: " + map);
+    router.remember(account, instance);
+    return instance;
+  }
+
+  std::size_t active_bodies() const {
+    std::size_t count{};
+    for (const auto& [name, instance] : router.worlds()) {
+      (void)name;
+      const auto* player = instance->players().find_account(account);
+      if (!player) {
+        continue;
+      }
+      const auto* body = std::as_const(*instance).bodies().find(player->body);
+      if (body && body->alive && player->phase == sim::PlayerPhase::alive) {
+        ++count;
+      }
+    }
+    return count;
+  }
+};
+
+void all_enabled_resources_load_and_spawn() {
+  const auto index = core::load_json(root / "data/maps/index.json");
+  std::size_t enabled{};
+  for (const auto& entry : index.at("maps").items()) {
+    if (!entry.at("enabled").as_bool()) {
+      continue;
+    }
+    Fixture fixture;
+    const auto name = entry.at("mapId").as_string();
+    const auto& instance = fixture.join(name);
+    check(instance.map().source_sha256() == entry.at("sourceSha256").as_string(),
+          "runtime resource source hash differs: " + name);
+    check(fixture.active_bodies() == 1, "enabled map spawned duplicate bodies");
+    ++enabled;
+  }
+  check(enabled == 8, "enabled map denominator changed without updating acceptance");
+}
+
+// The runtime uses a QuadTree. This exhaustive reference uses winding numbers
+// and every polygon, so a missed spatial-index candidate cannot hide behind
+// the same broad-phase implementation.
+bool brute_blocked(const world::GardenMap& map, core::Vec2 point, double radius) {
+  const auto& bounds = map.bounds();
+  if (point.x - radius < bounds.min_x || point.x + radius > bounds.max_x ||
+      point.y - radius < bounds.min_y || point.y + radius > bounds.max_y) {
+    return true;
+  }
+  const auto cross = [](core::Vec2 a, core::Vec2 b) { return a.x * b.y - a.y * b.x; };
+  for (const auto& polygon : map.collision_shapes()) {
+    int winding{};
+    for (std::size_t i = 0; i < polygon.points.size(); ++i) {
+      const auto first = polygon.points[i];
+      const auto second = polygon.points[(i + 1) % polygon.points.size()];
+      const auto edge = second - first;
+      const auto relative = point - first;
+      if (first.y <= point.y && second.y > point.y && cross(edge, relative) > 0) {
+        ++winding;
+      }
+      if (first.y > point.y && second.y <= point.y && cross(edge, relative) < 0) {
+        --winding;
+      }
+      const double parameter =
+          edge.squared_length() > 0
+              ? std::clamp(relative.dot(edge) / edge.squared_length(), 0.0, 1.0)
+              : 0;
+      if ((point - (first + edge * parameter)).squared_length() < radius * radius) {
+        return true;
+      }
+    }
+    if (winding != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void all_enabled_spatial_indices_match_exhaustive_geometry() {
+  const auto index = core::load_json(root / "data/maps/index.json");
+  std::mt19937_64 random(0x573331);
+  for (const auto& entry : index.at("maps").items()) {
+    if (!entry.at("enabled").as_bool()) {
+      continue;
+    }
+    const auto map = world::GardenMap::load(root / "data/maps" / entry.at("compiled").as_string(),
+                                            entry.at("sha256").as_string());
+    for (int sample = 0; sample < 512; ++sample) {
+      const auto unit = [&] { return static_cast<double>(random() % 1'000'003) / 1'000'003.0; };
+      const core::Vec2 point{unit() * map.bounds().max_x, unit() * map.bounds().max_y};
+      for (const auto radius : {0.0, 25.0, 128.0}) {
+        check(map.blocked(point, radius) == brute_blocked(map, point, radius),
+              map.map_id() + ": spatial index differs from exhaustive geometry at sample " +
+                  std::to_string(sample));
+      }
+    }
+  }
+}
+
+void every_static_edge_commits_once_and_changes_life() {
+  const auto index = core::load_json(root / "data/maps/index.json");
+  std::size_t count{};
+  for (const auto& edge : index.at("staticWarps").items()) {
+    if (!edge.at("enabled").as_bool()) {
+      continue;
+    }
+    Fixture fixture;
+    const auto source_name = edge.at("sourceMap").as_string();
+    const auto target_name = edge.at("targetMap").as_string();
+    const auto point = edge.at("targetName").as_string();
+    const auto label = source_name + "/" + edge.at("sourceName").as_string() + " -> " + target_name;
+    auto& source = fixture.join(source_name);
+    const auto before = *source.players().find_account(fixture.account);
+    auto* profile = source.profile(before.body);
+    profile->health *= 0.75;
+    const auto health = profile->health;
+    const auto original_profile_name = profile->name;
+    sim::PlayerInput late_input{7, sim::input_baseline_bit, 0, 100};
+    check(source.enqueue_input(fixture.connection, before.life, late_input),
+          "cannot queue source input");
+    const auto result = fixture.router.transfer(fixture.account, fixture.connection, before.life,
+                                                target_name, point, "static-edge");
+    check(result.committed(), label + ": transfer rejected: " + result.reason);
+    check(result.phase == app::TransferPhase::active,
+          label + ": transfer closed before destination consumption");
+    check(result.source == source_name && result.destination == target_name,
+          label + ": wrong operation ownership");
+    auto& target = *fixture.router.world_for(fixture.account);
+    const auto after = *target.players().find_account(fixture.account);
+    check(target.map().map_id() == target_name, label + ": router retained source ownership");
+    check(after.life != before.life && after.body != before.body,
+          label + ": cross-map life/entity identity was reused");
+    check(after.controller == fixture.connection, label + ": controller was lost");
+    check(!source.bodies().find(before.body), label + ": source body remains alive");
+    check(!source.profile(before.body), label + ": source profile was not removed");
+    check(!target.map().blocked(target.bodies().find(after.body)->position, 25),
+          label + ": target body overlaps collision");
+    check(target.profile(after.body)->health == health &&
+              target.profile(after.body)->name == original_profile_name,
+          label + ": authoritative health/name changed during transfer");
+    check(fixture.active_bodies() == 1, label + ": account has multiple active bodies");
+    check(source.players().apply_input(fixture.connection, before.life, late_input, 0.05, 100, 100,
+                                       0) == sim::InputApplyStatus::rejected,
+          label + ": old source input remains authorized");
+    check(target.players().apply_input(fixture.connection, before.life, late_input, 0.05, 100, 100,
+                                       0) == sim::InputApplyStatus::rejected,
+          label + ": old life controls target body");
+    const auto replay = fixture.router.transfer(fixture.account, fixture.connection, before.life,
+                                                target_name, point, "static-edge");
+    check(replay.committed() && replay.replayed && replay.destination_life == after.life,
+          label + ": same operation was not idempotent");
+    check(target.players().find_account(fixture.account)->body == after.body &&
+              fixture.active_bodies() == 1,
+          label + ": replay created a second body");
+    const auto conflict = fixture.router.transfer(fixture.account, fixture.connection, after.life,
+                                                  source_name, "", "static-edge");
+    check(!conflict.committed() && conflict.reason == "operation-conflict",
+          label + ": reused key with another destination was accepted");
+    const auto pending = fixture.router.transfer(fixture.account, fixture.connection, after.life,
+                                                 source_name, "", "too-early");
+    check(!pending.committed() && pending.reason == "transfer-pending",
+          label + ": a second transfer started before destination confirmation");
+    fixture.router.confirm_projection(fixture.account, source);
+    check(fixture.router.operations().at({fixture.account, "static-edge"}).phase ==
+              app::TransferPhase::active,
+          label + ": source confirmation closed destination transfer");
+    fixture.router.confirm_projection(fixture.account, target);
+    check(fixture.router.operations().at({fixture.account, "static-edge"}).phase ==
+              app::TransferPhase::completed,
+          label + ": destination confirmation did not close transfer");
+    ++count;
+  }
+  check(count == 21, "enabled static-edge denominator changed without acceptance");
+}
+
+void every_static_source_warp_triggers_and_arrival_is_debounced() {
+  const auto index = core::load_json(root / "data/maps/index.json");
+  std::size_t count{};
+  for (const auto& edge : index.at("staticWarps").items()) {
+    if (!edge.at("enabled").as_bool()) {
+      continue;
+    }
+    Fixture fixture;
+    const auto source_name = edge.at("sourceMap").as_string();
+    const auto target_name = edge.at("targetMap").as_string();
+    auto& source = fixture.join(source_name);
+    const auto before = *source.players().find_account(fixture.account);
+    const auto label = source_name + "/" + edge.at("sourceName").as_string();
+    check(fixture.router.position_at_warp(
+              fixture.account, static_cast<std::uint32_t>(edge.at("sourceId").as_integer())),
+          label + ": warp trigger has no safe source point");
+    fixture.router.step(0.0001);
+    auto* target = fixture.router.world_for(fixture.account);
+    if (target->map().map_id() != target_name) {
+      const auto* current = source.players().find_account(fixture.account);
+      const auto* body = current ? source.bodies().find(current->body) : nullptr;
+      std::string detail = label +
+                           ": source trigger did not transfer; actual=" + target->map().map_id() +
+                           "; operations=" + std::to_string(fixture.router.operations().size());
+      if (current) {
+        detail += "; phase=" + std::to_string(static_cast<int>(current->phase));
+      }
+      if (body) {
+        detail += "; position=" + std::to_string(body->position.x) + "," +
+                  std::to_string(body->position.y);
+        if (const auto* profile = source.profile(body->id)) {
+          detail += "; health=" + std::to_string(profile->health);
+        }
+        for (const auto& warp : source.map().warps()) {
+          if (warp.contains(body->position)) {
+            detail += "; inside=" + warp.name;
+          }
+        }
+      }
+      for (const auto& [identity, operation] : fixture.router.operations()) {
+        (void)identity;
+        detail += "; " + operation.destination + "/" + operation.destination_point + ":" +
+                  operation.reason;
+      }
+      check(false, detail);
+    }
+    const auto after = *target->players().find_account(fixture.account);
+    check(after.life != before.life && fixture.active_bodies() == 1,
+          label + ": triggered transfer did not replace unique life");
+    fixture.router.step(0.0001);
+    check(fixture.router.world_for(fixture.account) == target &&
+              target->players().find_account(fixture.account)->life == after.life,
+          label + ": arrival instantly retriggered the return warp");
+    ++count;
+  }
+  check(count == 21, "not every enabled static warp was triggered");
+}
+
+void failure_and_reconnect_keep_one_authoritative_source() {
+  Fixture fixture;
+  auto& source = fixture.join("garden");
+  const auto before = *source.players().find_account(fixture.account);
+  const auto reject = [&](const std::string& map, const std::string& point, core::LifeId life,
+                          core::ConnectionId connection, const std::string& key) {
+    const auto result = fixture.router.transfer(fixture.account, connection, life, map, point, key);
+    check(!result.committed(), "invalid transfer committed: " + key);
+    check(fixture.router.world_for(fixture.account) == &source &&
+              source.players().find_account(fixture.account)->body == before.body &&
+              source.players().find_account(fixture.account)->life == before.life &&
+              fixture.active_bodies() == 1,
+          "transfer failure changed authoritative source: " + key);
+    return result;
+  };
+  reject("missing-map", "", before.life, fixture.connection, "missing");
+  reject("crystal_room", "from_garden", before.life, fixture.connection, "disabled-special");
+  reject("pyramid", "to_desert", before.life, fixture.connection, "dynamic");
+  reject("desert", "missing-point", before.life, fixture.connection, "missing-point");
+  reject("desert", "to_garden", core::LifeId(before.life.value() + 1), fixture.connection,
+         "stale-life");
+  reject("desert", "to_garden", before.life, core::ConnectionId(999), "wrong-controller");
+  const auto repeated = reject("missing-map", "", before.life, fixture.connection, "missing");
+  check(repeated.replayed, "failed operation did not have a stable retry result");
+
+  const core::AccountId blocker(200);
+  const core::ConnectionId blocker_connection(201);
+  check(fixture.router.restore_map(blocker, "desert"), "cannot create target for blocked test");
+  auto& target = *fixture.router.world_for(blocker);
+  target.enqueue_join(blocker, blocker_connection);
+  target.step(0.0001);
+  const auto* blocker_player = target.players().find_account(blocker);
+  check(blocker_player && blocker_player->phase == sim::PlayerPhase::alive,
+        "blocker failed to spawn");
+  const auto landing = std::find_if(target.map().warps().begin(), target.map().warps().end(),
+                                    [](const auto& warp) { return warp.name == "to_garden"; });
+  check(landing != target.map().warps().end(), "desert target name missing");
+  target.bodies().find(blocker_player->body)->position = landing->position;
+  const auto blocked = reject("desert", "to_garden", before.life, fixture.connection, "occupied");
+  check(blocked.reason == "destination-blocked", "occupied target failed for an unrelated reason");
+
+  source.enqueue_leave(fixture.connection, sim::LeaveKind::disconnected);
+  source.step(0.0001);
+  const core::ConnectionId replacement(24);
+  source.enqueue_join(fixture.account, replacement);
+  source.step(0.0001);
+  check(source.players().find_account(fixture.account)->life == before.life,
+        "physical reconnect duplicated the source life");
+  reject("ocean", "to_garden", before.life, fixture.connection, "old-physical-controller");
+  const auto result = fixture.router.transfer(fixture.account, replacement, before.life, "ocean",
+                                              "to_garden", "after-reconnect");
+  check(result.committed() && fixture.active_bodies() == 1,
+        "replacement controller could not transfer exactly once");
+}
+void refused_attachment_restores_the_source() {
+  Fixture fixture;
+  auto& source = fixture.join("garden");
+  const auto before = *source.players().find_account(fixture.account);
+  source.profile(before.body)->health = 42;
+  const core::AccountId blocker(200);
+  check(fixture.router.restore_map(blocker, "desert"), "cannot prepare attachment refusal");
+  auto& target = *fixture.router.world_for(blocker);
+  // Simulate a destination reservation that cannot bind the incoming control
+  // connection. Geometry and account reservation succeed before detach.
+  target.enqueue_join(blocker, fixture.connection);
+  target.step(0.0001);
+  const auto result = fixture.router.transfer(fixture.account, fixture.connection, before.life,
+                                              "desert", "to_garden", "refused-attachment");
+  check(result.phase == app::TransferPhase::rolled_back && result.reason == "destination-refused",
+        "destination refusal did not run source rollback");
+  const auto* restored = source.players().find_account(fixture.account);
+  check(fixture.router.world_for(fixture.account) == &source && restored &&
+            restored->phase == sim::PlayerPhase::alive && fixture.active_bodies() == 1 &&
+            restored->life != before.life && restored->controller == fixture.connection &&
+            source.profile(restored->body)->health == 42,
+        "rollback did not restore one authoritative source life and its state");
+  check(!source.bodies().find(before.body), "rollback revived the stale source body identity");
+  check(!target.players().find_account(fixture.account),
+        "refusal left a second destination player");
+  const auto replay = fixture.router.transfer(fixture.account, fixture.connection, before.life,
+                                              "desert", "to_garden", "refused-attachment");
+  check(replay.phase == app::TransferPhase::rolled_back && replay.replayed &&
+            source.players().find_account(fixture.account)->life == restored->life,
+        "rollback retry repeated the handoff");
+}
+}  // namespace
+
+int main() {
+  try {
+    all_enabled_resources_load_and_spawn();
+    all_enabled_spatial_indices_match_exhaustive_geometry();
+    every_static_edge_commits_once_and_changes_life();
+    every_static_source_warp_triggers_and_arrival_is_debounced();
+    failure_and_reconnect_keep_one_authoritative_source();
+    refused_attachment_restores_the_source();
+    std::cout
+        << "W3 transfers: 8 map spawns, 21 named edges, 21 natural triggers, failures and reconnect passed\n";
+    return 0;
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+}

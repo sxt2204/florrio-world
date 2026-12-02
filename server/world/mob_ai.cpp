@@ -67,10 +67,9 @@ void WorldInstance::spawn_mob_projectile(core::EntityId source, EntityProfile& m
   (void)source;
   const auto& definition = mob_definition(mob.mob);
   const auto& rules = definition.rarities[mob.rarity];
-  const double attribute_damage =
-      rules && rules->attributes.count("missile_damage") > 0
-          ? rules->attributes.at("missile_damage")
-          : mob.damage;
+  const double attribute_damage = rules && rules->attributes.count("missile_damage") > 0
+                                      ? rules->attributes.at("missile_damage")
+                                      : mob.damage;
   const double damage = ability.damage > 0 ? ability.damage : attribute_damage;
   const double speed = ability.speed > 0 ? ability.speed : default_missile_speed;
   const int count = std::max(1, ability.count);
@@ -139,17 +138,21 @@ void WorldInstance::spawn_mob_projectile(core::EntityId source, EntityProfile& m
 
 void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain) {
   const auto* summon = brain.behavior->ability(MobAbilityKind::summon);
-  if (summon == nullptr || !summon->active_for(mob.rarity)) return;
-  if (summon->summon_kind == Mob::none) return;
+  if (summon == nullptr || !summon->active_for(mob.rarity)) {
+    return;
+  }
+  if (summon->summon_kind == Mob::none) {
+    return;
+  }
   const auto& summon_definition = mob_definition(summon->summon_kind);
   if (!summon_definition.rarities[mob.rarity]) {
     // Name-only catalogue entries (status: missing) cannot be instantiated.
     return;
   }
-  const int maximum = summon->maximum > 0
-                          ? summon->maximum
-                          : std::max(1, static_cast<int>(
-                                            brain.behavior->mechanic("maxSummons", 4)));
+  const int maximum =
+      summon->maximum > 0
+          ? summon->maximum
+          : std::max(1, static_cast<int>(brain.behavior->mechanic("maxSummons", 4)));
   int alive = 0;
   for (const auto& [other, profile_value] : profiles_) {
     (void)other;
@@ -157,14 +160,18 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
       ++alive;
     }
   }
-  if (alive >= maximum) return;
+  if (alive >= maximum) {
+    return;
+  }
   const auto* body = store_.find(entity);
-  if (!body) return;
+  if (!body) {
+    return;
+  }
   const int count = std::max(1, summon->count);
   for (int index = 0; index < count && alive < maximum; ++index, ++alive) {
     const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
-    const auto position = body->position + core::Vec2{std::cos(angle), std::sin(angle)} *
-                                              (mob.radius + 18);
+    const auto position =
+        body->position + core::Vec2{std::cos(angle), std::sin(angle)} * (mob.radius + 18);
     const auto spawned = spawn_mob_from_catalog(summon->summon_kind, mob.rarity, position);
     record("mob-summon", spawned, {}, position, 1, std::string(mob_sid(summon->summon_kind)));
   }
@@ -177,12 +184,16 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
   (void)dt;
   const auto& value = *brain.behavior;
   const auto* body = store_.find(entity);
-  if (!body) return;
+  if (!body) {
+    return;
+  }
   const auto* target = brain.target.valid() ? store_.find(brain.target) : nullptr;
   const double distance = target ? (target->position - body->position).length() : 0;
 
   for (const auto& ability : value.abilities) {
-    if (!ability.active_for(mob.rarity)) continue;
+    if (!ability.active_for(mob.rarity)) {
+      continue;
+    }
     const double range = ability.range > 0 ? ability.range : 620;
     switch (ability.kind) {
       case MobAbilityKind::missile:
@@ -192,21 +203,26 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
       case MobAbilityKind::poison_missile:
       case MobAbilityKind::pea:
       case MobAbilityKind::dandelion_missile: {
-        if (!target || distance > range) break;
-        if (elapsed_ < brain.attack_timer) break;
+        if (!target || distance > range) {
+          break;
+        }
+        if (elapsed_ < brain.attack_timer) {
+          break;
+        }
         const auto aim = core::normalized_or(target->position - body->position, {1, 0}, 1e-9);
         auto ability_value = ability;
         if (ability_value.count <= 1 && ability.kind == MobAbilityKind::shotgun_missile) {
           ability_value.count = 5;
         }
         spawn_mob_projectile(entity, mob, ability_value, aim);
-        brain.attack_timer =
-            elapsed_ + (ability.interval_seconds > 0 ? ability.interval_seconds
-                                                     : default_attack_interval);
+        brain.attack_timer = elapsed_ + (ability.interval_seconds > 0 ? ability.interval_seconds
+                                                                      : default_attack_interval);
         break;
       }
       case MobAbilityKind::lightning_chain: {
-        if (elapsed_ < brain.lightning_timer) break;
+        if (elapsed_ < brain.lightning_timer) {
+          break;
+        }
         const auto& rules = mob_definition(mob.mob).rarities[mob.rarity];
         const double damage = ability.damage > 0 ? ability.damage
                               : rules && rules->attributes.count("lightning") > 0
@@ -216,31 +232,40 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
                             : rules && rules->attributes.count("bounces") > 0
                                 ? static_cast<int>(rules->attributes.at("bounces"))
                                 : 3;
-        spawn_lightning(entity, mob.owner, body->life, body->position, damage,
-                        std::max(1, bounces), range > 0 ? range : 360, 0.35);
+        spawn_lightning(entity, mob.owner, body->life, body->position, damage, std::max(1, bounces),
+                        range > 0 ? range : 360, 0.35);
         brain.lightning_timer = elapsed_ + std::max(0.6, ability.interval_seconds);
         break;
       }
       case MobAbilityKind::laser: {
-        if (!target || distance > range || elapsed_ < brain.lightning_timer) break;
+        if (!target || distance > range || elapsed_ < brain.lightning_timer) {
+          break;
+        }
         const auto& rules = mob_definition(mob.mob).rarities[mob.rarity];
-        const double damage = ability.damage > 0
-                                  ? ability.damage
-                                  : rules && rules->attributes.count("damage_lightning") > 0
-                                      ? rules->attributes.at("damage_lightning")
-                                      : mob.damage;
+        const double damage = ability.damage > 0 ? ability.damage
+                              : rules && rules->attributes.count("damage_lightning") > 0
+                                  ? rules->attributes.at("damage_lightning")
+                                  : mob.damage;
         const auto heading = core::normalized_or(target->position - body->position, {1, 0}, 1e-9);
         const auto end = body->position + heading * range;
         for (const auto& [account, player] : players_.records()) {
           (void)account;
-          if (player.phase != sim::PlayerPhase::alive) continue;
+          if (player.phase != sim::PlayerPhase::alive) {
+            continue;
+          }
           const auto* player_body = store_.find(player.body);
-          if (!player_body) continue;
+          if (!player_body) {
+            continue;
+          }
           const auto to_player = player_body->position - body->position;
           const double along = to_player.dot(heading);
-          if (along < 0 || along > range) continue;
+          if (along < 0 || along > range) {
+            continue;
+          }
           const double off = std::abs(to_player.x * heading.y - to_player.y * heading.x);
-          if (off > 42 + player_radius) continue;
+          if (off > 42 + player_radius) {
+            continue;
+          }
           DamageEvent event;
           event.target = player.body;
           event.attacker = entity;
@@ -256,45 +281,57 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
       }
       case MobAbilityKind::pollen:
       case MobAbilityKind::pearl: {
-        if (elapsed_ < brain.trail_timer) break;
+        if (elapsed_ < brain.trail_timer) {
+          break;
+        }
         const Petal kind = ability.kind == MobAbilityKind::pollen ? Petal::pollen : Petal::pearl;
         const auto& rules = mob_definition(mob.mob).rarities[mob.rarity];
-        const char* damage_key = ability.kind == MobAbilityKind::pollen ? "pollen_damage"
-                                                                       : "pearl_damage";
+        const char* damage_key =
+            ability.kind == MobAbilityKind::pollen ? "pollen_damage" : "pearl_damage";
         const double damage = rules && rules->attributes.count(damage_key) > 0
                                   ? rules->attributes.at(damage_key)
                                   : mob.damage;
-        const auto ground =
-            spawn_ground_petal(kind, mob.rarity, body->position,
-                               ability.radius > 0 ? ability.radius : 26,
-                               ability.duration_seconds > 0 ? ability.duration_seconds : 12,
-                               damage);
-        if (auto* ground_profile = profile(ground)) ground_profile->hostile = true;
+        const auto ground = spawn_ground_petal(
+            kind, mob.rarity, body->position, ability.radius > 0 ? ability.radius : 26,
+            ability.duration_seconds > 0 ? ability.duration_seconds : 12, damage);
+        if (auto* ground_profile = profile(ground)) {
+          ground_profile->hostile = true;
+        }
         brain.trail_timer = elapsed_ + std::max(1.0, ability.interval_seconds);
         break;
       }
       case MobAbilityKind::web_trail:
       case MobAbilityKind::electric_web_trail: {
-        if (elapsed_ < brain.trail_timer) break;
-        const Petal kind = ability.kind == MobAbilityKind::web_trail ? Petal::web
-                                                                    : Petal::electric_web;
-        spawn_ground_petal(kind, mob.rarity, body->position, ability.radius > 0 ? ability.radius : 60,
-                           ability.duration_seconds > 0 ? ability.duration_seconds : 10,
-                           ability.damage);
+        if (elapsed_ < brain.trail_timer) {
+          break;
+        }
+        const Petal kind =
+            ability.kind == MobAbilityKind::web_trail ? Petal::web : Petal::electric_web;
+        spawn_ground_petal(
+            kind, mob.rarity, body->position, ability.radius > 0 ? ability.radius : 60,
+            ability.duration_seconds > 0 ? ability.duration_seconds : 10, ability.damage);
         brain.trail_timer = elapsed_ + std::max(0.2, ability.interval_seconds);
         break;
       }
       case MobAbilityKind::poison_aura:
       case MobAbilityKind::radiation_aura: {
-        if (elapsed_ < brain.aura_timer) break;
+        if (elapsed_ < brain.aura_timer) {
+          break;
+        }
         const double radius = ability.radius > 0 ? ability.radius : 120;
         const double damage = ability.damage > 0 ? ability.damage : mob.damage * 0.5;
         for (const auto& [account, player] : players_.records()) {
           (void)account;
-          if (player.phase != sim::PlayerPhase::alive) continue;
+          if (player.phase != sim::PlayerPhase::alive) {
+            continue;
+          }
           const auto* player_body = store_.find(player.body);
-          if (!player_body) continue;
-          if ((player_body->position - body->position).length() > radius + player_radius) continue;
+          if (!player_body) {
+            continue;
+          }
+          if ((player_body->position - body->position).length() > radius + player_radius) {
+            continue;
+          }
           DamageEvent event;
           event.target = player.body;
           event.attacker = entity;
@@ -302,8 +339,8 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
           event.amount = -damage;
           event.kind = ability.kind == MobAbilityKind::poison_aura ? DamageKind::poison
                                                                    : DamageKind::radiation;
-          event.cause = ability.kind == MobAbilityKind::poison_aura ? "poison-aura"
-                                                                    : "radiation-aura";
+          event.cause =
+              ability.kind == MobAbilityKind::poison_aura ? "poison-aura" : "radiation-aura";
           apply_damage(event);
         }
         brain.aura_timer = elapsed_ + std::max(0.3, ability.interval_seconds);
@@ -315,39 +352,55 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         } else if (ability.trigger == MobTrigger::on_damage &&
                    elapsed_ - brain.last_damage_time < 0.2 && elapsed_ >= brain.summon_timer) {
           mob_summon(entity, mob, brain);
-        } else if (ability.trigger == MobTrigger::player_nearby &&
-                   elapsed_ >= brain.summon_timer) {
+        } else if (ability.trigger == MobTrigger::player_nearby && elapsed_ >= brain.summon_timer) {
           // Structures wake on proximity even while they have no combat target.
           double best = range;
           bool near = false;
           for (const auto& [account, player] : players_.records()) {
             (void)account;
-            if (player.phase != sim::PlayerPhase::alive) continue;
+            if (player.phase != sim::PlayerPhase::alive) {
+              continue;
+            }
             const auto* player_body = store_.find(player.body);
-            if (!player_body) continue;
-            const double distance_to_player =
-                (player_body->position - body->position).length();
+            if (!player_body) {
+              continue;
+            }
+            const double distance_to_player = (player_body->position - body->position).length();
             if (distance_to_player < best) {
               best = distance_to_player;
               near = true;
             }
           }
-          if (near) mob_summon(entity, mob, brain);
+          if (near) {
+            mob_summon(entity, mob, brain);
+          }
         }
         break;
       }
       case MobAbilityKind::psionic: {
-        if (elapsed_ < brain.aura_timer) break;
+        if (elapsed_ < brain.aura_timer) {
+          break;
+        }
         const double radius = ability.radius > 0 ? ability.radius : 420;
         for (const auto& [account, player] : players_.records()) {
           (void)account;
-          if (player.phase != sim::PlayerPhase::alive) continue;
+          if (player.phase != sim::PlayerPhase::alive) {
+            continue;
+          }
           const auto* player_body = store_.find(player.body);
-          if (!player_body) continue;
-          if ((player_body->position - body->position).length() > radius) continue;
+          if (!player_body) {
+            continue;
+          }
+          if ((player_body->position - body->position).length() > radius) {
+            continue;
+          }
           for (auto& slot : petal_slots_) {
-            if (slot.owner_life != player.life) continue;
-            if (slot.reload_remaining > 0) continue;
+            if (slot.owner_life != player.life) {
+              continue;
+            }
+            if (slot.reload_remaining > 0) {
+              continue;
+            }
             slot.reload_remaining = std::max(slot.reload_seconds, 2.0);
             slot.reload_duration = slot.reload_remaining;
             if (slot.entity.valid()) {
@@ -360,16 +413,20 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         break;
       }
       case MobAbilityKind::swallow: {
-        if (!target || distance > (ability.radius > 0 ? ability.radius : 40)) break;
-        if (elapsed_ < brain.attack_timer) break;
+        if (!target || distance > (ability.radius > 0 ? ability.radius : 40)) {
+          break;
+        }
+        if (elapsed_ < brain.attack_timer) {
+          break;
+        }
         DamageEvent event;
         event.target = brain.target;
         event.attacker = entity;
         event.attacker_life = body->life;
         event.amount = -(ability.damage > 0 ? ability.damage : mob.damage * 0.25);
         event.kind = DamageKind::poison;
-        event.poison_dps = ability.poison_per_second > 0 ? ability.poison_per_second
-                                                         : mob.damage * 0.5;
+        event.poison_dps =
+            ability.poison_per_second > 0 ? ability.poison_per_second : mob.damage * 0.5;
         event.poison_seconds = 3.0;
         event.cause = "swallowed";
         apply_damage(event);
@@ -390,18 +447,22 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
 
 void WorldInstance::update_mobs(double dt) {
   for (auto& [entity, mob] : profiles_) {
-    if (mob.kind != EntityKind::mob) continue;
+    if (mob.kind != EntityKind::mob || mob.map_object != MapObjectKind::none) {
+      continue;
+    }
     auto* body = store_.find(entity);
-    if (!body || !body->alive) continue;
+    if (!body || !body->alive) {
+      continue;
+    }
 
     auto found = mob_brains_.find(entity);
     if (found == mob_brains_.end()) {
       MobBrain brain;
       const auto& definition = mob_definition(mob.mob);
-      const auto& record = catalog_->has_behaviors() ? catalog_->mob_behavior(mob.mob)
-                                                     : MobBehavior{};
-      brain.behavior = record.defined ? &catalog_->mob_behavior(mob.mob)
-                                      : &fallback_behavior(definition.ai);
+      const auto& record =
+          catalog_->has_behaviors() ? catalog_->mob_behavior(mob.mob) : MobBehavior{};
+      brain.behavior =
+          record.defined ? &catalog_->mob_behavior(mob.mob) : &fallback_behavior(definition.ai);
       brain.home = body->position;
       brain.wander_direction = {1, 0};
       brain.wander_until = elapsed_ + 1.0;
@@ -422,8 +483,8 @@ void WorldInstance::update_mobs(double dt) {
     // Silverfish spawn holding a Garbage of their own rarity.
     if (value.carry_mob != Mob::none && !brain.carry_spawned) {
       brain.carry_spawned = true;
-      const auto carried = spawn_mob_from_catalog(
-          value.carry_mob, mob.rarity, body->position + core::Vec2{0, mob.radius + 14});
+      const auto carried = spawn_mob_from_catalog(value.carry_mob, mob.rarity,
+                                                  body->position + core::Vec2{0, mob.radius + 14});
       auto& carried_brain = mob_brains_[carried];
       carried_brain.behavior = &catalog_->mob_behavior(value.carry_mob);
       carried_brain.carrier = entity;
@@ -460,13 +521,14 @@ void WorldInstance::update_mobs(double dt) {
 
     // Retain or acquire a target.
     const sim::Body* target = brain.target.valid() ? store_.find(brain.target) : nullptr;
-    if (target && !target->alive) target = nullptr;
+    if (target && !target->alive) {
+      target = nullptr;
+    }
     if (target) {
       const auto* target_profile = profile(brain.target);
-      const bool valid = target_profile &&
-                         (value.aggro == MobAggro::ally
-                              ? is_hostile_mob_body(*target_profile)
-                              : target_profile->kind == EntityKind::player);
+      const bool valid = target_profile && (value.aggro == MobAggro::ally
+                                                ? is_hostile_mob_body(*target_profile)
+                                                : target_profile->kind == EntityKind::player);
       if (!valid) {
         target = nullptr;
         brain.target = {};
@@ -480,11 +542,17 @@ void WorldInstance::update_mobs(double dt) {
       double best = aggro_radius;
       for (const auto& [account, player] : players_.records()) {
         (void)account;
-        if (player.phase != sim::PlayerPhase::alive) continue;
+        if (player.phase != sim::PlayerPhase::alive) {
+          continue;
+        }
         const auto* candidate = store_.find(player.body);
-        if (!candidate) continue;
+        if (!candidate) {
+          continue;
+        }
         const auto* candidate_profile = profile(player.body);
-        if (candidate_profile && candidate_profile->invisible) continue;
+        if (candidate_profile && candidate_profile->invisible) {
+          continue;
+        }
         const double distance = (candidate->position - body->position).length();
         if (distance < best) {
           best = distance;
@@ -496,9 +564,15 @@ void WorldInstance::update_mobs(double dt) {
       double best = aggro_radius;
       for (const auto& other : store_.snapshot()) {
         const auto* candidate_profile = profile(other.id);
-        if (!candidate_profile || candidate_profile->kind != EntityKind::mob) continue;
-        if (candidate_profile->owner.valid()) continue;
-        if (!other.alive) continue;
+        if (!candidate_profile || candidate_profile->kind != EntityKind::mob) {
+          continue;
+        }
+        if (candidate_profile->owner.valid()) {
+          continue;
+        }
+        if (!other.alive) {
+          continue;
+        }
         if ((other.position - body->position).length() < best) {
           best = (other.position - body->position).length();
           brain.target = other.id;
@@ -507,7 +581,9 @@ void WorldInstance::update_mobs(double dt) {
     }
     if (brain.target.valid()) {
       target = store_.find(brain.target);
-      if (!target) brain.target = {};
+      if (!target) {
+        brain.target = {};
+      }
     }
     if (brain.aggro && elapsed_ > brain.memory_until) {
       brain.aggro = false;
@@ -523,8 +599,8 @@ void WorldInstance::update_mobs(double dt) {
                "garbage");
       }
     }
-    const bool fleeing = value.carry_mob != Mob::none && !brain.carrying.valid() &&
-                         elapsed_ < brain.flee_until;
+    const bool fleeing =
+        value.carry_mob != Mob::none && !brain.carrying.valid() && elapsed_ < brain.flee_until;
     const double speed = mob_speed_for(brain, mob);
     const auto* target_body = target;
 
@@ -538,11 +614,11 @@ void WorldInstance::update_mobs(double dt) {
           if (elapsed_ >= brain.wander_until) {
             const double angle = rng_.unit(core::RngStream::ecology) * tau;
             const bool pause = rng_.unit(core::RngStream::ecology) < 0.35;
-            brain.wander_direction = pause ? core::Vec2{} : core::Vec2{std::cos(angle),
-                                                                       std::sin(angle)};
-            brain.wander_until =
-                elapsed_ + (value.idle == MobIdle::curve_wander ? 2.4 : 1.2 + 2.2 * rng_.unit(
-                                                                                  core::RngStream::ecology));
+            brain.wander_direction =
+                pause ? core::Vec2{} : core::Vec2{std::cos(angle), std::sin(angle)};
+            brain.wander_until = elapsed_ + (value.idle == MobIdle::curve_wander
+                                                 ? 2.4
+                                                 : 1.2 + 2.2 * rng_.unit(core::RngStream::ecology));
           }
           if (value.idle == MobIdle::curve_wander) {
             const double turn = value.mechanic("curveTurn", 0.9) * dt;
@@ -550,9 +626,8 @@ void WorldInstance::update_mobs(double dt) {
           }
           if (brain.wander_direction.squared_length() > 1e-9) {
             const double idle_speed = speed * value.mechanic("idleSpeedScale", 0.45);
-            body->position = map_->resolve_move(body->position,
-                                                brain.wander_direction * (idle_speed * dt),
-                                                mob.radius);
+            body->position = map_->resolve_move(
+                body->position, brain.wander_direction * (idle_speed * dt), mob.radius);
             body->facing = brain.wander_direction;
           }
           break;
@@ -577,7 +652,9 @@ void WorldInstance::update_mobs(double dt) {
     const auto direction = core::normalized_or(to_target, {1, 0}, 1e-9);
     const auto tangent = core::Vec2{-direction.y, direction.x};
     auto move = [&](core::Vec2 heading, double scale) {
-      if (heading.squared_length() <= 1e-9) return;
+      if (heading.squared_length() <= 1e-9) {
+        return;
+      }
       const auto step = core::normalized_or(heading, heading, 1e-9) * (speed * scale * dt);
       body->position = map_->resolve_move(body->position, step, mob.radius);
       body->facing = core::normalized_or(heading, body->facing, 1e-9);
@@ -682,9 +759,9 @@ void WorldInstance::update_mobs(double dt) {
           if (!attached || !attached->alive) {
             brain.attached = {};
           } else {
-            body->position = attached->position +
-                             core::Vec2{std::cos(brain.attach_angle), std::sin(brain.attach_angle)} *
-                                 (mob.radius + player_radius * 0.5);
+            body->position = attached->position + core::Vec2{std::cos(brain.attach_angle),
+                                                             std::sin(brain.attach_angle)} *
+                                                      (mob.radius + player_radius * 0.5);
             if (value.has(MobAbilityKind::lifesteal)) {
               DamageEvent event;
               event.target = brain.attached;
@@ -725,10 +802,9 @@ void WorldInstance::update_mobs(double dt) {
         move(direction, 1.0);
         if (elapsed_ >= brain.teleport_timer && distance < 520) {
           brain.teleport_timer = elapsed_ + value.mechanic("teleportInterval", 5.0);
-          const auto target_radius = profile(target_body->id) ? profile(target_body->id)->radius
-                                                              : player_radius;
-          const auto behind =
-              target_body->position - direction * (target_radius + mob.radius + 8);
+          const auto target_radius =
+              profile(target_body->id) ? profile(target_body->id)->radius : player_radius;
+          const auto behind = target_body->position - direction * (target_radius + mob.radius + 8);
           if (!map_->blocked(behind, mob.radius)) {
             record("mob-teleport", entity, body->life, body->position, 0, "teleport");
             body->position = behind;
@@ -752,17 +828,24 @@ void WorldInstance::update_mobs(double dt) {
         break;
     }
 
-    if (value.carry_mob != Mob::none && !brain.carrying.valid() &&
-        elapsed_ >= brain.flee_until) {
+    if (value.carry_mob != Mob::none && !brain.carrying.valid() && elapsed_ >= brain.flee_until) {
       core::EntityId best{};
       double best_distance = value.carry_seek_radius;
       for (const auto& [other, other_profile] : profiles_) {
-        if (other_profile.kind != EntityKind::mob || other_profile.mob != value.carry_mob) continue;
+        if (other_profile.kind != EntityKind::mob || other_profile.mob != value.carry_mob) {
+          continue;
+        }
         const auto* other_body = store_.find(other);
-        if (other_body == nullptr || !other_body->alive) continue;
-        if (mob_brains_.count(other) > 0 && mob_brains_[other].carrier.valid()) continue;
+        if (other_body == nullptr || !other_body->alive) {
+          continue;
+        }
+        if (mob_brains_.count(other) > 0 && mob_brains_[other].carrier.valid()) {
+          continue;
+        }
         const double distance = (other_body->position - body->position).length();
-        if (distance >= best_distance) continue;
+        if (distance >= best_distance) {
+          continue;
+        }
         best_distance = distance;
         best = other;
       }
@@ -781,10 +864,14 @@ void WorldInstance::update_mobs(double dt) {
       const double damage = mob.damage * 0.6;
       for (const auto& [account, player] : players_.records()) {
         (void)account;
-        if (player.phase != sim::PlayerPhase::alive) continue;
+        if (player.phase != sim::PlayerPhase::alive) {
+          continue;
+        }
         const auto* player_body = store_.find(player.body);
         const auto* player_profile = profile(player.body);
-        if (!player_body || !player_profile) continue;
+        if (!player_body || !player_profile) {
+          continue;
+        }
         if ((player_body->position - body->position).length() > radius + player_profile->radius) {
           continue;
         }

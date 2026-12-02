@@ -1,4 +1,5 @@
 #include "app/session.hpp"
+#include "app/world_router.hpp"
 #include "core/hash.hpp"
 #include "wire/combat_projection.hpp"
 #include "wire/identity.hpp"
@@ -25,7 +26,8 @@ core::AccountId account_from_token(std::string_view token) {
   std::uint64_t value{};
   for (std::size_t i = 0; i < 16; ++i) {
     const char digit = digest[i];
-    value = (value << 4) | static_cast<std::uint64_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
+    value =
+        (value << 4) | static_cast<std::uint64_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
   }
   return core::AccountId(value == 0 ? 1 : value);
 }
@@ -67,9 +69,15 @@ wire::Equipment projected_equipment(const LogicalSession& state,
   return result;
 }
 std::string name_feedback(const std::string& error) {
-  if (error == "name-taken") return "Nickname already taken.";
-  if (error == "name-permanent") return "This name is permanent and cannot be changed later.";
-  if (error == "invalid-name") return "Your name must be alphanumeric or _-, and contain 3~13 chars.";
+  if (error == "name-taken") {
+    return "Nickname already taken.";
+  }
+  if (error == "name-permanent") {
+    return "This name is permanent and cannot be changed later.";
+  }
+  if (error == "invalid-name") {
+    return "Your name must be alphanumeric or _-, and contain 3~13 chars.";
+  }
   return "Internal error, try again later.";
 }
 std::uint16_t wire_angle(const world::WorldEntityView& entity) {
@@ -89,8 +97,8 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
   result.nickname = state.name;
   result.experience = guests.experience(state.identity);
   for (const auto& entry : guests.inventory(state.identity)) {
-    if (entry.count < 0 || static_cast<std::uint64_t>(entry.count) >
-                               std::numeric_limits<std::uint32_t>::max()) {
+    if (entry.count < 0 ||
+        static_cast<std::uint64_t>(entry.count) > std::numeric_limits<std::uint32_t>::max()) {
       throw std::runtime_error("Inventory count exceeds the current client profile limit");
     }
     result.inventory[wire::inventory_slot_index(entry.type, entry.rarity)] =
@@ -115,8 +123,13 @@ constexpr std::uint8_t petal_layer = 15;
 constexpr std::uint8_t ready_view_flags = 4;
 
 std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
-  const wire::BasicEntity entity{state.entity_handle, state.entity_x, state.entity_y, 25, 0,
-                                 state.name.empty() ? "Local guest" : state.name, 0};
+  const wire::BasicEntity entity{state.entity_handle,
+                                 state.entity_x,
+                                 state.entity_y,
+                                 25,
+                                 0,
+                                 state.name.empty() ? "Local guest" : state.name,
+                                 0};
   return {
       wire::full_transform_entity(entity, region_handle),
       wire::basic_appearance_delta(entity),
@@ -127,7 +140,8 @@ std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
 std::vector<Bytes> start_page_records(const LogicalSession& state) {
   return {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
-      wire::garden_region_delta(region_handle),
+      wire::map_region_delta(
+          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1),
       wire::camera_delta(view_handle, state.entity_x, state.entity_y),
       wire::view_delta(view_handle, 0, ready_view_flags),
   };
@@ -141,7 +155,8 @@ std::vector<Bytes> current_world_records(const LogicalSession& state) {
   }
   const std::vector<Bytes> region{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
-      wire::garden_region_delta(region_handle),
+      wire::map_region_delta(
+          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1),
   };
   if (state.projection_phase == static_cast<std::uint8_t>(ProjectionStep::deleted)) {
     // A spawned session whose fixture deleted its player still keeps the
@@ -156,10 +171,10 @@ std::vector<Bytes> current_world_records(const LogicalSession& state) {
   records.insert(records.end(), spawned.begin(), spawned.end());
   return records;
 }
-std::vector<Bytes> world_region_records() {
+std::vector<Bytes> world_region_records(const LogicalSession& state) {
   return {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
-      wire::garden_region_delta(region_handle),
+      wire::map_region_delta(region_handle, wire::map_resource_kind(state.world->map().map_id())),
   };
 }
 std::uint32_t allocate_wire_handle(LogicalSession& state) {
@@ -188,8 +203,8 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
   for (std::size_t slot = 0; slot < slots.size(); ++slot) {
     const auto health = static_cast<std::uint8_t>(
         std::clamp(std::lround(slots[slot].health_fraction * full_health), 1L, 255L));
-    const auto recharge = static_cast<std::uint16_t>(
-        std::clamp(slots[slot].recharge_progress, 0.0, 1.0) * ready);
+    const auto recharge =
+        static_cast<std::uint16_t>(std::clamp(slots[slot].recharge_progress, 0.0, 1.0) * ready);
     auto& previous = state.petal_slots[slot];
     if (!previous.handle && health == full_health && recharge == ready) {
       continue;
@@ -199,7 +214,7 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
         previous.handle = allocate_wire_handle(state);
       }
       records.push_back(wire::petal_slot_delta(previous.handle, static_cast<std::uint8_t>(slot),
-                                              health, recharge));
+                                               health, recharge));
       previous.health = health;
       previous.recharge = recharge;
     }
@@ -218,20 +233,22 @@ Bytes death_source_record(const LogicalSession& state) {
   if (player && player->killer_mob) {
     const auto [mob, rarity] = *player->killer_mob;
     return wire::death_source_delta(view_handle, content::client_mob(mob),
-                                   content::client_rarity(rarity));
+                                    content::client_rarity(rarity));
   }
   return wire::death_source_delta(view_handle);
 }
-std::vector<Bytes> world_entity_records(LogicalSession& state,
-                                        const world::WorldEntityView& entity,
+std::vector<Bytes> world_entity_records(LogicalSession& state, const world::WorldEntityView& entity,
                                         bool appearance = true) {
   const auto handle = handle_for(state, entity.id);
   // Simulation positions are absolute for every kind, including orbiting petals.
   const auto parent = region_handle;
-  const wire::BasicEntity projected{handle, static_cast<float>(entity.position.x),
+  const wire::BasicEntity projected{handle,
+                                    static_cast<float>(entity.position.x),
                                     static_cast<float>(entity.position.y),
-                                    static_cast<float>(entity.radius), wire_angle(entity),
-                                    entity.name, 0};
+                                    static_cast<float>(entity.radius),
+                                    wire_angle(entity),
+                                    entity.name,
+                                    0};
   const auto arriving = entity.kind == world::EntityKind::drop;
   std::vector<Bytes> records{wire::full_transform_entity(projected, parent, arriving)};
   if (appearance) {
@@ -242,16 +259,19 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
                                                      entity.kind == Kind::petal ? petal_layer : 0));
     if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
       records.push_back(wire::petal_appearance_delta(handle, content::client_petal(entity.petal),
-                                                    content::client_rarity(entity.rarity)));
+                                                     content::client_rarity(entity.rarity)));
       if (entity.kind == Kind::petal && entity.owner_life == state.life) {
         records.push_back(wire::petal_owner_delta(handle, state.entity_handle));
       }
     } else if (entity.kind == Kind::mob) {
-      records.push_back(wire::mob_appearance_delta(handle, content::client_mob(entity.mob),
-                                                  content::client_rarity(entity.rarity)));
+      const auto type = entity.map_object != world::MapObjectKind::none
+                            ? world::client_map_object(entity.map_object)
+                            : content::client_mob(entity.mob);
+      records.push_back(
+          wire::mob_appearance_delta(handle, type, content::client_rarity(entity.rarity)));
     } else if (entity.kind == Kind::drop) {
       records.push_back(wire::drop_appearance_delta(handle, content::client_petal(entity.petal),
-                                                   content::client_rarity(entity.rarity)));
+                                                    content::client_rarity(entity.rarity)));
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          entity.kind == Kind::mob ? 2 : 0));
@@ -259,7 +279,8 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
       records.push_back(death_source_record(state));
     }
     if (entity.kind == Kind::player) {
-      records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing));
+      records.push_back(
+          wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing));
       const auto equipment = projected_equipment(state, entity);
       records.push_back(wire::equipment_delta(handle, equipment));
       state.last_equipment[entity.id] = equipment;
@@ -273,15 +294,14 @@ std::vector<Bytes> world_entity_records(LogicalSession& state,
 std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_region = false) {
   std::vector<Bytes> records;
   if (include_region) {
-    records = world_region_records();
+    records = world_region_records(state);
   }
   const auto* world = state.world;
   const auto* player = world->players().find_life(state.life);
   if (player == nullptr || !player->body.valid()) {
     return records;
   }
-  const auto* player_body =
-      player->body.valid() ? world->bodies().find(player->body) : nullptr;
+  const auto* player_body = player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
   for (const auto& entity : world->entities_in_interest(center, 4096)) {
     auto entity_records = world_entity_records(state, entity);
@@ -306,7 +326,8 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
   const auto* player = world->players().find_life(state.life);
   const auto* player_body =
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
-  const auto player_position = player_body != nullptr ? player_body->position : world->spawn_point();
+  const auto player_position =
+      player_body != nullptr ? player_body->position : world->spawn_point();
   for (const auto& entity : world->entities_in_interest(player_position, 4096)) {
     present.insert(entity.id);
     if (entity.kind == world::EntityKind::player && state.wire_handles.contains(entity.id)) {
@@ -327,16 +348,18 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     if (entity.kind == world::EntityKind::player &&
         (last == state.last_entities.end() || last->second.attack != entity.attack ||
          last->second.defend != entity.defend || !(last->second.facing == entity.facing))) {
-      records.push_back(wire::player_face_delta(known->second, entity.attack, entity.defend,
-                                               entity.facing));
+      records.push_back(
+          wire::player_face_delta(known->second, entity.attack, entity.defend, entity.facing));
     }
     const auto previous = state.last_positions.find(entity.id);
     if (previous == state.last_positions.end() || !(previous->second == entity.position)) {
       const wire::BasicEntity projected{handle_for(state, entity.id),
                                         static_cast<float>(entity.position.x),
                                         static_cast<float>(entity.position.y),
-                                        static_cast<float>(entity.radius), wire_angle(entity),
-                                        entity.name, 0};
+                                        static_cast<float>(entity.radius),
+                                        wire_angle(entity),
+                                        entity.name,
+                                        0};
       records.push_back(wire::position_delta(projected));
       state.last_positions[entity.id] = entity.position;
     }
@@ -365,8 +388,10 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
             break;
           }
         }
-        retiring = state.retiring_entities.emplace(
-            it->first, LogicalSession::RetiringEntity{world->elapsed() + 0.4, pickup_target}).first;
+        retiring = state.retiring_entities
+                       .emplace(it->first, LogicalSession::RetiringEntity{world->elapsed() + 0.4,
+                                                                          pickup_target})
+                       .first;
         if (pickup_target.valid()) {
           const auto target = state.wire_handles.find(pickup_target);
           if (target != state.wire_handles.end()) {
@@ -378,7 +403,8 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
           records.push_back(wire::entity_render_flags_delta(it->second, 1));
         }
       }
-      if (retiring != state.retiring_entities.end() && world->elapsed() < retiring->second.expires) {
+      if (retiring != state.retiring_entities.end() &&
+          world->elapsed() < retiring->second.expires) {
         ++it;
         continue;
       }
@@ -436,8 +462,8 @@ void Sessions::prune() {
     if (!entry.second->connections.empty() || !(entry.second->last_seen < oldest)) {
       return false;
     }
-    if (world_ != nullptr && entry.second->account.valid() && current(entry.second)) {
-      world_->enqueue_expire(entry.second->account);
+    if (entry.second->world != nullptr && entry.second->account.valid() && current(entry.second)) {
+      entry.second->world->enqueue_expire(entry.second->account);
     }
     return true;
   });
@@ -461,12 +487,32 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
                                      static_cast<std::uint8_t>(item.rarity)};
     }
   }
-  state->world = world_;
-  if (world_ && !state->name.empty()) {
-    world_->enqueue_name(state->account, state->name);
+  const auto saved_world = guests_.world_progress(identity);
+  if (router_ && saved_world) {
+    router_->restore_map(state->account, saved_world->map_id);
   }
-  if (world_ && world_->catalog()) {
-    world_->enqueue_loadout(state->account, world_loadout(state->equipment));
+  state->world = router_ ? router_->world_for(state->account) : world_;
+  state->world_progress_pending =
+      router_ && state->world &&
+      (!saved_world || saved_world->map_id != state->world->map().map_id());
+  if (state->world) {
+    const auto spawn = state->world->map().spawn_point();
+    state->entity_x = static_cast<float>(spawn.x);
+    state->entity_y = static_cast<float>(spawn.y);
+  }
+  if (state->world && saved_world && !saved_world->checkpoint_id.empty()) {
+    state->world->restore_checkpoint(
+        state->account,
+        world::CheckpointProgress{saved_world->checkpoint_map, saved_world->checkpoint_id,
+                                  saved_world->tier, saved_world->last_touched,
+                                  saved_world->death_count, saved_world->eligible});
+  }
+
+  if (state->world && !state->name.empty()) {
+    state->world->enqueue_name(state->account, state->name);
+  }
+  if (state->world && state->world->catalog()) {
+    state->world->enqueue_loadout(state->account, world_loadout(state->equipment));
   }
   do {
     state->connection_token = random_connection_token();
@@ -474,15 +520,37 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
   state->last_seen = std::chrono::steady_clock::now();
   sessions_.emplace(state->connection_token, state);
   by_identity_[identity] = state;
-  if (world_) known_accounts_.try_emplace(state->account, identity);
+  if (world_) {
+    known_accounts_.try_emplace(state->account, identity);
+  }
   return state;
 }
 bool Sessions::current(const std::shared_ptr<LogicalSession>& state) const {
   const auto found = by_identity_.find(state->identity);
   return found != by_identity_.end() && found->second.lock() == state;
 }
-bool Sessions::commit_pickup(core::AccountId account,
-                             const world::DroppedItem& drop) {
+bool Sessions::commit_checkpoint(core::AccountId account,
+                                 const world::CheckpointProgress& progress) {
+  const auto identity = known_accounts_.find(account);
+  if (identity == known_accounts_.end()) {
+    return false;
+  }
+  auto* current_world = router_ ? router_->world_for(account) : world_;
+  if (!current_world) {
+    return false;
+  }
+  try {
+    guests_.save_world_progress(identity->second,
+                                store::WorldProgress{current_world->map().map_id(), progress.map_id,
+                                                     progress.checkpoint_id, progress.tier,
+                                                     progress.last_touched, progress.death_count,
+                                                     progress.eligible});
+    return true;
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+bool Sessions::commit_pickup(core::AccountId account, const world::DroppedItem& drop) {
   for (const auto& [token, state] : sessions_) {
     (void)token;
     if (state->account != account || !current(state)) {
@@ -497,7 +565,8 @@ bool Sessions::commit_pickup(core::AccountId account,
       for (const auto& entry : guests_.inventory(state->identity)) {
         if (entry.type == type && entry.rarity == rarity &&
             (drop.count > std::numeric_limits<std::uint32_t>::max() ||
-             static_cast<std::uint64_t>(entry.count) > std::numeric_limits<std::uint32_t>::max() - drop.count)) {
+             static_cast<std::uint64_t>(entry.count) >
+                 std::numeric_limits<std::uint32_t>::max() - drop.count)) {
           return false;
         }
       }
@@ -513,10 +582,12 @@ bool Sessions::commit_pickup(core::AccountId account,
 }
 bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
   const auto identity = known_accounts_.find(defeat.account);
-  if (identity == known_accounts_.end()) return true;
+  if (identity == known_accounts_.end()) {
+    return true;
+  }
   try {
     guests_.record_mob_defeat(identity->second, defeat.key, content::client_mob(defeat.kind),
-                             content::client_rarity(defeat.rarity), defeat.experience);
+                              content::client_rarity(defeat.rarity), defeat.experience);
     return true;
   } catch (const std::exception&) {
     return false;
@@ -541,14 +612,12 @@ void Session::disconnect() {
     const auto connection = connection_;
     state_->connections.erase(connection_);
     state_->last_seen = std::chrono::steady_clock::now();
-    if (auto* world = sessions_.world(); world != nullptr && state_->account.valid()) {
-      world->enqueue_leave(core::ConnectionId(connection),
-                           sim::LeaveKind::disconnected);
+    if (auto* world = state_->world; world != nullptr && state_->account.valid()) {
+      world->enqueue_leave(core::ConnectionId(connection), sim::LeaveKind::disconnected);
       if (state_->playing && !state_->connections.empty() && sessions_.current(state_)) {
         if (state_->control_connection == connection) {
           state_->control_connection = *state_->connections.begin();
-          world->enqueue_join(state_->account,
-                              core::ConnectionId(state_->control_connection));
+          world->enqueue_join(state_->account, core::ConnectionId(state_->control_connection));
         }
       }
     }
@@ -578,7 +647,7 @@ void Session::leave_world() {
   if (state_->entity_handle > std::numeric_limits<std::uint32_t>::max() - 32768) {
     throw std::runtime_error("Player wire generation exhausted");
   }
-  if (auto* world = sessions_.world(); world != nullptr) {
+  if (auto* world = state_->world; world != nullptr) {
     world->enqueue_leave(core::ConnectionId(state_->control_connection), sim::LeaveKind::voluntary);
     const auto spawn = world->spawn_point();
     state_->entity_x = static_cast<float>(spawn.x);
@@ -605,6 +674,8 @@ void Session::leave_world() {
   state_->body = {};
   state_->pending_input.reset();
   state_->playing = false;
+  state_->last_confirmed_tick = 0;
+  state_->receipt_floor = state_->world_tick + 1;
   state_->spawn_pending = false;
   state_->follow_pending = false;
   state_->world_baseline = false;
@@ -646,15 +717,15 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       connection_ = sessions_.next_connection_++;
       state_->connections.insert(connection_);
       state_->last_seen = std::chrono::steady_clock::now();
-      state_->world = sessions_.world();
+      sync_world();
       if (state_->account.valid()) {
         // A newly identified physical socket is the current controller. This
         // is the same deterministic newest-connection policy as the world
         // registry; old sockets keep reading but their inputs are rejected.
         state_->control_connection = connection_;
       }
-      if (auto* world = sessions_.world(); world != nullptr && state_->playing &&
-                                            state_->account.valid()) {
+      if (auto* world = state_->world;
+          world != nullptr && state_->playing && state_->account.valid()) {
         world->enqueue_join(state_->account, core::ConnectionId(connection_));
       }
       identified_ = true;
@@ -699,7 +770,12 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             ++state_->full_resyncs;
             ++state_->resync_count;
             state_->last_projection_tick = next_tick();
-            std::vector<std::uint32_t> rebuild_deleted{32769, 65537, 32770, 32771};
+            std::vector<std::uint32_t> rebuild_deleted{32769, 65537, 32770, 32771,
+                                                       state_->entity_handle};
+            rebuild_deleted.insert(rebuild_deleted.end(), state_->pending_deletions.begin(),
+                                   state_->pending_deletions.end());
+            state_->pending_deletions.clear();
+            state_->transfer_pending = false;
             for (const auto& [entity, handle] : state_->wire_handles) {
               (void)entity;
               rebuild_deleted.push_back(handle);
@@ -712,13 +788,12 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->last_equipment.clear();
             state_->retiring_entities.clear();
             auto rebuilt = current_world_records(*state_);
-            if (auto* world = sessions_.world();
+            if (auto* world = state_->world;
                 world != nullptr && state_->playing && !state_->fixture_mode) {
               rebuilt = world_baseline_records(*state_, true);
             }
-            replay.push_back(codec_.encode_server(
-                wire::snapshot_frame(state_->epoch, state_->world_tick, state_->request_ack,
-                                     rebuild_deleted, rebuilt)));
+            replay.push_back(codec_.encode_server(wire::snapshot_frame(
+                state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt)));
           }
           if (state_->profile_delivery_tick != 0) {
             const std::array<wire::ReliableCommand, 1> profile{{
@@ -742,13 +817,14 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       }
       state_->profile_version = sessions_.guests_.profile_version(state_->identity);
       state_->sent_profile_version = state_->profile_version;
-      state_->profile_delivery_tick = sessions_.guests_.pending_pickups(state_->identity).empty() ? 0 : 1;
+      state_->profile_delivery_tick =
+          sessions_.guests_.pending_pickups(state_->identity).empty() ? 0 : 1;
       const std::array<wire::ReliableCommand, 2> commands{{
           {1, wire::identity_command(state_->identity)},
           {2, wire::profile_command(stored_profile(sessions_.guests_, *state_))},
       }};
       auto records = current_world_records(*state_);
-      if (auto* world = sessions_.world();
+      if (auto* world = state_->world;
           world != nullptr && state_->playing && state_->life.valid()) {
         records = world_baseline_records(*state_, true);
       }
@@ -817,13 +893,15 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               const auto distance = fields.f32();
               const auto field3 = fields.u8();
               const auto zoom = fields.f32();
-              const sim::PlayerInput input{request.sequence, buttons, angle, distance,
-                                           field3, zoom};
+              const sim::PlayerInput input{request.sequence, buttons, angle,
+                                           distance,         field3,  zoom};
               const auto control = core::ConnectionId(
                   state_->control_connection != 0 ? state_->control_connection : connection_);
-              if (auto* world = sessions_.world(); world != nullptr && state_->life.valid()) {
+              if (auto* world = state_->world;
+                  world != nullptr && state_->life.valid() &&
+                  state_->last_confirmed_tick >= state_->receipt_floor) {
                 world->enqueue_input(control, state_->life, input);
-              } else {
+              } else if (!state_->life.valid() && state_->receipt_floor == 0) {
                 state_->pending_input = input;
               }
             }
@@ -836,7 +914,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->playing = true;
             state_->spawn_pending = true;
             state_->control_connection = connection_;
-            if (auto* world = sessions_.world(); world != nullptr) {
+            if (auto* world = state_->world; world != nullptr) {
               // Effects before the Ready transition are not part of this view.
               state_->event_cursor = world->event_cursor();
               world->enqueue_join(state_->account, core::ConnectionId(connection_));
@@ -844,7 +922,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           }
           if (request.command == 91 && state_->playing && state_->life.valid()) {
             // Continue sends 91 before the shared exit request 16.
-            if (auto* world = sessions_.world(); world != nullptr) {
+            if (auto* world = state_->world; world != nullptr) {
               const auto* player = world->players().find_life(state_->life);
               if (player != nullptr && player->phase == sim::PlayerPhase::dead) {
                 leave_world();
@@ -868,7 +946,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                 state_->name = outcome.name;
                 state_->profile_version = outcome.version;
                 name_changed = true;
-                if (auto* world = sessions_.world(); world != nullptr) {
+                if (auto* world = state_->world; world != nullptr) {
                   world->enqueue_name(state_->account, outcome.name);
                 }
               } else {
@@ -892,7 +970,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               const auto observed = fields.varuint();
               const auto item = descriptor(0);
               bool valid = true;
-              if (const auto* world = sessions_.world(); world && world->catalog()) {
+              if (const auto* world = state_->world; world && world->catalog()) {
                 const auto type = content::petal_from_client(item.type);
                 const auto from = content::rarity_from_client(item.rarity);
                 const auto to = content::rarity_from_client(item.rarity + 1);
@@ -939,7 +1017,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                 }
               }
               bool valid = true;
-              if (const auto* world = sessions_.world(); world && world->catalog()) {
+              if (const auto* world = state_->world; world && world->catalog()) {
                 for (const auto& item : items) {
                   if (!item.type) {
                     continue;
@@ -1011,12 +1089,18 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
         // op2 confirms a bounded sent tick; neither changes request_ack.
         ++state_->receipts;
         if (frame[0] == 2) {
-          if (receipt.value > state_->world_tick) {
+          if (receipt.value < state_->receipt_floor) {
+            ++state_->older_receipts;
+          } else if (receipt.value > state_->world_tick) {
             ++state_->future_receipts;
           } else if (receipt.value < state_->last_confirmed_tick) {
             ++state_->older_receipts;
           } else {
             state_->last_confirmed_tick = receipt.value;
+            if (sessions_.router_ && sessions_.current(state_) && state_->world &&
+                !state_->world_progress_pending && state_->world_baseline) {
+              sessions_.router_->confirm_projection(state_->account, *state_->world);
+            }
           }
           // A confirmed tick proves the original consumer read every projection
           // up to it, so their replay records are no longer needed.
@@ -1047,8 +1131,151 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
     return {{codec_.encode_server(wire::rejection_frame())}, true, error.what()};
   }
 }
+void Session::sync_world() {
+  if (!state_ || !sessions_.router_) {
+    return;
+  }
+  auto* destination = sessions_.router_->world_for(state_->account);
+  if (!destination || destination == state_->world) {
+    persist_world_progress();
+    return;
+  }
+  for (const auto& [entity, handle] : state_->wire_handles) {
+    (void)entity;
+    state_->pending_deletions.push_back(handle);
+  }
+  clear_petal_slots(*state_, state_->pending_deletions);
+  state_->pending_deletions.push_back(state_->entity_handle);
+  state_->pending_deletions.push_back(view_handle);
+  state_->pending_deletions.push_back(region_handle);
+  std::sort(state_->pending_deletions.begin(), state_->pending_deletions.end());
+  std::erase_if(state_->pending_deletions, [](auto handle) { return handle == 0; });
+  state_->pending_deletions.erase(
+      std::unique(state_->pending_deletions.begin(), state_->pending_deletions.end()),
+      state_->pending_deletions.end());
+  // Never replay source-map state into the new map or authorize it with an old
+  // receipt. Tick and reliable command sequence remain monotonic on the socket.
+  state_->pending.clear();
+  state_->last_confirmed_tick = 0;
+  state_->receipt_floor = state_->world_tick + 1;
+  state_->wire_handles.clear();
+  state_->last_positions.clear();
+  state_->last_health.clear();
+  state_->last_entities.clear();
+  state_->last_equipment.clear();
+  state_->retiring_entities.clear();
+  state_->pending_input.reset();
+  state_->world_baseline = false;
+  state_->transfer_pending = true;
+  state_->next_handle = 32772;
+  state_->world = destination;
+  state_->world_progress_pending = true;
+  if (const auto* player = destination->players().find_account(state_->account)) {
+    if (state_->life != player->life) {
+      if (state_->entity_handle > std::numeric_limits<std::uint32_t>::max() - 32768) {
+        throw std::runtime_error("Player wire generation exhausted");
+      }
+      state_->entity_handle += 32768;
+    }
+    state_->life = player->life;
+    state_->body = player->body;
+    state_->follow_pending = true;
+  }
+  persist_world_progress();
+
+  state_->event_cursor = destination->event_cursor();
+}
+void Session::persist_world_progress() {
+  if (!state_ || !state_->world || !state_->world_progress_pending || !sessions_.current(state_)) {
+    return;
+  }
+  if (const auto* checkpoint = state_->world->checkpoint_progress(state_->account)) {
+    state_->world_progress_pending = !sessions_.commit_checkpoint(state_->account, *checkpoint);
+    return;
+  }
+  try {
+    sessions_.guests_.save_world_progress(
+        state_->identity,
+        store::WorldProgress{state_->world->map().map_id(), "", "", 0, 0, 0, true});
+    state_->world_progress_pending = false;
+  } catch (const std::exception&) {
+    // Ownership remains unique in memory. Retain Active and retry persistence
+    // on following ticks; a receipt must not mark an unsaved transfer complete.
+  }
+}
+std::string Session::request_transfer(std::string map, std::string warp, std::string operation) {
+  if (!state_ || !state_->playing || !sessions_.current(state_) || !sessions_.router_) {
+    return "{\"status\":\"rejected\",\"reason\":\"no-current-life\"}";
+  }
+  const auto result = sessions_.router_->transfer(
+      state_->account, core::ConnectionId(state_->control_connection), state_->life, std::move(map),
+      std::move(warp), std::move(operation));
+  sync_world();
+  return "{\"status\":\"" + std::string(transfer_phase_name(result.phase)) + "\",\"operation\":\"" +
+         result.key + "\",\"replayed\":" + (result.replayed ? "true" : "false") + ",\"mapId\":\"" +
+         state_->world->map().map_id() +
+         "\",\"worldInstance\":" + std::to_string(state_->world->id().value()) + ",\"reason\":\"" +
+         result.reason + "\"}";
+}
+bool Session::position_at_warp(std::uint32_t object) {
+  return state_ && sessions_.router_ && sessions_.current(state_) &&
+         sessions_.router_->position_at_warp(state_->account, object);
+}
+bool Session::position_at_checkpoint(std::uint32_t object) {
+  if (!state_ || !state_->world || !sessions_.current(state_)) {
+    return false;
+  }
+  const auto* player = state_->world->players().find_account(state_->account);
+  if (!player || player->phase != sim::PlayerPhase::alive) {
+    return false;
+  }
+  for (const auto& checkpoint : state_->world->map().checkpoints()) {
+    if (!checkpoint.id.ends_with("/" + std::to_string(object))) {
+      continue;
+    }
+    if (state_->world->map().blocked(checkpoint.center, 25)) {
+      return false;
+    }
+    auto* body = state_->world->bodies().find(player->body);
+    if (!body) {
+      return false;
+    }
+    body->position = checkpoint.center;
+    return true;
+  }
+  return false;
+}
+bool Session::prepare_rescue(Session& target) {
+  if (!state_ || !target.state_ || !state_->world || state_->world != target.state_->world) {
+    return false;
+  }
+  auto* world = state_->world;
+  const auto* rescuer = world->players().find_account(state_->account);
+  const auto* victim = world->players().find_account(target.state_->account);
+  if (!rescuer || !victim || rescuer->phase != sim::PlayerPhase::alive ||
+      victim->phase != sim::PlayerPhase::alive) {
+    return false;
+  }
+  const auto* victim_body = std::as_const(*world).bodies().find(victim->body);
+  auto* rescuer_body = world->bodies().find(rescuer->body);
+  if (!victim_body || !rescuer_body) {
+    return false;
+  }
+  const auto position = victim_body->position + core::Vec2{80, 0};
+  if (world->map().blocked(position, 25)) {
+    return false;
+  }
+  rescuer_body->position = position;
+  world::Loadout equipment{};
+  equipment[0] = {*world::petal_from_sid("yggdrasil"), *world::rarity_from_client(4)};
+  world->enqueue_loadout(state_->account, equipment);
+  state_->equipment = {};
+  state_->equipment[0] = {world::client_petal(equipment[0].kind), 4};
+  world->enqueue_kill(victim->life);
+  return true;
+}
 Result Session::tick_world() {
-  auto* world = sessions_.world();
+  auto* world = state_->world;
   if (const auto* record = world->players().find_account(state_->account)) {
     if (state_->life.valid() && state_->life != record->life) {
       if (state_->entity_handle > std::numeric_limits<std::uint32_t>::max() - 32768) {
@@ -1057,11 +1284,14 @@ Result Session::tick_world() {
       state_->entity_handle += 32768;
       state_->follow_pending = true;
       state_->pending_input.reset();
+      state_->last_confirmed_tick = 0;
+      state_->receipt_floor = state_->world_tick + 1;
     }
     state_->life = record->life;
     state_->body = record->body;
   }
-  if (state_->pending_input && state_->life.valid()) {
+  if (state_->pending_input && state_->life.valid() &&
+      state_->last_confirmed_tick >= state_->receipt_floor) {
     world->enqueue_input(core::ConnectionId(state_->control_connection), state_->life,
                          *state_->pending_input);
     state_->pending_input.reset();
@@ -1089,17 +1319,20 @@ Result Session::tick_world() {
     feedback_events.push_back(std::move(feedback));
   }
   std::vector<Bytes> records;
-  std::vector<std::uint32_t> deleted;
+  auto deleted = std::move(state_->pending_deletions);
+  state_->pending_deletions.clear();
   state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   const auto* player = world->players().find_life(state_->life);
   // The client follows the zero-health body until the player leaves the run.
   if (player != nullptr && std::as_const(*world).bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
-      records = world_baseline_records(*state_);
+      records = world_baseline_records(*state_, state_->transfer_pending);
+      state_->transfer_pending = false;
       state_->spawn_pending = false;
     } else {
       records = world_delta_records(*state_);
-      deleted = std::move(state_->pending_deletions);
+      deleted.insert(deleted.end(), state_->pending_deletions.begin(),
+                     state_->pending_deletions.end());
       state_->pending_deletions.clear();
     }
   }
@@ -1110,9 +1343,13 @@ Result Session::tick_world() {
   std::size_t bytes{};
   for (const auto& entry : state_->pending) {
     backlog += entry.records.size() + entry.deleted.size();
-    for (const auto& record : entry.records) bytes += record.size();
+    for (const auto& record : entry.records) {
+      bytes += record.size();
+    }
   }
-  for (const auto& record : records) bytes += record.size();
+  for (const auto& record : records) {
+    bytes += record.size();
+  }
   if (state_->pending.size() >= 64 || backlog + records.size() > 4096 || bytes > 1024 * 1024) {
     disconnect();
     return {{}, true, "Unconfirmed projection backlog exceeded"};
@@ -1122,14 +1359,15 @@ Result Session::tick_world() {
   if (state_->profile_version != state_->sent_profile_version) {
     std::vector<wire::ReliableCommand> commands;
     for (const auto& pickup : sessions_.guests_.pending_pickups(state_->identity)) {
-      if (pickup.version > state_->sent_profile_version && pickup.version <= state_->profile_version) {
+      if (pickup.version > state_->sent_profile_version &&
+          pickup.version <= state_->profile_version) {
         commands.push_back({++state_->reliable_sequence,
                             wire::pickup_notice_command(pickup.type, pickup.rarity,
                                                         static_cast<std::uint32_t>(pickup.count))});
       }
     }
     commands.push_back({++state_->reliable_sequence,
-                       wire::profile_command(stored_profile(sessions_.guests_, *state_))});
+                        wire::profile_command(stored_profile(sessions_.guests_, *state_))});
     frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
     state_->sent_profile_version = state_->profile_version;
     state_->profile_delivery_tick = tick;
@@ -1148,7 +1386,9 @@ Result Session::tick_world() {
         pending.max_health = cached->second.max_health;
       }
     }
-    if (!pending.handle || pending.max_health <= 0) continue;
+    if (!pending.handle || pending.max_health <= 0) {
+      continue;
+    }
     const auto damage = -pending.event.value;
     feedback.push_back({++state_->reliable_sequence,
                         wire::hit_flash_command(pending.handle, damage, pending.max_health)});
@@ -1190,8 +1430,8 @@ Result Session::tick() {
       return {};
     }
     ++sent_;
-    return {{codec_.encode_server(wire::snapshot_frame(
-                 state_->epoch, ++state_->world_tick, state_->request_ack, {}, {}))},
+    return {{codec_.encode_server(wire::snapshot_frame(state_->epoch, ++state_->world_tick,
+                                                       state_->request_ack, {}, {}))},
             false,
             {}};
   }
@@ -1212,12 +1452,13 @@ Result Session::tick() {
     state_->last_projection_tick = tick;
     state_->pending.push_back({records, deleted, tick});
     ++sent_;
-    return {{codec_.encode_server(wire::snapshot_frame(
-                 state_->epoch, tick, state_->request_ack, deleted, records))},
+    return {{codec_.encode_server(
+                wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records))},
             false,
             {}};
   }
-  if (sessions_.world() != nullptr && state_->playing && !state_->fixture_mode) {
+  if (state_->world != nullptr && state_->playing && !state_->fixture_mode) {
+    sync_world();
     return tick_world();
   }
   if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
@@ -1241,8 +1482,8 @@ Result Session::tick() {
     state_->last_projection_tick = tick;
     state_->pending.push_back({records, {}, tick});
     ++sent_;
-    return {{codec_.encode_server(wire::snapshot_frame(
-                 state_->epoch, tick, state_->request_ack, {}, records))},
+    return {{codec_.encode_server(
+                wire::snapshot_frame(state_->epoch, tick, state_->request_ack, {}, records))},
             false,
             {}};
   }
@@ -1263,7 +1504,7 @@ Result Session::notice(std::string message) {
   return {{codec_.encode_server(wire::reliable_frame(state_->epoch, commands))}, false, {}};
 }
 Result Session::project(ProjectionStep step) {
-  if (sessions_.world() != nullptr) {
+  if (state_->world != nullptr) {
     // Development-only projection fixtures from W1 are retained for regression
     // coverage. Entering this mode does not change authoritative world bodies;
     // it only switches this logical session's consumer fixture to the W1
@@ -1280,9 +1521,9 @@ Result Session::project(ProjectionStep step) {
   if (step == ProjectionStep::delta) {
     state_->entity_x = 20896;
     state_->entity_y = 24400;
-    records.push_back(wire::position_delta(
-        {state_->entity_handle, state_->entity_x, state_->entity_y, 25, 0,
-         state_->name.empty() ? "Local guest" : state_->name, 0}));
+    records.push_back(
+        wire::position_delta({state_->entity_handle, state_->entity_x, state_->entity_y, 25, 0,
+                              state_->name.empty() ? "Local guest" : state_->name, 0}));
     records.push_back(wire::camera_delta(32770, state_->entity_x, state_->entity_y));
   } else if (step == ProjectionStep::deleted) {
     deleted.push_back(state_->entity_handle);
@@ -1292,9 +1533,13 @@ Result Session::project(ProjectionStep step) {
     state_->entity_handle = 65537;  // slot 1, generation 2; old handle was 32769.
     state_->entity_x = 20616;
     state_->entity_y = 24360;
-    const wire::BasicEntity entity{
-        state_->entity_handle, state_->entity_x, state_->entity_y, 25, 0,
-        state_->name.empty() ? "Local guest" : state_->name, 0};
+    const wire::BasicEntity entity{state_->entity_handle,
+                                   state_->entity_x,
+                                   state_->entity_y,
+                                   25,
+                                   0,
+                                   state_->name.empty() ? "Local guest" : state_->name,
+                                   0};
     records = {wire::full_transform_entity(entity, region_handle),
                wire::basic_appearance_delta(entity),
                wire::camera_delta(32770, state_->entity_x, state_->entity_y),
@@ -1307,7 +1552,7 @@ Result Session::project(ProjectionStep step) {
     deleted.push_back(state_->entity_handle);
     records.push_back(
         wire::position_delta({state_->entity_handle, 900, 900, 25, 0,
-                                          state_->name.empty() ? "Local guest" : state_->name, 0}));
+                              state_->name.empty() ? "Local guest" : state_->name, 0}));
   }
   // Bound the replay backlog independently of the development trigger so a
   // repeated projection cannot grow browser-delivered state without limit.
@@ -1342,7 +1587,23 @@ void Session::forget_confirmation() {
 std::string Session::diagnostic() const {
   const LogicalSession empty{};
   const auto& state = state_ ? *state_ : empty;
-  return "{\"group\":" + std::to_string(state.group) +
+  return "{\"group\":" + std::to_string(state.group) + ",\"mapId\":\"" +
+         (state.world ? state.world->map().map_id() : "garden") + "\"" +
+         ",\"worldInstance\":" + std::to_string(state.world ? state.world->id().value() : 0) +
+         ",\"receiptFloor\":" + std::to_string(state.receipt_floor) +
+         ",\"worldProgressPending\":" + (state.world_progress_pending ? "true" : "false") +
+         ",\"checkpoint\":" +
+         [&]() {
+           const auto* progress =
+               state.world ? state.world->checkpoint_progress(state.account) : nullptr;
+           if (!progress) {
+             return std::string("null");
+           }
+           return "{\"id\":\"" + progress->checkpoint_id + "\",\"mapId\":\"" + progress->map_id +
+                  "\",\"tier\":" + std::to_string(progress->tier) +
+                  ",\"deathCount\":" + std::to_string(progress->death_count) +
+                  ",\"eligible\":" + (progress->eligible ? "true" : "false") + "}";
+         }() +
          ",\"identified\":" + std::string(identified_ ? "true" : "false") +
          ",\"received\":" + std::to_string(received_) + ",\"sent\":" + std::to_string(sent_) +
          ",\"tick\":" + std::to_string(state.world_tick) +
@@ -1352,7 +1613,8 @@ std::string Session::diagnostic() const {
          ",\"eventCursor\":" + std::to_string(state.event_cursor) +
          ",\"wireEntities\":" + std::to_string(state.wire_handles.size()) +
          ",\"pendingProjections\":" + std::to_string(state.pending.size()) +
-         ",\"currentController\":" + std::string(state_ && sessions_.current(state_) ? "true" : "false") +
+         ",\"currentController\":" +
+         std::string(state_ && sessions_.current(state_) ? "true" : "false") +
          ",\"requestAck\":" + std::to_string(state.request_ack) +
          ",\"queuedTick\":" + std::to_string(state.world_tick) +
          ",\"confirmedTick\":" + std::to_string(state.last_confirmed_tick) +
@@ -1373,57 +1635,63 @@ std::string Session::diagnostic() const {
          ",\"projectionPhase\":" + std::to_string(state.projection_phase) +
          ",\"life\":" + std::to_string(state.life.value()) +
          ",\"bodySlot\":" + std::to_string(state.body.slot) +
-         ",\"bodyGeneration\":" + std::to_string(state.body.generation) +
-         ",\"bodyX\":" + [&]() {
-           if (const auto* world = sessions_.world(); world != nullptr && state.body.valid()) {
+         ",\"bodyGeneration\":" + std::to_string(state.body.generation) + ",\"bodyX\":" +
+         [&]() {
+           if (const auto* world = state.world; world != nullptr && state.body.valid()) {
              if (const auto* body = world->bodies().find(state.body)) {
                return std::to_string(body->position.x);
              }
            }
            return std::string("null");
          }() +
-         ",\"playerPhase\":" + [&]() {
-           if (auto* world = sessions_.world(); world != nullptr && state.life.valid()) {
+         ",\"playerPhase\":" +
+         [&]() {
+           if (auto* world = state.world; world != nullptr && state.life.valid()) {
              if (const auto* record = world->players().find_life(state.life)) {
                return std::to_string(static_cast<int>(record->phase));
              }
            }
            return std::string("null");
          }() +
-         ",\"attack\":" + [&]() {
-           if (auto* world = sessions_.world(); world != nullptr && state.life.valid()) {
+         ",\"attack\":" +
+         [&]() {
+           if (auto* world = state.world; world != nullptr && state.life.valid()) {
              if (const auto* record = world->players().find_life(state.life)) {
                return std::string(record->attack ? "true" : "false");
              }
            }
            return std::string("null");
          }() +
-         ",\"defend\":" + [&]() {
-           if (auto* world = sessions_.world(); world != nullptr && state.life.valid()) {
+         ",\"defend\":" +
+         [&]() {
+           if (auto* world = state.world; world != nullptr && state.life.valid()) {
              if (const auto* record = world->players().find_life(state.life)) {
                return std::string(record->defend ? "true" : "false");
              }
            }
            return std::string("null");
          }() +
-         ",\"aimAngle\":" + [&]() {
-           if (auto* world = sessions_.world(); world != nullptr && state.life.valid()) {
+         ",\"aimAngle\":" +
+         [&]() {
+           if (auto* world = state.world; world != nullptr && state.life.valid()) {
              if (const auto* record = world->players().find_life(state.life)) {
                return std::to_string(record->aimAngle);
              }
            }
            return std::string("null");
          }() +
-         ",\"aimDistance\":" + [&]() {
-           if (auto* world = sessions_.world(); world != nullptr && state.life.valid()) {
+         ",\"aimDistance\":" +
+         [&]() {
+           if (auto* world = state.world; world != nullptr && state.life.valid()) {
              if (const auto* record = world->players().find_life(state.life)) {
                return std::to_string(record->aimDistance);
              }
            }
            return std::string("null");
          }() +
-         ",\"bodyY\":" + [&]() {
-           if (const auto* world = sessions_.world(); world != nullptr && state.body.valid()) {
+         ",\"bodyY\":" +
+         [&]() {
+           if (const auto* world = state.world; world != nullptr && state.body.valid()) {
              if (const auto* body = world->bodies().find(state.body)) {
                return std::to_string(body->position.y);
              }
@@ -1435,10 +1703,13 @@ std::string Session::diagnostic() const {
          ",\"entityY\":" + std::to_string(state.entity_y) +
          ",\"rendererStateRequests\":" + std::to_string(state.renderer_state_requests) +
          ",\"unsupportedTypes\":" + std::to_string(state.unsupported.size()) +
-         ",\"unsupportedCodes\":[" + [&]() {
+         ",\"unsupportedCodes\":[" +
+         [&]() {
            std::string codes;
            for (const auto code : state.unsupported) {
-             if (!codes.empty()) codes += ',';
+             if (!codes.empty()) {
+               codes += ',';
+             }
              codes += std::to_string(code);
            }
            return codes;

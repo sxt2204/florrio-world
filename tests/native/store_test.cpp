@@ -71,9 +71,9 @@ void identities_and_restart(const std::filesystem::path& path) {
     require(!separate.restored && separate.token != first && separate.token != second,
             "Separate anonymous contexts must receive separate identities");
     const auto starter = guests.inventory(first);
-    require(guests.profile_version(first) == 1 && starter.size() == 2 &&
-                starter[0].type == 1 && starter[0].rarity == 0 && starter[0].count == 5 &&
-                starter[1].type == 5 && starter[1].rarity == 0 && starter[1].count == 1,
+    require(guests.profile_version(first) == 1 && starter.size() == 2 && starter[0].type == 1 &&
+                starter[0].rarity == 0 && starter[0].count == 5 && starter[1].type == 5 &&
+                starter[1].rarity == 0 && starter[1].count == 1,
             "Fresh profile owns exactly five Common Basic and one Common Rose");
     const auto equipped = guests.equipment(first);
     require(equipped.size() == 5 && guests.ensure_starter(first),
@@ -136,8 +136,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 7 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 7 &&
+  require(inspect.scalar("PRAGMA user_version") == 8 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 8 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -386,9 +386,10 @@ void concurrent_crafting(const std::filesystem::path& path) {
 void migrations(const std::filesystem::path& path) {
   {
     Database old(path);
-    old.execute("CREATE TABLE guests(token TEXT PRIMARY KEY,"
-                "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
-                "INSERT INTO guests(token) VALUES('preserved-v1-identity'); PRAGMA user_version=1;");
+    old.execute(
+        "CREATE TABLE guests(token TEXT PRIMARY KEY,"
+        "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
+        "INSERT INTO guests(token) VALUES('preserved-v1-identity'); PRAGMA user_version=1;");
   }
   {
     florr::store::Guests migrated(path);
@@ -434,8 +435,7 @@ void mob_experience(const std::filesystem::path& path) {
     rejected = true;
   }
   require(rejected && guests.mob_defeats(account).front().count == 1 &&
-              guests.profile_version(account) == 2 &&
-              guests.experience(account) == 9,
+              guests.profile_version(account) == 2 && guests.experience(account) == 9,
           "A failed XP write must roll back the defeat count and profile version");
   control.execute("DROP TRIGGER fail_xp;");
   guests.record_mob_defeat(account, "defeat-2", 1, 0, 1);
@@ -456,11 +456,10 @@ void permanent_nickname(const std::filesystem::path& path) {
   const auto second = guests.identify("").token;
   require(guests.name(first).empty() && guests.name(second).empty(),
           "Fresh profiles unexpectedly carried a nickname");
-  for (const std::string invalid : {"", "ab", "abcdefghijklmn", "ab cd", "a__bc", "a--bc", "_-_-",
-                                    "abc\n", "a-b", "___"}) {
+  for (const std::string invalid :
+       {"", "ab", "abcdefghijklmn", "ab cd", "a__bc", "a--bc", "_-_-", "abc\n", "a-b", "___"}) {
     const auto result = guests.set_name(first, invalid);
-    require(!result.committed && result.error == "invalid-name",
-            "Invalid nickname was accepted");
+    require(!result.committed && result.error == "invalid-name", "Invalid nickname was accepted");
   }
   require(guests.name(first).empty(), "Rejected nickname changed the stored profile");
 
@@ -489,6 +488,36 @@ void permanent_nickname(const std::filesystem::path& path) {
 }
 }  // namespace
 
+void world_progress_restart(const std::filesystem::path& path) {
+  std::string token;
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    require(!guests.world_progress(token), "Fresh account has no fabricated checkpoint");
+    guests.save_world_progress(token, {"desert", "garden", "garden/10/161", 10, 123, 2, true});
+    const auto before = guests.profile_version(token);
+    guests.save_world_progress(token, {"factory", "garden", "garden/10/161", 10, 123, 3, true});
+    require(guests.profile_version(token) == before && guests.pickup_count() == 0,
+            "World ownership and checkpoint progress cannot mint an economic result");
+    Database fault(path);
+    fault.execute(
+        "CREATE TRIGGER fail_world_progress BEFORE UPDATE ON world_progress BEGIN SELECT RAISE(ABORT,'injected'); END;");
+    bool rejected = false;
+    try {
+      guests.save_world_progress(token, {"ocean", "", "", 0, 0, 0, true});
+    } catch (const std::exception&) {
+      rejected = true;
+    }
+    require(rejected && guests.world_progress(token)->map_id == "factory",
+            "Failed progress transaction must preserve the previous committed location");
+  }
+  florr::store::Guests reopened(path);
+  const auto restored = reopened.world_progress(token);
+  require(restored && restored->map_id == "factory" && restored->checkpoint_map == "garden" &&
+              restored->checkpoint_id == "garden/10/161" && restored->death_count == 3,
+          "Map ownership and checkpoint identity must survive database restart");
+}
+
 int main() {
   try {
     TemporaryDirectory temporary;
@@ -498,6 +527,7 @@ int main() {
     failure_boundaries(temporary.path / "failure.sqlite");
     starter_for_existing_accounts(temporary.path / "starter.sqlite");
     migrations(temporary.path / "migration.sqlite");
+    world_progress_restart(temporary.path / "world-progress.sqlite");
     mob_experience(temporary.path / "progression.sqlite");
     equipment_and_crafting(temporary.path / "economy.sqlite");
     concurrent_crafting(temporary.path / "craft-race.sqlite");

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,12 @@ namespace florr::store {
 struct Guest {
   std::string token;
   bool restored;
+};
+struct WorldProgress {
+  std::string map_id, checkpoint_map, checkpoint_id;
+  int tier{};
+  std::uint64_t last_touched{}, death_count{};
+  bool eligible{true};
 };
 
 struct InventoryEntry {
@@ -86,8 +93,8 @@ class Guests {
 
   // `drop_key` is a server-generated persistent identity, shared by every
   // claimant. Never use a client request number or a wire handle here.
-  PickupResult pickup(const std::string& token, const std::string& drop_key,
-                      std::uint32_t type, int rarity, std::int64_t count = 1,
+  PickupResult pickup(const std::string& token, const std::string& drop_key, std::uint32_t type,
+                      int rarity, std::int64_t count = 1,
                       const std::string& rules_version = "w2-local-pickup/1");
   [[nodiscard]] std::vector<InventoryEntry> inventory(const std::string& token) const;
   void record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
@@ -102,8 +109,10 @@ class Guests {
   [[nodiscard]] std::uint64_t pickup_count() const;
   // Notifications are available only after the inventory and operation commit.
   [[nodiscard]] std::vector<PickupOutbox> pending_pickups(const std::string& token,
-                                                       std::size_t limit = 128) const;
+                                                          std::size_t limit = 128) const;
   void acknowledge_pickup(const std::string& token, const std::string& drop_key);
+  [[nodiscard]] std::optional<WorldProgress> world_progress(const std::string& token) const;
+  void save_world_progress(const std::string& token, const WorldProgress& progress);
 
  private:
   sqlite3* db_{};

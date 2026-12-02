@@ -358,7 +358,12 @@ class MapCompiler:
             result["layers"] = [self.layer(child, effective, depth + 1)
                                 for child in records(layer["layers"], f"{label}.layers")]
         elif kind == "imagelayer":
-            self.image(layer, self.path, label)
+            # The frozen client uses this exact empty-image layer as the entity
+            # insertion marker. Other missing/empty images remain errors.
+            if layer.get("name") == "*entities" and layer.get("image") == "":
+                result["virtualEntityLayer"] = True
+            else:
+                self.image(layer, self.path, label)
         elif kind == "objectgroup":
             result["objects"] = [self.map_object(obj, x, y, label)
                                  for obj in records(layer["objects"], f"{label}.objects")]

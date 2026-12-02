@@ -21,18 +21,20 @@ core::Vec2 advance_orbit_spring(core::Vec2 position, core::Vec2 target, core::Ve
   const auto delta = target - position;
   const double distance_squared = delta.squared_length();
   const double distance = std::sqrt(distance_squared);
-  const auto direction =
-      distance >= velocity_epsilon ? delta * (1 / distance) : core::Vec2{1, 0};
-  const double factor =
-      std::clamp(distance_squared * distance_scale, min_factor, max_factor);
+  const auto direction = distance >= velocity_epsilon ? delta * (1 / distance) : core::Vec2{1, 0};
+  const double factor = std::clamp(distance_squared * distance_scale, min_factor, max_factor);
   const double milliseconds = dt * 1000;
   velocity += direction * (milliseconds * acceleration * factor);
   const double damping = std::pow(damping_base, milliseconds);
   const double drag = drag_scale - damping * drag_scale;
   position += velocity * drag;
   velocity = velocity * damping;
-  if (std::abs(velocity.x) < velocity_epsilon) velocity.x = 0;
-  if (std::abs(velocity.y) < velocity_epsilon) velocity.y = 0;
+  if (std::abs(velocity.x) < velocity_epsilon) {
+    velocity.x = 0;
+  }
+  if (std::abs(velocity.y) < velocity_epsilon) {
+    velocity.y = 0;
+  }
   return position;
 }
 
@@ -62,33 +64,48 @@ void WorldInstance::update_petals(double dt) {
   // the start of every tick. Five slots per live flower is cheap.
   for (const auto& [account, player] : players_.records()) {
     (void)account;
-    if (player.phase == sim::PlayerPhase::alive) recompute_player_stats(player.life);
+    if (player.phase == sim::PlayerPhase::alive) {
+      recompute_player_stats(player.life);
+    }
   }
 
   std::map<core::LifeId, core::Vec2> orbit_centers;
   std::map<core::LifeId, int> yin_yang_counts;
   for (auto& slot : petal_slots_) {
-    if (slot.kind == Petal::yin_yang) ++yin_yang_counts[slot.owner_life];
-    if (slot.kind != Petal::moon) continue;
+    if (slot.kind == Petal::yin_yang) {
+      ++yin_yang_counts[slot.owner_life];
+    }
+    if (slot.kind != Petal::moon) {
+      continue;
+    }
     const auto* moon = store_.find(slot.entity);
-    if (moon != nullptr) orbit_centers[slot.owner_life] = moon->position;
+    if (moon != nullptr) {
+      orbit_centers[slot.owner_life] = moon->position;
+    }
   }
 
   for (auto& slot : petal_slots_) {
-    if (slot.kind == Petal::none) continue;
+    if (slot.kind == Petal::none) {
+      continue;
+    }
     const auto* player = players_.find_life(slot.owner_life);
     auto* owner = player ? store_.find(player->body) : nullptr;
-    if (!player || !owner || player->phase != sim::PlayerPhase::alive) continue;
+    if (!player || !owner || player->phase != sim::PlayerPhase::alive) {
+      continue;
+    }
     const auto& behavior_value = petal_behavior(slot.kind);
-    if (slot.behavior == nullptr && behavior_value.defined) slot.behavior = &behavior_value;
+    if (slot.behavior == nullptr && behavior_value.defined) {
+      slot.behavior = &behavior_value;
+    }
     const auto* owner_profile = profile(player->body);
-    if (!owner_profile) continue;
+    if (!owner_profile) {
+      continue;
+    }
     const auto& life_stats = stats(player->life);
     const bool injured = owner_profile->health < owner_profile->max_health;
 
-    const int yin_yang = yin_yang_counts.count(slot.owner_life) > 0
-                             ? yin_yang_counts[slot.owner_life]
-                             : 0;
+    const int yin_yang =
+        yin_yang_counts.count(slot.owner_life) > 0 ? yin_yang_counts[slot.owner_life] : 0;
     const double orbit_direction = (yin_yang % 2 == 0) ? 1.0 : -1.0;
     slot.phase = std::fmod(slot.phase + dt * combat_rules_.orbit_speed * orbit_direction, tau);
     slot.active_seconds += dt;
@@ -101,7 +118,9 @@ void WorldInstance::update_petals(double dt) {
       }
       slot.placed = {};
       slot.reload_remaining = std::max(0.0, slot.reload_remaining - dt);
-      if (slot.reload_remaining > 1e-9) continue;
+      if (slot.reload_remaining > 1e-9) {
+        continue;
+      }
       if (slot.kind == Petal::card) {
         // Card becomes a random petal of its own rarity each cycle.
         std::vector<const PetalDefinition*> pool;
@@ -110,12 +129,14 @@ void WorldInstance::update_petals(double dt) {
               candidate.kind == Petal::corruption || candidate.kind == Petal::none) {
             continue;
           }
-          if (!candidate.rarities[slot.rarity]) continue;
+          if (!candidate.rarities[slot.rarity]) {
+            continue;
+          }
           pool.push_back(&candidate);
         }
         if (!pool.empty()) {
-          const auto index = static_cast<std::size_t>(
-              rng_.unit(core::RngStream::effects) * static_cast<double>(pool.size()));
+          const auto index = static_cast<std::size_t>(rng_.unit(core::RngStream::effects) *
+                                                      static_cast<double>(pool.size()));
           const auto& chosen = *pool[std::min(index, pool.size() - 1)];
           const auto& rules = *chosen.rarities[slot.rarity];
           slot.kind = chosen.kind;
@@ -135,14 +156,20 @@ void WorldInstance::update_petals(double dt) {
       const auto entity = materialize_petal(slot);
       record("petal-recharged", entity, slot.owner_life, owner->position, 0, "reload");
       body = store_.find(slot.entity);
-      if (!body) continue;
+      if (!body) {
+        continue;
+      }
     }
     auto* value = profile(slot.entity);
-    if (!value) continue;
+    if (!value) {
+      continue;
+    }
 
     const auto& rules = petal_definition(slot.kind).rarities[slot.rarity];
     const auto attribute = [&](std::string_view key, double fallback) {
-      if (!rules) return fallback;
+      if (!rules) {
+        return fallback;
+      }
       const auto found = rules->attributes.find(std::string(key));
       return found == rules->attributes.end() ? fallback : found->second;
     };
@@ -151,12 +178,10 @@ void WorldInstance::update_petals(double dt) {
                           : player->attack ? combat_rules_.attack_radius
                                            : combat_rules_.neutral_radius;
     value->orbit_phase = slot.phase;
-    const auto center = orbit_centers.count(slot.owner_life) > 0
-                            ? orbit_centers[slot.owner_life]
-                            : owner->position;
-    auto orbit_target =
-        center + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} * value->orbit_radius *
-                     behavior_value.param("orbitScale", 1.0);
+    const auto center =
+        orbit_centers.count(slot.owner_life) > 0 ? orbit_centers[slot.owner_life] : owner->position;
+    auto orbit_target = center + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
+                                     value->orbit_radius * behavior_value.param("orbitScale", 1.0);
     // Lentil: petals drift toward nearby mobs from further away.
     if (life_stats.petal_attraction > 0 &&
         (behavior_value.ability == PetalAbility::contact ||
@@ -168,11 +193,17 @@ void WorldInstance::update_petals(double dt) {
       core::Vec2 best_point{};
       bool found = false;
       for (const auto& other : store_.snapshot()) {
-        if (!other.alive) continue;
+        if (!other.alive) {
+          continue;
+        }
         const auto* other_profile = profile(other.id);
-        if (!other_profile || !is_hostile_mob_body(*other_profile)) continue;
+        if (!other_profile || !is_hostile_mob_body(*other_profile)) {
+          continue;
+        }
         const double distance = (other.position - body->position).length();
-        if (distance >= best) continue;
+        if (distance >= best) {
+          continue;
+        }
         best = distance;
         best_point = other.position;
         found = true;
@@ -183,7 +214,9 @@ void WorldInstance::update_petals(double dt) {
     }
     auto spend_mana = [&]() -> bool {
       const double cost = mana_cost(slot);
-      if (cost <= 0) return true;
+      if (cost <= 0) {
+        return true;
+      }
       auto& mana = mana_[slot.owner_life];
       if (mana + 1e-9 < cost) {
         record("mana-blocked", slot.entity, slot.owner_life, owner->position, cost, "magic");
@@ -216,13 +249,21 @@ void WorldInstance::update_petals(double dt) {
         const double radius = behavior_value.param("searchRadius", 220);
         for (const auto& [account, other] : players_.records()) {
           (void)account;
-          if (other.phase != sim::PlayerPhase::alive) continue;
+          if (other.phase != sim::PlayerPhase::alive) {
+            continue;
+          }
           const auto* other_body = store_.find(other.body);
           const auto* other_profile = profile(other.body);
-          if (!other_body || !other_profile) continue;
-          if ((other_body->position - owner->position).length() > radius) continue;
+          if (!other_body || !other_profile) {
+            continue;
+          }
+          if ((other_body->position - owner->position).length() > radius) {
+            continue;
+          }
           const double current_missing = other_profile->max_health - other_profile->health;
-          if (current_missing <= 0) continue;
+          if (current_missing <= 0) {
+            continue;
+          }
           if (current_missing > missing || heal_target == other.body) {
             missing = current_missing;
             heal_target = other.body;
@@ -235,7 +276,9 @@ void WorldInstance::update_petals(double dt) {
         }
         const auto* target_body = store_.find(heal_target);
         const auto* target_profile_value = profile(heal_target);
-        if (!target_body || !target_profile_value) break;
+        if (!target_body || !target_profile_value) {
+          break;
+        }
         const auto to_target = target_body->position - body->position;
         if (to_target.length() > target_profile_value->radius + value->radius + 2) {
           const auto heading = core::normalized_or(to_target, {1, 0}, 1e-9);
@@ -246,13 +289,14 @@ void WorldInstance::update_petals(double dt) {
           break;
         }
         auto* target_profile = profile(heal_target);
-        if (!target_profile || target_profile->health >= target_profile->max_health) break;
+        if (!target_profile || target_profile->health >= target_profile->max_health) {
+          break;
+        }
         double heal = slot.heal * life_stats.heal_multiplier;
         heal *= 1.0 - target_profile->status.heal_reduction;
         if (heal > 0) {
-          pending_health_.push_back(
-              {heal_target, slot.entity, player->account, slot.owner_life, heal,
-               DamageKind::true_damage, "petal-heal"});
+          pending_health_.push_back({heal_target, slot.entity, player->account, slot.owner_life,
+                                     heal, DamageKind::true_damage, "petal-heal"});
           record("petal-heal", slot.entity, slot.owner_life, body->position, heal);
         }
         consume("petal-heal");
@@ -285,24 +329,29 @@ void WorldInstance::update_petals(double dt) {
           bool found{};
           for (const auto& other : store_.snapshot()) {
             const auto* target_profile = profile(other.id);
-            if (!target_profile || !is_hostile_mob_body(*target_profile)) continue;
+            if (!target_profile || !is_hostile_mob_body(*target_profile)) {
+              continue;
+            }
             const double distance = (other.position - body->position).length();
-            if (distance >= best) continue;
+            if (distance >= best) {
+              continue;
+            }
             best = distance;
             best_point = other.position;
             found = true;
           }
           if (found) {
-            const auto desired =
-                core::normalized_or(best_point - body->position, aim, 1e-9);
+            const auto desired = core::normalized_or(best_point - body->position, aim, 1e-9);
             const double dot = std::clamp(desired.dot(aim), -1.0, 1.0);
             const double angle_between = std::acos(dot);
             const double limit = behavior_value.param("aimCone", 0.9);
-            if (angle_between <= limit) aim = desired;
+            if (angle_between <= limit) {
+              aim = desired;
+            }
           }
         }
-        const int count = std::max(1, static_cast<int>(behavior_value.param(
-                                          "count", attribute("num_copies", 1))));
+        const int count = std::max(
+            1, static_cast<int>(behavior_value.param("count", attribute("num_copies", 1))));
         const double speed = behavior_value.param("speed", combat_rules_.projectile_speed);
         const double spread = count > 1 ? tau / static_cast<double>(count) : 0;
         const double base_angle = std::atan2(aim.y, aim.x);
@@ -311,21 +360,21 @@ void WorldInstance::update_petals(double dt) {
           const core::Vec2 direction{std::cos(angle), std::sin(angle)};
           const auto projectile = spawn_effect_petal(
               slot.kind, slot.rarity, slot.name, body->position, 9, direction * speed,
-              behavior_value.param("lifetime", combat_rules_.projectile_lifetime),
-              slot.owner_life, player->account);
+              behavior_value.param("lifetime", combat_rules_.projectile_lifetime), slot.owner_life,
+              player->account);
           auto& projectile_profile = profiles_.at(projectile);
           projectile_profile.damage = slot.damage * life_stats.damage_multiplier;
-          projectile_profile.bounces =
-              static_cast<int>(behavior_value.param("bounces", 0));
+          projectile_profile.bounces = static_cast<int>(behavior_value.param("bounces", 0));
           projectile_profile.piercing = behavior_value.param("pierce", 0) > 0;
-          projectile_profile.chain_bounces =
-              static_cast<int>(behavior_value.param("chain", 0));
+          projectile_profile.chain_bounces = static_cast<int>(behavior_value.param("chain", 0));
           projectile_profile.chain_damage = projectile_profile.damage;
           projectile_profile.poison_on_hit = attribute("poison", 0);
           projectile_profile.poison_seconds = projectile_profile.poison_on_hit > 0 ? 3.0 : 0;
           projectile_profile.homing = behavior_value.param("homing", 0) > 0;
           projectile_profile.effect_radius = behavior_value.param("homingRange", 500);
-          if (store_.find(projectile)) store_.find(projectile)->facing = direction;
+          if (store_.find(projectile)) {
+            store_.find(projectile)->facing = direction;
+          }
           record("projectile-launched", projectile, slot.owner_life, body->position,
                  projectile_profile.damage, "petal-launch", slot.entity, player->account,
                  slot.owner_life);
@@ -381,16 +430,24 @@ void WorldInstance::update_petals(double dt) {
         if (slot.kind == Petal::champion_crown) {
           // Champion's Crown hands out Basic petals; the world layer grants them
           // as pickups because inventory lives in the session layer.
-          if (elapsed_ < slot.attack_timer) break;
+          if (elapsed_ < slot.attack_timer) {
+            break;
+          }
           const double radius = behavior_value.param("radius", 320);
           const int limit = static_cast<int>(behavior_value.param("limit", 25));
           int granted = 0;
           for (const auto& [account, other] : players_.records()) {
             (void)account;
-            if (other.phase != sim::PlayerPhase::alive || granted >= limit) continue;
+            if (other.phase != sim::PlayerPhase::alive || granted >= limit) {
+              continue;
+            }
             const auto* other_body = store_.find(other.body);
-            if (!other_body) continue;
-            if ((other_body->position - owner->position).length() > radius) continue;
+            if (!other_body) {
+              continue;
+            }
+            if ((other_body->position - owner->position).length() > radius) {
+              continue;
+            }
             spawn_drop(Petal::basic, Rarity::super, other_body->position, other.life);
             ++granted;
             record("champion-grant", slot.entity, slot.owner_life, other_body->position, 1,
@@ -405,8 +462,8 @@ void WorldInstance::update_petals(double dt) {
             const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
             const auto spawn_position =
                 owner->position + core::Vec2{std::cos(angle), std::sin(angle)} * 60;
-            const auto summoned = spawn_mob_from_catalog(behavior_value.summon_kind, slot.rarity,
-                                                         spawn_position);
+            const auto summoned =
+                spawn_mob_from_catalog(behavior_value.summon_kind, slot.rarity, spawn_position);
             auto& summoned_profile = profiles_.at(summoned);
             summoned_profile.owner = player->account;
             summoned_profile.owner_life = slot.owner_life;
@@ -451,8 +508,12 @@ void WorldInstance::update_petals(double dt) {
                                 behavior_value.param("tickScale", 1.0);
           for (const auto& other : store_.snapshot()) {
             const auto* target_profile = profile(other.id);
-            if (!target_profile || !is_hostile_mob_body(*target_profile)) continue;
-            if ((other.position - owner->position).length() > radius) continue;
+            if (!target_profile || !is_hostile_mob_body(*target_profile)) {
+              continue;
+            }
+            if ((other.position - owner->position).length() > radius) {
+              continue;
+            }
             DamageEvent event;
             event.target = other.id;
             event.attacker = slot.entity;
@@ -483,15 +544,23 @@ void WorldInstance::update_petals(double dt) {
           const double heal = behavior_value.param("healPerSecond", slot.heal) * 0.25;
           for (const auto& [account, other] : players_.records()) {
             (void)account;
-            if (other.phase != sim::PlayerPhase::alive) continue;
+            if (other.phase != sim::PlayerPhase::alive) {
+              continue;
+            }
             const auto* other_body = store_.find(other.body);
             const auto* other_profile = profile(other.body);
-            if (!other_body || !other_profile) continue;
-            if ((other_body->position - owner->position).length() > radius) continue;
-            if (other_profile->health >= other_profile->max_health) continue;
+            if (!other_body || !other_profile) {
+              continue;
+            }
+            if ((other_body->position - owner->position).length() > radius) {
+              continue;
+            }
+            if (other_profile->health >= other_profile->max_health) {
+              continue;
+            }
             pending_health_.push_back({other.body, slot.entity, player->account, slot.owner_life,
-                                       heal * life_stats.heal_multiplier,
-                                       DamageKind::true_damage, "petal-heal-aura"});
+                                       heal * life_stats.heal_multiplier, DamageKind::true_damage,
+                                       "petal-heal-aura"});
           }
           slot.attack_timer = elapsed_ + 1.0;
         }
@@ -516,8 +585,8 @@ void WorldInstance::update_petals(double dt) {
             spend_mana()) {
           const auto outward = core::Vec2{std::cos(slot.phase), std::sin(slot.phase)};
           const double distance = behavior_value.param("propel", 90);
-          owner->position = map_->resolve_move(owner->position, outward * -distance,
-                                               owner_profile->radius);
+          owner->position =
+              map_->resolve_move(owner->position, outward * -distance, owner_profile->radius);
           record("petal-propel", slot.entity, slot.owner_life, owner->position, distance, "bubble");
           consume("petal-propel");
         }
@@ -537,13 +606,56 @@ void WorldInstance::update_petals(double dt) {
         }
         break;
       }
+      case PetalAbility::revive: {
+        // Yggdrasil acts on a fallen flower; it never cancels its owner's death.
+        // The original client already renders the petal, corpse and new life.
+        if (map_->map_id() == "hel" || slot.active_seconds + 1e-9 < slot.activation_seconds) {
+          body->position =
+              advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
+          break;
+        }
+        const sim::PlayerRecord* fallen = nullptr;
+        double nearest = behavior_value.param("searchRadius", 220);
+        for (const auto& [account, other] : players_.records()) {
+          if (other.phase != sim::PlayerPhase::dead || !other.controller.valid() ||
+              unrevivable_until_[account] > elapsed_) {
+            continue;
+          }
+          const auto* corpse = store_.find(other.body);
+          if (!corpse) {
+            continue;
+          }
+          const double distance = (corpse->position - owner->position).length();
+          if (distance < nearest) {
+            nearest = distance;
+            fallen = &other;
+          }
+        }
+        const auto* corpse = fallen ? store_.find(fallen->body) : nullptr;
+        if (!corpse) {
+          body->position =
+              advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
+          break;
+        }
+        if ((corpse->position - body->position).length() > 50) {
+          body->position = map_->resolve_move(
+              body->position,
+              core::normalized_or(corpse->position - body->position, {1, 0}, 1e-9) *
+                  std::min(300 * dt, (corpse->position - body->position).length()),
+              value->radius);
+          break;
+        }
+        rescue_queue_.push_back({player->controller, player->life, fallen->life,
+                                 attribute("unrevivable_duration", 600)});
+        consume("yggdrasil-rescue");
+        break;
+      }
       case PetalAbility::contact:
       case PetalAbility::lightning:
       case PetalAbility::poison:
       case PetalAbility::armor:
       case PetalAbility::absorb:
       case PetalAbility::reflect:
-      case PetalAbility::revive:
       case PetalAbility::undead:
       case PetalAbility::mana: {
         if (slot.kind != Petal::orb) {
@@ -561,14 +673,13 @@ void WorldInstance::update_petals(double dt) {
         const auto to_owner = owner->position - body->position;
         if (to_owner.length() > owner_profile->radius + value->radius + 2) {
           const auto heading = core::normalized_or(to_owner, {1, 0}, 1e-9);
-          body->position = advance_orbit_spring(body->position, owner->position,
-                                                value->orbit_velocity, dt);
+          body->position =
+              advance_orbit_spring(body->position, owner->position, value->orbit_velocity, dt);
           body->facing = heading;
           break;
         }
         double gain = 20.0;
-        if (const auto* rules = definition_for_rarity(slot.kind, slot.rarity);
-            rules != nullptr) {
+        if (const auto* rules = definition_for_rarity(slot.kind, slot.rarity); rules != nullptr) {
           if (const auto found = rules->attributes.find("mana"); found != rules->attributes.end()) {
             gain = found->second;
           }

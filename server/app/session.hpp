@@ -19,6 +19,7 @@
 #include <utility>
 
 namespace florr::app {
+class WorldRouter;
 
 using Bytes = std::vector<std::uint8_t>;
 struct Result {
@@ -71,6 +72,9 @@ struct LogicalSession {
   std::uint32_t profile_delivery_tick{};
   bool follow_pending{};
   bool world_baseline{};
+  bool transfer_pending{};
+  bool world_progress_pending{};
+  std::uint32_t receipt_floor{};
   bool fixture_mode{};
   std::optional<sim::PlayerInput> pending_input;
   world::WorldInstance* world{};
@@ -104,11 +108,12 @@ struct LogicalSession {
 class Sessions {
  public:
   explicit Sessions(store::Guests& guests, world::WorldInstance* world = nullptr,
-                    std::string rules_version = "w2-local-pickup/1")
-      : guests_(guests), rules_version_(std::move(rules_version)), world_(world) {}
+                    std::string rules_version = "w2-local-pickup/1", WorldRouter* router = nullptr)
+      : guests_(guests), rules_version_(std::move(rules_version)), world_(world), router_(router) {}
   [[nodiscard]] world::WorldInstance* world() const { return world_; }
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
+  bool commit_checkpoint(core::AccountId account, const world::CheckpointProgress& progress);
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
   bool commit_mob_defeat(const world::MobDefeat& defeat);
 
@@ -117,6 +122,7 @@ class Sessions {
   store::Guests& guests_;
   std::string rules_version_;
   world::WorldInstance* world_{};
+  WorldRouter* router_{};
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   // A queued defeat can still commit after its logical session expires.
@@ -145,6 +151,13 @@ class Session {
   void forget_confirmation();
   void disconnect();
   std::string diagnostic() const;
+  core::AccountId account() const { return state_ ? state_->account : core::AccountId{}; }
+  std::uint64_t group() const { return state_ ? state_->group : 0; }
+  world::WorldInstance* active_world() const { return state_ ? state_->world : nullptr; }
+  std::string request_transfer(std::string map, std::string warp, std::string operation = {});
+  bool position_at_warp(std::uint32_t object);
+  bool position_at_checkpoint(std::uint32_t object);
+  bool prepare_rescue(Session& target);
 
  private:
   Sessions& sessions_;
@@ -157,5 +170,7 @@ class Session {
   void leave_world();
   Result tick_world();
   void refresh_equipment();
+  void sync_world();
+  void persist_world_progress();
 };
 }  // namespace florr::app

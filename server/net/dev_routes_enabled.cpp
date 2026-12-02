@@ -52,7 +52,8 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
   if (request.target == "/world/test/state" && request.method == "GET") {
     return {true, 200, access.diagnostic()};
   }
-  if (request.target == "/world/test/saturate" && request.method == "POST" && access.saturate_output) {
+  if (request.target == "/world/test/saturate" && request.method == "POST" &&
+      access.saturate_output) {
     return {true, 200, access.saturate_output()};
   }
   if (request.target == "/world/test/notice" && request.method == "POST") {
@@ -69,19 +70,92 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
     });
     return {true, 200, "{\"delivered\":" + std::to_string(delivered) + "}"};
   }
-  if ((request.target == "/world/test/fixture" || request.target.starts_with("/world/test/fixture?")) && request.method == "POST" && access.spawn_world_fixture) {
-    const auto name = query_value(request.target, "name").value_or("default");
-    if (name != "default" && name != "empty" && name != "target" && name != "orbit" && name != "death" && name != "drop" && name != "wall") {
-      return {true, 400, "{\"error\":\"Unknown world fixture\"}"};
+  const auto path = request.target.substr(0, request.target.find('?'));
+  if ((path == "/world/test/transfer" || path == "/world/test/fixture" ||
+       path == "/world/test/kill" || path == "/world/test/respawn") &&
+      request.method == "POST") {
+    std::uint64_t group = 0, object = 0, target_group = 0;
+    for (const auto& field :
+         {std::pair{"group", &group}, {"object", &object}, {"target", &target_group}}) {
+      if (const auto text = query_value(request.target, field.first)) {
+        const auto parsed =
+            std::from_chars(text->data(), text->data() + text->size(), *field.second);
+        if (parsed.ec != std::errc{} || parsed.ptr != text->data() + text->size()) {
+          return {true, 400, "{\"error\":\"Invalid fixture identity\"}"};
+        }
+      }
     }
-    return {true, 200, access.spawn_world_fixture(name)};
+    std::string response = "{\"error\":\"No matching game session\"}";
+    app::Session* rescue_target = nullptr;
+    if (target_group) {
+      access.each_game_session([&](DevSession& candidate) {
+        if (candidate.session.group() == target_group) {
+          rescue_target = &candidate.session;
+        }
+        return true;
+      });
+    }
+    access.each_game_session([&](DevSession& selected) {
+      if (group && selected.session.group() != group) {
+        return true;
+      }
+      auto* world = selected.session.active_world();
+      if (!world) {
+        return true;
+      }
+      if (path == "/world/test/transfer") {
+        response = selected.session.request_transfer(
+            std::string(query_value(request.target, "map").value_or("")),
+            std::string(query_value(request.target, "warp").value_or("")),
+            std::string(query_value(request.target, "operation").value_or("")));
+      } else if (path == "/world/test/fixture") {
+        const auto name = query_value(request.target, "name").value_or("default");
+        bool ok = true;
+        if (name == "warp") {
+          ok = selected.session.position_at_warp(static_cast<std::uint32_t>(object));
+        } else if (name == "checkpoint") {
+          ok = selected.session.position_at_checkpoint(static_cast<std::uint32_t>(object));
+        } else if (name == "rescue") {
+          ok = rescue_target && selected.session.prepare_rescue(*rescue_target);
+        } else if (name == "default" || name == "empty" || name == "target" || name == "orbit" ||
+                   name == "death" || name == "drop" || name == "wall") {
+          world->enqueue_fixture(std::string(name));
+        } else {
+          ok = false;
+        }
+        response = ok ? "{\"queued\":true}" : "{\"error\":\"Fixture rejected\"}";
+      } else {
+        for (const auto& [account, player] : world->players().records()) {
+          if (account != selected.session.account()) {
+            continue;
+          }
+          if (player.phase == florr::sim::PlayerPhase::alive && path == "/world/test/kill") {
+            world->enqueue_kill(player.life);
+            response = "{\"life\":" + std::to_string(player.life.value()) + "}";
+            break;
+          }
+          if (player.phase == florr::sim::PlayerPhase::dead && path == "/world/test/respawn") {
+            world->enqueue_respawn(player.controller, player.life);
+            response = "{\"life\":" + std::to_string(player.life.value()) + "}";
+            break;
+          }
+        }
+      }
+      return false;
+    });
+    if (query_value(request.target, "delivery").value_or("") == "disconnect") {
+      access.close_game_sockets("Development transfer disconnect");
+    }
+    return {true, 200, response};
   }
-  if (request.target.starts_with("/world/test/clock?") && request.method == "POST" && access.clock_control) {
+  if (request.target.starts_with("/world/test/clock?") && request.method == "POST" &&
+      access.clock_control) {
     const auto mode = query_value(request.target, "mode").value_or("");
     std::size_t count = 1;
     if (const auto text = query_value(request.target, "steps")) {
       const auto parsed = std::from_chars(text->data(), text->data() + text->size(), count);
-      if (parsed.ec != std::errc{} || parsed.ptr != text->data() + text->size() || count == 0 || count > 200) {
+      if (parsed.ec != std::errc{} || parsed.ptr != text->data() + text->size() || count == 0 ||
+          count > 200) {
         return {true, 400, "{\"error\":\"Invalid step count\"}"};
       }
     }
@@ -90,10 +164,12 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
     }
     return {true, 200, access.clock_control(mode, count)};
   }
-  if (request.target == "/world/test/kill" && request.method == "POST" && access.kill_world_player) {
+  if (request.target == "/world/test/kill" && request.method == "POST" &&
+      access.kill_world_player) {
     return {true, 200, access.kill_world_player()};
   }
-  if (request.target == "/world/test/respawn" && request.method == "POST" && access.respawn_world_player) {
+  if (request.target == "/world/test/respawn" && request.method == "POST" &&
+      access.respawn_world_player) {
     return {true, 200, access.respawn_world_player()};
   }
   if (request.target == "/world/test/disconnect" && request.method == "POST") {
@@ -111,12 +187,10 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
     if (!step) {
       return {true, 400, "{\"error\":\"Unknown projection step\"}"};
     }
-    const bool lose_delivery =
-        query_value(request.target, "delivery").value_or("") == "disconnect";
+    const bool lose_delivery = query_value(request.target, "delivery").value_or("") == "disconnect";
     // Forget the consumer's confirmation and replay backlog after committing,
     // so the next resume exercises the full-rebuild recovery path.
-    const bool rebuild_recovery =
-        query_value(request.target, "recovery").value_or("") == "rebuild";
+    const bool rebuild_recovery = query_value(request.target, "recovery").value_or("") == "rebuild";
     std::size_t published = 0;
     access.each_game_session([&](DevSession& target) {
       try {

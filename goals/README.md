@@ -2,9 +2,11 @@
 
 基线为 2026-11-30 实际打开的 florr.io build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。最终目标是原版 UI、网络消费、世界与玩法尽量一致，不能以自绘客户端或只完成 Garden 小样替代。后续官方更新单独建立新快照，本轮不无限追逐变化。
 
-本目录保留可执行计划及退出条件。当前已实现独立 C++20/Boost/SQLite 宿主、本地发现与网络适配、当前帧 codec、访客身份和空档案恢复，以及 W1 世界投影：原浏览器登录后先显示开始页，点击 Ready（C→S 25）才进入世界；随后在真实 socket 上消费 full/delta/delete/handle 复用与三种物理恢复，并持续绘制 Garden 与本地角色。W1 的本地放行证据见 [执行backlog](08-execution-backlog.md) 与 `reports/local/w1-all/report.json`（本地生成物）；W1 放行不等于协议完成，其余组件 full schema、跳过字节语义、其他地图与 W3+ 玩法仍为未知。
+本目录保留可执行计划及退出条件。当前已实现独立 C++20/Boost/SQLite 宿主、本地发现与网络适配、当前帧 codec、访客身份和空档案恢复，以及 W1 世界投影：原浏览器登录后先显示开始页，点击 Ready（C→S 25）才进入世界；随后在真实 socket 上消费 full/delta/delete/handle 复用与三种物理恢复，并持续绘制 Garden 与本地角色。W1 的本地放行证据见 [执行backlog](08-execution-backlog.md) 与 `reports/local/w1-all/report.json`（本地生成物）；W1 放行不等于协议完成，其余组件 full schema、跳过字节语义与后续特殊玩法仍需逐项恢复。
 
 W2 已完成 G0–G5；W4.1 已落盘 118 花瓣 / 83 怪物 ID 的内容目录并接入实体生成：独立构建与模块边界、ID/时钟/数值/单位/RNG 契约、Garden 编译地图/碰撞/索引、玩家输入/生命/控制状态机、基础战斗/回充/因果事件链、唯一拾取事务与阵亡/继续/重生/重连，以及 `W2-01`..`W2-08` 原浏览器闭环。四个 CMake 目标可从干净导出目录构建、测试并启动，正式宿主不含开发路由，`server/core`/`server/sim` 不引用 wire 或网络层；契约正文见 [模拟契约](../docs/simulation-contract.md)，战斗与拾取边界见 [战斗](../docs/combat.md) 与 [拾取事务](../docs/pickup-transactions.md)。W2 放行的是单图基础闭环，不代表完整花瓣/怪物/经济/特殊模式完成。
+
+W3.1–W3.6 已实现29份地图确定性编译、完整对象登记、八图持续生态、检查点/普通复活/救援及单进程传送。八张运行图共21条启用静态边，仍使用冻结原客户端绘制和输入；目录、运行契约与实际验收记录见 [地图](../docs/world-maps.md)、[持续世界](../docs/world-continuity.md) 和 [执行记录](08-execution-backlog.md)。W3.7 附属实例和 W3.8 完整 AOI 继续独立推进，未确认的官方数值按 W8 校准边界登记。
 
 逐条消息和证据边界见 [协议登记](../docs/protocol/messages.json)。
 

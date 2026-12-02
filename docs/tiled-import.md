@@ -1,5 +1,7 @@
 # 导入自有 Tiled 地图
 
+冻结原版 World 的 29 图编译入口为 `python3 tools/maps/compile_world.py`，逐图身份、typed 对象、传送引用及启用边界见 [World 地图编译](world-maps.md)。本页以下命令用于自有地图，不把自定义 `portal` 属性当成原版 `warp` 格式。
+
 将自有正交 Tiled JSON 地图、外部 tileset 及图片放在同一输入目录树。运行时会按相对路径解析依赖。
 
 ```sh

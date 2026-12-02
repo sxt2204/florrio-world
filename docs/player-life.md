@@ -67,5 +67,5 @@ u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 
 - 官方 movement speed/acceleration、停止阈值、tick 率。
 - command65 field3/zoom的完整游戏语义。
-- 完整救援与召唤物规则留W3/W4。本地当前死亡立即删除所属花瓣/弹体，尸体保留至退出本局。
+- W3 已接入普通检查点、同图 Yggdrasil 救援及跨图生命切换，规则和校准边界见 [持续世界](world-continuity.md)。本地当前死亡立即删除所属花瓣/弹体，尸体保留至退出本局；小队资格、特殊区域和完整召唤物规则仍由 W4/W6/W7 处理。
 - 官方重复连接/旧连接策略；当前是本地“一个账号一个生命、一个控制者”的确定性策略。

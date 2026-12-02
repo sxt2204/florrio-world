@@ -3,6 +3,7 @@
 #include "catalog/build_info.hpp"
 #include "core/clock.hpp"
 #include "core/json.hpp"
+#include "core/hash.hpp"
 
 #include <cmath>
 #include <iomanip>
@@ -81,14 +82,34 @@ StartupIdentity load_identity(const std::filesystem::path& data_root) {
   identity.client = catalog::ClientSnapshot::load(identity.client_path);
   identity.rules = catalog::RulesPackage::load(identity.rules_path);
   identity.map = catalog::MapPackage::load(identity.map_path);
-  identity.content = std::make_shared<world::WorldCatalog>(
-      world::WorldCatalog::load(identity.catalog_path));
+  identity.content =
+      std::make_shared<world::WorldCatalog>(world::WorldCatalog::load(identity.catalog_path));
   if (!identity.map.compiled_path || !identity.map.compiled_sha256) {
     throw core::JsonError("The Garden map package has no compiled asset");
   }
   const auto compiled_path = identity.map_path.parent_path() / *identity.map.compiled_path;
   identity.garden = std::make_shared<world::GardenMap>(
       world::GardenMap::load(compiled_path, *identity.map.compiled_sha256));
+  identity.runtime_map_sha256 = *identity.map.compiled_sha256;
+  const auto world_index_path = data_root / "maps" / "index.json";
+  identity.world_index_path = world_index_path;
+  if (std::filesystem::exists(world_index_path)) {
+    const auto index_bytes = core::read_text_file(world_index_path, 8 * 1024 * 1024);
+    identity.world_index_sha256 = core::sha256_hex(index_bytes);
+    const auto world_index = core::parse_json(index_bytes);
+    identity.world_resource_count = world_index.at("maps").size();
+    for (const auto& entry : world_index.at("maps").items()) {
+      if (entry.at("enabled").as_bool()) {
+        ++identity.enabled_map_count;
+      }
+      if (entry.at("mapId").as_string() == "garden" && entry.at("enabled").as_bool()) {
+        identity.runtime_map_sha256 = entry.at("sha256").as_string();
+        identity.garden = std::make_shared<world::GardenMap>(world::GardenMap::load(
+            world_index_path.parent_path() / entry.at("compiled").as_string(),
+            entry.at("sha256").as_string()));
+      }
+    }
+  }
   identity.intervals = identity.rules.intervals();
   identity.max_catch_up_steps = identity.rules.max_catch_up_steps();
   // Constructing the scheduler here rejects a rules package whose cadence
@@ -103,11 +124,15 @@ std::string startup_record(const StartupIdentity& identity) {
   std::ostringstream out;
   out << "{\"event\":\"startup\""
       << ",\"build\":" << quote(identity.client.build)
+      << ",\"worldMaps\":{\"index\":" << quote(identity.world_index_path.string())
+      << ",\"sha256\":" << quote(identity.world_index_sha256)
+      << ",\"gardenCompiledSha256\":" << quote(identity.runtime_map_sha256)
+      << ",\"resources\":" << identity.world_resource_count
+      << ",\"enabled\":" << identity.enabled_map_count << '}'
       << ",\"revision\":" << quote(build.revision)
       << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
       << ",\"revisionSource\":" << quote(build.revision_source)
-      << ",\"buildType\":" << quote(build.build_type)
-      << ",\"compiler\":" << quote(build.compiler)
+      << ",\"buildType\":" << quote(build.build_type) << ",\"compiler\":" << quote(build.compiler)
       << ",\"client\":{\"build\":" << quote(identity.client.build)
       << ",\"manifest\":" << quote(identity.client.manifest)
       << ",\"manifestSha256\":" << quote(identity.client.manifest_sha256)
@@ -122,32 +147,32 @@ std::string startup_record(const StartupIdentity& identity) {
       out << ',';
     }
     first = false;
-    out << quote(name) << ":{\"value\":"
-        << (parameter.value ? number(*parameter.value) : "null") << ",\"unit\":"
-        << quote(parameter.unit) << ",\"status\":" << quote(parameter.status) << '}';
+    out << quote(name) << ":{\"value\":" << (parameter.value ? number(*parameter.value) : "null")
+        << ",\"unit\":" << quote(parameter.unit) << ",\"status\":" << quote(parameter.status)
+        << '}';
   }
   out << "}}"
       << ",\"map\":{\"schema\":" << quote(identity.map.identity.schema)
       << ",\"id\":" << quote(identity.map.identity.id)
       << ",\"version\":" << quote(identity.map.identity.version)
       << ",\"sha256\":" << quote(identity.map.identity.sha256)
-      << ",\"status\":" << quote(identity.map.status) << ",\"source\":{\"path\":"
-      << quote(identity.map.source_path) << ",\"sha256\":" << quote(identity.map.source_sha256)
+      << ",\"status\":" << quote(identity.map.status)
+      << ",\"source\":{\"path\":" << quote(identity.map.source_path)
+      << ",\"sha256\":" << quote(identity.map.source_sha256)
       << ",\"bytes\":" << identity.map.source_bytes << "},\"compiledSha256\":";
   if (identity.map.compiled_sha256) {
-    out << quote(*identity.map.compiled_sha256);
+    out << quote(identity.runtime_map_sha256);
   } else {
     out << "null";
   }
   out << ",\"collisionPolygons\":"
       << (identity.garden ? identity.garden->collision_shapes().size() : 0)
       << ",\"playableRegion\":{\"minX\":"
-      << (identity.garden ? identity.garden->playable_region().min_x : 0) << ",\"minY\":"
-      << (identity.garden ? identity.garden->playable_region().min_y : 0) << ",\"maxX\":"
-      << (identity.garden ? identity.garden->playable_region().max_x : 0) << ",\"maxY\":"
-      << (identity.garden ? identity.garden->playable_region().max_y : 0) << '}'
-      << '}'
-      << ",\"catalog\":{\"schema\":" << quote(identity.content->schema())
+      << (identity.garden ? identity.garden->playable_region().min_x : 0)
+      << ",\"minY\":" << (identity.garden ? identity.garden->playable_region().min_y : 0)
+      << ",\"maxX\":" << (identity.garden ? identity.garden->playable_region().max_x : 0)
+      << ",\"maxY\":" << (identity.garden ? identity.garden->playable_region().max_y : 0) << '}'
+      << '}' << ",\"catalog\":{\"schema\":" << quote(identity.content->schema())
       << ",\"version\":" << quote(identity.content->version())
       << ",\"sha256\":" << quote(identity.content->sha256())
       << ",\"petals\":" << identity.content->petal_count()
@@ -172,7 +197,12 @@ std::string startup_record(const StartupIdentity& identity) {
 std::string health_record(const StartupIdentity& identity) {
   const auto& build = catalog::build_info();
   std::ostringstream out;
-  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W2-G4-G5\""
+  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W3.1-W3.6\""
+      << ",\"worldMaps\":{\"index\":" << quote(identity.world_index_path.string())
+      << ",\"sha256\":" << quote(identity.world_index_sha256)
+      << ",\"gardenCompiledSha256\":" << quote(identity.runtime_map_sha256)
+      << ",\"resources\":" << identity.world_resource_count
+      << ",\"enabled\":" << identity.enabled_map_count << '}'
       << ",\"revision\":" << quote(build.revision)
       << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
       << ",\"rules\":{\"id\":" << quote(identity.rules.identity().id)
@@ -181,8 +211,7 @@ std::string health_record(const StartupIdentity& identity) {
       << ",\"map\":{\"id\":" << quote(identity.map.identity.id)
       << ",\"version\":" << quote(identity.map.identity.version)
       << ",\"sha256\":" << quote(identity.map.identity.sha256)
-      << ",\"status\":" << quote(identity.map.status)
-      << ",\"collisionPolygons\":"
+      << ",\"status\":" << quote(identity.map.status) << ",\"collisionPolygons\":"
       << (identity.garden ? identity.garden->collision_shapes().size() : 0)
       << "},\"catalog\":{\"version\":" << quote(identity.content->version())
       << ",\"sha256\":" << quote(identity.content->sha256())

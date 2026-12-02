@@ -6,6 +6,8 @@
 
 W2 已完成 G0–G5：`world_core`／`world_server`／`world_host`／`world_host_dev` 四个目标可从干净导出目录构建并启动，`server/core` 与 `server/sim` 不引用 wire 或网络层，正式宿主不含任何开发路由；类型化身份、可注入单调时钟与固定步调度、可分离 RNG 流、坐标空间契约、生命控制票据与确定性重放摘要均已落地。G2 从冻结 Garden TMJ/tileset 编译了 121×121、512 单位 tile、3345 个碰撞多边形的运行地图，并建立带空间索引、实体/刷怪/掉落容器和事件日志的 `WorldInstance`；G3 接入 command 65 输入、碰撞移动与 `alive → dead → alive(new LifeId)` 生命/控制状态机；G4 完成 Basic/Rose/Missile 与低级怪的基础战斗、回充、因果事件链；W4.1 已把全部 118 花瓣 / 83 怪物 ID 落成目录并接入实体生成；G5 通过 `W2-01`..`W2-08` 原浏览器闭环验证双人同图、战斗死亡/Continue、三客户端掉落争抢与重启、断线重连、丢包/延时/饱和、手动/实时时钟与正式宿主隔离。完整内容、经济成长与特殊模式仍属 W4–W7。
 
+W3.1–W3.6 已接入全量29份原地图资源和八张普通运行地图：Training Grounds、Garden、Desert、Ocean、Jungle、Ant Hell、Sewers、Factory。629个原对象、41条传送引用和21条已启用静态边均有明确状态；持续生态、检查点持久化、原 Continue/Ready 与 Yggdrasil 救援、同 socket 原地图切换和断线恢复已实现。迁移清理源投影与旧控制，目标 baseline 确认后才完成操作。官方生态概率、检查点次数及部分特殊规则仍待 W8 校准；附属实例和完整 AOI 分别留 W3.7/W3.8，详见[实施记录](goals/08-execution-backlog.md)。
+
 - [实施计划入口](goals/README.md)
 - [当前版本与证据边界](goals/00-current-version-and-evidence.md)
 - [客户端文件清单](reference/client-manifest.json)
@@ -15,6 +17,9 @@ W2 已完成 G0–G5：`world_core`／`world_server`／`world_host`／`world_hos
 - [消息登记与未知项](docs/protocol/messages.json)
 - [模拟契约（单位/时间/身份/RNG）](docs/simulation-contract.md)
 - [Garden 编译地图与碰撞](docs/garden-map.md)
+- [全量地图、对象与启用状态](docs/world-maps.md)
+- [持续生态、检查点与迁移契约](docs/world-continuity.md)
+- [原客户端地图切换消费者](docs/protocol/world-transfers.md)
 - [玩家输入与生命状态机](docs/player-life.md)
 - [基础战斗与提交顺序](docs/combat.md)
 - [拾取提交契约](docs/pickup-transactions.md)
@@ -48,12 +53,15 @@ npm start
 npm run probe:client
 npm run probe:codec
 npm run test:wire          # 重新构建并运行内建测试，含分层与独立路径检查
+npm run compile:world      # 校验并编译全部29份冻结地图
+npm run test:maps          # 通用Tiled和原版全量地图测试
 npm run test:unit
 npm run test:economy       # 原版浏览器：装备、卸下、交换、合成与刷新恢复
 npm run test:name          # 原版浏览器：设置永久昵称、标题/HUD 显示与重名拒绝
 npm run test:faces         # 原版浏览器：攻防嘴眼、正常颜色与四方向瞳孔
 npm run verify:standalone  # 复制到临时目录、离线构建、跑测试并启动宿主
 npm run test:browser -- --case 'W1-*'
+npm run test:browser -- --case 'W3-*' --output reports/local/w3-browser
 ```
 
 浏览器工具锁定 `playwright-core`，使用已安装的 Chrome；默认 macOS 路径可由 `WORLD_BROWSER` 覆盖。开发路由只链接进 `world_host_dev`；`verify:standalone` 会直接检查 `world_host` 二进制中不存在 `/world/test/` 字符串。每次浏览器运行会保存 case 结果、真实 socket 字节、错误、外连检查和原版截图到 `reports/local/`；以报告中的实际 case 和状态为准。

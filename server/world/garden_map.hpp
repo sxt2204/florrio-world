@@ -3,10 +3,12 @@
 #include "core/math.hpp"
 #include "core/spatial.hpp"
 #include "world/catalog_types.hpp"
+#include "world/map_objects.hpp"
 
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +28,18 @@ struct CollisionShape {
 struct MapMobWeight {
   Mob kind;
   double weight;
+  std::string source_sid;
+  MapObjectKind map_object{MapObjectKind::none};
+};
+
+// Original Tiled trigger geometry, separate from physical collision. Point
+// portals use an explicit local interaction radius; polygons/ellipses retain
+// their exact transformed shape rather than their enclosing rectangle.
+struct MapShape {
+  std::string kind{"rectangle"};
+  std::vector<core::Vec2> points;
+  core::Vec2 center, u, v;
+  [[nodiscard]] bool contains(core::Vec2 position, double point_radius = 96) const;
 };
 
 struct MapSpawnArea {
@@ -37,6 +51,10 @@ struct MapSpawnArea {
   double difficulty{};
   int team{};
   double extra_spawn_delay{};
+  std::string id;
+  std::optional<Rarity> force_rarity, max_rarity;
+  MapShape shape;
+  bool point_spawn{};
 
   [[nodiscard]] bool contains(core::Vec2 position) const;
 };
@@ -45,6 +63,9 @@ struct MapCheckpoint {
   core::Aabb bounds;
   core::Vec2 center;
   int level{1};
+  std::string id;
+  MapShape shape;
+  [[nodiscard]] bool contains(core::Vec2 candidate) const { return shape.contains(candidate); }
 };
 
 struct MapWarp {
@@ -53,11 +74,15 @@ struct MapWarp {
   core::Vec2 position;
   std::string map;
   std::string warp_point;
+  std::string id;
+  MapShape shape;
+  [[nodiscard]] bool contains(core::Vec2 candidate) const { return shape.contains(candidate); }
 };
 
 struct MapRespawnArea {
   core::Aabb bounds;
   core::Vec2 center;
+  MapShape shape;
 };
 
 // The compiled Garden map. Collision comes from the original tilesets' per-tile
@@ -79,9 +104,7 @@ class GardenMap {
   [[nodiscard]] const core::Aabb& bounds() const { return bounds_; }
   [[nodiscard]] const core::Aabb& playable_region() const { return playable_region_; }
   [[nodiscard]] core::Vec2 spawn_point() const { return spawn_; }
-  [[nodiscard]] const std::vector<CollisionShape>& collision_shapes() const {
-    return collision_;
-  }
+  [[nodiscard]] const std::vector<CollisionShape>& collision_shapes() const { return collision_; }
   [[nodiscard]] const std::vector<MapSpawnArea>& spawn_areas() const { return spawn_areas_; }
   [[nodiscard]] const std::vector<MapCheckpoint>& checkpoints() const { return checkpoints_; }
   [[nodiscard]] const std::vector<MapWarp>& warps() const { return warps_; }

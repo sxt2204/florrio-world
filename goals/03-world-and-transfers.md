@@ -2,6 +2,8 @@
 
 本章交付 W3，特殊地图生成/规则继续由 W7 完成。以当前嵌入资源作为地图输入，以服务端权威实体和状态运行世界；不把 wiki 图片或旧版房间边界手工放大作为当前地图。
 
+2026-12-02：本章 M0–M5 对应的 W3.1–W3.6 已实现，实际验证与边界见 [执行记录](08-execution-backlog.md)、[全量地图](../docs/world-maps.md)、[持续世界契约](../docs/world-continuity.md) 和 [地图投影消费者](../docs/protocol/world-transfers.md)。M6/M7 对应 W3.7/W3.8，仍保留为后续独立任务；未证实的官方概率不计入同版一致率。
+
 ## M0 · 建立地图资源目录与启用状态
 
 前置：[embedded-files.json](../reference/2026-11-30/analysis/embedded-files.json) 及 `embedded/maps/tiles/` 可校验。

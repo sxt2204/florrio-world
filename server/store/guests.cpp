@@ -33,7 +33,8 @@ struct Statement {
   ~Statement() { sqlite3_finalize(value); }
   void text(sqlite3* db, int index, const std::string& text_value) {
     check(sqlite3_bind_text(value, index, text_value.data(), static_cast<int>(text_value.size()),
-                           SQLITE_TRANSIENT), db);
+                            SQLITE_TRANSIENT),
+          db);
   }
   void integer(sqlite3* db, int index, std::int64_t number) {
     check(sqlite3_bind_int64(value, index, number), db);
@@ -133,13 +134,12 @@ constexpr char migration_4[] =
     "produced INTEGER NOT NULL, consumed INTEGER NOT NULL, error TEXT NOT NULL,"
     "committed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(account,operation_key));";
 
-constexpr char migration_5[] =
-    "CREATE TABLE mob_defeats("
-    "account TEXT NOT NULL REFERENCES profiles(account),"
-    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 84 AND type<>57),"
-    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
-    "count INTEGER NOT NULL CHECK(count BETWEEN 1 AND 4294967295),"
-    "PRIMARY KEY(account,type,rarity));";
+constexpr char migration_5[] = "CREATE TABLE mob_defeats("
+                               "account TEXT NOT NULL REFERENCES profiles(account),"
+                               "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 84 AND type<>57),"
+                               "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
+                               "count INTEGER NOT NULL CHECK(count BETWEEN 1 AND 4294967295),"
+                               "PRIMARY KEY(account,type,rarity));";
 
 constexpr char migration_6[] =
     "ALTER TABLE profiles ADD COLUMN experience INTEGER NOT NULL DEFAULT 0 CHECK(experience>=0);"
@@ -154,6 +154,13 @@ constexpr char migration_7[] =
     "CREATE UNIQUE INDEX profiles_name_unique ON profiles(name COLLATE NOCASE) "
     "WHERE name IS NOT NULL;";
 
+constexpr char migration_8[] =
+    "CREATE TABLE world_progress("
+    "account TEXT PRIMARY KEY REFERENCES guests(token), map_id TEXT NOT NULL,"
+    "checkpoint_map TEXT NOT NULL, checkpoint_id TEXT NOT NULL, tier INTEGER NOT NULL,"
+    "last_touched INTEGER NOT NULL CHECK(last_touched>=0),"
+    "death_count INTEGER NOT NULL CHECK(death_count>=0), eligible INTEGER NOT NULL CHECK(eligible IN(0,1)));";
+
 bool valid_nickname(const std::string& value) {
   if (value.size() < 3 || value.size() > 13) {
     return false;
@@ -163,8 +170,8 @@ bool valid_nickname(const std::string& value) {
   for (const char raw : value) {
     const auto character = static_cast<unsigned char>(raw);
     const bool digit = character >= '0' && character <= '9';
-    const bool letter = (character >= 'a' && character <= 'z') ||
-                        (character >= 'A' && character <= 'Z');
+    const bool letter =
+        (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
     if (!digit && !letter && character != '_' && character != '-') {
       return false;
     }
@@ -261,8 +268,9 @@ Guests::Guests(const std::filesystem::path& path) {
   }
   try {
     check(sqlite3_open_v2(path.string().c_str(), &db_,
-                        SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
-                        nullptr), db_);
+                          SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
+                          nullptr),
+          db_);
     check(sqlite3_busy_timeout(db_, 250), db_);
     int schema;
     {
@@ -270,7 +278,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 7) {
+    if (schema > 8) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -282,7 +290,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 7) {
+    if (schema > 8) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -318,6 +326,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_7);
       record_migration(db_, 7, migration_7);
       execute(db_, "PRAGMA user_version=7");
+    }
+    if (schema < 8) {
+      execute(db_, migration_8);
+      record_migration(db_, 8, migration_8);
+      execute(db_, "PRAGMA user_version=8");
     }
     migration.commit();
   } catch (...) {
@@ -385,7 +398,8 @@ bool Guests::ensure_starter_locked(const std::string& token) {
   for (const auto& [type, quantity] : {std::pair{1, 5}, std::pair{5, 1}}) {
     std::int64_t current{};
     {
-      Statement select(db_, "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=0");
+      Statement select(db_,
+                       "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=0");
       select.text(db_, 1, token);
       select.integer(db_, 2, type);
       if (select.step(db_) == SQLITE_ROW) {
@@ -395,9 +409,8 @@ bool Guests::ensure_starter_locked(const std::string& token) {
     if (current > std::numeric_limits<std::int64_t>::max() - quantity) {
       throw std::overflow_error("Starter inventory overflow");
     }
-    Statement insert(db_,
-        "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,0,?3) "
-        "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
+    Statement insert(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,0,?3) "
+                          "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
     insert.text(db_, 1, token);
     insert.integer(db_, 2, type);
     insert.integer(db_, 3, current + quantity);
@@ -552,22 +565,22 @@ EconomyResult Guests::craft(const std::string& token, const std::string& key, st
 }
 
 PickupResult Guests::pickup(const std::string& token, const std::string& drop_key,
-                           std::uint32_t type, int rarity, std::int64_t count,
-                           const std::string& rules_version) {
+                            std::uint32_t type, int rarity, std::int64_t count,
+                            const std::string& rules_version) {
   std::lock_guard lock(mutex_);
   if (!bounded_text(token, 128) || !bounded_text(drop_key, 256) ||
       !bounded_text(rules_version, 128) || type == 0 || type > 65535 || rarity < 0 || rarity > 9 ||
       count <= 0) {
     return {false, false, 0, 0, "invalid-pickup"};
   }
-  const auto fingerprint = core::sha256_hex(std::to_string(type) + "/" +
-      std::to_string(rarity) + "/" + std::to_string(count) + "/" +
+  const auto fingerprint = core::sha256_hex(
+      std::to_string(type) + "/" + std::to_string(rarity) + "/" + std::to_string(count) + "/" +
       std::to_string(rules_version.size()) + ":" + rules_version);
   Transaction transaction(db_);
   {
-    Statement operation(db_,
-        "SELECT account,fingerprint,profile_version,balance_after FROM pickup_operations "
-        "WHERE drop_key=?1");
+    Statement operation(
+        db_, "SELECT account,fingerprint,profile_version,balance_after FROM pickup_operations "
+             "WHERE drop_key=?1");
     operation.text(db_, 1, drop_key);
     if (operation.step(db_) == SQLITE_ROW) {
       if (column_text(operation.value, 0) != token) {
@@ -576,8 +589,11 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
       if (column_text(operation.value, 1) != fingerprint) {
         return {false, false, 0, 0, "operation-conflict"};
       }
-      return {true, true, static_cast<std::uint64_t>(sqlite3_column_int64(operation.value, 2)),
-              sqlite3_column_int64(operation.value, 3), {}};
+      return {true,
+              true,
+              static_cast<std::uint64_t>(sqlite3_column_int64(operation.value, 2)),
+              sqlite3_column_int64(operation.value, 3),
+              {}};
     }
   }
   std::int64_t version;
@@ -607,9 +623,8 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
   ++version;
   const auto after = current + count;
   {
-    Statement balance(db_,
-        "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
-        "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
+    Statement balance(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
+                           "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
     balance.text(db_, 1, token);
     balance.integer(db_, 2, type);
     balance.integer(db_, 3, rarity);
@@ -619,9 +634,9 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
     profile.integer(db_, 1, version);
     profile.text(db_, 2, token);
     profile.step(db_);
-    Statement operation(db_,
-        "INSERT INTO pickup_operations(drop_key,account,fingerprint,rules_version,type,rarity,"
-        "quantity,profile_version,balance_after) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)");
+    Statement operation(
+        db_, "INSERT INTO pickup_operations(drop_key,account,fingerprint,rules_version,type,rarity,"
+             "quantity,profile_version,balance_after) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)");
     operation.text(db_, 1, drop_key);
     operation.text(db_, 2, token);
     operation.text(db_, 3, fingerprint);
@@ -642,7 +657,7 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
 std::vector<InventoryEntry> Guests::inventory(const std::string& token) const {
   std::lock_guard lock(mutex_);
   Statement select(db_,
-      "SELECT type,rarity,count FROM inventory WHERE account=?1 ORDER BY type,rarity");
+                   "SELECT type,rarity,count FROM inventory WHERE account=?1 ORDER BY type,rarity");
   select.text(db_, 1, token);
   std::vector<InventoryEntry> result;
   while (select.step(db_) == SQLITE_ROW) {
@@ -652,9 +667,8 @@ std::vector<InventoryEntry> Guests::inventory(const std::string& token) const {
   return result;
 }
 
-void Guests::record_mob_defeat(const std::string& token, const std::string& key,
-                              std::uint32_t type, std::uint8_t rarity,
-                              std::uint32_t experience) {
+void Guests::record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
+                               std::uint8_t rarity, std::uint32_t experience) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   Statement receipt(db_, "INSERT INTO mob_defeat_events(key,account) VALUES(?1,?2) "
@@ -666,10 +680,9 @@ void Guests::record_mob_defeat(const std::string& token, const std::string& key,
     transaction.commit();
     return;
   }
-  Statement count(db_,
-                  "INSERT INTO mob_defeats(account,type,rarity,count) VALUES(?1,?2,?3,1) "
-                  "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1 "
-                  "WHERE count<4294967295");
+  Statement count(db_, "INSERT INTO mob_defeats(account,type,rarity,count) VALUES(?1,?2,?3,1) "
+                       "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1 "
+                       "WHERE count<4294967295");
   count.text(db_, 1, token);
   count.integer(db_, 2, type);
   count.integer(db_, 3, rarity);
@@ -757,7 +770,7 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
     // Only an unset name can be committed; a concurrent writer's value is
     // preserved instead of overwritten.
     Statement update(db_, "UPDATE profiles SET name=?1,version=version+1 "
-                         "WHERE account=?2 AND name IS NULL");
+                          "WHERE account=?2 AND name IS NULL");
     update.text(db_, 1, value);
     update.text(db_, 2, token);
     update.step(db_);
@@ -792,12 +805,11 @@ std::uint64_t Guests::pickup_count() const {
 }
 
 std::vector<PickupOutbox> Guests::pending_pickups(const std::string& token,
-                                                std::size_t limit) const {
+                                                  std::size_t limit) const {
   std::lock_guard lock(mutex_);
-  Statement select(db_,
-      "SELECT p.drop_key,p.type,p.rarity,p.quantity,p.profile_version "
-      "FROM pickup_operations p JOIN pickup_outbox o ON p.id=o.operation_id "
-      "WHERE p.account=?1 AND o.delivered=0 ORDER BY p.id LIMIT ?2");
+  Statement select(db_, "SELECT p.drop_key,p.type,p.rarity,p.quantity,p.profile_version "
+                        "FROM pickup_operations p JOIN pickup_outbox o ON p.id=o.operation_id "
+                        "WHERE p.account=?1 AND o.delivered=0 ORDER BY p.id LIMIT ?2");
   select.text(db_, 1, token);
   select.integer(db_, 2, static_cast<std::int64_t>(std::min<std::size_t>(limit, 1024)));
   std::vector<PickupOutbox> result;
@@ -812,11 +824,54 @@ std::vector<PickupOutbox> Guests::pending_pickups(const std::string& token,
 
 void Guests::acknowledge_pickup(const std::string& token, const std::string& drop_key) {
   std::lock_guard lock(mutex_);
-  Statement update(db_,
-      "UPDATE pickup_outbox SET delivered=1 WHERE operation_id IN("
-      "SELECT id FROM pickup_operations WHERE account=?1 AND drop_key=?2)");
+  Statement update(db_, "UPDATE pickup_outbox SET delivered=1 WHERE operation_id IN("
+                        "SELECT id FROM pickup_operations WHERE account=?1 AND drop_key=?2)");
   update.text(db_, 1, token);
   update.text(db_, 2, drop_key);
   update.step(db_);
+}
+
+std::optional<WorldProgress> Guests::world_progress(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement query(
+      db_, "SELECT map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible "
+           "FROM world_progress WHERE account=?1");
+  query.text(db_, 1, token);
+  if (query.step(db_) != SQLITE_ROW) {
+    return std::nullopt;
+  }
+  return WorldProgress{column_text(query.value, 0),
+                       column_text(query.value, 1),
+                       column_text(query.value, 2),
+                       sqlite3_column_int(query.value, 3),
+                       static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 4)),
+                       static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 5)),
+                       sqlite3_column_int(query.value, 6) != 0};
+}
+void Guests::save_world_progress(const std::string& token, const WorldProgress& progress) {
+  if (!bounded_text(progress.map_id, 64) || progress.checkpoint_map.size() > 64 ||
+      progress.checkpoint_id.size() > 128 || progress.tier < 0 ||
+      progress.last_touched > 9223372036854775807ULL ||
+      progress.death_count > 9223372036854775807ULL) {
+    throw std::invalid_argument("Invalid world progress");
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  Statement update(
+      db_,
+      "INSERT INTO world_progress(account,map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible) "
+      "VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(account) DO UPDATE SET "
+      "map_id=excluded.map_id,checkpoint_map=excluded.checkpoint_map,checkpoint_id=excluded.checkpoint_id,"
+      "tier=excluded.tier,last_touched=excluded.last_touched,death_count=excluded.death_count,eligible=excluded.eligible");
+  update.text(db_, 1, token);
+  update.text(db_, 2, progress.map_id);
+  update.text(db_, 3, progress.checkpoint_map);
+  update.text(db_, 4, progress.checkpoint_id);
+  update.integer(db_, 5, progress.tier);
+  update.integer(db_, 6, static_cast<std::int64_t>(progress.last_touched));
+  update.integer(db_, 7, static_cast<std::int64_t>(progress.death_count));
+  update.integer(db_, 8, progress.eligible);
+  update.step(db_);
+  transaction.commit();
 }
 }  // namespace florr::store

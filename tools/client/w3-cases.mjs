@@ -1,0 +1,610 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
+import { observedPage } from './browser.mjs';
+import { readWorld, waitWorld } from './world-observation.mjs';
+import { readCombatScene } from './w2-observation.mjs';
+import { waitMapScene } from './w3-observation.mjs';
+
+const MAPS = [
+  ['training_grounds', 0],
+  ['garden', 1],
+  ['desert', 2],
+  ['ocean', 3],
+  ['jungle', 4],
+  ['ant_hell', 7],
+  ['sewers', 17],
+  ['factory', 19],
+];
+
+export function w3Cases({
+  browser,
+  output,
+  temporary,
+  devBinary,
+  startHost,
+  setHost,
+  capture,
+  guest,
+  ready,
+}) {
+  let host;
+  const start = async (name) => {
+    host = await startHost({
+      nativeBinary: devBinary,
+      database: path.join(temporary, `${name}.sqlite`),
+    });
+    setHost(host);
+  };
+  const state = async () => {
+    const response = await fetch(host.url + 'world/test/state');
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const sessions = (value) => [
+    ...new Map(
+      value.connections
+        .filter(
+          (connection) =>
+            connection.kind === 'game' &&
+            connection.session.identified &&
+            connection.session.currentController,
+        )
+        .map((connection) => [connection.session.group, connection.session]),
+    ).values(),
+  ];
+  const session = async (group) => sessions(await state()).find((value) => value.group === group);
+  const worldFor = (value, map) =>
+    (value.worlds ?? [value.world]).find((world) => world.mapId === map);
+  const until = async (read, predicate, description, timeout = 15000) => {
+    const deadline = Date.now() + timeout;
+    let value;
+    do {
+      value = await read();
+      if (predicate(value)) return value;
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    } while (Date.now() < deadline);
+    throw new Error(`${description}: ${JSON.stringify(value)}`);
+  };
+  const post = async (route) => {
+    const response = await fetch(host.url + `world/test/${route}`, { method: 'POST' });
+    assert.equal(response.status, 200, `${route}: ${await response.clone().text()}`);
+    return response.json();
+  };
+  const enter = async () => {
+    const beforeGroups = sessions(await state()).map((current) => current.group);
+    const observed = await observedPage(browser, host.url);
+    observed.stackErrors = [];
+    observed.page.on('pageerror', (error) => observed.stackErrors.push(error.stack));
+    await guest(observed);
+    await ready(observed);
+    const native = await until(
+      state,
+      (value) =>
+        sessions(value).some(
+          (current) => current.life && current.playing && !beforeGroups.includes(current.group),
+        ),
+      'Ready created a life',
+    );
+    observed.group = sessions(native).find(
+      (current) => current.life && current.playing && !beforeGroups.includes(current.group),
+    ).group;
+    await waitMapScene(observed.page, 1);
+    await observed.page.mouse.move(640, 450);
+    await observed.page.waitForTimeout(1200);
+    return observed;
+  };
+  const fixture = (observed, name, extra = '') =>
+    post(`fixture?name=${name}&group=${observed.group}${extra}`);
+  const transfer = async (observed, map, mapType, key, prepareDestination) => {
+    // Controlled-clock cases must apply any queued reconnect/controller change
+    // before requesting an authority transfer.
+    if (prepareDestination) await prepareDestination();
+    const before = await session(observed.group);
+    const result = await post(
+      `transfer?group=${observed.group}&map=${encodeURIComponent(map)}&operation=${encodeURIComponent(key)}`,
+    );
+    assert.ok(
+      ['active', 'completed'].includes(result.status),
+      `Transfer to ${map} was rejected: ${JSON.stringify(result)}`,
+    );
+    if (prepareDestination) await prepareDestination();
+    await until(
+      () => session(observed.group),
+      (current) => current?.mapId === map && current.life && current.playing,
+      `authoritative arrival in ${map}`,
+    );
+    const rendered = await waitMapScene(observed.page, mapType);
+    await until(
+      state,
+      (value) =>
+        value.transfers.some(
+          (operation) => operation.operation === key && operation.status === 'completed',
+        ),
+      `confirmed destination baseline in ${map}`,
+    );
+    assert.equal(rendered.world.regionCount, 1, 'Transfer duplicated the region');
+    assert.equal(rendered.world.viewCount, 1, 'Transfer duplicated the view');
+    assert.ok(rendered.world.maxTick >= before.tick, 'Transfer rolled projection time backward');
+    await observed.page.mouse.move(640, 450);
+    await observed.page.waitForTimeout(300);
+    const authoritative = await state();
+    assert.equal(
+      authoritative.worlds
+        .flatMap((world) => world.entities)
+        .filter((entity) => entity.kind === 'player').length,
+      1,
+      'One account has bodies in more than one world',
+    );
+    return { before, result, rendered };
+  };
+  const save = (name, value) =>
+    writeFile(path.join(output, `${name}-state.json`), JSON.stringify(value, null, 2) + '\n');
+
+  const result = Object.fromEntries(
+    MAPS.map(([map, mapType]) => [
+      `W3-map-${map}`,
+      async () => {
+        const name = `W3-map-${map}`;
+        await start(name);
+        const observed = await enter();
+        let navigations = 0;
+        observed.page.on('framenavigated', (frame) => {
+          if (frame === observed.page.mainFrame()) ++navigations;
+        });
+        const stages = [];
+        try {
+          if (map !== 'garden') stages.push(await transfer(observed, map, mapType, `${name}-in`));
+          const current = await session(observed.group);
+          assert.equal(current.mapId, map);
+          const arrival = await waitMapScene(observed.page, mapType);
+          await capture(observed, `${name}-spawn`);
+          stages.push({ stage: 'spawn', current, arrival });
+
+          // These fixtures only arrange authoritative entities. All combat actions,
+          // pickup movement and death buttons below come through the frozen UI.
+          await fixture(observed, 'target');
+          const beforeCombat = worldFor(await state(), map)?.eventCursor ?? 0;
+          await observed.page.mouse.move(640, 450);
+          await observed.page.mouse.down({ button: 'left' });
+          const killed = await until(
+            state,
+            (value) =>
+              worldFor(value, map)?.events.some(
+                (event) =>
+                  event.sequence > beforeCombat &&
+                  event.type === 'death' &&
+                  event.life !== current.life,
+              ),
+            `${map} normal combat kill`,
+          );
+          await observed.page.mouse.up({ button: 'left' });
+          await capture(observed, `${name}-combat`);
+          stages.push({ stage: 'combat', native: killed });
+
+          const inventoryBefore = (await readCombatScene(observed.page)).inventory;
+          const pickupsBefore = (await state()).world.committedPickups;
+          await fixture(observed, 'drop');
+          await until(
+            () => readCombatScene(observed.page),
+            (scene) => scene.entities.some((entity) => entity.drop?.renderer),
+            `${map} original drop renderer`,
+          );
+          await capture(observed, `${name}-drop`);
+          for (
+            let attempt = 0;
+            attempt < 8 && (await state()).world.committedPickups <= pickupsBefore;
+            ++attempt
+          ) {
+            await observed.page.mouse.move(1120, 450, { steps: 4 });
+            await observed.page.waitForTimeout(650);
+            await observed.page.mouse.move(640, 450);
+            await observed.page.waitForTimeout(180);
+          }
+          const picked = await until(
+            state,
+            (value) => value.world.committedPickups > pickupsBefore,
+            `${map} durable pickup`,
+          );
+          const inventoryAfter = await until(
+            () => readCombatScene(observed.page),
+            (scene) => scene.inventory.some((count, index) => count > inventoryBefore[index]),
+            `${map} original inventory update`,
+          );
+          await capture(observed, `${name}-pickup`);
+          stages.push({
+            stage: 'pickup',
+            native: picked,
+            inventory: inventoryAfter.nonzeroInventory,
+          });
+
+          await fixture(observed, 'death');
+          await until(
+            () => session(observed.group),
+            (value) => value?.playerPhase === 2,
+            `${map} normal contact death`,
+          );
+          await fixture(observed, 'empty');
+          const dead = await until(
+            () => readCombatScene(observed.page),
+            (scene) =>
+              scene.now - scene.labels.Continue < 500 &&
+              scene.entities.some((entity) => entity.player && entity.health === 0),
+            `${map} original death/Continue UI`,
+          );
+          await capture(observed, `${name}-death`);
+          await observed.page.mouse.move(640, 450);
+          await observed.page.waitForTimeout(3100);
+          await observed.page.mouse.click(640, 525, { delay: 80 });
+          await waitWorld(
+            observed.page,
+            (world) => world.viewFlags === 4 && !world.followedEntity,
+            `${map} Continue returned to Ready`,
+          );
+          const left = await session(observed.group);
+          assert.equal(left.life, 0);
+          await ready(observed, current.entityHandle + 32768);
+          const reborn = await until(
+            () => session(observed.group),
+            (value) => value?.life && value.life !== current.life && value.playing,
+            `${map} fresh life after Continue/Ready`,
+          );
+          const respawn = await waitMapScene(observed.page, mapType);
+          assert.equal(reborn.mapId, map, 'Ordinary Continue lost map ownership');
+          await capture(observed, `${name}-respawn`);
+          stages.push({ stage: 'respawn', dead, left, reborn, respawn });
+
+          const outMap = map === 'garden' ? 'desert' : 'garden';
+          const outType = map === 'garden' ? 2 : 1;
+          stages.push(await transfer(observed, outMap, outType, `${name}-out`));
+          stages.push(await transfer(observed, map, mapType, `${name}-back`));
+          const final = await waitMapScene(observed.page, mapType);
+          assert.equal(
+            final.combat.entities.filter((entity) => entity.player).length,
+            1,
+            'More than one controlled flower remained',
+          );
+          assert.equal(navigations, 0, 'Map transfer navigated the document');
+          assert.equal(observed.external.length, 0, 'Local route contacted external services');
+          await capture(observed, `${name}-returned`);
+          await save(name, { map, mapType, stages, final, navigations, native: await state() });
+        } catch (error) {
+          await save(`${name}-failure`, {
+            message: error.message,
+            stages,
+            stackErrors: observed.stackErrors,
+            native: await state(),
+          });
+          await capture(observed, `${name}-failure`);
+          throw error;
+        } finally {
+          await observed.page.mouse.up({ button: 'left' }).catch(() => {});
+          await observed.context.close();
+        }
+      },
+    ]),
+  );
+
+  result['W3-rescue'] = async () => {
+    await start('W3-rescue');
+    const rescuer = await enter(),
+      victim = await enter();
+    try {
+      await fixture(rescuer, 'empty');
+      for (const observed of [rescuer, victim]) {
+        await observed.page.bringToFront();
+        await observed.page.mouse.move(640, 450);
+        await observed.page.waitForTimeout(200);
+      }
+      const before = await session(victim.group);
+      const committedBefore = (await state()).world.committedPickups;
+      await fixture(rescuer, 'rescue', `&target=${victim.group}`);
+      const dead = await until(
+        () => session(victim.group),
+        (current) => current?.playerPhase === 2,
+        'Yggdrasil target entered death state',
+      );
+      await until(
+        () => readCombatScene(victim.page),
+        (scene) => scene.entities.some((entity) => entity.player && entity.health === 0),
+        'Original target rendered dead flower',
+      );
+      await capture(victim, 'W3-rescue-dead');
+      const revived = await until(
+        () => session(victim.group),
+        (current) => current?.playerPhase === 1 && current.life && current.life !== before.life,
+        'Legendary Yggdrasil revived its nearby teammate',
+        25000,
+      );
+      const scene = await waitMapScene(victim.page, 1);
+      const rescuerScene = await waitMapScene(rescuer.page, 1);
+      const native = await state();
+      assert.equal(native.world.committedPickups, committedBefore, 'Rescue issued a pickup reward');
+      assert.ok(
+        native.world.events.some(
+          (event) =>
+            event.type === 'rescue' && event.cause === 'yggdrasil' && event.life === revived.life,
+        ),
+        'The revived body has no authoritative Yggdrasil cause',
+      );
+      assert.equal(
+        native.world.entities.filter((entity) => entity.kind === 'player').length,
+        2,
+        'Rescue retained an extra corpse body',
+      );
+      assert.ok(
+        rescuerScene.combat.entities.some((entity) => entity.petal),
+        'Original rescuer consumed the petal projection',
+      );
+      assert.equal(scene.world.viewFlags, 0);
+      await capture(victim, 'W3-rescue-revived');
+      await capture(rescuer, 'W3-rescue-rescuer');
+      await save('W3-rescue', { before, dead, revived, scene, rescuerScene, native });
+    } finally {
+      await Promise.all([rescuer.context.close(), victim.context.close()]);
+    }
+  };
+
+  result['W3-checkpoint'] = async () => {
+    await start('W3-checkpoint');
+    const observed = await enter();
+    const garden = JSON.parse(
+      await readFile(
+        new URL('../../data/maps/world/garden.compiled.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const checkpoints = garden.checkpoints.filter((point) => point.level === 1).slice(0, 2);
+    assert.equal(checkpoints.length, 2, 'Same-tier checkpoint denominator');
+    const stages = [];
+    try {
+      for (const checkpoint of checkpoints) {
+        await fixture(observed, 'checkpoint', `&object=${checkpoint.objectId}`);
+        const touched = await until(
+          () => session(observed.group),
+          (current) => current?.checkpoint?.id === checkpoint.id,
+          `checkpoint ${checkpoint.id} became authoritative`,
+        );
+        await waitMapScene(observed.page, 1);
+        await capture(observed, `W3-checkpoint-${checkpoint.objectId}-touch`);
+        // Repeat death/Continue/Ready twice at the same point. No unproven
+        // two-attempt limit is assumed by this local rule acceptance.
+        for (let repetition = 0; repetition < 2; ++repetition) {
+          const before = await session(observed.group);
+          await post(`kill?group=${observed.group}`);
+          await until(
+            () => readCombatScene(observed.page),
+            (scene) => scene.now - scene.labels.Continue < 500,
+            'checkpoint original Continue',
+          );
+          await observed.page.waitForTimeout(3100);
+          await observed.page.mouse.click(640, 525, { delay: 80 });
+          await waitWorld(
+            observed.page,
+            (world) => world.viewFlags === 4 && !world.followedEntity,
+            'checkpoint Continue Ready page',
+          );
+          await ready(observed, before.entityHandle + 32768);
+          const reborn = await until(
+            () => session(observed.group),
+            (current) => current?.life && current.life !== before.life,
+            'checkpoint new life',
+          );
+          const bounds = checkpoint.bounds;
+          assert.ok(
+            reborn.bodyX >= bounds.minX &&
+              reborn.bodyX <= bounds.maxX &&
+              reborn.bodyY >= bounds.minY &&
+              reborn.bodyY <= bounds.maxY,
+            `Checkpoint ${checkpoint.id} was not used for respawn`,
+          );
+          assert.equal(reborn.checkpoint.id, checkpoint.id);
+          const rendered = await waitMapScene(observed.page, 1);
+          await capture(observed, `W3-checkpoint-${checkpoint.objectId}-respawn-${repetition}`);
+          stages.push({ checkpoint, touched, repetition, before, reborn, rendered });
+        }
+      }
+      const before = await session(observed.group);
+      await post('disconnect');
+      const reconnected = await until(
+        () => session(observed.group),
+        (current) =>
+          current?.physicalConnections > 0 && current.checkpoint?.id === checkpoints.at(-1).id,
+        'checkpoint survives physical reconnect',
+        20000,
+      );
+      assert.equal(reconnected.life, before.life);
+      await waitMapScene(observed.page, 1);
+      await capture(observed, 'W3-checkpoint-reconnected');
+      await save('W3-checkpoint', { stages, before, reconnected, native: await state() });
+    } catch (error) {
+      await save('W3-checkpoint-failure', {
+        message: error.message,
+        stages,
+        stackErrors: observed.stackErrors,
+        native: await state(),
+      });
+      await capture(observed, 'W3-checkpoint-failure');
+      throw error;
+    } finally {
+      await observed.context.close();
+    }
+  };
+
+  result['W3-static-edges'] = async () => {
+    await start('W3-static-edges');
+    const observed = await enter();
+    // Routing coverage uses controlled simulation steps so waiting for the
+    // frozen renderer cannot turn into an unrelated high-rarity combat test.
+    // The eight map cases separately cover live ecology, combat and death.
+    await post('clock?mode=manual');
+    const advance = () => post('clock?mode=step&steps=2');
+    const prepareDestination = async () => {
+      await fixture(observed, 'empty');
+      await advance();
+    };
+    const index = JSON.parse(
+      await readFile(new URL('../../data/maps/index.json', import.meta.url), 'utf8'),
+    );
+    const types = new Map(MAPS);
+    const edges = index.staticWarps.filter((edge) => edge.enabled && edge.status === 'resolved');
+    assert.ok(edges.length >= 20, 'Static-edge denominator was unexpectedly reduced');
+    const stages = [];
+    try {
+      await prepareDestination();
+      for (const edge of edges) {
+        const current = await session(observed.group);
+        if (current.mapId !== edge.sourceMap) {
+          await transfer(
+            observed,
+            edge.sourceMap,
+            types.get(edge.sourceMap),
+            `edge-prepare-${edge.sourceMap}-${edge.sourceId}`,
+            prepareDestination,
+          );
+        }
+        await observed.page.mouse.move(640, 450);
+        await observed.page.waitForTimeout(1200);
+        const before = await session(observed.group);
+        await fixture(observed, 'warp', `&object=${edge.sourceId}`);
+        await advance();
+        const arrived = await until(
+          () => session(observed.group),
+          (value) => value?.mapId === edge.targetMap,
+          `static edge ${edge.sourceMap}/${edge.sourceName} -> ${edge.targetMap}/${edge.targetName}`,
+        );
+        await prepareDestination();
+        const rendered = await waitMapScene(observed.page, types.get(edge.targetMap));
+        await until(
+          state,
+          (value) => value.transfers.every((operation) => operation.status !== 'active'),
+          'static edge destination baseline was acknowledged',
+        );
+        assert.equal(rendered.combat.entities.filter((entity) => entity.player).length, 1);
+        await capture(observed, `W3-edge-${edge.sourceMap}-${edge.sourceId}-${edge.targetMap}`);
+        stages.push({ edge, before, arrived, rendered });
+      }
+      await save('W3-static-edges', {
+        fixture: 'empty worlds with manually advanced simulation; original rendering and receipts',
+        denominator: edges.length,
+        passed: stages.length,
+        stages,
+        native: await state(),
+      });
+    } catch (error) {
+      await save('W3-static-edges-failure', {
+        message: error.message,
+        denominator: edges.length,
+        passed: stages.length,
+        stages,
+        stackErrors: observed.stackErrors,
+        native: await state(),
+      });
+      await capture(observed, 'W3-static-edges-failure');
+      throw error;
+    } finally {
+      await observed.context.close();
+    }
+  };
+
+  result['W3-transfer-reconnect'] = async () => {
+    await start('W3-transfer-reconnect');
+    const observed = await enter();
+    try {
+      const first = await transfer(observed, 'desert', 2, 'reconnect-desert');
+      const beforeReplay = await session(observed.group);
+      const operationReplay = await post(
+        `transfer?group=${observed.group}&map=desert&operation=reconnect-desert`,
+      );
+      const before = await session(observed.group);
+      assert.equal(
+        before.life,
+        beforeReplay.life,
+        'Duplicate operation created a second destination life',
+      );
+      assert.equal(
+        before.worldInstance,
+        beforeReplay.worldInstance,
+        'Duplicate operation changed world ownership',
+      );
+      await post('disconnect');
+      await until(
+        () => session(observed.group),
+        (current) => current?.physicalConnections > 0 && current.mapId === 'desert',
+        'destination authority after reconnect',
+        20000,
+      );
+      const rendered = await waitMapScene(observed.page, 2, { timeout: 20000 });
+      const after = await session(observed.group);
+      assert.equal(after.life, before.life, 'Reconnect created a second life');
+      assert.equal(after.mapId, 'desert');
+      assert.equal(rendered.combat.entities.filter((entity) => entity.player).length, 1);
+      const rejected = await fetch(
+        host.url + `world/test/transfer?group=${observed.group}&map=missing&operation=missing-map`,
+        { method: 'POST' },
+      );
+      assert.equal(rejected.status, 200);
+      const rejectedOperation = await rejected.json();
+      assert.equal(rejectedOperation.status, 'rejected', 'Missing destination was accepted');
+      const rollback = await waitMapScene(observed.page, 2);
+      assert.equal((await session(observed.group)).life, after.life);
+      const interrupted = [];
+      for (const [map, type] of [
+        ['ocean', 3],
+        ['garden', 1],
+      ]) {
+        const key = `before-delivery-${map}`;
+        const committed = await post(
+          `transfer?group=${observed.group}&map=${map}&operation=${key}&delivery=disconnect`,
+        );
+        assert.equal(
+          committed.status,
+          'active',
+          'Transfer closed before its first projection was delivered',
+        );
+        await until(
+          () => session(observed.group),
+          (current) => current?.physicalConnections > 0 && current.mapId === map,
+          `resume after interrupted ${map} delivery`,
+          20000,
+        );
+        const recovered = await waitMapScene(observed.page, type, { timeout: 20000 });
+        const recoveredLife = (await session(observed.group)).life;
+        const repeated = await until(
+          () => post(`transfer?group=${observed.group}&map=${map}&operation=${key}`),
+          (operation) => operation.status === 'completed',
+          `destination receipt completed ${map}`,
+        );
+        assert.equal(repeated.replayed, true);
+        assert.equal(
+          (await session(observed.group)).life,
+          recoveredLife,
+          'Retry replaced the recovered destination life',
+        );
+        const native = await state();
+        assert.equal(
+          native.worlds
+            .flatMap((world) => world.entities)
+            .filter((entity) => entity.kind === 'player').length,
+          1,
+        );
+        interrupted.push({ committed, repeated, recovered });
+      }
+      await capture(observed, 'W3-transfer-reconnect');
+      await save('W3-transfer-reconnect', {
+        first,
+        operationReplay,
+        rejectedOperation,
+        before,
+        after,
+        rendered,
+        rollback,
+        interrupted,
+        native: await state(),
+      });
+    } finally {
+      await observed.context.close();
+    }
+  };
+  return result;
+}
