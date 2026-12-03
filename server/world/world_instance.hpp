@@ -551,13 +551,16 @@ class WorldInstance {
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600);
   void separate_bodies();
+  // An optional index must reflect all currently live solid bodies.
   [[nodiscard]] bool position_available(core::Vec2 position, double radius,
-                                        core::EntityId ignore = {}) const;
+                                        core::EntityId ignore = {},
+                                        const core::QuadTree* index = nullptr) const;
   [[nodiscard]] std::optional<core::Vec2> free_near(core::Vec2 position, double radius,
-                                                    core::EntityId ignore = {}) const;
+                                                    core::EntityId ignore = {},
+                                                    const core::QuadTree* index = nullptr) const;
   [[nodiscard]] double sample_mob_radius(Mob kind, Rarity rarity, double scale = 1.0);
-  core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position,
-                                      double radius);
+  core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position, double radius,
+                                       core::QuadTree* index = nullptr);
   core::EntityId spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
                                double radius_scale = 1.0);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;

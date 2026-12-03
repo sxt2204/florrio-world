@@ -213,30 +213,16 @@ void QuadTree::query(const Aabb& area, std::vector<std::size_t>& out) const {
     throw std::invalid_argument("Quadtree query box is invalid");
   }
   out.clear();
-  if (size_ == 0 || !area.intersects(bounds_)) {
+  if (size_ == 0) {
     return;
   }
-  query_at(0, area, out);
+  auto append = [&out](std::size_t id) {
+    out.push_back(id);
+    return false;
+  };
+  (void)any_at(0, area, append);
   std::sort(out.begin(), out.end());
   out.erase(std::unique(out.begin(), out.end()), out.end());
-}
-
-void QuadTree::query_at(std::size_t node_index, const Aabb& area,
-                        std::vector<std::size_t>& out) const {
-  const Node& node = nodes_[node_index];
-  if (!area.intersects(node.bounds)) {
-    return;
-  }
-  for (const Item& item : node.items) {
-    if (item.box.intersects(area)) {
-      out.push_back(item.id);
-    }
-  }
-  for (const int child : node.children) {
-    if (child >= 0) {
-      query_at(static_cast<std::size_t>(child), area, out);
-    }
-  }
 }
 
 }  // namespace florr::core

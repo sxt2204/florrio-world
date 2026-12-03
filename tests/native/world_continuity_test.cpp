@@ -121,6 +121,28 @@ void ecology_is_continuous() {
   check(first.spawn_area_status()[0].population + first.spawn_area_status()[1].population == 1,
         "vacated natural point is repopulated while nobody observes");
 }
+void ecology_indexes_segments() {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"segments","source":{"sha256":"test"},
+    "grid":{"width":4,"height":4,"tileWidth":512},
+    "bounds":{"minX":0,"minY":0,"maxX":2048,"maxY":2048},
+    "playableRegion":{"minX":0,"minY":0,"maxX":2048,"maxY":2048},
+    "spawn":[256,256],"collision":[],
+    "spawnAreas":[
+      {"id":"head","points":[[1000,1000]],"mobs":"centipede","density":0,
+       "difficulty":0,"team":0,"extraSpawnDelay":0,"forceRarity":0},
+      {"id":"tail","points":[[930,1000]],"mobs":"rock","density":0,
+       "difficulty":0,"team":0,"extraSpawnDelay":0,"forceRarity":0}
+    ],"checkpoints":[],"warps":[],"respawnAreas":[]
+  })");
+  w::WorldInstance world(core::WorldInstanceId(1), std::move(map), 123, catalog());
+  world.step(0.05);
+  const auto status = world.spawn_area_status();
+  check(events(world, "mob-segment") > 0, "ecology creates centipede segments");
+  check(status[0].population == 1 && status[1].population == 0 && status[1].blocked_attempts == 1,
+        "a new segment blocks the next spawn area in the same tick");
+}
+
 void map_only_targets() {
   check(w::mob_registry.size() == 83 && !w::mob_from_client(57),
         "map-only target keeps the normal mob denominator unchanged");
@@ -374,6 +396,7 @@ int main() {
   try {
     all_original_maps_load();
     ecology_is_continuous();
+    ecology_indexes_segments();
     ecology_sampling();
     map_only_targets();
     recorded_training_radii();

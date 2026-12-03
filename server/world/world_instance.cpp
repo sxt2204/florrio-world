@@ -1180,16 +1180,12 @@ void WorldInstance::update_spawn_areas() {
         }
         const double radius = definition ? sample_mob_radius(choice->kind, *rarity)
                                          : map_object_radius_for_rarity(choice->map_object, *rarity);
-        if (!area.contains(position) || map_->blocked(position, std::max(radius, player_radius))) {
-          continue;
-        }
-        const auto bounds = core::aabb_around(position, radius);
-        if (!position_available(position, radius)) {
+        if (!area.contains(position) || !position_available(position, radius, {}, &entity_index_)) {
           continue;
         }
         core::EntityId entity;
         if (definition) {
-          entity = spawn_mob_with_radius(choice->kind, *rarity, position, radius);
+          entity = spawn_mob_with_radius(choice->kind, *rarity, position, radius, &entity_index_);
         } else {
           const auto& object = map_object_definition(choice->map_object);
           const double health = object.health;
@@ -1201,10 +1197,10 @@ void WorldInstance::update_spawn_areas() {
           object_profile.damage =
               object.damage * std::pow(3.0, std::min(8U, client_rarity(*rarity)));
           object_profile.armor = target_dummy_armor.at(client_rarity(*rarity));
+          entity_index_.insert(entity.slot, core::aabb_around(position, radius));
         }
         auto& value = profiles_.at(entity);
         value.spawn_area = index;
-        entity_index_.insert(entity.slot, bounds);
         ++slot.population;
         ++slot.successful_spawns;
         if (*rarity >= Rarity::ultra) {
@@ -1637,8 +1633,8 @@ double WorldInstance::sample_mob_radius(Mob kind, Rarity rarity, double scale) {
                       rng_.unit(core::RngStream::ecology));
   return radius_for_rarity(common_radius, rarity) * scale;
 }
-core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity,
-                                                   core::Vec2 position, double radius) {
+core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position,
+                                                    double radius, core::QuadTree* index) {
   const auto& definition = mob_definition(kind);
   if (!definition.rarities[rarity]) {
     throw std::invalid_argument("Mob rarity is not present in the catalog: " +
@@ -1647,6 +1643,9 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity,
   const auto& rules = *definition.rarities[rarity];
   const double health = rules.health.value_or(1.0);
   const auto entity = spawn_mob(kind, position, radius, health);
+  if (index) {
+    index->insert(entity.slot, core::aabb_around(position, radius));
+  }
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
   value.damage = rules.damage.value_or(0.0);
@@ -1684,14 +1683,17 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity,
       // Body segments have no catalogue stat rows (status: missing); they
       // inherit a share of the head's stats instead.
       const double segment_health = std::max(1.0, value.max_health * 0.5);
-      for (int index = 1; index < behavior_value.segment_count; ++index) {
+      for (int part = 1; part < behavior_value.segment_count; ++part) {
         const auto segment_position =
-            free_near(position - spacing * static_cast<double>(index), radius);
+            free_near(position - spacing * static_cast<double>(part), radius, {}, index);
         if (!segment_position) {
           break;
         }
         const auto segment =
             spawn_mob(behavior_value.segment_body, *segment_position, radius, segment_health);
+        if (index) {
+          index->insert(segment.slot, core::aabb_around(*segment_position, radius));
+        }
         {
           auto& segment_profile = profiles_.at(segment);
           segment_profile.rarity = rarity;
@@ -1707,7 +1709,7 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity,
         brain.home = *segment_position;
         brain.attack_timer = elapsed_ + 0.6;
         leader = segment;
-        record("mob-segment", segment, {}, position, static_cast<double>(index), "segment");
+        record("mob-segment", segment, {}, position, static_cast<double>(part), "segment");
       }
     }
   }

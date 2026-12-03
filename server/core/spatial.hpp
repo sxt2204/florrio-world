@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 namespace florr::core {
@@ -30,6 +31,14 @@ class QuadTree {
   void compact();
   // Fills `out` with candidate ids intersecting `area`, sorted ascending.
   void query(const Aabb& area, std::vector<std::size_t>& out) const;
+  // Stops at the first matching candidate. The visitation order is unspecified.
+  template <typename Predicate>
+  [[nodiscard]] bool any(const Aabb& area, Predicate&& matches) const {
+    if (!area.valid()) {
+      throw std::invalid_argument("Quadtree query box is invalid");
+    }
+    return size_ != 0 && any_at(0, area, matches);
+  }
 
   [[nodiscard]] std::size_t size() const { return size_; }
   [[nodiscard]] std::size_t node_count() const { return nodes_.size() - free_nodes_.size(); }
@@ -53,7 +62,26 @@ class QuadTree {
   [[nodiscard]] int containing_child(std::size_t node_index, const Aabb& box) const;
   void insert_at(std::size_t node_index, std::size_t id, const Aabb& box);
   void split_at(std::size_t node_index);
-  void query_at(std::size_t node_index, const Aabb& area, std::vector<std::size_t>& out) const;
+  template <typename Predicate>
+  [[nodiscard]] bool any_at(std::size_t node_index, const Aabb& area, Predicate& matches) const {
+    const Node& node = nodes_[node_index];
+    if (!area.intersects(node.bounds)) {
+      return false;
+    }
+    for (const Item& item : node.items) {
+      if (item.box.intersects(area) && matches(item.id)) {
+        return true;
+      }
+    }
+    if (!node.leaf()) {
+      for (const int child : node.children) {
+        if (any_at(static_cast<std::size_t>(child), area, matches)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
   void compact_at(std::size_t node_index);
   void set_location(std::size_t id, int node_index);
 

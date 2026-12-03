@@ -13,31 +13,37 @@ bool solid(const EntityProfile& value) {
 }
 }  // namespace
 
-bool WorldInstance::position_available(core::Vec2 position, double radius,
-                                       core::EntityId ignore) const {
-  if ((map_->blocked(position, std::max(player_radius, radius)) || !map_->reachable(position))) {
+bool WorldInstance::position_available(core::Vec2 position, double radius, core::EntityId ignore,
+                                       const core::QuadTree* index) const {
+  if (!map_->reachable(position, radius)) {
     return false;
   }
-  bool available = true;
-  store_.for_each([&](const sim::Body& body) {
-    if (!available || body.id == ignore || !body.alive) {
-      return;
+  const auto overlaps_body = [&](const sim::Body& body) {
+    if (body.id == ignore || !body.alive) {
+      return false;
     }
     const auto* other = profile(body.id);
-    if (other && solid(*other) &&
-        core::overlaps(position, radius + 0.01, body.position, other->radius)) {
-      available = false;
-    }
-  });
+    return other && solid(*other) &&
+           core::overlaps(position, radius + 0.01, body.position, other->radius);
+  };
+  if (index) {
+    return !index->any(core::aabb_around(position, radius + 0.01), [&](std::size_t slot) {
+      const auto* body = store_.find_slot(slot);
+      return body && overlaps_body(*body);
+    });
+  }
+  bool available = true;
+  store_.for_each([&](const sim::Body& body) { available = available && !overlaps_body(body); });
   return available;
 }
 
 std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double radius,
-                                                   core::EntityId ignore) const {
+                                                   core::EntityId ignore,
+                                                   const core::QuadTree* index) const {
   if (!position.finite() || !(radius > 0) || !std::isfinite(radius)) {
     return {};
   }
-  if (position_available(position, radius, ignore)) {
+  if (position_available(position, radius, ignore, index)) {
     return position;
   }
   const auto& bounds = map_->bounds();
@@ -53,7 +59,7 @@ std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double r
       const double angle = tau * sample / count;
       const auto candidate =
           position + core::Vec2{std::cos(angle), std::sin(angle)} * (clearance * ring);
-      if (position_available(candidate, radius, ignore)) {
+      if (position_available(candidate, radius, ignore, index)) {
         return candidate;
       }
     }
@@ -75,51 +81,85 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
 }
 
 void WorldInstance::separate_bodies() {
-  auto bodies = store_.snapshot();
-  std::erase_if(bodies, [&](const auto& body) {
+  struct SolidBody {
+    sim::Body* body{};
+    const EntityProfile* profile{};
+  };
+  std::vector<SolidBody> bodies;
+  std::vector<std::size_t> body_by_slot;
+  bodies.reserve(store_.size());
+  body_by_slot.reserve(store_.size() + 1);
+  store_.for_each([&](const sim::Body& body) {
     const auto* value = profile(body.id);
-    return !body.alive || !value || !solid(*value);
+    if (body.alive && value && solid(*value)) {
+      body_by_slot.resize(static_cast<std::size_t>(body.id.slot) + 1);
+      body_by_slot[body.id.slot] = bodies.size() + 1;
+      bodies.push_back({store_.find(body.id), value});
+    }
   });
-  // Repair direct attachment/teleport writes before they enter the broad phase.
-  for (const auto& entry : bodies) {
-    auto* body = store_.find(entry.id);
-    const auto* value = profile(entry.id);
-    if (map_->blocked(body->position, std::max(player_radius, value->radius)) ||
-        !map_->reachable(body->position)) {
-      if (const auto point = free_near(body->position, value->radius, body->id)) {
+  if (bodies.empty()) {
+    return;
+  }
+  rebuild_index(false);
+  // Repair direct attachment/teleport writes before separating overlaps.
+  for (auto& [body, value] : bodies) {
+    const auto id = body->id;
+    if (!map_->reachable(body->position, value->radius)) {
+      if (const auto point = free_near(body->position, value->radius, id, &entity_index_)) {
         body->position = *point;
+        entity_index_.update(id.slot, core::aabb_around(*point, value->radius));
       } else if (value->kind == EntityKind::mob) {
-        erase_entity(body->id);
+        body_by_slot[id.slot] = 0;
+        body = nullptr;
+        value = nullptr;
+        erase_entity(id);
+        entity_index_.remove(id.slot);
       }
     }
   }
-  rebuild_index(false);
   std::vector<std::size_t> candidates;
+  std::vector<bool> needs_query(body_by_slot.size(), true);
+  const auto update_position = [&](const sim::Body& body, double radius, core::Vec2 before) {
+    if (body.position == before) {
+      return false;
+    }
+    const auto bounds = core::aabb_around(body.position, radius);
+    entity_index_.update(body.id.slot, bounds);
+    needs_query[body.id.slot] = true;
+    // Pairs are resolved by the lower slot. Leave it queued for the next pass
+    // when it has already been visited or gained a neighbor mid-query.
+    (void)entity_index_.any(bounds, [&](std::size_t neighbor) {
+      if (neighbor < body.id.slot) {
+        needs_query[neighbor] = true;
+      }
+      return false;
+    });
+    return true;
+  };
   // Several passes propagate corrections through a crowd. Each displacement is
   // swept against the original map; a wall transfers the remaining correction
   // to the other body instead of trapping half of the overlap against it.
   for (unsigned pass = 0; pass < 16; ++pass) {
     bool changed = false;
-    for (const auto& entry : bodies) {
-      auto* first = store_.find(entry.id);
-      const auto* left = profile(entry.id);
-      if (!first || !left) {
+    for (const auto& [first, left] : bodies) {
+      if (!first || !needs_query[first->id.slot]) {
         continue;
       }
+      const auto slot_id = first->id.slot;
+      needs_query[slot_id] = false;
       entity_index_.query(core::aabb_around(first->position, left->radius), candidates);
       for (const auto slot : candidates) {
-        const auto* candidate = store_.find_slot(slot);
-        auto* second = candidate ? store_.find(candidate->id) : nullptr;
-        const auto* right = second ? profile(second->id) : nullptr;
-        if (!second || second->id <= first->id || !second->alive || !right || !solid(*right)) {
+        if (slot <= slot_id || slot >= body_by_slot.size() || body_by_slot[slot] == 0) {
           continue;
         }
+        const auto& [second, right] = bodies[body_by_slot[slot] - 1];
         const auto delta = first->position - second->position;
-        const double depth = left->radius + right->radius - delta.length();
+        const double distance = delta.length();
+        const double depth = left->radius + right->radius - distance;
         if (depth <= 1e-6) {
           continue;
         }
-        const auto direction = core::normalized_or(delta, {1, 0}, 1e-9);
+        const auto direction = distance > 1e-9 ? delta / distance : core::Vec2{1, 0};
         const bool left_fixed = left->map_object == MapObjectKind::target_dummy;
         const bool right_fixed = right->map_object == MapObjectKind::target_dummy;
         if (left_fixed && right_fixed) {
@@ -146,9 +186,8 @@ void WorldInstance::separate_bodies() {
           first->position = map_->resolve_move(
               first->position, direction * (depth + 0.01 - moved - other_moved), left->radius);
         }
-        entity_index_.update(first->id.slot, core::aabb_around(first->position, left->radius));
-        entity_index_.update(second->id.slot, core::aabb_around(second->position, right->radius));
-        changed = true;
+        changed |= update_position(*first, left->radius, before);
+        changed |= update_position(*second, right->radius, other_before);
       }
     }
     if (!changed) {
@@ -157,29 +196,30 @@ void WorldInstance::separate_bodies() {
   }
   // A dense pile or a corner may have no separating direction. Place only
   // unresolved bodies into a nearby free disc; never push one through a wall.
-  for (const auto& entry : bodies) {
-    auto* body = store_.find(entry.id);
-    const auto* value = profile(entry.id);
-    if (!body || !value || value->map_object == MapObjectKind::target_dummy) {
+  for (auto& [body, value] : bodies) {
+    if (!body || value->map_object == MapObjectKind::target_dummy) {
       continue;
     }
-    entity_index_.query(core::aabb_around(body->position, value->radius), candidates);
-    const bool overlap = std::ranges::any_of(candidates, [&](const auto slot) {
-      const auto* other = store_.find_slot(slot);
-      const auto* other_profile = other ? profile(other->id) : nullptr;
-      return other && other->id != body->id && other->alive && other_profile &&
-             solid(*other_profile) &&
-             (other->position - body->position).length() + 1e-6 <
+    const auto id = body->id;
+    const bool overlap =
+        entity_index_.any(core::aabb_around(body->position, value->radius), [&](std::size_t slot) {
+          if (slot == id.slot || slot >= body_by_slot.size() || body_by_slot[slot] == 0) {
+            return false;
+          }
+          const auto& [other, other_profile] = bodies[body_by_slot[slot] - 1];
+          return (other->position - body->position).length() + 1e-6 <
                  value->radius + other_profile->radius;
-    });
+        });
     if (!overlap) {
       continue;
     }
-    if (const auto position = free_near(body->position, value->radius, body->id)) {
+    if (const auto position = free_near(body->position, value->radius, id, &entity_index_)) {
       body->position = *position;
       entity_index_.update(body->id.slot, core::aabb_around(body->position, value->radius));
     } else if (value->kind == EntityKind::mob && value->map_object == MapObjectKind::none) {
-      const auto id = body->id;
+      body_by_slot[id.slot] = 0;
+      body = nullptr;
+      value = nullptr;
       erase_entity(id);
       entity_index_.remove(id.slot);
     }
