@@ -1,6 +1,7 @@
 #include "world/world_instance.hpp"
 
 #include "world/combat_math.hpp"
+#include "world/rarity_radius.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -497,7 +498,8 @@ void WorldInstance::update_petals(double dt) {
             const auto spawn_position =
                 owner->position + core::Vec2{std::cos(angle), std::sin(angle)} * 60;
             const auto summoned =
-                spawn_mob_near(behavior_value.summon_kind, slot.rarity, spawn_position);
+                spawn_mob_near(behavior_value.summon_kind, slot.rarity, spawn_position,
+                               summoned_mob_radius_scale(behavior_value.summon_kind));
             if (!summoned.valid()) {
               continue;
             }

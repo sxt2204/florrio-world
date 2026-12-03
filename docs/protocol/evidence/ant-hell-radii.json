@@ -1,0 +1,2098 @@
+{
+  "schema": "world.ant-hell-recorded-radii/1",
+  "sourceRecording": "data/local/recording/Ant-Hell",
+  "sourceEventsSha256": "61452f3ae9689989d0c4feac6adee0595a5a1b2775b94c75c248fde4c22835d8",
+  "clientBuild": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "worldFrames": 11718,
+  "verifiedFullRecords": 4252,
+  "speciesCount": 17,
+  "layoutEvidence": {
+    "wasm": "reference/2026-11-30/client.wasm",
+    "sha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+    "functions": [
+      "f2095: full component installation masks",
+      "f1412: component f1068 reads three bytes, f1237 reads two, f2085 marker has no full bytes; bit14 reference u32 precedes f1234 mob descriptor",
+      "f817: mob descriptor varuint type + rarity byte"
+    ],
+    "localWat": "build/analysis/client.wat:964497 (f2095); build/analysis/f1412.wat:6699 (three-byte component), :9891 (linked entity), :10083 (mob descriptor)"
+  },
+  "species": [
+    {
+      "mobType": 1,
+      "sid": "rock",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            26.53276252746582,
+            29.369029998779297,
+            36.099571228027344,
+            36.235843658447266,
+            36.390655517578125,
+            37.80997848510742,
+            47.163326263427734,
+            48.13313293457031,
+            49.58899688720703
+          ],
+          "fullRecordObservations": 30,
+          "distinctHandles": 9,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 523505005,
+              "offset": 585,
+              "radiusOffset": 595,
+              "radiusHex": "1943d441",
+              "componentMask": 37781610,
+              "prefixEndOffset": 621,
+              "endOffset": 631,
+              "radius": 26.53276252746582
+            },
+            {
+              "sequence": 6144,
+              "connection": "page:45462.39",
+              "relativeMs": 65485,
+              "epoch": 1,
+              "tick": 51835745,
+              "handle": 258364927,
+              "offset": 1093,
+              "radiusOffset": 1103,
+              "radiusHex": "c6f3ea41",
+              "componentMask": 37781610,
+              "prefixEndOffset": 1129,
+              "endOffset": 1139,
+              "radius": 29.369029998779297
+            },
+            {
+              "sequence": 4940,
+              "connection": "page:45462.42",
+              "relativeMs": 56664,
+              "epoch": 1,
+              "tick": 51835528,
+              "handle": 93872994,
+              "offset": 2097,
+              "radiusOffset": 2107,
+              "radiusHex": "f6651042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 2133,
+              "endOffset": 2143,
+              "radius": 36.099571228027344
+            },
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 518799279,
+              "offset": 3955,
+              "radiusOffset": 3965,
+              "radiusHex": "81f11042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 3991,
+              "endOffset": 4001,
+              "radius": 36.235843658447266
+            },
+            {
+              "sequence": 4649,
+              "connection": "page:45462.38",
+              "relativeMs": 54423,
+              "epoch": 1,
+              "tick": 51835474,
+              "handle": 504906985,
+              "offset": 1729,
+              "radiusOffset": 1739,
+              "radiusHex": "08901142",
+              "componentMask": 37781610,
+              "prefixEndOffset": 1765,
+              "endOffset": 1775,
+              "radius": 36.390655517578125
+            },
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 527051928,
+              "offset": 2405,
+              "radiusOffset": 2415,
+              "radiusHex": "6b3d1742",
+              "componentMask": 37781610,
+              "prefixEndOffset": 2441,
+              "endOffset": 2451,
+              "radius": 37.80997848510742
+            },
+            {
+              "sequence": 6070,
+              "connection": "page:45462.41",
+              "relativeMs": 64963,
+              "epoch": 1,
+              "tick": 51835732,
+              "handle": 479971835,
+              "offset": 622,
+              "radiusOffset": 632,
+              "radiusHex": "3fa73c42",
+              "componentMask": 37781610,
+              "prefixEndOffset": 658,
+              "endOffset": 668,
+              "radius": 47.163326263427734
+            },
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 89252232,
+              "offset": 6032,
+              "radiusOffset": 6042,
+              "radiusHex": "54884042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 6068,
+              "endOffset": 6078,
+              "radius": 48.13313293457031
+            },
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 514506501,
+              "offset": 3858,
+              "radiusOffset": 3868,
+              "radiusHex": "225b4642",
+              "componentMask": 37781610,
+              "prefixEndOffset": 3894,
+              "endOffset": 3904,
+              "radius": 49.58899688720703
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            40.214298248291016,
+            41.68614196777344,
+            42.27811050415039,
+            43.43141174316406,
+            45.89935302734375,
+            49.328670501708984,
+            56.30178451538086,
+            56.77572250366211
+          ],
+          "fullRecordObservations": 43,
+          "distinctHandles": 8,
+          "samples": [
+            {
+              "sequence": 5761,
+              "connection": "page:45462.40",
+              "relativeMs": 62656,
+              "epoch": 1,
+              "tick": 51835676,
+              "handle": 278254112,
+              "offset": 904,
+              "radiusOffset": 914,
+              "radiusHex": "71db2042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 940,
+              "endOffset": 950,
+              "radius": 40.214298248291016
+            },
+            {
+              "sequence": 10182,
+              "connection": "page:45462.38",
+              "relativeMs": 95166,
+              "epoch": 1,
+              "tick": 51836479,
+              "handle": 528653700,
+              "offset": 243,
+              "radiusOffset": 253,
+              "radiusHex": "9cbe2642",
+              "componentMask": 37781610,
+              "prefixEndOffset": 279,
+              "endOffset": 289,
+              "radius": 41.68614196777344
+            },
+            {
+              "sequence": 10595,
+              "connection": "page:45462.42",
+              "relativeMs": 98134,
+              "epoch": 1,
+              "tick": 51836553,
+              "handle": 511551207,
+              "offset": 724,
+              "radiusOffset": 734,
+              "radiusHex": "c91c2942",
+              "componentMask": 37781610,
+              "prefixEndOffset": 760,
+              "endOffset": 770,
+              "radius": 42.27811050415039
+            },
+            {
+              "sequence": 6234,
+              "connection": "page:45462.40",
+              "relativeMs": 66141,
+              "epoch": 1,
+              "tick": 51835761,
+              "handle": 516007499,
+              "offset": 353,
+              "radiusOffset": 363,
+              "radiusHex": "c4b92d42",
+              "componentMask": 37781610,
+              "prefixEndOffset": 389,
+              "endOffset": 399,
+              "radius": 43.43141174316406
+            },
+            {
+              "sequence": 8566,
+              "connection": "page:45462.41",
+              "relativeMs": 83367,
+              "epoch": 1,
+              "tick": 51836182,
+              "handle": 518041746,
+              "offset": 745,
+              "radiusOffset": 755,
+              "radiusHex": "f0983742",
+              "componentMask": 37781610,
+              "prefixEndOffset": 781,
+              "endOffset": 791,
+              "radius": 45.89935302734375
+            },
+            {
+              "sequence": 4736,
+              "connection": "page:45462.40",
+              "relativeMs": 55121,
+              "epoch": 1,
+              "tick": 51835491,
+              "handle": 477940617,
+              "offset": 940,
+              "radiusOffset": 950,
+              "radiusHex": "8f504542",
+              "componentMask": 37781610,
+              "prefixEndOffset": 976,
+              "endOffset": 986,
+              "radius": 49.328670501708984
+            },
+            {
+              "sequence": 7744,
+              "connection": "page:45462.39",
+              "relativeMs": 77341,
+              "epoch": 1,
+              "tick": 51836035,
+              "handle": 510605328,
+              "offset": 884,
+              "radiusOffset": 894,
+              "radiusHex": "07356142",
+              "componentMask": 37781610,
+              "prefixEndOffset": 920,
+              "endOffset": 930,
+              "radius": 56.30178451538086
+            },
+            {
+              "sequence": 7769,
+              "connection": "page:45462.39",
+              "relativeMs": 77464,
+              "epoch": 1,
+              "tick": 51836040,
+              "handle": 90103519,
+              "offset": 1290,
+              "radiusOffset": 1300,
+              "radiusHex": "571a6342",
+              "componentMask": 37781610,
+              "prefixEndOffset": 1326,
+              "endOffset": 1336,
+              "radius": 56.77572250366211
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            41.342926025390625,
+            45.73279571533203,
+            46.520912170410156,
+            53.61193084716797,
+            59.814231872558594,
+            64.44580078125,
+            65.13971710205078,
+            66.46141815185547,
+            73.98514556884766
+          ],
+          "fullRecordObservations": 50,
+          "distinctHandles": 9,
+          "samples": [
+            {
+              "sequence": 8476,
+              "connection": "page:45462.40",
+              "relativeMs": 82683,
+              "epoch": 1,
+              "tick": 51836166,
+              "handle": 523353694,
+              "offset": 860,
+              "radiusOffset": 870,
+              "radiusHex": "285f2542",
+              "componentMask": 37781610,
+              "prefixEndOffset": 896,
+              "endOffset": 906,
+              "radius": 41.342926025390625
+            },
+            {
+              "sequence": 10500,
+              "connection": "page:45462.39",
+              "relativeMs": 97413,
+              "epoch": 1,
+              "tick": 51836535,
+              "handle": 529469511,
+              "offset": 330,
+              "radiusOffset": 340,
+              "radiusHex": "62ee3642",
+              "componentMask": 37781610,
+              "prefixEndOffset": 366,
+              "endOffset": 376,
+              "radius": 45.73279571533203
+            },
+            {
+              "sequence": 10203,
+              "connection": "page:45462.42",
+              "relativeMs": 95326,
+              "epoch": 1,
+              "tick": 51836483,
+              "handle": 518226221,
+              "offset": 64,
+              "radiusOffset": 74,
+              "radiusHex": "6a153a42",
+              "componentMask": 37781610,
+              "prefixEndOffset": 100,
+              "endOffset": 110,
+              "radius": 46.520912170410156
+            },
+            {
+              "sequence": 10653,
+              "connection": "page:45462.42",
+              "relativeMs": 98535,
+              "epoch": 1,
+              "tick": 51836563,
+              "handle": 262822919,
+              "offset": 1409,
+              "radiusOffset": 1419,
+              "radiusHex": "9e725642",
+              "componentMask": 37781610,
+              "prefixEndOffset": 1445,
+              "endOffset": 1455,
+              "radius": 53.61193084716797
+            },
+            {
+              "sequence": 10719,
+              "connection": "page:45462.40",
+              "relativeMs": 99026,
+              "epoch": 1,
+              "tick": 51836576,
+              "handle": 523025314,
+              "offset": 1093,
+              "radiusOffset": 1103,
+              "radiusHex": "c6416f42",
+              "componentMask": 37781610,
+              "prefixEndOffset": 1129,
+              "endOffset": 1139,
+              "radius": 59.814231872558594
+            },
+            {
+              "sequence": 9728,
+              "connection": "page:45462.38",
+              "relativeMs": 91784,
+              "epoch": 1,
+              "tick": 51836394,
+              "handle": 534752923,
+              "offset": 447,
+              "radiusOffset": 457,
+              "radiusHex": "40e48042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 483,
+              "endOffset": 493,
+              "radius": 64.44580078125
+            },
+            {
+              "sequence": 8653,
+              "connection": "page:45462.42",
+              "relativeMs": 83949,
+              "epoch": 1,
+              "tick": 51836198,
+              "handle": 531210225,
+              "offset": 463,
+              "radiusOffset": 473,
+              "radiusHex": "89478242",
+              "componentMask": 37781610,
+              "prefixEndOffset": 499,
+              "endOffset": 509,
+              "radius": 65.13971710205078
+            },
+            {
+              "sequence": 8869,
+              "connection": "page:45462.39",
+              "relativeMs": 85520,
+              "epoch": 1,
+              "tick": 51836240,
+              "handle": 528259384,
+              "offset": 370,
+              "radiusOffset": 380,
+              "radiusHex": "3fec8442",
+              "componentMask": 37781610,
+              "prefixEndOffset": 406,
+              "endOffset": 416,
+              "radius": 66.46141815185547
+            },
+            {
+              "sequence": 8757,
+              "connection": "page:45462.42",
+              "relativeMs": 84696,
+              "epoch": 1,
+              "tick": 51836218,
+              "handle": 521211674,
+              "offset": 215,
+              "radiusOffset": 225,
+              "radiusHex": "65f89342",
+              "componentMask": 37781610,
+              "prefixEndOffset": 251,
+              "endOffset": 261,
+              "radius": 73.98514556884766
+            }
+          ]
+        },
+        {
+          "rarity": 3,
+          "raritySid": "epic",
+          "mobFlags": 0,
+          "radii": [
+            85.35637664794922
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 10590,
+              "connection": "page:45462.41",
+              "relativeMs": 98120,
+              "epoch": 1,
+              "tick": 51836552,
+              "handle": 520437410,
+              "offset": 1053,
+              "radiusOffset": 1063,
+              "radiusHex": "77b6aa42",
+              "componentMask": 37781610,
+              "prefixEndOffset": 1089,
+              "endOffset": 1099,
+              "radius": 85.35637664794922
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 3,
+      "sid": "ladybug",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 79,
+          "distinctHandles": 20,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 533173327,
+              "offset": 967,
+              "radiusOffset": 977,
+              "radiusHex": "0000f041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 1003,
+              "endOffset": 1014,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            36.0
+          ],
+          "fullRecordObservations": 42,
+          "distinctHandles": 9,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 525799154,
+              "offset": 724,
+              "radiusOffset": 734,
+              "radiusHex": "00001042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 760,
+              "endOffset": 771,
+              "radius": 36.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            45.0
+          ],
+          "fullRecordObservations": 15,
+          "distinctHandles": 3,
+          "samples": [
+            {
+              "sequence": 7189,
+              "connection": "page:45462.42",
+              "relativeMs": 73250,
+              "epoch": 1,
+              "tick": 51835933,
+              "handle": 486590226,
+              "offset": 631,
+              "radiusOffset": 641,
+              "radiusHex": "00003442",
+              "componentMask": 46170218,
+              "prefixEndOffset": 667,
+              "endOffset": 678,
+              "radius": 45.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 4,
+      "sid": "bee",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            25.0
+          ],
+          "fullRecordObservations": 47,
+          "distinctHandles": 11,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 520788894,
+              "offset": 1364,
+              "radiusOffset": 1374,
+              "radiusHex": "0000c841",
+              "componentMask": 46170218,
+              "prefixEndOffset": 1400,
+              "endOffset": 1411,
+              "radius": 25.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            30.000001907348633
+          ],
+          "fullRecordObservations": 115,
+          "distinctHandles": 22,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 523573494,
+              "offset": 1273,
+              "radiusOffset": 1283,
+              "radiusHex": "0100f041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 1309,
+              "endOffset": 1320,
+              "radius": 30.000001907348633
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            37.5
+          ],
+          "fullRecordObservations": 26,
+          "distinctHandles": 3,
+          "samples": [
+            {
+              "sequence": 6855,
+              "connection": "page:45462.41",
+              "relativeMs": 70729,
+              "epoch": 1,
+              "tick": 51835872,
+              "handle": 522853309,
+              "offset": 274,
+              "radiusOffset": 284,
+              "radiusHex": "00001642",
+              "componentMask": 46170218,
+              "prefixEndOffset": 310,
+              "endOffset": 321,
+              "radius": 37.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 5,
+      "sid": "ant_baby",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            17.5
+          ],
+          "fullRecordObservations": 70,
+          "distinctHandles": 14,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 261347557,
+              "offset": 5641,
+              "radiusOffset": 5651,
+              "radiusHex": "00008c41",
+              "componentMask": 46170218,
+              "prefixEndOffset": 5677,
+              "endOffset": 5688,
+              "radius": 17.5
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            21.0
+          ],
+          "fullRecordObservations": 81,
+          "distinctHandles": 11,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 526224997,
+              "offset": 677,
+              "radiusOffset": 687,
+              "radiusHex": "0000a841",
+              "componentMask": 46170218,
+              "prefixEndOffset": 713,
+              "endOffset": 724,
+              "radius": 21.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            26.25
+          ],
+          "fullRecordObservations": 100,
+          "distinctHandles": 7,
+          "samples": [
+            {
+              "sequence": 8856,
+              "connection": "page:45462.41",
+              "relativeMs": 85429,
+              "epoch": 1,
+              "tick": 51836237,
+              "handle": 470862080,
+              "offset": 909,
+              "radiusOffset": 919,
+              "radiusHex": "0000d241",
+              "componentMask": 46170218,
+              "prefixEndOffset": 945,
+              "endOffset": 956,
+              "radius": 26.25
+            }
+          ]
+        },
+        {
+          "rarity": 3,
+          "raritySid": "epic",
+          "mobFlags": 0,
+          "radii": [
+            33.25
+          ],
+          "fullRecordObservations": 10,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 43117,
+              "connection": "page:45462.44",
+              "relativeMs": 315364,
+              "epoch": 1,
+              "tick": 45064913,
+              "handle": 1049373674,
+              "offset": 342,
+              "radiusOffset": 352,
+              "radiusHex": "00000542",
+              "componentMask": 46170218,
+              "prefixEndOffset": 378,
+              "endOffset": 389,
+              "radius": 33.25
+            }
+          ]
+        },
+        {
+          "rarity": 4,
+          "raritySid": "legendary",
+          "mobFlags": 0,
+          "radii": [
+            52.5
+          ],
+          "fullRecordObservations": 115,
+          "distinctHandles": 16,
+          "samples": [
+            {
+              "sequence": 21045,
+              "connection": "page:45462.48",
+              "relativeMs": 176194,
+              "epoch": 1,
+              "tick": 45060347,
+              "handle": 1052320402,
+              "offset": 107,
+              "radiusOffset": 117,
+              "radiusHex": "00005242",
+              "componentMask": 46170218,
+              "prefixEndOffset": 143,
+              "endOffset": 154,
+              "radius": 52.5
+            }
+          ]
+        },
+        {
+          "rarity": 5,
+          "raritySid": "mythic",
+          "mobFlags": 0,
+          "radii": [
+            87.5
+          ],
+          "fullRecordObservations": 67,
+          "distinctHandles": 8,
+          "samples": [
+            {
+              "sequence": 25454,
+              "connection": "page:45462.45",
+              "relativeMs": 205314,
+              "epoch": 1,
+              "tick": 45061229,
+              "handle": 1030955677,
+              "offset": 748,
+              "radiusOffset": 758,
+              "radiusHex": "0000af42",
+              "componentMask": 46170218,
+              "prefixEndOffset": 784,
+              "endOffset": 795,
+              "radius": 87.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 6,
+      "sid": "ant_worker",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            20.0
+          ],
+          "fullRecordObservations": 250,
+          "distinctHandles": 36,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 537625815,
+              "offset": 172,
+              "radiusOffset": 182,
+              "radiusHex": "0000a041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 208,
+              "endOffset": 219,
+              "radius": 20.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            24.0
+          ],
+          "fullRecordObservations": 59,
+          "distinctHandles": 9,
+          "samples": [
+            {
+              "sequence": 7559,
+              "connection": "page:45462.38",
+              "relativeMs": 76032,
+              "epoch": 1,
+              "tick": 51836004,
+              "handle": 521870897,
+              "offset": 320,
+              "radiusOffset": 330,
+              "radiusHex": "0000c041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 356,
+              "endOffset": 367,
+              "radius": 24.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 161,
+          "distinctHandles": 19,
+          "samples": [
+            {
+              "sequence": 6991,
+              "connection": "page:45462.42",
+              "relativeMs": 71810,
+              "epoch": 1,
+              "tick": 51835898,
+              "handle": 515359204,
+              "offset": 757,
+              "radiusOffset": 767,
+              "radiusHex": "0000f041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 793,
+              "endOffset": 804,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 3,
+          "raritySid": "epic",
+          "mobFlags": 0,
+          "radii": [
+            38.0
+          ],
+          "fullRecordObservations": 108,
+          "distinctHandles": 14,
+          "samples": [
+            {
+              "sequence": 10233,
+              "connection": "page:45462.40",
+              "relativeMs": 95449,
+              "epoch": 1,
+              "tick": 51836486,
+              "handle": 263542864,
+              "offset": 774,
+              "radiusOffset": 784,
+              "radiusHex": "00001842",
+              "componentMask": 46170218,
+              "prefixEndOffset": 810,
+              "endOffset": 821,
+              "radius": 38.0
+            }
+          ]
+        },
+        {
+          "rarity": 4,
+          "raritySid": "legendary",
+          "mobFlags": 0,
+          "radii": [
+            60.0
+          ],
+          "fullRecordObservations": 121,
+          "distinctHandles": 20,
+          "samples": [
+            {
+              "sequence": 21034,
+              "connection": "page:45462.46",
+              "relativeMs": 176117,
+              "epoch": 1,
+              "tick": 45060345,
+              "handle": 1061652920,
+              "offset": 28,
+              "radiusOffset": 38,
+              "radiusHex": "00007042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 64,
+              "endOffset": 75,
+              "radius": 60.0
+            }
+          ]
+        },
+        {
+          "rarity": 5,
+          "raritySid": "mythic",
+          "mobFlags": 0,
+          "radii": [
+            100.0
+          ],
+          "fullRecordObservations": 43,
+          "distinctHandles": 7,
+          "samples": [
+            {
+              "sequence": 21120,
+              "connection": "page:45462.44",
+              "relativeMs": 176733,
+              "epoch": 1,
+              "tick": 45060363,
+              "handle": 1079937222,
+              "offset": 83,
+              "radiusOffset": 93,
+              "radiusHex": "0000c842",
+              "componentMask": 46170218,
+              "prefixEndOffset": 119,
+              "endOffset": 130,
+              "radius": 100.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 7,
+      "sid": "ant_soldier",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            20.0
+          ],
+          "fullRecordObservations": 337,
+          "distinctHandles": 69,
+          "samples": [
+            {
+              "sequence": 1616,
+              "connection": "page:45462.38",
+              "relativeMs": 28486,
+              "epoch": 1,
+              "tick": 51834839,
+              "handle": 478399822,
+              "offset": 1211,
+              "radiusOffset": 1221,
+              "radiusHex": "0000a041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 1247,
+              "endOffset": 1258,
+              "radius": 20.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            24.0
+          ],
+          "fullRecordObservations": 77,
+          "distinctHandles": 12,
+          "samples": [
+            {
+              "sequence": 4911,
+              "connection": "page:45462.41",
+              "relativeMs": 56399,
+              "epoch": 1,
+              "tick": 51835522,
+              "handle": 263314198,
+              "offset": 2834,
+              "radiusOffset": 2844,
+              "radiusHex": "0000c041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 2870,
+              "endOffset": 2881,
+              "radius": 24.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 284,
+          "distinctHandles": 36,
+          "samples": [
+            {
+              "sequence": 6872,
+              "connection": "page:45462.39",
+              "relativeMs": 70866,
+              "epoch": 1,
+              "tick": 51835875,
+              "handle": 271044225,
+              "offset": 926,
+              "radiusOffset": 936,
+              "radiusHex": "0000f041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 962,
+              "endOffset": 973,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 3,
+          "raritySid": "epic",
+          "mobFlags": 0,
+          "radii": [
+            38.0
+          ],
+          "fullRecordObservations": 141,
+          "distinctHandles": 14,
+          "samples": [
+            {
+              "sequence": 10434,
+              "connection": "page:45462.42",
+              "relativeMs": 96917,
+              "epoch": 1,
+              "tick": 51836523,
+              "handle": 470830308,
+              "offset": 561,
+              "radiusOffset": 571,
+              "radiusHex": "00001842",
+              "componentMask": 46170218,
+              "prefixEndOffset": 597,
+              "endOffset": 608,
+              "radius": 38.0
+            }
+          ]
+        },
+        {
+          "rarity": 4,
+          "raritySid": "legendary",
+          "mobFlags": 0,
+          "radii": [
+            60.0
+          ],
+          "fullRecordObservations": 640,
+          "distinctHandles": 95,
+          "samples": [
+            {
+              "sequence": 20754,
+              "connection": "page:45462.44",
+              "relativeMs": 174230,
+              "epoch": 1,
+              "tick": 45060288,
+              "handle": 1010837667,
+              "offset": 43,
+              "radiusOffset": 53,
+              "radiusHex": "00007042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 79,
+              "endOffset": 90,
+              "radius": 60.0
+            }
+          ]
+        },
+        {
+          "rarity": 5,
+          "raritySid": "mythic",
+          "mobFlags": 0,
+          "radii": [
+            100.0
+          ],
+          "fullRecordObservations": 269,
+          "distinctHandles": 41,
+          "samples": [
+            {
+              "sequence": 21120,
+              "connection": "page:45462.44",
+              "relativeMs": 176733,
+              "epoch": 1,
+              "tick": 45060363,
+              "handle": 1053109588,
+              "offset": 620,
+              "radiusOffset": 630,
+              "radiusHex": "0000c842",
+              "componentMask": 46170218,
+              "prefixEndOffset": 656,
+              "endOffset": 667,
+              "radius": 100.0
+            }
+          ]
+        },
+        {
+          "rarity": 6,
+          "raritySid": "ultra",
+          "mobFlags": 1,
+          "radii": [
+            40.0
+          ],
+          "fullRecordObservations": 131,
+          "distinctHandles": 12,
+          "samples": [
+            {
+              "sequence": 22119,
+              "connection": "page:45462.46",
+              "relativeMs": 183242,
+              "epoch": 1,
+              "tick": 45060560,
+              "handle": 1043734303,
+              "offset": 430,
+              "radiusOffset": 440,
+              "radiusHex": "00002042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 466,
+              "endOffset": 477,
+              "radius": 40.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 8,
+      "sid": "ant_queen",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            40.0
+          ],
+          "fullRecordObservations": 8,
+          "distinctHandles": 3,
+          "samples": [
+            {
+              "sequence": 5008,
+              "connection": "page:45462.40",
+              "relativeMs": 57202,
+              "epoch": 1,
+              "tick": 51835541,
+              "handle": 520863706,
+              "offset": 2457,
+              "radiusOffset": 2467,
+              "radiusHex": "00002042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 2493,
+              "endOffset": 2504,
+              "radius": 40.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 9,
+      "sid": "ant_hole",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            40.0
+          ],
+          "fullRecordObservations": 12,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 1566,
+              "connection": "page:45462.39",
+              "relativeMs": 28137,
+              "epoch": 1,
+              "tick": 51834830,
+              "handle": 512860835,
+              "offset": 497,
+              "radiusOffset": 507,
+              "radiusHex": "00002042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 533,
+              "endOffset": 543,
+              "radius": 40.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 10,
+      "sid": "beetle",
+      "tiers": [
+        {
+          "rarity": 6,
+          "raritySid": "ultra",
+          "mobFlags": 1,
+          "radii": [
+            80.0
+          ],
+          "fullRecordObservations": 30,
+          "distinctHandles": 4,
+          "samples": [
+            {
+              "sequence": 21987,
+              "connection": "page:45462.44",
+              "relativeMs": 182331,
+              "epoch": 1,
+              "tick": 45060533,
+              "handle": 1045045716,
+              "offset": 418,
+              "radiusOffset": 428,
+              "radiusHex": "0000a042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 454,
+              "endOffset": 465,
+              "radius": 80.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 11,
+      "sid": "hornet",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 6877,
+              "connection": "page:45462.40",
+              "relativeMs": 70905,
+              "epoch": 1,
+              "tick": 51835876,
+              "handle": 273567364,
+              "offset": 935,
+              "radiusOffset": 945,
+              "radiusHex": "0000f041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 971,
+              "endOffset": 982,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            36.0
+          ],
+          "fullRecordObservations": 55,
+          "distinctHandles": 9,
+          "samples": [
+            {
+              "sequence": 6848,
+              "connection": "page:45462.40",
+              "relativeMs": 70688,
+              "epoch": 1,
+              "tick": 51835871,
+              "handle": 519210441,
+              "offset": 52,
+              "radiusOffset": 62,
+              "radiusHex": "00001042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 88,
+              "endOffset": 99,
+              "radius": 36.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            45.0
+          ],
+          "fullRecordObservations": 31,
+          "distinctHandles": 6,
+          "samples": [
+            {
+              "sequence": 7579,
+              "connection": "page:45462.40",
+              "relativeMs": 76094,
+              "epoch": 1,
+              "tick": 51836006,
+              "handle": 465126981,
+              "offset": 936,
+              "radiusOffset": 946,
+              "radiusHex": "00003442",
+              "componentMask": 46170218,
+              "prefixEndOffset": 972,
+              "endOffset": 983,
+              "radius": 45.0
+            }
+          ]
+        },
+        {
+          "rarity": 3,
+          "raritySid": "epic",
+          "mobFlags": 0,
+          "radii": [
+            57.0
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 11457,
+              "connection": "page:45462.39",
+              "relativeMs": 104234,
+              "epoch": 1,
+              "tick": 51836715,
+              "handle": 527444281,
+              "offset": 540,
+              "radiusOffset": 550,
+              "radiusHex": "00006442",
+              "componentMask": 46170218,
+              "prefixEndOffset": 576,
+              "endOffset": 587,
+              "radius": 57.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 12,
+      "sid": "centipede",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            35.0
+          ],
+          "fullRecordObservations": 11,
+          "distinctHandles": 4,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 522719695,
+              "offset": 873,
+              "radiusOffset": 883,
+              "radiusHex": "00000c42",
+              "componentMask": 46186602,
+              "prefixEndOffset": 913,
+              "endOffset": 924,
+              "radius": 35.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            42.0
+          ],
+          "fullRecordObservations": 15,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 4649,
+              "connection": "page:45462.38",
+              "relativeMs": 54423,
+              "epoch": 1,
+              "tick": 51835474,
+              "handle": 527543882,
+              "offset": 869,
+              "radiusOffset": 879,
+              "radiusHex": "00002842",
+              "componentMask": 46186602,
+              "prefixEndOffset": 909,
+              "endOffset": 920,
+              "radius": 42.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 13,
+      "sid": "centipede_body",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            35.0
+          ],
+          "fullRecordObservations": 163,
+          "distinctHandles": 56,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 532218773,
+              "offset": 27,
+              "radiusOffset": 37,
+              "radiusHex": "00000c42",
+              "componentMask": 46186602,
+              "prefixEndOffset": 67,
+              "endOffset": 78,
+              "radius": 35.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            42.0
+          ],
+          "fullRecordObservations": 134,
+          "distinctHandles": 19,
+          "samples": [
+            {
+              "sequence": 1435,
+              "connection": "page:45462.39",
+              "relativeMs": 27175,
+              "epoch": 1,
+              "tick": 51834806,
+              "handle": 473943027,
+              "offset": 1183,
+              "radiusOffset": 1193,
+              "radiusHex": "00002842",
+              "componentMask": 46186602,
+              "prefixEndOffset": 1223,
+              "endOffset": 1234,
+              "radius": 42.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 21,
+      "sid": "spider",
+      "tiers": [
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            20.400001525878906
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 8361,
+              "connection": "page:45462.41",
+              "relativeMs": 81886,
+              "epoch": 1,
+              "tick": 51836147,
+              "handle": 535333405,
+              "offset": 166,
+              "radiusOffset": 176,
+              "radiusHex": "3433a341",
+              "componentMask": 46170218,
+              "prefixEndOffset": 202,
+              "endOffset": 213,
+              "radius": 20.400001525878906
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            25.5
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 9556,
+              "connection": "page:45462.42",
+              "relativeMs": 90532,
+              "epoch": 1,
+              "tick": 51836363,
+              "handle": 535432136,
+              "offset": 105,
+              "radiusOffset": 115,
+              "radiusHex": "0000cc41",
+              "componentMask": 46170218,
+              "prefixEndOffset": 141,
+              "endOffset": 152,
+              "radius": 25.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 27,
+      "sid": "bumble_bee",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 7,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 467552100,
+              "offset": 4669,
+              "radiusOffset": 4679,
+              "radiusHex": "0000f041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 4705,
+              "endOffset": 4716,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            36.0
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 8600,
+              "connection": "page:45462.42",
+              "relativeMs": 83626,
+              "epoch": 1,
+              "tick": 51836188,
+              "handle": 512141390,
+              "offset": 801,
+              "radiusOffset": 811,
+              "radiusHex": "00001042",
+              "componentMask": 46170218,
+              "prefixEndOffset": 837,
+              "endOffset": 848,
+              "radius": 36.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            45.0
+          ],
+          "fullRecordObservations": 23,
+          "distinctHandles": 3,
+          "samples": [
+            {
+              "sequence": 4897,
+              "connection": "page:45462.39",
+              "relativeMs": 56368,
+              "epoch": 1,
+              "tick": 51835520,
+              "handle": 524325940,
+              "offset": 544,
+              "radiusOffset": 554,
+              "radiusHex": "00003442",
+              "componentMask": 46170218,
+              "prefixEndOffset": 580,
+              "endOffset": 591,
+              "radius": 45.0
+            }
+          ]
+        },
+        {
+          "rarity": 3,
+          "raritySid": "epic",
+          "mobFlags": 0,
+          "radii": [
+            57.0
+          ],
+          "fullRecordObservations": 10,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 11318,
+              "connection": "page:45462.41",
+              "relativeMs": 103230,
+              "epoch": 1,
+              "tick": 51836687,
+              "handle": 256562284,
+              "offset": 950,
+              "radiusOffset": 960,
+              "radiusHex": "00006442",
+              "componentMask": 46170218,
+              "prefixEndOffset": 986,
+              "endOffset": 997,
+              "radius": 57.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 36,
+      "sid": "dandelion",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 26,
+          "distinctHandles": 5,
+          "samples": [
+            {
+              "sequence": 1359,
+              "connection": "page:45462.38",
+              "relativeMs": 26636,
+              "epoch": 1,
+              "tick": 51834791,
+              "handle": 520949245,
+              "offset": 631,
+              "radiusOffset": 641,
+              "radiusHex": "0000f041",
+              "componentMask": 37781610,
+              "prefixEndOffset": 667,
+              "endOffset": 677,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            36.0
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 8767,
+              "connection": "page:45462.39",
+              "relativeMs": 84773,
+              "epoch": 1,
+              "tick": 51836220,
+              "handle": 527019929,
+              "offset": 898,
+              "radiusOffset": 908,
+              "radiusHex": "00001042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 934,
+              "endOffset": 944,
+              "radius": 36.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            45.0
+          ],
+          "fullRecordObservations": 20,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 8383,
+              "connection": "page:45462.39",
+              "relativeMs": 82057,
+              "epoch": 1,
+              "tick": 51836150,
+              "handle": 522301505,
+              "offset": 680,
+              "radiusOffset": 690,
+              "radiusHex": "00003442",
+              "componentMask": 37781610,
+              "prefixEndOffset": 716,
+              "endOffset": 726,
+              "radius": 45.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 40,
+      "sid": "ant_egg",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 36,
+          "distinctHandles": 9,
+          "samples": [
+            {
+              "sequence": 12181,
+              "connection": "page:45462.45",
+              "relativeMs": 114037,
+              "epoch": 1,
+              "tick": 45058515,
+              "handle": 995411512,
+              "offset": 1539,
+              "radiusOffset": 1549,
+              "radiusHex": "0000f041",
+              "componentMask": 37781610,
+              "prefixEndOffset": 1575,
+              "endOffset": 1585,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 1,
+          "raritySid": "unusual",
+          "mobFlags": 0,
+          "radii": [
+            36.0
+          ],
+          "fullRecordObservations": 4,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 13877,
+              "connection": "page:45462.45",
+              "relativeMs": 125207,
+              "epoch": 1,
+              "tick": 45058848,
+              "handle": 1007600617,
+              "offset": 937,
+              "radiusOffset": 947,
+              "radiusHex": "00001042",
+              "componentMask": 37781610,
+              "prefixEndOffset": 973,
+              "endOffset": 983,
+              "radius": 36.0
+            }
+          ]
+        },
+        {
+          "rarity": 2,
+          "raritySid": "rare",
+          "mobFlags": 0,
+          "radii": [
+            45.0
+          ],
+          "fullRecordObservations": 55,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 13557,
+              "connection": "page:45462.44",
+              "relativeMs": 123172,
+              "epoch": 1,
+              "tick": 45058786,
+              "handle": 1052444211,
+              "offset": 76,
+              "radiusOffset": 86,
+              "radiusHex": "00003442",
+              "componentMask": 37781610,
+              "prefixEndOffset": 112,
+              "endOffset": 122,
+              "radius": 45.0
+            }
+          ]
+        },
+        {
+          "rarity": 3,
+          "raritySid": "epic",
+          "mobFlags": 0,
+          "radii": [
+            57.0
+          ],
+          "fullRecordObservations": 10,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 18269,
+              "connection": "page:45462.48",
+              "relativeMs": 157441,
+              "epoch": 1,
+              "tick": 45059792,
+              "handle": 1073779014,
+              "offset": 143,
+              "radiusOffset": 153,
+              "radiusHex": "00006442",
+              "componentMask": 37781610,
+              "prefixEndOffset": 179,
+              "endOffset": 189,
+              "radius": 57.0
+            }
+          ]
+        },
+        {
+          "rarity": 4,
+          "raritySid": "legendary",
+          "mobFlags": 0,
+          "radii": [
+            90.0
+          ],
+          "fullRecordObservations": 16,
+          "distinctHandles": 3,
+          "samples": [
+            {
+              "sequence": 21776,
+              "connection": "page:45462.45",
+              "relativeMs": 180992,
+              "epoch": 1,
+              "tick": 45060494,
+              "handle": 1078067399,
+              "offset": 36,
+              "radiusOffset": 46,
+              "radiusHex": "0000b442",
+              "componentMask": 37781610,
+              "prefixEndOffset": 72,
+              "endOffset": 82,
+              "radius": 90.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mobType": 68,
+      "sid": "worm",
+      "tiers": [
+        {
+          "rarity": 0,
+          "raritySid": "common",
+          "mobFlags": 0,
+          "radii": [
+            30.0
+          ],
+          "fullRecordObservations": 15,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 16466,
+              "connection": "page:45462.47",
+              "relativeMs": 145121,
+              "epoch": 1,
+              "tick": 45059431,
+              "handle": 1056572995,
+              "offset": 44,
+              "radiusOffset": 54,
+              "radiusHex": "0000f041",
+              "componentMask": 46170218,
+              "prefixEndOffset": 80,
+              "endOffset": 91,
+              "radius": 30.0
+            }
+          ]
+        },
+        {
+          "rarity": 4,
+          "raritySid": "legendary",
+          "mobFlags": 0,
+          "radii": [
+            90.0
+          ],
+          "fullRecordObservations": 10,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 31148,
+              "connection": "page:45462.44",
+              "relativeMs": 241436,
+              "epoch": 1,
+              "tick": 45062403,
+              "handle": 1025419961,
+              "offset": 517,
+              "radiusOffset": 527,
+              "radiusHex": "0000b442",
+              "componentMask": 46170218,
+              "prefixEndOffset": 553,
+              "endOffset": 564,
+              "radius": 90.0
+            }
+          ]
+        },
+        {
+          "rarity": 5,
+          "raritySid": "mythic",
+          "mobFlags": 0,
+          "radii": [
+            150.0
+          ],
+          "fullRecordObservations": 10,
+          "distinctHandles": 2,
+          "samples": [
+            {
+              "sequence": 29219,
+              "connection": "page:45462.47",
+              "relativeMs": 229047,
+              "epoch": 1,
+              "tick": 45062006,
+              "handle": 1026670822,
+              "offset": 598,
+              "radiusOffset": 608,
+              "radiusHex": "00001643",
+              "componentMask": 46170218,
+              "prefixEndOffset": 634,
+              "endOffset": 645,
+              "radius": 150.0
+            }
+          ]
+        },
+        {
+          "rarity": 6,
+          "raritySid": "ultra",
+          "mobFlags": 0,
+          "radii": [
+            240.0
+          ],
+          "fullRecordObservations": 5,
+          "distinctHandles": 1,
+          "samples": [
+            {
+              "sequence": 30075,
+              "connection": "page:45462.44",
+              "relativeMs": 234518,
+              "epoch": 1,
+              "tick": 45062183,
+              "handle": 482794205,
+              "offset": 715,
+              "radiusOffset": 725,
+              "radiusHex": "00007043",
+              "componentMask": 46170218,
+              "prefixEndOffset": 751,
+              "endOffset": 762,
+              "radius": 240.0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "runtimePolicy": {
+    "fixedCommonRadii": {
+      "ladybug": 30.0,
+      "bee": 25.0,
+      "ant_baby": 17.5,
+      "ant_worker": 20.0,
+      "ant_soldier": 20.0,
+      "ant_queen": 40.0,
+      "ant_hole": 40.0,
+      "beetle": 40.0,
+      "hornet": 30.0,
+      "centipede": 35.0,
+      "centipede_body": 35.0,
+      "spider": 17.0,
+      "bumble_bee": 30.0,
+      "dandelion": 30.0,
+      "ant_egg": 30.0,
+      "worm": 30.0
+    },
+    "rock": {
+      "commonRadiusMin": 25,
+      "commonRadiusMax": 50,
+      "distribution": "uniform seeded local fit",
+      "measuredNormalizedCommonMin": 26.53276252746582,
+      "measuredNormalizedCommonMax": 49.58899688720703
+    },
+    "summons": {
+      "soldierAntUltraWireRadius": 40,
+      "beetleUltraWireRadius": 80,
+      "radiusScale": 0.25,
+      "beetleCommonRadiusStatus": "inferred as 40 using the local quarter-size summon policy; only the allied Ultra radius is directly measured"
+    }
+  },
+  "limitations": [
+    "Full-record scanning with known component layouts and following-record boundary checks is not a complete world replay.",
+    "Repeated snapshots on parallel sockets are counted as observations, not independent mobs or spawns.",
+    "The recording contains Garden before Ant Hell; all identified mob species in both portions are included.",
+    "Rock distribution bounds 25..50 and uniform sampling are fitted local choices, not measured official endpoints or distribution.",
+    "Soldier Ant and Beetle observations with mob flag 1 are allied summons. Their recorded radii must not replace wild Ultra radii.",
+    "Unobserved species and rarities retain existing local behavior; shared rarity multipliers remain a simulation policy where not measured."
+  ]
+}

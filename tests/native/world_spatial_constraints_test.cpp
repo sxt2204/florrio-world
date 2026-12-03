@@ -96,7 +96,7 @@ void crowds_and_walls() {
 
 void segments_and_summons() {
   auto instance = world();
-  instance->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::common, {30, 250});
+  instance->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::common, {40, 250});
   check_geometry(*instance);
   const auto* owner = instance->players().find_account(core::AccountId(1));
   instance->bodies().find(owner->body)->position = {25, 400};

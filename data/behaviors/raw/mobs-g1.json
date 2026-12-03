@@ -84,7 +84,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Ladybug.md",
-      "reference/wiki/zh/mobs/瓢虫.md"
+      "reference/wiki/zh/mobs/瓢虫.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "neutral",
     "aggroMinRarity": "rare",
@@ -94,7 +95,10 @@
     "attackKinds": ["contact"],
     "defenseKinds": [],
     "spawns": [],
-    "mechanics": {},
+    "mechanics": {
+      "idleSpeed": 120,
+      "movementResponse": 10
+    },
     "segments": null,
     "family": "ladybug"
   },
@@ -115,7 +119,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Bee.md",
-      "reference/wiki/zh/mobs/蜜蜂.md"
+      "reference/wiki/zh/mobs/蜜蜂.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "neutral",
     "aggroMinRarity": "rare",
@@ -125,7 +130,10 @@
     "attackKinds": ["contact"],
     "defenseKinds": [],
     "spawns": [],
-    "mechanics": {},
+    "mechanics": {
+      "idleSpeed": 125,
+      "movementResponse": 10
+    },
     "segments": null,
     "family": "bee"
   },
@@ -146,7 +154,8 @@
     ],
     "evidence": [
       "reference/wiki/zh/mobs/幼蚁.md",
-      "reference/wiki/en/mobs/Ant_Hell.md"
+      "reference/wiki/en/mobs/Ant_Hell.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "passive",
     "aggroMinRarity": null,
@@ -156,7 +165,10 @@
     "attackKinds": ["contact"],
     "defenseKinds": [],
     "spawns": [],
-    "mechanics": {},
+    "mechanics": {
+      "idleSpeed": 125,
+      "movementResponse": 10
+    },
     "segments": null,
     "family": "ant"
   },
@@ -175,7 +187,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Worker_Ant.md",
-      "reference/wiki/zh/mobs/工蚁.md"
+      "reference/wiki/zh/mobs/工蚁.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "neutral",
     "aggroMinRarity": "common",
@@ -185,7 +198,11 @@
     "attackKinds": ["contact"],
     "defenseKinds": [],
     "spawns": [],
-    "mechanics": {},
+    "mechanics": {
+      "chaseSpeed": 300,
+      "idleSpeed": 125,
+      "movementResponse": 10
+    },
     "segments": null,
     "family": "ant"
   },
@@ -204,7 +221,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Soldier_Ant.md",
-      "reference/wiki/zh/mobs/兵蚁.md"
+      "reference/wiki/zh/mobs/兵蚁.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -214,7 +232,16 @@
     "attackKinds": ["contact"],
     "defenseKinds": [],
     "spawns": [],
-    "mechanics": {},
+    "mechanics": {
+      "chaseSpeed": 300,
+      "idleSpeed": 125,
+      "movementResponse": 10,
+      "aggroRadius": 300,
+      "aggroRadiusPerRadius": 8,
+      "aggroIncludesTargetRadius": 1,
+      "summonChaseSpeed": 300,
+      "ownerFollowDistance": 220
+    },
     "segments": null,
     "family": "ant"
   },
@@ -235,7 +262,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Queen_Ant.md",
-      "reference/wiki/zh/mobs/蚁后.md"
+      "reference/wiki/zh/mobs/蚁后.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -249,7 +277,9 @@
     ],
     "mechanics": {
       "eggRarityOffset": 1,
-      "soldierSummonCap": 20
+      "soldierSummonCap": 20,
+      "idleSpeed": 90,
+      "movementResponse": 10
     },
     "segments": null,
     "family": "ant"
@@ -313,7 +343,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Beetle.md",
-      "reference/wiki/zh/mobs/甲虫.md"
+      "reference/wiki/zh/mobs/甲虫.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -323,7 +354,11 @@
     "attackKinds": ["contact"],
     "defenseKinds": [],
     "spawns": [],
-    "mechanics": {},
+    "mechanics": {
+      "summonChaseSpeed": 350,
+      "ownerFollowDistance": 220,
+      "movementResponse": 6
+    },
     "segments": null,
     "family": "beetle"
   },
@@ -348,7 +383,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Hornet.md",
-      "reference/wiki/zh/mobs/黄蜂.md"
+      "reference/wiki/zh/mobs/黄蜂.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -365,7 +401,10 @@
       "fastFireMinRarity": "legendary",
       "superSummonMinRarity": "super",
       "superSummonCount": 5,
-      "superSpinMissileVolleys": 3
+      "superSpinMissileVolleys": 3,
+      "chaseSpeed": 300,
+      "idleSpeed": 90,
+      "movementResponse": 10
     },
     "segments": null,
     "family": "hornet"
@@ -388,7 +427,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Centipede.md",
-      "reference/wiki/zh/mobs/蜈蚣.md"
+      "reference/wiki/zh/mobs/蜈蚣.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "neutral",
     "aggroMinRarity": "rare",
@@ -401,7 +441,8 @@
     "mechanics": {
       "segmentCount": 10,
       "massiveSegmentMaxCount": 50,
-      "massiveSpawnMaxRarity": "rare"
+      "massiveSpawnMaxRarity": "rare",
+      "idleSpeed": 25
     },
     "segments": {"bodySid": "centipede_body", "count": 10},
     "family": "centipede"
@@ -423,7 +464,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Centipede.md",
-      "reference/wiki/zh/mobs/蜈蚣（身体）.md"
+      "reference/wiki/zh/mobs/蜈蚣（身体）.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "neutral",
     "aggroMinRarity": "rare",
@@ -435,7 +477,9 @@
     "spawns": [],
     "mechanics": {
       "segmentCount": 10,
-      "respawnsAsHeadWhenCut": true
+      "respawnsAsHeadWhenCut": true,
+      "chaseSpeed": 35,
+      "idleSpeed": 25
     },
     "segments": {"bodySid": null, "count": 10},
     "family": "centipede"
@@ -697,7 +741,8 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Spider.md",
-      "reference/wiki/zh/mobs/蜘蛛.md"
+      "reference/wiki/zh/mobs/蜘蛛.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -711,7 +756,10 @@
       "webTrailMinRarity": "legendary",
       "giantWebMinRarity": "super",
       "giantWebSpinTurns": 3,
-      "speedUpMinRarity": "legendary"
+      "speedUpMinRarity": "legendary",
+      "chaseSpeed": 300,
+      "aggroRadius": 1200,
+      "movementResponse": 10
     },
     "segments": null,
     "family": "spider"

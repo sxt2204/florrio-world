@@ -147,6 +147,7 @@ struct MobBrain {
   double memory_until{};
   core::Vec2 home;
   core::Vec2 wander_direction{1, 0};
+  core::Vec2 movement_velocity;
   double wander_until{};
   double phase{};
   double attack_timer{};
@@ -554,7 +555,11 @@ class WorldInstance {
                                         core::EntityId ignore = {}) const;
   [[nodiscard]] std::optional<core::Vec2> free_near(core::Vec2 position, double radius,
                                                     core::EntityId ignore = {}) const;
-  core::EntityId spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position);
+  [[nodiscard]] double sample_mob_radius(Mob kind, Rarity rarity, double scale = 1.0);
+  core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position,
+                                      double radius);
+  core::EntityId spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
+                               double radius_scale = 1.0);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
   void rebuild_index(bool include_dead) const;

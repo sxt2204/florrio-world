@@ -499,6 +499,166 @@ void continuous_contacts_knockback_and_death_life() {
         "queued old-life controls cannot act on the respawn");
 }
 
+void summon_body_contacts() {
+  auto instance = make_world();
+  const auto owner = player(*instance).account;
+  const auto owner_life = player(*instance).life;
+  const auto origin = instance->spawn_point();
+  const auto position = origin + core::Vec2{300, 0};
+  const auto summon = instance->spawn_mob(w::Mob::ant_soldier, position, 30, 100);
+  auto* summoned = instance->profile(summon);
+  summoned->owner = owner;
+  summoned->owner_life = owner_life;
+  summoned->damage = 15;
+  summoned->armor = 0;
+  summoned->status.shock_until = instance->elapsed() + 2;
+  check(instance->bodies().find(summon)->life != owner_life,
+        "summoned mob retains its own body life separately from its owner's life");
+  const auto target = instance->spawn_mob(w::Mob::ant_worker, position, 30, 100);
+  instance->profile(target)->damage = 7;
+  instance->profile(target)->armor = 0;
+  instance->profile(target)->status.shock_until = instance->elapsed() + 2;
+  instance->step(0.05);
+  check(instance->profile(target)->health == 85 && instance->profile(summon)->health == 93,
+        "summon and hostile mob exchange body damage exactly once per contact");
+  check(std::ranges::any_of(instance->events(), [&](const auto& event) {
+          return event.type == "health-change" && event.entity == target &&
+                 event.attacker == summon && event.owner == owner &&
+                 event.attacker_life == owner_life && event.value == -15;
+        }),
+        "summon damage records its owner's account and life for credit");
+  instance->profile(target)->status.shock_until = instance->elapsed();
+  instance->profile(target)->aggro_radius = 40;
+  instance->bodies().find(target)->position = position;
+  instance->bodies().find(summon)->position = position + core::Vec2{0, 150};
+  instance->step(0.05);
+  const auto retaliation = instance->bodies().find(target)->position - position;
+  check(retaliation.y > 0.01 && std::abs(retaliation.x) < 0.01,
+        "provoked wild mob pursues the living summon beyond aggro range instead of its owner");
+  instance->profile(target)->health = 10;
+  instance->bodies().find(target)->position = position;
+  instance->bodies().find(summon)->position = position;
+  instance->step(0.05);
+  check(!instance->bodies().find(target), "a summon can kill its hostile contact target");
+  check(std::ranges::any_of(instance->events(), [&](const auto& event) {
+          return event.type == "death" && event.entity == target && event.attacker == summon &&
+                 event.owner == owner && event.attacker_life == owner_life;
+        }) && std::ranges::any_of(instance->events(), [&](const auto& event) {
+          return event.type == "reward-contribution" && event.entity == target &&
+                 event.owner == owner && event.value == 25;
+        }),
+        "summon kills preserve owner attribution and applied-damage contribution");
+
+  auto peaceful = make_world();
+  peaceful->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  peaceful->enqueue_fixture("empty");
+  peaceful->step(0.05);
+  const auto center = peaceful->spawn_point();
+  const auto second_player = peaceful->players().find_account(core::AccountId(2));
+  peaceful->bodies().find(second_player->body)->position = center;
+  std::vector<core::EntityId> friends;
+  for (const auto account : {core::AccountId(1), core::AccountId(1), core::AccountId(2)}) {
+    const auto* record = peaceful->players().find_account(account);
+    const auto ally = peaceful->spawn_mob(w::Mob::ant_soldier, center, 30, 100);
+    auto* value = peaceful->profile(ally);
+    value->owner = account;
+    value->owner_life = record->life;
+    value->damage = 15;
+    value->status.shock_until = peaceful->elapsed() + 2;
+    friends.push_back(ally);
+  }
+  const auto digger_position = center + core::Vec2{600, 0};
+  const auto digger = peaceful->spawn_mob(w::Mob::digger, digger_position, 30, 100);
+  peaceful->profile(digger)->damage = 15;
+  peaceful->profile(digger)->status.shock_until = peaceful->elapsed() + 2;
+  friends.push_back(digger);
+  const auto near_digger = peaceful->spawn_mob(w::Mob::ant_soldier, digger_position, 30, 100);
+  peaceful->profile(near_digger)->owner = core::AccountId(1);
+  peaceful->profile(near_digger)->owner_life = player(*peaceful).life;
+  peaceful->profile(near_digger)->damage = 15;
+  peaceful->profile(near_digger)->status.shock_until = peaceful->elapsed() + 2;
+  friends.push_back(near_digger);
+  std::vector<core::EntityId> wild;
+  for (unsigned index = 0; index < 2; ++index) {
+    const auto mob = peaceful->spawn_mob(w::Mob::ant_worker, center + core::Vec2{300, 0}, 30, 100);
+    peaceful->profile(mob)->damage = 15;
+    peaceful->profile(mob)->status.shock_until = peaceful->elapsed() + 2;
+    wild.push_back(mob);
+  }
+  peaceful->step(0.05);
+  for (const auto& [account, record] : peaceful->players().records()) {
+    (void)account;
+    check(peaceful->profile(record.body)->health == 200,
+          "summon body contacts do not hurt their owner or another flower");
+  }
+  for (const auto ally : friends) {
+    check(peaceful->profile(ally)->health == 100,
+          "summons sharing or differing in owner do not damage each other");
+  }
+  check(peaceful->profile(wild[0])->health == 100 && peaceful->profile(wild[1])->health == 100 &&
+            (peaceful->bodies().find(wild[0])->position -
+             peaceful->bodies().find(wild[1])->position).length() >= 60,
+        "wild mobs separate normally without newly damaging one another");
+}
+
+void retaliation_targets_current_owner() {
+  enum class OwnerState { alive, dead, respawned, departed };
+  for (const auto source_kind : {w::EntityKind::petal, w::EntityKind::projectile}) {
+    for (const auto owner_state : {OwnerState::alive, OwnerState::dead,
+                                  OwnerState::respawned, OwnerState::departed}) {
+      auto instance = make_world();
+      const auto source_life = player(*instance).life;
+      if (owner_state == OwnerState::dead || owner_state == OwnerState::respawned) {
+        instance->enqueue_kill(source_life);
+        instance->step(0.05);
+      }
+      if (owner_state == OwnerState::respawned) {
+        instance->enqueue_respawn(core::ConnectionId(1), source_life);
+        instance->step(0.05);
+        check(player(*instance).life != source_life, "retaliation fixture has an old life");
+      }
+      if (owner_state == OwnerState::departed) {
+        instance->enqueue_leave(core::ConnectionId(1), sim::LeaveKind::transfer);
+        instance->step(0.05);
+      }
+      instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+      instance->enqueue_fixture("empty");
+      instance->step(0.05);
+      const auto origin = instance->spawn_point();
+      const auto mob_position = origin + core::Vec2{300, 0};
+      const auto bystander = instance->players().find_account(core::AccountId(2))->body;
+      instance->bodies().find(bystander)->position = mob_position + core::Vec2{0, 150};
+      if (owner_state == OwnerState::alive || owner_state == OwnerState::respawned) {
+        instance->bodies().find(player(*instance).body)->position = origin;
+      }
+      const auto mob = instance->spawn_mob_from_catalog(
+          w::Mob::ant_worker, w::Rarity::common, mob_position);
+      instance->profile(mob)->health = instance->profile(mob)->max_health = 10000;
+      instance->profile(mob)->damage = 0;
+      instance->profile(mob)->aggro_radius = 200;
+      const auto source = instance->spawn_entity(source_kind, "Retaliation source", mob_position,
+                                                 4, 100, core::AccountId(1), source_life);
+      instance->profile(source)->orbit = source_kind == w::EntityKind::petal;
+      instance->profile(source)->damage = 10;
+      instance->profile(source)->lifetime = 1;
+      instance->step(0.05);
+      check(instance->profile(mob)->health < 10000,
+            "petal/projectile damage reaches the neutral ant");
+      instance->erase_entity(source);
+      const auto before = instance->bodies().find(mob)->position;
+      instance->step(0.05);
+      const auto movement = instance->bodies().find(mob)->position - before;
+      if (owner_state == OwnerState::alive) {
+        check(movement.x < -0.01 && std::abs(movement.y) < 0.01,
+              "neutral ant pursues the actual owner beyond aggro range, ignoring a nearer flower");
+      } else {
+        check(movement.x > 0.01 && std::abs(movement.y) < 0.01,
+              "damage from a dead, old-life or departed owner cannot aggro a nearby bystander");
+      }
+    }
+  }
+}
+
 void pursuit_determinism_and_event_bounds() {
   auto first = make_world();
   auto second = make_world();
@@ -543,6 +703,8 @@ int main() {
     orbit_rose_and_projectile();
     sparse_equipment_orbit();
     continuous_contacts_knockback_and_death_life();
+    summon_body_contacts();
+    retaliation_targets_current_owner();
     pursuit_determinism_and_event_bounds();
   } catch (const std::exception& error) {
     std::cerr << "combat test threw: " << error.what() << '\n';

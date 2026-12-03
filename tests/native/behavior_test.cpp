@@ -392,6 +392,94 @@ void sacrifice_on_death() {
   check(events(*instance, "petal-broken") >= 1, "Sacrifice is consumed by the death");
 }
 
+std::unique_ptr<w::WorldInstance> calibration_world() {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":100,"height":100,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+    "playableRegion":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+    "spawn":[3000,3000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
+    "respawnAreas":[{"x":2900,"y":2900,"width":200,"height":200,"center":[3000,3000]}]
+  })");
+  auto result = std::make_unique<w::WorldInstance>(core::WorldInstanceId(43), std::move(map),
+                                                  7, content_catalog());
+  result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  result->enqueue_fixture("empty");
+  result->step(0.05);
+  return result;
+}
+
+void recorded_ant_hell_motion() {
+  // Bracket the locally fitted sight range, using real sizes and the player radius.
+  struct SightBracket { w::Rarity rarity; double inside; double outside; };
+  for (const auto bracket : {SightBracket{w::Rarity::common, 470, 500},
+                             SightBracket{w::Rarity::epic, 610, 650},
+                             SightBracket{w::Rarity::mythic, 1100, 1150}}) {
+    for (const bool inside : {false, true}) {
+      auto instance = calibration_world();
+      const auto origin = instance->bodies().find(player(*instance).body)->position;
+      const auto start = origin + core::Vec2{inside ? bracket.inside : bracket.outside, 0};
+      const auto mob = instance->spawn_mob_from_catalog(w::Mob::ant_soldier, bracket.rarity, start);
+      instance->step(0.05);
+      const double dx = instance->bodies().find(mob)->position.x - start.x;
+      check(inside ? dx < 0 : dx > 0,
+            "recorded Soldier Ant sight range scales with its real body radius");
+    }
+  }
+
+  for (const auto rarity : {w::Rarity::common, w::Rarity::mythic}) {
+    for (const double dt : {0.01, 0.05}) {
+      auto instance = calibration_world();
+      const auto body = player(*instance).body;
+      const core::Vec2 start{3450, 3000};
+      const auto mob = instance->spawn_mob_from_catalog(w::Mob::ant_soldier, rarity, start);
+      instance->profile(mob)->damage = 0;
+      for (int tick = 0; tick < static_cast<int>(0.3 / dt + 0.5); ++tick) instance->step(dt);
+      const auto warm = instance->bodies().find(mob)->position;
+      for (int tick = 0; tick < static_cast<int>(0.5 / dt + 0.5); ++tick) instance->step(dt);
+      const double displacement = (instance->bodies().find(mob)->position - warm).length();
+      check(displacement > 147 && displacement < 151,
+            "Common and Mythic soldiers sustain 300 units/s across simulation step sizes");
+      check(instance->profile(body)->health > 0, "calibration stays outside body contact");
+    }
+  }
+
+  auto neutral = calibration_world();
+  const auto worker = neutral->spawn_mob_from_catalog(w::Mob::ant_worker, w::Rarity::common,
+                                                       {3300, 3000});
+  step(*neutral, 10);
+  check(neutral->bodies().find(worker)->position.x > 3300,
+        "an unprovoked Worker Ant continues wandering despite a nearby flower");
+
+  auto summons = calibration_world();
+  const auto beetle = summons->spawn_mob_from_catalog(w::Mob::beetle, w::Rarity::ultra,
+                                                       {3600, 3000});
+  summons->profile(beetle)->radius = 80;
+  summons->profile(beetle)->display_radius = 80;
+  summons->profile(beetle)->owner = player(*summons).account;
+  summons->profile(beetle)->owner_life = player(*summons).life;
+  summons->spawn_mob_from_catalog(w::Mob::digger, w::Rarity::common, {3400, 3000});
+  const auto rock = summons->spawn_mob_from_catalog(w::Mob::rock, w::Rarity::common, {4000, 3000});
+  step(*summons, 4);
+  check(summons->bodies().find(beetle)->position.x > 3600,
+        "a summoned Beetle chases hostile mobs while ignoring its owner and a closer NPC");
+  summons->erase_entity(rock);
+  const auto before_follow = summons->bodies().find(beetle)->position;
+  step(*summons, 12);
+  check(summons->bodies().find(beetle)->position.x < before_follow.x,
+        "a summoned Beetle follows its owner after its hostile target disappears");
+
+  auto bait = calibration_world();
+  const auto soldier = bait->spawn_mob_from_catalog(w::Mob::ant_soldier, w::Rarity::common,
+                                                     {3600, 3000});
+  const auto ally = bait->spawn_mob_from_catalog(w::Mob::beetle, w::Rarity::common, {3900, 3000});
+  bait->profile(ally)->owner = player(*bait).account;
+  bait->profile(ally)->owner_life = player(*bait).life;
+  step(*bait, 4);
+  check(bait->bodies().find(soldier)->position.x > 3600,
+        "wild soldiers can acquire friendly summoned mobs inside their sight range");
+}
+
 }  // namespace
 
 int main() {
@@ -414,6 +502,7 @@ int main() {
     mecha_cogwheels();
     silverfish_carry();
     structure_summons();
+    recorded_ant_hell_motion();
   } catch (const std::exception& error) {
     std::cerr << "behaviour test threw: " << error.what() << '\n';
     return 1;

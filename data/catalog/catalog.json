@@ -108,7 +108,7 @@
   ],
   "localSimulation": {
     "status": "LOCAL-CHOICE",
-    "note": "Only ids/sids/names and displayed tooltip/drop values come from the frozen client. Starting loadout, radius and ai values are local development choices; they do not claim official server rules. See docs/catalog.md.",
+    "note": "Only ids/sids/names and displayed tooltip/drop values come from the frozen client. Starting loadout and default ai values are local development choices. Selected mob radii use recording evidence; fitted and unmeasured values remain local choices. See docs/catalog.md and docs/protocol/evidence/ant-hell-radii.json.",
     "startingPetals": [
       "basic",
       "basic",
@@ -34196,7 +34196,9 @@
       "role": "mob",
       "ai": "stationary",
       "simulation": {
-        "radius": 30.0
+        "radius": 37.5,
+        "radiusMin": 25.0,
+        "radiusMax": 50.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -35383,7 +35385,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 25.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -35740,7 +35742,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 24.0
+        "radius": 17.5
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -36099,7 +36101,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 20.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -36452,7 +36454,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 20.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -36807,7 +36809,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 40.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -37160,7 +37162,7 @@
       "role": "mob",
       "ai": "stationary",
       "simulation": {
-        "radius": 30.0
+        "radius": 40.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -37515,7 +37517,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 40.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -38319,7 +38321,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 35.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -38674,7 +38676,7 @@
       "parentId": 12,
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 35.0
       },
       "evidence": {
         "source": "reference/2026-11-30/analysis/catalog-candidates.json",
@@ -40608,7 +40610,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 17.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",
@@ -47537,7 +47539,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 18.0
+        "radius": 30.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/mobs.jsonl",

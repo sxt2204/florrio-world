@@ -74,6 +74,8 @@ struct MobDefinition {
   MobRole role{MobRole::mob};
   MobAI ai{MobAI::chase};
   double simulation_radius{30};
+  double simulation_radius_min{30};
+  double simulation_radius_max{30};
   RarityTable<MobRarityRules> rarities;
   std::vector<MobDropDefinition> drops;
 };

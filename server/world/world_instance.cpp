@@ -30,10 +30,6 @@ std::uint64_t first_life(core::WorldInstanceId id) {
   return ((id.value() - 1) << 32) + 1;
 }
 
-double mob_radius_for_rarity(const MobDefinition& definition, Rarity rarity) {
-  return radius_for_rarity(definition.simulation_radius, rarity);
-}
-
 // Interpolate Garden's difficulty bands. Relative rarity weights and
 // population timing are local settings, independent of the client display.
 double rarity_center(double difficulty) {
@@ -995,7 +991,8 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
     const auto owner = value->owner;
     const auto life = value->owner_life;
     const auto rarity = value->rarity;
-    const auto summoned = spawn_mob_near(ability.summon_kind, rarity, position);
+    const auto summoned = spawn_mob_near(ability.summon_kind, rarity, position,
+                                         summoned_mob_radius_scale(ability.summon_kind));
     if (summoned.valid()) {
       auto& minion = profiles_.at(summoned);
       minion.owner = owner;
@@ -1181,7 +1178,7 @@ void WorldInstance::update_spawn_areas() {
           supported = false;
           break;
         }
-        const double radius = definition ? mob_radius_for_rarity(*definition, *rarity)
+        const double radius = definition ? sample_mob_radius(choice->kind, *rarity)
                                          : map_object_radius_for_rarity(choice->map_object, *rarity);
         if (!area.contains(position) || map_->blocked(position, std::max(radius, player_radius))) {
           continue;
@@ -1192,7 +1189,7 @@ void WorldInstance::update_spawn_areas() {
         }
         core::EntityId entity;
         if (definition) {
-          entity = spawn_mob_from_catalog(choice->kind, *rarity, position);
+          entity = spawn_mob_with_radius(choice->kind, *rarity, position, radius);
         } else {
           const auto& object = map_object_definition(choice->map_object);
           const double health = object.health;
@@ -1625,6 +1622,23 @@ core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double ra
   return entity;
 }
 core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity, core::Vec2 position) {
+  return spawn_mob_with_radius(kind, rarity, position, sample_mob_radius(kind, rarity));
+}
+double WorldInstance::sample_mob_radius(Mob kind, Rarity rarity, double scale) {
+  const auto& definition = mob_definition(kind);
+  if (!definition.rarities[rarity]) {
+    throw std::invalid_argument("Mob rarity is not present in the catalog: " +
+                                std::string(mob_sid(kind)));
+  }
+  const double common_radius =
+      definition.simulation_radius_min == definition.simulation_radius_max
+          ? definition.simulation_radius
+          : std::lerp(definition.simulation_radius_min, definition.simulation_radius_max,
+                      rng_.unit(core::RngStream::ecology));
+  return radius_for_rarity(common_radius, rarity) * scale;
+}
+core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity,
+                                                   core::Vec2 position, double radius) {
   const auto& definition = mob_definition(kind);
   if (!definition.rarities[rarity]) {
     throw std::invalid_argument("Mob rarity is not present in the catalog: " +
@@ -1632,7 +1646,6 @@ core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity, co
   }
   const auto& rules = *definition.rarities[rarity];
   const double health = rules.health.value_or(1.0);
-  const double radius = mob_radius_for_rarity(definition, rarity);
   const auto entity = spawn_mob(kind, position, radius, health);
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
@@ -1665,8 +1678,6 @@ core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity, co
         value.poison_seconds = 3.0;
       }
     }
-    value.aggro_radius =
-        combat_rules_.mob_aggro_radius * behavior_value.mechanic("aggroRadiusScale", 1.0);
     if (behavior_value.segment_body != Mob::none && behavior_value.segment_count > 1) {
       core::EntityId leader = entity;
       const core::Vec2 spacing{radius * 2 + 0.01, 0};

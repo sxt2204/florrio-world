@@ -258,7 +258,10 @@
       "laysPollenWhileAlive": true,
       "pollenSizeScalesWithRarity": true,
       "immuneToLightBulbAndHoney": true,
-      "provokedByUranium": true
+      "provokedByUranium": true,
+      "idleSpeed": 400,
+      "chaseSpeed": 400,
+      "movementResponse": 10
     },
     "segments": null,
     "family": "bee",
@@ -271,7 +274,8 @@
       "chase behaviour once provoked by Uranium"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Bumble_Bee.md"
+      "reference/wiki/en/mobs/Bumble_Bee.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ]
   },
   {

@@ -63,7 +63,9 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 - `startingPetals`：五个 `basic` 活动槽。账号首次登录获得 5 Common Basic 和 1 Common Rose；库存数量包含装备中的副本，Rose 保留在库存。赠送规则是本项目的明确产品选择，取代旧的 Basic/Rose/Missile 占位。
 - `petalEffect` / `mobAi`：W3 的占位分类，只服务旧显示与旧生成路径。W4 起真实机理由
   `data/behaviors/behaviors.json` 驱动（见 [behaviors.md](behaviors.md)），这两个字段不再决定行为。
-- 每个条目的 `simulation.radius` 是 Common 碰撞/显示基础半径的本地值，不是导出字段。Common–Super 使用 Target Dummy 录制得到的 `1/1.2/1.5/1.9/3/5/8/13` 倍率；应用到其他物种是本地规则，Eternal/Unique 保留原本地值，见[分析工具与证据边界](../tools/recording/README.md)。
+- 每个条目的 `simulation.radius` 是 Common 碰撞/显示基础半径，不是 tooltip 导出字段。Ant-Hell 录制（含前段 Garden）的 4,252 条通过布局与下一记录边界检查的 full 记录覆盖 17 种 Mob，现按实测修正 Bee 25、Baby Ant 17.5、Worker/Soldier Ant 20、Queen Ant/Ant Hole 40、Centipede 及身体 35、Spider 17、Ant Egg 30；Ladybug、Hornet、Bumble Bee、Dandelion、Worm 的 30 与录制一致。
+- Rock 在同稀有度下有不同半径；`simulation.radiusMin/Max` 的 Common 范围 25–50 与均匀抽样是录制分布支持的本地拟合，未声称官方精确端点。每次出生只消耗一次种子 RNG，空间预检与最终碰撞/显示使用同一半径。
+- 录制中的 Ultra 友军 Soldier Ant 半径 40、Beetle 半径 80，均带 mob flag 1。召唤这两个物种使用野生半径的 0.25；Beetle 的 Common 40 由这一策略反推，录制未直接测到野生 Beetle。其他召唤物不外推此比例。Common–Super 使用 Target Dummy 的 `1/1.2/1.5/1.9/3/5/8/13` 倍率；未录到的物种/档位仍属本地规则，Eternal/Unique 保留原规则。完整原始值、偏移、handle、事件号和推断边界见 [Ant-Hell 半径证据](protocol/evidence/ant-hell-radii.json)。
 
 这些字段让 118/83 个条目都能被目录驱动地创建、查询和投影。W4 已把 118/118 花瓣、
 83/83 怪物的机理记录进 `data/behaviors/behaviors.json`，由 `mob_ai.cpp`、`petal_abilities.cpp`

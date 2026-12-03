@@ -741,7 +741,8 @@ void WorldInstance::resolve_contacts(double dt) {
     const bool orbiting_petal = first_profile->kind == EntityKind::petal && first_profile->orbit;
     const bool projectile = first_profile->kind == EntityKind::projectile;
     const bool player = first_profile->kind == EntityKind::player;
-    if (!orbiting_petal && !projectile && !player) {
+    const bool summon = first_profile->kind == EntityKind::mob && first_profile->owner.valid();
+    if (!orbiting_petal && !projectile && !player && !summon) {
       return;
     }
     if (projectile && !first_profile->owner.valid() && !first_profile->hostile) {
@@ -791,6 +792,10 @@ void WorldInstance::resolve_contacts(double dt) {
         }
       } else if (first_profile->owner.valid() || player || orbiting_petal) {
         valid_target = is_hostile_mob_body(*second_profile);
+        if (summon && valid_target && second_profile->mob != Mob::none) {
+          const auto allegiance = catalog_->mob_behavior(second_profile->mob).aggro;
+          valid_target = allegiance != MobAggro::ally && allegiance != MobAggro::npc;
+        }
       }
       if (!valid_target) {
         continue;
@@ -806,13 +811,15 @@ void WorldInstance::resolve_contacts(double dt) {
       const auto cause = projectile       ? "projectile-contact"
                          : orbiting_petal ? "petal-contact"
                                           : "body-contact";
+      const auto source_life = first_profile->owner_life.valid() ? first_profile->owner_life
+                                                               : first->life;
       record("collision", second->id, second->life, second->position, 0, cause, first->id,
-             first_profile->owner, first->life);
+             first_profile->owner, source_life);
       DamageEvent hit;
       hit.target = second->id;
       hit.attacker = first->id;
       hit.owner = first_profile->owner;
-      hit.attacker_life = first->life;
+      hit.attacker_life = source_life;
       hit.amount = -first_profile->damage;
       hit.kind = DamageKind::physical;
       hit.cause = cause;
@@ -1418,13 +1425,33 @@ void WorldInstance::apply_health_changes() {
             client_rarity(value->rarity) < client_rarity(*brain.behavior->aggro_min_rarity);
         // Passive mobs never retaliate from plain damage; only a forced
         // provocation (Uranium, Light Bulb) wakes them.
-        if (!gated && brain.behavior->aggro != MobAggro::object &&
+        // Petals and already-consumed projectiles provoke their living owner.
+        // A live friendly mob instead provokes retaliation against its own body.
+        // Require the damage's owner life so old sources cannot provoke after
+        // their flower dies, respawns or leaves this world.
+        const auto* owner = players_.find_account(change.owner);
+        const auto* owner_body = owner ? store_.find(owner->body) : nullptr;
+        const auto* owner_profile = owner ? profile(owner->body) : nullptr;
+        const bool current_owner =
+            owner && owner->phase == sim::PlayerPhase::alive &&
+            owner->life == change.attacker_life && owner_body && owner_body->alive &&
+            owner_body->life == owner->life && owner_profile &&
+            owner_profile->kind == EntityKind::player && owner_profile->owner == change.owner &&
+            owner_profile->health > 0;
+        if (!gated && current_owner && brain.behavior->aggro != MobAggro::object &&
             brain.behavior->aggro != MobAggro::passive) {
           brain.aggro = true;
           brain.provoked = true;
           brain.memory_until = elapsed_ + aggro_memory_seconds;
-          if (change.attacker.valid()) {
-            brain.target = change.attacker;
+          brain.target = owner->body;
+          const auto* attacker = store_.find(change.attacker);
+          const auto* attacker_profile = profile(change.attacker);
+          if (attacker && attacker->alive && attacker_profile &&
+              attacker_profile->kind == EntityKind::mob &&
+              attacker_profile->owner == change.owner &&
+              attacker_profile->owner_life == change.attacker_life &&
+              attacker_profile->health > 0) {
+            brain.target = attacker->id;
           }
         }
         brain.last_damage_time = elapsed_;

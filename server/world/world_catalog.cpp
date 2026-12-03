@@ -832,6 +832,15 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
     if (!(mob.simulation_radius > 0)) {
       throw core::JsonError("Catalog mob radius must be positive");
     }
+    mob.simulation_radius_min =
+        optional_number(simulation, "radiusMin").value_or(mob.simulation_radius);
+    mob.simulation_radius_max =
+        optional_number(simulation, "radiusMax").value_or(mob.simulation_radius);
+    if (!(mob.simulation_radius_min > 0 &&
+          mob.simulation_radius_min <= mob.simulation_radius &&
+          mob.simulation_radius <= mob.simulation_radius_max)) {
+      throw core::JsonError("Catalog mob radius range must contain its positive radius");
+    }
     const auto& drops = entry.at("drops");
     if (!drops.is_array()) {
       throw core::JsonError("Catalog mob drops must be an array");

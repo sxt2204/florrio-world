@@ -63,13 +63,18 @@
    "notes": "Common and Unusual Ladybugs are passive; Rare+ Ladybugs are neutral and start chasing whoever damaged or provoked them, continuing until either side dies or the Ladybug loses sight of the target. Idle movement is random straight lines of a few tiles separated by pauses, while the aggressive chase is a direct approach at moderate speed. When the flower or friendly unit that provoked it dies, the Ladybug returns to its passive state. Uranium and Light Bulb provoke it at any rarity.",
    "evidence": [
     "reference/wiki/en/mobs/Ladybug.md",
-    "reference/wiki/zh/mobs/瓢虫.md"
+    "reference/wiki/zh/mobs/瓢虫.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "aggression radius is not stated",
     "sight-loss / chase-abandon distance is not stated",
     "provoked chase speed is only given as the 'Moderate' move class"
-   ]
+   ],
+   "mechanics": {
+    "idleSpeed": 120,
+    "movementResponse": 10
+   }
   },
   "bee": {
    "aggro": "neutral",
@@ -82,12 +87,17 @@
    "notes": "Common and Unusual Bees are passive and only drift in slow random curves with pauses; Rare+ Bees are neutral and turn aggressive when damaged or provoked, then approach the target in a sine-wave path at moderately fast speed. Bee body damage is the highest base damage of any mob at Common rarity (50), and a Bee moves slightly faster than an unmodified player. Bees keep chasing until the target or the Bee dies, and revert to passive when the provoking unit dies.",
    "evidence": [
     "reference/wiki/en/mobs/Bee.md",
-    "reference/wiki/zh/mobs/蜜蜂.md"
+    "reference/wiki/zh/mobs/蜜蜂.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "aggression radius is not stated",
     "sine amplitude and wavelength of the chase path are not stated"
-   ]
+   ],
+   "mechanics": {
+    "idleSpeed": 125,
+    "movementResponse": 10
+   }
   },
   "ant_baby": {
    "aggro": "passive",
@@ -99,14 +109,19 @@
    "notes": "Baby Ants are passive and only wander randomly, never chasing the player. They are the only passive black-ant type in Ant Hell, and a destroyed Ant Egg can spawn an aggressive Baby Ant of the same rarity. Uranium use keeps a Baby Ant hostile instead of letting it fall back to passive. No English wiki page exists for this mob; the facts above come from the zh page and the Ant Hell overview page.",
    "evidence": [
     "reference/wiki/zh/mobs/幼蚁.md",
-    "reference/wiki/en/mobs/Ant_Hell.md"
+    "reference/wiki/en/mobs/Ant_Hell.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "no English page exists (mobs/Baby_Ant.md is absent); the zh page is the only dedicated source",
     "speedClass and aggression radius are not stated in either wiki",
     "Infobox Status/Move/Attack boxes are unavailable, so status/move/attack are left empty",
     "Ant Egg to Baby Ant spawn chance is 30% on the English Ant Hell page but about 10% on the zh page"
-   ]
+   ],
+   "mechanics": {
+    "idleSpeed": 125,
+    "movementResponse": 10
+   }
   },
   "ant_worker": {
    "aggro": "neutral",
@@ -119,12 +134,18 @@
    "notes": "Worker Ants are neutral at every rarity: they wander in random lines until damaged or provoked by Light Bulb, Honey or Uranium, then approach the attacker directly at moderate speed and keep chasing until one of them dies. When the provoking flower or friendly unit dies the ant returns to passive wandering. They also spawn from Ant Holes, and attacking a hole aggros every Worker Ant that belongs to it.",
    "evidence": [
     "reference/wiki/en/mobs/Worker_Ant.md",
-    "reference/wiki/zh/mobs/工蚁.md"
+    "reference/wiki/zh/mobs/工蚁.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "aggression radius is not stated",
     "rarity of Ant Hole summons is the parent's rarity but counts per hole are only given for the hole as a whole"
-   ]
+   ],
+   "mechanics": {
+    "chaseSpeed": 300,
+    "idleSpeed": 125,
+    "movementResponse": 10
+   }
   },
   "ant_soldier": {
    "aggro": "aggressive",
@@ -137,12 +158,23 @@
    "notes": "Soldier Ants are aggressive at every rarity: they idle by wandering randomly, then charge directly at moderate speed as soon as a flower or friendly unit enters the aggression radius, or when provoked by Light Bulb or Uranium. Their aggression radius is the smallest of any aggressive mob, so Poo can shrink it further and allow pulling them one at a time. Soldier Ants spawned by a Queen Ant follow the queen when they have no target.",
    "evidence": [
     "reference/wiki/en/mobs/Soldier_Ant.md",
-    "reference/wiki/zh/mobs/兵蚁.md"
+    "reference/wiki/zh/mobs/兵蚁.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "aggression radius value is not stated (only that it is the smallest of aggressive mobs)",
     "passive speed is described as 'slow' and aggressive as 'medium'; no numeric speeds given"
-   ]
+   ],
+   "mechanics": {
+    "chaseSpeed": 300,
+    "summonChaseSpeed": 300,
+    "idleSpeed": 125,
+    "aggroRadius": 300,
+    "aggroRadiusPerRadius": 8,
+    "aggroIncludesTargetRadius": 1,
+    "movementResponse": 10,
+    "ownerFollowDistance": 220
+   }
   },
   "ant_queen": {
    "aggro": "aggressive",
@@ -163,14 +195,19 @@
    "notes": "The Queen Ant chases her target directly at moderate speed but briefly stops in place every time she lays an egg. Eggs are one rarity below the queen and hatch Soldier Ants of that lower rarity; the hatchlings stay near her, return to her position if separated (ignoring other mobs and flowers on the way) and are capped at twenty summoned soldiers according to the zh page. Attacking the queen aggros the Soldier Ants she has already summoned. An Ant Hole releases one Queen Ant of the hole's rarity once the hole drops below 40% health, and a hole-spawned queen stops chasing past a certain distance from her hole.",
    "evidence": [
     "reference/wiki/en/mobs/Queen_Ant.md",
-    "reference/wiki/zh/mobs/蚁后.md"
+    "reference/wiki/zh/mobs/蚁后.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "egg-laying interval is not stated",
     "egg hatch timer is not stated",
     "the summoned-soldier cap (20) is given only on the zh page, not the English page",
     "idle movement is not described; 'wander' is inferred from her roaming aggressive state"
-   ]
+   ],
+   "mechanics": {
+    "idleSpeed": 90,
+    "movementResponse": 10
+   }
   },
   "ant_hole": {
    "aggro": "passive",
@@ -235,12 +272,18 @@
    "notes": "Beetles are aggressive at every rarity: entering the aggression radius, or provoking with Light Bulb or Uranium, makes them charge directly at moderately fast speed, faster than an unmodified player. They turn slowly and move slowly while turning, so circling them makes them overshoot. Beetles hatched from Beetle Eggs are yellow-tinted, summon-tagged and only aggro on hostile mobs and flowers; they do not damage the player.",
    "evidence": [
     "reference/wiki/en/mobs/Beetle.md",
-    "reference/wiki/zh/mobs/甲虫.md"
+    "reference/wiki/zh/mobs/甲虫.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "turn rate and aggression radius are not stated numerically",
     "no numeric speed beyond the 'Moderately Fast' move class"
-   ]
+   ],
+   "mechanics": {
+    "summonChaseSpeed": 350,
+    "movementResponse": 6,
+    "ownerFollowDistance": 220
+   }
   },
   "hornet": {
    "aggro": "aggressive",
@@ -267,14 +310,20 @@
    "notes": "Hornets are aggressive at every rarity: on aggro they approach to a fixed stand-off distance and hover there like a Crab, then spin 180 degrees and fire the missile on their back, taking recoil away from the target. Epic+ Hornets lead their shots by predicting target movement, and Legendary+ Hornets fire noticeably faster; missiles are separate entities with their own health and can be destroyed. At Super+ the Hornet also summons up to five Ultra Hornets from its back (never more than five alive at once) and, after a brief wind-up, performs a clockwise spinning attack that fires three volleys of missiles one rarity below itself.",
    "evidence": [
     "reference/wiki/en/mobs/Hornet.md",
-    "reference/wiki/zh/mobs/黄蜂.md"
+    "reference/wiki/zh/mobs/黄蜂.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "missile firing interval is not stated numerically",
     "preferred stand-off distance is not stated",
     "spin-attack duration is only given as 'several seconds'",
     "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description"
-   ]
+   ],
+   "mechanics": {
+    "chaseSpeed": 300,
+    "idleSpeed": 90,
+    "movementResponse": 10
+   }
   },
   "centipede": {
    "aggro": "neutral",
@@ -287,7 +336,8 @@
    "notes": "The head of a Garden Centipede wanders in random lines and is passive below Rare; Rare+ heads are neutral and chase whoever damaged them or triggered a nearby Light Bulb, at moderate speed. Each of the other nine segments simply follows the head or the segment it is attached to, so the chain trails the head's path, and destroying a middle segment promotes the segment behind it to a new head that chases the flower which broke the chain. A centipede therefore splits into two when cut in the middle, and each destroyed segment changes the chain's direction.",
    "evidence": [
     "reference/wiki/en/mobs/Centipede.md",
-    "reference/wiki/zh/mobs/蜈蚣.md"
+    "reference/wiki/zh/mobs/蜈蚣.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "aggression radius is not stated",
@@ -297,6 +347,9 @@
    "segments": {
     "bodySid": "centipede_body",
     "count": 10
+   },
+   "mechanics": {
+    "idleSpeed": 25
    }
   },
   "centipede_body": {
@@ -310,12 +363,17 @@
    "notes": "A body segment does not navigate: it follows the head or the segment it is attached to, so the whole chain trails the head's path. A body segment only acts like a head once the segment in front of it is destroyed, and it then chases the flower that destroyed that segment, splitting the centipede in two. Body segments carry the same health, body damage and armour as the head and roll their own drops independently. A body segment that would spawn inside a wall does not spawn at all.",
    "evidence": [
     "reference/wiki/en/mobs/Centipede.md",
-    "reference/wiki/zh/mobs/蜈蚣（身体）.md"
+    "reference/wiki/zh/mobs/蜈蚣（身体）.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "idle is inherited from the chain, not an independent wander state (schema has no 'follow' idle value)",
     "follow spacing and per-segment turn rate are not stated"
-   ]
+   ],
+   "mechanics": {
+    "chaseSpeed": 35,
+    "idleSpeed": 25
+   }
   },
   "centipede_evil": {
    "aggro": "aggressive",
@@ -479,14 +537,20 @@
    "notes": "Spiders are aggressive at every rarity with a much larger aggression radius than other aggressive mobs, and they chase directly, dealing poison damage on contact in addition to body damage. They are immune to Web and Electric Web (neither slows nor damages them) while from Legendary+ they lay webs of their own as they move, leaving a slowing trail; their speed is Moderate up to Epic and Moderately Fast from Legendary+, faster than an unmodified player. At Super+ they periodically spin in place three times and drop an enormous web that can pin most nearby players.",
    "evidence": [
     "reference/wiki/en/mobs/Spider.md",
-    "reference/wiki/zh/mobs/蜘蛛.md"
+    "reference/wiki/zh/mobs/蜘蛛.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "web-laying interval is not stated",
     "giant web radius is not stated (zh page estimates a diameter near 1000)",
     "poison duration is not stated, only per-hit poison totals and per-second values",
     "the three spins and the mob-faction ownership of its webs come from the zh page"
-   ]
+   ],
+   "mechanics": {
+    "chaseSpeed": 300,
+    "aggroRadius": 1200,
+    "movementResponse": 10
+   }
   },
   "scorpion": {
    "aggro": "aggressive",
@@ -630,13 +694,19 @@
    "summary": "Fast, erratic passive flyer that continuously drops damaging pollen behind itself.",
    "notes": "It moves quickly in an erratic pattern and lays damaging pieces of Pollen in its tracks for as long as it is alive; the pollen's size scales with the Bumble Bee's rarity, and pollen health/damage live in the catalog. It is passive unless provoked by Uranium, and unlike most passive mobs it is immune to the effects of Light Bulb and Honey.",
    "evidence": [
-    "reference/wiki/en/mobs/Bumble_Bee.md"
+    "reference/wiki/en/mobs/Bumble_Bee.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "pollen drop interval",
     "pollen lifetime",
     "chase behaviour once provoked by Uranium"
-   ]
+   ],
+   "mechanics": {
+    "chaseSpeed": 400,
+    "idleSpeed": 400,
+    "movementResponse": 10
+   }
   },
   "shell": {
    "aggro": "neutral",
@@ -1603,13 +1673,19 @@
    "summary": "Aggressive Ant Hell worm that is immobile above ground, moves fast while burrowed, and surfaces under its target to strike.",
    "notes": "The Worm only moves while underground and is completely stationary while surfaced; above ground it burrows again after a set interval, and while underground it tries to surface when directly beneath its target. Its passive state is slow random lines and it never surfaces then. At Super and above it also swallows every player overlapping it when it surfaces, moving them into the Worm area where they take steady poison damage and must destroy the Worm Guts (whose damage transfers to the Worm) to escape.",
    "evidence": [
-    "reference/wiki/en/mobs/Worm.md"
+    "reference/wiki/en/mobs/Worm.md",
+    "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
     "burrow/resurface interval in seconds (page says only 'a set interval')",
     "surfacing damage separate from body damage",
     "poison tick interval inside the Worm area"
-   ]
+   ],
+   "mechanics": {
+    "chaseSpeed": 750,
+    "idleSpeed": 100,
+    "movementResponse": 10
+   }
   },
   "worm_guts": {
    "aggro": "aggressive",

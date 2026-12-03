@@ -253,7 +253,8 @@
       "poison tick interval inside the Worm area"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Worm.md"
+      "reference/wiki/en/mobs/Worm.md",
+      "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -272,7 +273,10 @@
       "immobileWhileSurfaced": true,
       "surfacesWhenDirectlyUnderTarget": true,
       "swallowedPlayersTakePoison": true,
-      "spawnRatePercentAntHell": 2.91
+      "spawnRatePercentAntHell": 2.91,
+      "chaseSpeed": 750,
+      "idleSpeed": 100,
+      "movementResponse": 10
     },
     "segments": null,
     "family": "worm"

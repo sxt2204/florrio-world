@@ -122,7 +122,7 @@ def full_record(data, offset):
     if flags & 64:
         mask = reader.number('I') & 0x3fffffff
         # Only a known prefix with no unknown earlier component is readable.
-        if mask & 0xffff not in (0x000a, 0x006a, 0x00ea, 0x806a, 0x80ea):
+        if mask & 0xffff not in (0x000a, 0x006a, 0x00ea, 0x806a, 0x80ea, 0xc06a):
             raise DecodeError('unknown full component prefix')
     else:
         components = read_tags(reader, 30)
@@ -140,21 +140,27 @@ def full_record(data, offset):
               'radiusHex': data[radius_offset:radius_offset + 4].hex(),
               'radiusByte': radius_byte, 'parent': parent, 'x': x, 'y': y, 'angle': angle}
     if mask & 0x20:
-        result['healthBytes'] = list(reader.take(2))
+        # f1068's full reader consumes three bytes (unlike sparse fields 28/29).
+        result['healthBytes'] = list(reader.take(3))
     if mask & 0x40:
         result['styleBytes'] = list(reader.take(2))
     if mask & 0x80:
-        result['component8Byte'] = reader.number('B')
+        # f2085 installs a marker only; it has no serialized full payload.
+        result['component8Present'] = True
+    if mask & 0x4000:
+        result['linkedEntity'] = reader.number('I')
     if mask & 0x8000:
         result['mob'] = read_value(reader, 'descriptor')
         result['mob']['flags'] = reader.number('B')
         if not (1 <= result['mob']['type'] <= 84 and result['mob']['rarity'] < 10):
             raise DecodeError('invalid mob descriptor')
     result['prefixEndOffset'] = reader.offset
-    # Recorded dummy full mask. The following ten bytes are retained opaquely;
-    # no gameplay meaning is assigned to their unconfirmed fields.
-    if mask == 0x024080ea:
-        result['opaqueSuffixHex'] = reader.take(10).hex()
+    # Recorded mob full layouts. Retain the tail opaquely; its length is checked
+    # against the following record rather than assigning unconfirmed semantics.
+    suffix_bytes = {0x024080ea: 10, 0x0240806a: 10,
+                    0x02c0806a: 11, 0x02c0c06a: 11}.get(mask)
+    if suffix_bytes is not None:
+        result['opaqueSuffixHex'] = reader.take(suffix_bytes).hex()
         result['endOffset'] = reader.offset
         following = Reader(data, reader.offset)
         next_handle = following.number('I')

@@ -61,13 +61,17 @@ std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double r
   return {};
 }
 
-core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position) {
+core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
+                                            double radius_scale) {
   const auto& definition = mob_definition(kind);
   if (!definition.rarities[rarity] || store_.size() >= maximum_entities) {
     return {};
   }
-  const auto point = free_near(position, radius_for_rarity(definition.simulation_radius, rarity));
-  return point ? spawn_mob_from_catalog(kind, rarity, *point) : core::EntityId{};
+  // Sample once: the collision clearance and the resulting body's radius must
+  // describe the same Rock or summoned unit.
+  const double radius = sample_mob_radius(kind, rarity, radius_scale);
+  const auto point = free_near(position, radius);
+  return point ? spawn_mob_with_radius(kind, rarity, *point, radius) : core::EntityId{};
 }
 
 void WorldInstance::separate_bodies() {

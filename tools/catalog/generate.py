@@ -4,8 +4,9 @@
 The catalog is a deterministic projection of the frozen client exports.  It
 keeps each rarity's sparse wire object verbatim under ``raw`` and adds only
 mechanically derived display values under ``derived``.  It never invents a
-server algorithm: behavior families, radii and AI classes in ``simulation`` are
-explicit LOCAL-CHOICE development defaults.
+server algorithm. Simulation defaults are local choices except where linked
+recording evidence supplies measured radii; Rock ranges and summon ratios keep
+their explicit inference boundaries in docs/protocol/evidence/ant-hell-radii.json.
 
 Usage:
   python3 tools/catalog/generate.py            # write data/catalog/catalog.json
@@ -81,8 +82,14 @@ PROJECTILE_PETALS = {
 HEAL_PETALS = {"rose", "dahlia"}
 PETAL_RADIUS = {"default": 16.0, "rose": 14.0, "missile": 10.0, "magic_missile": 10.0,
                 "mecha_missile": 10.0}
-MOB_RADIUS = {"default": 30.0, "ant_baby": 24.0, "ant_egg": 18.0, "fire_ant_egg": 18.0,
-              "termite_egg": 18.0}
+# Ant-Hell wire measurements (including the Garden portion of the recording).
+# Beetle's common radius is inferred from the recorded Ultra summoned radius
+# 80 and the same quarter-size summon policy measured for Soldier Ants.
+MOB_RADIUS = {"default": 30.0, "rock": 37.5, "bee": 25.0, "ant_baby": 17.5,
+              "ant_worker": 20.0, "ant_soldier": 20.0, "ant_queen": 40.0,
+              "ant_hole": 40.0, "beetle": 40.0, "centipede": 35.0,
+              "centipede_body": 35.0, "spider": 17.0, "ant_egg": 30.0,
+              "fire_ant_egg": 18.0, "termite_egg": 18.0}
 STATIONARY_MOBS = {
     "rock", "cactus", "ant_hole", "fire_ant_burrow", "termite_mound", "tomb", "barrel",
     "sponge", "assembler", "dummy",
@@ -255,6 +262,15 @@ def mob_radius(sid: str) -> float:
     return float(MOB_RADIUS.get(sid, MOB_RADIUS["default"]))
 
 
+def mob_simulation(sid: str) -> dict[str, Any]:
+    result = {"radius": mob_radius(sid)}
+    if sid == "rock":
+        # The sample proves variable radii. These rounded bounds and uniform
+        # sampling are a local fit, not measured official distribution endpoints.
+        result.update(radiusMin=25.0, radiusMax=50.0)
+    return result
+
+
 def mob_ai(sid: str) -> str:
     return "stationary" if sid in STATIONARY_MOBS else "chase"
 
@@ -336,7 +352,7 @@ def build_catalog() -> dict[str, Any]:
                     "role": gap["role"],
                     **({"parentId": gap["parentId"]} if "parentId" in gap else {}),
                     "ai": mob_ai(gap["sid"]),
-                    "simulation": {"radius": mob_radius(gap["sid"])},
+                    "simulation": mob_simulation(gap["sid"]),
                     "evidence": {
                         "source": str(CANDIDATES_SOURCE.relative_to(ROOT)),
                         "line": candidate.get("line"),
@@ -369,7 +385,7 @@ def build_catalog() -> dict[str, Any]:
                 "status": "exported",
                 "role": "mob",
                 "ai": mob_ai(sid),
-                "simulation": {"radius": mob_radius(sid)},
+                "simulation": mob_simulation(sid),
                 "evidence": {
                     "source": str(MOBS_SOURCE.relative_to(ROOT)),
                     "line": mobs_lines[mob_id],
@@ -424,8 +440,9 @@ def build_catalog() -> dict[str, Any]:
             "status": "LOCAL-CHOICE",
             "note": (
                 "Only ids/sids/names and displayed tooltip/drop values come from the frozen client. "
-                "Starting loadout, radius and ai values are local development choices; they "
-                "do not claim official server rules. See docs/catalog.md."
+                "Starting loadout and default ai values are local development choices. "
+                "Selected mob radii use recording evidence; fitted and unmeasured values remain "
+                "local choices. See docs/catalog.md and docs/protocol/evidence/ant-hell-radii.json."
             ),
             "startingPetals": ["basic"] * 5,
             "petalEffect": "derived from tooltip family / sid and used only for the local W2 behavior dispatch",

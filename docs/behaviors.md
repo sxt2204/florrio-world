@@ -73,7 +73,7 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
 
 * 数值（Health / Damage / Armor / XP）不重复存进行为表，运行时从
   `data/catalog/catalog.json` 的 `derived.attributes` 读取，避免两份真值。
-* 行为表只存**机理定义**：状态机、触发方式、以及 wiki 明确给出的机制数字。
+* 行为表存**机理定义**：状态机、触发方式、wiki 数字，以及带证据路径的录制校准参数。
 * `unknowns` 里保留 wiki 未给出、或用引擎词表无法精确表达的条目；`notes` 保留原文摘要。
 
 ## 4. 运行时映射
@@ -82,8 +82,10 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
 
 * **仇恨**：`MobAggro` + `aggroMinRarity` 门槛；neutral 需要先被激怒（伤害、Uranium、Light Bulb），
   并在记忆窗口（6 s）内保持；passive 只有被激怒才会反击；ally 只攻击敌对怪物。
-* **移动**：`MobPursuit` 直接驱动 `mob_ai.cpp` 的状态机；速度由 `MobSpeedClass` × `speed_class_multiplier`
-  决定，`speed_from_health` 按当前血量比例缩放，状态效果（减速、麻痹）在其上叠乘。
+* **移动**：`MobPursuit` 直接驱动 `mob_ai.cpp` 的状态机；有录制校准时使用独立的
+  `chaseSpeed`／`summonChaseSpeed`／`idleSpeed`，其余由 `MobSpeedClass` × `speed_class_multiplier`
+  决定。`speed_from_health` 按当前血量比例缩放，状态效果（减速、麻痹）在其上叠乘。
+  Ant-Hell 录制校准覆盖范围、时基方法及本地拟合边界见 [校准报告](protocol/ant-hell-calibration.md)。
 * **攻击**：`MobAbilityKind` 逐项实现：直线/曲线/追踪/霰弹/毒导弹、豌豆（护甲削减）、花粉与珍珠
   （地面滞留物）、蒲公英（治疗削减 20% / 30 s）、闪电链与闪电接触、激光、毒/辐射光环、
   蛛网与电蛛网拖尾、吸血、吞噬、灵能（禁用花瓣槽）、召唤、亡灵复生、死亡爆炸。
@@ -188,4 +190,5 @@ Mecha Flower 齿轮光环、Silverfish 携带/逃跑/重拾。`world_combat` / `
 * 逐条 wiki 出处：`data/behaviors/raw/*.json` 的 `evidence` 字段（en 优先，zh 仅作补充并标注）。
 * 数值来源：`data/catalog/catalog.json` 的 `derived.attributes`（由 `tools/catalog` 从客户端提取物生成）。
 * 客户端显示约束：`docs/protocol/combat-projection.md`（field 96 效果染色、field 53 怪物状态位）。
+* Ant-Hell 录制：`docs/protocol/ant-hell-calibration.md`，半径与 AI 原始测量在相邻 `evidence/ant-hell-*.json`。
 * 旧版目录说明：`docs/catalog.md`（W3 阶段只区分 stationary/chase 的历史描述已在 W4 更新）。

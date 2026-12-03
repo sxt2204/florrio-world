@@ -1,0 +1,2603 @@
+{
+  "schema": "world.ant-hell-ai-measurements/1",
+  "recording": "data/local/recording/Ant-Hell",
+  "eventsSha256": "61452f3ae9689989d0c4feac6adee0595a5a1b2775b94c75c248fde4c22835d8",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "method": [
+    "Exact known full mob handles, then bounded sparse coordinate fields; no authentication payload is retained.",
+    "Merge interleaved same-world epoch-1 connections by logical tick.",
+    "15 or 30 tick geometry windows, unchanged health and high path straightness.",
+    "Speed uses a local tick-to-CDP-wallTime regression over approximately 300 neighboring ticks, trimming residuals over 350ms when enough data remain. Raw endpoint CDP timestamps remain available to expose arrival jitter.",
+    "A single global tick rate is invalid: the same Ant Hell run changes from about29 to36 observed ticks per second.",
+    "Selected illustrative windows intentionally show stable plateaus near candidate constants; they are not an unbiased distribution. Summary quantiles below use all qualifying windows.",
+    "Idle upper-envelope distributions use healthy/unchanged-health 30-tick windows; speed<150 separates the slower mode, and ants are screened for main-player contact/aggro distance. They do not prove the exact intended speed for every idle state."
+  ],
+  "recommendations": {
+    "wildSoldierAnt": {
+      "chaseSpeed": 300,
+      "raritySpeedMultiplier": 1,
+      "aggroLocalFit": "300 + 8 * mob.radius + target.radius",
+      "fitStatus": "Local approximation to motion onsets, not recovered official logic. Prefer this continuous fit over a per-rarity observation table: Common/Epic/Mythic only have sparse clean onsets, Legendary has multiple restarts and injury triggers.",
+      "observedWildRarities": [
+        0,
+        2,
+        3,
+        4,
+        5
+      ],
+      "cleanAggroFitRarities": [
+        0,
+        3,
+        4,
+        5
+      ],
+      "fitUncertaintyWorldUnits": 30,
+      "idleSpeedApproximation": 125
+    },
+    "hornet": {
+      "observedPursuitSpeed": 300,
+      "observedIdleUpperEnvelopeApproximation": 80,
+      "idleCruiseTargetApproximation": 90
+    },
+    "bumbleBee": {
+      "observedSustainedFlightSpeed": 400
+    },
+    "centipede": {
+      "observedIdleOrChainSpeed": 25,
+      "pursuitSpeedMeasured": false
+    },
+    "worm": {
+      "observedFastMotionSpeed": 750,
+      "constantAllStateSpeedMeasured": false
+    },
+    "friendlySoldierAnt": {
+      "observedSustainedFollowSpeed": 300,
+      "wildBehaviorEquivalent": false
+    },
+    "wildAntQueen": {
+      "observedRarity": 0,
+      "stableNetMotionSpeedUpperEnvelope": 90,
+      "briefNetMotionUpTo": 188,
+      "pursuitSpeedMeasured": false
+    },
+    "friendlyBeetle": {
+      "observedSustainedFollowSpeed": 350,
+      "wildBehaviorEquivalent": false
+    },
+    "ladybug": {
+      "observedIdleUpperEnvelopeApproximation": 100,
+      "idleCruiseTargetApproximation": 120
+    },
+    "bee": {
+      "observedIdleUpperEnvelopeApproximation": 110,
+      "idleCruiseTargetApproximation": 125
+    },
+    "babyAnt": {
+      "observedIdleUpperEnvelopeApproximation": 110,
+      "idleCruiseTargetApproximation": 125
+    },
+    "workerAnt": {
+      "observedIdleUpperEnvelopeApproximation": 110,
+      "idleCruiseTargetApproximation": 125
+    }
+  },
+  "samples": [
+    {
+      "kind": "sustained-motion",
+      "mobType": 7,
+      "rarity": 2,
+      "mobFlags": 0,
+      "handle": "0x40bd0066",
+      "radius": 30.0,
+      "start": {
+        "sequence": 41792,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45064621,
+        "recordOffset": 36,
+        "wallTimeMs": 1796278882118.2058,
+        "relativeMs": 307600,
+        "x": 20414.3984375,
+        "y": 17653.8671875,
+        "recordEndOffset": 55
+      },
+      "end": {
+        "sequence": 41913,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45064651,
+        "recordOffset": 28,
+        "wallTimeMs": 1796278882769.909,
+        "relativeMs": 308250,
+        "x": 20224.052734375,
+        "y": 17811.19921875,
+        "recordEndOffset": 47
+      },
+      "tickSpan": 30,
+      "straightness": 0.9985437492584733,
+      "speedUnitsPerSecond": 299.9859018546077,
+      "clockFit": {
+        "ticksPerSecond": 36.44274673897885,
+        "referenceTick": 45064651.08813559,
+        "referenceWallTimeMs": 1796278882796.0352,
+        "clockSampleCount": 295,
+        "clockTickStart": 45064500,
+        "clockTickEnd": 45064800
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 361.58527363607277,
+      "mainPlayerAlignment": 0.9986284096283775
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 7,
+      "rarity": 3,
+      "mobFlags": 0,
+      "handle": "0x401c80a5",
+      "radius": 38.0,
+      "start": {
+        "sequence": 41811,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45064631,
+        "recordOffset": 51,
+        "wallTimeMs": 1796278882209.9739,
+        "relativeMs": 307691,
+        "x": 20208.07421875,
+        "y": 17670.53515625,
+        "recordEndOffset": 70
+      },
+      "end": {
+        "sequence": 41955,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45064661,
+        "recordOffset": 56,
+        "wallTimeMs": 1796278883066.878,
+        "relativeMs": 308546,
+        "x": 20096.58984375,
+        "y": 17891.001953125,
+        "recordEndOffset": 75
+      },
+      "tickSpan": 30,
+      "straightness": 0.9976094054499858,
+      "speedUnitsPerSecond": 300.10767125921103,
+      "clockFit": {
+        "ticksPerSecond": 36.44274673897885,
+        "referenceTick": 45064651.08813559,
+        "referenceWallTimeMs": 1796278882796.0352,
+        "clockSampleCount": 295,
+        "clockTickStart": 45064500,
+        "clockTickEnd": 45064800
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 291.4127111132848,
+      "mainPlayerAlignment": 0.9982802879448763
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 7,
+      "rarity": 4,
+      "mobFlags": 0,
+      "handle": "0x3ca6a093",
+      "radius": 60.0,
+      "start": {
+        "sequence": 27486,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45061647,
+        "recordOffset": 345,
+        "wallTimeMs": 1796278792622.219,
+        "relativeMs": 218103,
+        "x": 10202.572265625,
+        "y": 18062.677734375,
+        "recordEndOffset": 364
+      },
+      "end": {
+        "sequence": 27633,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45061677,
+        "recordOffset": 234,
+        "wallTimeMs": 1796278793529.458,
+        "relativeMs": 219010,
+        "x": 9950.765625,
+        "y": 17961.216796875,
+        "recordEndOffset": 253
+      },
+      "tickSpan": 30,
+      "straightness": 0.9921653957817393,
+      "speedUnitsPerSecond": 299.9281738266051,
+      "clockFit": {
+        "ticksPerSecond": 33.143785095726194,
+        "referenceTick": 45061651.097972974,
+        "referenceWallTimeMs": 1796278792807.0293,
+        "clockSampleCount": 296,
+        "clockTickStart": 45061500,
+        "clockTickEnd": 45061800
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 347.2348180532107,
+      "mainPlayerAlignment": 0.9810250619550978
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 7,
+      "rarity": 5,
+      "mobFlags": 0,
+      "handle": "0x3e300433",
+      "radius": 100.0,
+      "start": {
+        "sequence": 29101,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45061978,
+        "recordOffset": 107,
+        "wallTimeMs": 1796278802857.0107,
+        "relativeMs": 228337,
+        "x": 10299.029296875,
+        "y": 18654.7265625,
+        "recordEndOffset": 126
+      },
+      "end": {
+        "sequence": 29272,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45062008,
+        "recordOffset": 115,
+        "wallTimeMs": 1796278803902.659,
+        "relativeMs": 229383,
+        "x": 10188.8154296875,
+        "y": 18401.306640625,
+        "recordEndOffset": 134
+      },
+      "tickSpan": 30,
+      "straightness": 0.9993976347526995,
+      "speedUnitsPerSecond": 299.9965624527392,
+      "clockFit": {
+        "ticksPerSecond": 32.56714460518488,
+        "referenceTick": 45061948.8445946,
+        "referenceWallTimeMs": 1796278801864.7021,
+        "clockSampleCount": 296,
+        "clockTickStart": 45061800,
+        "clockTickEnd": 45062100
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 728.5595639508277,
+      "mainPlayerAlignment": 0.9994210132270734
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 11,
+      "rarity": 1,
+      "mobFlags": 0,
+      "handle": "0x1ee6a096",
+      "radius": 36.0,
+      "start": {
+        "sequence": 8059,
+        "connection": "page:45462.40",
+        "epoch": 1,
+        "tick": 51836091,
+        "recordOffset": 321,
+        "wallTimeMs": 1796278654108.301,
+        "relativeMs": 79589,
+        "x": 28210.4296875,
+        "y": 33092.18359375,
+        "recordEndOffset": 340
+      },
+      "end": {
+        "sequence": 8218,
+        "connection": "page:45462.40",
+        "epoch": 1,
+        "tick": 51836121,
+        "recordOffset": 382,
+        "wallTimeMs": 1796278655358.382,
+        "relativeMs": 80839,
+        "x": 28193.896484375,
+        "y": 33453.8359375,
+        "recordEndOffset": 401
+      },
+      "tickSpan": 30,
+      "straightness": 0.9914888672576302,
+      "speedUnitsPerSecond": 299.5669710795652,
+      "clockFit": {
+        "ticksPerSecond": 24.82393071301069,
+        "referenceTick": 51836150.69520548,
+        "referenceWallTimeMs": 1796278656544.5378,
+        "clockSampleCount": 292,
+        "clockTickStart": 51836000,
+        "clockTickEnd": 51836300
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 839.0853729460674,
+      "mainPlayerAlignment": 0.9819570930811605
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 11,
+      "rarity": 2,
+      "mobFlags": 0,
+      "handle": "0x1bb94645",
+      "radius": 45.0,
+      "start": {
+        "sequence": 7982,
+        "connection": "page:45462.42",
+        "epoch": 1,
+        "tick": 51836078,
+        "recordOffset": 668,
+        "wallTimeMs": 1796278653575.6973,
+        "relativeMs": 79056,
+        "x": 27042.12109375,
+        "y": 33498.0859375,
+        "recordEndOffset": 687
+      },
+      "end": {
+        "sequence": 8151,
+        "connection": "page:45462.42",
+        "epoch": 1,
+        "tick": 51836108,
+        "recordOffset": 1243,
+        "wallTimeMs": 1796278654818.9832,
+        "relativeMs": 80300,
+        "x": 27378.572265625,
+        "y": 33640.546875,
+        "recordEndOffset": 1262
+      },
+      "tickSpan": 30,
+      "straightness": 0.9999932643565098,
+      "speedUnitsPerSecond": 299.02809255724515,
+      "clockFit": {
+        "ticksPerSecond": 24.55282920957613,
+        "referenceTick": 51836051.13986014,
+        "referenceWallTimeMs": 1796278652541.1646,
+        "clockSampleCount": 286,
+        "clockTickStart": 51835900,
+        "clockTickEnd": 51836200
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 887.2555185395203,
+      "mainPlayerAlignment": 0.9999588508858765
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 27,
+      "rarity": 0,
+      "mobFlags": 0,
+      "handle": "0x1bde4764",
+      "radius": 30.0,
+      "start": {
+        "sequence": 1491,
+        "connection": "page:45462.38",
+        "epoch": 1,
+        "tick": 51834815,
+        "recordOffset": 1095,
+        "wallTimeMs": 1796278602050.0942,
+        "relativeMs": 27531,
+        "x": 19115.54296875,
+        "y": 26638.515625,
+        "recordEndOffset": 1114
+      },
+      "end": {
+        "sequence": 1566,
+        "connection": "page:45462.39",
+        "epoch": 1,
+        "tick": 51834830,
+        "recordOffset": 1248,
+        "wallTimeMs": 1796278602655.765,
+        "relativeMs": 28137,
+        "x": 18924.681640625,
+        "y": 26487.986328125,
+        "recordEndOffset": 1267
+      },
+      "tickSpan": 15,
+      "straightness": 0.9947649938598416,
+      "speedUnitsPerSecond": 400.3462152123393,
+      "clockFit": {
+        "ticksPerSecond": 24.70475723072127,
+        "referenceTick": 51834875.62704918,
+        "referenceWallTimeMs": 1796278604509.9248,
+        "clockSampleCount": 244,
+        "clockTickStart": 51834752,
+        "clockTickEnd": 51835000
+      },
+      "healthUnchangedAcrossWindow": true
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 27,
+      "rarity": 2,
+      "mobFlags": 0,
+      "handle": "0x203937ee",
+      "radius": 45.0,
+      "start": {
+        "sequence": 7892,
+        "connection": "page:45462.38",
+        "epoch": 1,
+        "tick": 51836054,
+        "recordOffset": 634,
+        "wallTimeMs": 1796278652904.104,
+        "relativeMs": 78385,
+        "x": 27299.1171875,
+        "y": 34162.1796875,
+        "recordEndOffset": 653
+      },
+      "end": {
+        "sequence": 7943,
+        "connection": "page:45462.38",
+        "epoch": 1,
+        "tick": 51836069,
+        "recordOffset": 706,
+        "wallTimeMs": 1796278653275.422,
+        "relativeMs": 78759,
+        "x": 27069.66796875,
+        "y": 34078.1640625,
+        "recordEndOffset": 725
+      },
+      "tickSpan": 15,
+      "straightness": 0.9754629374796037,
+      "speedUnitsPerSecond": 399.96105514315235,
+      "clockFit": {
+        "ticksPerSecond": 24.55282920957613,
+        "referenceTick": 51836051.13986014,
+        "referenceWallTimeMs": 1796278652541.1646,
+        "clockSampleCount": 286,
+        "clockTickStart": 51835900,
+        "clockTickEnd": 51836200
+      },
+      "healthUnchangedAcrossWindow": true
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 68,
+      "rarity": 5,
+      "mobFlags": 0,
+      "handle": "0x3d31c0e6",
+      "radius": 150.0,
+      "start": {
+        "sequence": 31105,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45062391,
+        "recordOffset": 930,
+        "wallTimeMs": 1796278815585.949,
+        "relativeMs": 241066,
+        "x": 8523.4833984375,
+        "y": 18078.509765625,
+        "recordEndOffset": 949
+      },
+      "end": {
+        "sequence": 31256,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45062421,
+        "recordOffset": 1029,
+        "wallTimeMs": 1796278816571.4858,
+        "relativeMs": 242063,
+        "x": 9239.1298828125,
+        "y": 18183.259765625,
+        "recordEndOffset": 1048
+      },
+      "tickSpan": 30,
+      "straightness": 0.99691012552195,
+      "speedUnitsPerSecond": 750.0873737906837,
+      "clockFit": {
+        "ticksPerSecond": 31.112250675025546,
+        "referenceTick": 45062448.531986535,
+        "referenceWallTimeMs": 1796278817455.559,
+        "clockSampleCount": 297,
+        "clockTickStart": 45062300,
+        "clockTickEnd": 45062600
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 674.4810876393499,
+      "mainPlayerAlignment": 0.999528686406646
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 68,
+      "rarity": 5,
+      "mobFlags": 0,
+      "handle": "0x3d31c0e6",
+      "radius": 150.0,
+      "start": {
+        "sequence": 29880,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45062141,
+        "recordOffset": 592,
+        "wallTimeMs": 1796278807759.024,
+        "relativeMs": 233239,
+        "x": 9288.458984375,
+        "y": 17520.236328125,
+        "recordEndOffset": 611
+      },
+      "end": {
+        "sequence": 30035,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45062171,
+        "recordOffset": 469,
+        "wallTimeMs": 1796278808764.556,
+        "relativeMs": 234245,
+        "x": 8762.0771484375,
+        "y": 17076.95703125,
+        "recordEndOffset": 488
+      },
+      "tickSpan": 30,
+      "straightness": 0.9998599007252357,
+      "speedUnitsPerSecond": 739.2812113390722,
+      "clockFit": {
+        "ticksPerSecond": 32.22825768490504,
+        "referenceTick": 45062150.1632653,
+        "referenceWallTimeMs": 1796278808072.7556,
+        "clockSampleCount": 294,
+        "clockTickStart": 45062000,
+        "clockTickEnd": 45062300
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 475.17930616232996,
+      "mainPlayerAlignment": 0.9998881366286018
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 12,
+      "rarity": 0,
+      "mobFlags": 0,
+      "handle": "0x1f493fd1",
+      "radius": 35.0,
+      "start": {
+        "sequence": 5365,
+        "connection": "page:45462.39",
+        "epoch": 1,
+        "tick": 51835605,
+        "recordOffset": 936,
+        "wallTimeMs": 1796278634282.7458,
+        "relativeMs": 59764,
+        "x": 25264.21484375,
+        "y": 22571.755859375,
+        "recordEndOffset": 955
+      },
+      "end": {
+        "sequence": 5530,
+        "connection": "page:45462.39",
+        "epoch": 1,
+        "tick": 51835635,
+        "recordOffset": 1090,
+        "wallTimeMs": 1796278635500.4326,
+        "relativeMs": 60991,
+        "x": 25274.671875,
+        "y": 22543.064453125,
+        "recordEndOffset": 1109
+      },
+      "tickSpan": 30,
+      "straightness": 0.999944363794871,
+      "speedUnitsPerSecond": 25.005670110825108,
+      "clockFit": {
+        "ticksPerSecond": 24.5654402416221,
+        "referenceTick": 51835648.222972974,
+        "referenceWallTimeMs": 1796278636096.5942,
+        "clockSampleCount": 296,
+        "clockTickStart": 51835500,
+        "clockTickEnd": 51835800
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 551.4147929047864,
+      "mainPlayerAlignment": -0.7169447770694738
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 12,
+      "rarity": 1,
+      "mobFlags": 0,
+      "handle": "0x1cd7c931",
+      "radius": 42.0,
+      "start": {
+        "sequence": 7644,
+        "connection": "page:45462.41",
+        "epoch": 1,
+        "tick": 51836017,
+        "recordOffset": 978,
+        "wallTimeMs": 1796278651045.1577,
+        "relativeMs": 76526,
+        "x": 30688.505859375,
+        "y": 32640.15625,
+        "recordEndOffset": 997
+      },
+      "end": {
+        "sequence": 7810,
+        "connection": "page:45462.41",
+        "epoch": 1,
+        "tick": 51836047,
+        "recordOffset": 982,
+        "wallTimeMs": 1796278652266.484,
+        "relativeMs": 77747,
+        "x": 30662.15234375,
+        "y": 32624.705078125,
+        "recordEndOffset": 1001
+      },
+      "tickSpan": 30,
+      "straightness": 0.9998813718234802,
+      "speedUnitsPerSecond": 25.002214261441292,
+      "clockFit": {
+        "ticksPerSecond": 24.55282920957613,
+        "referenceTick": 51836051.13986014,
+        "referenceWallTimeMs": 1796278652541.1646,
+        "clockSampleCount": 286,
+        "clockTickStart": 51835900,
+        "clockTickEnd": 51836200
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 1594.3740780386956,
+      "mainPlayerAlignment": 0.8577067497511778
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 7,
+      "rarity": 6,
+      "mobFlags": 1,
+      "handle": "0x3ef92364",
+      "radius": 40.0,
+      "start": {
+        "sequence": 24716,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45061077,
+        "recordOffset": 351,
+        "wallTimeMs": 1796278774906.7422,
+        "relativeMs": 200387,
+        "x": 9041.2470703125,
+        "y": 19957.8046875,
+        "recordEndOffset": 370
+      },
+      "end": {
+        "sequence": 24862,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45061107,
+        "recordOffset": 602,
+        "wallTimeMs": 1796278775927.195,
+        "relativeMs": 201408,
+        "x": 9017.1259765625,
+        "y": 19658.8203125,
+        "recordEndOffset": 623
+      },
+      "tickSpan": 30,
+      "straightness": 0.9948747579901742,
+      "speedUnitsPerSecond": 300.003565397847,
+      "clockFit": {
+        "ticksPerSecond": 30.004776959470163,
+        "referenceTick": 45061049.60135135,
+        "referenceWallTimeMs": 1796278773975.7744,
+        "clockSampleCount": 296,
+        "clockTickStart": 45060900,
+        "clockTickEnd": 45061200
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 159.60492101458763,
+      "mainPlayerAlignment": 0.8249794012411428
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 7,
+      "rarity": 6,
+      "mobFlags": 1,
+      "handle": "0x1cb5db69",
+      "radius": 40.0,
+      "start": {
+        "sequence": 25119,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45061161,
+        "recordOffset": 998,
+        "wallTimeMs": 1796278777682.066,
+        "relativeMs": 203163,
+        "x": 8977.7744140625,
+        "y": 19165.123046875,
+        "recordEndOffset": 1017
+      },
+      "end": {
+        "sequence": 25271,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45061191,
+        "recordOffset": 1123,
+        "wallTimeMs": 1796278778566.2407,
+        "relativeMs": 204047,
+        "x": 8765.947265625,
+        "y": 18964.080078125,
+        "recordEndOffset": 1142
+      },
+      "tickSpan": 30,
+      "straightness": 0.9983150803719246,
+      "speedUnitsPerSecond": 300.015817859802,
+      "clockFit": {
+        "ticksPerSecond": 30.81902217662954,
+        "referenceTick": 45061149.84899329,
+        "referenceWallTimeMs": 1796278777281.8948,
+        "clockSampleCount": 298,
+        "clockTickStart": 45061000,
+        "clockTickEnd": 45061300
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 436.00674682174173,
+      "mainPlayerAlignment": -0.5278549377761319
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 10,
+      "rarity": 6,
+      "mobFlags": 1,
+      "handle": "0x3e4a21d4",
+      "radius": 80.0,
+      "start": {
+        "sequence": 22349,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45060607,
+        "recordOffset": 450,
+        "wallTimeMs": 1796278759336.225,
+        "relativeMs": 184818,
+        "x": 12198.46875,
+        "y": 20917.439453125,
+        "recordEndOffset": 469
+      },
+      "end": {
+        "sequence": 22506,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45060637,
+        "recordOffset": 620,
+        "wallTimeMs": 1796278760382.2761,
+        "relativeMs": 185863,
+        "x": 11854.9462890625,
+        "y": 20975.4609375,
+        "recordEndOffset": 641
+      },
+      "tickSpan": 30,
+      "straightness": 0.994686222172065,
+      "speedUnitsPerSecond": 349.6634105194248,
+      "clockFit": {
+        "ticksPerSecond": 30.109829799203617,
+        "referenceTick": 45060649.94217687,
+        "referenceWallTimeMs": 1796278760774.0015,
+        "clockSampleCount": 294,
+        "clockTickStart": 45060500,
+        "clockTickEnd": 45060800
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 846.5087279288347,
+      "mainPlayerAlignment": -0.9020443471820465
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 10,
+      "rarity": 6,
+      "mobFlags": 1,
+      "handle": "0x3e09b42b",
+      "radius": 80.0,
+      "start": {
+        "sequence": 24748,
+        "connection": "page:45462.46",
+        "epoch": 1,
+        "tick": 45061085,
+        "recordOffset": 466,
+        "wallTimeMs": 1796278775160.5159,
+        "relativeMs": 200641,
+        "x": 9401.9921875,
+        "y": 20302.984375,
+        "recordEndOffset": 485
+      },
+      "end": {
+        "sequence": 24895,
+        "connection": "page:45462.46",
+        "epoch": 1,
+        "tick": 45061115,
+        "recordOffset": 633,
+        "wallTimeMs": 1796278776165.3918,
+        "relativeMs": 201646,
+        "x": 9260.0439453125,
+        "y": 19992.5234375,
+        "recordEndOffset": 654
+      },
+      "tickSpan": 30,
+      "straightness": 0.9887947623004103,
+      "speedUnitsPerSecond": 350.6923922543472,
+      "clockFit": {
+        "ticksPerSecond": 30.81902217662954,
+        "referenceTick": 45061149.84899329,
+        "referenceWallTimeMs": 1796278777281.8948,
+        "clockSampleCount": 298,
+        "clockTickStart": 45061000,
+        "clockTickEnd": 45061300
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 627.3444187230101,
+      "mainPlayerAlignment": 0.9996812197333643
+    },
+    {
+      "kind": "sustained-motion",
+      "mobType": 8,
+      "rarity": 0,
+      "mobFlags": 0,
+      "handle": "0x3f310028",
+      "radius": 40.0,
+      "start": {
+        "sequence": 12429,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45058564,
+        "recordOffset": 35,
+        "wallTimeMs": 1796278690272.307,
+        "relativeMs": 115753,
+        "x": 24252.587890625,
+        "y": 22216.966796875,
+        "recordEndOffset": 51
+      },
+      "end": {
+        "sequence": 12578,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45058594,
+        "recordOffset": 31,
+        "wallTimeMs": 1796278691261.215,
+        "relativeMs": 116742,
+        "x": 24237.71875,
+        "y": 22305.373046875,
+        "recordEndOffset": 49
+      },
+      "tickSpan": 30,
+      "straightness": 0.997806356305376,
+      "speedUnitsPerSecond": 89.1654256881354,
+      "clockFit": {
+        "ticksPerSecond": 29.838524255544193,
+        "referenceTick": 45058601.5,
+        "referenceWallTimeMs": 1796278691527.1587,
+        "clockSampleCount": 198,
+        "clockTickStart": 45058503,
+        "clockTickEnd": 45058700
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 1274.2031074713564,
+      "mainPlayerAlignment": -0.8591595079793872
+    },
+    {
+      "kind": "pursuit-motion-onset",
+      "mobType": 7,
+      "rarity": 0,
+      "mobFlags": 0,
+      "handle": "0x3df7a4c7",
+      "radius": 20.0,
+      "start": {
+        "sequence": 12935,
+        "connection": "page:45462.46",
+        "epoch": 1,
+        "tick": 45058665,
+        "recordOffset": 322,
+        "wallTimeMs": 1796278693561.7278,
+        "relativeMs": 119043,
+        "x": 24068.208984375,
+        "y": 22269.80078125,
+        "recordEndOffset": 343
+      },
+      "player": {
+        "handle": "0x3e11a8e7",
+        "x": 24458.76171875,
+        "y": 21992.521484375,
+        "radius": 25
+      },
+      "distanceAtFirstFastMotion": 478.9731169943504,
+      "distancePreviousTick": 492.7972652037399,
+      "fitRadiusAtTargetRadius25": 485.0,
+      "interpretation": "Motion onset, not an exact server detection decision; includes decision/integration/turning delay.",
+      "previous": {
+        "sequence": 12930,
+        "connection": "page:45462.45",
+        "epoch": 1,
+        "tick": 45058664,
+        "recordOffset": 326,
+        "wallTimeMs": 1796278693521.613,
+        "relativeMs": 119003,
+        "x": 24066.052734375,
+        "y": 22271.314453125,
+        "recordEndOffset": 342
+      },
+      "after10Ticks": {
+        "sequence": 12984,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45058675,
+        "recordOffset": 367,
+        "wallTimeMs": 1796278693946.5688,
+        "relativeMs": 119428,
+        "x": 24135.384765625,
+        "y": 22220.705078125,
+        "recordEndOffset": 386
+      }
+    },
+    {
+      "kind": "pursuit-motion-onset",
+      "mobType": 7,
+      "rarity": 3,
+      "mobFlags": 0,
+      "handle": "0x3e7f8390",
+      "radius": 38.0,
+      "start": {
+        "sequence": 18925,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45059922,
+        "recordOffset": 108,
+        "wallTimeMs": 1796278736580.718,
+        "relativeMs": 162061,
+        "x": 20288.015625,
+        "y": 21270.4609375,
+        "recordEndOffset": 129
+      },
+      "player": {
+        "handle": "0x3e11a8e7",
+        "x": 20371.421875,
+        "y": 21874.13671875,
+        "radius": 25
+      },
+      "distanceAtFirstFastMotion": 609.4104129458738,
+      "distancePreviousTick": 622.6783366614084,
+      "fitRadiusAtTargetRadius25": 629.0,
+      "interpretation": "Motion onset, not an exact server detection decision; includes decision/integration/turning delay.",
+      "previous": {
+        "sequence": 18920,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45059921,
+        "recordOffset": 108,
+        "wallTimeMs": 1796278736545.41,
+        "relativeMs": 162026,
+        "x": 20287.625,
+        "y": 21267.712890625,
+        "recordEndOffset": 124
+      },
+      "after10Ticks": {
+        "sequence": 18982,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45059932,
+        "recordOffset": 128,
+        "wallTimeMs": 1796278737003.66,
+        "relativeMs": 162485,
+        "x": 20283.224609375,
+        "y": 21346.794921875,
+        "recordEndOffset": 147
+      }
+    },
+    {
+      "kind": "pursuit-motion-onset",
+      "mobType": 7,
+      "rarity": 4,
+      "mobFlags": 0,
+      "handle": "0x3c3548b7",
+      "radius": 60.0,
+      "start": {
+        "sequence": 24829,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45061101,
+        "recordOffset": 802,
+        "wallTimeMs": 1796278775699.3289,
+        "relativeMs": 201188,
+        "x": 9581.12109375,
+        "y": 18883.642578125,
+        "recordEndOffset": 823
+      },
+      "player": {
+        "handle": "0x3e11a8e7",
+        "x": 9167.5068359375,
+        "y": 19576.6484375,
+        "radius": 25
+      },
+      "distanceAtFirstFastMotion": 807.0525852717823,
+      "distancePreviousTick": 819.7766458194982,
+      "fitRadiusAtTargetRadius25": 805.0,
+      "interpretation": "Motion onset, not an exact server detection decision; includes decision/integration/turning delay.",
+      "previous": {
+        "sequence": 24823,
+        "connection": "page:45462.46",
+        "epoch": 1,
+        "tick": 45061100,
+        "recordOffset": 857,
+        "wallTimeMs": 1796278775662.6619,
+        "relativeMs": 201143,
+        "x": 9582.40234375,
+        "y": 18881.544921875,
+        "recordEndOffset": 873
+      },
+      "after10Ticks": {
+        "sequence": 24890,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45061111,
+        "recordOffset": 1008,
+        "wallTimeMs": 1796278776133.3909,
+        "relativeMs": 201614,
+        "x": 9539.05859375,
+        "y": 18951.939453125,
+        "recordEndOffset": 1027
+      }
+    },
+    {
+      "kind": "pursuit-motion-onset",
+      "mobType": 7,
+      "rarity": 4,
+      "mobFlags": 0,
+      "handle": "0x3c0a356b",
+      "radius": 60.0,
+      "start": {
+        "sequence": 25256,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45061188,
+        "recordOffset": 606,
+        "wallTimeMs": 1796278778471.622,
+        "relativeMs": 203952,
+        "x": 10395.361328125,
+        "y": 18889.349609375,
+        "recordEndOffset": 627
+      },
+      "player": {
+        "handle": "0x3e11a8e7",
+        "x": 9604.087890625,
+        "y": 18904.986328125,
+        "radius": 25
+      },
+      "distanceAtFirstFastMotion": 791.4279246187444,
+      "distancePreviousTick": 796.6999860111167,
+      "fitRadiusAtTargetRadius25": 805.0,
+      "interpretation": "Motion onset, not an exact server detection decision; includes decision/integration/turning delay.",
+      "previous": {
+        "sequence": 25251,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45061187,
+        "recordOffset": 612,
+        "wallTimeMs": 1796278778424.127,
+        "relativeMs": 203905,
+        "x": 10396.8076171875,
+        "y": 18889.29296875,
+        "recordEndOffset": 628
+      },
+      "after10Ticks": {
+        "sequence": 25299,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45061198,
+        "recordOffset": 688,
+        "wallTimeMs": 1796278778777.9858,
+        "relativeMs": 204258,
+        "x": 10318.9501953125,
+        "y": 18887.787109375,
+        "recordEndOffset": 707
+      }
+    },
+    {
+      "kind": "pursuit-motion-onset",
+      "mobType": 7,
+      "rarity": 4,
+      "mobFlags": 0,
+      "handle": "0x3d751ad3",
+      "radius": 60.0,
+      "start": {
+        "sequence": 25371,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45061207,
+        "recordOffset": 434,
+        "wallTimeMs": 1796278779317.779,
+        "relativeMs": 204798,
+        "x": 10422.6171875,
+        "y": 18334.861328125,
+        "recordEndOffset": 455
+      },
+      "player": {
+        "handle": "0x3e11a8e7",
+        "x": 9728.1865234375,
+        "y": 18763.119140625,
+        "radius": 25
+      },
+      "distanceAtFirstFastMotion": 815.8668403346038,
+      "distancePreviousTick": 827.3060397098852,
+      "fitRadiusAtTargetRadius25": 805.0,
+      "interpretation": "Motion onset, not an exact server detection decision; includes decision/integration/turning delay.",
+      "previous": {
+        "sequence": 25335,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45061206,
+        "recordOffset": 463,
+        "wallTimeMs": 1796278779065.666,
+        "relativeMs": 204546,
+        "x": 10424.3525390625,
+        "y": 18333.6875,
+        "recordEndOffset": 479
+      },
+      "after10Ticks": {
+        "sequence": 25403,
+        "connection": "page:45462.48",
+        "epoch": 1,
+        "tick": 45061217,
+        "recordOffset": 474,
+        "wallTimeMs": 1796278779473.0078,
+        "relativeMs": 204955,
+        "x": 10356.41015625,
+        "y": 18374.8828125,
+        "recordEndOffset": 493
+      }
+    },
+    {
+      "kind": "pursuit-motion-onset",
+      "mobType": 7,
+      "rarity": 5,
+      "mobFlags": 0,
+      "handle": "0x3df12711",
+      "radius": 100.0,
+      "start": {
+        "sequence": 28518,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45061861,
+        "recordOffset": 492,
+        "wallTimeMs": 1796278799180.2068,
+        "relativeMs": 224661,
+        "x": 10444.59375,
+        "y": 19311.474609375,
+        "recordEndOffset": 513
+      },
+      "player": {
+        "handle": "0x3e11a8e7",
+        "x": 9524.86328125,
+        "y": 18661.380859375,
+        "radius": 25
+      },
+      "distanceAtFirstFastMotion": 1126.2886037495705,
+      "distancePreviousTick": 1135.6507146969204,
+      "fitRadiusAtTargetRadius25": 1125.0,
+      "interpretation": "Motion onset, not an exact server detection decision; includes decision/integration/turning delay.",
+      "previous": {
+        "sequence": 28524,
+        "connection": "page:45462.46",
+        "epoch": 1,
+        "tick": 45061860,
+        "recordOffset": 534,
+        "wallTimeMs": 1796278799180.786,
+        "relativeMs": 224662,
+        "x": 10446.1455078125,
+        "y": 19312.59765625,
+        "recordEndOffset": 550
+      },
+      "after10Ticks": {
+        "sequence": 28567,
+        "connection": "page:45462.47",
+        "epoch": 1,
+        "tick": 45061871,
+        "recordOffset": 386,
+        "wallTimeMs": 1796278799440.034,
+        "relativeMs": 224923,
+        "x": 10390.8359375,
+        "y": 19271.943359375,
+        "recordEndOffset": 405
+      }
+    },
+    {
+      "kind": "idle-upper-envelope",
+      "mobType": 3,
+      "rarity": 2,
+      "mobFlags": 0,
+      "handle": "0x1e80a2ff",
+      "radius": 45.0,
+      "start": {
+        "sequence": 9917,
+        "connection": "page:45462.42",
+        "epoch": 1,
+        "tick": 51836428,
+        "recordOffset": 334,
+        "wallTimeMs": 1796278667696.9753,
+        "relativeMs": 93177,
+        "x": 30738.20703125,
+        "y": 42519.30859375,
+        "recordEndOffset": 350
+      },
+      "end": {
+        "sequence": 10079,
+        "connection": "page:45462.42",
+        "epoch": 1,
+        "tick": 51836458,
+        "recordOffset": 274,
+        "wallTimeMs": 1796278668902.778,
+        "relativeMs": 94383,
+        "x": 30790.52734375,
+        "y": 42626.4609375,
+        "recordEndOffset": 290
+      },
+      "tickSpan": 30,
+      "straightness": 0.9999999873428228,
+      "speedUnitsPerSecond": 98.97250873974382,
+      "clockFit": {
+        "ticksPerSecond": 24.900077427401847,
+        "referenceTick": 51836451.512027495,
+        "referenceWallTimeMs": 1796278668619.9905,
+        "clockSampleCount": 291,
+        "clockTickStart": 51836300,
+        "clockTickEnd": 51836600
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 1342.8452278365746,
+      "idleClassification": "Full-health slow movement; for ants additionally away from main-player contact/detection. Other targets are not globally excluded."
+    },
+    {
+      "kind": "idle-upper-envelope",
+      "mobType": 4,
+      "rarity": 1,
+      "mobFlags": 0,
+      "handle": "0x1f11b0c0",
+      "radius": 30.000001907348633,
+      "start": {
+        "sequence": 7937,
+        "connection": "page:45462.39",
+        "epoch": 1,
+        "tick": 51836070,
+        "recordOffset": 556,
+        "wallTimeMs": 1796278653248.6199,
+        "relativeMs": 78729,
+        "x": 28588.013671875,
+        "y": 35114.44921875,
+        "recordEndOffset": 603
+      },
+      "end": {
+        "sequence": 8105,
+        "connection": "page:45462.39",
+        "epoch": 1,
+        "tick": 51836100,
+        "recordOffset": 449,
+        "wallTimeMs": 1796278654495.8198,
+        "relativeMs": 79976,
+        "x": 28700.193359375,
+        "y": 35043.4453125,
+        "recordEndOffset": 468
+      },
+      "tickSpan": 30,
+      "straightness": 0.990600625211818,
+      "speedUnitsPerSecond": 108.65636269469465,
+      "clockFit": {
+        "ticksPerSecond": 24.55282920957613,
+        "referenceTick": 51836051.13986014,
+        "referenceWallTimeMs": 1796278652541.1646,
+        "clockSampleCount": 286,
+        "clockTickStart": 51835900,
+        "clockTickEnd": 51836200
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 1557.147129797917,
+      "idleClassification": "Full-health slow movement; for ants additionally away from main-player contact/detection. Other targets are not globally excluded."
+    },
+    {
+      "kind": "idle-upper-envelope",
+      "mobType": 5,
+      "rarity": 5,
+      "mobFlags": 0,
+      "handle": "0x3d73229d",
+      "radius": 87.5,
+      "start": {
+        "sequence": 25489,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45061233,
+        "recordOffset": 750,
+        "wallTimeMs": 1796278779993.8728,
+        "relativeMs": 205474,
+        "x": 10173.6015625,
+        "y": 17874.17578125,
+        "recordEndOffset": 766
+      },
+      "end": {
+        "sequence": 25663,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45061263,
+        "recordOffset": 520,
+        "wallTimeMs": 1796278781143.306,
+        "relativeMs": 206624,
+        "x": 10085.619140625,
+        "y": 17928.591796875,
+        "recordEndOffset": 536
+      },
+      "tickSpan": 30,
+      "straightness": 0.9971143899143129,
+      "speedUnitsPerSecond": 109.9979069013318,
+      "clockFit": {
+        "ticksPerSecond": 31.89870216391634,
+        "referenceTick": 45061250.855704695,
+        "referenceWallTimeMs": 1796278780506.8684,
+        "clockSampleCount": 298,
+        "clockTickStart": 45061100,
+        "clockTickEnd": 45061400
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 904.104658445182,
+      "idleClassification": "Full-health slow movement; for ants additionally away from main-player contact/detection. Other targets are not globally excluded."
+    },
+    {
+      "kind": "idle-upper-envelope",
+      "mobType": 6,
+      "rarity": 2,
+      "mobFlags": 0,
+      "handle": "0x1cce5abb",
+      "radius": 30.0,
+      "start": {
+        "sequence": 41517,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45064563,
+        "recordOffset": 1642,
+        "wallTimeMs": 1796278880531.368,
+        "relativeMs": 306018,
+        "x": 21880.6484375,
+        "y": 18895.71875,
+        "recordEndOffset": 1658
+      },
+      "end": {
+        "sequence": 41620,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45064593,
+        "recordOffset": 1228,
+        "wallTimeMs": 1796278881165.524,
+        "relativeMs": 306645,
+        "x": 21807.208984375,
+        "y": 18843.533203125,
+        "recordEndOffset": 1247
+      },
+      "tickSpan": 30,
+      "straightness": 0.992400325638301,
+      "speedUnitsPerSecond": 109.99795832652302,
+      "clockFit": {
+        "ticksPerSecond": 36.628281600252144,
+        "referenceTick": 45064551.43793103,
+        "referenceWallTimeMs": 1796278880075.516,
+        "clockSampleCount": 290,
+        "clockTickStart": 45064400,
+        "clockTickEnd": 45064700
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 1754.517741582426,
+      "idleClassification": "Full-health slow movement; for ants additionally away from main-player contact/detection. Other targets are not globally excluded."
+    },
+    {
+      "kind": "idle-upper-envelope",
+      "mobType": 7,
+      "rarity": 4,
+      "mobFlags": 0,
+      "handle": "0x3f11a6fd",
+      "radius": 60.0,
+      "start": {
+        "sequence": 43441,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45064968,
+        "recordOffset": 411,
+        "wallTimeMs": 1796278891775.739,
+        "relativeMs": 317261,
+        "x": 21436.1640625,
+        "y": 16126.4111328125,
+        "recordEndOffset": 427
+      },
+      "end": {
+        "sequence": 43516,
+        "connection": "page:45462.44",
+        "epoch": 1,
+        "tick": 45064998,
+        "recordOffset": 389,
+        "wallTimeMs": 1796278892157.3489,
+        "relativeMs": 317637,
+        "x": 21484.96484375,
+        "y": 16200.7421875,
+        "recordEndOffset": 405
+      },
+      "tickSpan": 30,
+      "straightness": 0.9999999219154387,
+      "speedUnitsPerSecond": 109.98667390558572,
+      "clockFit": {
+        "ticksPerSecond": 37.10785379899407,
+        "referenceTick": 45064949.41891892,
+        "referenceWallTimeMs": 1796278890895.553,
+        "clockSampleCount": 296,
+        "clockTickStart": 45064800,
+        "clockTickEnd": 45065100
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 1097.1896802067315,
+      "idleClassification": "Full-health slow movement; for ants additionally away from main-player contact/detection. Other targets are not globally excluded."
+    },
+    {
+      "kind": "idle-upper-envelope",
+      "mobType": 11,
+      "rarity": 1,
+      "mobFlags": 0,
+      "handle": "0x1ec3254c",
+      "radius": 36.0,
+      "start": {
+        "sequence": 8173,
+        "connection": "page:45462.41",
+        "epoch": 1,
+        "tick": 51836112,
+        "recordOffset": 432,
+        "wallTimeMs": 1796278655001.4517,
+        "relativeMs": 80482,
+        "x": 29961.5546875,
+        "y": 33695.7109375,
+        "recordEndOffset": 451
+      },
+      "end": {
+        "sequence": 8331,
+        "connection": "page:45462.41",
+        "epoch": 1,
+        "tick": 51836142,
+        "recordOffset": 439,
+        "wallTimeMs": 1796278656199.9297,
+        "relativeMs": 81681,
+        "x": 30009.07421875,
+        "y": 33617.76171875,
+        "recordEndOffset": 458
+      },
+      "tickSpan": 30,
+      "straightness": 0.98898353427098,
+      "speedUnitsPerSecond": 75.54068252771509,
+      "clockFit": {
+        "ticksPerSecond": 24.82393071301069,
+        "referenceTick": 51836150.69520548,
+        "referenceWallTimeMs": 1796278656544.5378,
+        "clockSampleCount": 292,
+        "clockTickStart": 51836000,
+        "clockTickEnd": 51836300
+      },
+      "healthUnchangedAcrossWindow": true,
+      "mainPlayerDistanceAtStart": 1745.2103059290387,
+      "idleClassification": "Full-health slow movement; for ants additionally away from main-player contact/detection. Other targets are not globally excluded."
+    }
+  ],
+  "limitations": [
+    "World full schemas are incomplete; unrecognized entities/targets are not ruled out.",
+    "Detection decisions and intended targets are not sent explicitly; pursuit inference uses position, direction, and observed unchanged health.",
+    "The Common/Epic/first Mythic onset checks found no recorded friendly summons nearby, but other players or unrecognized targets cannot be excluded globally.",
+    "Do not copy a friendly summon speed or size to its wild species.",
+    "Wild Soldier Ant rarity6+ and exact aggro/hysteresis/forgetting constants are not established by these samples.",
+    "Unusual Bumble Bee flight did not yield a comparable 400-unit/s plateau in the selected clean windows; no per-rarity speed multiplier is inferred."
+  ],
+  "idleDistributions": [
+    {
+      "mobType": 3,
+      "windowCount": 1042,
+      "handleCount": 20,
+      "p50": 60.171396853239244,
+      "p95": 96.6906079408225,
+      "p99": 98.02881652714703,
+      "max": 98.97250873974382,
+      "recommendedIdleApproximation": 100,
+      "confidence": "high for local motion upper envelope"
+    },
+    {
+      "mobType": 4,
+      "windowCount": 766,
+      "handleCount": 32,
+      "p50": 81.68170809774142,
+      "p95": 106.2924176996074,
+      "p99": 108.04185033142608,
+      "max": 108.65636269469465,
+      "recommendedIdleApproximation": 110,
+      "confidence": "high for local motion upper envelope"
+    },
+    {
+      "mobType": 5,
+      "windowCount": 3183,
+      "handleCount": 44,
+      "p50": 53.5037172015219,
+      "p95": 105.78653300930124,
+      "p99": 109.66867823981688,
+      "max": 147.9454842697359,
+      "recommendedIdleApproximation": 110,
+      "confidence": "high for local motion upper envelope"
+    },
+    {
+      "mobType": 6,
+      "windowCount": 5009,
+      "handleCount": 73,
+      "p50": 44.50205535712319,
+      "p95": 106.51488458934725,
+      "p99": 110.96652485162294,
+      "max": 115.85715204680272,
+      "recommendedIdleApproximation": 110,
+      "confidence": "high for local motion upper envelope"
+    },
+    {
+      "mobType": 7,
+      "windowCount": 4978,
+      "handleCount": 135,
+      "p50": 44.15618337474631,
+      "p95": 104.06947478829923,
+      "p99": 111.05111766021919,
+      "max": 148.35418629512995,
+      "recommendedIdleApproximation": 110,
+      "confidence": "high for local motion upper envelope"
+    },
+    {
+      "mobType": 11,
+      "windowCount": 170,
+      "handleCount": 8,
+      "p50": 55.34483376859848,
+      "p95": 72.87026789115542,
+      "p99": 75.28739423885274,
+      "max": 75.54068252771509,
+      "recommendedIdleApproximation": 80,
+      "confidence": "moderate"
+    }
+  ],
+  "idleDistributionCaveat": "Thirty-tick net motion averages understate intended cruise targets; use the 10/15tick comparison and recommendations in ai-extra-measurements.json.",
+  "canvasChecks": [
+    {
+      "frames": [
+        {
+          "recordingSeconds": 118,
+          "file": "canvas/bd76debb-9fcb-4a43-aefd-cfeef4361563.webm",
+          "videoSeconds": 22.554
+        },
+        {
+          "recordingSeconds": 119,
+          "file": "canvas/bd76debb-9fcb-4a43-aefd-cfeef4361563.webm",
+          "videoSeconds": 23.554
+        },
+        {
+          "recordingSeconds": 120,
+          "file": "canvas/bd76debb-9fcb-4a43-aefd-cfeef4361563.webm",
+          "videoSeconds": 24.554
+        }
+      ],
+      "visualObservation": "Small wild ants continue wandering; entering sight starts a chase.",
+      "use": "Qualitative corroboration only; motion constants come from wire coordinates and local wall-clock regression, not canvas pixel distances."
+    },
+    {
+      "frames": [
+        {
+          "recordingSeconds": 161,
+          "file": "canvas/967e8bb8-9534-41a4-b024-5bd24ccdf2f1.webm",
+          "videoSeconds": 4.441
+        },
+        {
+          "recordingSeconds": 162,
+          "file": "canvas/967e8bb8-9534-41a4-b024-5bd24ccdf2f1.webm",
+          "videoSeconds": 5.441
+        },
+        {
+          "recordingSeconds": 163,
+          "file": "canvas/967e8bb8-9534-41a4-b024-5bd24ccdf2f1.webm",
+          "videoSeconds": 6.441
+        }
+      ],
+      "visualObservation": "Soldier Ant pursuit begins before body contact.",
+      "use": "Qualitative corroboration only; motion constants come from wire coordinates and local wall-clock regression, not canvas pixel distances."
+    },
+    {
+      "frames": [
+        {
+          "recordingSeconds": 201,
+          "file": "canvas/ac75501e-e686-4f3b-af04-208cb6a61023.webm",
+          "videoSeconds": 14.048
+        },
+        {
+          "recordingSeconds": 203,
+          "file": "canvas/ac75501e-e686-4f3b-af04-208cb6a61023.webm",
+          "videoSeconds": 16.048
+        },
+        {
+          "recordingSeconds": 205,
+          "file": "canvas/ac75501e-e686-4f3b-af04-208cb6a61023.webm",
+          "videoSeconds": 18.048
+        }
+      ],
+      "visualObservation": "Large wild ants and smaller allied Soldier Ants/Beetles coexist; friendly bodies fight wild mobs.",
+      "use": "Qualitative corroboration only; motion constants come from wire coordinates and local wall-clock regression, not canvas pixel distances."
+    },
+    {
+      "frames": [
+        {
+          "recordingSeconds": 334,
+          "file": "canvas/ef2ff9b1-0b6e-4664-a2ce-df6dfdfa78ed.webm",
+          "videoSeconds": 24.99
+        },
+        {
+          "recordingSeconds": 335,
+          "file": "canvas/ef2ff9b1-0b6e-4664-a2ce-df6dfdfa78ed.webm",
+          "videoSeconds": 25.99
+        },
+        {
+          "recordingSeconds": 336,
+          "file": "canvas/ef2ff9b1-0b6e-4664-a2ce-df6dfdfa78ed.webm",
+          "videoSeconds": 26.99
+        }
+      ],
+      "visualObservation": "Worm fast underground motion changes to a stationary surfaced body.",
+      "use": "Qualitative corroboration only; motion constants come from wire coordinates and local wall-clock regression, not canvas pixel distances."
+    }
+  ],
+  "localRuntimeChoices": {
+    "movementResponse": {
+      "defaultForCalibratedMobs": 10,
+      "beetle": 6,
+      "units": "s^-1",
+      "status": "Local smoothing constants for observed acceleration/turning; official acceleration law was not recovered."
+    },
+    "ownerFollowDistance": {
+      "value": 220,
+      "status": "Local stand-off choice; friendly tracking and hostile targeting are observed, this exact distance is not measured."
+    },
+    "centipedeBodyCatchupSpeed": {
+      "value": 35,
+      "status": "Local catch-up margin above the observed 25-unit/s chain speed; not a measured pursuit speed."
+    },
+    "wildAntQueenIdleSpeed": {
+      "value": 90,
+      "status": "Local fit to observed slow wandering. Wild chase speed is unmeasured and retains the existing speed class."
+    },
+    "wormIdleSpeed": {
+      "value": 100,
+      "status": "Local slow-wandering choice; only the fast underground stage is measured."
+    }
+  },
+  "additionalCalibration": {
+    "schema": "world.ant-hell-ai-extra-measurements/1",
+    "recording": "data/local/recording/Ant-Hell",
+    "eventsSha256": "61452f3ae9689989d0c4feac6adee0595a5a1b2775b94c75c248fde4c22835d8",
+    "recommendations": {
+      "idleCruiseTargets": {
+        "ladybug3": 120,
+        "bee4": 125,
+        "babyAnt5": 125,
+        "workerAnt6": 125,
+        "soldierAnt7": 125,
+        "hornet11": 90
+      },
+      "idleCaveat": "These approximate target cruising speeds, not averages over acceleration/stop cycles. Thirty-tick means of99/109/111/75 understate peaks. Ten-tick windows and a no-adjacent-fast-motion screen establish higher slow-mode upper envelopes.",
+      "worker6": {
+        "pursuitSpeed": 300,
+        "confidence": "high relative to other AI values: 1004 unchanged-health injured 30-tick windows across10 handles, Q90=304.6; 6016 full-health windows max115.9."
+      },
+      "spider21": {
+        "pursuitSpeedApproximation": 300,
+        "aggroRadiusLocalApproximation": 1200,
+        "aggroConfidence": "moderate: one uninjured motion-onset trace at1171, previous1178; a second Spider gives no additional clean onset. Intended target is inferred from movement.",
+        "idleSpeedMeasured": false
+      },
+      "ladybug3AndBee4Pursuit": {
+        "measured": false,
+        "reason": "No unchanged-health injured long windows in this recording; observed healthy slow movement does not establish pursuit speed."
+      }
+    },
+    "methods": [
+      "Same local CDP wallTime-vs-tick regression as ai-measurements.json; do not assume a uniform tick rate.",
+      "Healthy slow-mode samples require HP255 unchanged and straightness>0.985.",
+      "For ant/Hornet cruising estimates, reject any nearby interval35ticks before/after with displacement speed>180, to remove chase acceleration/deceleration transitions. This cannot exclude every unknown target.",
+      "10/15tick upper-envelope estimates have greater uncertainty than30tick averages, but the latter include substantial acceleration and stopping and are unsuitable as intended cruise-speed caps."
+    ],
+    "idleDistributions": [
+      {
+        "mobType": 3,
+        "tickSpan": 10,
+        "windowCount": 1308,
+        "handleCount": 28,
+        "p95": 118.30204417832539,
+        "p99": 120.80623959521141,
+        "max": 123.10915079672532,
+        "recommendedCruiseTargetApproximation": 120
+      },
+      {
+        "mobType": 4,
+        "tickSpan": 10,
+        "windowCount": 2784,
+        "handleCount": 35,
+        "p95": 121.60331643135015,
+        "p99": 124.3620472319794,
+        "max": 126.69039165466646,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 5,
+        "tickSpan": 10,
+        "windowCount": 3853,
+        "handleCount": 47,
+        "p95": 120.29028032102384,
+        "p99": 124.70219056639235,
+        "max": 131.88955154661176,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 6,
+        "tickSpan": 10,
+        "windowCount": 5856,
+        "handleCount": 76,
+        "p95": 118.97954035382315,
+        "p99": 124.33985084542202,
+        "max": 131.90768355310308,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 7,
+        "tickSpan": 10,
+        "windowCount": 7511,
+        "handleCount": 134,
+        "p95": 118.24613758474541,
+        "p99": 124.07619470541371,
+        "max": 129.99671665713757,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 11,
+        "tickSpan": 10,
+        "windowCount": 447,
+        "handleCount": 10,
+        "p95": 83.92740387051462,
+        "p99": 86.27260998984686,
+        "max": 86.78558696371908,
+        "recommendedCruiseTargetApproximation": 90
+      },
+      {
+        "mobType": 3,
+        "tickSpan": 15,
+        "windowCount": 1204,
+        "handleCount": 27,
+        "p95": 114.01273632236293,
+        "p99": 116.5540018485348,
+        "max": 118.71980965834437,
+        "recommendedCruiseTargetApproximation": 120
+      },
+      {
+        "mobType": 4,
+        "tickSpan": 15,
+        "windowCount": 2407,
+        "handleCount": 35,
+        "p95": 118.97966580303274,
+        "p99": 121.59996812170037,
+        "max": 123.57712888829819,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 5,
+        "tickSpan": 15,
+        "windowCount": 3486,
+        "handleCount": 46,
+        "p95": 117.65127787819478,
+        "p99": 121.7256700059605,
+        "max": 128.68176718522392,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 6,
+        "tickSpan": 15,
+        "windowCount": 5240,
+        "handleCount": 74,
+        "p95": 116.56312284661593,
+        "p99": 121.88249173612235,
+        "max": 126.65933685159153,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 7,
+        "tickSpan": 15,
+        "windowCount": 6690,
+        "handleCount": 126,
+        "p95": 115.6496293399873,
+        "p99": 120.51910918268871,
+        "max": 125.9702440095639,
+        "recommendedCruiseTargetApproximation": 125
+      },
+      {
+        "mobType": 11,
+        "tickSpan": 15,
+        "windowCount": 377,
+        "handleCount": 10,
+        "p95": 82.12073219621543,
+        "p99": 84.02388486352059,
+        "max": 84.69786635773364,
+        "recommendedCruiseTargetApproximation": 90
+      }
+    ],
+    "samples": [
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 3,
+        "rarity": 0,
+        "mobFlags": 0,
+        "handle": "0x1c79c998",
+        "radius": 30.0,
+        "start": {
+          "sequence": 1671,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51834848,
+          "recordOffset": 1015,
+          "wallTimeMs": 1796278603365.3398,
+          "relativeMs": 28846,
+          "x": 20556.28515625,
+          "y": 26007.673828125,
+          "recordEndOffset": 1031
+        },
+        "end": {
+          "sequence": 1752,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51834858,
+          "recordOffset": 950,
+          "wallTimeMs": 1796278603985.201,
+          "relativeMs": 29466,
+          "x": 20532.265625,
+          "y": 26049.900390625,
+          "recordEndOffset": 966
+        },
+        "tickSpan": 10,
+        "netSpeedUnitsPerSecond": 120.01581391170741,
+        "pathSpeedUnitsPerSecond": 120.01581450175249,
+        "straightness": 0.9999999950836055,
+        "clockFit": {
+          "ticksPerSecond": 24.70475723072127,
+          "referenceTick": 51834875.62704918,
+          "referenceWallTimeMs": 1796278604509.9248,
+          "clockSampleCount": 244,
+          "clockTickStart": 51834752,
+          "clockTickEnd": 51835000
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 895.8629406361802,
+        "mainPlayerAlignment": -0.8709463960117423
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 4,
+        "rarity": 1,
+        "mobFlags": 0,
+        "handle": "0x1cd9c924",
+        "radius": 30.000001907348633,
+        "start": {
+          "sequence": 7469,
+          "connection": "page:45462.40",
+          "epoch": 1,
+          "tick": 51835981,
+          "recordOffset": 618,
+          "wallTimeMs": 1796278649874.054,
+          "relativeMs": 75355,
+          "x": 30916.154296875,
+          "y": 31039.904296875,
+          "recordEndOffset": 637
+        },
+        "end": {
+          "sequence": 7506,
+          "connection": "page:45462.40",
+          "epoch": 1,
+          "tick": 51835991,
+          "recordOffset": 1190,
+          "wallTimeMs": 1796278650109.172,
+          "relativeMs": 75590,
+          "x": 30941.431640625,
+          "y": 31083.693359375,
+          "recordEndOffset": 1209
+        },
+        "tickSpan": 10,
+        "netSpeedUnitsPerSecond": 125.02609286015918,
+        "pathSpeedUnitsPerSecond": 125.38446338887704,
+        "straightness": 0.9971418266742798,
+        "clockFit": {
+          "ticksPerSecond": 24.727717917879573,
+          "referenceTick": 51835949.24827586,
+          "referenceWallTimeMs": 1796278648394.2402,
+          "clockSampleCount": 290,
+          "clockTickStart": 51835800,
+          "clockTickEnd": 51836100
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 1006.1081552819344,
+        "mainPlayerAlignment": -0.4732485791197379
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 5,
+        "rarity": 1,
+        "mobFlags": 0,
+        "handle": "0x3e00a580",
+        "radius": 21.0,
+        "start": {
+          "sequence": 38553,
+          "connection": "page:45462.48",
+          "epoch": 1,
+          "tick": 45063942,
+          "recordOffset": 408,
+          "wallTimeMs": 1796278862640.1812,
+          "relativeMs": 288122,
+          "x": 25591.6640625,
+          "y": 21452.31640625,
+          "recordEndOffset": 424
+        },
+        "end": {
+          "sequence": 38601,
+          "connection": "page:45462.48",
+          "epoch": 1,
+          "tick": 45063952,
+          "recordOffset": 425,
+          "wallTimeMs": 1796278862945.26,
+          "relativeMs": 288425,
+          "x": 25584.986328125,
+          "y": 21416.8125,
+          "recordEndOffset": 441
+        },
+        "tickSpan": 10,
+        "netSpeedUnitsPerSecond": 124.97542006508058,
+        "pathSpeedUnitsPerSecond": 124.97542121871376,
+        "straightness": 0.9999999907691195,
+        "clockFit": {
+          "ticksPerSecond": 34.59389529801914,
+          "referenceTick": 45063950.193333335,
+          "referenceWallTimeMs": 1796278862941.341,
+          "clockSampleCount": 300,
+          "clockTickStart": 45063800,
+          "clockTickEnd": 45064100
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 705.7220867419147,
+        "mainPlayerAlignment": 0.3852410184184585
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 6,
+        "rarity": 4,
+        "mobFlags": 0,
+        "handle": "0x3c81b203",
+        "radius": 60.0,
+        "start": {
+          "sequence": 54874,
+          "connection": "page:45462.47",
+          "epoch": 1,
+          "tick": 45067451,
+          "recordOffset": 98,
+          "wallTimeMs": 1796278959610.4758,
+          "relativeMs": 385090,
+          "x": 8385.51171875,
+          "y": 17562.98046875,
+          "recordEndOffset": 114
+        },
+        "end": {
+          "sequence": 54916,
+          "connection": "page:45462.47",
+          "epoch": 1,
+          "tick": 45067461,
+          "recordOffset": 166,
+          "wallTimeMs": 1796278959834.8398,
+          "relativeMs": 385314,
+          "x": 8399.4052734375,
+          "y": 17593.78125,
+          "recordEndOffset": 182
+        },
+        "tickSpan": 10,
+        "netSpeedUnitsPerSecond": 124.97334192329161,
+        "pathSpeedUnitsPerSecond": 124.973357333344,
+        "straightness": 0.9999998766932993,
+        "clockFit": {
+          "ticksPerSecond": 36.98603460295622,
+          "referenceTick": 45067449.87162162,
+          "referenceWallTimeMs": 1796278959586.6216,
+          "clockSampleCount": 296,
+          "clockTickStart": 45067300,
+          "clockTickEnd": 45067600
+        },
+        "healthUnchangedAcrossWindow": true
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 7,
+        "rarity": 4,
+        "mobFlags": 0,
+        "handle": "0x3c6547b2",
+        "radius": 60.0,
+        "start": {
+          "sequence": 54847,
+          "connection": "page:45462.47",
+          "epoch": 1,
+          "tick": 45067446,
+          "recordOffset": 200,
+          "wallTimeMs": 1796278959410.77,
+          "relativeMs": 384890,
+          "x": 8741.9130859375,
+          "y": 17390.3828125,
+          "recordEndOffset": 216
+        },
+        "end": {
+          "sequence": 54893,
+          "connection": "page:45462.47",
+          "epoch": 1,
+          "tick": 45067456,
+          "recordOffset": 304,
+          "wallTimeMs": 1796278959684.9429,
+          "relativeMs": 385164,
+          "x": 8747.095703125,
+          "y": 17356.986328125,
+          "recordEndOffset": 320
+        },
+        "tickSpan": 10,
+        "netSpeedUnitsPerSecond": 124.99882735767773,
+        "pathSpeedUnitsPerSecond": 124.99882774956792,
+        "straightness": 0.9999999968648491,
+        "clockFit": {
+          "ticksPerSecond": 36.98603460295622,
+          "referenceTick": 45067449.87162162,
+          "referenceWallTimeMs": 1796278959586.6216,
+          "clockSampleCount": 296,
+          "clockTickStart": 45067300,
+          "clockTickEnd": 45067600
+        },
+        "healthUnchangedAcrossWindow": true
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 11,
+        "rarity": 1,
+        "mobFlags": 0,
+        "handle": "0x1ef285c9",
+        "radius": 36.0,
+        "start": {
+          "sequence": 6976,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51835895,
+          "recordOffset": 112,
+          "wallTimeMs": 1796278646210.8528,
+          "relativeMs": 71692,
+          "x": 30803.90234375,
+          "y": 29858.349609375,
+          "recordEndOffset": 131
+        },
+        "end": {
+          "sequence": 7032,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51835905,
+          "recordOffset": 84,
+          "wallTimeMs": 1796278646634.2449,
+          "relativeMs": 72125,
+          "x": 30769.81640625,
+          "y": 29849.98828125,
+          "recordEndOffset": 103
+        },
+        "tickSpan": 10,
+        "netSpeedUnitsPerSecond": 86.78558696371908,
+        "pathSpeedUnitsPerSecond": 87.1043008786655,
+        "straightness": 0.9963410082885531,
+        "clockFit": {
+          "ticksPerSecond": 24.727717917879573,
+          "referenceTick": 51835949.24827586,
+          "referenceWallTimeMs": 1796278648394.2402,
+          "clockSampleCount": 290,
+          "clockTickStart": 51835800,
+          "clockTickEnd": 51836100
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 970.4845234650509,
+        "mainPlayerAlignment": 0.9846302649907546
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 3,
+        "rarity": 0,
+        "mobFlags": 0,
+        "handle": "0x1efaab48",
+        "radius": 30.0,
+        "start": {
+          "sequence": 1441,
+          "connection": "page:45462.38",
+          "epoch": 1,
+          "tick": 51834805,
+          "recordOffset": 462,
+          "wallTimeMs": 1796278601717.506,
+          "relativeMs": 27208,
+          "x": 18775.896484375,
+          "y": 25615.830078125,
+          "recordEndOffset": 478
+        },
+        "end": {
+          "sequence": 1525,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51834820,
+          "recordOffset": 480,
+          "wallTimeMs": 1796278602347.0818,
+          "relativeMs": 27828,
+          "x": 18813.591796875,
+          "y": 25677.271484375,
+          "recordEndOffset": 496
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 118.71980965834437,
+        "pathSpeedUnitsPerSecond": 118.71981031368965,
+        "straightness": 0.9999999944798996,
+        "clockFit": {
+          "ticksPerSecond": 24.70475723072127,
+          "referenceTick": 51834875.62704918,
+          "referenceWallTimeMs": 1796278604509.9248,
+          "clockSampleCount": 244,
+          "clockTickStart": 51834752,
+          "clockTickEnd": 51835000
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 1365.7541706133948,
+        "mainPlayerAlignment": 0.24808540577645175
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 4,
+        "rarity": 1,
+        "mobFlags": 0,
+        "handle": "0x1e47ba01",
+        "radius": 30.000001907348633,
+        "start": {
+          "sequence": 9177,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51836295,
+          "recordOffset": 626,
+          "wallTimeMs": 1796278662241.5747,
+          "relativeMs": 87722,
+          "x": 26430.7734375,
+          "y": 39029.08203125,
+          "recordEndOffset": 645
+        },
+        "end": {
+          "sequence": 9257,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51836310,
+          "recordOffset": 762,
+          "wallTimeMs": 1796278662880.7327,
+          "relativeMs": 88361,
+          "x": 26367.07421875,
+          "y": 39067.6171875,
+          "recordEndOffset": 781
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 123.57712888829819,
+        "pathSpeedUnitsPerSecond": 124.15987991154222,
+        "straightness": 0.9953064466262436,
+        "clockFit": {
+          "ticksPerSecond": 24.898581159407527,
+          "referenceTick": 51836349.31724138,
+          "referenceWallTimeMs": 1796278664508.519,
+          "clockSampleCount": 290,
+          "clockTickStart": 51836200,
+          "clockTickEnd": 51836500
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 1958.426613818357,
+        "mainPlayerAlignment": -0.6885669106952591
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 5,
+        "rarity": 5,
+        "mobFlags": 0,
+        "handle": "0x3d73229d",
+        "radius": 87.5,
+        "start": {
+          "sequence": 25506,
+          "connection": "page:45462.45",
+          "epoch": 1,
+          "tick": 45061239,
+          "recordOffset": 597,
+          "wallTimeMs": 1796278780142.8152,
+          "relativeMs": 205623,
+          "x": 10153.7802734375,
+          "y": 17883.59375,
+          "recordEndOffset": 613
+        },
+        "end": {
+          "sequence": 25588,
+          "connection": "page:45462.45",
+          "epoch": 1,
+          "tick": 45061254,
+          "recordOffset": 541,
+          "wallTimeMs": 1796278780638.434,
+          "relativeMs": 206119,
+          "x": 10103.8564453125,
+          "y": 17914.564453125,
+          "recordEndOffset": 557
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 124.9367747173944,
+        "pathSpeedUnitsPerSecond": 124.98796198246306,
+        "straightness": 0.999590462439288,
+        "clockFit": {
+          "ticksPerSecond": 31.89870216391634,
+          "referenceTick": 45061250.855704695,
+          "referenceWallTimeMs": 1796278780506.8684,
+          "clockSampleCount": 298,
+          "clockTickStart": 45061100,
+          "clockTickEnd": 45061400
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 850.1846537711695,
+        "mainPlayerAlignment": 0.9177489999226273
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 6,
+        "rarity": 0,
+        "mobFlags": 0,
+        "handle": "0x3eac164e",
+        "radius": 20.0,
+        "start": {
+          "sequence": 32435,
+          "connection": "page:45462.47",
+          "epoch": 1,
+          "tick": 45062671,
+          "recordOffset": 350,
+          "wallTimeMs": 1796278824520.264,
+          "relativeMs": 250000,
+          "x": 26283.40234375,
+          "y": 20927.248046875,
+          "recordEndOffset": 366
+        },
+        "end": {
+          "sequence": 32547,
+          "connection": "page:45462.47",
+          "epoch": 1,
+          "tick": 45062686,
+          "recordOffset": 285,
+          "wallTimeMs": 1796278825238.041,
+          "relativeMs": 250718,
+          "x": 26227.1484375,
+          "y": 20910.2734375,
+          "recordEndOffset": 301
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 124.84981979318412,
+        "pathSpeedUnitsPerSecond": 124.8498208696338,
+        "straightness": 0.9999999913780439,
+        "clockFit": {
+          "ticksPerSecond": 31.871578412994655,
+          "referenceTick": 45062651.44709898,
+          "referenceWallTimeMs": 1796278823911.1675,
+          "clockSampleCount": 293,
+          "clockTickStart": 45062500,
+          "clockTickEnd": 45062800
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 2266.786844528175,
+        "mainPlayerAlignment": 0.739433268165895
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 7,
+        "rarity": 2,
+        "mobFlags": 0,
+        "handle": "0x1ef33cbc",
+        "radius": 30.0,
+        "start": {
+          "sequence": 10852,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51836595,
+          "recordOffset": 870,
+          "wallTimeMs": 1796278674508.639,
+          "relativeMs": 99989,
+          "x": 30105.447265625,
+          "y": 47427.7109375,
+          "recordEndOffset": 886
+        },
+        "end": {
+          "sequence": 10913,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51836610,
+          "recordOffset": 1083,
+          "wallTimeMs": 1796278674963.2947,
+          "relativeMs": 100444,
+          "x": 30171.3828125,
+          "y": 47403.88671875,
+          "recordEndOffset": 1099
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 124.9880517894054,
+        "pathSpeedUnitsPerSecond": 124.99131329074729,
+        "straightness": 0.9999739061759094,
+        "clockFit": {
+          "ticksPerSecond": 26.7420090783337,
+          "referenceTick": 51836642.50545455,
+          "referenceWallTimeMs": 1796278676079.9534,
+          "clockSampleCount": 275,
+          "clockTickStart": 51836500,
+          "clockTickEnd": 51836784
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 1827.441071318204,
+        "mainPlayerAlignment": -0.9970643168159163
+      },
+      {
+        "kind": "healthy-slow-mode-cruise",
+        "mobType": 11,
+        "rarity": 1,
+        "mobFlags": 0,
+        "handle": "0x1ef285c9",
+        "radius": 36.0,
+        "start": {
+          "sequence": 6967,
+          "connection": "page:45462.42",
+          "epoch": 1,
+          "tick": 51835893,
+          "recordOffset": 97,
+          "wallTimeMs": 1796278646117.2292,
+          "relativeMs": 71598,
+          "x": 30810.591796875,
+          "y": 29858.6015625,
+          "recordEndOffset": 116
+        },
+        "end": {
+          "sequence": 7061,
+          "connection": "page:45462.42",
+          "epoch": 1,
+          "tick": 51835908,
+          "recordOffset": 92,
+          "wallTimeMs": 1796278646788.773,
+          "relativeMs": 72270,
+          "x": 30760.728515625,
+          "y": 29846.216796875,
+          "recordEndOffset": 111
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 84.69786635773364,
+        "pathSpeedUnitsPerSecond": 85.32844097182428,
+        "straightness": 0.9926100300566977,
+        "clockFit": {
+          "ticksPerSecond": 24.727717917879573,
+          "referenceTick": 51835949.24827586,
+          "referenceWallTimeMs": 1796278648394.2402,
+          "clockSampleCount": 290,
+          "clockTickStart": 51835800,
+          "clockTickEnd": 51836100
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 1028.3798945987319,
+        "mainPlayerAlignment": 0.9731103921383699
+      },
+      {
+        "kind": "injured-worker-pursuit",
+        "mobType": 6,
+        "rarity": 4,
+        "mobFlags": 0,
+        "handle": "0x3bf84eac",
+        "radius": 60.0,
+        "start": {
+          "sequence": 25873,
+          "connection": "page:45462.44",
+          "epoch": 1,
+          "tick": 45061313,
+          "recordOffset": 882,
+          "wallTimeMs": 1796278782404.695,
+          "relativeMs": 207885,
+          "x": 10141.8095703125,
+          "y": 18358.05859375,
+          "recordEndOffset": 901
+        },
+        "end": {
+          "sequence": 26008,
+          "connection": "page:45462.44",
+          "epoch": 1,
+          "tick": 45061343,
+          "recordOffset": 958,
+          "wallTimeMs": 1796278783335.5269,
+          "relativeMs": 208816,
+          "x": 9869.3115234375,
+          "y": 18296.083984375,
+          "recordEndOffset": 977
+        },
+        "tickSpan": 30,
+        "netSpeedUnitsPerSecond": 299.9371498019925,
+        "pathSpeedUnitsPerSecond": null,
+        "straightness": 0.9987648080860206,
+        "clockFit": {
+          "ticksPerSecond": 32.19860191781906,
+          "referenceTick": 45061347.35273973,
+          "referenceWallTimeMs": 1796278783539.023,
+          "clockSampleCount": 292,
+          "clockTickStart": 45061200,
+          "clockTickEnd": 45061500
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 939.5338553098954,
+        "mainPlayerAlignment": 0.9982467972072103,
+        "alreadyInjuredAtWindowStart": true
+      },
+      {
+        "kind": "injured-worker-pursuit",
+        "mobType": 6,
+        "rarity": 4,
+        "mobFlags": 0,
+        "handle": "0x3e84b808",
+        "radius": 60.0,
+        "start": {
+          "sequence": 27236,
+          "connection": "page:45462.44",
+          "epoch": 1,
+          "tick": 45061593,
+          "recordOffset": 668,
+          "wallTimeMs": 1796278791057.5168,
+          "relativeMs": 216538,
+          "x": 10115.708984375,
+          "y": 19132.939453125,
+          "recordEndOffset": 687
+        },
+        "end": {
+          "sequence": 27370,
+          "connection": "page:45462.44",
+          "epoch": 1,
+          "tick": 45061623,
+          "recordOffset": 809,
+          "wallTimeMs": 1796278791892.7688,
+          "relativeMs": 217373,
+          "x": 10117.8720703125,
+          "y": 18861.25,
+          "recordEndOffset": 828
+        },
+        "tickSpan": 30,
+        "netSpeedUnitsPerSecond": 300.17007459891556,
+        "pathSpeedUnitsPerSecond": null,
+        "straightness": 0.9981867476703479,
+        "clockFit": {
+          "ticksPerSecond": 33.143785095726194,
+          "referenceTick": 45061651.097972974,
+          "referenceWallTimeMs": 1796278792807.0293,
+          "clockSampleCount": 296,
+          "clockTickStart": 45061500,
+          "clockTickEnd": 45061800
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 733.5862320136313,
+        "mainPlayerAlignment": 0.997137390376246,
+        "alreadyInjuredAtWindowStart": true
+      },
+      {
+        "kind": "healthy-spider-pursuit",
+        "mobType": 21,
+        "rarity": 1,
+        "mobFlags": 0,
+        "handle": "0x1fe88a1d",
+        "radius": 20.400001525878906,
+        "start": {
+          "sequence": 8513,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51836170,
+          "recordOffset": 198,
+          "wallTimeMs": 1796278657443.7327,
+          "relativeMs": 82924,
+          "x": 27948.365234375,
+          "y": 36174.59375,
+          "recordEndOffset": 217
+        },
+        "end": {
+          "sequence": 8586,
+          "connection": "page:45462.39",
+          "epoch": 1,
+          "tick": 51836185,
+          "recordOffset": 100,
+          "wallTimeMs": 1796278657998.5127,
+          "relativeMs": 83479,
+          "x": 28104.51171875,
+          "y": 36239.74609375,
+          "recordEndOffset": 119
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 280.0037293358737,
+        "pathSpeedUnitsPerSecond": 289.95836509226746,
+        "straightness": 0.9656687409131096,
+        "clockFit": {
+          "ticksPerSecond": 24.82393071301069,
+          "referenceTick": 51836150.69520548,
+          "referenceWallTimeMs": 1796278656544.5378,
+          "clockSampleCount": 292,
+          "clockTickStart": 51836000,
+          "clockTickEnd": 51836300
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 1086.0134260004556,
+        "mainPlayerAlignment": 0.9698532421291957
+      },
+      {
+        "kind": "healthy-spider-pursuit",
+        "mobType": 21,
+        "rarity": 2,
+        "mobFlags": 0,
+        "handle": "0x1fea0bc8",
+        "radius": 25.5,
+        "start": {
+          "sequence": 9770,
+          "connection": "page:45462.38",
+          "epoch": 1,
+          "tick": 51836404,
+          "recordOffset": 106,
+          "wallTimeMs": 1796278666699.021,
+          "relativeMs": 92180,
+          "x": 29776.443359375,
+          "y": 42616.98046875,
+          "recordEndOffset": 125
+        },
+        "end": {
+          "sequence": 9862,
+          "connection": "page:45462.38",
+          "epoch": 1,
+          "tick": 51836419,
+          "recordOffset": 115,
+          "wallTimeMs": 1796278667271.302,
+          "relativeMs": 92756,
+          "x": 29653.548828125,
+          "y": 42516.5078125,
+          "recordEndOffset": 134
+        },
+        "tickSpan": 15,
+        "netSpeedUnitsPerSecond": 263.50625399787543,
+        "pathSpeedUnitsPerSecond": 266.5889889256476,
+        "straightness": 0.9884363756350344,
+        "clockFit": {
+          "ticksPerSecond": 24.900077427401847,
+          "referenceTick": 51836451.512027495,
+          "referenceWallTimeMs": 1796278668619.9905,
+          "clockSampleCount": 291,
+          "clockTickStart": 51836300,
+          "clockTickEnd": 51836600
+        },
+        "healthUnchangedAcrossWindow": true,
+        "mainPlayerDistanceAtStart": 776.8368431437058,
+        "mainPlayerAlignment": 0.9814860698206246
+      },
+      {
+        "kind": "spider-pursuit-motion-onset",
+        "mobType": 21,
+        "rarity": 1,
+        "mobFlags": 0,
+        "handle": "0x1fe88a1d",
+        "radius": 20.400001525878906,
+        "start": {
+          "sequence": 8464,
+          "connection": "page:45462.41",
+          "epoch": 1,
+          "tick": 51836162,
+          "recordOffset": 189,
+          "wallTimeMs": 1796278657098.4028,
+          "relativeMs": 82579,
+          "x": 27875.814453125,
+          "y": 36192.26171875,
+          "recordEndOffset": 210
+        },
+        "previous": {
+          "sequence": 8451,
+          "connection": "page:45462.40",
+          "epoch": 1,
+          "tick": 51836161,
+          "recordOffset": 260,
+          "wallTimeMs": 1796278656987.707,
+          "relativeMs": 82468,
+          "x": 27872.744140625,
+          "y": 36193.56640625,
+          "recordEndOffset": 276
+        },
+        "mainPlayer": {
+          "handle": "0x1ef6210c",
+          "x": 28973.376953125,
+          "y": 35783.48828125,
+          "radius": 25
+        },
+        "distanceAtFirstFastMotion": 1171.212689741627,
+        "distancePreviousTick": 1177.9851519405036,
+        "limitations": "One Spider handle; intended target and official detection decision are not transmitted. Other players cannot be globally excluded."
+      }
+    ]
+  },
+  "calibrationPriority": "Use additionalCalibration.recommendations.idleCruiseTargets for runtime idle target speeds. Older 30-tick upper envelopes below describe window-averaged motion, not the intended cruise cap."
+}

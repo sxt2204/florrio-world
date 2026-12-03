@@ -133,6 +133,14 @@ SEGMENTS = {
 # Mechanics numeric fields copied into the runtime `mechanics` map. Keys are
 # raw mechanic names, values are runtime names.
 MOB_MECHANIC_COPY = {
+    "chaseSpeed": "chaseSpeed",
+    "summonChaseSpeed": "summonChaseSpeed",
+    "idleSpeed": "idleSpeed",
+    "aggroRadius": "aggroRadius",
+    "aggroRadiusPerRadius": "aggroRadiusPerRadius",
+    "aggroIncludesTargetRadius": "aggroIncludesTargetRadius",
+    "movementResponse": "movementResponse",
+    "ownerFollowDistance": "ownerFollowDistance",
     "standoff": "standoff",
     "sineAmplitude": "sineAmplitude",
     "sineFrequency": "sineFrequency",

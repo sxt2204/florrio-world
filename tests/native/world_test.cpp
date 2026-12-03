@@ -288,7 +288,7 @@ void catalog_spawns_every_entity() {
 void mob_radii_follow_rarity() {
   constexpr std::array<double, 8> measured_dummy_radii{25, 30, 37.5, 47.5, 75, 125, 200, 325};
   w::WorldInstance instance(core::WorldInstanceId(6), garden(), 6, content_catalog());
-  for (const auto kind : {w::Mob::rock, w::Mob::ant_baby, w::Mob::jellyfish}) {
+  for (const auto kind : {w::Mob::ant_worker, w::Mob::ant_baby, w::Mob::jellyfish}) {
     const auto& definition = instance.catalog()->mob(kind);
     double previous_radius = 0;
     for (const auto& tier : w::rarity_registry) {
@@ -310,6 +310,69 @@ void mob_radii_follow_rarity() {
         previous_radius = mob->radius;
       }
     }
+  }
+}
+
+void ant_hell_recorded_radii() {
+  w::WorldInstance first(core::WorldInstanceId(60), garden(), 921, content_catalog());
+  w::WorldInstance replay(core::WorldInstanceId(60), garden(), 921, content_catalog());
+  struct Sample { w::Mob kind; w::Rarity rarity; double radius; };
+  for (const auto sample : {
+           Sample{w::Mob::bee, w::Rarity::rare, 37.5},
+           Sample{w::Mob::ant_baby, w::Rarity::mythic, 87.5},
+           Sample{w::Mob::ant_worker, w::Rarity::epic, 38},
+           Sample{w::Mob::ant_soldier, w::Rarity::legendary, 60},
+           Sample{w::Mob::ant_queen, w::Rarity::common, 40},
+           Sample{w::Mob::ant_hole, w::Rarity::common, 40},
+           Sample{w::Mob::centipede, w::Rarity::unusual, 42},
+           Sample{w::Mob::spider, w::Rarity::rare, 25.5},
+           Sample{w::Mob::ant_egg, w::Rarity::legendary, 90}}) {
+    const auto id = first.spawn_mob_from_catalog(sample.kind, sample.rarity, first.spawn_point());
+    const auto entity = first.view(id);
+    check(entity && std::abs(entity->radius - sample.radius) < 1e-9 &&
+              entity->collision_radius == entity->radius,
+          "Ant-Hell wire radius drives display and collision: " + std::string(w::mob_sid(sample.kind)));
+    replay.spawn_mob_from_catalog(sample.kind, sample.rarity, replay.spawn_point());
+  }
+  std::set<double> rock_radii;
+  for (int sample = 0; sample < 24; ++sample) {
+    const auto id = first.spawn_mob_from_catalog(w::Mob::rock, w::Rarity::rare, first.spawn_point());
+    const auto again = replay.spawn_mob_from_catalog(w::Mob::rock, w::Rarity::rare, replay.spawn_point());
+    const auto entity = first.view(id);
+    check(entity && entity->radius >= 37.5 && entity->radius <= 75 &&
+              entity->collision_radius == entity->radius &&
+              replay.view(again)->radius == entity->radius,
+          "Rock samples one seeded radius within the fitted range");
+    rock_radii.insert(entity->radius);
+  }
+  check(rock_radii.size() > 1, "same-rarity Rocks retain individual sizes");
+}
+
+void ant_hell_summon_radii() {
+  for (const auto kind : {w::Petal::ant_egg, w::Petal::beetle_egg}) {
+    w::WorldInstance instance(core::WorldInstanceId(61), garden(), 7, content_catalog());
+    instance.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+    instance.enqueue_fixture("empty");
+    instance.step(0.05);
+    const auto* owner = instance.players().find_account(core::AccountId(1));
+    const auto egg = instance.spawn_petal_from_catalog(owner->life, kind, w::Rarity::ultra,
+                                                       instance.spawn_point(), 65, 0);
+    // Eggs hatch on break. Exercise that production path without depending on
+    // a random mob crossing an orbit during the test.
+    instance.profile(egg)->health = 0;
+    bool found = false;
+    for (int tick = 0; tick < 4 && !found; ++tick) {
+      instance.step(0.05);
+      for (const auto& entity : instance.visible_entities()) {
+        const auto* value = instance.profile(entity.id);
+        if (!value || entity.kind != w::EntityKind::mob || !value->owner.valid()) continue;
+        const double expected = kind == w::Petal::ant_egg ? 40 : 80;
+        check(entity.radius == expected && entity.collision_radius == expected,
+              "Ultra egg summon matches recorded allied radius");
+        found = true;
+      }
+    }
+    check(found, "equipped egg materializes a measured allied mob");
   }
 }
 
@@ -558,6 +621,8 @@ int main() {
     map_contract();
     catalog_spawns_every_entity();
     mob_radii_follow_rarity();
+    ant_hell_recorded_radii();
+    ant_hell_summon_radii();
     join_move_and_duplicate();
     death_respawn_and_leave();
     garden_ecology();

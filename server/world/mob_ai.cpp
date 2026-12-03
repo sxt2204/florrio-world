@@ -51,7 +51,11 @@ core::Vec2 rotate(core::Vec2 value, double radians) {
 
 double WorldInstance::mob_speed_for(const MobBrain& brain, const EntityProfile& mob) const {
   const auto& value = *brain.behavior;
-  double speed = combat_rules_.mob_speed * speed_class_multiplier(value.speed);
+  double speed = value.mechanic(
+      "chaseSpeed", combat_rules_.mob_speed * speed_class_multiplier(value.speed));
+  if (mob.owner.valid()) {
+    speed = value.mechanic("summonChaseSpeed", speed);
+  }
   speed *= value.mechanic("speedScale", 1.0);
   if (value.pursuit == MobPursuit::speed_from_health ||
       value.defends(MobDefenseKind::speed_from_health)) {
@@ -452,6 +456,20 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
 }
 
 void WorldInstance::update_mobs(double dt) {
+  const auto hostile_target = [&](const EntityProfile& candidate) {
+    if (!is_hostile_mob_body(candidate)) return false;
+    if (candidate.mob != Mob::none) {
+      const auto allegiance = catalog_->mob_behavior(candidate.mob).aggro;
+      if (allegiance == MobAggro::ally || allegiance == MobAggro::npc) return false;
+    }
+    return true;
+  };
+  std::vector<core::EntityId> summoned_targets;
+  for (const auto& [entity, candidate] : profiles_) {
+    if (candidate.kind == EntityKind::mob && candidate.owner.valid()) {
+      summoned_targets.push_back(entity);
+    }
+  }
   for (auto& [entity, mob] : profiles_) {
     if (mob.kind != EntityKind::mob || mob.map_object != MapObjectKind::none) {
       continue;
@@ -518,6 +536,7 @@ void WorldInstance::update_mobs(double dt) {
       }
     }
     if (mob.status.shocked(elapsed_)) {
+      brain.movement_velocity = {};
       continue;
     }
 
@@ -526,8 +545,9 @@ void WorldInstance::update_mobs(double dt) {
     const bool rarity_allows_aggro =
         !value.aggro_min_rarity ||
         client_rarity(mob.rarity) >= client_rarity(*value.aggro_min_rarity);
+    const bool friendly = mob.owner.valid() || value.aggro == MobAggro::ally;
     const bool can_aggro = rarity_allows_aggro && value.aggro != MobAggro::npc &&
-                           value.aggro != MobAggro::object && value.aggro != MobAggro::ally;
+                           value.aggro != MobAggro::object && !friendly;
 
     // Retain or acquire a target.
     const sim::Body* target = brain.target.valid() ? store_.find(brain.target) : nullptr;
@@ -536,54 +556,69 @@ void WorldInstance::update_mobs(double dt) {
     }
     if (target) {
       const auto* target_profile = profile(brain.target);
-      const bool valid = target_profile && (value.aggro == MobAggro::ally
-                                                ? is_hostile_mob_body(*target_profile)
-                                                : target_profile->kind == EntityKind::player);
+      const bool valid = target_profile && target_profile->health > 0 &&
+                         (friendly ? hostile_target(*target_profile)
+                                   : target_profile->kind == EntityKind::player ||
+                                         (target_profile->kind == EntityKind::mob &&
+                                          target_profile->owner.valid()));
       if (!valid) {
         target = nullptr;
         brain.target = {};
+        brain.aggro = false;
+        brain.provoked = false;
       }
     }
-    double aggro_radius = mob.aggro_radius > 0 ? mob.aggro_radius : fallback_aggro_radius;
+    if (!target && brain.target.valid()) {
+      brain.target = {};
+      brain.aggro = false;
+      brain.provoked = false;
+    }
+    double aggro_radius = value.mechanic(
+        "aggroRadius", mob.aggro_radius > 0 ? mob.aggro_radius : fallback_aggro_radius);
+    aggro_radius += mob.radius * value.mechanic("aggroRadiusPerRadius", 0);
     aggro_radius *= value.mechanic("aggroRadiusScale", 1.0);
     if (!target && can_aggro &&
         (value.aggro == MobAggro::aggressive || brain.aggro ||
          (value.aggro == MobAggro::passive && brain.provoked))) {
       double best = aggro_radius;
+      auto consider = [&](core::EntityId candidate_id) {
+        const auto* candidate = store_.find(candidate_id);
+        const auto* candidate_profile = profile(candidate_id);
+        if (!candidate || !candidate->alive || !candidate_profile ||
+            candidate_profile->health <= 0 || candidate_profile->invisible) {
+          return;
+        }
+        const double distance = (candidate->position - body->position).length() -
+                                candidate_profile->radius *
+                                    value.mechanic("aggroIncludesTargetRadius", 0);
+        if (distance < best) {
+          best = distance;
+          brain.target = candidate_id;
+          brain.memory_until = elapsed_ + default_aggro_memory;
+        }
+      };
       for (const auto& [account, player] : players_.records()) {
         (void)account;
         if (player.phase != sim::PlayerPhase::alive) {
           continue;
         }
-        const auto* candidate = store_.find(player.body);
-        if (!candidate) {
-          continue;
-        }
-        const auto* candidate_profile = profile(player.body);
-        if (candidate_profile && candidate_profile->invisible) {
-          continue;
-        }
-        const double distance = (candidate->position - body->position).length();
-        if (distance < best) {
-          best = distance;
-          brain.target = player.body;
-          brain.memory_until = elapsed_ + default_aggro_memory;
-        }
+        consider(player.body);
       }
-    } else if (!target && value.aggro == MobAggro::ally) {
+      for (const auto other : summoned_targets) {
+        consider(other);
+      }
+    } else if (!target && friendly) {
       double best = aggro_radius;
       for (const auto& other : store_.snapshot()) {
         const auto* candidate_profile = profile(other.id);
-        if (!candidate_profile || candidate_profile->kind != EntityKind::mob) {
-          continue;
-        }
-        if (candidate_profile->owner.valid()) {
+        if (!candidate_profile || !hostile_target(*candidate_profile)) {
           continue;
         }
         if (!other.alive) {
           continue;
         }
-        if ((other.position - body->position).length() < best) {
+        if (candidate_profile->health > 0 &&
+            (other.position - body->position).length() < best) {
           best = (other.position - body->position).length();
           brain.target = other.id;
         }
@@ -613,9 +648,50 @@ void WorldInstance::update_mobs(double dt) {
         value.carry_mob != Mob::none && !brain.carrying.valid() && elapsed_ < brain.flee_until;
     const double speed = mob_speed_for(brain, mob);
     const auto* target_body = target;
+    auto advance_motion = [&](core::Vec2 desired) {
+      const double response = value.mechanic("movementResponse", 0);
+      core::Vec2 displacement = desired * dt;
+      if (response > 0) {
+        const double decay = std::exp(-response * dt);
+        displacement += (brain.movement_velocity - desired) * ((1.0 - decay) / response);
+        brain.movement_velocity = desired + (brain.movement_velocity - desired) * decay;
+      } else {
+        brain.movement_velocity = desired;
+      }
+      body->position = map_->resolve_move(body->position, displacement, mob.radius);
+      if (brain.movement_velocity.squared_length() > 1e-9) {
+        body->facing = core::normalized_or(brain.movement_velocity, body->facing, 1e-9);
+      }
+    };
+
+    // A segment follows its real leader even while the head has no combat target.
+    if (value.pursuit == MobPursuit::segment && brain.leader.valid()) {
+      const auto* leader = store_.find(brain.leader);
+      if (leader && leader->alive) {
+        const auto offset = leader->position - body->position;
+        const double gap = std::max(0.0, offset.length() - brain.follow_distance);
+        const auto heading = core::normalized_or(offset, body->facing, 1e-9);
+        advance_motion(heading * std::min(speed, gap / dt));
+        update_mob_attack(entity, mob, brain, dt);
+        continue;
+      }
+    }
 
     // Movement.
     if (!target_body) {
+      if (mob.owner.valid() && value.mechanic("ownerFollowDistance", 0) > 0) {
+        const auto* owner = players_.find_life(mob.owner_life);
+        const auto* owner_body = owner ? store_.find(owner->body) : nullptr;
+        if (owner_body && owner_body->alive) {
+          const auto offset = owner_body->position - body->position;
+          const double gap = std::max(0.0, offset.length() -
+                                              value.mechanic("ownerFollowDistance", 220));
+          advance_motion(core::normalized_or(offset, body->facing, 1e-9) *
+                         std::min(speed, gap / dt));
+          update_mob_attack(entity, mob, brain, dt);
+          continue;
+        }
+      }
       switch (value.idle) {
         case MobIdle::stationary:
           break;
@@ -634,12 +710,11 @@ void WorldInstance::update_mobs(double dt) {
             const double turn = value.mechanic("curveTurn", 0.9) * dt;
             brain.wander_direction = rotate(brain.wander_direction, turn);
           }
-          if (brain.wander_direction.squared_length() > 1e-9) {
-            const double idle_speed = speed * value.mechanic("idleSpeedScale", 0.45);
-            body->position = map_->resolve_move(
-                body->position, brain.wander_direction * (idle_speed * dt), mob.radius);
-            body->facing = brain.wander_direction;
-          }
+          const double idle_speed = value.mechanics.contains("idleSpeed")
+                                        ? value.mechanic("idleSpeed") *
+                                              mob.status.movement_scale(elapsed_)
+                                        : speed * value.mechanic("idleSpeedScale", 0.45);
+          advance_motion(brain.wander_direction * idle_speed);
           break;
         }
         case MobIdle::drift: {
@@ -648,8 +723,7 @@ void WorldInstance::update_mobs(double dt) {
             brain.wander_direction = {std::cos(angle), std::sin(angle)};
             brain.wander_until = elapsed_ + 4.0;
           }
-          body->position = map_->resolve_move(
-              body->position, brain.wander_direction * (speed * 0.25 * dt), mob.radius);
+          advance_motion(brain.wander_direction * (speed * 0.25));
           break;
         }
       }
@@ -665,9 +739,7 @@ void WorldInstance::update_mobs(double dt) {
       if (heading.squared_length() <= 1e-9) {
         return;
       }
-      const auto step = core::normalized_or(heading, heading, 1e-9) * (speed * scale * dt);
-      body->position = map_->resolve_move(body->position, step, mob.radius);
-      body->facing = core::normalized_or(heading, body->facing, 1e-9);
+      advance_motion(core::normalized_or(heading, heading, 1e-9) * (speed * scale));
     };
 
     if (fleeing) {
@@ -747,6 +819,7 @@ void WorldInstance::update_mobs(double dt) {
           move(direction, 1.0);
           if (distance < surface_range && elapsed_ >= brain.burrow_until) {
             brain.underground = false;
+            brain.movement_velocity = {};
             brain.burrow_until = elapsed_ + value.mechanic("surfaceSeconds", 1.0);
             record("mob-surface", entity, body->life, body->position, 0, "burrow");
             if (value.has(MobAbilityKind::swallow)) {
@@ -754,7 +827,7 @@ void WorldInstance::update_mobs(double dt) {
             }
           }
         } else {
-          move({}, 0);
+          brain.movement_velocity = {};
           if (elapsed_ >= brain.burrow_until) {
             brain.underground = true;
             brain.burrow_until = elapsed_ + value.mechanic("burrowSeconds", 1.4);
