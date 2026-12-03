@@ -785,9 +785,14 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
     if (!rarities.is_array() || rarities.size() != expected_rarities) {
       throw core::JsonError("Catalog petal rarity array must have exactly 10 rows");
     }
+    std::optional<double> reload_seconds;
     for (const auto& identity : rarity_registry) {
       auto parsed = parse_petal_rarity(rarities.at(identity.client_id), identity.kind);
       if (parsed.exported) {
+        // The client export only emits reloadTime when it changes between tiers.
+        // An explicit zero overrides the preceding duration just like any other value.
+        if (parsed.reload_seconds.has_value()) reload_seconds = parsed.reload_seconds;
+        parsed.reload_seconds = reload_seconds;
         petal.rarities[identity.kind] = std::move(parsed);
       }
     }

@@ -54,6 +54,8 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 
 `HealthRange` 的中点仅用于本地模拟的单一生命值，不是官方服务器取值；原始区间仍在 `derived.healthMin|healthMax` 与 `raw.tooltip` 中。
 
+`reloadTime` 是按稀有度变化写出的稀疏字段。运行时加载花瓣目录时，缺省的 `reload_seconds` 继承同一花瓣此前最近一次明确给出的值，明确的 `0` 也会覆盖旧值；`empty` 槽不生成运行时稀有度。JSON 中的 `raw`、`derived` 保留导出原貌。Basic 和 Sawblade 的 Common–Eternal 基础回充均为 2.5 秒。全部 118 种花瓣的回充核对结果见 [petal-recharge.md](petal-recharge.md)。
+
 ## 本地模拟字段
 
 `localSimulation` 明确标为 `LOCAL-CHOICE`：

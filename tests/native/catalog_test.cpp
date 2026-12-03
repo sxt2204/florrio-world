@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -87,6 +88,49 @@ void drop_chance_contract(const w::WorldCatalog& catalog) {
             moon.roll(w::Rarity::super, 0.01) == w::Rarity::ultra &&
             !moon.roll(w::Rarity::super, 0.03),
         "each petal keeps its actual droppable tier mask");
+}
+
+void petal_reload_contract(const w::WorldCatalog& catalog) {
+  const auto source = core::read_text_file(
+      std::string(WORLD_SOURCE_ROOT) + "/reference/2026-11-30/exports/petals.jsonl",
+      8 * 1024 * 1024);
+  std::size_t offset{};
+  std::size_t checked{};
+  while (offset < source.size()) {
+    const auto end = source.find('\n', offset);
+    const auto record = core::parse_json(source.substr(offset, end - offset));
+    const auto kind = w::petal_from_client(record.at("id").as_integer()).value();
+    const auto& definition = catalog.petal(kind);
+    std::optional<double> expected;
+    for (const auto& identity : w::rarity_registry) {
+      const auto& raw = record.at("rarities").at(identity.client_id);
+      const auto& rules = definition.rarities[identity.kind];
+      if (!rules) continue;
+      if (const auto* reload = raw.find("reloadTime")) {
+        expected = reload->as_number() / 1000.0;
+      }
+      check(rules->reload_seconds == expected,
+            std::string(w::petal_sid(kind)) + "/" + std::string(identity.sid) +
+                " resolves recharge from the latest explicit client reloadTime");
+      check(expected.has_value() || definition.passive,
+            "only passive petals lack an exported recharge duration");
+      ++checked;
+    }
+    if (end == std::string::npos) break;
+    offset = end + 1;
+  }
+  check(checked == 1030, "recharge audit covers every exported petal rarity");
+  for (const auto kind : {w::Petal::basic, w::Petal::sawblade}) {
+    check(catalog.petal(kind).rarities[w::Rarity::eternal]->reload_seconds == 2.5,
+          "Basic and Sawblade both recharge in 2.5 seconds at higher rarities");
+  }
+  check(catalog.petal(w::Petal::bubble).rarities[w::Rarity::super]->reload_seconds == .25 &&
+            catalog.petal(w::Petal::bubble).rarities[w::Rarity::eternal]->reload_seconds == 0,
+        "explicit rarity overrides, including zero, replace inherited recharge times");
+  check(catalog.petal(w::Petal::ankh).rarities[w::Rarity::common]->reload_seconds == 256 &&
+            catalog.petal(w::Petal::ankh).rarities[w::Rarity::eternal]->reload_seconds == 1 &&
+            !catalog.petal(w::Petal::basic).rarities[w::Rarity::unique],
+        "rarity-specific durations and absent rarity rows remain intact");
 }
 
 void malformed_enum_packages() {
@@ -173,6 +217,7 @@ int main() {
           "content catalog identity hashes the exact catalog file");
     enum_contracts(*identity.content);
     drop_chance_contract(*identity.content);
+    petal_reload_contract(*identity.content);
     malformed_enum_packages();
 
     // The rules package must declare every cadence it is used for, and unknown

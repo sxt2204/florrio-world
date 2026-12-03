@@ -769,6 +769,17 @@ void equipment_lifecycle(const std::filesystem::path& path) {
     require(client.entities.at(slot_handle).petal_health == 128 &&
                 client.entities.at(slot_handle).recharge_progress == 65535,
             "An equipped petal at half health must show a half mask with no recharge");
+    const auto depleted = rose->entity;
+    rose_profile->health = -5;
+    advance(world, client);
+    require(!world.bodies().find(depleted) &&
+                client.entities.at(slot_handle).petal_health == 255 &&
+                client.entities.at(slot_handle).recharge_progress == 0,
+            "Negative petal health must immediately switch the native slot HUD to recharge");
+    advance(world, client);
+    require(client.entities.at(slot_handle).recharge_progress > 0 &&
+                client.entities.at(slot_handle).recharge_progress < 65535,
+            "A petal depleted below zero must keep advancing its recharge");
     client.send(requests({{4, 12, {5, 5, 0}}}));
     advance(world, client);
     require(!client.notices.empty() && client.entities.at(handle).equipment[5].type == 0,

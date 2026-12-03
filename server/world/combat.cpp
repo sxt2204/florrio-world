@@ -1483,10 +1483,6 @@ void WorldInstance::settle_deaths() {
       continue;
     }
     if (kind == EntityKind::petal) {
-      const auto& behavior_value = petal_behavior(value->petal);
-      if (behavior_value.defined && behavior_value.ability == PetalAbility::explode_on_break) {
-        explode_petal(id, const_cast<EntityProfile&>(*value), position);
-      }
       break_petal(id, "contact-damage");
       continue;
     }

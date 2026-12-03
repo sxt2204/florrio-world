@@ -11,9 +11,9 @@
 
 namespace florr::world {
 
-// One sparse rarity row of a petal.  Absent export fields stay absent here;
-// `raw` is retained in the JSON package for evidence, while the fields below
-// are the mechanically derived display values the simulation can consume.
+// One exported rarity row of a petal. `raw` stays sparse in the JSON package
+// for evidence. Runtime reload_seconds inherits the last explicit duration;
+// other absent fields stay absent here.
 struct PetalRarityRules {
   Rarity rarity{Rarity::common};
   bool exported{};

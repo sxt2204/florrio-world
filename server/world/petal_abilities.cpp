@@ -18,6 +18,16 @@ core::Vec2 advance_orbit_spring(core::Vec2 position, core::Vec2 target, core::Ve
   constexpr double acceleration = 0.007;
   constexpr double damping_base = 0.992;
   constexpr double drag_scale = 124.99999999999989;
+  constexpr double catchup_distance = 160;
+  constexpr double catchup_rate = 20;
+  const auto offset = target - position;
+  const double gap = offset.length();
+  if (gap > catchup_distance) {
+    // Catch up after any large owner movement without changing the nearby
+    // spring motion or depending on which ability moved the flower.
+    const double correction = (gap - catchup_distance) * -std::expm1(-catchup_rate * dt);
+    position += offset * (correction / gap);
+  }
   const auto delta = target - position;
   const double distance_squared = delta.squared_length();
   const double distance = std::sqrt(distance_squared);
@@ -119,6 +129,11 @@ void WorldInstance::update_petals(double dt) {
     slot.active_seconds += dt;
 
     auto* body = store_.find(slot.entity);
+    if (const auto* current = profile(slot.entity); body && current && current->health <= 0) {
+      // Depleted petals must reload before any activation can use them again.
+      break_petal(slot.entity, "health-depleted");
+      continue;
+    }
     if (!body) {
       // A placed (ground) petal keeps the slot occupied without recharging.
       if (slot.placed.valid() && store_.find(slot.placed)) {

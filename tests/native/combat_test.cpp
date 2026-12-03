@@ -10,6 +10,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace core = florr::core;
 namespace sim = florr::sim;
@@ -100,6 +101,10 @@ void catalog_enum_rarity_lifecycle() {
         "launch copies petal enum and rarity into the projectile");
 
   action(*instance, 2, sim::input_baseline_bit);
+  check(!instance->bodies().find(missile) &&
+            events(*instance, "petal-recharged") == 0,
+        "a higher-rarity missile waits for its inherited recharge duration");
+  step(*instance, 30);
   bool recharged{};
   for (const auto& entity : instance->visible_entities()) {
     recharged |= entity.kind == w::EntityKind::petal &&
@@ -168,6 +173,120 @@ void collision_death_recharge_and_pickup() {
   step(*instance, 40);
   check(attempts == 1 && events(*instance, "pickup") == 1,
         "remaining near the committed drop does not call the transaction again");
+}
+
+void petals_follow_all_movement() {
+  for (const double dt : {0.01, 0.05}) {
+    auto instance = make_world();
+    instance->enqueue_loadout(core::AccountId(1), {});
+    instance->step(dt);
+    const auto life = player(*instance).life;
+    const auto flower = player(*instance).body;
+    const auto start = instance->bodies().find(flower)->position;
+    std::vector<core::EntityId> petals;
+    for (const auto kind : {w::Petal::basic, w::Petal::rose, w::Petal::iris}) {
+      petals.push_back(instance->spawn_petal_from_catalog(
+          life, kind, w::Rarity::common, start, 65, static_cast<double>(petals.size()) * 2));
+    }
+    for (int index = 0; index < static_cast<int>(1 / dt); ++index) instance->step(dt);
+    std::uint32_t sequence = 1;
+    for (const auto displacement : {core::Vec2{460, 0}, core::Vec2{3000, -2000},
+                                    core::Vec2{-2500, 1500}}) {
+      instance->bodies().find(flower)->position += displacement;
+      for (int index = 0; index < static_cast<int>(0.5 / dt); ++index) instance->step(dt);
+      const auto position = instance->bodies().find(flower)->position;
+      for (const auto petal : petals) {
+        check((instance->bodies().find(petal)->position - position).length() < 180,
+              "all orbiting petal abilities catch up within half a second of any teleport");
+      }
+    }
+    for (const auto stance : {static_cast<int>(sim::input_baseline_bit),
+                              sim::input_baseline_bit | sim::input_attack_bit,
+                              sim::input_baseline_bit | sim::input_defend_bit}) {
+      for (int index = 0; index < static_cast<int>(0.5 / dt); ++index) {
+        instance->enqueue_input(core::ConnectionId(1), life,
+            {sequence++, static_cast<std::uint8_t>(stance), 0, 100, 255, 1});
+        instance->step(dt);
+      }
+      for (const auto petal : petals) {
+        check((instance->bodies().find(petal)->position -
+               instance->bodies().find(flower)->position).length() < 180,
+              "petals keep up with movement in neutral, attack and defend stances");
+      }
+    }
+  }
+}
+
+void depleted_petal_recharge() {
+  for (const double health : {0.0, -5.0}) {
+    auto instance = make_world();
+    const auto life = player(*instance).life;
+    const auto start = instance->bodies().find(player(*instance).body)->position;
+    const auto missile = instance->spawn_petal_from_catalog(
+        life, w::Petal::missile, w::Rarity::common, start, 65, 0);
+    step(*instance, 12);
+    instance->profile(missile)->health = health;
+    action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
+    check(!instance->bodies().find(missile) && events(*instance, "petal-broken", missile) == 1,
+          "zero and negative health immediately remove the depleted petal");
+    check(events(*instance, "projectile-launched") == 0,
+          "a depleted petal enters recharge before it can activate");
+    const auto slots = instance->petal_states();
+    const auto slot = std::find_if(slots.begin(), slots.end(), [](const auto& value) {
+      return value.kind == w::Petal::missile;
+    });
+    check(slot != slots.end() && !slot->entity.valid() && slot->reload_remaining > 0,
+          "a depleted petal starts its reload immediately");
+    action(*instance, 2, sim::input_baseline_bit);
+    step(*instance, 45);
+    const auto replacement = entity_named(*instance, w::EntityKind::petal, "Missile");
+    check(replacement.valid() && replacement != missile &&
+              instance->profile(replacement)->health == instance->profile(replacement)->max_health,
+          "a depleted petal recharges as a fresh full-health entity");
+  }
+
+  auto instance = make_world();
+  const auto start = instance->bodies().find(player(*instance).body)->position;
+  const auto broccoli = instance->spawn_petal_from_catalog(
+      player(*instance).life, w::Petal::broccoli, w::Rarity::common, start, 65, 0);
+  instance->profile(broccoli)->health = -1;
+  step(*instance, 2);
+  check(!instance->bodies().find(broccoli) && events(*instance, "petal-explode", broccoli) == 1 &&
+            events(*instance, "petal-broken", broccoli) == 1,
+        "early depletion preserves the petal's death ability exactly once");
+}
+
+void inherited_petal_recharge() {
+  for (const auto item : {w::LoadoutPetal{w::Petal::basic, w::Rarity::unusual},
+                          w::LoadoutPetal{w::Petal::sawblade, w::Rarity::common},
+                          w::LoadoutPetal{w::Petal::sawblade, w::Rarity::mythic},
+                          w::LoadoutPetal{w::Petal::sawblade, w::Rarity::eternal}}) {
+    for (const double health : {0.0, -5.0}) {
+      auto instance = make_world();
+      const auto start = instance->bodies().find(player(*instance).body)->position;
+      const auto entity = instance->spawn_petal_from_catalog(
+          player(*instance).life, item.kind, item.rarity, start, 65, 0);
+      const auto index = instance->petal_states().size() - 1;
+      instance->profile(entity)->health = health;
+      step(*instance, 1);
+      auto slot = instance->petal_states().at(index);
+      check(!slot.entity.valid() && !instance->bodies().find(entity) &&
+                std::abs(slot.reload_remaining - 2.5) < 1e-9,
+            "depleted Basic and Sawblade start the full 2.5-second recharge at every rarity");
+      step(*instance, 49);
+      slot = instance->petal_states().at(index);
+      check(!slot.entity.valid() && std::abs(slot.reload_remaining - .05) < 1e-9,
+            "higher-rarity petals cannot return before recharge completes");
+      step(*instance, 1);
+      slot = instance->petal_states().at(index);
+      const auto* replacement = instance->profile(slot.entity);
+      check(replacement && slot.entity != entity && replacement->petal == item.kind &&
+                replacement->rarity == item.rarity &&
+                replacement->health == replacement->max_health &&
+                events(*instance, "petal-recharged", slot.entity) == 1,
+            "recharge creates one full-health petal with the original kind and rarity");
+    }
+  }
 }
 
 void commit_failure_and_two_player_race() {
@@ -417,6 +536,9 @@ int main() {
   try {
     catalog_enum_rarity_lifecycle();
     collision_death_recharge_and_pickup();
+    petals_follow_all_movement();
+    depleted_petal_recharge();
+    inherited_petal_recharge();
     commit_failure_and_two_player_race();
     orbit_rose_and_projectile();
     sparse_equipment_orbit();

@@ -986,6 +986,9 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
   }
   record("petal-broken", entity, body->life, body->position, 0, std::move(cause));
   const auto& ability = petal_behavior(value->petal);
+  if (value->health <= 0 && ability.defined && ability.ability == PetalAbility::explode_on_break) {
+    explode_petal(entity, *value, body->position);
+  }
   if (ability.ability == PetalAbility::summon && ability.activation == PetalActivation::on_break &&
       ability.summon_kind != Mob::none && value->owner.valid()) {
     const auto position = body->position;
