@@ -310,10 +310,14 @@ std::optional<TransferPlayer> WorldInstance::transfer_snapshot(core::AccountId a
     result.loadout = *equipped;
   } else if (catalog_) {
     const auto& starter = catalog_->starting_petals();
-    for (std::size_t i = 0; i < starter.size() && i < active_loadout_slots; ++i) {
+    for (std::size_t i = 0; i < starter.size() && i < talent_stats(player->account).slots; ++i) {
       result.loadout[i].kind = starter[i];
     }
   }
+  if (const auto found = talents_.find(account); found != talents_.end()) result.talents = found->second;
+  result.level = player_level(account);
+  if (const auto ready = second_chance_ready_.find(account); ready != second_chance_ready_.end())
+    result.second_chance_remaining = std::max(0.0, ready->second - elapsed_);
   if (const auto* progress = checkpoint_progress(account)) {
     result.checkpoint = *progress;
   }
@@ -373,6 +377,11 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
       controlled && controlled->account != incoming.account) {
     return false;
   }
+  talents_[incoming.account] = incoming.talents;
+  levels_[incoming.account] = incoming.level;
+  second_chance_ready_[incoming.account] = elapsed_ + incoming.second_chance_remaining;
+  pending_talents_.erase(incoming.account);
+  pending_levels_.erase(incoming.account);
   names_[incoming.account] = incoming.name;
   pending_names_.erase(incoming.account);
   loadouts_[incoming.account] = incoming.loadout;
@@ -390,7 +399,7 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
   value.radius = player_radius;
   value.health = incoming.health;
   value.max_health = std::max(incoming.health, incoming.max_health);
-  value.damage = 5;
+  value.damage = level_base_stats(incoming.level).body_damage * talent_stats(incoming.account).body_damage;
   value.owner = incoming.account;
   value.owner_life = result.life;
   value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
@@ -476,13 +485,17 @@ void WorldInstance::apply_join(const JoinQueueEntry& entry) {
       profile_value.name = "Local guest";
     }
     profile_value.radius = player_radius;
-    profile_value.health = 100;
-    profile_value.max_health = 100;
-    profile_value.damage = 5;
+    const auto base = level_base_stats(player_level(entry.account));
+    const auto talent = talent_stats(entry.account);
+    profile_value.health = level_health(player_level(entry.account), talent.health);
+    profile_value.max_health = profile_value.health;
+    profile_value.damage = base.body_damage * talent.body_damage;
     profile_value.owner = entry.account;
     profile_value.owner_life = result.life;
     profiles_[result.body] = std::move(profile_value);
     equip_initial_petals(result.life);
+    recompute_player_stats(result.life);
+    profiles_.at(result.body).health = profiles_.at(result.body).max_health;
   }
   const auto* body = store_.find(result.body);
   record(previous_life == result.life ? "reattach" : "join", result.body, result.life,
@@ -658,9 +671,11 @@ void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
     profile_value.name = "Local guest";
   }
   profile_value.radius = player_radius;
-  profile_value.health = 100;
-  profile_value.max_health = 100;
-  profile_value.damage = 5;
+  const auto base = level_base_stats(player_level(account));
+  const auto talent = talent_stats(account);
+  profile_value.health = level_health(player_level(account), talent.health);
+  profile_value.max_health = profile_value.health;
+  profile_value.damage = base.body_damage * talent.body_damage;
   profile_value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
   if (const auto* player = players_.find_life(result.life)) {
     profile_value.owner = player->account;
@@ -758,6 +773,65 @@ void WorldInstance::enqueue_loadout(core::AccountId account, const Loadout& load
   }
   pending_loadouts_[account] = loadout_value;
 }
+TalentEffects WorldInstance::talent_stats(core::AccountId account) const {
+  const auto found = talents_.find(account);
+  return found == talents_.end() ? TalentEffects{} : talent_effects(found->second);
+}
+const TalentSet& WorldInstance::player_talents(core::AccountId account) const {
+  static const TalentSet empty;
+  const auto found = talents_.find(account);
+  return found == talents_.end() ? empty : found->second;
+}
+std::uint32_t WorldInstance::player_level(core::AccountId account) const {
+  const auto found = levels_.find(account);
+  return found == levels_.end() ? 1 : found->second;
+}
+void WorldInstance::enqueue_talents(core::AccountId account, const TalentSet& talents) {
+  if (!account.valid()) throw std::invalid_argument("Invalid talent account");
+  for (const auto id : talents) if (!talent_definition(id)) throw std::invalid_argument("Unknown talent");
+  pending_talents_[account] = talents;
+}
+void WorldInstance::enqueue_level(core::AccountId account, std::uint32_t level) {
+  if (!account.valid() || level < 1 || level > 200) throw std::invalid_argument("Invalid player level");
+  pending_levels_[account] = level;
+}
+unsigned WorldInstance::petal_copies(core::LifeId life, Petal kind, Rarity rarity,
+                                      std::size_t index) const {
+  const auto& definition = petal_definition(kind);
+  const auto& rules = definition.rarities[rarity];
+  const unsigned original = rules ? static_cast<unsigned>(std::max(1.0, rules->num_copies.value_or(1))) : 1;
+  const auto* player = players_.find_life(life);
+  const auto talent = player ? talent_stats(player->account) : TalentEffects{};
+  unsigned copies = original;
+  if (definition.stackable && kind != Petal::coral && petal_sid(kind) != "fragment") {
+    if (original >= 2) copies += std::min(2u, talent.duplicator);
+    if (index == 0 && talent.duplicator >= 3 &&
+        (client_rarity(rarity) < 8 || talent.duplicator >= 4)) ++copies;
+  }
+  return std::min(copies, 32u);
+}
+void WorldInstance::equip_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item,
+                                 core::Vec2 position, bool swapped) {
+  const auto* player = players_.find_life(life);
+  const auto talent = player ? talent_stats(player->account) : TalentEffects{};
+  const auto& behavior = petal_behavior(item.kind);
+  const bool burst = behavior.ability == PetalAbility::multi_projectile;
+  const unsigned copies = burst ? 1 : petal_copies(life, item.kind, item.rarity, index);
+  for (unsigned copy = 0; copy < copies; ++copy) {
+    spawn_petal_from_catalog(life, item.kind, item.rarity, position, combat_rules_.neutral_radius, 0);
+    auto& slot = petal_slots_.back();
+    slot.loadout_slot = index;
+    slot.copy_index = copy;
+    slot.copies = copies;
+    if (swapped) {
+      erase_entity(slot.entity);
+      slot.entity = {};
+      slot.reload_duration = std::max(talent.swap_reload_seconds, slot.reload_seconds * talent.reload);
+      slot.reload_remaining = slot.reload_duration;
+      slot.swapped_reload = true;
+    }
+  }
+}
 void WorldInstance::equip_initial_petals(core::LifeId life) {
   const auto* player = players_.find_life(life);
   const auto* body = player ? store_.find(player->body) : nullptr;
@@ -769,19 +843,17 @@ void WorldInstance::equip_initial_petals(core::LifeId life) {
     initial = *saved;
   } else {
     const auto& starter = catalog_->starting_petals();
-    for (std::size_t i = 0; i < starter.size() && i < active_loadout_slots; ++i) {
+    for (std::size_t i = 0; i < starter.size() && i < talent_stats(player->account).slots; ++i) {
       initial[i].kind = starter[i];
     }
   }
   const auto position = body->position;
-  for (std::size_t index = 0; index < active_loadout_slots; ++index) {
+  for (std::size_t index = 0; index < talent_stats(player->account).slots; ++index) {
     const auto& item = initial[index];
     if (item.kind == Petal::none) {
       continue;
     }
-    spawn_petal_from_catalog(life, item.kind, item.rarity, position, combat_rules_.neutral_radius,
-                             0);
-    petal_slots_.back().loadout_slot = index;
+    equip_slot(life, index, item, position, false);
   }
   space_equipped_petals(life, 0);
   resolve_mimics(life);
@@ -850,23 +922,17 @@ void WorldInstance::resolve_mimics(core::LifeId life) {
   }
 }
 void WorldInstance::space_equipped_petals(core::LifeId life, double phase) {
-  std::array<PetalSlot*, active_loadout_slots> equipped{};
-  std::size_t count{};
+  std::map<std::size_t, std::vector<PetalSlot*>> equipped;
   for (auto& slot : petal_slots_) {
-    if (slot.owner_life == life && slot.loadout_slot < equipped.size()) {
-      equipped[slot.loadout_slot] = &slot;
-      ++count;
-    }
+    if (slot.owner_life == life && slot.loadout_slot < active_loadout_slots)
+      equipped[slot.loadout_slot].push_back(&slot);
   }
-  if (count == 0) {
-    return;
-  }
-  const double step = tau / static_cast<double>(count);
-  for (auto* slot : equipped) {
-    if (slot) {
-      slot->phase = std::fmod(phase, tau);
-      phase += step;
-    }
+  if (equipped.empty()) return;
+  const double step = tau / static_cast<double>(equipped.size());
+  for (auto& [index, slots] : equipped) {
+    (void)index;
+    for (auto* slot : slots) slot->phase = std::fmod(phase, tau);
+    phase += step;
   }
 }
 core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
@@ -876,7 +942,8 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
     return {};
   }
   const auto position = owner->position;
-  const auto entity = spawn_entity(EntityKind::petal, slot.name, position, slot.radius, slot.health,
+  const double health = slot.health * talent_stats(player->account).petal_health;
+  const auto entity = spawn_entity(EntityKind::petal, slot.name, position, slot.radius, health,
                                    player->account, slot.owner_life);
   auto& value = profiles_.at(entity);
   value.orbit = true;
@@ -927,6 +994,7 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   }
   slot.entity = entity;
   slot.reload_remaining = 0;
+  slot.swapped_reload = false;
   slot.active_seconds = 0;
   return entity;
 }
@@ -937,11 +1005,29 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
     return;
   }
   record("petal-broken", entity, body->life, body->position, 0, std::move(cause));
+  const auto& ability = petal_behavior(value->petal);
+  if (ability.ability == PetalAbility::summon && ability.activation == PetalActivation::on_break &&
+      ability.summon_kind != Mob::none && value->owner.valid()) {
+    const auto position = body->position;
+    const auto owner = value->owner;
+    const auto life = value->owner_life;
+    const auto rarity = value->rarity;
+    const auto summoned = spawn_mob_from_catalog(ability.summon_kind, rarity, position);
+    auto& minion = profiles_.at(summoned);
+    minion.owner = owner;
+    minion.owner_life = life;
+    minion.max_health *= talent_stats(owner).summoner;
+    minion.health = minion.max_health;
+    record("petal-summon", summoned, life, position, 1, std::string(mob_sid(ability.summon_kind)));
+  }
   for (auto& slot : petal_slots_) {
     if (slot.entity == entity) {
       slot.entity = {};
-      slot.reload_duration = slot.reload_seconds;
+      const auto* player = players_.find_life(slot.owner_life);
+      const double reload = player ? player_stats(player->life).reload_multiplier : 1;
+      slot.reload_duration = slot.reload_seconds * reload;
       slot.reload_remaining = slot.reload_duration;
+      slot.swapped_reload = false;
       slot.active_seconds = 0;
       break;
     }
@@ -1023,7 +1109,9 @@ void WorldInstance::collect_drops() {
     for (const auto& [account, player] : players_.records()) {
       const auto* body = store_.find(player.body);
       if (player.phase != sim::PlayerPhase::alive || !body || !body->alive ||
-          (body->position - drop.position).length() > combat_rules_.pickup_radius) {
+          (body->position - drop.position).length() >
+              combat_rules_.pickup_radius * player_stats(player.life).pickup_multiplier +
+                  talent_stats(account).pickup) {
         continue;
       }
       bool committed{};
@@ -1106,19 +1194,9 @@ void WorldInstance::update_spawn_areas() {
       }
       const auto* definition =
           choice->map_object == MapObjectKind::none ? &catalog_->mob(choice->kind) : nullptr;
-      const std::optional<Rarity> rarity =
-          definition ? choose_spawn_rarity(*definition, area.difficulty,
-                                           rng_.unit(core::RngStream::ecology), area)
-                     : area.force_rarity.value_or(Rarity::common);
-      if (!rarity) {
-        ++slot.unsupported_spawns;
-        record("spawn-unsupported", {}, {}, area.points.front(), 0,
-               area.id + ":" + std::string(mob_sid(choice->kind)));
-        break;
-      }
-      const double radius = definition ? mob_radius_for_rarity(*definition, *rarity)
-                                       : map_object_radius_for_rarity(choice->map_object, *rarity);
+      const double rarity_roll = definition ? rng_.unit(core::RngStream::ecology) : 0;
       bool spawned = false;
+      bool supported = true;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
         ++slot.attempted_positions;
         const core::Vec2 position =
@@ -1127,6 +1205,27 @@ void WorldInstance::update_spawn_areas() {
                                                     rng_.unit(core::RngStream::ecology)),
                                           std::lerp(area.bounds.min_y, area.bounds.max_y,
                                                     rng_.unit(core::RngStream::ecology))};
+        double nearby_luck = 0;
+        for (const auto& [account, player] : players_.records()) {
+          (void)account;
+          const auto* body = store_.find(player.body);
+          if (player.phase == sim::PlayerPhase::alive && body &&
+              (body->position - position).length() <= 3000)
+            nearby_luck += 1 + player_stats(player.life).luck;
+        }
+        const double difficulty = area.difficulty + std::log1p(nearby_luck) / std::log(1.3);
+        const std::optional<Rarity> rarity =
+            definition ? choose_spawn_rarity(*definition, difficulty, rarity_roll, area)
+                       : area.force_rarity.value_or(Rarity::common);
+        if (!rarity) {
+          ++slot.unsupported_spawns;
+          record("spawn-unsupported", {}, {}, position, 0,
+                 area.id + ":" + std::string(mob_sid(choice->kind)));
+          supported = false;
+          break;
+        }
+        const double radius = definition ? mob_radius_for_rarity(*definition, *rarity)
+                                         : map_object_radius_for_rarity(choice->map_object, *rarity);
         if (!area.contains(position) || map_->blocked(position, radius)) {
           continue;
         }
@@ -1170,7 +1269,7 @@ void WorldInstance::update_spawn_areas() {
         }
       }
       if (!spawned) {
-        ++slot.blocked_attempts;
+        if (supported) ++slot.blocked_attempts;
         break;
       }
     }
@@ -1219,6 +1318,84 @@ void WorldInstance::step(double dt) {
     }
   }
   pending_names_.clear();
+  for (const auto& [account, level] : pending_levels_) levels_[account] = level;
+  pending_levels_.clear();
+  for (const auto& [account, talents] : pending_talents_) {
+    if (talents_[account] == talents) continue;
+    const auto previous_effects = talent_stats(account);
+    talents_[account] = talents;
+    if (const auto* player = players_.find_account(account);
+        player && player->phase == sim::PlayerPhase::alive) {
+      const auto life = player->life;
+      const auto effects = talent_stats(account);
+      const double next_reload = player_stats(life).reload_multiplier * effects.reload / previous_effects.reload;
+      for (auto& [entity, value] : profiles_) {
+        (void)entity;
+        if (value.kind == EntityKind::mob && value.owner_life == life) {
+          const double multiplier = effects.summoner / previous_effects.summoner;
+          value.max_health *= multiplier;
+          value.health *= multiplier;
+        }
+      }
+      std::vector<core::EntityId> removed;
+      for (auto& slot : petal_slots_) {
+        if (slot.owner_life != life) continue;
+        const unsigned copies = petal_behavior(slot.kind).ability == PetalAbility::multi_projectile
+            ? 1 : petal_copies(life, slot.kind, slot.rarity, slot.loadout_slot);
+        if (slot.loadout_slot >= effects.slots || slot.copy_index >= copies) {
+          removed.push_back(slot.entity);
+          continue;
+        }
+        slot.copies = copies;
+        if (slot.reload_remaining > 0 && slot.reload_duration > 0) {
+          const double remaining = slot.reload_remaining / slot.reload_duration;
+          slot.reload_duration = slot.reload_seconds * next_reload;
+          if (slot.swapped_reload)
+            slot.reload_duration = std::max(effects.swap_reload_seconds, slot.reload_duration);
+          slot.reload_remaining = slot.reload_duration * remaining;
+        }
+        if (slot.attack_timer > elapsed_)
+          slot.attack_timer = elapsed_ + (slot.attack_timer - elapsed_) * effects.reload / previous_effects.reload;
+        if (auto* petal = profile(slot.entity)) {
+          const double fraction = petal->max_health > 0 ? petal->health / petal->max_health : 0;
+          petal->max_health = slot.health * effects.petal_health;
+          petal->health = petal->max_health * fraction;
+        }
+      }
+      for (const auto entity : removed) erase_entity(entity);
+      std::erase_if(petal_slots_, [&](const auto& slot) {
+        if (slot.owner_life != life) return false;
+        const unsigned copies = petal_behavior(slot.kind).ability == PetalAbility::multi_projectile
+            ? 1 : petal_copies(life, slot.kind, slot.rarity, slot.loadout_slot);
+        return slot.loadout_slot >= effects.slots || slot.copy_index >= copies;
+      });
+      const auto* saved = loadout(account);
+      const auto* body = store_.find(player->body);
+      if (saved && body) {
+        const auto position = body->position;
+        for (std::size_t index = 0; index < effects.slots; ++index) {
+          const auto item = (*saved)[index];
+          if (item.kind == Petal::none) continue;
+          const unsigned copies = petal_behavior(item.kind).ability == PetalAbility::multi_projectile
+              ? 1 : petal_copies(life, item.kind, item.rarity, index);
+          for (unsigned copy = 0; copy < copies; ++copy) {
+            if (std::ranges::any_of(petal_slots_, [&](const auto& slot) {
+              return slot.owner_life == life && slot.loadout_slot == index && slot.copy_index == copy;
+            })) continue;
+            spawn_petal_from_catalog(life, item.kind, item.rarity, position,
+                                     combat_rules_.neutral_radius, 0);
+            auto& slot = petal_slots_.back();
+            slot.loadout_slot = index;
+            slot.copy_index = copy;
+            slot.copies = copies;
+          }
+        }
+        space_equipped_petals(life, 0);
+      }
+      recompute_player_stats(life);
+    }
+  }
+  pending_talents_.clear();
   // Apply committed account loadouts at a tick boundary; unchanged slots keep
   // their health/reload timers, so swapping cannot heal unrelated petals.
   for (const auto& [account, next] : pending_loadouts_) {
@@ -1227,7 +1404,7 @@ void WorldInstance::step(double dt) {
     if (player && body && player->phase == sim::PlayerPhase::alive) {
       const auto position = body->position;
       std::optional<double> phase;
-      for (std::size_t index = 0; index < active_loadout_slots; ++index) {
+      for (std::size_t index = 0; index < talent_stats(account).slots; ++index) {
         const auto found =
             std::find_if(petal_slots_.begin(), petal_slots_.end(), [&](const auto& slot) {
               return slot.owner_life == player->life && slot.loadout_slot == index;
@@ -1239,23 +1416,15 @@ void WorldInstance::step(double dt) {
             found->rarity == next[index].rarity) {
           continue;
         }
-        if (found != petal_slots_.end()) {
-          if (found->entity.valid()) {
-            erase_entity(found->entity);
-          }
-          petal_slots_.erase(found);
+        std::vector<core::EntityId> removed;
+        for (const auto& slot : petal_slots_) {
+          if (slot.owner_life == player->life && slot.loadout_slot == index) removed.push_back(slot.entity);
         }
-        if (next[index].kind == Petal::none) {
-          continue;
-        }
-        spawn_petal_from_catalog(player->life, next[index].kind, next[index].rarity, position,
-                                 combat_rules_.neutral_radius, 0);
-        auto& slot = petal_slots_.back();
-        slot.loadout_slot = index;
-        erase_entity(slot.entity);
-        slot.entity = {};
-        slot.reload_duration = std::max(2.0, slot.reload_seconds);
-        slot.reload_remaining = slot.reload_duration;
+        for (const auto entity : removed) erase_entity(entity);
+        std::erase_if(petal_slots_, [&](const auto& slot) {
+          return slot.owner_life == player->life && slot.loadout_slot == index;
+        });
+        if (next[index].kind != Petal::none) equip_slot(player->life, index, next[index], position, true);
       }
       space_equipped_petals(player->life, phase.value_or(0));
       resolve_mimics(player->life);
@@ -1278,6 +1447,9 @@ void WorldInstance::step(double dt) {
     expire_queue_.pop_front();
     loadouts_.erase(account);
     names_.erase(account);
+    talents_.erase(account);
+    levels_.erase(account);
+    second_chance_ready_.erase(account);
     if (const auto* player = players_.find_account(account)) {
       const auto life = player->life;
       (void)players_.expire(account);
@@ -1365,7 +1537,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                          value->radius,
                          player && player->attack,
                          player && player->defend,
-                         value->map_object};
+                         value->map_object,
+                         elapsed_ < value->status.second_chance_until};
 }
 std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;

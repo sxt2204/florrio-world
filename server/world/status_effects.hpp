@@ -37,6 +37,7 @@ struct StatusEffects {
 
   double undead_until{};
   double invulnerable_until{};
+  double second_chance_until{};
   double shock_until{};
 
   double shield{};

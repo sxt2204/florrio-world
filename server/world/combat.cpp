@@ -127,8 +127,15 @@ PlayerStats WorldInstance::player_stats(core::LifeId life) const {
 
 void WorldInstance::recompute_player_stats(core::LifeId life) {
   PlayerStats result;
+  const auto* owner = players_.find_life(life);
+  const auto talent = owner ? talent_stats(owner->account) : TalentEffects{};
+  result.luck = talent.luck;
+  result.vision_delta = 0;
+  double petal_vision = 0;
+  result.heal_multiplier = talent.medic;
+  result.reload_multiplier = talent.reload;
   for (auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind == Petal::none) {
+    if (slot.owner_life != life || slot.kind == Petal::none || slot.copy_index > 0) {
       continue;
     }
     const auto& behavior_value = petal_behavior(slot.kind);
@@ -136,7 +143,8 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
       const auto& buff = behavior_value.buff;
       result.speed_multiplier *= buff.speed_multiplier;
       result.size_delta += buff.size_delta;
-      result.vision_delta += buff.vision_delta;
+      if (slot.kind != Petal::antennae && slot.kind != Petal::mecha_antennae)
+        result.vision_delta += buff.vision_delta;
       result.pickup_multiplier *= buff.pickup_multiplier;
       result.luck += buff.luck;
       result.heal_multiplier *= buff.heal_multiplier;
@@ -182,7 +190,7 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
         break;
       case Petal::antennae:
       case Petal::mecha_antennae:
-        result.vision_delta += attribute("extra_vision", 0);
+        petal_vision = std::max(petal_vision, attribute("extra_vision", 0));
         break;
       case Petal::goggles:
         result.vision_delta -= attribute("vision_reduction", 0);
@@ -253,6 +261,7 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
         break;
     }
   }
+  result.vision_delta = std::max(-0.9, result.vision_delta + std::max(talent.vision, petal_vision));
   result.evasion = std::clamp(result.evasion, 0.0, 0.95);
   result.collision_resistance = std::clamp(result.collision_resistance, 0.0, 0.95);
   result.poison_resistance = std::clamp(result.poison_resistance, 0.0, 1.0);
@@ -260,11 +269,12 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
   if (const auto* player = players_.find_life(life)) {
     if (auto* value = profile(player->body)) {
       value->armor = result.armor;
-      value->damage = 5.0 + result.body_damage;
+      const auto base = level_base_stats(player_level(player->account));
+      value->damage = base.body_damage * talent.body_damage + result.body_damage;
       value->radius = player_radius + result.size_delta;
       value->display_radius = value->radius;
       value->evasion = result.evasion;
-      const double maximum = 100.0 + result.max_health_bonus;
+      const double maximum = level_health(player_level(player->account), talent.health) + result.max_health_bonus;
       const double previous_maximum = value->max_health;
       value->max_health = maximum;
       // Growing the maximum keeps the current health; shrinking clamps it.
@@ -342,6 +352,14 @@ void WorldInstance::apply_contact_damage(core::EntityId attacker, core::EntityId
   event.owner = source.owner;
   event.attacker_life = source.owner_life;
   event.amount = -source.damage;
+  if (source.petal == Petal::dice && source.owner_life.valid()) {
+    const double chance = std::clamp(0.05 + 0.04 * player_stats(source.owner_life).luck, 0.0, 1.0);
+    if (rng_.unit(core::RngStream::effects) < chance) {
+      event.amount *= 35;
+      record("dice-critical", attacker, source.owner_life, store_.find(attacker)->position,
+             -event.amount, "luck");
+    }
+  }
   event.kind = DamageKind::physical;
   event.cause = std::move(cause);
   event.slow_factor = source.slow_on_hit;
@@ -354,6 +372,11 @@ void WorldInstance::apply_contact_damage(core::EntityId attacker, core::EntityId
   event.heal_reduction_seconds = source.heal_reduction_seconds;
   event.poison_dps = source.poison_on_hit;
   event.poison_seconds = source.poison_seconds;
+  if (source.kind == EntityKind::player) {
+    const auto talents = talent_stats(source.owner);
+    event.poison_dps = std::max(event.poison_dps, source.damage * talents.body_poison);
+    event.poison_seconds = talents.body_poison > 0 ? talents.body_poison_seconds : event.poison_seconds;
+  }
   event.chain = source.chain_bounces;
   event.chain_damage = source.chain_damage;
   (void)victim;
@@ -381,6 +404,7 @@ void WorldInstance::update_statuses(double dt) {
       event.target = entity;
       event.attacker = value.status.poison_source;
       event.attacker_life = value.status.poison_life;
+      if (const auto* owner = players_.find_life(event.attacker_life)) event.owner = owner->account;
       event.amount = -value.status.poison_dps * dt;
       event.kind = DamageKind::poison;
       event.cause = "poison";
@@ -821,6 +845,18 @@ void WorldInstance::resolve_contacts(double dt) {
       hit.heal_reduction_seconds = first_profile->heal_reduction_seconds;
       hit.poison_dps = first_profile->poison_on_hit;
       hit.poison_seconds = first_profile->poison_seconds;
+      if (player) {
+        const auto talents = talent_stats(first_profile->owner);
+        hit.poison_dps = std::max(hit.poison_dps, first_profile->damage * talents.body_poison);
+        if (talents.body_poison > 0) hit.poison_seconds = talents.body_poison_seconds;
+      }
+      if (first_profile->petal == Petal::dice && first_profile->owner_life.valid()) {
+        const double chance = std::clamp(0.05 + 0.04 * player_stats(first_profile->owner_life).luck, 0.0, 1.0);
+        if (rng_.unit(core::RngStream::effects) < chance) {
+          hit.amount *= 35;
+          record("dice-critical", first->id, first->life, first->position, -hit.amount, "luck");
+        }
+      }
       hit.chain = first_profile->chain_bounces;
       hit.chain_damage = first_profile->chain_damage;
       hit.knockback = first_profile->knockback_amount;
@@ -1007,7 +1043,8 @@ void WorldInstance::apply_health_changes() {
     }
 
     // Respawn protection blocks all damage from anyone.
-    if (value->kind == EntityKind::player && elapsed_ + 1e-9 < value->status.invulnerable_until) {
+    if (value->kind == EntityKind::player && change.amount < 0 &&
+        elapsed_ + 1e-9 < value->status.invulnerable_until) {
       record("damage-blocked", target->id, target->life, target->position, 0, "respawn-protection",
              change.attacker, change.owner, change.attacker_life);
       continue;
@@ -1106,6 +1143,9 @@ void WorldInstance::apply_health_changes() {
       continue;
     }
     double amount = -change.amount;
+    TalentEffects source_talents;
+    if (const auto* owner = players_.find_life(change.attacker_life)) source_talents = talent_stats(owner->account);
+    if (change.kind == DamageKind::poison && change.cause != "poison") amount *= source_talents.poison;
     if (value->kind == EntityKind::player && change.amount < 0) {
       const auto& life_stats = stats_.find(target->life);
       if (life_stats != stats_.end() && life_stats->second.collision_resistance > 0 &&
@@ -1291,9 +1331,9 @@ void WorldInstance::apply_health_changes() {
 
     // Payload statuses apply even when the raw damage is fully mitigated.
     if (change.poison_dps > 0) {
-      value->status.poison_dps = std::max(value->status.poison_dps, change.poison_dps);
+      value->status.poison_dps = std::max(value->status.poison_dps, change.poison_dps * source_talents.poison);
       value->status.poison_until =
-          std::max(value->status.poison_until, elapsed_ + change.poison_seconds);
+          std::max(value->status.poison_until, elapsed_ + change.poison_seconds * source_talents.poison_duration);
       value->status.poison_source = change.attacker;
       value->status.poison_life = change.attacker_life;
     }
@@ -1327,6 +1367,17 @@ void WorldInstance::apply_health_changes() {
       continue;
     }
     const auto before = value->health;
+    if (value->kind == EntityKind::player && amount >= before) {
+      const auto talent = talent_stats(value->owner);
+      if (talent.second_chance_seconds > 0 && second_chance_ready_[value->owner] <= elapsed_) {
+        second_chance_ready_[value->owner] = elapsed_ + talent.second_chance_cooldown;
+        value->status.invulnerable_until = elapsed_ + talent.second_chance_seconds;
+        value->status.second_chance_until = value->status.invulnerable_until;
+        amount = std::max(0.0, before - 1.0);
+        record("second-chance", target->id, target->life, target->position,
+               talent.second_chance_seconds, "fatal-damage", change.attacker, value->owner, target->life);
+      }
+    }
     value->health = std::clamp(before + (-amount), 0.0, value->max_health);
     const auto applied = value->health - before;
     if (applied == 0) {

@@ -72,7 +72,7 @@ void WorldInstance::update_petals(double dt) {
   std::map<core::LifeId, core::Vec2> orbit_centers;
   std::map<core::LifeId, int> yin_yang_counts;
   for (auto& slot : petal_slots_) {
-    if (slot.kind == Petal::yin_yang) {
+    if (slot.kind == Petal::yin_yang && slot.copy_index == 0) {
       ++yin_yang_counts[slot.owner_life];
     }
     if (slot.kind != Petal::moon) {
@@ -102,12 +102,14 @@ void WorldInstance::update_petals(double dt) {
       continue;
     }
     const auto& life_stats = stats(player->life);
+    const auto talents = talent_stats(player->account);
     const bool injured = owner_profile->health < owner_profile->max_health;
 
     const int yin_yang =
         yin_yang_counts.count(slot.owner_life) > 0 ? yin_yang_counts[slot.owner_life] : 0;
     const double orbit_direction = (yin_yang % 2 == 0) ? 1.0 : -1.0;
-    slot.phase = std::fmod(slot.phase + dt * combat_rules_.orbit_speed * orbit_direction, tau);
+    slot.phase = std::fmod(slot.phase + dt * (combat_rules_.orbit_speed + talents.rotation - 2.5 +
+                                      life_stats.orbit_speed_multiplier - 1) * orbit_direction, tau);
     slot.active_seconds += dt;
 
     auto* body = store_.find(slot.entity);
@@ -175,13 +177,18 @@ void WorldInstance::update_petals(double dt) {
     };
     value->previous_position = body->position;
     value->orbit_radius = player->defend   ? combat_rules_.defend_radius
-                          : player->attack ? combat_rules_.attack_radius
+                          : player->attack ? combat_rules_.attack_radius + talents.reach
                                            : combat_rules_.neutral_radius;
     value->orbit_phase = slot.phase;
     const auto center =
         orbit_centers.count(slot.owner_life) > 0 ? orbit_centers[slot.owner_life] : owner->position;
     auto orbit_target = center + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
                                      value->orbit_radius * behavior_value.param("orbitScale", 1.0);
+    if (slot.copies > 1) {
+      const double angle = tau * static_cast<double>(slot.copy_index) / slot.copies;
+      const double radius = slot.copies == 2 ? slot.radius : slot.radius * 1.35;
+      orbit_target += core::Vec2{std::cos(angle), std::sin(angle)} * radius;
+    }
     // Lentil: petals drift toward nearby mobs from further away.
     if (life_stats.petal_attraction > 0 &&
         (behavior_value.ability == PetalAbility::contact ||
@@ -230,7 +237,7 @@ void WorldInstance::update_petals(double dt) {
     const bool activate = activation_satisfied(behavior_value.activation, *player);
     auto consume = [&](const char* cause) {
       break_petal(slot.entity, cause);
-      slot.attack_timer = elapsed_ + slot.reload_seconds;
+      slot.attack_timer = elapsed_ + slot.reload_seconds * life_stats.reload_multiplier;
     };
 
     switch (behavior_value.ability) {
@@ -350,8 +357,9 @@ void WorldInstance::update_petals(double dt) {
             }
           }
         }
-        const int count = std::max(
-            1, static_cast<int>(behavior_value.param("count", attribute("num_copies", 1))));
+        const int count = behavior_value.ability == PetalAbility::multi_projectile
+            ? static_cast<int>(petal_copies(slot.owner_life, slot.kind, slot.rarity, slot.loadout_slot))
+            : 1;
         const double speed = behavior_value.param("speed", combat_rules_.projectile_speed);
         const double spread = count > 1 ? tau / static_cast<double>(count) : 0;
         const double base_angle = std::atan2(aim.y, aim.x);
@@ -467,6 +475,8 @@ void WorldInstance::update_petals(double dt) {
             auto& summoned_profile = profiles_.at(summoned);
             summoned_profile.owner = player->account;
             summoned_profile.owner_life = slot.owner_life;
+            summoned_profile.max_health *= talents.summoner;
+            summoned_profile.health = summoned_profile.max_health;
             record("petal-summon", summoned, slot.owner_life, spawn_position, 1,
                    std::string(mob_sid(behavior_value.summon_kind)));
           }
@@ -494,8 +504,9 @@ void WorldInstance::update_petals(double dt) {
         }
         erase_entity(slot.entity);
         slot.entity = {};
-        slot.reload_remaining = slot.reload_seconds;
-        slot.reload_duration = slot.reload_seconds;
+        slot.reload_remaining = slot.reload_seconds * life_stats.reload_multiplier;
+        slot.reload_duration = slot.reload_remaining;
+        slot.swapped_reload = false;
         break;
       }
       case PetalAbility::radiation: {

@@ -105,6 +105,21 @@ struct Client {
   }
 };
 void request_boundaries() {
+  const auto talents = wire::parse_client_requests(
+      batch(0, {{1, 44, {32}}, {2, 56, {32}}, {3, 95, {}}, {4, 26, {}}}));
+  require(talents.records.size() == 4 && !talents.opaque_tail &&
+              talents.records[1].payload == Bytes{32} && talents.records[2].payload.empty(),
+          "Talent activation, refund and reset must preserve following request boundaries");
+  rejects([&] { (void)wire::parse_client_requests(batch(0, {{1, 44, {}}})); },
+          "Truncated talent activation accepted");
+  rejects([&] { (void)wire::parse_client_requests(batch(0, {{1, 56, {128}}})); },
+          "Truncated varuint talent refund accepted");
+  const auto wide_talent = wire::parse_client_requests(
+      batch(0, {{1, 44, {128, 1}}, {2, 56, {255, 1}}, {3, 26, {}}}));
+  require(wide_talent.records.size() == 3 && !wide_talent.opaque_tail &&
+              wide_talent.records[0].payload == Bytes({128, 1}) &&
+              wide_talent.records[1].payload == Bytes({255, 1}),
+          "Talent IDs must consume a varuint rather than one byte");
   const auto metadata = wire::Writer{}.u8(0).cstring("browser").cstring("").cstring("en-US").bytes;
   const Bytes blob{1, 2, 3};
   const auto telemetry =
@@ -230,6 +245,130 @@ std::string reliable_nickname(const Bytes& logical) {
   (void)reader.cstring(128);
   (void)reader.cstring(96);
   return reader.cstring(96);
+}
+wire::GuestProfile reliable_profile(const Bytes& logical) {
+  wire::Reader envelope(logical);
+  require(envelope.u8() == 5 && envelope.varuint() == 0, "Unexpected reliable profile envelope");
+  auto ciphertext = envelope.take(envelope.remaining());
+  Bytes plaintext(ciphertext.begin(), ciphertext.end());
+  for (std::size_t index = 0; index < plaintext.size(); ++index) {
+    plaintext[index] ^= wire::reliable_payload_key[index & 255];
+  }
+  wire::Reader commands(plaintext);
+  while (!commands.empty()) {
+    (void)commands.varuint();
+    const auto command = commands.varuint();
+    if (command == 8) {
+      (void)commands.cstring(128);
+      continue;
+    }
+    if (command == 52) {
+      (void)commands.cstring(512);
+      (void)commands.take(3);
+      continue;
+    }
+    require(command == 59, "Unexpected command in reliable profile result");
+    wire::Reader body(commands.take(commands.varuint()));
+    wire::GuestProfile result;
+    require(body.varuint() == 11, "Talent state must use original profile version 11");
+    result.token = body.cstring(128);
+    result.account_name = body.cstring(96);
+    result.nickname = body.cstring(96);
+    require(body.u8() == 0, "Unexpected optional profile header");
+    (void)body.varint64();
+    result.experience = body.varint64();
+    for (auto& count : result.inventory) count = body.varuint();
+    const auto progress = body.take(result.progress.size());
+    std::copy(progress.begin(), progress.end(), result.progress.begin());
+    require(body.u8() == 0 && body.u8() == 0 && body.varuint() == 0,
+            "Unexpected profile fields before extension tags");
+    std::uint32_t tag{};
+    bool got_talents{};
+    while (!body.empty()) {
+      const auto delta = body.varuint() ^ 1u;
+      if (delta == 0) break;
+      tag += delta;
+      wire::Reader extension(body.take(body.varuint()));
+      if (tag == 1) {
+        require(extension.remaining() == result.talents.size(),
+                "Talent extension must clear and replace all 112 bits");
+        const auto bits = extension.take(result.talents.size());
+        std::copy(bits.begin(), bits.end(), result.talents.begin());
+        got_talents = true;
+      } else if (tag == 2) {
+        require(extension.varuint() == wire::GuestProfile::gallery_species,
+                "Gallery extension lost its species width");
+        const auto masks = extension.take(wire::GuestProfile::gallery_species);
+        for (std::size_t species = 0; species < masks.size(); ++species) {
+          for (std::size_t rarity = 0; rarity < wire::GuestProfile::gallery_rarities; ++rarity) {
+            if (masks[species] & (1u << rarity)) {
+              result.mob_defeats[species * wire::GuestProfile::gallery_rarities + rarity] =
+                  extension.varuint();
+            }
+          }
+        }
+      }
+      require(extension.empty(), "Profile extension has unconsumed fields");
+    }
+    require(got_talents && body.empty(), "Profile lacks talent bits or extension terminator");
+    return result;
+  }
+  throw std::runtime_error("Reliable result lacks a profile command");
+}
+void talent_session(florr::app::Sessions& sessions, florr::store::Guests& guests) {
+  Client client(sessions);
+  const auto token = client.identify();
+  const auto reply = [&](std::uint32_t sequence, std::uint32_t command, Bytes payload) {
+    const auto result = client.send(batch(0, {{sequence, command, std::move(payload)}}));
+    require(!result.close && result.frames.size() == 1,
+            "Talent operation must deliver an original profile update");
+    return reliable_profile(client.consume(result).front());
+  };
+  const auto rejected = reply(1, 44, {52});
+  require(rejected.talents == std::array<std::uint8_t, 14>{} && guests.talents(token).empty(),
+          "A level-one guest purchased a talent without points");
+  // Current f1705: 225 cumulative XP reaches level 3 and grants exactly 2 TP.
+  guests.record_mob_defeat(token, "talent-session-xp", 7, 1, 225);
+  const auto purchased = reply(2, 44, {32});
+  require(purchased.experience == 225 && purchased.talents[4] == 1 &&
+              purchased.mob_defeats[7 * wire::GuestProfile::gallery_rarities + 1] == 1 &&
+              guests.talents(token) == florr::world::TalentSet{32},
+          "Activation must persist talent bits alongside XP and Gallery state");
+  const auto version = guests.profile_version(token);
+  const auto replayed = client.send(batch(0, {{2, 44, {32}}}));
+  require(!replayed.close && guests.profile_version(token) == version,
+          "Repeated reliable activation spent points or changed the profile twice");
+  (void)client.consume(replayed);
+  const auto unavailable = reply(3, 44, {33});
+  require(unavailable.talents == purchased.talents && guests.talents(token).size() == 1,
+          "A dependent talent bypassed the remaining point budget");
+  const auto refunded = reply(4, 56, {32});
+  require(refunded.talents == std::array<std::uint8_t, 14>{} && guests.talents(token).empty(),
+          "Individual refund must clear original client bits and restore spent points");
+  const auto repurchased = reply(5, 44, {12});
+  require(repurchased.talents[1] == 16 && guests.talents(token) == florr::world::TalentSet{12},
+          "Refunded points were unavailable for a different talent");
+
+  Client restored(sessions);
+  const auto reconnect = restored.send(hello(token));
+  require(!reconnect.close && reconnect.frames.size() == 3,
+          "Persisted talents prevented a fresh account connection");
+  const auto reconnected = reliable_profile(restored.consume(reconnect).front());
+  require(reconnected.talents == repurchased.talents && reconnected.experience == 225 &&
+              reconnected.mob_defeats == purchased.mob_defeats,
+          "Fresh Session lost stored talent bits, XP or Gallery counts");
+  const auto reset = restored.send(batch(0, {{1, 95, {}}}));
+  require(!reset.close && reset.frames.size() == 1, "Reset request lacked profile feedback");
+  const auto cleared = reliable_profile(restored.consume(reset).front());
+  require(cleared.talents == std::array<std::uint8_t, 14>{} &&
+              cleared.mob_defeats == purchased.mob_defeats && guests.talents(token).empty(),
+          "Reset must clear all selected talents without erasing Gallery progression");
+  Client after_reset(sessions);
+  const auto reset_reconnect = after_reset.send(hello(token));
+  require(!reset_reconnect.close &&
+              reliable_profile(after_reset.consume(reset_reconnect).front()).talents ==
+                  std::array<std::uint8_t, 14>{},
+          "Reset talent state did not survive a fresh Session");
 }
 void nickname_session(florr::app::Sessions& sessions, florr::store::Guests& guests) {
   Client client(sessions);
@@ -793,6 +932,7 @@ int main() {
     request_boundaries();
     command_two_session(sessions);
     nickname_session(sessions, guests);
+    talent_session(sessions, guests);
     chat_session(sessions);
     idle_renderer_session(sessions);
     reliable_session(sessions);

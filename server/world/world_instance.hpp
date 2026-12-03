@@ -10,6 +10,8 @@
 #include "world/behavior_types.hpp"
 #include "world/garden_map.hpp"
 #include "world/status_effects.hpp"
+#include "world/talents.hpp"
+#include "world/level_stats.hpp"
 #include "world/world_catalog.hpp"
 
 #include <array>
@@ -61,7 +63,7 @@ enum class EntityKind : std::uint8_t {
 // catalog are display evidence, not recovered official server algorithms.
 // The rules can be replaced without changing the collision/event pipeline.
 struct CombatRules {
-  double orbit_speed{2};
+  double orbit_speed{2.5};
   double neutral_radius{65};
   double attack_radius{110};
   double defend_radius{35};
@@ -204,6 +206,7 @@ struct WorldEntityView {
   bool attack{};
   bool defend{};
   MapObjectKind map_object{MapObjectKind::none};
+  bool invulnerable{};
 };
 
 struct PetalStateView {
@@ -297,7 +300,7 @@ struct LoadoutPetal {
   bool operator==(const LoadoutPetal&) const = default;
 };
 using Loadout = std::array<LoadoutPetal, 20>;
-inline constexpr std::size_t active_loadout_slots = 5;
+inline constexpr std::size_t active_loadout_slots = 10;
 struct PetalSlotStatus {
   double health_fraction{1};
   double recharge_progress{1};
@@ -337,6 +340,9 @@ struct TransferPlayer {
   std::string name;
   Loadout loadout{};
   std::optional<CheckpointProgress> checkpoint;
+  TalentSet talents;
+  std::uint32_t level{1};
+  double second_chance_remaining{};
 };
 
 class WorldInstance {
@@ -397,6 +403,11 @@ class WorldInstance {
   // boundary, before joins, so a new player profile uses it immediately.
   void enqueue_name(core::AccountId account, std::string name);
   void enqueue_loadout(core::AccountId account, const Loadout& loadout);
+  void enqueue_talents(core::AccountId account, const TalentSet& talents);
+  void enqueue_level(core::AccountId account, std::uint32_t level);
+  [[nodiscard]] TalentEffects talent_stats(core::AccountId account) const;
+  [[nodiscard]] const TalentSet& player_talents(core::AccountId account) const;
+  [[nodiscard]] std::uint32_t player_level(core::AccountId account) const;
   [[nodiscard]] const Loadout* loadout(core::AccountId account) const;
   void enqueue_leave(core::ConnectionId connection, sim::LeaveKind kind);
   bool enqueue_input(core::ConnectionId connection, core::LifeId life,
@@ -447,6 +458,8 @@ class WorldInstance {
     core::LifeId owner_life;
     core::EntityId entity;
     std::size_t loadout_slot{20};
+    unsigned copy_index{};
+    unsigned copies{1};
     std::string name;
     Petal kind{Petal::none};
     Rarity rarity{Rarity::common};
@@ -461,6 +474,7 @@ class WorldInstance {
     double reload_seconds{};
     double reload_remaining{};
     double reload_duration{};
+    bool swapped_reload{};
     double active_seconds{};
     double attack_timer{};
     double ability_timer{};
@@ -476,6 +490,10 @@ class WorldInstance {
   void apply_respawn(const RespawnQueueEntry& entry);
   void apply_input(const InputQueueEntry& entry, double dt);
   void equip_initial_petals(core::LifeId life);
+  void equip_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item,
+                  core::Vec2 position, bool swapped);
+  [[nodiscard]] unsigned petal_copies(core::LifeId life, Petal kind, Rarity rarity,
+                                       std::size_t slot) const;
   void space_equipped_petals(core::LifeId life, double phase);
   core::EntityId materialize_petal(PetalSlot& slot);
   void break_petal(core::EntityId entity, std::string cause);
@@ -557,6 +575,9 @@ class WorldInstance {
   std::map<core::LifeId, double> mana_;
   std::vector<PetalSlot> petal_slots_;
   std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
+  std::map<core::AccountId, TalentSet> talents_, pending_talents_;
+  std::map<core::AccountId, std::uint32_t> levels_, pending_levels_;
+  std::map<core::AccountId, double> second_chance_ready_;
   std::map<core::AccountId, std::string> names_, pending_names_;
   std::map<core::AccountId, CheckpointProgress> checkpoints_;
   CheckpointHandler checkpoint_handler_;

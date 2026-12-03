@@ -6,6 +6,7 @@
 #include "wire/projection.hpp"
 #include "wire/reader.hpp"
 #include "wire/requests.hpp"
+#include "world/level_stats.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -69,6 +70,14 @@ wire::Equipment projected_equipment(const LogicalSession& state,
   }
   return result;
 }
+wire::TalentBits projected_talents(const LogicalSession& state,
+                                    const world::WorldEntityView& entity) {
+  wire::TalentBits result{};
+  for (const auto id : state.world->player_talents(entity.owner)) {
+    result.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
+  }
+  return result;
+}
 std::string name_feedback(const std::string& error) {
   if (error == "name-taken") {
     return "Nickname already taken.";
@@ -97,6 +106,9 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
   result.token = state.identity;
   result.nickname = state.name;
   result.experience = guests.experience(state.identity);
+  for (const auto id : guests.talents(state.identity)) {
+    result.talents.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
+  }
   for (const auto& entry : guests.inventory(state.identity)) {
     if (entry.count < 0 ||
         static_cast<std::uint64_t>(entry.count) > std::numeric_limits<std::uint32_t>::max()) {
@@ -258,7 +270,8 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
   constexpr auto full_health = std::numeric_limits<std::uint8_t>::max();
   constexpr auto ready = std::numeric_limits<std::uint16_t>::max();
   const auto slots = state.world->petal_slot_status(state.life);
-  for (std::size_t slot = 0; slot < slots.size(); ++slot) {
+  const auto count = state.world->talent_stats(state.account).slots;
+  for (std::size_t slot = 0; slot < std::min(count, slots.size()); ++slot) {
     const auto health = static_cast<std::uint8_t>(
         std::clamp(std::lround(slots[slot].health_fraction * full_health), 1L, 255L));
     const auto recharge =
@@ -332,13 +345,17 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
                                                     content::client_rarity(entity.rarity)));
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
-                                         entity.kind == Kind::mob ? 2 : 0));
+                                         (entity.kind == Kind::mob ? 2 : 0) |
+                                             (entity.invulnerable ? 1 : 0)));
     if (entity.id == state.body && !entity.alive) {
       records.push_back(death_source_record(state));
     }
     if (entity.kind == Kind::player) {
       records.push_back(
           wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing));
+      const auto talents = projected_talents(state, entity);
+      records.push_back(wire::player_talents_delta(handle, talents));
+      state.last_talents[entity.id] = talents;
       const auto equipment = projected_equipment(state, entity);
       records.push_back(wire::equipment_delta(handle, equipment));
       state.last_equipment[entity.id] = equipment;
@@ -371,7 +388,8 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
     state.entity_x = static_cast<float>(body->position.x);
     state.entity_y = static_cast<float>(body->position.y);
     records.push_back(wire::camera_delta(32770, state.entity_x, state.entity_y));
-    records.push_back(wire::view_delta(32770, state.entity_handle, 0));
+    state.view_zoom = static_cast<float>(1 / (1 + world->player_stats(state.life).vision_delta));
+    records.push_back(wire::view_delta(32770, state.entity_handle, 0, state.view_zoom));
     state.follow_pending = false;
     state.world_baseline = true;
   }
@@ -390,6 +408,11 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
   for (const auto& entity : world->entities_in_interest(player_position, 4096)) {
     present.insert(entity.id);
     if (entity.kind == world::EntityKind::player && state.wire_handles.contains(entity.id)) {
+      const auto talents = projected_talents(state, entity);
+      if (!state.last_talents.contains(entity.id) || state.last_talents.at(entity.id) != talents) {
+        records.push_back(wire::player_talents_delta(handle_for(state, entity.id), talents));
+        state.last_talents[entity.id] = talents;
+      }
       const auto equipment = projected_equipment(state, entity);
       if (!state.last_equipment.contains(entity.id) ||
           state.last_equipment.at(entity.id) != equipment) {
@@ -423,9 +446,12 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       state.last_positions[entity.id] = entity.position;
     }
     const auto health = state.last_health.find(entity.id);
-    if (health == state.last_health.end() || health->second != entity.health) {
+    if (health == state.last_health.end() || health->second != entity.health ||
+        last == state.last_entities.end() || last->second.max_health != entity.max_health ||
+        last->second.invulnerable != entity.invulnerable) {
       records.push_back(wire::health_delta(known->second, entity.health, entity.max_health,
-                                           entity.kind == world::EntityKind::mob ? 2 : 0));
+                                           (entity.kind == world::EntityKind::mob ? 2 : 0) |
+                                               (entity.invulnerable ? 1 : 0)));
       if (entity.id == state.body && !entity.alive) {
         records.push_back(death_source_record(state));
       }
@@ -472,6 +498,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       state.last_health.erase(it->first);
       state.last_entities.erase(it->first);
       state.last_equipment.erase(it->first);
+      state.last_talents.erase(it->first);
       state.retiring_entities.erase(it->first);
       it = state.wire_handles.erase(it);
     } else {
@@ -488,8 +515,10 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
         records.push_back(wire::camera_delta(32770, state.entity_x, state.entity_y));
       }
     }
-    if (state.follow_pending) {
-      records.push_back(wire::view_delta(view_handle, state.entity_handle, 0));
+    const auto zoom = static_cast<float>(1 / (1 + world->player_stats(state.life).vision_delta));
+    if (state.follow_pending || state.view_zoom != zoom) {
+      state.view_zoom = zoom;
+      records.push_back(wire::view_delta(view_handle, state.entity_handle, 0, zoom));
       state.follow_pending = false;
     }
   }
@@ -555,6 +584,9 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
       router_ && state->world &&
       (!saved_world || saved_world->map_id != state->world->map().map_id());
   if (state->world) {
+    state->world->enqueue_talents(state->account, guests_.talents(identity));
+    state->world->enqueue_level(state->account,
+                                world::level_from_experience(guests_.experience(identity)));
     const auto spawn = state->world->map().spawn_point();
     state->entity_x = static_cast<float>(spawn.x);
     state->entity_y = static_cast<float>(spawn.y);
@@ -647,6 +679,13 @@ bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
   try {
     guests_.record_mob_defeat(identity->second, defeat.key, content::client_mob(defeat.kind),
                               content::client_rarity(defeat.rarity), defeat.experience);
+    const auto level = world::level_from_experience(guests_.experience(identity->second));
+    for (const auto& [token, state] : sessions_) {
+      (void)token;
+      if (state->account == defeat.account && state->world && current(state)) {
+        state->world->enqueue_level(defeat.account, level);
+      }
+    }
     return true;
   } catch (const std::exception&) {
     return false;
@@ -728,6 +767,7 @@ void Session::leave_world() {
   state_->last_health.clear();
   state_->last_entities.clear();
   state_->last_equipment.clear();
+  state_->last_talents.clear();
   state_->retiring_entities.clear();
   state_->life = {};
   state_->body = {};
@@ -746,6 +786,7 @@ void Session::leave_world() {
 }
 void Session::refresh_equipment() {
   state_->last_equipment.erase(state_->body);
+  state_->last_talents.erase(state_->body);
   state_->equipment = {};
   for (const auto& item : sessions_.guests_.equipment(state_->identity)) {
     state_->equipment.at(item.slot) = {item.type, static_cast<std::uint8_t>(item.rarity)};
@@ -857,6 +898,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->last_health.clear();
             state_->last_entities.clear();
             state_->last_equipment.clear();
+            state_->last_talents.clear();
             state_->retiring_entities.clear();
             auto rebuilt = current_world_records(*state_);
             if (auto* world = state_->world;
@@ -1117,6 +1159,28 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                    wire::notice_command("Action rejected: " + outcome.error)});
             }
           }
+          if (request.command == 44 || request.command == 56 || request.command == 95) {
+            std::optional<std::uint32_t> talent;
+            if (request.command != 95) {
+              talent = wire::Reader(request.payload).varuint();
+            }
+            const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
+            const auto outcome = sessions_.guests_.change_talents(state_->identity, key, talent,
+                                                                 request.command != 56);
+            if (outcome.committed) {
+              if (state_->world) {
+                state_->world->enqueue_talents(state_->account,
+                                                sessions_.guests_.talents(state_->identity));
+              }
+              clear_petal_slots(*state_, state_->pending_deletions);
+              refresh_equipment();
+            } else {
+              economy_feedback.push_back(
+                  {++state_->reliable_sequence,
+                   wire::notice_command("Action rejected: " + outcome.error)});
+            }
+            economy_changed = true;
+          }
           ++state_->accepted_requests;
           state_->request_ack = request.sequence;
         }
@@ -1230,9 +1294,13 @@ void Session::sync_world() {
   state_->transfer_source_radius = previous_body != state_->last_entities.end()
       ? previous_body->second.radius : 25;
   state_->transfer_petal_speed = state_->world->combat_rules().orbit_speed;
+  if (const auto* moved = destination->players().find_account(state_->account)) {
+    state_->transfer_petal_speed += destination->talent_stats(state_->account).rotation - 2.5 +
+        destination->player_stats(moved->life).orbit_speed_multiplier - 1;
+  }
   if (const auto* equipped = destination->loadout(state_->account)) {
     const auto yin_yang = std::count_if(
-        equipped->begin(), equipped->begin() + world::active_loadout_slots,
+        equipped->begin(), equipped->begin() + destination->talent_stats(state_->account).slots,
         [](const auto& slot) { return slot.kind == world::Petal::yin_yang; });
     if (yin_yang % 2) state_->transfer_petal_speed = -state_->transfer_petal_speed;
   }
@@ -1272,6 +1340,7 @@ void Session::sync_world() {
   state_->last_health.clear();
   state_->last_entities.clear();
   state_->last_equipment.clear();
+  state_->last_talents.clear();
   state_->retiring_entities.clear();
   state_->pending_input.reset();
   state_->world_baseline = false;
@@ -1280,6 +1349,9 @@ void Session::sync_world() {
   state_->transfer_animation = LogicalSession::TransferAnimation::queued;
   state_->next_handle = 32772;
   state_->world = destination;
+  destination->enqueue_talents(state_->account, sessions_.guests_.talents(state_->identity));
+  destination->enqueue_level(
+      state_->account, world::level_from_experience(sessions_.guests_.experience(state_->identity)));
   state_->world_progress_pending = true;
   if (const auto* player = destination->players().find_account(state_->account)) {
     if (state_->life != player->life) {

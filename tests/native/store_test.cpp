@@ -136,8 +136,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 8 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 8 &&
+  require(inspect.scalar("PRAGMA user_version") == 9 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 9 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -518,6 +518,61 @@ void world_progress_restart(const std::filesystem::path& path) {
           "Map ownership and checkpoint identity must survive database restart");
 }
 
+void talent_transactions(const std::filesystem::path& path) {
+  std::string token;
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    require(guests.talents(token).empty(), "Fresh accounts have no talents");
+    require(guests.change_talents(token, "no-points", 7).error == "insufficient-talent-points" &&
+                guests.change_talents(token, "removed", 0).error == "invalid-talent" &&
+                guests.change_talents(token, "missing-parent", 8).error == "talent-prerequisite",
+            "Talent purchases validate points, current IDs and prerequisites");
+    Database control(path);
+    control.execute("UPDATE profiles SET experience=9007199254740991");
+    require(guests.change_equipment(token, "reserve", 12, {{5, 5, 0}}).committed,
+            "Reserve fixture failed");
+    require(guests.change_talents(token, "loadout6", 7).committed &&
+                guests.equipment(token).back() == florr::store::EquipmentEntry{6, 5, 0} &&
+                guests.change_talents(token, "loadout6", 7).replayed &&
+                guests.change_talents(token, "loadout6", 12).error == "operation-conflict",
+            "Talent purchases reindex reserve slots and replay without spending again");
+    for (std::uint32_t id = 8; id <= 11; ++id) {
+      require(guests.change_talents(token, "loadout-" + std::to_string(id), id).committed,
+              "All Loadout ranks can be purchased");
+    }
+    require(guests.equipment(token).back() == florr::store::EquipmentEntry{10, 5, 0} &&
+                guests.change_equipment(token, "unlocked-slot", 12, {{19, 1, 0}}).error ==
+                    "item-not-available",
+            "Ten active and ten reserve slots use their real unlocked indexes");
+    require(guests.change_talents(token, "antennae", 86).committed &&
+                guests.change_talents(token, "refund-loadout", 7, false).committed &&
+                guests.talents(token).empty() &&
+                guests.equipment(token).back() == florr::store::EquipmentEntry{5, 5, 0},
+            "Refunding a parent cascades dependants and restores reserve slot indexes");
+    require(guests.change_talents(token, "health", 12).committed, "Health purchase failed");
+    const auto version = guests.profile_version(token);
+    control.execute("CREATE TRIGGER fail_talent BEFORE INSERT ON economy_operations "
+                    "BEGIN SELECT RAISE(ABORT,'injected talent failure'); END;");
+    bool failed{};
+    try {
+      (void)guests.change_talents(token, "failed-reset", std::nullopt);
+    } catch (const std::runtime_error&) {
+      failed = true;
+    }
+    require(failed && guests.talents(token).contains(12) &&
+                guests.profile_version(token) == version,
+            "Failed reset rolls back talent state and the profile version");
+    control.execute("DROP TRIGGER fail_talent");
+  }
+  florr::store::Guests reopened(path);
+  require(reopened.talents(token).contains(12), "Talents survive process restart");
+  require(reopened.change_talents(token, "reset", std::nullopt).committed &&
+              reopened.talents(token).empty() &&
+              reopened.change_talents(token, "reset", std::nullopt).replayed,
+          "Reset is free, durable and idempotent");
+}
+
 int main() {
   try {
     TemporaryDirectory temporary;
@@ -531,6 +586,7 @@ int main() {
     mob_experience(temporary.path / "progression.sqlite");
     equipment_and_crafting(temporary.path / "economy.sqlite");
     concurrent_crafting(temporary.path / "craft-race.sqlite");
+    talent_transactions(temporary.path / "talents.sqlite");
     std::cout
         << "Guest identity, pickup transactions, concurrency, rollback, restart and migrations passed\n";
   } catch (const std::exception& error) {

@@ -71,6 +71,7 @@ struct Client {
     std::uint16_t actions{}, angle{}, recharge_progress{};
     bool full{}, arriving{}, player{}, petal{}, drop{};
     wire::Equipment equipment{};
+    wire::TalentBits talents{};
   };
   app::Session session;
   wire::Codec codec;
@@ -102,6 +103,11 @@ struct Client {
         case 5:
           entity.gaze = reader.u8();
           break;
+        case 11: {
+          const auto bits = reader.take(entity.talents.size());
+          std::copy(bits.begin(), bits.end(), entity.talents.begin());
+          break;
+        }
         case 13:  // Twenty nested equipment descriptors, then their terminator.
           entity.player = true;
           for (unsigned slot = 0; slot < 20; ++slot) {
@@ -267,8 +273,11 @@ struct Client {
     require(profile.u8() == 0 && profile.u8() == 0 && profile.varuint() == 0,
             "Unexpected profile settings prefix");
     gallery.clear();
+    require(profile.varuint() == 0 && profile.varuint() == 14,
+            "Profile must supply the native talent bitset");
+    (void)profile.take(14);
     auto tag = profile.varuint();
-    if (tag == 3) {
+    if (tag == 0) {
       const auto size = profile.varuint();
       wire::Reader counts(profile.take(size));
       const auto mask_size = counts.varuint();
@@ -832,6 +841,21 @@ void equipment_visibility(const std::filesystem::path& path) {
   viewer.publish();
   require(other->second.equipment[0].type == 5 && other->second.equipment[1].type == 1,
           "Equipment changes must reach other players through a delta without a full respawn");
+  guests.record_mob_defeat(owner.identity, "talent-visibility-xp", 1, 0, 10000);
+  owner.send(requests({{3, 44, {7}}}));
+  advance(world, owner);
+  viewer.publish();
+  const auto owner_handle =
+      static_cast<std::uint32_t>(owner.diagnostic().at("entityHandle").as_integer());
+  require(owner.entities.at(owner_handle).talents[0] == 128 &&
+              other->second.talents == owner.entities.at(owner_handle).talents,
+          "Loadout talent bits must reach both the owner and other players' world components");
+  owner.send(requests({{4, 95, {}}}));
+  advance(world, owner);
+  viewer.publish();
+  require(owner.entities.at(owner_handle).talents == wire::TalentBits{} &&
+              other->second.talents == wire::TalentBits{},
+          "Reset must clear retained world talent bits for every viewer");
 }
 
 void mob_gallery_and_progression(const std::filesystem::path& path) {
@@ -884,6 +908,10 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
     advance(world, winner);
     require(winner.experience == 26 && guests.experience(identity) == 26,
             "A defeat without a player contribution must not award experience");
+    require(world.player_level(sole_player(world).account) == 2 &&
+                world.profile(player)->max_health == w::level_base_stats(2).health &&
+                world.profile(player)->damage == w::level_base_stats(2).body_damage,
+            "Committed combat XP must update authoritative level health and body damage");
     require(winner.gallery.at(8) == 2,
             "Two real kills did not update the native Gallery slot");
     const auto fresh = guests.identify("").token;
@@ -904,6 +932,11 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
           "Fresh account profile did not restore Gallery counts after host restart");
   require(reconnect.experience == 26,
           "Rejoining with the same account must restore native profile XP after host restart");
+  const auto body = sole_player(world).body;
+  require(world.player_level(sole_player(world).account) == 2 &&
+              world.profile(body)->max_health == w::level_base_stats(2).health &&
+              world.profile(body)->damage == w::level_base_stats(2).body_damage,
+          "Host restart must derive authoritative base stats from persisted XP");
 }
 
 void restart_profile(const std::filesystem::path& path, const std::string& identity) {

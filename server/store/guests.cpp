@@ -1,6 +1,7 @@
 #include "store/guests.hpp"
 
 #include "core/hash.hpp"
+#include "core/level_stats.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -161,6 +162,21 @@ constexpr char migration_8[] =
     "last_touched INTEGER NOT NULL CHECK(last_touched>=0),"
     "death_count INTEGER NOT NULL CHECK(death_count>=0), eligible INTEGER NOT NULL CHECK(eligible IN(0,1)));";
 
+constexpr char migration_9[] =
+    "CREATE TABLE talents("
+    "account TEXT NOT NULL REFERENCES profiles(account), id INTEGER NOT NULL,"
+    "PRIMARY KEY(account,id));";
+
+core::TalentSet read_talents(sqlite3* db, const std::string& token) {
+  Statement query(db, "SELECT id FROM talents WHERE account=?1 ORDER BY id");
+  query.text(db, 1, token);
+  core::TalentSet result;
+  while (query.step(db) == SQLITE_ROW) {
+    result.insert(static_cast<std::uint32_t>(sqlite3_column_int(query.value, 0)));
+  }
+  return result;
+}
+
 bool valid_nickname(const std::string& value) {
   if (value.size() < 3 || value.size() > 13) {
     return false;
@@ -278,7 +294,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 8) {
+    if (schema > 9) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -290,7 +306,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 8) {
+    if (schema > 9) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -331,6 +347,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_8);
       record_migration(db_, 8, migration_8);
       execute(db_, "PRAGMA user_version=8");
+    }
+    if (schema < 9) {
+      execute(db_, migration_9);
+      record_migration(db_, 9, migration_9);
+      execute(db_, "PRAGMA user_version=9");
     }
     migration.commit();
   } catch (...) {
@@ -434,6 +455,99 @@ std::vector<EquipmentEntry> Guests::equipment(const std::string& token) const {
   return read_equipment(db_, token);
 }
 
+core::TalentSet Guests::talents(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  return read_talents(db_, token);
+}
+
+EconomyResult Guests::change_talents(const std::string& token, const std::string& key,
+                                    std::optional<std::uint32_t> talent, bool unlock) {
+  if (!bounded_text(key, 256) || (talent && !core::talent_definition(*talent))) {
+    return {false, false, false, 0, 0, 0, "invalid-talent"};
+  }
+  const auto fingerprint = talent ? "talent/1:" + std::to_string(*talent) +
+                                       (unlock ? ":unlock" : ":refund")
+                                 : "talent/1:reset";
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
+    return *replay;
+  }
+  auto after = read_talents(db_, token);
+  const auto old_slots = core::talent_effects(after).slots;
+  Statement profile(db_, "SELECT experience FROM profiles WHERE account=?1");
+  profile.text(db_, 1, token);
+  if (profile.step(db_) != SQLITE_ROW) {
+    return {false, false, false, 0, 0, 0, "unknown-account"};
+  }
+  if (!talent) {
+    after.clear();
+  } else if (unlock) {
+    const auto* definition = core::talent_definition(*talent);
+    for (const auto dependency : definition->deps) {
+      if (!after.contains(dependency)) {
+        return {false, false, false, 0, 0, 0, "talent-prerequisite"};
+      }
+    }
+    after.insert(*talent);
+    std::uint32_t spent{};
+    for (const auto id : after) {
+      spent += core::talent_definition(id)->cost;
+    }
+    const auto level = core::level_from_experience(sqlite3_column_int64(profile.value, 0));
+    const auto earned = level - 1 + level / 5 + 8 * (level / 10);
+    if (spent > earned) {
+      return {false, false, false, 0, 0, 0, "insufficient-talent-points"};
+    }
+  } else {
+    after.erase(*talent);
+    bool removed;
+    do {
+      removed = false;
+      for (const auto& definition : core::talent_definitions()) {
+        if (after.contains(definition.id) &&
+            std::any_of(definition.deps.begin(), definition.deps.end(),
+                        [&](auto dependency) { return !after.contains(dependency); })) {
+          after.erase(definition.id);
+          removed = true;
+        }
+      }
+    } while (removed);
+  }
+  Statement remove(db_, "DELETE FROM talents WHERE account=?1");
+  remove.text(db_, 1, token);
+  remove.step(db_);
+  for (const auto id : after) {
+    Statement insert(db_, "INSERT INTO talents(account,id) VALUES(?1,?2)");
+    insert.text(db_, 1, token);
+    insert.integer(db_, 2, id);
+    insert.step(db_);
+  }
+  const auto new_slots = core::talent_effects(after).slots;
+  if (new_slots != old_slots) {
+    const auto equipped = read_equipment(db_, token);
+    Statement clear(db_, "DELETE FROM equipment WHERE account=?1");
+    clear.text(db_, 1, token);
+    clear.step(db_);
+    for (const auto& item : equipped) {
+      const bool reserve = item.slot >= old_slots;
+      const auto index = reserve ? item.slot - old_slots : item.slot;
+      if (index >= new_slots) continue;
+      Statement insert(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
+      insert.text(db_, 1, token);
+      insert.integer(db_, 2, index + (reserve ? new_slots : 0));
+      insert.integer(db_, 3, item.type);
+      insert.integer(db_, 4, item.rarity);
+      insert.step(db_);
+    }
+  }
+  EconomyResult result;
+  result.success = true;
+  finish_economy(db_, token, key, fingerprint, result);
+  transaction.commit();
+  return result;
+}
+
 EconomyResult Guests::change_equipment(const std::string& token, const std::string& key,
                                        std::uint32_t command,
                                        const std::vector<EquipmentEntry>& items) {
@@ -442,7 +556,7 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
   }
   std::string fingerprint = "equipment/1:" + std::to_string(command);
   for (const auto& item : items) {
-    if (item.slot >= 10 || item.type > 118 || item.rarity < 0 || item.rarity > 9) {
+    if (item.slot >= 20 || item.type > 118 || item.rarity < 0 || item.rarity > 9) {
       return {false, false, false, 0, 0, 0, "invalid-equipment"};
     }
     fingerprint += ":" + std::to_string(item.slot) + "," + std::to_string(item.type) + "," +
@@ -452,6 +566,12 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
   Transaction transaction(db_);
   if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
     return *replay;
+  }
+  const auto slots = core::talent_effects(read_talents(db_, token)).slots;
+  for (const auto& item : items) {
+    if (item.slot >= 2 * slots) {
+      return {false, false, false, 0, 0, 0, "invalid-equipment"};
+    }
   }
   auto before = read_equipment(db_, token);
   std::map<std::uint32_t, EquipmentEntry> after;

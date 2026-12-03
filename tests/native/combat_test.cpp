@@ -119,7 +119,7 @@ void collision_death_recharge_and_pickup() {
     if (entity.kind == w::EntityKind::petal) original_petals.insert(entity.id);
   }
   core::EntityId old_petal;
-  const auto target = instance->spawn_mob(w::Mob::rock, position + core::Vec2{45, 0}, 35, 15);
+  const auto target = instance->spawn_mob(w::Mob::rock, position + core::Vec2{45, 0}, 35, 30);
   instance->step(0.05);
   check(!instance->bodies().find(target), "real body/petal contacts kill the target");
   check(events(*instance, "death", target) == 1, "simultaneous contacts settle one death");
@@ -301,7 +301,7 @@ void continuous_contacts_knockback_and_death_life() {
   instance->step(0.05);
   const auto body = player(*instance).body;
   const auto mob = entity_named(*instance, w::EntityKind::mob, "Rock");
-  check(instance->profile(body)->health == 90, "first wall contact damages once");
+  check(instance->profile(body)->health == 190, "first wall contact damages once");
   for (unsigned contact = 0; contact < 3; ++contact) {
     instance->bodies().find(body)->position = {20736, 22360};
     instance->bodies().find(mob)->position = {20736, 22405};
@@ -309,7 +309,7 @@ void continuous_contacts_knockback_and_death_life() {
     instance->profile(mob)->knockback = {};
     instance->step(0.05);
   }
-  check(instance->profile(body)->health == 60 && events(*instance, "collision", mob) == 4,
+  check(instance->profile(body)->health == 160 && events(*instance, "collision", mob) == 4,
         "overlap damages on every simulation step without a contact cooldown");
   rules.knockback_distance = 18;
   instance->set_combat_rules(rules);
@@ -355,7 +355,7 @@ void continuous_contacts_knockback_and_death_life() {
   check(player(*death).life != old_life && player(*death).body != old_body,
         "Continue response allocates a new life and generation");
   check(player(*death).phase == sim::PlayerPhase::alive &&
-            death->profile(player(*death).body)->health == 100 &&
+            death->profile(player(*death).body)->health == 200 &&
             events(*death, "damage-blocked") == 1,
         "respawn protection prevents the remaining contact hazard from killing the new life");
   const auto new_position = death->bodies().find(player(*death).body)->position;

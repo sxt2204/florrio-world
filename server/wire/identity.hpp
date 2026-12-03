@@ -61,6 +61,7 @@ struct GuestProfile {
   std::int64_t experience{};
   std::array<std::uint32_t, 1190> inventory{};
   std::array<std::uint8_t, 142> progress{};
+  std::array<std::uint8_t, 14> talents{};
   std::array<std::uint32_t, gallery_species * gallery_rarities> mob_defeats{};
 };
 
@@ -88,6 +89,11 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   body.u8(0);       // signed varint zero.
   body.varuint(0);  // consumed but not used by this client build.
 
+  // f1711 accumulates setting tags by (wire varuint XOR 1). Tag 1 is the
+  // 112 talent bits. Always send all 14 bytes so Reset clears existing bits.
+  body.varuint(0).varuint(static_cast<std::uint32_t>(profile.talents.size()))
+      .append(profile.talents);
+
   std::array<std::uint8_t, GuestProfile::gallery_species> gallery_masks{};
   Writer gallery_counts;
   for (std::size_t index = 0; index < profile.mob_defeats.size(); ++index) {
@@ -100,7 +106,7 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   if (!gallery_counts.bytes.empty()) {
     auto gallery = Writer{}.varuint(static_cast<std::uint32_t>(gallery_masks.size()))
                         .append(gallery_masks).append(gallery_counts.bytes);
-    body.varuint(2u xor 1u).varuint(static_cast<std::uint32_t>(gallery.bytes.size()))
+    body.varuint((2u - 1u) xor 1u).varuint(static_cast<std::uint32_t>(gallery.bytes.size()))
         .append(gallery.bytes);
   }
   body.varuint(1);  // end of tagged settings.

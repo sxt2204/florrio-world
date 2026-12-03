@@ -2,6 +2,8 @@
 
 #include <sqlite3.h>
 
+#include "core/talents.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -101,6 +103,11 @@ class Guests {
                          std::uint8_t rarity, std::uint32_t experience);
   [[nodiscard]] std::vector<MobDefeatCount> mob_defeats(const std::string& token) const;
   [[nodiscard]] std::int64_t experience(const std::string& token) const;
+  [[nodiscard]] core::TalentSet talents(const std::string& token) const;
+  // An absent ID resets all talents. Individual refunds also remove dependants.
+  // Uses the same durable request ledger as equipment and crafting.
+  EconomyResult change_talents(const std::string& token, const std::string& key,
+                              std::optional<std::uint32_t> talent, bool unlock = true);
   // The permanent nickname is empty until the original client's name dialog
   // commits once. A committed name is never replaced by a later request.
   [[nodiscard]] std::string name(const std::string& token) const;

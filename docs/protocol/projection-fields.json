@@ -281,12 +281,12 @@
     },
     {
       "id": 11,
-      "name": "unknown",
-      "wireType": "unknown",
+      "name": "player_talents",
+      "wireType": "bytes[14]",
       "componentId": 1,
       "componentInstaller": "f650",
-      "target": null,
-      "status": "located-type-and-semantics-unknown",
+      "target": { "base": "component", "offset": 65, "length": 14 },
+      "status": "static-type-confirmed",
       "source": {
         "reader": "f1412",
         "wabtFunctionLines": [30387, 30476],
@@ -302,7 +302,7 @@
         ]
       },
       "limitations": [
-        "Static branch location only; stores may include reader cursors and temporary/interpolation state."
+        "Fixed14 raw bytes, no length prefix. f2077 derives Loadout slot count from bits7–11."
       ]
     },
     {

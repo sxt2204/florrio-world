@@ -113,6 +113,12 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         break;
       case 26:  // f1490: empty guest initialization request.
         break;
+      case 44:  // f2300: one varuint talent ID for each purchased node.
+      case 56:  // f2299: refund one talent, dependants sent before prerequisites.
+        (void)reader.varuint();
+        break;
+      case 95:  // Talent-Operations: reset every selected talent, no payload.
+        break;
       case 51:  // f1490: u8 presence/flags + userAgent/referrer/language C strings.
         reader.u8();
         reader.cstring();

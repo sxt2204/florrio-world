@@ -1,0 +1,1612 @@
+{
+  "build": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "recording": {
+    "path": "data/local/recording/Talent-Operations/events.ndjson",
+    "sha256": "7b86a3fb7bf6e62935e67b862bd0e4fb4c51641c1d5270021c6239d848538905",
+    "completeObservedTalentRequests": [
+      {
+        "eventSequence": 1724,
+        "relativeMs": 19555,
+        "connection": "page:95120.35",
+        "epoch": 1,
+        "requestSequence": 126,
+        "command": 95,
+        "recordHex": "7e5f"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 189,
+        "command": 44,
+        "talentId": 32,
+        "recordHex": "bd012c20"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 190,
+        "command": 44,
+        "talentId": 33,
+        "recordHex": "be012c21"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 191,
+        "command": 44,
+        "talentId": 34,
+        "recordHex": "bf012c22"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 192,
+        "command": 44,
+        "talentId": 35,
+        "recordHex": "c0012c23"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 193,
+        "command": 44,
+        "talentId": 36,
+        "recordHex": "c1012c24"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 194,
+        "command": 44,
+        "talentId": 37,
+        "recordHex": "c2012c25"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 195,
+        "command": 44,
+        "talentId": 38,
+        "recordHex": "c3012c26"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 196,
+        "command": 44,
+        "talentId": 72,
+        "recordHex": "c4012c48"
+      },
+      {
+        "eventSequence": 2256,
+        "relativeMs": 23246,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 197,
+        "command": 44,
+        "talentId": 93,
+        "recordHex": "c5012c5d"
+      },
+      {
+        "eventSequence": 2603,
+        "relativeMs": 26143,
+        "connection": "page:95120.37",
+        "epoch": 1,
+        "requestSequence": 212,
+        "command": 95,
+        "recordHex": "d4015f"
+      },
+      {
+        "eventSequence": 3028,
+        "relativeMs": 29155,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 259,
+        "command": 44,
+        "talentId": 12,
+        "recordHex": "83022c0c"
+      },
+      {
+        "eventSequence": 3319,
+        "relativeMs": 31070,
+        "connection": "page:95120.39",
+        "epoch": 1,
+        "requestSequence": 284,
+        "command": 44,
+        "talentId": 13,
+        "recordHex": "9c022c0d"
+      },
+      {
+        "eventSequence": 3319,
+        "relativeMs": 31070,
+        "connection": "page:95120.39",
+        "epoch": 1,
+        "requestSequence": 285,
+        "command": 44,
+        "talentId": 14,
+        "recordHex": "9d022c0e"
+      },
+      {
+        "eventSequence": 3319,
+        "relativeMs": 31070,
+        "connection": "page:95120.39",
+        "epoch": 1,
+        "requestSequence": 286,
+        "command": 44,
+        "talentId": 68,
+        "recordHex": "9e022c44"
+      },
+      {
+        "eventSequence": 3319,
+        "relativeMs": 31070,
+        "connection": "page:95120.39",
+        "epoch": 1,
+        "requestSequence": 287,
+        "command": 44,
+        "talentId": 84,
+        "recordHex": "9f022c54"
+      },
+      {
+        "eventSequence": 3535,
+        "relativeMs": 32591,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 301,
+        "command": 44,
+        "talentId": 15,
+        "recordHex": "ad022c0f"
+      },
+      {
+        "eventSequence": 3535,
+        "relativeMs": 32591,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 302,
+        "command": 44,
+        "talentId": 16,
+        "recordHex": "ae022c10"
+      },
+      {
+        "eventSequence": 3535,
+        "relativeMs": 32591,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 303,
+        "command": 44,
+        "talentId": 69,
+        "recordHex": "af022c45"
+      },
+      {
+        "eventSequence": 3535,
+        "relativeMs": 32591,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 304,
+        "command": 44,
+        "talentId": 70,
+        "recordHex": "b0022c46"
+      },
+      {
+        "eventSequence": 3535,
+        "relativeMs": 32591,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 305,
+        "command": 44,
+        "talentId": 71,
+        "recordHex": "b1022c47"
+      },
+      {
+        "eventSequence": 3535,
+        "relativeMs": 32591,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 306,
+        "command": 44,
+        "talentId": 99,
+        "recordHex": "b2022c63"
+      },
+      {
+        "eventSequence": 4127,
+        "relativeMs": 36688,
+        "connection": "page:95120.35",
+        "epoch": 1,
+        "requestSequence": 360,
+        "command": 44,
+        "talentId": 52,
+        "recordHex": "e8022c34"
+      },
+      {
+        "eventSequence": 4127,
+        "relativeMs": 36688,
+        "connection": "page:95120.35",
+        "epoch": 1,
+        "requestSequence": 361,
+        "command": 44,
+        "talentId": 53,
+        "recordHex": "e9022c35"
+      },
+      {
+        "eventSequence": 4127,
+        "relativeMs": 36688,
+        "connection": "page:95120.35",
+        "epoch": 1,
+        "requestSequence": 362,
+        "command": 44,
+        "talentId": 54,
+        "recordHex": "ea022c36"
+      },
+      {
+        "eventSequence": 4127,
+        "relativeMs": 36688,
+        "connection": "page:95120.35",
+        "epoch": 1,
+        "requestSequence": 363,
+        "command": 44,
+        "talentId": 55,
+        "recordHex": "eb022c37"
+      },
+      {
+        "eventSequence": 4127,
+        "relativeMs": 36688,
+        "connection": "page:95120.35",
+        "epoch": 1,
+        "requestSequence": 364,
+        "command": 44,
+        "talentId": 56,
+        "recordHex": "ec022c38"
+      },
+      {
+        "eventSequence": 4428,
+        "relativeMs": 38803,
+        "connection": "page:95120.36",
+        "epoch": 1,
+        "requestSequence": 393,
+        "command": 95,
+        "recordHex": "89035f"
+      }
+    ],
+    "duplicateRequestsAcrossPhysicalConnections": 71
+  },
+  "wasm": {
+    "path": "reference/2026-11-30/client.wasm",
+    "sha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+    "observations": [
+      {
+        "function": 2300,
+        "behavior": "For an inactive talent, recursively emits missing prerequisites, then reliable command44 followed by varuint talentId."
+      },
+      {
+        "function": 2299,
+        "behavior": "For an active talent, recursively emits active reverse dependencies first, then command56 followed by varuint talentId."
+      },
+      {
+        "function": 1711,
+        "behavior": "Version11 profile: 142 progress bytes are separate from talents. Settings tag1 reads length-prefixed up-to14-byte little-bit-order talent bitset and stores first14 bytes of settings at linear memory5434088. Missing bytes zero-padded."
+      },
+      {
+        "behavior": "Settings tags encode (currentTag-previousTag) xor1, previousTag initially0; decoded0 terminates. Encode tag1 as0, length14, bitset14bytes; tag2 after1 as0; end as1."
+      },
+      {
+        "behavior": "UI reads talent bits at5434088+(id>>3), bit(id&7); available nodes id1..111; current exported catalog contains listed IDs only."
+      },
+      {
+        "function": 4848,
+        "behavior": "TP expression level+9*floor(level/10)+floor((level+5)/10)-1 equals level-1+floor(level/5)+8*floor(level/10). Frozen f1705 clamps derived level to200, so this build maximum is399TP."
+      },
+      {
+        "function": 4848,
+        "behavior": "Sharp Edges display multiplies body damage by1.38 per active node; use this rather than wiki additive38%."
+      },
+      {
+        "function": 803,
+        "behavior": "Poison starts at1 and adds0.0625 for each active one of9 nodes; max multiplier1.5625. Byte9 bits3..7, byte10 bits0..2, byte13 bit7."
+      },
+      {
+        "function": 1294,
+        "behavior": "Body Toxicity total=0.6*levelBodyDamage*SharpEdges*Poison. Concentrated Poison id83/byte10 bit3 multiplies DPS by1.2; tooltip f5715 gives duration divided by1.2."
+      },
+      {
+        "function": 1938,
+        "behavior": "View field90 at view component+48 is world-to-screen scale. Antennae maps extra vision0.25/0.5/1 to scale1/1.25,1/1.5,1/2."
+      },
+      {
+        "function": 6157,
+        "behavior": "Health component flags+14 bit0 selects yellow health colors255,231,99 and211,189,70 for Second Chance."
+      },
+      {
+        "function": 1412,
+        "behavior": "Sparse field11 component1/f650 carries exactly14 raw talent bytes to component+65..78, no length prefix. f2077 derives native loadout slot count from id7 byte0 bit7 and ids8..11 byte1 bits0..3. Account profile tag1 and in-world player field11 must both be projected."
+      }
+    ]
+  },
+  "catalog": {
+    "path": "reference/2026-11-30/exports/talents.jsonl",
+    "count": 96,
+    "talents": [
+      {
+        "id": 7,
+        "sid": "inventory6",
+        "cost": 3,
+        "rarity": "common"
+      },
+      {
+        "id": 8,
+        "deps": [
+          "inventory6"
+        ],
+        "sid": "inventory7",
+        "cost": 6,
+        "rarity": "unusual"
+      },
+      {
+        "id": 9,
+        "deps": [
+          "inventory7"
+        ],
+        "sid": "inventory8",
+        "cost": 9,
+        "rarity": "rare"
+      },
+      {
+        "id": 10,
+        "deps": [
+          "inventory8"
+        ],
+        "sid": "inventory9",
+        "cost": 12,
+        "rarity": "epic"
+      },
+      {
+        "id": 11,
+        "deps": [
+          "inventory9"
+        ],
+        "sid": "inventory10",
+        "cost": 15,
+        "rarity": "legendary"
+      },
+      {
+        "id": 12,
+        "tooltip": [
+          0.30000000000000004,
+          1,
+          1.3
+        ],
+        "sid": "health1",
+        "cost": 2,
+        "rarity": "common"
+      },
+      {
+        "id": 13,
+        "deps": [
+          "health1"
+        ],
+        "tooltip": [
+          0.3899999999999999,
+          1.3,
+          1.69
+        ],
+        "sid": "health2",
+        "cost": 5,
+        "rarity": "unusual"
+      },
+      {
+        "id": 14,
+        "deps": [
+          "health2"
+        ],
+        "tooltip": [
+          0.5100000000000002,
+          1.69,
+          2.2
+        ],
+        "sid": "health3",
+        "cost": 8,
+        "rarity": "rare"
+      },
+      {
+        "id": 15,
+        "deps": [
+          "health3"
+        ],
+        "tooltip": [
+          0.6599999999999997,
+          2.2,
+          2.86
+        ],
+        "sid": "health4",
+        "cost": 11,
+        "rarity": "epic"
+      },
+      {
+        "id": 16,
+        "deps": [
+          "health4"
+        ],
+        "tooltip": [
+          0.8500000000000001,
+          2.86,
+          3.71
+        ],
+        "sid": "health5",
+        "cost": 14,
+        "rarity": "legendary"
+      },
+      {
+        "id": 17,
+        "tooltip": [
+          0.10000000149011612
+        ],
+        "sid": "luck1",
+        "cost": 2,
+        "rarity": "common"
+      },
+      {
+        "id": 18,
+        "deps": [
+          "luck1"
+        ],
+        "tooltip": [
+          0.14999999850988388
+        ],
+        "sid": "luck2",
+        "cost": 3,
+        "rarity": "unusual"
+      },
+      {
+        "id": 19,
+        "deps": [
+          "luck2"
+        ],
+        "tooltip": [
+          0.19999998807907104
+        ],
+        "sid": "luck3",
+        "cost": 4,
+        "rarity": "rare"
+      },
+      {
+        "id": 22,
+        "tooltip": [
+          0.1499999999999999,
+          1,
+          1.15
+        ],
+        "sid": "medic1",
+        "cost": 2,
+        "rarity": "common"
+      },
+      {
+        "id": 23,
+        "deps": [
+          "medic1"
+        ],
+        "tooltip": [
+          0.17249999999999988,
+          1.15,
+          1.3224999999999998
+        ],
+        "sid": "medic2",
+        "cost": 5,
+        "rarity": "unusual"
+      },
+      {
+        "id": 24,
+        "deps": [
+          "medic2"
+        ],
+        "tooltip": [
+          0.19837499999999975,
+          1.3224999999999998,
+          1.5208749999999995
+        ],
+        "sid": "medic3",
+        "cost": 8,
+        "rarity": "rare"
+      },
+      {
+        "id": 25,
+        "deps": [
+          "medic3"
+        ],
+        "tooltip": [
+          0.2281312499999999,
+          1.5208749999999995,
+          1.7490062499999994
+        ],
+        "sid": "medic4",
+        "cost": 11,
+        "rarity": "epic"
+      },
+      {
+        "id": 26,
+        "deps": [
+          "medic4"
+        ],
+        "tooltip": [
+          0.26235093749999994,
+          1.7490062499999994,
+          2.0113571874999994
+        ],
+        "sid": "medic5",
+        "cost": 14,
+        "rarity": "legendary"
+      },
+      {
+        "id": 27,
+        "tooltip": [
+          0.1499999999999999,
+          1,
+          1.15
+        ],
+        "sid": "summoner1",
+        "cost": 2,
+        "rarity": "common"
+      },
+      {
+        "id": 28,
+        "deps": [
+          "summoner1"
+        ],
+        "tooltip": [
+          0.17249999999999988,
+          1.15,
+          1.3224999999999998
+        ],
+        "sid": "summoner2",
+        "cost": 5,
+        "rarity": "unusual"
+      },
+      {
+        "id": 29,
+        "deps": [
+          "summoner2"
+        ],
+        "tooltip": [
+          0.19837499999999975,
+          1.3224999999999998,
+          1.5208749999999995
+        ],
+        "sid": "summoner3",
+        "cost": 8,
+        "rarity": "rare"
+      },
+      {
+        "id": 30,
+        "deps": [
+          "summoner3"
+        ],
+        "tooltip": [
+          0.2281312499999999,
+          1.5208749999999995,
+          1.7490062499999994
+        ],
+        "sid": "summoner4",
+        "cost": 11,
+        "rarity": "epic"
+      },
+      {
+        "id": 31,
+        "deps": [
+          "summoner4"
+        ],
+        "tooltip": [
+          0.26235093749999994,
+          1.7490062499999994,
+          2.0113571874999994
+        ],
+        "sid": "summoner5",
+        "cost": 14,
+        "rarity": "legendary"
+      },
+      {
+        "id": 32,
+        "tooltip": [
+          0.09999999999999998,
+          0,
+          2,
+          2.5
+        ],
+        "sid": "reload1",
+        "cost": 2,
+        "rarity": "common"
+      },
+      {
+        "id": 33,
+        "deps": [
+          "reload1"
+        ],
+        "tooltip": [
+          0.18999999999999995,
+          0.09999999999999998,
+          1.5,
+          2
+        ],
+        "sid": "reload2",
+        "cost": 6,
+        "rarity": "unusual"
+      },
+      {
+        "id": 34,
+        "deps": [
+          "reload2"
+        ],
+        "tooltip": [
+          0.2709999999999999,
+          0.18999999999999995,
+          1,
+          1.5
+        ],
+        "sid": "reload3",
+        "cost": 10,
+        "rarity": "rare"
+      },
+      {
+        "id": 35,
+        "deps": [
+          "reload3"
+        ],
+        "tooltip": [
+          0.3438999999999999,
+          0.2709999999999999,
+          0.5,
+          1
+        ],
+        "sid": "reload4",
+        "cost": 12,
+        "rarity": "epic"
+      },
+      {
+        "id": 36,
+        "deps": [
+          "reload4"
+        ],
+        "tooltip": [
+          0.4751199999999999,
+          0.3438999999999999,
+          0,
+          0.5
+        ],
+        "sid": "reload5",
+        "cost": 16,
+        "rarity": "legendary"
+      },
+      {
+        "id": 37,
+        "deps": [
+          "reload5"
+        ],
+        "tooltip": [
+          0.580096,
+          0.4751199999999999,
+          0,
+          0
+        ],
+        "sid": "reload6",
+        "cost": 20,
+        "rarity": "mythic"
+      },
+      {
+        "id": 38,
+        "deps": [
+          "reload6"
+        ],
+        "tooltip": [
+          0.6640767999999999,
+          0.580096,
+          0,
+          0
+        ],
+        "sid": "reload7",
+        "cost": 24,
+        "rarity": "ultra"
+      },
+      {
+        "id": 39,
+        "deps": [
+          "medic5"
+        ],
+        "tooltip": [
+          0.3017035781249997,
+          2.0113571874999994,
+          2.313060765624999
+        ],
+        "sid": "medic6",
+        "cost": 17,
+        "rarity": "mythic"
+      },
+      {
+        "id": 40,
+        "deps": [
+          "medic6"
+        ],
+        "tooltip": [
+          0.34695911484374964,
+          2.313060765624999,
+          2.6600198804687487
+        ],
+        "sid": "medic7",
+        "cost": 20,
+        "rarity": "ultra"
+      },
+      {
+        "id": 47,
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage1",
+        "cost": 2,
+        "rarity": "common"
+      },
+      {
+        "id": 48,
+        "deps": [
+          "body_damage1"
+        ],
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage2",
+        "cost": 3,
+        "rarity": "unusual"
+      },
+      {
+        "id": 49,
+        "deps": [
+          "body_damage2"
+        ],
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage3",
+        "cost": 4,
+        "rarity": "rare"
+      },
+      {
+        "id": 50,
+        "deps": [
+          "body_damage3"
+        ],
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage4",
+        "cost": 5,
+        "rarity": "epic"
+      },
+      {
+        "id": 51,
+        "deps": [
+          "body_damage4"
+        ],
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage5",
+        "cost": 6,
+        "rarity": "legendary"
+      },
+      {
+        "id": 52,
+        "tooltip": [
+          3.1,
+          2.5
+        ],
+        "sid": "petal_rotation1",
+        "cost": 1,
+        "rarity": "common"
+      },
+      {
+        "id": 53,
+        "deps": [
+          "petal_rotation1"
+        ],
+        "tooltip": [
+          3.7,
+          3.1
+        ],
+        "sid": "petal_rotation2",
+        "cost": 2,
+        "rarity": "unusual"
+      },
+      {
+        "id": 54,
+        "deps": [
+          "petal_rotation2"
+        ],
+        "tooltip": [
+          4.3,
+          3.7
+        ],
+        "sid": "petal_rotation3",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 55,
+        "deps": [
+          "petal_rotation3"
+        ],
+        "tooltip": [
+          4.8999999999999995,
+          4.3
+        ],
+        "sid": "petal_rotation4",
+        "cost": 4,
+        "rarity": "epic"
+      },
+      {
+        "id": 56,
+        "deps": [
+          "petal_rotation4"
+        ],
+        "tooltip": [
+          5.499999999999999,
+          4.8999999999999995
+        ],
+        "sid": "petal_rotation5",
+        "cost": 5,
+        "rarity": "legendary"
+      },
+      {
+        "id": 57,
+        "deps": [
+          "body_damage5"
+        ],
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage6",
+        "cost": 7,
+        "rarity": "mythic"
+      },
+      {
+        "id": 58,
+        "deps": [
+          "body_damage6"
+        ],
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage7",
+        "cost": 8,
+        "rarity": "ultra"
+      },
+      {
+        "id": 59,
+        "deps": [
+          "body_damage7"
+        ],
+        "tooltip": [
+          0.3799999999999999
+        ],
+        "sid": "body_damage8",
+        "cost": 9,
+        "rarity": "super"
+      },
+      {
+        "id": 60,
+        "deps": [
+          "luck3"
+        ],
+        "tooltip": [
+          0.25
+        ],
+        "sid": "luck4",
+        "cost": 5,
+        "rarity": "epic"
+      },
+      {
+        "id": 61,
+        "deps": [
+          "summoner5"
+        ],
+        "tooltip": [
+          0.3017035781249997,
+          2.0113571874999994,
+          2.313060765624999
+        ],
+        "sid": "summoner6",
+        "cost": 17,
+        "rarity": "mythic"
+      },
+      {
+        "id": 62,
+        "deps": [
+          "summoner6"
+        ],
+        "tooltip": [
+          0.34695911484374964,
+          2.313060765624999,
+          2.6600198804687487
+        ],
+        "sid": "summoner7",
+        "cost": 20,
+        "rarity": "ultra"
+      },
+      {
+        "id": 63,
+        "deps": [
+          "summoner7"
+        ],
+        "tooltip": [
+          0.39900298207031204,
+          2.6600198804687487,
+          3.0590228625390607
+        ],
+        "sid": "summoner8",
+        "cost": 23,
+        "rarity": "super"
+      },
+      {
+        "id": 64,
+        "deps": [
+          "medic7"
+        ],
+        "tooltip": [
+          0.39900298207031204,
+          2.6600198804687487,
+          3.0590228625390607
+        ],
+        "sid": "medic8",
+        "cost": 23,
+        "rarity": "super"
+      },
+      {
+        "id": 65,
+        "deps": [
+          "inventory7"
+        ],
+        "tooltip": [
+          50
+        ],
+        "sid": "reach1",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 66,
+        "deps": [
+          "reach1"
+        ],
+        "tooltip": [
+          50
+        ],
+        "sid": "reach2",
+        "cost": 6,
+        "rarity": "mythic"
+      },
+      {
+        "id": 67,
+        "deps": [
+          "reach2"
+        ],
+        "tooltip": [
+          50
+        ],
+        "sid": "reach3",
+        "cost": 9,
+        "rarity": "super"
+      },
+      {
+        "id": 68,
+        "deps": [
+          "health3"
+        ],
+        "tooltip": [
+          0.3,
+          60
+        ],
+        "sid": "second_chance1",
+        "cost": 10,
+        "rarity": "legendary"
+      },
+      {
+        "id": 69,
+        "deps": [
+          "health5"
+        ],
+        "tooltip": [
+          1.12,
+          3.71,
+          4.83
+        ],
+        "sid": "health6",
+        "cost": 17,
+        "rarity": "mythic"
+      },
+      {
+        "id": 70,
+        "deps": [
+          "health6"
+        ],
+        "tooltip": [
+          1.4399999999999995,
+          4.83,
+          6.27
+        ],
+        "sid": "health7",
+        "cost": 20,
+        "rarity": "ultra"
+      },
+      {
+        "id": 71,
+        "deps": [
+          "health7"
+        ],
+        "tooltip": [
+          1.8900000000000006,
+          6.27,
+          8.16
+        ],
+        "sid": "health8",
+        "cost": 21,
+        "rarity": "super"
+      },
+      {
+        "id": 72,
+        "deps": [
+          "reload7"
+        ],
+        "tooltip": [
+          0.7312614399999999,
+          0.6640767999999999,
+          0,
+          0
+        ],
+        "sid": "reload8",
+        "cost": 28,
+        "rarity": "super"
+      },
+      {
+        "id": 73,
+        "deps": [
+          "inventory10"
+        ],
+        "tooltip": [
+          1000
+        ],
+        "sid": "magnetism",
+        "cost": 15,
+        "rarity": "mythic"
+      },
+      {
+        "id": 74,
+        "deps": [
+          "body_damage6"
+        ],
+        "tooltip": [
+          0.6,
+          1
+        ],
+        "sid": "body_toxicity",
+        "cost": 10,
+        "rarity": "ultra"
+      },
+      {
+        "id": 75,
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison1",
+        "cost": 1,
+        "rarity": "common"
+      },
+      {
+        "id": 76,
+        "deps": [
+          "poison1"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison2",
+        "cost": 2,
+        "rarity": "unusual"
+      },
+      {
+        "id": 77,
+        "deps": [
+          "poison2"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison3",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 78,
+        "deps": [
+          "poison2"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison4",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 79,
+        "deps": [
+          "poison2"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison5",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 80,
+        "deps": [
+          "poison2"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison6",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 81,
+        "deps": [
+          "poison2"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison7",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 82,
+        "deps": [
+          "poison2"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison8",
+        "cost": 3,
+        "rarity": "rare"
+      },
+      {
+        "id": 83,
+        "deps": [
+          "poison6"
+        ],
+        "tooltip": [
+          0.19999999999999996,
+          0.16666666666666663
+        ],
+        "sid": "concentrated_poison",
+        "cost": 15,
+        "rarity": "super"
+      },
+      {
+        "id": 84,
+        "deps": [
+          "second_chance1"
+        ],
+        "tooltip": [
+          1.5,
+          30
+        ],
+        "sid": "second_chance2",
+        "cost": 20,
+        "rarity": "mythic"
+      },
+      {
+        "id": 85,
+        "deps": [
+          "inventory9"
+        ],
+        "tooltip": [
+          2
+        ],
+        "sid": "duplicator",
+        "cost": 10,
+        "rarity": "legendary"
+      },
+      {
+        "id": 86,
+        "deps": [
+          "inventory6"
+        ],
+        "tooltip": [
+          0.25,
+          0.25,
+          0
+        ],
+        "sid": "antennae1",
+        "cost": 1,
+        "rarity": "rare"
+      },
+      {
+        "id": 87,
+        "deps": [
+          "antennae1"
+        ],
+        "tooltip": [
+          0.25,
+          0.5,
+          0.25
+        ],
+        "sid": "antennae2",
+        "cost": 3,
+        "rarity": "epic"
+      },
+      {
+        "id": 88,
+        "deps": [
+          "antennae2"
+        ],
+        "tooltip": [
+          0.5,
+          1,
+          0.5
+        ],
+        "sid": "antennae3",
+        "cost": 5,
+        "rarity": "legendary"
+      },
+      {
+        "id": 90,
+        "deps": [
+          "duplicator"
+        ],
+        "tooltip": [
+          2
+        ],
+        "sid": "duplicator2",
+        "cost": 20,
+        "rarity": "ultra"
+      },
+      {
+        "id": 91,
+        "deps": [
+          "duplicator2"
+        ],
+        "tooltip": [
+          [
+            "pr",
+            "eternal"
+          ],
+          [
+            "pr",
+            "unique"
+          ]
+        ],
+        "sid": "duplicator3",
+        "cost": 30,
+        "rarity": "super"
+      },
+      {
+        "id": 92,
+        "deps": [
+          "duplicator3"
+        ],
+        "tooltip": [
+          [
+            "pr",
+            "eternal"
+          ],
+          [
+            "pr",
+            "unique"
+          ]
+        ],
+        "sid": "duplicator4",
+        "cost": 40,
+        "rarity": "eternal"
+      },
+      {
+        "id": 93,
+        "deps": [
+          "reload8"
+        ],
+        "tooltip": [
+          0.8118830079999999,
+          0.7312614399999999,
+          0,
+          0
+        ],
+        "sid": "reload9",
+        "cost": 32,
+        "rarity": "eternal"
+      },
+      {
+        "id": 94,
+        "deps": [
+          "luck4"
+        ],
+        "tooltip": [
+          0.30000001192092896
+        ],
+        "sid": "luck5",
+        "cost": 6,
+        "rarity": "legendary"
+      },
+      {
+        "id": 95,
+        "deps": [
+          "luck5"
+        ],
+        "tooltip": [
+          0.3500000238418579
+        ],
+        "sid": "luck6",
+        "cost": 7,
+        "rarity": "mythic"
+      },
+      {
+        "id": 96,
+        "deps": [
+          "luck6"
+        ],
+        "tooltip": [
+          0.3999999761581421
+        ],
+        "sid": "luck7",
+        "cost": 8,
+        "rarity": "ultra"
+      },
+      {
+        "id": 97,
+        "deps": [
+          "luck7"
+        ],
+        "tooltip": [
+          0.4500000476837158
+        ],
+        "sid": "luck8",
+        "cost": 9,
+        "rarity": "super"
+      },
+      {
+        "id": 98,
+        "deps": [
+          "luck8"
+        ],
+        "tooltip": [
+          0.5
+        ],
+        "sid": "luck9",
+        "cost": 10,
+        "rarity": "eternal"
+      },
+      {
+        "id": 99,
+        "deps": [
+          "health8"
+        ],
+        "tooltip": [
+          2.4399999999999995,
+          8.16,
+          10.6
+        ],
+        "sid": "health9",
+        "cost": 24,
+        "rarity": "eternal"
+      },
+      {
+        "id": 100,
+        "tooltip": [
+          0.1499999761581421,
+          1,
+          1.149999976158142
+        ],
+        "sid": "petal_health1",
+        "cost": 2,
+        "rarity": "common"
+      },
+      {
+        "id": 101,
+        "deps": [
+          "petal_health1"
+        ],
+        "tooltip": [
+          0.1499999761581421,
+          1.149999976158142,
+          1.3224999451637274
+        ],
+        "sid": "petal_health2",
+        "cost": 4,
+        "rarity": "unusual"
+      },
+      {
+        "id": 102,
+        "deps": [
+          "petal_health2"
+        ],
+        "tooltip": [
+          0.1499999761581421,
+          1.3224999451637274,
+          1.5208749054074306
+        ],
+        "sid": "petal_health3",
+        "cost": 6,
+        "rarity": "rare"
+      },
+      {
+        "id": 103,
+        "deps": [
+          "petal_health3"
+        ],
+        "tooltip": [
+          0.1499999761581421,
+          1.5208749054074306,
+          1.7490061049580619
+        ],
+        "sid": "petal_health4",
+        "cost": 8,
+        "rarity": "epic"
+      },
+      {
+        "id": 104,
+        "deps": [
+          "petal_health4"
+        ],
+        "tooltip": [
+          0.14999997615814187,
+          1.7490061049580619,
+          2.011356979002216
+        ],
+        "sid": "petal_health5",
+        "cost": 10,
+        "rarity": "legendary"
+      },
+      {
+        "id": 105,
+        "deps": [
+          "petal_health5"
+        ],
+        "tooltip": [
+          0.1499999761581421,
+          2.011356979002216,
+          2.313060477898061
+        ],
+        "sid": "petal_health6",
+        "cost": 12,
+        "rarity": "mythic"
+      },
+      {
+        "id": 106,
+        "deps": [
+          "petal_health6"
+        ],
+        "tooltip": [
+          0.1499999761581421,
+          2.313060477898061,
+          2.6600194944351108
+        ],
+        "sid": "petal_health7",
+        "cost": 14,
+        "rarity": "ultra"
+      },
+      {
+        "id": 107,
+        "deps": [
+          "petal_health7"
+        ],
+        "tooltip": [
+          0.1499999761581421,
+          2.6600194944351108,
+          3.0590223551805704
+        ],
+        "sid": "petal_health8",
+        "cost": 16,
+        "rarity": "super"
+      },
+      {
+        "id": 108,
+        "deps": [
+          "petal_health8"
+        ],
+        "tooltip": [
+          0.32249999046325684,
+          3.0590223551805704,
+          4.045557035553194
+        ],
+        "sid": "petal_health9",
+        "cost": 18,
+        "rarity": "eternal"
+      },
+      {
+        "id": 109,
+        "deps": [
+          "summoner8"
+        ],
+        "tooltip": [
+          0.9865348731688468,
+          3.0590228625390607,
+          4.0455577357079076
+        ],
+        "sid": "summoner9",
+        "cost": 26,
+        "rarity": "eternal"
+      },
+      {
+        "id": 110,
+        "deps": [
+          "medic8"
+        ],
+        "tooltip": [
+          0.9865348731688468,
+          3.0590228625390607,
+          4.0455577357079076
+        ],
+        "sid": "medic9",
+        "cost": 26,
+        "rarity": "eternal"
+      },
+      {
+        "id": 111,
+        "deps": [
+          "poison2"
+        ],
+        "tooltip": [
+          0.0625
+        ],
+        "sid": "poison9",
+        "cost": 3,
+        "rarity": "rare"
+      }
+    ]
+  },
+  "wiki": {
+    "path": "reference/wiki/en/talents/Talents.md",
+    "rules": [
+      "Hold inactive icon buys missing prerequisites then selected node; costs accumulate.",
+      "Hold active icon refunds selected node and dependent nodes.",
+      "Reset button is free and refunds all spent TP.",
+      "TP(level)=level+floor(level/5)+8*floor(level/10)-1, max620 at311.",
+      "Crafting, Talented Crafting, Salvaging, Rigid Body, Quick Hands are removed and are not reintroduced merely because translation strings remain."
+    ],
+    "additionalSources": [
+      {
+        "path": "reference/wiki/en/petals/Luck_(attribute).md",
+        "rules": [
+          "Active players within3000 contribute baseline1 plus their bonusLuck to logarithmic spawn difficulty: log(1+sum(1+bonusLuck))/log(1.3).",
+          "Dice crit chance excludes the baseline1 and uses0.05+0.04*bonusLuck."
+        ]
+      },
+      {
+        "path": "reference/wiki/en/petals/Dice.md",
+        "rules": [
+          "Critical damage is35 times normal damage."
+        ]
+      }
+    ]
+  },
+  "limits": [
+    "Recording demonstrates activate and Reset; refund protocol is static WASM evidence, not an observed recording request.",
+    "Recording S-to-C frames are world snapshots containing account updates; no standalone opcode5 was observed. Full account profile command59 and its native f1711 consumer establish supported projection route.",
+    "Wiki first Health row says25%, but frozen wasm tooltip and actual client calculation use30%; WASM takes precedence.",
+    "Wiki max level311/620TP conflicts with frozen f1705 level200 cap; use current WASM200/399TP.",
+    "Wiki Sharp Edges additive38% conflicts with frozen f4848 repeated1.38 multiplication; use current WASM."
+  ]
+}

@@ -15,6 +15,17 @@ struct EquippedPetal {
   bool operator==(const EquippedPetal&) const = default;
 };
 using Equipment = std::array<EquippedPetal, 20>;
+using TalentBits = std::array<std::uint8_t, 14>;
+
+// f1412 field 11 replaces component 1's talent bits at +65. Unlike account
+// settings tag 1, this world field is exactly 14 raw bytes without a length.
+// f2077 reads its Loadout bits to size the original main/reserve slot UI.
+inline std::vector<std::uint8_t> player_talents_delta(std::uint32_t handle,
+                                                     const TalentBits& talents) {
+  if (!handle) throw std::runtime_error("Invalid player talent handle");
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(11u ^ 1u)
+      .append(talents).varuint(1).bytes;
+}
 
 // Frozen f1412 field 13 updates component 1's twenty packed descriptors at
 // +80. Its nested sparse stream uses one-based indices and XOR-1 deltas,
