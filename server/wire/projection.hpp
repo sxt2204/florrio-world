@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -237,7 +238,8 @@ inline std::vector<std::uint8_t> position_delta(const BasicEntity& entity) {
 inline std::vector<std::uint8_t>
 snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
                std::span<const std::uint32_t> deleted,
-               std::span<const std::vector<std::uint8_t>> entities) {
+               std::span<const std::vector<std::uint8_t>> entities,
+               std::span<const std::vector<std::uint8_t>> commands = {}) {
   if (deleted.size() > 32767 || entities.size() > 32767) {
     throw std::runtime_error("Oversized local world projection");
   }
@@ -263,11 +265,19 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
     }
     writer.append(record);
   }
-  // f1412 continues past the entity terminator: skip one byte, read an
-  // embedded reliable-command tag (zero ends that stream), skip two bytes,
-  // then consume a trailing varuint. Its XOR restoration ends at that final
-  // cursor, so omitting these bytes can corrupt the next inline queued frame.
-  writer.u32(0).u8(0).varuint(0).u8(0).u8(0).varuint(0);
+  // f1412 consumes embedded f2108 commands after the entity terminator. A tag
+  // of tick+1 applies an effect only when that projection is newer than the
+  // consumer's previous maximum tick (recording seq18300: 41671345 -> tick41671344).
+  writer.u32(0).u8(0);
+  for (const auto& command : commands) {
+    if (command.empty() || tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("Invalid embedded projection command");
+    }
+    writer.varuint(tick + 1).append(command);
+  }
+  // Command terminator, two skipped bytes, then the trailing varuint. f1412's
+  // XOR restoration ends at this cursor; all of these bytes must be present.
+  writer.varuint(0).u8(0).u8(0).varuint(0);
   return writer.bytes;
 }
 

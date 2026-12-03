@@ -26,25 +26,88 @@ export async function readPortalScene(page) {
       };
     });
     const player = u32(entity + 64);
+    const transform = u32(entity + 72);
+    const playerHandle = u32(entity + 28);
+    const petals = [];
+    for (let group = 0; group < 64; ++group) {
+      const chunk = u32(root + 1512 + group * 4);
+      if (!chunk) continue;
+      for (let index = 0; index < 512; ++index) {
+        const candidate = chunk + index * 408;
+        const handle = u32(candidate + 28);
+        if (handle <= 32767 || (handle & 32767) !== group * 512 + index ||
+            !u32(candidate + 76) || !(Module.HEAPU8[candidate + 59] & 64)) continue;
+        const owner = u32(candidate + 148);
+        const position = u32(candidate + 72);
+        if (!owner || u32(owner + 28) !== playerHandle || !position) continue;
+        petals.push({ handle,
+          x: Module.HEAPF32[(position + 28) >>> 2],
+          y: Module.HEAPF32[(position + 24) >>> 2],
+        });
+      }
+    }
     const canvas = document.getElementById('canvas');
     const pixels = canvas.getContext('2d').getImageData(500, 320, 280, 260).data;
     let whitePixels = 0;
+    let flowerPixels = 0;
     for (let index = 0; index < pixels.length; index += 4) {
       if (pixels[index] > 225 && pixels[index + 1] > 225 && pixels[index + 2] > 225) ++whitePixels;
+      if (pixels[index] > 180 && pixels[index + 1] > 130 && pixels[index + 2] < 150 &&
+          pixels[index] > pixels[index + 1] * 1.03) ++flowerPixels;
     }
+    const curtainSamples = [[320, 240], [960, 240], [320, 660], [960, 660]].map(([x, y]) =>
+      Array.from(canvas.getContext('2d').getImageData(x, y, 1, 1).data));
     return {
       portals,
+      petals,
       whitePixels,
+      // This crop excludes the HUD portrait. A changing hidden draw state alone
+      // does not prove the flower is visible on the map.
+      flowerPixels,
+      curtainSamples,
+      transition: Module.HEAPU8[5104120],
+      iris: Module.HEAPF32[5443912 >>> 2],
       player: player
         ? {
             handle: u32(entity + 28),
+            x: Module.HEAPF32[(transform + 28) >>> 2],
+            y: Module.HEAPF32[(transform + 24) >>> 2],
             flags: u32(player + 12),
             rotation: Module.HEAPF32[(player + 308) >>> 2],
             spin: Module.HEAPF32[(player + 312) >>> 2],
+            health: Module.HEAPU8[u32(entity + 80) + 12],
+            renderFlags: Module.HEAPU8[u32(entity + 84) + 12],
           }
         : null,
     };
   });
+}
+
+// Sample independently of screenshot latency: at ~10.6 rad/s, a gap above
+// 300 ms aliases a complete orbit into the opposite direction.
+export async function samplePortalMotion(page, scene, durationMs = 800) {
+  return page.evaluate(async ({ handles, durationMs }) => {
+    const u32 = (p) => Module.HEAPU32[p >>> 2];
+    const root = 5277400;
+    const position = (handle) => {
+      const slot = handle & 32767;
+      const chunk = u32(root + 1512 + (slot >>> 9) * 4);
+      const entity = chunk + (slot & 511) * 408;
+      if (!chunk || u32(entity + 28) !== handle) return null;
+      const transform = u32(entity + 72);
+      return { handle,
+        x: Module.HEAPF32[(transform + 28) >>> 2],
+        y: Module.HEAPF32[(transform + 24) >>> 2] };
+    };
+    const samples = [];
+    const started = performance.now();
+    do {
+      samples.push({ elapsedMs: performance.now() - started,
+        player: position(handles[0]), petals: handles.slice(1).map(position) });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    } while (performance.now() - started < durationMs);
+    return samples;
+  }, { handles: [scene.player.handle, ...scene.petals.map((petal) => petal.handle)], durationMs });
 }
 
 // The existing observers only read the frozen client. This wrapper removes the

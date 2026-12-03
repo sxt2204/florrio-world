@@ -75,7 +75,18 @@ struct LogicalSession {
   bool transfer_pending{};
   std::vector<std::uint32_t> portal_handles;
   std::uint32_t transfer_source_handle{};
-  enum class TransferAnimation { none, queued, departing };
+  core::Vec2 transfer_source_position;
+  std::optional<core::Vec2> transfer_source_portal;
+  double transfer_source_radius{25};
+  double transfer_petal_speed{};
+  struct TransferPetal {
+    std::uint32_t handle{};
+    core::Vec2 offset;
+    double radius{};
+    std::uint16_t angle{};
+  };
+  std::vector<TransferPetal> transfer_source_petals;
+  enum class TransferAnimation { none, queued, spinning, departing };
   TransferAnimation transfer_animation{};
   std::chrono::steady_clock::time_point transfer_animation_started;
   bool world_progress_pending{};
@@ -97,6 +108,7 @@ struct LogicalSession {
     std::vector<Bytes> records;
     std::vector<std::uint32_t> deleted;
     std::uint32_t tick{};
+    std::vector<Bytes> commands{};
   };
   std::vector<PendingProjection> pending;
   // Center of Garden's embedded respawn_area rectangle, a local W1 fixture.

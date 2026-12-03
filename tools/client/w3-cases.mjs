@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { observedPage } from './browser.mjs';
 import { readWorld, waitWorld } from './world-observation.mjs';
 import { readCombatScene } from './w2-observation.mjs';
-import { readPortalScene, waitMapScene } from './w3-observation.mjs';
+import { readPortalScene, samplePortalMotion, waitMapScene } from './w3-observation.mjs';
 
 const MAPS = [
   ['training_grounds', 0],
@@ -110,7 +110,7 @@ export function w3Cases({
     );
     if (prepareDestination) {
       await prepareDestination();
-      await observed.page.waitForTimeout(1100);
+      await observed.page.waitForTimeout(2050);
       await prepareDestination();
     }
     await until(
@@ -479,7 +479,7 @@ export function w3Cases({
         );
         // A manually paused publisher needs another step after the native
         // departure animation's real-time interval, before the target baseline.
-        await observed.page.waitForTimeout(1100);
+        await observed.page.waitForTimeout(2050);
         await prepareDestination();
         const rendered = await waitMapScene(observed.page, types.get(edge.targetMap));
         await until(
@@ -548,30 +548,108 @@ export function w3Cases({
       assert.notEqual(rotatingGate.portals[0].phase, before.portals[0].phase);
       stages.push({ stage: 'gate', before, after: rotatingGate });
 
-      await post(`transfer?group=${observed.group}&map=garden&operation=portal-garden`);
+      // Leave the arrival gate, then enter it through the original mouse input.
+      // A direct development transfer bypasses the actual portal trigger.
+      let movement = 0;
+      await until(
+        async () => {
+          await observed.page.mouse.move(240 + (movement++ % 2) * 10, 450);
+          return readWorld(observed.page);
+        },
+        (world) => world.x < 10060,
+        'Original movement left the arrival portal',
+      );
+      await observed.page.mouse.move(640, 450);
+      await observed.page.waitForTimeout(300);
       const spinning = await until(
-        () => readPortalScene(observed.page),
-        (scene) => Boolean(scene.player?.flags & 64) && scene.player.spin > 0,
+        async () => {
+          await observed.page.mouse.move(1040 + (movement++ % 2) * 10, 450);
+          return readPortalScene(observed.page);
+        },
+        (scene) => Boolean(scene.player?.flags & 96) && scene.player.spin > 0,
         'Original flower departure rotation',
       );
+      await observed.page.mouse.move(640, 450);
       assert.equal((await readWorld(observed.page)).mapType, 0);
-      const rotated = await until(
-        () => readPortalScene(observed.page),
-        (scene) =>
-          scene.player?.handle === spinning.player.handle &&
-          Boolean(scene.player.flags & 64) &&
-          Math.abs(scene.player.rotation - spinning.player.rotation) > 0.05,
-        'Native flower rotation angle changed before destination baseline',
-        1200,
-      );
-      stages.push({ stage: 'departure', before: spinning, after: rotated });
+      const motionSamples = samplePortalMotion(observed.page, spinning);
+      const visibleSpin = [];
+      for (let index = 0; index < 4; ++index) {
+        await observed.page.waitForTimeout(170);
+        const frame = await readPortalScene(observed.page);
+        visibleSpin.push(frame);
+        assert.equal(frame.player?.handle, spinning.player.handle);
+        assert.ok(frame.flowerPixels > 100, 'Spinning world flower disappeared before the visible rotation finished');
+        assert.equal(frame.player.renderFlags, 0, 'Fade started during the visible rotation');
+        if (index === 0 || index === 3) await capture(observed, `W3-portals-spin-${index}`);
+      }
+      const rotated = visibleSpin.at(-1);
+      const angles = [spinning, ...visibleSpin].map((frame) => frame.player.rotation);
+      const totalRotation = angles.slice(1).reduce((total, angle, index) =>
+        total + Math.abs(Math.atan2(Math.sin(angle - angles[index]), Math.cos(angle - angles[index]))), 0);
+      assert.ok(totalRotation > 3,
+        'Visible flower did not rotate across multiple canvas frames');
+      const frames = await motionSamples;
+      const sweep = (points, center) => {
+        const angles = points.map((point, index) =>
+          Math.atan2(point.y - center[index].y, point.x - center[index].x));
+        return angles.slice(1).reduce((total, angle, index) => total +
+          Math.atan2(Math.sin(angle - angles[index]), Math.cos(angle - angles[index])), 0);
+      };
+      const flowerOrbit = sweep(frames.map((frame) => frame.player),
+        frames.map(() => spinning.portals[0]));
+      stages.push({ stage: 'departure', before: spinning, visibleSpin, totalRotation, flowerOrbit,
+        motionSamples: frames });
+      assert.ok(flowerOrbit < -6,
+        `Spinning flower froze instead of orbiting its source portal: ${flowerOrbit}`);
+      assert.equal(spinning.petals.length, 5, 'Expected five source petals before transfer');
+      const petalOrbits = spinning.petals.map(({ handle }) => {
+        const points = frames.map((frame) => frame.petals.find((petal) => petal.handle === handle));
+        assert.ok(points.every(Boolean), 'Source petal vanished during visible spin');
+        const angle = sweep(points, frames.map((frame) => frame.player));
+        assert.ok(angle > 0.6, `Petal ${handle} stopped orbiting its flower: ${angle}`);
+        return { handle, angle };
+      });
+      stages.at(-1).petalOrbits = petalOrbits;
       await capture(observed, 'W3-portals-departure');
-      await observed.page.waitForTimeout(100);
-      await capture(observed, 'W3-portals-rotated');
+      const fading = await until(
+        () => readPortalScene(observed.page),
+        (scene) => Boolean(scene.player?.flags & 64),
+        'Original departure fade after the visible rotation',
+      );
+      assert.equal(fading.player.health, 0);
+      assert.equal(fading.player.renderFlags, 1);
+      await waitWorld(observed.page, (world) => !world.followedEntity, 'Departure cleared source follow');
+      const closing = await until(
+        () => readPortalScene(observed.page),
+        (scene) => scene.transition === 1 && scene.iris < 0.65 &&
+          scene.curtainSamples.every(([r, g, b]) => r < 3 && g < 3 && b < 3),
+        'Native circular curtain closed after the visible flower rotation',
+      );
+      const fadeUi = await readCombatScene(observed.page);
+      assert.ok(fadeUi.now - (fadeUi.labels.Continue ?? -Infinity) > 2000,
+        'Portal disappearance incorrectly opened the death/Continue menu');
+      await capture(observed, 'W3-portals-fade');
       const arrival = await waitMapScene(observed.page, 1);
       assert.equal((await readPortalScene(observed.page)).portals.length, 6);
       assert.equal(arrival.combat.entities.filter((entity) => entity.player).length, 1);
+      const opened = await until(
+        () => readPortalScene(observed.page),
+        (scene) => !scene.transition && scene.iris > 0.98 && scene.flowerPixels > 100,
+        'Destination curtain opened onto a visible flower',
+      );
       await capture(observed, 'W3-portals-arrival');
+      const standing = await session(observed.group);
+      let moving = standing;
+      for (const [x, y] of [[1120, 450], [160, 450], [640, 200], [640, 700]]) {
+        await observed.page.mouse.move(x, y, { steps: 8 });
+        await observed.page.waitForTimeout(180);
+        moving = await session(observed.group);
+        if (Math.hypot(moving.bodyX - standing.bodyX, moving.bodyY - standing.bodyY) > 5) break;
+      }
+      await observed.page.mouse.move(640, 450);
+      assert.ok(Math.hypot(moving.bodyX - standing.bodyX, moving.bodyY - standing.bodyY) > 5,
+        'Original movement remained locked after the destination baseline');
+      stages.push({ stage: 'arrival-input', standing, moving, fading, closing, opened });
       await post('disconnect');
       await until(
         () => session(observed.group),
@@ -581,22 +659,44 @@ export function w3Cases({
       );
       await waitMapScene(observed.page, 1);
       assert.equal((await readPortalScene(observed.page)).portals.length, 6);
-      await post(`transfer?group=${observed.group}&map=training_grounds&operation=portal-exit`);
+      await post(`transfer?group=${observed.group}&map=training_grounds&operation=portal-fade-reconnect`);
+      const interrupted = await until(
+        () => readPortalScene(observed.page),
+        (scene) => scene.transition === 1 && scene.iris < 0.9,
+        'Native curtain was closing before disconnect',
+      );
+      await post('disconnect');
+      await until(
+        () => session(observed.group),
+        (value) => value?.physicalConnections > 0,
+        'Resumed during native portal transition',
+        20000,
+      );
+      await waitMapScene(observed.page, 0);
+      const resumed = await until(
+        () => readPortalScene(observed.page),
+        (scene) => !scene.transition && scene.iris > 0.98 && scene.flowerPixels > 100,
+        'Reconnect cleared the native curtain onto a visible destination flower',
+      );
+      assert.equal(resumed.portals.length, 1);
+      stages.push({ stage: 'reconnect-during-fade', interrupted, resumed });
+      await capture(observed, 'W3-portals-reconnected');
+      await post(`transfer?group=${observed.group}&map=garden&operation=portal-exit`);
       await until(
         () => readPortalScene(observed.page),
-        (scene) => Boolean(scene.player?.flags & 64),
+        (scene) => Boolean(scene.player?.flags & 32),
         'Departure started before returning to Ready',
       );
       await observed.page.mouse.click(210, 27);
       await waitWorld(
         observed.page,
-        (world) => world.viewFlags === 4 && !world.followedEntity && world.mapType === 0,
+        (world) => world.viewFlags === 4 && !world.followedEntity && world.mapType === 1,
         'Leave during departure restored the destination Ready page',
       );
       const left = await session(observed.group);
       await ready(observed, left.entityHandle);
-      await waitMapScene(observed.page, 0);
-      assert.equal((await readPortalScene(observed.page)).portals.length, 1);
+      await waitMapScene(observed.page, 1);
+      assert.equal((await readPortalScene(observed.page)).portals.length, 6);
       stages.push({ stage: 'leave-during-departure', left });
       await save('W3-portals', { stages, arrival, native: await state() });
     } catch (error) {

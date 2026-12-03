@@ -1,0 +1,543 @@
+{
+  "schema": "world.portal-transfer-correction/1",
+  "status": "passed",
+  "verifiedAt": "2026-12-03T10:45:34.000130+08:00",
+  "scope": "Correct portal visibility, continuous flower self-spin and orbit around the source portal, uninterrupted petal orbit, and native transfer transitions in the frozen original client.",
+  "source": {
+    "baseRevision": "a0acfa22b49e0e5963664f5de71a7f67e59bb77a",
+    "uncommitted": true,
+    "fingerprint": "339f1a0e35659a315e7b0dc6bf6d137a71cc50181b0f114cbed2485c002378d4",
+    "fingerprintAlgorithm": "SHA-256 of sorted path + NUL + file SHA-256 + newline",
+    "files": [
+      "server/app/session.cpp",
+      "server/app/session.hpp",
+      "server/app/world_router.cpp",
+      "server/app/world_router.hpp",
+      "server/wire/combat_projection.hpp",
+      "server/wire/projection.hpp",
+      "tests/native/wire_test.cpp",
+      "tests/native/world_route_session_test.cpp",
+      "tools/client/w3-cases.mjs",
+      "tools/client/w3-observation.mjs"
+    ]
+  },
+  "client": {
+    "build": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+    "wasm": "reference/2026-11-30/client.wasm",
+    "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+    "verifiedFiles": 280,
+    "modified": false
+  },
+  "recording": {
+    "directory": "data/local/recording/From-Training-Ground-To-Garden",
+    "video": "canvas/4559c454-09a8-4df0-aa20-da45569ae861.webm",
+    "videoStartRelativeMs": 124692.89990234375,
+    "phaseFindings": [
+      {
+        "phase": "before visible spin",
+        "seq": 18137,
+        "relativeMs": 130338,
+        "video5Seconds": 5.6451,
+        "flowerFlags": 0,
+        "health": 177,
+        "radius": 25,
+        "renderFlags": 0,
+        "layer": 16,
+        "owner84": 0,
+        "owner85": "0x0dd203bf",
+        "note": "flags omitted in this frame; retained0. Last explicit flags0 seq16206@117151. Latest pre-warp health177 seq18025@129661."
+      },
+      {
+        "phase": "visible spin begins",
+        "seq": 18144,
+        "relativeMs": 130415,
+        "video5Seconds": 5.7221,
+        "flowerDelta": {
+          "1": 32
+        },
+        "unchanged": {
+          "15": 25,
+          "28": 177,
+          "31": 0,
+          "32": 16,
+          "84": 0,
+          "85": "0x0dd203bf"
+        },
+        "note": "Only flags32 and position data among focused fields; no shrink/radius delta; source flower remains the same handle."
+      },
+      {
+        "phase": "departure/fade begins",
+        "seq": 18300,
+        "relativeMs": 131396,
+        "video5Seconds": 6.7031,
+        "flowerDelta": {
+          "1": 96,
+          "5": 217,
+          "23": 19921.55859375,
+          "24": 10249.7587890625,
+          "28": 0,
+          "31": 1,
+          "32": 6,
+          "85": 32778,
+          "96": 0
+        },
+        "flowerRecordHex": "ab04ac0d1a006005d9131ea39b460009272046050002010006340a8000000a000001",
+        "viewDelta": {
+          "91": 0,
+          "94": 19927.724609375,
+          "95": 10264.7451171875
+        },
+        "viewRecordHex": "bf03d20d0a5a000000000273af9b4600fb62204601",
+        "reliableCommand": 89,
+        "note": "Visible32 phase lasted981ms. Flags become64 on next tick. Source full owner85 is changed from source view to singleton0x800a; field84 omitted/retains0."
+      },
+      {
+        "phase": "departure stable flags",
+        "seq": 18303,
+        "relativeMs": 131413,
+        "video5Seconds": 6.7201,
+        "flowerDelta": {
+          "1": 64,
+          "28": 0,
+          "31": 1,
+          "32": 6,
+          "85": 32778
+        },
+        "flowerRecordHex": "ab04ac0d1a004005d913fd989b4600ccf51f46050002010006340a8000000a000001"
+      },
+      {
+        "phase": "view flags2 arrives",
+        "seq": 18358,
+        "relativeMs": 131878,
+        "video5Seconds": 7.1851,
+        "viewDelta": {
+          "89": 2
+        },
+        "viewRecordHex": "bf03d20d0a580201",
+        "note": "Do not attribute iris to this flag alone; static sibling found native warp mode controlled by reliable89/67."
+      },
+      {
+        "phase": "destination region baseline",
+        "seq": 18408,
+        "relativeMs": 132436,
+        "video5Seconds": 7.7431,
+        "epoch": 2,
+        "note": "1040ms after departure, but target flower/view are not yet in this baseline. One late source epoch1 frame remains seq18418@132474 on another physical connection."
+      },
+      {
+        "phase": "destination flower/view baseline and warp clear",
+        "seq": 18459,
+        "relativeMs": 132855,
+        "video5Seconds": 8.1621,
+        "epoch": 2,
+        "targetFlowerFull": {
+          "1": 0,
+          "15": 25,
+          "28": 177,
+          "31": 0,
+          "32": 16,
+          "84": 0,
+          "85": "0x0f0dcfb5"
+        },
+        "targetViewDelta": {
+          "89": 2,
+          "90": 0.8999999761581421,
+          "91": 513448134,
+          "94": 24063.662109375,
+          "95": 25087.05859375
+        },
+        "reliableCommands": [
+          {
+            "opcode": 69,
+            "payloadHex": "03"
+          },
+          {
+            "opcode": 67,
+            "payloadHex": ""
+          }
+        ],
+        "note": "419ms after destination map baseline;1459ms after departure. New flower health preserves177. Next target view flags0 seq18462@132884."
+      }
+    ],
+    "embeddedCommands": {
+      "set": {
+        "opcode": 89,
+        "commandHex": "59",
+        "hasPayload": false,
+        "tagHex": "b1b5ef13",
+        "tagVaruint": 41671345,
+        "occurrences": [
+          {
+            "seq": 18300,
+            "relativeMs": 131396,
+            "connection": "page:33900.28",
+            "packetTailHex": "00afdb010000000055b1b5ef1359002e5600"
+          },
+          {
+            "seq": 18303,
+            "relativeMs": 131413,
+            "connection": "page:33900.24",
+            "packetTailHex": "0093db01000000006ab1b5ef135900ab2500"
+          },
+          {
+            "seq": 18308,
+            "relativeMs": 131450,
+            "connection": "page:33900.25",
+            "packetTailHex": "0078db0100000000abb1b5ef1359005f7800"
+          },
+          {
+            "seq": 18317,
+            "relativeMs": 131476,
+            "connection": "page:33900.26",
+            "packetTailHex": "0060db0100000000ceb1b5ef13590037ce00"
+          },
+          {
+            "seq": 18320,
+            "relativeMs": 131504,
+            "connection": "page:33900.27",
+            "packetTailHex": "0044db010000000038b1b5ef135900412900"
+          }
+        ],
+        "shape": "entity terminator00000000 | opaque skip byte | reliable tag varuint | command59 | next tag00(end) | opaque2bytes | trailing varuint00"
+      },
+      "clear": {
+        "opcode": 67,
+        "commandHex": "43",
+        "hasPayload": false,
+        "tagHex": "b2dfe917",
+        "tagVaruint": 49967026,
+        "occurrences": [
+          {
+            "seq": 18459,
+            "relativeMs": 132855,
+            "connection": "page:33900.25",
+            "packetTailHex": "891e000000003cb2dfe9174503b2dfe9174300f84c00"
+          }
+        ],
+        "adjacentCommand": {
+          "opcode": 69,
+          "commandHex": "4503",
+          "payloadHex": "03"
+        }
+      },
+      "staticCrossCheck": "Frozen f2108 command89 sets global5104120=1: f2078 suppresses Continue/death UI and f1951 forces the iris closed; command67 clears it. Recording establishes timing and bytes; static consumers establish their semantics."
+    },
+    "movementFinding": "Order snapshots by decoded simulation tick, not physical socket arrival sequence. During flags32, the source flower orbits the portal center(10240,19968), including after command65 aimDistance reaches0. Settled ticks41671337..43 have median orbital radius47.88788494 and average angular velocity-10.61075653rad/s. Flower body radius remains25 and petal position fields23/24 continue updating. Exact official force/easing equations are not recovered.",
+    "petalDeparture": {
+      "seq": 18300,
+      "relativeMs": 131396,
+      "eachDelta": {
+        "28": 0,
+        "31": 1
+      },
+      "layerChanges": false,
+      "ownerChanges": false
+    },
+    "orbitalEvidence": {
+      "path": "docs/protocol/evidence/portal-orbit-recording.json",
+      "sha256": "130456a77d653fa486c4fb0a5a60236d6ab76b6cfd397d949384dad4ec950d56",
+      "sourceSamples": 38,
+      "deduplicatedInputSamples": 29,
+      "ordering": "Sort snapshots by their decoded projection tick. Parallel physical socket arrival sequence is not a simulation order.",
+      "settledRadiusMedian": 47.887884940937994,
+      "settledAngularVelocityRadiansPerSecond": -10.610756533428827,
+      "stationaryInputSeen": true
+    }
+  },
+  "claims": [
+    {
+      "status": "OBSERVED",
+      "claim": "The first visible spin is flags32 at seq18144; flags96/64 and renderer disappearance follow 981ms later.",
+      "evidence": "Recorded sparse fields plus video segment5 at5.722s and6.703s."
+    },
+    {
+      "status": "OBSERVED",
+      "claim": "Command89 is embedded in the same snapshot as health0/follow0. Command67 is embedded in the destination flower baseline.",
+      "evidence": "seq18300 tail tag41671345 with59; seq18459 tail tag49967026 with43."
+    },
+    {
+      "status": "STATIC",
+      "claim": "f633 rotates when flower flags&96 is nonzero. f2585 makes renderflags1 transparent within150ms.",
+      "evidence": "Frozen Wasm component1 draw state flower+308/+312 and component7 fade timestamp+48/duration150."
+    },
+    {
+      "status": "STATIC",
+      "claim": "f2108 command89 sets u8[5104120]=1; command67 clears it. f2078 suppresses death UI while set.",
+      "evidence": "Derived f2108 case85/B40 and case63/B52; f2078 early transition gate."
+    },
+    {
+      "status": "STATIC",
+      "claim": "f1951 closes/opens the native circular iris over about1s; screen radius is progress cubed times the farthest corner distance.",
+      "evidence": "u8[5443920] desired direction, f32[5443912] progress, u8[5104120] transition gate."
+    },
+    {
+      "status": "STATIC",
+      "claim": "f1412 tags embedded commands by projection tick+1, skipping an effect whose tag-1 is at most the previous maximum tick.",
+      "evidence": "Command stream after entity terminator and one skipped byte; recorded repeated89 tags remain41671345."
+    },
+    {
+      "status": "STATIC",
+      "claim": "Adjacent command69 reads one varuint and adds a UI object; it does not control the flower, input ownership or iris.",
+      "evidence": "f2108 case65/B51 -> f1735 -> f1718; global UI list5428612/5428616/5428620."
+    },
+    {
+      "status": "OBSERVED",
+      "claim": "The local original canvas shows a visible rotating flower, then a circular closing curtain without Continue, followed by a visible destination flower and movement.",
+      "evidence": "W3-portals final report, screenshots and canvas samples below."
+    },
+    {
+      "status": "INFERRED",
+      "claim": "The old immediate flags64/renderflags1 sequence skipped visible rotation, and omitting embedded89/67 omitted the native transfer state.",
+      "evidence": "Recording order, frozen consumers and successful local runtime verification agree."
+    },
+    {
+      "status": "OBSERVED",
+      "claim": "Parallel physical sockets deliver out of order. Tick41671313 at seq18159 arrives after tick41671316; snapshot ticks establish source trajectory order.",
+      "evidence": "docs/protocol/evidence/portal-orbit-recording.json sourceSamples and ordering."
+    },
+    {
+      "status": "OBSERVED",
+      "claim": "The flower moves around the source portal while self-spinning, including after client movement distance is0. Petal world positions continue updating.",
+      "evidence": "docs/protocol/evidence/portal-orbit-recording.json sourceSamples, inputSamples and petalSamples."
+    },
+    {
+      "status": "MEASURED",
+      "claim": "The settled recorded source orbit has median radius47.88788494 and mean signed angular velocity-10.61075653rad/s.",
+      "evidence": "docs/protocol/evidence/portal-orbit-recording.json tick-ordered samples41671337..43; flower radius field15 remains25."
+    },
+    {
+      "status": "OBSERVED",
+      "claim": "The local frozen client continues source flower orbit and all five petal orbits while the flower remains visible and self-spins.",
+      "evidence": "W3-portals dense read-only samples at about30ms, original canvas screenshots and motion metrics below."
+    }
+  ],
+  "implementation": {
+    "visibleSpinMs": 980,
+    "sourceFadeMs": 1040,
+    "departure": "flags64 + projected health0 + renderflags1/layer6; source petals health0/renderflags1; view follow0; embedded89 in the same snapshot.",
+    "arrival": "Delete retained source projection; install target region/player/view; embed67 with the target baseline.",
+    "health": "Only the old source projection uses health0. The destination authoritative life and health are preserved.",
+    "recovery": "Retain commands with pending projections. Full resume rebuild and leave during transfer clear native transition with67.",
+    "inputFence": "Spin/fade receipts cannot authorize destination movement or complete the transfer before the destination baseline.",
+    "rendering": "Original client ECS transform updates, flower flags and native transition commands only; test observations are read-only, with no custom client drawing.",
+    "sourceMotion": {
+      "entry": "Retain the actual source body position and matching source portal center before detach; direct development transfers outside a real portal do not synthesize an orbit.",
+      "flower": "Continue original position_delta fields23/24 during the980ms visible phase and update native camera94/95 to follow the moving source flower.",
+      "orbitRadiansPerSecond": -10.6,
+      "settledOrbitRadius": 47.5,
+      "radiusExpression": "47.5 + (entryRadius - 47.5) * exp(-10 * elapsedSeconds)",
+      "radialEaseStatus": "LOCAL-APPROXIMATION: continuous entry trajectory calibrated to the recorded settled radius/rate; not a recovered official force equation.",
+      "petals": "Retain cached source offsets, radius and wire facing; continue orbit at the existing source world speed around the moving flower. Only active loadout slots determine Yin Yang direction.",
+      "authority": "Retained source presentation only. Destination authority and receipt/input fencing remain in force."
+    }
+  },
+  "checks": [
+    {
+      "name": "development-build",
+      "command": "npm run build:dev",
+      "status": "passed"
+    },
+    {
+      "name": "native",
+      "command": "ctest --test-dir build/world/native --output-on-failure",
+      "passed": 15,
+      "total": 15
+    },
+    {
+      "name": "static-edges",
+      "passed": 21,
+      "total": 21
+    },
+    {
+      "name": "diff",
+      "command": "git diff --check",
+      "status": "passed"
+    }
+  ],
+  "browser": {
+    "runs": [
+      {
+        "report": "reports/local/portal-fix/orbit-final/report.json",
+        "sha256": "d7579c7667b10f39e863e1c7f8dbe1b6d71dd4de0809d6300e0de1261e4abd15",
+        "cases": [
+          {
+            "name": "W3-portals",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "report": "reports/local/portal-fix/orbit-edges/report.json",
+        "sha256": "d539926530529973c056800f201e370c51dcafb8f7218583b78c861e15ee6c05",
+        "cases": [
+          {
+            "name": "W3-static-edges",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "report": "reports/local/portal-fix/orbit-reconnect/report.json",
+        "sha256": "4cb6842f5f447838d3df2587e2389253672eec435053813574ded309f81a026f",
+        "cases": [
+          {
+            "name": "W3-transfer-reconnect",
+            "status": "passed"
+          }
+        ]
+      }
+    ],
+    "visibleSpin": {
+      "continuousAbsoluteRotationRadians": 7.447104100381033,
+      "flowerCanvasPixels": [
+        1392,
+        1387,
+        1395,
+        1404
+      ],
+      "flowerFlags": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "renderFlags": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "closing": {
+      "transition": 1,
+      "iris": 0.6000000834465027,
+      "curtainSamples": [
+        [
+          0,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "opened": {
+      "transition": 0,
+      "iris": 1,
+      "flowerPixels": 1336
+    },
+    "postArrivalMovementDistance": 55.0,
+    "reconnectDuringFade": {
+      "before": {
+        "transition": 1,
+        "iris": 0.8669999837875366
+      },
+      "after": {
+        "transition": 0,
+        "iris": 0.9829999804496765,
+        "flowerPixels": 1338
+      }
+    },
+    "screenshots": [
+      "reports/local/portal-fix/orbit-final/W3-portals-gate.png",
+      "reports/local/portal-fix/orbit-final/W3-portals-spin-0.png",
+      "reports/local/portal-fix/orbit-final/W3-portals-spin-3.png",
+      "reports/local/portal-fix/orbit-final/W3-portals-fade.png",
+      "reports/local/portal-fix/orbit-final/W3-portals-arrival.png",
+      "reports/local/portal-fix/orbit-final/W3-portals-reconnected.png"
+    ],
+    "state": {
+      "path": "reports/local/portal-fix/orbit-final/W3-portals-state.json",
+      "sha256": "5aa6011de6d8d21c368d6e32f09aa2fb9b264d9baf69698e79d685852559229f"
+    },
+    "orbitalMotion": {
+      "signedFlowerOrbitRadians": -8.637795182499374,
+      "petalOrbits": [
+        {
+          "handle": 32773,
+          "angle": 1.6297477790621278
+        },
+        {
+          "handle": 32774,
+          "angle": 1.6297449954772305
+        },
+        {
+          "handle": 32775,
+          "angle": 1.6298126344156427
+        },
+        {
+          "handle": 32776,
+          "angle": 1.6297916211709254
+        },
+        {
+          "handle": 32777,
+          "angle": 1.6297788402606437
+        }
+      ],
+      "sampleCount": 25,
+      "durationMs": 797,
+      "observation": "Independent dense read-only ECS position samples; portal-relative player angles and player-relative petal angles are unwrapped. Screenshot latency is excluded.",
+      "input": "Original client mouse centered after entering the portal; source motion continues without user circling."
+    },
+    "staticEdges": {
+      "state": "reports/local/portal-fix/orbit-edges/W3-static-edges-state.json",
+      "sha256": "21c160cc22e79041c7ac4258a9ef906615919500727e6f1b9f9074f970b5fe72",
+      "passed": 21,
+      "total": 21
+    },
+    "regressionHistory": [
+      {
+        "report": "reports/local/portal-fix/orbit-before/report.json",
+        "outcome": "Failed before the source motion correction: source flower orbital angle0."
+      },
+      {
+        "report": "reports/local/portal-fix/orbit-trace/report.json",
+        "outcome": "Motion was present, but sparse screenshot-spaced samples aliased the fast orbit. Replaced the angular observation with independent dense30ms read-only samples."
+      }
+    ]
+  },
+  "completionChecklist": {
+    "recordedFieldsAndVideoCompared": true,
+    "frozenConsumersChecked": true,
+    "actualPortalEntryTested": true,
+    "worldFlowerVisibilityTested": true,
+    "nativeCurtainAndNoDeathUiTested": true,
+    "destinationMovementTested": true,
+    "reconnectDuringFadeTested": true,
+    "leaveDuringSpinTested": true,
+    "all21StaticEdgesTested": true,
+    "originalAssetsUnchanged": true,
+    "recordingSnapshotsOrderedByTick": true,
+    "stationaryRecordedInputChecked": true,
+    "sourceFlowerOrbitTested": true,
+    "allFivePetalsContinueOrbitTested": true,
+    "sourceCameraMotionTested": true
+  },
+  "limits": [
+    "The recording is a sampled canvas capture; socket arrival time and video capture have separate jitter. This is not an exact renderer-frame trace.",
+    "The recorded region baseline precedes target flower/view by419ms across connections. This single-socket implementation publishes them together; that network arrival delay is not synthesized.",
+    "The settled source orbital radius and angular rate are measured. The10/s exponential radial easing and rounded47.5 radius/-10.6rad/s are local approximations, not a recovered official server force equation.",
+    "Recorded petal handles may expire and respawn. Local retained source petals preserve their cached geometry and existing world orbit speed/direction; exact official per-petal simulation during warp is not recovered.",
+    "Only focused known transfer fields are decoded. Field100 and later inventory data are outside this correction.",
+    "Command69 UI content and opaque skipped snapshot bytes remain outside scope. The frozen source proves69 is not required for flower/input/iris state.",
+    "Local verification establishes this frozen client behavior, not every official server rule or exact network timing."
+  ],
+  "analysisCorrection": "Supersedes the earlier source-freeze interpretation. Physical socket arrival order was not simulation order; tick-ordered frames and stationary-input samples establish continued orbit. Source transforms must continue updating during visible spin."
+}

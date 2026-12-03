@@ -27,6 +27,8 @@ struct TransferOperation {
   core::LifeId source_life, destination_life;
   TransferPhase phase{TransferPhase::requested};
   bool replayed{};
+  core::Vec2 source_position;
+  std::optional<core::Vec2> source_portal;
   [[nodiscard]] bool committed() const {
     return phase == TransferPhase::active || phase == TransferPhase::completed;
   }

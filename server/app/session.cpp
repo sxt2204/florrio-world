@@ -11,6 +11,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <numbers>
 #include <random>
 #include <sstream>
 #include <utility>
@@ -121,6 +122,39 @@ constexpr std::uint8_t petal_layer = 15;
 // Ready button. Clearing it enters the world. This is an observed consumer
 // state, not a value the host writes into browser memory.
 constexpr std::uint8_t ready_view_flags = 4;
+
+void append_transfer_motion(LogicalSession& state, double seconds, std::vector<Bytes>& records) {
+  const auto rotate = [](core::Vec2 value, double angle) {
+    const auto c = std::cos(angle), s = std::sin(angle);
+    return core::Vec2{value.x * c - value.y * s, value.x * s + value.y * c};
+  };
+  auto position = state.transfer_source_position;
+  if (state.transfer_source_portal) {
+    // Recording ticks41671337..43 settle near radius48 and -10.6 rad/s.
+    // Preserve the entry point and ease its radius into that measured orbit.
+    // This is a presentation trajectory, not a second authoritative body.
+    const auto offset = position - *state.transfer_source_portal;
+    const auto radius = 47.5 + (offset.length() - 47.5) * std::exp(-10 * seconds);
+    position = *state.transfer_source_portal +
+        rotate(core::normalized_or(offset, {1, 0}, 0), -10.6 * seconds) * radius;
+  }
+  records.push_back(wire::position_delta(
+      {state.transfer_source_handle, static_cast<float>(position.x),
+       static_cast<float>(position.y), static_cast<float>(state.transfer_source_radius), 0, "", 0}));
+  for (const auto& petal : state.transfer_source_petals) {
+    const auto angle = state.transfer_petal_speed * seconds;
+    const auto point = position + rotate(petal.offset, angle);
+    const auto turns = static_cast<double>(petal.angle) / 65536 + angle / (2 * std::numbers::pi);
+    const auto facing = static_cast<std::uint16_t>(
+        std::floor((turns - std::floor(turns)) * 65536));
+    records.push_back(wire::position_delta(
+        {petal.handle, static_cast<float>(point.x), static_cast<float>(point.y),
+         static_cast<float>(petal.radius), facing, "", 0}));
+  }
+  state.entity_x = static_cast<float>(position.x);
+  state.entity_y = static_cast<float>(position.y);
+  records.push_back(wire::camera_delta(view_handle, state.entity_x, state.entity_y));
+}
 
 std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
   const wire::BasicEntity entity{state.entity_handle,
@@ -705,6 +739,7 @@ void Session::leave_world() {
   state_->follow_pending = false;
   state_->world_baseline = false;
   state_->transfer_animation = LogicalSession::TransferAnimation::none;
+  state_->transfer_source_petals.clear();
   state_->fixture_mode = false;
   state_->projection_phase = 0;
   state_->start_page_pending = true;
@@ -780,7 +815,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               entry.tick = tick;
               state_->last_projection_tick = tick;
               replay.push_back(codec_.encode_server(wire::snapshot_frame(
-                  state_->epoch, tick, state_->request_ack, entry.deleted, entry.records)));
+                  state_->epoch, tick, state_->request_ack, entry.deleted, entry.records,
+                  entry.commands)));
             }
             ++state_->resync_count;
           } else {
@@ -788,6 +824,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             // Delete every handle this world can own and reinstall the current
             // state; the original delete path refuses generations the consumer
             // never held, so the rebuild is safe in both cases.
+            const bool reset_transition = state_->transfer_pending ||
+                std::any_of(state_->pending.begin(), state_->pending.end(),
+                            [](const auto& entry) { return !entry.commands.empty(); });
             state_->pending.clear();
             // current_world_records already installs the spawned player when
             // the session crossed Ready, so a queued spawn must not duplicate
@@ -803,6 +842,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->pending_deletions.clear();
             state_->transfer_pending = false;
             state_->transfer_animation = LogicalSession::TransferAnimation::none;
+            state_->transfer_source_petals.clear();
             state_->receipt_floor = state_->world_tick;
             rebuild_deleted.insert(rebuild_deleted.end(), state_->portal_handles.begin(),
                                   state_->portal_handles.end());
@@ -824,7 +864,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               rebuilt = world_baseline_records(*state_, true);
             }
             replay.push_back(codec_.encode_server(wire::snapshot_frame(
-                state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt)));
+                state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt,
+                reset_transition ? std::vector<Bytes>{wire::warp_transition_command(false)}
+                                 : std::vector<Bytes>{})));
           }
           if (state_->profile_delivery_tick != 0) {
             const std::array<wire::ReliableCommand, 1> profile{{
@@ -1171,9 +1213,40 @@ void Session::sync_world() {
     persist_world_progress();
     return;
   }
+  state_->transfer_source_position = {state_->entity_x, state_->entity_y};
+  state_->transfer_source_portal.reset();
+  for (const auto& [identity, operation] : sessions_.router_->operations()) {
+    (void)identity;
+    if (operation.account == state_->account && operation.source_life == state_->life &&
+        operation.committed()) {
+      state_->transfer_source_position = operation.source_position;
+      state_->transfer_source_portal = operation.source_portal;
+      break;
+    }
+  }
+  const auto previous_body = state_->last_entities.find(state_->body);
+  const auto previous_center = previous_body != state_->last_entities.end()
+      ? previous_body->second.position : state_->transfer_source_position;
+  state_->transfer_source_radius = previous_body != state_->last_entities.end()
+      ? previous_body->second.radius : 25;
+  state_->transfer_petal_speed = state_->world->combat_rules().orbit_speed;
+  if (const auto* equipped = destination->loadout(state_->account)) {
+    const auto yin_yang = std::count_if(
+        equipped->begin(), equipped->begin() + world::active_loadout_slots,
+        [](const auto& slot) { return slot.kind == world::Petal::yin_yang; });
+    if (yin_yang % 2) state_->transfer_petal_speed = -state_->transfer_petal_speed;
+  }
+  state_->transfer_source_petals.clear();
   for (const auto& [entity, handle] : state_->wire_handles) {
-    (void)entity;
     state_->pending_deletions.push_back(handle);
+    const auto cached = state_->last_entities.find(entity);
+    if (cached != state_->last_entities.end() &&
+        cached->second.kind == world::EntityKind::petal &&
+        cached->second.owner_life == state_->life) {
+      state_->transfer_source_petals.push_back(
+          {handle, cached->second.position - previous_center, cached->second.radius,
+           wire_angle(cached->second)});
+    }
   }
   state_->pending_deletions.insert(state_->pending_deletions.end(), state_->portal_handles.begin(),
                                    state_->portal_handles.end());
@@ -1315,15 +1388,36 @@ bool Session::prepare_rescue(Session& target) {
 Result Session::tick_world() {
   auto* world = state_->world;
   std::vector<Bytes> records;
+  std::vector<Bytes> commands;
   if (state_->transfer_animation == LogicalSession::TransferAnimation::queued) {
     state_->transfer_animation_started = std::chrono::steady_clock::now();
+    records.push_back(wire::warp_spin_delta(state_->transfer_source_handle));
+    state_->transfer_animation = LogicalSession::TransferAnimation::spinning;
+  }
+  const auto animation_elapsed =
+      std::chrono::steady_clock::now() - state_->transfer_animation_started;
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::spinning) {
+    append_transfer_motion(*state_,
+        std::min(0.98, std::chrono::duration<double>(animation_elapsed).count()), records);
+  }
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::spinning &&
+      animation_elapsed >= std::chrono::milliseconds(980)) {
     records.push_back(wire::warp_departure_delta(state_->transfer_source_handle));
+    commands.push_back(wire::warp_transition_command(true));
+    for (const auto& petal : state_->transfer_source_petals) {
+      records.push_back(wire::health_delta(petal.handle, 0, 1));
+      records.push_back(wire::entity_render_flags_delta(petal.handle, 1));
+    }
+    state_->transfer_source_petals.clear();
+    // The recording clears field91 with the disappearance update, while its
+    // independent camera coordinates remain at the departure location.
+    records.push_back(wire::view_delta(view_handle, 0));
     state_->transfer_animation = LogicalSession::TransferAnimation::departing;
   }
   const bool departing =
-      state_->transfer_animation == LogicalSession::TransferAnimation::departing &&
-      std::chrono::steady_clock::now() - state_->transfer_animation_started <
-          std::chrono::milliseconds(1040);
+      state_->transfer_animation == LogicalSession::TransferAnimation::spinning ||
+      (state_->transfer_animation == LogicalSession::TransferAnimation::departing &&
+       animation_elapsed < std::chrono::milliseconds(2020));
   if (state_->transfer_animation == LogicalSession::TransferAnimation::departing && !departing) {
     state_->transfer_animation = LogicalSession::TransferAnimation::none;
     state_->receipt_floor = state_->world_tick + 1;
@@ -1371,8 +1465,8 @@ Result Session::tick_world() {
     feedback_events.push_back(std::move(feedback));
   }
   // The authority already belongs to the destination, but retain the source
-  // projection while the frozen renderer spins the departing flower. The
-  // recording changes map about 1040 ms after flags 64 first appear.
+  // projection for the visible flags32 spin (~980 ms), then native fade/view
+  // closure (~1040 ms), in the same order as the recording's flower frames.
   std::vector<std::uint32_t> deleted;
   if (!departing) {
     deleted = std::move(state_->pending_deletions);
@@ -1385,6 +1479,9 @@ Result Session::tick_world() {
       std::as_const(*world).bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
       records = world_baseline_records(*state_, state_->transfer_pending);
+      if (state_->transfer_pending) {
+        commands.push_back(wire::warp_transition_command(false));
+      }
       state_->transfer_pending = false;
       state_->spawn_pending = false;
     } else {
@@ -1455,16 +1552,16 @@ Result Session::tick_world() {
                                                     static_cast<float>(pending.event.position.x),
                                                     static_cast<float>(pending.event.position.y))});
   }
-  if (!records.empty() || !deleted.empty()) {
+  if (!records.empty() || !deleted.empty() || !commands.empty()) {
     state_->last_projection_tick = tick;
-    state_->pending.push_back({records, deleted, tick});
+    state_->pending.push_back({records, deleted, tick, commands});
   }
   state_->event_cursor = world->event_cursor();
   if (!feedback.empty()) {
     frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, feedback)));
   }
   frames.push_back(codec_.encode_server(
-      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records)));
+      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands)));
   sent_ += frames.size();
   return {std::move(frames), false, {}};
 }
@@ -1503,9 +1600,11 @@ Result Session::tick() {
         wire::camera_delta(view_handle, state_->entity_x, state_->entity_y),
         wire::view_delta(view_handle, 0, ready_view_flags),
     };
+    std::vector<Bytes> commands;
     if (state_->transfer_pending) {
       // Leaving during departure deletes the retained source region/view too.
       records = start_page_records(*state_);
+      commands.push_back(wire::warp_transition_command(false));
       state_->transfer_pending = false;
     }
     auto deleted = std::move(state_->pending_deletions);
@@ -1513,10 +1612,11 @@ Result Session::tick() {
     state_->start_page_pending = false;
     const auto tick = ++state_->world_tick;
     state_->last_projection_tick = tick;
-    state_->pending.push_back({records, deleted, tick});
+    state_->pending.push_back({records, deleted, tick, commands});
     ++sent_;
     return {{codec_.encode_server(
-                wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records))},
+                wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records,
+                                     commands))},
             false,
             {}};
   }

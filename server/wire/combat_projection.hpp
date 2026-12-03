@@ -31,8 +31,26 @@ inline std::vector<std::uint8_t> portal_appearance_delta(std::uint32_t handle) {
       .bytes;
 }
 
-// Recording: the departing flower switches to flags 64 and disappears on
-// layer 6. f633 rotates flowers with flags & 96. Keep health authoritative.
+// Recording seq18144: flags32 starts f633's visible rotation. Setting the
+// renderer's disappearance bit here would make the flower transparent in 150 ms.
+inline std::vector<std::uint8_t> warp_spin_delta(std::uint32_t handle) {
+  if (!handle) {
+    throw std::runtime_error("Invalid warp spin projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(1u ^ 1u)
+      .varuint(32).varuint(1).bytes;
+}
+
+// f2108 commands89/67 set/clear the native transition mode at 5104120.
+// f1951 closes/opens its circular iris; f2078 suppresses the death UI while set.
+// The recording embeds 89 alongside source health0, and 67 with target spawn.
+inline std::vector<std::uint8_t> warp_transition_command(bool departing) {
+  return Writer{}.varuint(departing ? 89 : 67).bytes;
+}
+
+// Recording seq18300/18303: only after the visible spin does the old projection
+// become flags64, health0, renderer flags1, layer6. This retires a source-map
+// image; the destination's authoritative life and health are unaffected.
 inline std::vector<std::uint8_t> warp_departure_delta(std::uint32_t handle) {
   if (!handle) {
     throw std::runtime_error("Invalid warp departure projection");
@@ -43,7 +61,9 @@ inline std::vector<std::uint8_t> warp_departure_delta(std::uint32_t handle) {
       .varuint(1)
       .varuint(1u ^ 1u)
       .varuint(64)
-      .varuint((31u - 1u) ^ 1u)
+      .varuint((28u - 1u) ^ 1u)
+      .u8(0)
+      .varuint((31u - 28u) ^ 1u)
       .u8(1)
       .varuint(1u ^ 1u)
       .u8(6)

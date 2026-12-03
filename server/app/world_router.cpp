@@ -159,6 +159,14 @@ TransferOperation WorldRouter::transfer(core::AccountId account, core::Connectio
   if (!snapshot || snapshot->life != expected_life || snapshot->connection != connection) {
     return reject("stale-life-or-controller");
   }
+  result.source_position = snapshot->position;
+  for (const auto& warp : source->map().warps()) {
+    if (warp.kind == "warp" && warp.map == destination &&
+        warp.warp_point == destination_point && warp.contains(snapshot->position)) {
+      result.source_portal = warp.position;
+      break;
+    }
+  }
   for (const auto& [operation_id, operation] : operations_) {
     (void)operation_id;
     if (operation.account == account && operation.phase == TransferPhase::active) {

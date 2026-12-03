@@ -1,0 +1,894 @@
+{
+  "schema": "world.portal-orbit-recording/1",
+  "recording": "data/local/recording/From-Training-Ground-To-Garden",
+  "clientBuild": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "clientWasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "sourceHandle": "0xdac04ab",
+  "portalCenter": [
+    10240,
+    19968
+  ],
+  "ordering": "Sort snapshots by their decoded projection tick. Parallel physical socket arrival sequence is not a simulation order.",
+  "tickIntervalMs": 33.333333333333336,
+  "findings": {
+    "sourceSettledRadiusMedian": 47.887884940937994,
+    "sourceSettledAngularVelocity": -10.610756533428827,
+    "stationaryInputSeen": true
+  },
+  "observations": [
+    "Source flower fields23/24 move around the portal while flags32 remains active. Body radius field15 remains25.",
+    "A late source tick41671313 arrives as seq18159 after tick41671316. Sorting only by capture sequence creates a false backwards jump.",
+    "During the settled orbit, deduplicated client command65 aimDistance becomes0 while flower movement continues. Prior attribution to user circling is unsupported.",
+    "Known source petals continue receiving world-space position updates during flags32. Some petal handles respawn during the window; a single permanent five-handle ring cannot be assumed."
+  ],
+  "sourceSamples": [
+    {
+      "seq": 18124,
+      "ms": 130255,
+      "tick": 41671309,
+      "x": 10113.4169921875,
+      "y": 19963.75,
+      "radius": 126.65433418110663,
+      "angle": -3.108030454443257,
+      "flags": 0,
+      "unwrappedAngle": -3.108030454443257
+    },
+    {
+      "seq": 18127,
+      "ms": 130279,
+      "tick": 41671310,
+      "x": 10123.041015625,
+      "y": 19960.142578125,
+      "radius": 117.22262198293136,
+      "angle": -3.0745124468737086,
+      "flags": 0,
+      "unwrappedAngle": -3.0745124468737086
+    },
+    {
+      "seq": 18132,
+      "ms": 130312,
+      "tick": 41671311,
+      "x": 10132.25390625,
+      "y": 19956.69921875,
+      "radius": 108.33710525597469,
+      "angle": -3.0370912836210007,
+      "flags": 0,
+      "unwrappedAngle": -3.0370912836210007
+    },
+    {
+      "seq": 18137,
+      "ms": 130338,
+      "tick": 41671312,
+      "x": 10141.9296875,
+      "y": 19953.1015625,
+      "radius": 99.19551216556656,
+      "angle": -2.990829516618871,
+      "flags": 0,
+      "unwrappedAngle": -2.990829516618871
+    },
+    {
+      "seq": 18159,
+      "ms": 130496,
+      "tick": 41671313,
+      "x": 10151.705078125,
+      "y": 19949.62109375,
+      "radius": 90.18745713156926,
+      "angle": -2.9363695231433242,
+      "flags": 32,
+      "unwrappedAngle": -2.9363695231433242
+    },
+    {
+      "seq": 18144,
+      "ms": 130415,
+      "tick": 41671314,
+      "x": 10162.19140625,
+      "y": 19947.453125,
+      "radius": 80.47578103763992,
+      "angle": -2.8834165839786787,
+      "flags": 32,
+      "unwrappedAngle": -2.8834165839786787
+    },
+    {
+      "seq": 18149,
+      "ms": 130448,
+      "tick": 41671315,
+      "x": 10173.7783203125,
+      "y": 19947.470703125,
+      "radius": 69.33082208380148,
+      "angle": -2.8409790457389166,
+      "flags": 32,
+      "unwrappedAngle": -2.8409790457389166
+    },
+    {
+      "seq": 18154,
+      "ms": 130472,
+      "tick": 41671316,
+      "x": 10187.4208984375,
+      "y": 19950.48828125,
+      "radius": 55.41860892063957,
+      "angle": -2.8200928584311593,
+      "flags": 32,
+      "unwrappedAngle": -2.8200928584311593
+    },
+    {
+      "seq": 18162,
+      "ms": 130507,
+      "tick": 41671317,
+      "x": 10203.2236328125,
+      "y": 19957.142578125,
+      "radius": 38.3455967913078,
+      "angle": -2.8545193565900457,
+      "flags": 32,
+      "unwrappedAngle": -2.8545193565900457
+    },
+    {
+      "seq": 18167,
+      "ms": 130535,
+      "tick": 41671318,
+      "x": 10220.166015625,
+      "y": 19966.859375,
+      "radius": 19.866755184940725,
+      "angle": -3.0841473099211347,
+      "flags": 32,
+      "unwrappedAngle": -3.0841473099211347
+    },
+    {
+      "seq": 18172,
+      "ms": 130580,
+      "tick": 41671319,
+      "x": 10241.7236328125,
+      "y": 19979.353515625,
+      "radius": 11.483606886316068,
+      "angle": 1.4201318924748543,
+      "flags": 32,
+      "unwrappedAngle": -4.863053414704732
+    },
+    {
+      "seq": 18179,
+      "ms": 130602,
+      "tick": 41671320,
+      "x": 10264.5634765625,
+      "y": 19981.03515625,
+      "radius": 27.807906776641797,
+      "angle": 0.48788328759395316,
+      "flags": 32,
+      "unwrappedAngle": -5.795302019585633
+    },
+    {
+      "seq": 18191,
+      "ms": 130703,
+      "tick": 41671321,
+      "x": 10279.5771484375,
+      "y": 19974.6796875,
+      "radius": 40.136877102504684,
+      "angle": 0.167200658118713,
+      "flags": 32,
+      "unwrappedAngle": -6.115984649060874
+    },
+    {
+      "seq": 18188,
+      "ms": 130703,
+      "tick": 41671322,
+      "x": 10287.6630859375,
+      "y": 19964.111328125,
+      "radius": 47.821454704315784,
+      "angle": -0.08140635320515846,
+      "flags": 32,
+      "unwrappedAngle": -6.364591660384745
+    },
+    {
+      "seq": 18194,
+      "ms": 130704,
+      "tick": 41671323,
+      "x": 10289.6826171875,
+      "y": 19952.203125,
+      "radius": 52.133518108461615,
+      "angle": -0.3078475041950306,
+      "flags": 32,
+      "unwrappedAngle": -6.5910328113746175
+    },
+    {
+      "seq": 18218,
+      "ms": 130850,
+      "tick": 41671324,
+      "x": 10286.658203125,
+      "y": 19940.046875,
+      "radius": 54.39085507803113,
+      "angle": -0.5397605562776707,
+      "flags": 32,
+      "unwrappedAngle": -6.8229458634572575
+    },
+    {
+      "seq": 18201,
+      "ms": 130764,
+      "tick": 41671325,
+      "x": 10279.5361328125,
+      "y": 19929.876953125,
+      "radius": 54.922422568574724,
+      "angle": -0.7672041775825732,
+      "flags": 32,
+      "unwrappedAngle": -7.05038948476216
+    },
+    {
+      "seq": 18207,
+      "ms": 130798,
+      "tick": 41671326,
+      "x": 10269.3525390625,
+      "y": 19922.654296875,
+      "radius": 54.01670428040037,
+      "angle": -0.9963173902563575,
+      "flags": 32,
+      "unwrappedAngle": -7.2795026974359445
+    },
+    {
+      "seq": 18213,
+      "ms": 130837,
+      "tick": 41671327,
+      "x": 10256.7587890625,
+      "y": 19918.93359375,
+      "radius": 51.849486334306235,
+      "angle": -1.2416662061937942,
+      "flags": 32,
+      "unwrappedAngle": -7.524851513373381
+    },
+    {
+      "seq": 18221,
+      "ms": 130868,
+      "tick": 41671328,
+      "x": 10243.4462890625,
+      "y": 19919.5859375,
+      "radius": 48.53656720511056,
+      "angle": -1.4997325571106677,
+      "flags": 32,
+      "unwrappedAngle": -7.782917864290255
+    },
+    {
+      "seq": 18226,
+      "ms": 130904,
+      "tick": 41671329,
+      "x": 10230.5830078125,
+      "y": 19924.61328125,
+      "radius": 44.396926760205346,
+      "angle": -1.7845289910743505,
+      "flags": 32,
+      "unwrappedAngle": -8.067714298253938
+    },
+    {
+      "seq": 18232,
+      "ms": 130929,
+      "tick": 41671330,
+      "x": 10217.6708984375,
+      "y": 19934.822265625,
+      "radius": 39.991884612337245,
+      "angle": -2.1631808273636652,
+      "flags": 32,
+      "unwrappedAngle": -8.446366134543252
+    },
+    {
+      "seq": 18237,
+      "ms": 130960,
+      "tick": 41671331,
+      "x": 10207.2939453125,
+      "y": 19950.349609375,
+      "radius": 37.1647992384841,
+      "angle": -2.646716956652945,
+      "flags": 32,
+      "unwrappedAngle": -8.929902263832531
+    },
+    {
+      "seq": 18242,
+      "ms": 130988,
+      "tick": 41671332,
+      "x": 10202.798828125,
+      "y": 19968.7109375,
+      "radius": 37.207964483457,
+      "angle": 3.122484358485439,
+      "flags": 32,
+      "unwrappedAngle": -9.443886255873734
+    },
+    {
+      "seq": 18247,
+      "ms": 131027,
+      "tick": 41671333,
+      "x": 10205.59765625,
+      "y": 19987.595703125,
+      "radius": 39.591827899912616,
+      "angle": 2.623823274690789,
+      "flags": 32,
+      "unwrappedAngle": -9.942547339668383
+    },
+    {
+      "seq": 18252,
+      "ms": 131067,
+      "tick": 41671334,
+      "x": 10215.2099609375,
+      "y": 20002.8125,
+      "radius": 42.73705877771979,
+      "angle": 2.1895981206681485,
+      "flags": 32,
+      "unwrappedAngle": -10.376772493691025
+    },
+    {
+      "seq": 18257,
+      "ms": 131098,
+      "tick": 41671335,
+      "x": 10229.55859375,
+      "y": 20012.28125,
+      "radius": 45.49562688918616,
+      "angle": 1.8023638773984298,
+      "flags": 32,
+      "unwrappedAngle": -10.764006736960743
+    },
+    {
+      "seq": 18262,
+      "ms": 131122,
+      "tick": 41671336,
+      "x": 10246.064453125,
+      "y": 20015.033203125,
+      "radius": 47.42256623067579,
+      "angle": 1.4425640164649747,
+      "flags": 32,
+      "unwrappedAngle": -11.123806597894198
+    },
+    {
+      "seq": 18269,
+      "ms": 131227,
+      "tick": 41671337,
+      "x": 10261.8544921875,
+      "y": 20011.18359375,
+      "radius": 48.398776822751806,
+      "angle": 1.1022939927613644,
+      "flags": 32,
+      "unwrappedAngle": -11.464076621597808
+    },
+    {
+      "seq": 18272,
+      "ms": 131227,
+      "tick": 41671338,
+      "x": 10275.208984375,
+      "y": 20001.572265625,
+      "radius": 48.64945631674161,
+      "angle": 0.7616066515477088,
+      "flags": 32,
+      "unwrappedAngle": -11.804763962811464
+    },
+    {
+      "seq": 18275,
+      "ms": 131236,
+      "tick": 41671339,
+      "x": 10284.1845703125,
+      "y": 19987.796875,
+      "radius": 48.41686187131381,
+      "angle": 0.4212307121758219,
+      "flags": 32,
+      "unwrappedAngle": -12.14513990218335
+    },
+    {
+      "seq": 18280,
+      "ms": 131255,
+      "tick": 41671340,
+      "x": 10287.7216796875,
+      "y": 19971.986328125,
+      "radius": 47.887884940937994,
+      "angle": 0.08333937375542681,
+      "flags": 32,
+      "unwrappedAngle": -12.483031240603745
+    },
+    {
+      "seq": 18285,
+      "ms": 131285,
+      "tick": 41671341,
+      "x": 10285.59765625,
+      "y": 19955.203125,
+      "radius": 47.35933134302879,
+      "angle": -0.2736091662290235,
+      "flags": 32,
+      "unwrappedAngle": -12.839979780588196
+    },
+    {
+      "seq": 18290,
+      "ms": 131318,
+      "tick": 41671342,
+      "x": 10277.765625,
+      "y": 19939.83984375,
+      "radius": 47.10877658849823,
+      "angle": -0.640715000146287,
+      "flags": 32,
+      "unwrappedAngle": -13.20708561450546
+    },
+    {
+      "seq": 18295,
+      "ms": 131351,
+      "tick": 41671343,
+      "x": 10264.7451171875,
+      "y": 19927.724609375,
+      "radius": 47.26973571556589,
+      "angle": -1.0198573139244023,
+      "flags": 32,
+      "unwrappedAngle": -13.586227928283574
+    },
+    {
+      "seq": 18300,
+      "ms": 131396,
+      "tick": 41671344,
+      "x": 10249.7587890625,
+      "y": 19921.55859375,
+      "radius": 47.455644326506714,
+      "angle": -1.363678464283237,
+      "flags": 96,
+      "unwrappedAngle": -13.930049078642408
+    },
+    {
+      "seq": 18303,
+      "ms": 131413,
+      "tick": 41671345,
+      "x": 10237.44921875,
+      "y": 19916.494140625,
+      "radius": 51.56898326458092,
+      "angle": -1.620279996512927,
+      "flags": 64,
+      "unwrappedAngle": -14.186650610872098
+    },
+    {
+      "seq": 18308,
+      "ms": 131450,
+      "tick": 41671346,
+      "x": 10227.8603515625,
+      "y": 19912.548828125,
+      "radius": 56.76445654189677,
+      "angle": -1.7863210397014067,
+      "flags": 64,
+      "unwrappedAngle": -14.352691654060578
+    }
+  ],
+  "petalSamples": [
+    {
+      "tick": 41671314,
+      "seq": 18144,
+      "flower": [
+        10162.19140625,
+        19947.453125
+      ],
+      "petals": [
+        {
+          "handle": "0xd9382a3",
+          "x": 10210.208984375,
+          "y": 19955.732421875,
+          "angle": 0.17074338408070924,
+          "radius": 48.726117901335655
+        },
+        {
+          "handle": "0xdcb0520",
+          "x": 10088.6953125,
+          "y": 19987.3046875,
+          "angle": 2.6447368189673153,
+          "radius": 83.60516030844146
+        }
+      ]
+    },
+    {
+      "tick": 41671325,
+      "seq": 18201,
+      "flower": [
+        10279.5361328125,
+        19929.876953125
+      ],
+      "petals": [
+        {
+          "handle": "0xd9382a3",
+          "x": 10343.6318359375,
+          "y": 20014.537109375,
+          "angle": 0.9227704452320078,
+          "radius": 106.1866338828129
+        },
+        {
+          "handle": "0xdcb0520",
+          "x": 10251.71484375,
+          "y": 19929.740234375,
+          "angle": -3.1366785157451345,
+          "radius": 27.821624990567745
+        },
+        {
+          "handle": "0xdb8845f",
+          "x": 10375.494140625,
+          "y": 19950.189453125,
+          "angle": 0.20860177686550888,
+          "radius": 98.08433575038275
+        }
+      ]
+    },
+    {
+      "tick": 41671335,
+      "seq": 18257,
+      "flower": [
+        10229.55859375,
+        20012.28125
+      ],
+      "petals": [
+        {
+          "handle": "0xd9382a3",
+          "x": 10170.5048828125,
+          "y": 20074.783203125,
+          "angle": 2.32783449805828,
+          "radius": 85.98741140381831
+        },
+        {
+          "handle": "0xdcb0520",
+          "x": 10167.07421875,
+          "y": 19953.22265625,
+          "angle": -2.384372792302599,
+          "radius": 85.9779891301731
+        },
+        {
+          "handle": "0xdb8845f",
+          "x": 10244.515625,
+          "y": 20052.78515625,
+          "angle": 1.2170553158235553,
+          "radius": 43.17729965296887
+        },
+        {
+          "handle": "0xd6d0735",
+          "x": 10183.658203125,
+          "y": 20004.0,
+          "angle": -2.963095003912768,
+          "radius": 46.641451104035
+        }
+      ]
+    },
+    {
+      "tick": 41671343,
+      "seq": 18295,
+      "flower": [
+        10264.7451171875,
+        19927.724609375
+      ],
+      "petals": [
+        {
+          "handle": "0xd9382a3",
+          "x": 10248.6572265625,
+          "y": 19966.306640625,
+          "angle": 1.9658534106263577,
+          "radius": 41.801834411158794
+        },
+        {
+          "handle": "0xdcb0520",
+          "x": 10322.494140625,
+          "y": 19868.919921875,
+          "angle": -0.7944552340671902,
+          "radius": 82.41929980264077
+        },
+        {
+          "handle": "0xdb8845f",
+          "x": 10323.7998046875,
+          "y": 19991.755859375,
+          "angle": 0.8258077626082739,
+          "radius": 87.10601065532249
+        },
+        {
+          "handle": "0xd6d0735",
+          "x": 10263.705078125,
+          "y": 19898.107421875,
+          "angle": -1.6058979675106515,
+          "radius": 29.635442913202464
+        },
+        {
+          "handle": "0xda586c0",
+          "x": 10388.541015625,
+          "y": 19933.849609375,
+          "angle": 0.04943628617909332,
+          "radius": 123.94732790563828
+        }
+      ]
+    }
+  ],
+  "inputSamples": [
+    {
+      "seq": 18147,
+      "requestSequence": 3328,
+      "ms": 130416,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.26262056827545166,
+      "aimDistance": 105.21548461914062
+    },
+    {
+      "seq": 18152,
+      "requestSequence": 3329,
+      "ms": 130452,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.22769618034362793,
+      "aimDistance": 91.33513641357422
+    },
+    {
+      "seq": 18157,
+      "requestSequence": 3330,
+      "ms": 130489,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.17367884516716003,
+      "aimDistance": 61.23175811767578
+    },
+    {
+      "seq": 18165,
+      "requestSequence": 3331,
+      "ms": 130525,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.06443214416503906,
+      "aimDistance": 30.551307678222656
+    },
+    {
+      "seq": 18170,
+      "requestSequence": 3332,
+      "ms": 130562,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": 0.0,
+      "aimDistance": 17.888671875
+    },
+    {
+      "seq": 18177,
+      "requestSequence": 3334,
+      "ms": 130598,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": 0.0,
+      "aimDistance": 15.6005859375
+    },
+    {
+      "seq": 18184,
+      "requestSequence": 3336,
+      "ms": 130635,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": 0.05875876545906067,
+      "aimDistance": 14.489690780639648
+    },
+    {
+      "seq": 18186,
+      "requestSequence": 3337,
+      "ms": 130671,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": 0.06252837181091309,
+      "aimDistance": 13.347379684448242
+    },
+    {
+      "seq": 18197,
+      "requestSequence": 3338,
+      "ms": 130708,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": 0.0,
+      "aimDistance": 13.3115234375
+    },
+    {
+      "seq": 18199,
+      "requestSequence": 3339,
+      "ms": 130739,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.16514867544174194,
+      "aimDistance": 8.923823356628418
+    },
+    {
+      "seq": 18205,
+      "requestSequence": 3340,
+      "ms": 130788,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.29145681858062744,
+      "aimDistance": 6.949256896972656
+    },
+    {
+      "seq": 18210,
+      "requestSequence": 3341,
+      "ms": 130809,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.35880574584007263,
+      "aimDistance": 4.7779645919799805
+    },
+    {
+      "seq": 18216,
+      "requestSequence": 3342,
+      "ms": 130840,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.40493592619895935,
+      "aimDistance": 3.715592384338379
+    },
+    {
+      "seq": 18224,
+      "requestSequence": 3343,
+      "ms": 130876,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.588002622127533,
+      "aimDistance": 3.2533321380615234
+    },
+    {
+      "seq": 18229,
+      "requestSequence": 3344,
+      "ms": 130913,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.6748242378234863,
+      "aimDistance": 2.327813148498535
+    },
+    {
+      "seq": 18235,
+      "requestSequence": 3345,
+      "ms": 130949,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -0.9271587133407593,
+      "aimDistance": 0.7232422828674316
+    },
+    {
+      "seq": 18240,
+      "requestSequence": 3346,
+      "ms": 130980,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.106977939605713,
+      "aimDistance": 0.11675262451171875
+    },
+    {
+      "seq": 18245,
+      "requestSequence": 3347,
+      "ms": 131016,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3258177042007446,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18250,
+      "requestSequence": 3348,
+      "ms": 131052,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3257172107696533,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18255,
+      "requestSequence": 3349,
+      "ms": 131088,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3260184526443481,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18260,
+      "requestSequence": 3350,
+      "ms": 131119,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3261187076568604,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18265,
+      "requestSequence": 3351,
+      "ms": 131149,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3260184526443481,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18267,
+      "requestSequence": 3352,
+      "ms": 131203,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3258177042007446,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18278,
+      "requestSequence": 3353,
+      "ms": 131240,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3260184526443481,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18283,
+      "requestSequence": 3354,
+      "ms": 131271,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3258177042007446,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18288,
+      "requestSequence": 3355,
+      "ms": 131306,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3261187076568604,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18293,
+      "requestSequence": 3356,
+      "ms": 131349,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3258177042007446,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18298,
+      "requestSequence": 3357,
+      "ms": 131385,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3261187076568604,
+      "aimDistance": 0.0
+    },
+    {
+      "seq": 18306,
+      "requestSequence": 3358,
+      "ms": 131416,
+      "buttons": 0,
+      "flags": 255,
+      "extra": 1.0,
+      "aimAngle": -1.3258177042007446,
+      "aimDistance": 0.0
+    }
+  ],
+  "fieldMeaning": {
+    "source": "flags=field1, x=24,y=23",
+    "petals": "world-space x=24,y=23; relative angles computed against source flower",
+    "input": "command65 buttons/u8,aimAngle/f32,aimDistance/f32,flags/u8,extra/f32; requestSequence used to deduplicate retries"
+  },
+  "implementationCalibration": {
+    "sourceOrbitRadius": 47.5,
+    "sourceOrbitRadiansPerSecond": -10.6,
+    "radialEasePerSecond": 10,
+    "petals": "Continue cached source offsets/phases using the existing world orbit speed and active Yin Yang direction."
+  },
+  "limitations": [
+    "Focused sparse fields and known handles only. Tick ordering corrects late physical socket arrival. Position continuity is observed; exact official server force equation is not recovered.",
+    "The selected petal handles can respawn; a per-handle change proves ongoing position updates, not a stable five-body ring angular velocity.",
+    "Exact official server motion equations are unknown. Radius47.5/angular speed-10.6 are measured approximations; exponential radial easing10/s is a local presentation choice.",
+    "The client continues native flower self-spin from flags32; transforms/camera are supplied by server sparse updates. No custom client drawing is added.",
+    "Canvas video is sampled/lossy; these socket samples establish motion updates, not every rendered frame."
+  ]
+}

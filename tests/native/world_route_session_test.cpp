@@ -123,7 +123,12 @@ int main() {
       router.step(0.05);
       check(std::as_const(*destination).bodies().find(body_id)->position == before,
             "Departure animation receipt authorized destination movement");
-      std::this_thread::sleep_for(std::chrono::milliseconds(1060));
+      std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+      (void)client.session.tick();
+      client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
+      check(router.operations().at({account, "route-test-1"}).phase == app::TransferPhase::active,
+            "Fade receipt completed the transfer before the destination baseline");
+      std::this_thread::sleep_for(std::chrono::milliseconds(1040));
       (void)client.session.tick();
       client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
       check(router.operations().at({account, "route-test-1"}).phase == app::TransferPhase::active,

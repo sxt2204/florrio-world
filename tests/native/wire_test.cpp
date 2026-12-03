@@ -236,8 +236,16 @@ void combat_feedback_bytes() {
           "Native disappearance flags changed wire layout");
   require(wire::portal_appearance_delta(32780) == unhex("0c800000180148ffffff01"),
           "Recording portal RGB field changed wire layout");
-  require(wire::warp_departure_delta(32769) == unhex("01800000180100401f01000601"),
+  require(wire::warp_spin_delta(32769) == unhex("018000001801002001"),
+          "Recording visible flower spin fields changed wire layout");
+  require(wire::warp_departure_delta(32769) == unhex("01800000180100401a000201000601"),
           "Recording flower departure fields changed wire layout");
+  const std::vector<std::vector<std::uint8_t>> closing{wire::warp_transition_command(true)};
+  require(wire::snapshot_frame(1, 10, 0, {}, {}, closing) ==
+              unhex("01010a000200000000000000000b5900000000"),
+          "Native transition command must be embedded with its projection tick");
+  require(wire::warp_transition_command(false) == unhex("43"),
+          "Native transition reset command changed");
   for (const auto type : {63u, 66u, 70u, 83u}) {
     const auto bytes = wire::mob_appearance_delta(32772, type, 2, 3);
     wire::Reader reader(bytes);
