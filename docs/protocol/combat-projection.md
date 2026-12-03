@@ -59,7 +59,17 @@ including imports, not wasm2c source line numbers.
 
 Create geometry with `full_transform_entity`, then use `entity_style_delta` for
 nonplayer objects. The style helper installs component 7 without component 1,
-which identifies player flowers. Players retain `basic_appearance_delta`.
+which holds native flower drawing state. Players retain `basic_appearance_delta`.
+Gambler (63), Titan (66), Mecha Flower (70), and Ghost (83) also require
+component 1: their original mob draw methods f6127/f6131/f6140/f6285 pass
+`entity+64` directly to f874. `mob_appearance_delta` installs it through sparse
+field 1 before field 52, while retaining the original mob descriptor and health
+flags. Without it, Mecha Flower reaches `f874:0x8aede` through
+`f6140:0x4903d1` and `f1430:0x111c49`, matching the reported out-of-bounds trap.
+These indices and offsets were checked against the frozen artifact and its
+existing WAT evidence above with local `wasm-objdump -d`; they are not source
+symbols. `W2-flower-mobs` exercises all four renderers, including entity
+deletion/recreation, through the original browser and ordinary socket.
 `player_face_delta` publishes authoritative action flags and gaze on creation
 and whenever either changes, including stationary button presses and releases.
 The body transform remains upright. The current artifact/WAT identities were

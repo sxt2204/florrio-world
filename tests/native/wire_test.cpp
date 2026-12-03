@@ -234,6 +234,22 @@ void combat_feedback_bytes() {
   require(wire::entity_render_flags_delta(32769, 1) ==
               unhex("0180000018011e0101"),
           "Native disappearance flags changed wire layout");
+  require(wire::portal_appearance_delta(32780) == unhex("0c800000180148ffffff01"),
+          "Recording portal RGB field changed wire layout");
+  require(wire::warp_departure_delta(32769) == unhex("01800000180100401f01000601"),
+          "Recording flower departure fields changed wire layout");
+  for (const auto type : {63u, 66u, 70u, 83u}) {
+    const auto bytes = wire::mob_appearance_delta(32772, type, 2, 3);
+    wire::Reader reader(bytes);
+    require(reader.u32() == 32772 && reader.u8() == 24 && reader.varuint() == 1 &&
+                reader.varuint() == 0 && reader.varuint() == 0 && reader.varuint() == 50 &&
+                reader.varuint() == type && reader.u8() == 2 && reader.varuint() == 0 &&
+                reader.u8() == 3 && reader.varuint() == 32 && reader.u8() == 0 &&
+                reader.varuint() == 1 && reader.empty(),
+            "Flower-like mob renderer requires field 1 before its mob descriptor");
+  }
+  require(wire::mob_appearance_delta(32772, 1) == unhex("0480000018013501000000200001"),
+          "Ordinary mobs must retain their component layout");
   require(wire::hit_flash_command(32769, 10, 100) == unhex("56018000001a"),
           "Hit flash command changed wire layout");
   require(wire::damage_number_command(32769, 10) ==

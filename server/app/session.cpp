@@ -183,6 +183,30 @@ std::uint32_t allocate_wire_handle(LogicalSession& state) {
   }
   return state.next_handle++;
 }
+void append_map_portals(LogicalSession& state, std::vector<Bytes>& records) {
+  if (!state.portal_handles.empty()) {
+    return;
+  }
+  for (const auto& warp : state.world->map().warps()) {
+    if (warp.kind != "warp" || warp.map.empty()) {
+      continue;
+    }
+    try {
+      (void)wire::map_resource_kind(warp.map);
+    } catch (const std::invalid_argument&) {
+      continue;  // Only the enabled static destinations have a working route.
+    }
+    const auto handle = allocate_wire_handle(state);
+    state.portal_handles.push_back(handle);
+    // Recording seq331: radius100, layer7, white, parent=map region.
+    records.push_back(
+        wire::full_transform_entity({handle, static_cast<float>(warp.position.x),
+                                     static_cast<float>(warp.position.y), 100, 0, "", 0},
+                                    region_handle));
+    records.push_back(wire::entity_style_delta(handle, "", 7));
+    records.push_back(wire::portal_appearance_delta(handle));
+  }
+}
 std::uint32_t handle_for(LogicalSession& state, core::EntityId id) {
   if (id == state.body) {
     state.wire_handles[id] = state.entity_handle;
@@ -301,6 +325,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   if (player == nullptr || !player->body.valid()) {
     return records;
   }
+  append_map_portals(state, records);
   const auto* player_body = player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
   for (const auto& entity : world->entities_in_interest(center, 4096)) {
@@ -679,6 +704,7 @@ void Session::leave_world() {
   state_->spawn_pending = false;
   state_->follow_pending = false;
   state_->world_baseline = false;
+  state_->transfer_animation = LogicalSession::TransferAnimation::none;
   state_->fixture_mode = false;
   state_->projection_phase = 0;
   state_->start_page_pending = true;
@@ -776,6 +802,11 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                                    state_->pending_deletions.end());
             state_->pending_deletions.clear();
             state_->transfer_pending = false;
+            state_->transfer_animation = LogicalSession::TransferAnimation::none;
+            state_->receipt_floor = state_->world_tick;
+            rebuild_deleted.insert(rebuild_deleted.end(), state_->portal_handles.begin(),
+                                  state_->portal_handles.end());
+            state_->portal_handles.clear();
             for (const auto& [entity, handle] : state_->wire_handles) {
               (void)entity;
               rebuild_deleted.push_back(handle);
@@ -1144,6 +1175,9 @@ void Session::sync_world() {
     (void)entity;
     state_->pending_deletions.push_back(handle);
   }
+  state_->pending_deletions.insert(state_->pending_deletions.end(), state_->portal_handles.begin(),
+                                   state_->portal_handles.end());
+  state_->portal_handles.clear();
   clear_petal_slots(*state_, state_->pending_deletions);
   state_->pending_deletions.push_back(state_->entity_handle);
   state_->pending_deletions.push_back(view_handle);
@@ -1157,7 +1191,9 @@ void Session::sync_world() {
   // receipt. Tick and reliable command sequence remain monotonic on the socket.
   state_->pending.clear();
   state_->last_confirmed_tick = 0;
-  state_->receipt_floor = state_->world_tick + 1;
+  // Departure receipts must not authorize destination input or close
+  // the operation. Install the real floor when publishing its baseline.
+  state_->receipt_floor = std::numeric_limits<std::uint32_t>::max();
   state_->wire_handles.clear();
   state_->last_positions.clear();
   state_->last_health.clear();
@@ -1167,6 +1203,8 @@ void Session::sync_world() {
   state_->pending_input.reset();
   state_->world_baseline = false;
   state_->transfer_pending = true;
+  state_->transfer_source_handle = state_->entity_handle;
+  state_->transfer_animation = LogicalSession::TransferAnimation::queued;
   state_->next_handle = 32772;
   state_->world = destination;
   state_->world_progress_pending = true;
@@ -1276,6 +1314,20 @@ bool Session::prepare_rescue(Session& target) {
 }
 Result Session::tick_world() {
   auto* world = state_->world;
+  std::vector<Bytes> records;
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::queued) {
+    state_->transfer_animation_started = std::chrono::steady_clock::now();
+    records.push_back(wire::warp_departure_delta(state_->transfer_source_handle));
+    state_->transfer_animation = LogicalSession::TransferAnimation::departing;
+  }
+  const bool departing =
+      state_->transfer_animation == LogicalSession::TransferAnimation::departing &&
+      std::chrono::steady_clock::now() - state_->transfer_animation_started <
+          std::chrono::milliseconds(1040);
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::departing && !departing) {
+    state_->transfer_animation = LogicalSession::TransferAnimation::none;
+    state_->receipt_floor = state_->world_tick + 1;
+  }
   if (const auto* record = world->players().find_account(state_->account)) {
     if (state_->life.valid() && state_->life != record->life) {
       if (state_->entity_handle > std::numeric_limits<std::uint32_t>::max() - 32768) {
@@ -1318,13 +1370,19 @@ Result Session::tick_world() {
     }
     feedback_events.push_back(std::move(feedback));
   }
-  std::vector<Bytes> records;
-  auto deleted = std::move(state_->pending_deletions);
-  state_->pending_deletions.clear();
+  // The authority already belongs to the destination, but retain the source
+  // projection while the frozen renderer spins the departing flower. The
+  // recording changes map about 1040 ms after flags 64 first appear.
+  std::vector<std::uint32_t> deleted;
+  if (!departing) {
+    deleted = std::move(state_->pending_deletions);
+    state_->pending_deletions.clear();
+  }
   state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   const auto* player = world->players().find_life(state_->life);
   // The client follows the zero-health body until the player leaves the run.
-  if (player != nullptr && std::as_const(*world).bodies().find(player->body) != nullptr) {
+  if (!departing && player != nullptr &&
+      std::as_const(*world).bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
       records = world_baseline_records(*state_, state_->transfer_pending);
       state_->transfer_pending = false;
@@ -1445,6 +1503,11 @@ Result Session::tick() {
         wire::camera_delta(view_handle, state_->entity_x, state_->entity_y),
         wire::view_delta(view_handle, 0, ready_view_flags),
     };
+    if (state_->transfer_pending) {
+      // Leaving during departure deletes the retained source region/view too.
+      records = start_page_records(*state_);
+      state_->transfer_pending = false;
+    }
     auto deleted = std::move(state_->pending_deletions);
     state_->pending_deletions.clear();
     state_->start_page_pending = false;

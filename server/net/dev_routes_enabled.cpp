@@ -118,7 +118,7 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
         } else if (name == "rescue") {
           ok = rescue_target && selected.session.prepare_rescue(*rescue_target);
         } else if (name == "default" || name == "empty" || name == "target" || name == "orbit" ||
-                   name == "death" || name == "drop" || name == "wall") {
+                   name == "death" || name == "drop" || name == "wall" || name == "flower-mobs") {
           world->enqueue_fixture(std::string(name));
         } else {
           ok = false;

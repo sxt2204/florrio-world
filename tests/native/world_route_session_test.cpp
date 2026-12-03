@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <thread>
 
 namespace app = florr::app;
 namespace core = florr::core;
@@ -114,6 +115,19 @@ int main() {
       client.receipt(static_cast<std::uint32_t>(arrival.at("tick").as_integer()));
       check(router.operations().at({account, "route-test-1"}).phase == app::TransferPhase::active,
             "A receipt completed the transfer while destination persistence was failing");
+      (void)client.session.tick();
+      client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
+      check(router.operations().at({account, "route-test-1"}).phase == app::TransferPhase::active,
+            "Departure animation receipt completed the destination operation");
+      client.send(request(3, 65, wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
+      router.step(0.05);
+      check(std::as_const(*destination).bodies().find(body_id)->position == before,
+            "Departure animation receipt authorized destination movement");
+      std::this_thread::sleep_for(std::chrono::milliseconds(1060));
+      (void)client.session.tick();
+      client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
+      check(router.operations().at({account, "route-test-1"}).phase == app::TransferPhase::active,
+            "Destination baseline receipt completed an unsaved transfer");
       database_sql(database, "DROP TRIGGER fail_transfer_progress");
       (void)client.session.tick();
       client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
@@ -123,7 +137,7 @@ int main() {
       check(router.operations().at({account, "route-test-1"}).phase ==
                 app::TransferPhase::completed,
             "Destination receipt did not complete the transfer operation");
-      client.send(request(3, 65, wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
+      client.send(request(4, 65, wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
       router.step(0.05);
       check(std::as_const(*destination).bodies().find(body_id)->position != before,
             "Confirmed destination did not accept current input");

@@ -8,6 +8,8 @@
 
 在查找维基时，请特别注意，不应参考任何标有「过时」或「非 florr.io 本体相关」的内容。
 
+data/local/recording 中存放了一些由 tools/recorder-extension 录制的游戏片段，也可用作权威参考。
+
 可适当参考同级项目 florrio-wave 的实现并复用，但不得以其为基准。
 
 严禁在原 client 上新增画面。必须接入原 client 中的显示逻辑。

@@ -185,7 +185,8 @@ void WorldInstance::enqueue_kill(core::LifeId life) {
 }
 void WorldInstance::enqueue_fixture(std::string name) {
   if (name != "default" && name != "empty" && name != "arena" && name != "target" &&
-      name != "orbit" && name != "death" && name != "drop" && name != "wall") {
+      name != "orbit" && name != "death" && name != "drop" && name != "wall" &&
+      name != "flower-mobs") {
     throw std::invalid_argument("Unknown world fixture");
   }
   fixture_requested_ = std::move(name);
@@ -1735,6 +1736,15 @@ void WorldInstance::apply_fixture(std::string_view name) {
   if (name == "arena") {
     spawn_mob(Mob::rock, spawn + core::Vec2{160, 0}, 30, 60);
     spawn_mob(Mob::ladybug, spawn + core::Vec2{420, 140}, 30, 60);
+  } else if (name == "flower-mobs") {
+    // Exercise the original mob renderers that also consume flower state.
+    const Mob kinds[]{Mob::mecha_flower, Mob::gambler, Mob::titan, Mob::ghost};
+    for (std::size_t index = 0; index < std::size(kinds); ++index) {
+      const core::Vec2 offset{index < 2 ? -160.0 : 160.0, index % 2 ? 160.0 : -160.0};
+      const auto target = spawn_mob(kinds[index], spawn + offset, 30, 10000);
+      profiles_.at(target).damage = 0;
+      profiles_.at(target).speed = 0;
+    }
   } else if (name == "target") {
     const auto target = spawn_mob(Mob::rock, spawn + core::Vec2{150, 0}, 30, 20);
     profiles_.at(target).damage = 10;

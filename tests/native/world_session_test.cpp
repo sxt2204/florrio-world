@@ -175,6 +175,9 @@ struct Client {
           (void)reader.u8();
           (void)reader.varuint();
           break;
+        case 73:
+          (void)reader.take(3);  // Native portal RGB.
+          break;
         case 81:
           (void)reader.varuint();
           (void)reader.varuint();

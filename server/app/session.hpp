@@ -73,6 +73,11 @@ struct LogicalSession {
   bool follow_pending{};
   bool world_baseline{};
   bool transfer_pending{};
+  std::vector<std::uint32_t> portal_handles;
+  std::uint32_t transfer_source_handle{};
+  enum class TransferAnimation { none, queued, departing };
+  TransferAnimation transfer_animation{};
+  std::chrono::steady_clock::time_point transfer_animation_started;
   bool world_progress_pending{};
   std::uint32_t receipt_floor{};
   bool fixture_mode{};

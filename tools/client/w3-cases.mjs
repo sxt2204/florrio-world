@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { observedPage } from './browser.mjs';
 import { readWorld, waitWorld } from './world-observation.mjs';
 import { readCombatScene } from './w2-observation.mjs';
-import { waitMapScene } from './w3-observation.mjs';
+import { readPortalScene, waitMapScene } from './w3-observation.mjs';
 
 const MAPS = [
   ['training_grounds', 0],
@@ -108,7 +108,11 @@ export function w3Cases({
       ['active', 'completed'].includes(result.status),
       `Transfer to ${map} was rejected: ${JSON.stringify(result)}`,
     );
-    if (prepareDestination) await prepareDestination();
+    if (prepareDestination) {
+      await prepareDestination();
+      await observed.page.waitForTimeout(1100);
+      await prepareDestination();
+    }
     await until(
       () => session(observed.group),
       (current) => current?.mapId === map && current.life && current.playing,
@@ -473,6 +477,9 @@ export function w3Cases({
           (value) => value?.mapId === edge.targetMap,
           `static edge ${edge.sourceMap}/${edge.sourceName} -> ${edge.targetMap}/${edge.targetName}`,
         );
+        // A manually paused publisher needs another step after the native
+        // departure animation's real-time interval, before the target baseline.
+        await observed.page.waitForTimeout(1100);
         await prepareDestination();
         const rendered = await waitMapScene(observed.page, types.get(edge.targetMap));
         await until(
@@ -481,6 +488,11 @@ export function w3Cases({
           'static edge destination baseline was acknowledged',
         );
         assert.equal(rendered.combat.entities.filter((entity) => entity.player).length, 1);
+        assert.equal(
+          (await readPortalScene(observed.page)).portals.length,
+          edges.filter((candidate) => candidate.sourceMap === edge.targetMap).length,
+          'Destination retained source portals or omitted an enabled gate',
+        );
         await capture(observed, `W3-edge-${edge.sourceMap}-${edge.sourceId}-${edge.targetMap}`);
         stages.push({ edge, before, arrived, rendered });
       }
@@ -501,6 +513,95 @@ export function w3Cases({
         native: await state(),
       });
       await capture(observed, 'W3-static-edges-failure');
+      throw error;
+    } finally {
+      await observed.context.close();
+    }
+  };
+
+  result['W3-portals'] = async () => {
+    await start('W3-portals');
+    const observed = await enter();
+    const stages = [];
+    try {
+      const garden = await readPortalScene(observed.page);
+      assert.equal(garden.portals.length, 6, 'Enabled Garden gates were not projected');
+      stages.push({ stage: 'garden', scene: garden });
+      await post(
+        `transfer?group=${observed.group}&map=training_grounds&warp=to_garden&operation=portal-training`,
+      );
+      await waitMapScene(observed.page, 0);
+      await observed.page.waitForTimeout(1200); // Allow the original camera interpolation to settle.
+      const before = await until(
+        () => readPortalScene(observed.page),
+        (scene) => scene.portals.length === 1 && scene.whitePixels > 5000,
+        'Original Training Grounds portal renderer',
+      );
+      assert.deepEqual(before.portals[0].rgb, [255, 255, 255]);
+      assert.equal(before.portals[0].layer, 7);
+      assert.equal(before.portals[0].x, 10240);
+      assert.equal(before.portals[0].y, 19968);
+      assert.ok(before.whitePixels > 5000, 'Native glowing portal was absent from the canvas');
+      await capture(observed, 'W3-portals-gate');
+      await observed.page.waitForTimeout(180);
+      const rotatingGate = await readPortalScene(observed.page);
+      assert.notEqual(rotatingGate.portals[0].phase, before.portals[0].phase);
+      stages.push({ stage: 'gate', before, after: rotatingGate });
+
+      await post(`transfer?group=${observed.group}&map=garden&operation=portal-garden`);
+      const spinning = await until(
+        () => readPortalScene(observed.page),
+        (scene) => Boolean(scene.player?.flags & 64) && scene.player.spin > 0,
+        'Original flower departure rotation',
+      );
+      assert.equal((await readWorld(observed.page)).mapType, 0);
+      const rotated = await until(
+        () => readPortalScene(observed.page),
+        (scene) =>
+          scene.player?.handle === spinning.player.handle &&
+          Boolean(scene.player.flags & 64) &&
+          Math.abs(scene.player.rotation - spinning.player.rotation) > 0.05,
+        'Native flower rotation angle changed before destination baseline',
+        1200,
+      );
+      stages.push({ stage: 'departure', before: spinning, after: rotated });
+      await capture(observed, 'W3-portals-departure');
+      await observed.page.waitForTimeout(100);
+      await capture(observed, 'W3-portals-rotated');
+      const arrival = await waitMapScene(observed.page, 1);
+      assert.equal((await readPortalScene(observed.page)).portals.length, 6);
+      assert.equal(arrival.combat.entities.filter((entity) => entity.player).length, 1);
+      await capture(observed, 'W3-portals-arrival');
+      await post('disconnect');
+      await until(
+        () => session(observed.group),
+        (value) => value?.physicalConnections > 0,
+        'Portal projection survives reconnect',
+        20000,
+      );
+      await waitMapScene(observed.page, 1);
+      assert.equal((await readPortalScene(observed.page)).portals.length, 6);
+      await post(`transfer?group=${observed.group}&map=training_grounds&operation=portal-exit`);
+      await until(
+        () => readPortalScene(observed.page),
+        (scene) => Boolean(scene.player?.flags & 64),
+        'Departure started before returning to Ready',
+      );
+      await observed.page.mouse.click(210, 27);
+      await waitWorld(
+        observed.page,
+        (world) => world.viewFlags === 4 && !world.followedEntity && world.mapType === 0,
+        'Leave during departure restored the destination Ready page',
+      );
+      const left = await session(observed.group);
+      await ready(observed, left.entityHandle);
+      await waitMapScene(observed.page, 0);
+      assert.equal((await readPortalScene(observed.page)).portals.length, 1);
+      stages.push({ stage: 'leave-during-departure', left });
+      await save('W3-portals', { stages, arrival, native: await state() });
+    } catch (error) {
+      await save('W3-portals-failure', { message: error.message, stages, native: await state() });
+      await capture(observed, 'W3-portals-failure');
       throw error;
     } finally {
       await observed.context.close();

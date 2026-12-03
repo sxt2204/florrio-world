@@ -104,6 +104,41 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
     return scene;
   };
   return {
+    async 'W2-flower-mobs'() {
+      await start('flower-mobs');
+      const observed = await enter();
+      const stacks = [];
+      observed.page.on('pageerror', error => stacks.push(error.stack));
+      try {
+        const stages = [];
+        let previousHandles = [];
+        for (let generation = 0; generation < 2; ++generation) {
+          assert.equal((await post(`fixture?name=flower-mobs&group=${observed.group}`)).queued, true);
+          const scene = await until(async () => {
+            assert.deepEqual(observed.errors, [], stacks.join('\n'));
+            return readCombatScene(observed.page);
+          }, scene => [63, 66, 70, 83].every(type =>
+            scene.entities.some(entity => entity.mob?.type === type && entity.mob.renderer &&
+              !previousHandles.includes(entity.handle))),
+          'Original flower-like mob renderers');
+          for (const type of [63, 66, 70, 83]) {
+            const entity = scene.entities.find(entity => entity.mob?.type === type);
+            assert.ok(entity.player, `Mob ${type} requires native flower state`);
+            assert.equal(entity.healthFlags, 2, `Mob ${type} retains mob health rendering`);
+          }
+          previousHandles = scene.entities.filter(entity => entity.mob).map(entity => entity.handle);
+          await observed.page.waitForTimeout(1200);
+          const rendered = await liveScene(observed);
+          assert.ok(rendered.lastDraw > scene.lastDraw, 'Original mob scene kept drawing');
+          assert.deepEqual(observed.errors, [], stacks.join('\n'));
+          stages.push(rendered);
+        }
+        await capture(observed, 'W2-flower-mobs');
+        await save('W2-flower-mobs', { stages, stacks });
+      } finally {
+        await observed.context.close();
+      }
+    },
     async 'W3-gallery'() {
       const database = path.join(temporary, 'mob-gallery.sqlite');
       await start('mob-gallery', { database });

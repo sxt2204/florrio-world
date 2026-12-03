@@ -13,6 +13,44 @@
 
 namespace florr::wire {
 
+// Frozen f1412 field 73 installs component 20 (f1478). f1430 draws its
+// rotating polygon layers. The Training Grounds recording uses white RGB.
+inline std::vector<std::uint8_t> portal_appearance_delta(std::uint32_t handle) {
+  if (!handle) {
+    throw std::runtime_error("Invalid portal projection");
+  }
+  return Writer{}
+      .u32(handle)
+      .u8(24)
+      .varuint(1)
+      .varuint(73u ^ 1u)
+      .u8(255)
+      .u8(255)
+      .u8(255)
+      .varuint(1)
+      .bytes;
+}
+
+// Recording: the departing flower switches to flags 64 and disappears on
+// layer 6. f633 rotates flowers with flags & 96. Keep health authoritative.
+inline std::vector<std::uint8_t> warp_departure_delta(std::uint32_t handle) {
+  if (!handle) {
+    throw std::runtime_error("Invalid warp departure projection");
+  }
+  return Writer{}
+      .u32(handle)
+      .u8(24)
+      .varuint(1)
+      .varuint(1u ^ 1u)
+      .varuint(64)
+      .varuint((31u - 1u) ^ 1u)
+      .u8(1)
+      .varuint(1u ^ 1u)
+      .u8(6)
+      .varuint(1)
+      .bytes;
+}
+
 // Components 2/4 supply geometry; component 7 supplies renderer state. Unlike
 // basic_appearance_delta this does not install the player-only component 1.
 inline std::vector<std::uint8_t> entity_style_delta(std::uint32_t handle,
@@ -171,11 +209,17 @@ inline std::vector<std::uint8_t> mob_appearance_delta(std::uint32_t handle, std:
   if (!handle || type == 0 || type > 84 || rarity >= 10 || flags > 3) {
     throw std::runtime_error("Invalid mob appearance projection");
   }
-  return Writer{}
-      .u32(handle)
-      .u8(24)
-      .varuint(1)
-      .varuint(52u ^ 1u)
+  auto writer = Writer{}.u32(handle).u8(24).varuint(1);
+  std::uint32_t previous_field{};
+  // f6127/f6131/f6140/f6285 (Gambler/Titan/Mecha Flower/Ghost) pass
+  // entity+64 to f874 without a null check. Field 1 installs that flower
+  // state via f650; the mob descriptor alone leaves it null and traps at
+  // 0x8aede when f874 follows its owner pointer. Keep the original mob renderer.
+  if (type == 63 || type == 66 || type == 70 || type == 83) {
+    writer.varuint(1u ^ 1u).varuint(0);
+    previous_field = 1;
+  }
+  return writer.varuint((52u - previous_field) ^ 1u)
       .varuint(type)
       .u8(rarity)
       .varuint(1u ^ 1u)
