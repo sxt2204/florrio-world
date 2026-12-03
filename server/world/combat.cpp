@@ -118,9 +118,10 @@ void WorldInstance::update_mana(double dt) {
 }
 
 int WorldInstance::absorb_charges(core::LifeId life) const {
+  if (petals_disabled(life)) return 0;
   int total = 0;
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life == life && slot.kind == Petal::nazar) {
+    if (slot.owner_life == life && slot.kind == Petal::nazar && petal_enabled(slot)) {
       total += slot.charges;
     }
   }
@@ -137,9 +138,11 @@ WorldInstance::PetalSlot* WorldInstance::active_root(core::LifeId life) {
 }
 
 const WorldInstance::PetalSlot* WorldInstance::active_root(core::LifeId life) const {
+  if (petals_disabled(life)) return nullptr;
   const PetalSlot* result = nullptr;
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind != Petal::root || slot.copy_index != 0) continue;
+    if (slot.owner_life != life || slot.kind != Petal::root || slot.copy_index != 0 ||
+        !petal_enabled(slot)) continue;
     if (!result || client_rarity(slot.rarity) > client_rarity(result->rarity) ||
         (slot.rarity == result->rarity && slot.loadout_slot < result->loadout_slot)) {
       result = &slot;
@@ -162,7 +165,8 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
   result.reload_multiplier = talent.reload;
   const auto* root = active_root(life);
   for (auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind == Petal::none || slot.copy_index > 0) {
+    if (slot.owner_life != life || slot.kind == Petal::none || slot.copy_index > 0 ||
+        !petal_enabled(slot) || petals_disabled(life)) {
       continue;
     }
     const auto& behavior_value = petal_behavior(slot.kind);
@@ -934,12 +938,14 @@ void WorldInstance::resolve_contacts(double dt) {
         continue;
       }
       if (second_profile->kind == EntityKind::player &&
-          second_profile->status.burrow_until > elapsed_) continue;
-      if (player && first_profile->status.burrow_until > elapsed_) {
-        const auto brain = mob_brains_.find(target);
-        if ((second_profile->mob != Mob::worm && second_profile->mob != Mob::centipede_desert) ||
-            brain == mob_brains_.end() || !brain->second.underground) continue;
-      }
+          (second_profile->status.burrow_until > elapsed_ || map_->shortcut(second->position)))
+        continue;
+      if (player && (first_profile->status.burrow_until > elapsed_ ||
+                     map_->shortcut(first->position))) continue;
+      const auto first_brain = mob_brains_.find(body.id);
+      const auto second_brain = mob_brains_.find(target);
+      if ((first_brain != mob_brains_.end() && first_brain->second.underground) ||
+          (second_brain != mob_brains_.end() && second_brain->second.underground)) continue;
 
       bool valid_target{};
       if (ground_pollen || ground_honey || ground_uranium) {
@@ -1007,7 +1013,8 @@ void WorldInstance::resolve_contacts(double dt) {
               "triangle_boost_rarity_index", client_rarity(first_profile->rarity)));
           int count = 0;
           for (const auto& slot : petal_slots_) {
-            if (slot.owner_life == source_life && slot.kind == Petal::triangle &&
+            if (slot.owner_life == source_life && petal_enabled(slot) &&
+                slot.kind == Petal::triangle &&
                 slot.copy_index == 0 && client_rarity(slot.rarity) == boost_rarity) ++count;
           }
           if (client_rarity(first_profile->rarity) == boost_rarity) count = std::max(0, count - 1);
@@ -1154,8 +1161,10 @@ void WorldInstance::resolve_contacts(double dt) {
 }
 
 void WorldInstance::apply_petal_on_hit(core::LifeId life, core::EntityId attacker) {
+  if (petals_disabled(life)) return;
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind != Petal::battery || !profile(slot.entity)) {
+    if (slot.owner_life != life || slot.kind != Petal::battery || !petal_enabled(slot) ||
+        !profile(slot.entity)) {
       continue;
     }
     const auto& behavior_value = petal_behavior(slot.kind);
@@ -1191,8 +1200,9 @@ void WorldInstance::apply_petal_on_hit(core::LifeId life, core::EntityId attacke
 }
 
 void WorldInstance::apply_petal_on_death(core::LifeId life) {
+  if (petals_disabled(life)) return;
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind == Petal::none) {
+    if (slot.owner_life != life || slot.kind == Petal::none || !petal_enabled(slot)) {
       continue;
     }
     const auto& behavior_value = petal_behavior(slot.kind);
@@ -1248,16 +1258,11 @@ void WorldInstance::apply_health_changes() {
       continue;
     }
     if (value->kind == EntityKind::player && change.amount < 0 &&
-        value->status.burrow_until > elapsed_) {
-      const auto* attacker = profile(change.attacker);
-      const auto state = mob_brains_.find(change.attacker);
-      if (!attacker || (attacker->mob != Mob::worm && attacker->mob != Mob::centipede_desert) ||
-          state == mob_brains_.end() || !state->second.underground) {
-        continue;
-      }
-    }
+        (value->status.burrow_until > elapsed_ || map_->shortcut(target->position))) continue;
     if (value->kind == EntityKind::mob) {
       const auto brain = mob_brains_.find(target->id);
+      if (brain != mob_brains_.end() && brain->second.underground && change.amount < 0 &&
+          change.kind != DamageKind::poison && change.kind != DamageKind::radiation) continue;
       if (brain != mob_brains_.end() && brain->second.behavior) {
         const auto& defense = *brain->second.behavior;
         if (defense.defends(MobDefenseKind::immune_poison) && change.kind == DamageKind::poison) {
@@ -1298,7 +1303,8 @@ void WorldInstance::apply_health_changes() {
       if (change.owner.valid()) {
         if (const auto* owner = players_.find_account(change.owner)) {
           for (const auto& slot : petal_slots_) {
-            if (slot.owner_life != owner->life) {
+            if (slot.owner_life != owner->life || !petal_enabled(slot) ||
+                petals_disabled(owner->life)) {
               continue;
             }
             if (slot.kind == Petal::goggles) {
@@ -1369,7 +1375,8 @@ void WorldInstance::apply_health_changes() {
     if (value->kind == EntityKind::player) {
       // Salt reflects a share of incoming mob damage before mitigation.
       for (const auto& slot : petal_slots_) {
-        if (slot.owner_life != target->life || slot.kind != Petal::salt) {
+        if (slot.owner_life != target->life || slot.kind != Petal::salt ||
+            !petal_enabled(slot)) {
           continue;
         }
         if (!slot.entity.valid() || !store_.find(slot.entity)) {
@@ -1400,7 +1407,7 @@ void WorldInstance::apply_health_changes() {
       // Sponge applies before Cotton; Cotton covers all remaining damage in
       // active-loadout order, carrying overflow on to the next Cotton.
       for (const auto& slot : petal_slots_) {
-        if (slot.owner_life != target->life) {
+        if (slot.owner_life != target->life || !petal_enabled(slot)) {
           continue;
         }
         if (slot.kind != Petal::sponge) {
@@ -1427,7 +1434,8 @@ void WorldInstance::apply_health_changes() {
       if (change.cause != "relic-split") {
         bool has_relic = false;
         for (const auto& slot : petal_slots_) {
-          if (slot.owner_life != target->life || slot.kind != Petal::relic) {
+          if (slot.owner_life != target->life || slot.kind != Petal::relic ||
+              !petal_enabled(slot)) {
             continue;
           }
           if (slot.entity.valid() && store_.find(slot.entity)) {
@@ -1471,7 +1479,8 @@ void WorldInstance::apply_health_changes() {
       }
       // Nazar absorbs almost all of a hit while it has charges.
       for (auto& slot : petal_slots_) {
-        if (slot.owner_life != target->life || slot.kind != Petal::nazar) {
+        if (slot.owner_life != target->life || slot.kind != Petal::nazar ||
+            !petal_enabled(slot)) {
           continue;
         }
         if (!slot.entity.valid() || !store_.find(slot.entity) || slot.charges <= 0) {
@@ -1486,7 +1495,8 @@ void WorldInstance::apply_health_changes() {
       }
       // Rubber softens lightning damage.
       for (const auto& slot : petal_slots_) {
-        if (slot.owner_life != target->life || slot.kind != Petal::rubber) {
+        if (slot.owner_life != target->life || slot.kind != Petal::rubber ||
+            !petal_enabled(slot)) {
           continue;
         }
         if (change.kind == DamageKind::lightning) {
@@ -1542,7 +1552,7 @@ void WorldInstance::apply_health_changes() {
       // an earlier Cotton can spend health before a later Lotus negates poison.
       std::vector<const PetalSlot*> absorbers;
       for (const auto& slot : petal_slots_) {
-        if (slot.owner_life == target->life &&
+        if (slot.owner_life == target->life && petal_enabled(slot) &&
             (slot.kind == Petal::cotton || (slot.kind == Petal::lotus && slot.copy_index == 0))) {
           absorbers.push_back(&slot);
         }
@@ -1666,7 +1676,8 @@ void WorldInstance::apply_health_changes() {
     if (value->kind == EntityKind::player && change.amount < 0) {
       std::vector<core::EntityId> powders;
       for (const auto& slot : petal_slots_) {
-        if (slot.owner_life == target->life && slot.kind == Petal::powder && slot.entity.valid()) {
+        if (slot.owner_life == target->life && petal_enabled(slot) &&
+            slot.kind == Petal::powder && slot.entity.valid()) {
           powders.push_back(slot.entity);
         }
       }

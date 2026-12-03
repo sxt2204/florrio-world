@@ -320,17 +320,20 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
         static_cast<std::uint16_t>(std::clamp(slots[slot].recharge_progress, 0.0, 1.0) * ready);
     const auto counter = slots[slot].counter;
     auto& previous = state.petal_slots[slot];
-    if (!previous.handle && health == full_health && recharge == ready && !counter) {
+    const auto disabled = slots[slot].disabled;
+    if (!previous.handle && health == full_health && recharge == ready && !counter && !disabled) {
       continue;
     }
-    if (!previous.handle || previous.health != health || previous.recharge != recharge) {
+    if (!previous.handle || previous.health != health || previous.recharge != recharge ||
+        previous.disabled != disabled) {
       if (!previous.handle) {
         previous.handle = allocate_wire_handle(state);
       }
       records.push_back(wire::petal_slot_delta(previous.handle, static_cast<std::uint8_t>(slot),
-                                               health, recharge));
+                                               health, recharge, disabled));
       previous.health = health;
       previous.recharge = recharge;
+      previous.disabled = disabled;
     }
     if (previous.counter != counter) {
       records.push_back(wire::petal_slot_counter_delta(previous.handle, counter));
@@ -375,9 +378,12 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
     using Kind = world::EntityKind;
     const auto layer = entity.native_web ? 2 : entity.native_projectile_type
                            ? entity.native_projectile_type == 5 ? 11 : 14
-                           : entity.kind == Kind::petal ? petal_layer : 0;
+                           : entity.kind == Kind::petal ? petal_layer
+                           : entity.kind == Kind::mob ? 12
+                           : entity.kind == Kind::drop ? 10
+                           : entity.kind == Kind::projectile ? 14 : 0;
     records.push_back(entity.kind == Kind::player
-                          ? wire::basic_appearance_delta(projected, flower_layer)
+                          ? wire::basic_appearance_delta(projected, entity.alive ? flower_layer : 6)
                           : wire::entity_style_delta(handle, entity.name,
                                                      static_cast<std::uint8_t>(layer)));
     if (entity.native_web || entity.native_projectile_type) {
@@ -408,9 +414,11 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(
           wire::mob_appearance_delta(handle, type, content::client_rarity(entity.rarity),
                                     entity.owner.valid() ? 1 : 0));
+      if (entity.mob_state) records.push_back(wire::mob_state_delta(handle, entity.mob_state));
     } else if (entity.kind == Kind::drop) {
       records.push_back(wire::drop_appearance_delta(handle, content::client_petal(entity.petal),
                                                     content::client_rarity(entity.rarity)));
+      records.push_back(wire::drop_state_delta(handle, false));
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          (entity.kind == Kind::mob ? 2 : 0) |
@@ -530,6 +538,14 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     if (last == state.last_entities.end() || last->second.effect_flags != entity.effect_flags) {
       records.push_back(wire::entity_effect_flags_delta(known->second, entity.effect_flags));
     }
+    if (entity.kind == world::EntityKind::mob &&
+        (last == state.last_entities.end() || last->second.mob_state != entity.mob_state)) {
+      records.push_back(wire::mob_state_delta(known->second, entity.mob_state));
+    }
+    if (entity.kind == world::EntityKind::player && last != state.last_entities.end() &&
+        last->second.alive != entity.alive) {
+      records.push_back(wire::entity_layer_delta(known->second, entity.alive ? flower_layer : 6));
+    }
     if (entity.kind == world::EntityKind::player &&
         (last == state.last_entities.end() || last->second.attack != entity.attack ||
          last->second.defend != entity.defend ||
@@ -591,10 +607,13 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
                        .emplace(it->first, LogicalSession::RetiringEntity{world->elapsed() + 0.4,
                                                                           pickup_target})
                        .first;
+        // Health rendering has an independent native pass. Clear it in the
+        // death update instead of leaving the last living bar during the fade.
+        records.push_back(wire::health_delta(it->second, 0, cached->second.max_health));
         if (pickup_target.valid()) {
           const auto target = state.wire_handles.find(pickup_target);
           if (target != state.wire_handles.end()) {
-            records.push_back(wire::drop_state_delta(it->second, true, target->second));
+            records.push_back(wire::drop_state_delta(it->second, true));
           } else {
             records.push_back(wire::entity_render_flags_delta(it->second, 1));
           }
@@ -604,6 +623,16 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       }
       if (retiring != state.retiring_entities.end() &&
           world->elapsed() < retiring->second.expires) {
+        if (retiring->second.pickup_target.valid()) {
+          if (const auto target = world->view(retiring->second.pickup_target)) {
+            // Recorded collected drops keep receiving coordinates as they fly.
+            // Retain the real native transform and let its interpolation move
+            // toward the collecting flower while component 17 shrinks the card.
+            records.push_back(wire::position_delta(
+                {it->second, static_cast<float>(target->position.x),
+                 static_cast<float>(target->position.y), 12, 0, "", 0}));
+          }
+        }
         ++it;
         continue;
       }

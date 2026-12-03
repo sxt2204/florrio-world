@@ -1,0 +1,742 @@
+{
+  "schema": "world.ant-hell2-ai-samples/1",
+  "recording": "data/local/recording/Ant-Hell-2",
+  "eventsSha256": "ae6752a064b11deecaf3bc406e23d3ec06f944a409e1e8448c00ef3710866219",
+  "method": [
+    "Decode each physical websocket stream independently using tools/recording/analyze.py.",
+    "Establish mob identities only from known full masks with a checked following-record boundary.",
+    "Accept sparse records only for those known handles and only when all fields and the following record boundary decode.",
+    "Choose the lowest game tick per full handle, independently of cross-socket arrival order.",
+    "Pair Ant Egg and Soldier Ant first full records at identical f32 positions, same rarity, and a 1-40 tick interval. The egg suffix retains the queen link.",
+    "Queen speed uses a clean 15-tick motion window, local least-squares tick/wall-clock fit over +-200 ticks, and excludes observed laying/health updates in the window."
+  ],
+  "queenChase": {
+    "handle": "0x3eb7b0d7",
+    "rarity": 4,
+    "start": {
+      "handle": 1052225751,
+      "tick": 45680822,
+      "epoch": 1,
+      "sequence": 38935,
+      "ms": 343648,
+      "fields": {
+        "23": 10767.91796875,
+        "24": 23558.6953125,
+        "25": 63696
+      },
+      "offset": 703
+    },
+    "end": {
+      "handle": 1052225751,
+      "tick": 45680837,
+      "epoch": 1,
+      "sequence": 39019,
+      "ms": 344368,
+      "fields": {
+        "23": 10704.9228515625,
+        "24": 23797.82421875,
+        "25": 61618
+      },
+      "offset": 776
+    },
+    "distance": 247.28731992115598,
+    "clockSamples": 401,
+    "clockMillisecondsPerTick": 47.00597245385509,
+    "fitSpeedUnitsPerSecond": 350.71758900979864,
+    "runtimeChoice": 350
+  },
+  "queenActivityTransitions": [
+    {
+      "tick": 45680404,
+      "state": 0,
+      "sequence": 36521,
+      "relativeMs": 324247
+    },
+    {
+      "tick": 45680430,
+      "state": 2,
+      "sequence": 36685,
+      "relativeMs": 325628
+    },
+    {
+      "tick": 45680437,
+      "state": 0,
+      "sequence": 36715,
+      "relativeMs": 325943
+    },
+    {
+      "tick": 45680467,
+      "state": 2,
+      "sequence": 36897,
+      "relativeMs": 327392
+    },
+    {
+      "tick": 45680473,
+      "state": 0,
+      "sequence": 36926,
+      "relativeMs": 327650
+    },
+    {
+      "tick": 45680496,
+      "state": 1,
+      "sequence": 37086,
+      "relativeMs": 328966
+    },
+    {
+      "tick": 45680504,
+      "state": 3,
+      "sequence": 37132,
+      "relativeMs": 329267
+    },
+    {
+      "tick": 45680512,
+      "state": 1,
+      "sequence": 37150,
+      "relativeMs": 329365
+    },
+    {
+      "tick": 45680536,
+      "state": 3,
+      "sequence": 37298,
+      "relativeMs": 330621
+    },
+    {
+      "tick": 45680543,
+      "state": 1,
+      "sequence": 37328,
+      "relativeMs": 330819
+    },
+    {
+      "tick": 45680575,
+      "state": 3,
+      "sequence": 37497,
+      "relativeMs": 332123
+    },
+    {
+      "tick": 45680581,
+      "state": 1,
+      "sequence": 37554,
+      "relativeMs": 332530
+    },
+    {
+      "tick": 45680607,
+      "state": 3,
+      "sequence": 37696,
+      "relativeMs": 333787
+    },
+    {
+      "tick": 45680614,
+      "state": 1,
+      "sequence": 37736,
+      "relativeMs": 334063
+    },
+    {
+      "tick": 45680647,
+      "state": 3,
+      "sequence": 37914,
+      "relativeMs": 335476
+    },
+    {
+      "tick": 45680654,
+      "state": 1,
+      "sequence": 37964,
+      "relativeMs": 335799
+    },
+    {
+      "tick": 45680681,
+      "state": 3,
+      "sequence": 38110,
+      "relativeMs": 336973
+    },
+    {
+      "tick": 45680689,
+      "state": 1,
+      "sequence": 38159,
+      "relativeMs": 337355
+    },
+    {
+      "tick": 45680724,
+      "state": 3,
+      "sequence": 38349,
+      "relativeMs": 338786
+    },
+    {
+      "tick": 45680731,
+      "state": 1,
+      "sequence": 38387,
+      "relativeMs": 339150
+    },
+    {
+      "tick": 45680760,
+      "state": 3,
+      "sequence": 38546,
+      "relativeMs": 340402
+    },
+    {
+      "tick": 45680767,
+      "state": 1,
+      "sequence": 38594,
+      "relativeMs": 340738
+    },
+    {
+      "tick": 45680798,
+      "state": 3,
+      "sequence": 38781,
+      "relativeMs": 342331
+    },
+    {
+      "tick": 45680805,
+      "state": 1,
+      "sequence": 38823,
+      "relativeMs": 342706
+    }
+  ],
+  "hatchSummary": {
+    "matchedPairs": 26,
+    "medianArrivalSpanMs": 986.0,
+    "minTicks": 17,
+    "maxTicks": 28
+  },
+  "hatchSamples": [
+    {
+      "egg": "0x3f708099",
+      "soldier": "0x3fda996c",
+      "eggTick": 45674180,
+      "hatchTick": 45674197,
+      "tickSpan": 17,
+      "observedArrivalSpanMs": 782,
+      "eggSequence": 977,
+      "hatchSequence": 1074,
+      "eggRarity": 0,
+      "soldierRarity": 0,
+      "position": [
+        25926.34375,
+        20880.17578125
+      ],
+      "summoner": "0x3e3930d3"
+    },
+    {
+      "egg": "0x3f201221",
+      "soldier": "0x40f98bd0",
+      "eggTick": 45674246,
+      "hatchTick": 45674267,
+      "tickSpan": 21,
+      "observedArrivalSpanMs": 981,
+      "eggSequence": 1360,
+      "hatchSequence": 1484,
+      "eggRarity": 0,
+      "soldierRarity": 0,
+      "position": [
+        25942.705078125,
+        20691.796875
+      ],
+      "summoner": "0x3e3930d3"
+    },
+    {
+      "egg": "0x3cf8c656",
+      "soldier": "0x3e630dd9",
+      "eggTick": 45674318,
+      "hatchTick": 45674342,
+      "tickSpan": 24,
+      "observedArrivalSpanMs": 991,
+      "eggSequence": 1780,
+      "hatchSequence": 1918,
+      "eggRarity": 0,
+      "soldierRarity": 0,
+      "position": [
+        25969.92578125,
+        20820.951171875
+      ],
+      "summoner": "0x3e3930d3"
+    },
+    {
+      "egg": "0x409c8049",
+      "soldier": "0x3f818538",
+      "eggTick": 45680403,
+      "hatchTick": 45680422,
+      "tickSpan": 19,
+      "observedArrivalSpanMs": 1161,
+      "eggSequence": 36507,
+      "hatchSequence": 36641,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23454.62109375,
+        10057.30859375
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3e7f8333",
+      "soldier": "0x3ff18451",
+      "eggTick": 45680543,
+      "hatchTick": 45680569,
+      "tickSpan": 26,
+      "observedArrivalSpanMs": 1032,
+      "eggSequence": 37328,
+      "hatchSequence": 37471,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23035.064453125,
+        9949.3447265625
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3d593cdd",
+      "soldier": "0x1cf65634",
+      "eggTick": 45680581,
+      "hatchTick": 45680600,
+      "tickSpan": 19,
+      "observedArrivalSpanMs": 954,
+      "eggSequence": 37554,
+      "hatchSequence": 37660,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        22713.033203125,
+        9972.611328125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3ef92243",
+      "soldier": "0x3f2b00e8",
+      "eggTick": 45680614,
+      "hatchTick": 45680638,
+      "tickSpan": 24,
+      "observedArrivalSpanMs": 1030,
+      "eggSequence": 37736,
+      "hatchSequence": 37868,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        22403.314453125,
+        10132.5703125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x1d7bdb75",
+      "soldier": "0x1d345b48",
+      "eggTick": 45680654,
+      "hatchTick": 45680677,
+      "tickSpan": 23,
+      "observedArrivalSpanMs": 1296,
+      "eggSequence": 37964,
+      "hatchSequence": 38122,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        22254.33203125,
+        10461.5283203125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3d623bfa",
+      "soldier": "0x3d74a7b0",
+      "eggTick": 45680689,
+      "hatchTick": 45680713,
+      "tickSpan": 24,
+      "observedArrivalSpanMs": 952,
+      "eggSequence": 38159,
+      "hatchSequence": 38285,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        22285.359375,
+        10751.9140625
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3d672177",
+      "soldier": "0x3f94987f",
+      "eggTick": 45680731,
+      "hatchTick": 45680753,
+      "tickSpan": 22,
+      "observedArrivalSpanMs": 967,
+      "eggSequence": 38387,
+      "hatchSequence": 38513,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        22560.68359375,
+        11007.1005859375
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3d9ccb0c",
+      "soldier": "0x41021a01",
+      "eggTick": 45680767,
+      "hatchTick": 45680788,
+      "tickSpan": 21,
+      "observedArrivalSpanMs": 1024,
+      "eggSequence": 38594,
+      "hatchSequence": 38718,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        22892.185546875,
+        11015.3037109375
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3ee1bfb2",
+      "soldier": "0x3d979578",
+      "eggTick": 45680805,
+      "hatchTick": 45680825,
+      "tickSpan": 20,
+      "observedArrivalSpanMs": 977,
+      "eggSequence": 38823,
+      "hatchSequence": 38943,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23259.7421875,
+        10846.6318359375
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3b38cbb4",
+      "soldier": "0x3e899994",
+      "eggTick": 45680847,
+      "hatchTick": 45680869,
+      "tickSpan": 22,
+      "observedArrivalSpanMs": 944,
+      "eggSequence": 39079,
+      "hatchSequence": 39202,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23743.646484375,
+        10730.025390625
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3d772f40",
+      "soldier": "0x39825097",
+      "eggTick": 45680878,
+      "hatchTick": 45680900,
+      "tickSpan": 22,
+      "observedArrivalSpanMs": 1046,
+      "eggSequence": 39252,
+      "hatchSequence": 39379,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23993.388671875,
+        10621.8544921875
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3e1c8840",
+      "soldier": "0x3d97184f",
+      "eggTick": 45680925,
+      "hatchTick": 45680947,
+      "tickSpan": 22,
+      "observedArrivalSpanMs": 1017,
+      "eggSequence": 39523,
+      "hatchSequence": 39645,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        24382.138671875,
+        10311.8134765625
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3dba1c5a",
+      "soldier": "0x3eb61079",
+      "eggTick": 45680973,
+      "hatchTick": 45680997,
+      "tickSpan": 24,
+      "observedArrivalSpanMs": 909,
+      "eggSequence": 39811,
+      "hatchSequence": 39935,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        24460.853515625,
+        9820.1533203125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3d3a3b88",
+      "soldier": "0x3d963a9a",
+      "eggTick": 45681015,
+      "hatchTick": 45681037,
+      "tickSpan": 22,
+      "observedArrivalSpanMs": 714,
+      "eggSequence": 40082,
+      "hatchSequence": 40158,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        24369.205078125,
+        9418.25390625
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x389ad065",
+      "soldier": "0x3f09a83f",
+      "eggTick": 45681053,
+      "hatchTick": 45681075,
+      "tickSpan": 22,
+      "observedArrivalSpanMs": 1303,
+      "eggSequence": 40248,
+      "hatchSequence": 40414,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        24095.208984375,
+        9195.9189453125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x40538037",
+      "soldier": "0x3ef90802",
+      "eggTick": 45681090,
+      "hatchTick": 45681113,
+      "tickSpan": 23,
+      "observedArrivalSpanMs": 698,
+      "eggSequence": 40512,
+      "hatchSequence": 40594,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23755.62890625,
+        9249.2548828125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3e0c30e7",
+      "soldier": "0x3ae0cc90",
+      "eggTick": 45681127,
+      "hatchTick": 45681149,
+      "tickSpan": 22,
+      "observedArrivalSpanMs": 1319,
+      "eggSequence": 40669,
+      "hatchSequence": 40826,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23486.369140625,
+        9478.6396484375
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3edd29d1",
+      "soldier": "0x3be5b098",
+      "eggTick": 45681166,
+      "hatchTick": 45681186,
+      "tickSpan": 20,
+      "observedArrivalSpanMs": 794,
+      "eggSequence": 40907,
+      "hatchSequence": 41003,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23399.90625,
+        9808.7265625
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3ea9b61a",
+      "soldier": "0x3e1982bf",
+      "eggTick": 45681198,
+      "hatchTick": 45681218,
+      "tickSpan": 20,
+      "observedArrivalSpanMs": 885,
+      "eggSequence": 41093,
+      "hatchSequence": 41203,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        23591.49609375,
+        10045.978515625
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3e0abea8",
+      "soldier": "0x3cd2af5f",
+      "eggTick": 45681328,
+      "hatchTick": 45681353,
+      "tickSpan": 25,
+      "observedArrivalSpanMs": 992,
+      "eggSequence": 41807,
+      "hatchSequence": 41946,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        24360.759765625,
+        10911.0
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3e9f9cce",
+      "soldier": "0x3d673bf8",
+      "eggTick": 45681366,
+      "hatchTick": 45681393,
+      "tickSpan": 27,
+      "observedArrivalSpanMs": 1025,
+      "eggSequence": 42006,
+      "hatchSequence": 42145,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        24625.99609375,
+        11051.89453125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3e0aba4d",
+      "soldier": "0x3f2e8cee",
+      "eggTick": 45681412,
+      "hatchTick": 45681439,
+      "tickSpan": 27,
+      "observedArrivalSpanMs": 735,
+      "eggSequence": 42283,
+      "hatchSequence": 42388,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        24968.1640625,
+        11210.642578125
+      ],
+      "summoner": "0x3eb7b0d7"
+    },
+    {
+      "egg": "0x3ccd4334",
+      "soldier": "0x3b194c04",
+      "eggTick": 45681491,
+      "hatchTick": 45681519,
+      "tickSpan": 28,
+      "observedArrivalSpanMs": 1013,
+      "eggSequence": 42690,
+      "hatchSequence": 42840,
+      "eggRarity": 3,
+      "soldierRarity": 3,
+      "position": [
+        25299.53515625,
+        11721.4052734375
+      ],
+      "summoner": "0x3eb7b0d7"
+    }
+  ],
+  "wormStateSamples": [
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45674775,
+      "state": 0,
+      "sequence": 4414,
+      "relativeMs": 62673
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45674780,
+      "state": 1,
+      "sequence": 4443,
+      "relativeMs": 62947
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45674777,
+      "state": 0,
+      "sequence": 4469,
+      "relativeMs": 63222
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45674782,
+      "state": 1,
+      "sequence": 4472,
+      "relativeMs": 63222
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45674774,
+      "state": 0,
+      "sequence": 4478,
+      "relativeMs": 63229
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45674784,
+      "state": 1,
+      "sequence": 4493,
+      "relativeMs": 63320
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45675066,
+      "state": 0,
+      "sequence": 6064,
+      "relativeMs": 76050
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45675128,
+      "state": 1,
+      "sequence": 6441,
+      "relativeMs": 79308
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45675137,
+      "state": 0,
+      "sequence": 6485,
+      "relativeMs": 79782
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45675131,
+      "state": 1,
+      "sequence": 6510,
+      "relativeMs": 80060
+    },
+    {
+      "handle": "0x1d10d9d2",
+      "tick": 45675139,
+      "state": 0,
+      "sequence": 6534,
+      "relativeMs": 80179
+    }
+  ],
+  "wiki": [
+    "reference/wiki/en/mobs/Queen_Ant.md",
+    "reference/wiki/en/mobs/Worm.md"
+  ],
+  "runtimeChoices": {
+    "queenEggHatchSeconds": 1.0,
+    "queenLayPauseSeconds": 0.35,
+    "queenLayIntervalSeconds": 1.7,
+    "wormSurfaceSeconds": 1.0,
+    "wormBurrowSeconds": 1.4,
+    "wormSurfaceRange": 12
+  },
+  "limitations": [
+    "This is a bounded record scan, not a complete world replay. First sight can occur after creation and unknown component layouts are excluded.",
+    "Wire activity86 is observed state; assigning its bits to aggression and laying uses the client consumer and native display behavior.",
+    "A local wall-clock fit is affected by network delay and variable server frequency. Queen speed350 and laying cadence1.7 are calibrated approximations, not recovered official constants.",
+    "The Worm wiki establishes underground-only movement and surfacing beneath a target. The exact official surface/burrow timers and distance threshold were not recovered; their runtime values remain explicit local choices.",
+    "User-requested underground/shortcut safety overrides the wiki exception permitting Worms to target Shovel flowers."
+  ]
+}

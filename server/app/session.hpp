@@ -62,6 +62,7 @@ struct LogicalSession {
     std::uint8_t health{};
     std::uint16_t recharge{};
     std::optional<std::uint32_t> counter;
+    bool disabled{};
   };
   std::array<PetalSlotProjection, world::active_loadout_slots> petal_slots{};
   float view_zoom{1};

@@ -73,10 +73,11 @@
       "evidence": "reports/local/w1-all/W1-world-stages.json: component 4 x/y and camera 94/95 were sent as 20736/24320 and rendered at the world point; simulation and wire units are 1:1 in the W1 consumer sample"
     },
     "movement.maxSpeed": {
-      "value": 220.0,
+      "value": 312.5,
       "unit": "simulation-units/s",
-      "status": "LOCAL-CHOICE",
-      "note": "G3 development speed; the original server movement speed and acceleration are not recovered."
+      "status": "MEASURED",
+      "note": "Fit to 3\u20134 second straight movement in Garden-Shortcut (median 311.98) and Ant-Hell-2 (median 309.39), using median same-tick socket arrival wall times. This is a calibrated default, not an exact recovered official server constant. Near-pointer speed follows frozen f1937 clamp(distance/100,0,1).",
+      "evidence": "docs/protocol/evidence/flower-movement-calibration.json"
     },
     "movement.inputTargetStop": {
       "value": 0.001,

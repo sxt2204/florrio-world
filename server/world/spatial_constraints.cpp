@@ -31,7 +31,7 @@ core::QuadTree* WorldInstance::prepare_mob_placement(MobPlacementIndex* placemen
 
 bool WorldInstance::position_available(core::Vec2 position, double radius, core::EntityId ignore,
                                        const core::QuadTree* index) const {
-  if (!map_->reachable(position, radius)) {
+  if (!map_->reachable(position, radius) || map_->mob_blocked(position, radius)) {
     return false;
   }
   const auto overlaps_body = [&](const sim::Body& body) {
@@ -96,15 +96,14 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
   return point ? spawn_mob_with_radius(kind, rarity, *point, radius, index) : core::EntityId{};
 }
 
-void WorldInstance::separate_bodies() {
+void WorldInstance::separate_bodies(double dt) {
   struct SolidBody {
     sim::Body* body;
     double radius;
     bool fixed;
     bool is_mob;
-    bool removable;
     bool needs_query{true};
-    bool needs_overlap_check{};
+    double remaining_push{};
   };
   std::vector<SolidBody> bodies;
   std::vector<std::size_t> body_by_slot;
@@ -119,14 +118,22 @@ void WorldInstance::separate_bodies() {
     if (!body || !body->alive) {
       continue;
     }
+    const auto brain = mob_brains_.find(id);
+    if (brain != mob_brains_.end() && brain->second.hatch_time > 0 &&
+        brain->second.hatch_time == elapsed_) {
+      continue;
+    }
     // Buried bodies still occupy space for placement and recovery.
     entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
-    if (value.status.burrow_until <= elapsed_) {
+    if (value.status.burrow_until <= elapsed_ &&
+        (brain == mob_brains_.end() || !brain->second.underground)) {
       body_by_slot.resize(static_cast<std::size_t>(id.slot) + 1);
       body_by_slot[id.slot] = bodies.size() + 1;
       const bool is_mob = value.kind == EntityKind::mob;
-      bodies.push_back({body, value.radius, value.map_object == MapObjectKind::target_dummy, is_mob,
-                        is_mob && value.map_object == MapObjectKind::none});
+      // A Worm is anchored while surfaced; only its underground AI moves it.
+      const bool fixed = value.map_object == MapObjectKind::target_dummy || value.mob == Mob::worm;
+      bodies.push_back({body, value.radius, fixed, is_mob,
+                        true, std::min(value.radius * 0.25, 160.0 * dt)});
     }
   }
   if (bodies.empty()) {
@@ -155,6 +162,16 @@ void WorldInstance::separate_bodies() {
     }
   }
   std::vector<std::size_t> candidates;
+  const auto push = [&](SolidBody& entry, core::Vec2 displacement) {
+    if (entry.fixed || entry.remaining_push <= 0) return;
+    auto& body = *entry.body;
+    const auto before = body.position;
+    displacement = core::clamp_length(displacement, entry.remaining_push);
+    body.position = entry.is_mob
+                        ? map_->resolve_mob_move(before, displacement, entry.radius)
+                        : map_->resolve_move(before, displacement, entry.radius);
+    entry.remaining_push = std::max(0.0, entry.remaining_push - (body.position - before).length());
+  };
   const auto update_position = [&](SolidBody& entry, core::Vec2 before) {
     const auto& body = *entry.body;
     if (body.position == before) {
@@ -163,13 +180,11 @@ void WorldInstance::separate_bodies() {
     const auto bounds = core::aabb_around(body.position, entry.radius);
     entity_index_.update(body.id.slot, bounds);
     entry.needs_query = true;
-    entry.needs_overlap_check = true;
     // Pairs are resolved by the lower slot. Leave it queued for the next pass
     // when it has already been visited or gained a neighbor mid-query.
     (void)entity_index_.any(bounds, [&](std::size_t slot) {
       if (const auto index = solid_index(slot)) {
         auto& neighbor = bodies[index - 1];
-        neighbor.needs_overlap_check = true;
         if (slot < body.id.slot) {
           neighbor.needs_query = true;
         }
@@ -178,9 +193,15 @@ void WorldInstance::separate_bodies() {
     });
     return true;
   };
-  // Several passes propagate corrections through a crowd. Each displacement is
-  // swept against the original map; a wall transfers the remaining correction
-  // to the other body instead of trapping half of the overlap against it.
+  const auto maternal_egg = [&](core::EntityId egg, core::EntityId queen) {
+    const auto brain = mob_brains_.find(egg);
+    const auto* value = profile(egg);
+    return value && value->mob == Mob::ant_egg && brain != mob_brains_.end() &&
+           brain->second.summoner == queen;
+  };
+  // Propagate local corrections through the crowd, with one displacement budget
+  // per body for the entire tick. Residual penetration relaxes over later ticks;
+  // finding a distant empty spawn point here makes crowded mobs visibly jump.
   for (unsigned pass = 0; pass < 16; ++pass) {
     bool changed = false;
     for (auto& left : bodies) {
@@ -207,16 +228,13 @@ void WorldInstance::separate_bodies() {
         if (left.fixed && right.fixed) {
           continue;
         }
+        if (maternal_egg(first.id, second.id) || maternal_egg(second.id, first.id)) continue;
         const auto delta = first.position - second.position;
         const double combined_radius = left.radius + right.radius;
         if (delta.squared_length() > combined_radius * combined_radius) {
           continue;
         }
         const double distance = delta.length();
-        if (distance + 1e-6 < combined_radius) {
-          left.needs_overlap_check = true;
-          right.needs_overlap_check = true;
-        }
         const double depth = combined_radius - distance;
         if (depth <= 1e-6) {
           continue;
@@ -229,20 +247,13 @@ void WorldInstance::separate_bodies() {
                                  : right.radius * right.radius /
                                        (left.radius * left.radius + right.radius * right.radius);
         const auto before = first.position;
-        if (!left.fixed) {
-          first.position =
-              map_->resolve_move(before, direction * ((depth + 0.01) * share), left.radius);
-        }
+        push(left, direction * ((depth + 0.01) * share));
         const double moved = std::max(0.0, (first.position - before).dot(direction));
         const auto other_before = second.position;
-        if (!right.fixed) {
-          second.position =
-              map_->resolve_move(other_before, direction * -(depth + 0.01 - moved), right.radius);
-        }
+        push(right, direction * -(depth + 0.01 - moved));
         const double other_moved = std::max(0.0, (other_before - second.position).dot(direction));
         if (!left.fixed && moved + other_moved < depth) {
-          first.position = map_->resolve_move(
-              first.position, direction * (depth + 0.01 - moved - other_moved), left.radius);
+          push(left, direction * (depth + 0.01 - moved - other_moved));
         }
         changed |= update_position(left, before);
         changed |= update_position(right, other_before);
@@ -250,33 +261,6 @@ void WorldInstance::separate_bodies() {
     }
     if (!changed) {
       break;
-    }
-  }
-  // Recover bodies still overlapping after the passes. A remaining overlap
-  // was either seen during resolution or introduced by one of its displacements.
-  for (auto& entry : bodies) {
-    if (!entry.body || !entry.needs_overlap_check || entry.fixed) {
-      continue;
-    }
-    auto& body = *entry.body;
-    const bool overlap =
-        entity_index_.any(core::aabb_around(body.position, entry.radius), [&](std::size_t slot) {
-          const auto index = solid_index(slot);
-          if (slot == body.id.slot || index == 0) {
-            return false;
-          }
-          const auto& other = bodies[index - 1];
-          return (other.body->position - body.position).length() + 1e-6 <
-                 entry.radius + other.radius;
-        });
-    if (!overlap) {
-      continue;
-    }
-    if (const auto position = free_near(body.position, entry.radius, body.id, &entity_index_)) {
-      body.position = *position;
-      entity_index_.update(body.id.slot, core::aabb_around(body.position, entry.radius));
-    } else if (entry.removable) {
-      remove(entry);
     }
   }
 }
@@ -287,7 +271,7 @@ std::uint32_t WorldInstance::flower_appearance(core::LifeId life) const {
   // 16 -> type 43, 16384 -> type 100). See combat-projection.md.
   std::uint32_t flags = 0;
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life) {
+    if (slot.owner_life != life || !petal_enabled(slot) || petals_disabled(life)) {
       continue;
     }
     switch (slot.kind) {

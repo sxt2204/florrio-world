@@ -158,9 +158,11 @@ void mob_projectiles() {
 void mob_summons() {
   auto instance = make_world();
   const auto start = instance->bodies().find(player(*instance).body)->position;
+  instance->profile(player(*instance).body)->health =
+      instance->profile(player(*instance).body)->max_health = 1e9;
   instance->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::common,
                                    start + core::Vec2{320, 0});
-  step(*instance, 100);
+  step(*instance, 24);
   check(events(*instance, "mob-summon") >= 1, "Queen Ant lays eggs over time");
   check(first_mob_named(*instance, "Ant Egg").valid() ||
             first_mob_named(*instance, "Soldier Ant").valid(),
@@ -451,8 +453,10 @@ void ant_hole_lifetime_budget() {
 
 void queen_eggs_and_hornet_parent_caps() {
   auto queens = calibration_world();
-  queens->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::rare, {4400, 3000});
-  queens->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::rare, {5400, 3000});
+  queens->profile(player(*queens).body)->health = 1e9;
+  queens->profile(player(*queens).body)->max_health = 1e9;
+  queens->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::rare, {3500, 3000});
+  queens->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::rare, {3000, 3500});
   step(*queens, 24);
   check(mobs_of_kind(*queens, w::Mob::ant_egg) == 2,
         "two Queens each lay an egg without consuming one global species cap");
@@ -485,6 +489,106 @@ void queen_eggs_and_hornet_parent_caps() {
   step(*hornets, 80);
   check(mobs_of_kind(*hornets, w::Mob::hornet) == 13,
         "living bound Hornets prevent further summons independently per mother");
+}
+
+void queen_laying_and_hatch_positions() {
+  auto idle = calibration_world();
+  const auto distant = idle->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::common,
+                                                    {5400, 3000});
+  step(*idle, 80);
+  check(mobs_of_kind(*idle, w::Mob::ant_egg) == 0 && events(*idle, "mob-summon") == 0,
+        "a Queen without a target does not lay eggs");
+  check(idle->profile(distant) != nullptr, "the idle Queen survives the observation");
+
+  auto instance = calibration_world();
+  const auto flower = player(*instance).body;
+  instance->profile(flower)->health = instance->profile(flower)->max_health = 1e9;
+  const auto queen = instance->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::common,
+                                                      {3540, 3000});
+  instance->profile(queen)->damage = 0;
+  step(*instance, 6);
+  const auto warm = instance->bodies().find(queen)->position;
+  step(*instance, 8);
+  const double distance = (instance->bodies().find(queen)->position - warm).length();
+  check(distance > 137 && distance < 141,
+        "the Queen sustains the Ant-Hell-2 fitted chase speed before laying");
+
+  core::EntityId egg;
+  for (int index = 0; index < 15 && !egg.valid(); ++index) {
+    step(*instance, 1);
+    egg = first_mob_named(*instance, "Ant Egg");
+  }
+  check(egg.valid(), "an aggressive Queen creates an egg entity");
+  if (!egg.valid()) return;
+  const auto egg_position = instance->bodies().find(egg)->position;
+  const double laid_at = instance->elapsed();
+  const auto queen_position = instance->bodies().find(queen)->position;
+  const auto facing = instance->bodies().find(queen)->facing;
+  check((egg_position - queen_position).dot(facing) < 0,
+        "the Queen lays at the rear of her body");
+  check((instance->view(queen)->mob_state & 2) != 0,
+        "laying sets the original client's mob activity bit");
+  step(*instance, 4);
+  check((instance->bodies().find(queen)->position - queen_position).length() < 1e-7,
+        "a Queen remains still during the laying window");
+  step(*instance, 14);
+  check(instance->profile(egg) != nullptr,
+        "the egg is still visible before its one-second hatch timer");
+  bool hatched = false;
+  for (int index = 0; index < 4 && !hatched; ++index) {
+    step(*instance, 1);
+    for (const auto& event : instance->events()) {
+      if (event.type != "mob-hatch") continue;
+      const auto* soldier = instance->bodies().find(event.entity);
+      check(soldier && (soldier->position - egg_position).length() < 1e-7,
+            "the first hatchling snapshot uses the egg's exact position");
+      check(instance->elapsed() - laid_at >= 0.99 && instance->elapsed() - laid_at <= 1.06,
+            "Queen eggs hatch after approximately one second");
+      hatched = true;
+    }
+  }
+  check(hatched, "the Queen's egg hatches on schedule");
+}
+
+void worm_surface_cycle() {
+  auto instance = calibration_world();
+  const auto flower = player(*instance).body;
+  instance->profile(flower)->health = instance->profile(flower)->max_health = 1e9;
+  const auto worm = instance->spawn_mob_from_catalog(w::Mob::worm, w::Rarity::common,
+                                                     {3400, 3000});
+  instance->profile(worm)->damage = 0;
+  step(*instance, 1);
+  check((instance->view(worm)->effect_flags & 8) != 0,
+        "a Worm starts below ground and projects the native burrow flag");
+  bool surfaced = false;
+  core::Vec2 target_at_surface;
+  core::Vec2 surface_position;
+  for (int index = 0; index < 40 && !surfaced; ++index) {
+    const auto target_before_step = instance->bodies().find(flower)->position;
+    step(*instance, 1);
+    for (const auto& event : instance->events()) {
+      if (event.type != "mob-surface") continue;
+      target_at_surface = target_before_step;
+      surface_position = event.position;
+      surfaced = true;
+    }
+  }
+  check(surfaced, "a Worm surfaces when it reaches its target");
+  if (!surfaced) return;
+  check((instance->view(worm)->effect_flags & 8) == 0,
+        "surfacing clears the native underground flag");
+  const auto position = instance->bodies().find(worm)->position;
+  check((surface_position - target_at_surface).length() <= 12,
+        "a Worm surfaces directly beneath the flower");
+  instance->profile(flower)->status.burrow_until = instance->elapsed() + 3;
+  step(*instance, 8);
+  check((instance->bodies().find(worm)->position - position).length() < 1e-7 &&
+            (instance->view(worm)->effect_flags & 8) == 0,
+        "a surfaced Worm remains still when its target hides");
+  step(*instance, 14);
+  check((instance->view(worm)->effect_flags & 8) != 0 &&
+            events(*instance, "mob-burrow") > 0,
+        "the Worm burrows again after its surface window");
 }
 
 void hornet_prediction_and_recoil() {
@@ -742,9 +846,8 @@ void underground_target_selection() {
     instance->profile(player(*instance).body)->status.burrow_until = instance->elapsed() + 2;
     const auto mob = instance->spawn_mob_from_catalog(kind, w::Rarity::common, {3400, 3000});
     step(*instance, 4);
-    check(kind == w::Mob::worm ? instance->bodies().find(mob)->position.x < 3400
-                              : instance->bodies().find(mob)->position.x > 3400,
-          "only an underground Worm acquires a flower hidden by Shovel");
+    check(instance->bodies().find(mob)->position.x > 3400,
+          "burrowed flowers do not attract Soldier Ants or Worms");
   }
 }
 
@@ -937,6 +1040,8 @@ int main() {
     recorded_ant_hell_motion();
     ant_hole_lifetime_budget();
     queen_eggs_and_hornet_parent_caps();
+    queen_laying_and_hatch_positions();
+    worm_surface_cycle();
     hornet_prediction_and_recoil();
     dandelion_finite_spiral_and_death_burst();
     super_mob_spin_attacks();

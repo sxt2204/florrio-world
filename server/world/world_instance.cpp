@@ -751,7 +751,7 @@ void WorldInstance::apply_input(const InputQueueEntry& entry, double dt) {
   }
   const auto status =
       players_.apply_input(entry.connection, entry.life, entry.input, dt,
-                            220.0 * std::max(0.01, speed_scale), 100.0, 1e-3);
+                            312.5 * std::max(0.01, speed_scale), 100.0, 1e-3);
   if (status == sim::InputApplyStatus::rejected) {
     record("input-rejected", {}, entry.life, map_->spawn_point(),
            static_cast<double>(entry.input.sequence));
@@ -1109,9 +1109,19 @@ void WorldInstance::update_knockback(double dt) {
         (value.kind != EntityKind::player && value.kind != EntityKind::mob)) {
       continue;
     }
+    const auto brain = mob_brains_.find(entity);
+    if (value.status.burrow_until > elapsed_ ||
+        (value.kind == EntityKind::player && map_->shortcut(body->position)) ||
+        (brain != mob_brains_.end() &&
+         (brain->second.underground || value.mob == Mob::worm))) {
+      value.knockback = {};
+      continue;
+    }
     const auto travel = value.knockback * ((1 - retention) / drag);
     const auto before = body->position;
-    body->position = map_->resolve_move(before, travel, value.radius);
+    body->position = value.kind == EntityKind::mob
+                         ? map_->resolve_mob_move(before, travel, value.radius)
+                         : map_->resolve_move(before, travel, value.radius);
     value.knockback = value.knockback * retention;
     if (value.knockback.length() < 1e-3) {
       value.knockback = {};
@@ -1516,7 +1526,7 @@ void WorldInstance::step(double dt) {
   resolve_contacts(dt);
   apply_health_changes();
   settle_deaths();
-  separate_bodies();
+  separate_bodies(dt);
   commit_mob_defeats();
   collect_drops();
   update_spawn_areas();
@@ -1536,6 +1546,14 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   }
   const auto* player = value->kind == EntityKind::player ? players_.find_life(body->life) : nullptr;
   const bool attached = value->projectile_attached && store_.find(value->projectile_source);
+  std::uint8_t mob_state{};
+  bool underground = value->status.burrow_until > elapsed_ ||
+                     (player && map_->shortcut(body->position));
+  if (const auto brain = mob_brains_.find(id); brain != mob_brains_.end()) {
+    mob_state = static_cast<std::uint8_t>((brain->second.aggro ? 1 : 0) |
+        (brain->second.lay_pause_until > elapsed_ ? 2 : 0));
+    underground = underground || brain->second.underground;
+  }
   return WorldEntityView{body->id,
                          body->life,
                          value->kind,
@@ -1564,9 +1582,10 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                          value->status.shield,
                          value->native_web,
                          static_cast<std::uint16_t>((value->status.poisoned(elapsed_) ? 1 : 0) |
-                                                   (value->status.burrow_until > elapsed_ ? 8 : 0)),
+                                                   (underground ? 8 : 0)),
                          attached,
-                         value->projectile_offset};
+                         value->projectile_offset,
+                         mob_state};
 }
 std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;
@@ -1585,6 +1604,7 @@ WorldInstance::petal_slot_status(core::LifeId life) const {
       continue;
     }
     auto& current = status[slot.loadout_slot];
+    current.disabled = !petal_enabled(slot) || petals_disabled(life);
     if (&slot == root) {
       current.counter = static_cast<std::uint32_t>(std::max(0, slot.charges));
     }
@@ -1689,6 +1709,9 @@ core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, co
 }
 core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double radius,
                                         double health) {
+  if (map_->shortcut(position)) {
+    throw std::invalid_argument("Mobs cannot spawn in a shortcut");
+  }
   const auto& definition = mob_definition(kind);
   const auto& first = definition.rarities[Rarity::common];
   const auto entity = spawn_entity(EntityKind::mob, definition.name, position, radius, health);
@@ -1897,6 +1920,9 @@ core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 p
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
   value.petal = definition.kind;
+  // Leave time for the native arrival animation before proximity collection.
+  // A drop created by settle_deaths must survive this tick's pickup phase.
+  value.next_action_time = elapsed_ + 0.3;
   const auto key =
       drop_epoch_ + ":" + std::to_string(id_.value()) + ":drop:" + std::to_string(++drop_sequence_);
   drops_.push_back({entity, value.name, rarity, position, owner, key, kind, 1});

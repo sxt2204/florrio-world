@@ -74,6 +74,31 @@ bool activation_satisfied(PetalActivation activation, const sim::PlayerRecord& p
 
 }  // namespace
 
+bool WorldInstance::petal_enabled(const PetalSlot& slot) const {
+  if (slot.kind == Petal::none) return false;
+  if (petal_definition(slot.kind).stackable) return true;
+  for (const auto& other : petal_slots_) {
+    if (other.owner_life != slot.owner_life || other.kind != slot.kind || &other == &slot) {
+      continue;
+    }
+    if (other.rarity > slot.rarity ||
+        (other.rarity == slot.rarity &&
+         (other.loadout_slot < slot.loadout_slot ||
+          (other.loadout_slot == slot.loadout_slot && &other < &slot)))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool WorldInstance::petals_disabled(core::LifeId life) const {
+  const auto* owner = players_.find_life(life);
+  const auto* body = owner ? store_.find(owner->body) : nullptr;
+  const auto* value = owner ? profile(owner->body) : nullptr;
+  return !owner || owner->phase != sim::PlayerPhase::alive || !body || !value ||
+         value->status.burrow_until > elapsed_ || map_->petals_disabled(body->position);
+}
+
 void WorldInstance::update_petals(double dt) {
   // Derived flower attributes depend on the equipped set, so recompute them at
   // the start of every tick. Five slots per live flower is cheap.
@@ -103,7 +128,23 @@ void WorldInstance::update_petals(double dt) {
     }
   }
   std::vector<std::size_t> nearby_mobs;
+  const auto disable_slot = [&](PetalSlot& slot) {
+    if (slot.disabled) return;
+    slot.disabled = true;
+    // Disabling is not a petal death: Egg summons and break explosions must
+    // not trigger when entering a shortcut or suppressing a redundant copy.
+    erase_entity(slot.entity);
+    slot.entity = {};
+    slot.active_seconds = 0;
+    slot.attack_timer = 0;
+    slot.ability_timer = 0;
+    if (slot.kind == Petal::root) slot.charges = 0;
+    slot.reload_duration = slot.reload_seconds * stats(slot.owner_life).reload_multiplier;
+    slot.reload_remaining = slot.reload_duration;
+    slot.swapped_reload = false;
+  };
   for (auto& slot : petal_slots_) {
+    if (!petal_enabled(slot) || petals_disabled(slot.owner_life)) continue;
     if (slot.kind == Petal::yin_yang && slot.copy_index == 0) {
       ++yin_yang_counts[slot.owner_life];
     }
@@ -136,6 +177,18 @@ void WorldInstance::update_petals(double dt) {
     const auto* player = players_.find_life(slot.owner_life);
     auto* owner = player ? store_.find(player->body) : nullptr;
     if (!player || !owner || player->phase != sim::PlayerPhase::alive) {
+      continue;
+    }
+    if (!petal_enabled(slot) || petals_disabled(slot.owner_life)) {
+      disable_slot(slot);
+      continue;
+    }
+    if (slot.disabled) {
+      // A re-enabled petal starts its complete recharge now. Time spent
+      // disabled cannot finish either an existing reload or an ability delay.
+      slot.disabled = false;
+      slot.reload_duration = slot.reload_seconds * stats(slot.owner_life).reload_multiplier;
+      slot.reload_remaining = slot.reload_duration;
       continue;
     }
     const auto& behavior_value = petal_behavior(slot.kind);
@@ -249,10 +302,17 @@ void WorldInstance::update_petals(double dt) {
     value->orbit_radius = player->defend   ? combat_rules_.defend_radius
                           : player->attack ? combat_rules_.attack_radius + talents.reach
                                            : combat_rules_.neutral_radius;
-    // Magnet and the burst healers stay close when the flower attacks.
+    // Defensive petals and unlaunched projectiles keep their neutral target
+    // when attacking; they still retract normally in the defensive stance.
     if ((slot.kind == Petal::magnet || slot.kind == Petal::rose ||
-         slot.kind == Petal::dahlia) && !player->defend) {
+         slot.kind == Petal::dahlia || slot.kind == Petal::poo ||
+         slot.kind == Petal::plank || behavior_value.ability == PetalAbility::projectile ||
+         behavior_value.ability == PetalAbility::multi_projectile ||
+         behavior_value.ability == PetalAbility::bouncing_projectile) && !player->defend) {
       value->orbit_radius = combat_rules_.neutral_radius;
+    }
+    if (slot.kind == Petal::sawblade && player->attack && !player->defend) {
+      value->orbit_radius = combat_rules_.attack_radius;
     }
     if (slot.kind == Petal::rock && player->attack && !player->defend) {
       // LOCAL-CHOICE: the wiki establishes a shorter attack extension, but
@@ -1042,10 +1102,8 @@ void WorldInstance::update_petals(double dt) {
     auto* value = owner ? profile(owner->body) : nullptr;
     if (!value) continue;
     value->status.burrow_until = std::max(value->status.burrow_until, until);
-    for (const auto& slot : petal_slots_) {
-      if (slot.owner_life == life && !petal_definition(slot.kind).passive) {
-        if (auto* petal = profile(slot.entity)) petal->orbit = false;
-      }
+    for (auto& slot : petal_slots_) {
+      if (slot.owner_life == life) disable_slot(slot);
     }
     recompute_player_stats(life);
   }
@@ -1078,7 +1136,8 @@ void WorldInstance::update_petals(double dt) {
   for (const auto source : radiation_sources) {
     const auto* value = profile(source);
     const auto* body = store_.find(source);
-    if (!value || !body || !body->alive || value->health <= 0 || value->effect_radius <= 0 ||
+    if (!value || !body || !body->alive ||
+        value->health <= 0 || value->effect_radius <= 0 ||
         (!value->orbit && value->lifetime <= elapsed_)) {
       continue;
     }

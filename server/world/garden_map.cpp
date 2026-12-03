@@ -453,6 +453,23 @@ GardenMap GardenMap::load_from_text(std::string_view text_value, std::string_vie
     area.shape = parse_shape(entry, area.bounds, area.center);
     map.respawns_.push_back(area);
   }
+  const auto triggers = [&](std::string_view key, std::vector<CollisionShape>& output) {
+    const auto* entries = root.find(key);
+    if (!entries) return;
+    if (entries->size() > maximum_polygons) throw core::JsonError("Too many map triggers");
+    for (const auto& entry : entries->items()) {
+      const auto bounds = box(require(entry, "bounds", key), key);
+      const auto center = point(require(entry, "center", key), key);
+      const auto source_shape = parse_shape(entry, bounds, center);
+      if ((source_shape.kind != "rectangle" && source_shape.kind != "polygon") ||
+          source_shape.points.size() < 3) {
+        throw core::JsonError("Unsupported shortcut/resting shape");
+      }
+      output.push_back({bounds, source_shape.points, source_shape.kind == "rectangle"});
+    }
+  };
+  triggers("shortcuts", map.shortcuts_);
+  triggers("disablePetals", map.disabled_petals_);
   map.build_index();
   return map;
 }
@@ -540,6 +557,23 @@ bool GardenMap::blocked(core::Vec2 center, double radius) const {
   return any_collision(core::aabb_around(center, radius), [&](const CollisionShape& shape) {
     return shape_hits(shape, center, radius);
   });
+}
+
+bool GardenMap::shortcut(core::Vec2 center) const {
+  return center.finite() && std::any_of(shortcuts_.begin(), shortcuts_.end(),
+                                      [&](const auto& shape) { return shape_hits(shape, center, 0); });
+}
+
+bool GardenMap::petals_disabled(core::Vec2 center) const {
+  return shortcut(center) ||
+         (center.finite() && std::any_of(disabled_petals_.begin(), disabled_petals_.end(),
+                                       [&](const auto& shape) { return shape_hits(shape, center, 0); }));
+}
+
+bool GardenMap::mob_blocked(core::Vec2 center, double radius) const {
+  const auto hits = [&](const auto& shape) { return shape_hits(shape, center, radius); };
+  return blocked(center, radius) || std::any_of(shortcuts_.begin(), shortcuts_.end(), hits) ||
+         std::any_of(disabled_petals_.begin(), disabled_petals_.end(), hits);
 }
 
 void GardenMap::build_navigation() const {
@@ -684,20 +718,36 @@ core::Vec2 GardenMap::resolve_move(core::Vec2 from, core::Vec2 delta, double rad
   return resolve_move_from_clear(from, delta, radius);
 }
 
+core::Vec2 GardenMap::resolve_mob_move(core::Vec2 from, core::Vec2 delta, double radius) const {
+  if (delta == core::Vec2{} || !delta.finite() || mob_blocked(from, radius)) return from;
+  return resolve_move_from_clear(from, delta, radius, true);
+}
+
 core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
-                                              double radius) const {
+                                              double radius, bool mob) const {
   const double length = delta.length();
   const auto target = from + delta;
   if (!(length > 0) || !std::isfinite(length) || !target.finite()) {
     return from;
   }
+  const auto visit_shapes = [&](const core::Aabb& area, const auto& matches) {
+    if (any_collision(area, matches)) return true;
+    if (mob) {
+      for (const auto* shapes : {&shortcuts_, &disabled_petals_}) {
+        for (const auto& shape : *shapes) {
+          if (shape.bounds.intersects(area) && matches(shape)) return true;
+        }
+      }
+    }
+    return false;
+  };
   const auto path_blocked = [&](core::Vec2 start, core::Vec2 end) {
     if (!bounds_.contains(core::aabb_around(end, radius))) {
       return true;
     }
     const core::Aabb sweep{std::min(start.x, end.x) - radius, std::min(start.y, end.y) - radius,
                            std::max(start.x, end.x) + radius, std::max(start.y, end.y) + radius};
-    return any_collision(sweep, [&](const CollisionShape& shape) {
+    return visit_shapes(sweep, [&](const CollisionShape& shape) {
       if (shape_hits(shape, end, radius)) {
         return true;
       }
@@ -757,7 +807,7 @@ core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
       if (position.y + radius >= bounds_.max_y - contact_tolerance) slide({0, -1});
       // Project onto the actual edge/vertex tangent, including sloping tile
       // borders. Axis-only retries stop completely when both axes enter a wall.
-      (void)any_collision(core::aabb_around(position, radius + contact_tolerance),
+      (void)visit_shapes(core::aabb_around(position, radius + contact_tolerance),
                           [&](const CollisionShape& shape) {
         for (std::size_t a = 0, b = shape.points.size() - 1; a < shape.points.size(); b = a++) {
           const auto edge = shape.points[a] - shape.points[b];

@@ -310,8 +310,8 @@ void commit_failure_and_two_player_race() {
     winner = account;
     return true;
   });
-  instance->step(0.05);
-  check(instance->drops().size() == 1 && events(*instance, "pickup") == 0,
+  step(*instance, 7);
+  check(attempts == 1 && instance->drops().size() == 1 && events(*instance, "pickup") == 0,
         "failed durable commit leaves drop visible and emits no pickup");
   step(*instance, 11);
   check(instance->drops().empty() && attempts == 2 && winner == core::AccountId(1),
@@ -597,20 +597,29 @@ void summon_body_contacts() {
     peaceful->profile(mob)->status.shock_until = peaceful->elapsed() + 2;
     wild.push_back(mob);
   }
-  peaceful->step(0.05);
-  for (const auto& [account, record] : peaceful->players().records()) {
-    (void)account;
-    check(peaceful->profile(record.body)->health == 200,
-          "summon body contacts do not hurt their owner or another flower");
+  for (unsigned tick = 0; tick < 8; ++tick) {
+    std::vector<core::Vec2> before;
+    for (const auto mob : wild) before.push_back(peaceful->bodies().find(mob)->position);
+    peaceful->step(0.05);
+    for (const auto& [account, record] : peaceful->players().records()) {
+      (void)account;
+      check(peaceful->profile(record.body)->health == 200,
+            "summon body contacts do not hurt their owner or another flower");
+    }
+    for (const auto ally : friends) {
+      check(peaceful->profile(ally)->health == 100,
+            "summons sharing or differing in owner do not damage each other");
+    }
+    for (std::size_t index = 0; index < wild.size(); ++index) {
+      check(peaceful->profile(wild[index])->health == 100,
+            "wild mobs do not damage one another while their bodies separate");
+      check((peaceful->bodies().find(wild[index])->position - before[index]).length() <= 8,
+            "wild mob contact separation moves smoothly across ticks");
+    }
   }
-  for (const auto ally : friends) {
-    check(peaceful->profile(ally)->health == 100,
-          "summons sharing or differing in owner do not damage each other");
-  }
-  check(peaceful->profile(wild[0])->health == 100 && peaceful->profile(wild[1])->health == 100 &&
-            (peaceful->bodies().find(wild[0])->position -
-             peaceful->bodies().find(wild[1])->position).length() >= 60,
-        "wild mobs separate normally without newly damaging one another");
+  check((peaceful->bodies().find(wild[0])->position -
+         peaceful->bodies().find(wild[1])->position).length() >= 60,
+        "wild mobs fully separate over successive ticks");
 }
 
 void retaliation_targets_current_owner() {

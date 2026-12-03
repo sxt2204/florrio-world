@@ -192,7 +192,7 @@ void healing_summons_reload_and_pickup() {
   });
   const auto center = collector->bodies().find(player(*collector).body)->position;
   collector->spawn_drop(w::Petal::basic, w::Rarity::common, center + core::Vec2{900, 0});
-  collector->step(.05);
+  steps(*collector, 7);
   check(picked && collector->drops().empty(), "magnetism extends authoritative pickup range");
   auto summoner = make_world({27});
   const auto life = player(*summoner).life;

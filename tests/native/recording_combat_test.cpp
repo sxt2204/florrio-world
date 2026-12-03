@@ -268,15 +268,13 @@ void live_buffs_and_health_growth() {
              attr(w::Petal::magnet, w::Rarity::rare, "pick_up_range")) &&
             near(world->player_stats(life).aggro_multiplier,
                  1 - attr(w::Petal::poo, w::Rarity::rare, "mob_aggro_range")),
-        "Magnet and Poo select the strongest live petal instead of stacking");
+        "Magnet and Poo enable only their highest-rarity equipped copy");
   world->profile(magnet)->health = 0;
   world->profile(poo)->health = 0;
   world->step(.05);
-  check(near(world->player_stats(life).pickup_bonus,
-             attr(w::Petal::magnet, w::Rarity::common, "pick_up_range")) &&
-            near(world->player_stats(life).aggro_multiplier,
-                 1 - attr(w::Petal::poo, w::Rarity::common, "mob_aggro_range")),
-        "destroyed/recharging Magnet and Poo stop contributing immediately");
+  check(near(world->player_stats(life).pickup_bonus, 0) &&
+            near(world->player_stats(life).aggro_multiplier, 1),
+        "recharging Magnet and Poo stop contributing without enabling weaker copies");
 
   auto growth = make_world();
   auto* flower = growth->profile(player(*growth).body);

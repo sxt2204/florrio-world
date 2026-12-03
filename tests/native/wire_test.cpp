@@ -264,16 +264,16 @@ void combat_feedback_bytes() {
   require(wire::damage_number_command(32769, 10) ==
               unhex("11018000000000002041"),
           "Damage number command changed wire layout");
-  require(wire::drop_state_delta(32772, true, 32769) ==
-              unhex("0480000018013d010081800201"),
-          "Pickup target state changed wire layout");
+  require(wire::drop_state_delta(32772, true, 3) ==
+              unhex("0480000018013d01000301"),
+          "Collected drop count changed wire layout");
   const auto equipped = wire::equipment_delta(32769, equipment);
   require(equipped.size() == 54 && equipped[8] == 1 && equipped[20] == 1 &&
               equipped[22] == 0 &&
               equipped[51] == 0 && equipped[52] == 1 && equipped[53] == 1,
           "Five Basic equipment slots did not use sparse nested descriptors");
-  rejects([&] { (void)wire::drop_state_delta(32772, true); },
-          "Collected drop accepted a missing animation target");
+  rejects([&] { (void)wire::drop_state_delta(32772, true, 0); },
+          "Collected drop accepted an empty stack");
   rejects([&] { (void)wire::hit_flash_command(32769, 0, 100); },
           "Hit flash accepted nonpositive damage");
 }

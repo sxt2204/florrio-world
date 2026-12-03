@@ -40,7 +40,9 @@ npm run compile:map
 
 ## 4. 碰撞语义与验收样本
 
-`server/world/garden_map.cpp` 使用 `core::QuadTree` 按多边形 AABB 建立索引，`blocked()` 再做圆-矩形/圆-多边形精确测试，`resolve_move()` 以不超过半径一半的步长前进并允许沿单轴滑动。圆半径由实体 profile 提供（玩家本地默认 25），与 UI 绘制尺寸分开。
+`server/world/garden_map.cpp` 使用 `core::QuadTree` 按多边形 AABB 建立索引，`blocked()` 再做圆-矩形/圆-多边形精确测试。`resolve_move()` 检查圆形身体的扫掠路径，并允许沿碰撞边切线滑动。圆半径由实体 profile 提供（玩家基础半径 25），与 UI 绘制尺寸分开。
+
+编译数据的 `shortcuts` 和 `disablePetals` 保留为独立区域。花朵进入时禁用花瓣；怪物的 `mob_blocked()` 与 `resolve_mob_move()` 把区域作为额外障碍，生成位置检查也使用相同约束，防止穿过狭窄 shortcut 或在其中刷怪。
 
 原生测试 `tests/native/world_test.cpp::map_contract` 固定以下样本：
 

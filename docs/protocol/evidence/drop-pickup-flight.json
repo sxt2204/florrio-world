@@ -1,0 +1,109 @@
+{
+  "schema": "world.drop-pickup-flight-evidence/1",
+  "clientBuild": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "staticEvidence": [
+    "f1412 field60 writes component17+15 as u8; field61 writes component17+16 as varuint.",
+    "f1967 reads the collected bit to ease the card scale toward zero; it reads the card position from the entity transform.",
+    "Component17+16 is a stack count. It is not resolved as an entity handle by this renderer."
+  ],
+  "recording": {
+    "path": "data/local/recording/Ant-Hell-2/events.ndjson",
+    "eventsSha256": "ae6752a064b11deecaf3bc406e23d3ec06f944a409e1e8448c00ef3710866219",
+    "method": "Decode each physical socket through the shared transport codec. Read only exact full mask 0x2004a (radius/transform/style/drop), variant0, bounded descriptor, and a checked following boundary. Read sparse updates only for those confirmed drop handles, retaining the checked following boundary.",
+    "fullObservations": 2695,
+    "count61Observations": {
+      "1": 2510,
+      "2": 135,
+      "3": 45,
+      "4": 5
+    },
+    "fullSample": {
+      "seq": 2079,
+      "ms": 43964,
+      "epoch": 1,
+      "tick": 45674371,
+      "h": 1091438792,
+      "mask": "0x2004a",
+      "type": 24,
+      "rarity": 1,
+      "collected": 0,
+      "value61": 1,
+      "x": 23821.34375,
+      "y": 22898.61328125
+    },
+    "collectedCoordinateSamples": [
+      {
+        "seq": 3679,
+        "ms": 56519,
+        "epoch": 1,
+        "tick": 45674648,
+        "h": 1009041592,
+        "fields": {
+          "23": 20784.6328125,
+          "24": 18804.80078125,
+          "60": 1
+        }
+      },
+      {
+        "seq": 3676,
+        "ms": 56518,
+        "epoch": 1,
+        "tick": 45674649,
+        "h": 1009041592,
+        "fields": {
+          "23": 20770.5078125,
+          "24": 18817.173828125,
+          "60": 1
+        }
+      },
+      {
+        "seq": 3684,
+        "ms": 56568,
+        "epoch": 1,
+        "tick": 45674650,
+        "h": 1009041592,
+        "fields": {
+          "23": 20758.626953125,
+          "24": 18824.54296875,
+          "60": 1
+        }
+      },
+      {
+        "seq": 3713,
+        "ms": 56941,
+        "epoch": 1,
+        "tick": 45674651,
+        "h": 1009041592,
+        "fields": {
+          "23": 20746.556640625,
+          "24": 18830.845703125,
+          "60": 1
+        }
+      },
+      {
+        "seq": 3719,
+        "ms": 56941,
+        "epoch": 1,
+        "tick": 45674652,
+        "h": 1009041592,
+        "fields": {
+          "23": 20734.853515625,
+          "24": 18836.16796875,
+          "60": 1
+        }
+      }
+    ]
+  },
+  "implementation": [
+    "Publish native collected state with count 1 and update the retained native transform toward the collecting flower. Native interpolation supplies motion; f1967 supplies the collection shrink.",
+    "Wait 0.3 seconds before proximity collection so newly created drops are first visible on the ground.",
+    "Retain the presentation for 0.4 seconds after the inventory transaction commits, then delete the native entity."
+  ],
+  "limitations": [
+    "The full-record reader is limited to the named mask and variant, not a complete sequential world replay.",
+    "Repeated full observations are not distinct item creation counts.",
+    "The 0.3/0.4 second windows and direct collector position are local presentation choices; no exact official movement constant is claimed."
+  ],
+  "browserRegression": "tools/client/w2-cases.mjs W2-drop-flight observes the unmodified native Canvas: ground card, collected count, transform endpoint, flight samples approaching the flower, delayed deletion and one inventory commit."
+}

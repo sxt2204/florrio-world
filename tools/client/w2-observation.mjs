@@ -87,7 +87,7 @@ export async function readCombatScene(page) {
           drop: drop ? {
             pointer: drop, type: Module.HEAPU8[drop + 12],
             rarity: Module.HEAPU8[drop + 13], variant: Module.HEAPU8[drop + 14],
-            collected: Module.HEAPU8[drop + 15], target: u32(drop + 16),
+            collected: Module.HEAPU8[drop + 15], count: u32(drop + 16),
             renderer: u32(drop + 32),
           } : null,
         });
@@ -97,6 +97,7 @@ export async function readCombatScene(page) {
       const slot = u32(u32(root + 168) + index * 4);
       return {
         slot: Module.HEAPU8[slot + 148],
+        flags: Module.HEAPU8[slot + 16],
         health: Module.HEAPU8[slot + 17],
         progress: Module.HEAPU16[(slot + 18) >>> 1],
       };
@@ -140,6 +141,8 @@ export async function readCombatScene(page) {
 export async function installNativeCanvasProbe(page) {
   await page.evaluate(() => {
     const paths = new WeakMap(), current = new WeakMap(), circles = new WeakMap();
+    const sourceIds = new WeakMap();
+    let nextSourceId = 1;
     const strokes = [], dots = [], discs = [], draws = [], images = [], stats = {};
     const observePath = (prototype, storage, name) => {
       const original = prototype[name];
@@ -175,6 +178,7 @@ export async function installNativeCanvasProbe(page) {
       const result = drawImage.apply(this, args);
       if (this.canvas.id === 'canvas' && this.globalAlpha > 0.01) {
         const [source] = args;
+        if (!sourceIds.has(source)) sourceIds.set(source, nextSourceId++);
         const destination = args.length === 9 ? args.slice(5) : args.length === 5
           ? args.slice(1) : [...args.slice(1), source.width, source.height];
         const matrix = this.getTransform();
@@ -186,7 +190,8 @@ export async function installNativeCanvasProbe(page) {
           ? Array.from(this.getImageData(Math.round(matrix.e), Math.round(matrix.f), 1, 1).data)
           : null;
         images.push({ now: performance.now(), alpha: this.globalAlpha,
-          source: { type: source.constructor.name, width: source.width, height: source.height },
+          source: { id: sourceIds.get(source), type: source.constructor.name,
+            width: source.width, height: source.height },
           destination, centerX, centerY, originPixel,
           matrix: [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f] });
         if (images.length > 2000) images.splice(0, images.length - 2000);

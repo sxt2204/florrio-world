@@ -173,6 +173,19 @@ inline std::vector<std::uint8_t> entity_render_flags_delta(std::uint32_t handle,
       .u8(flags).varuint(1).bytes;
 }
 
+inline std::vector<std::uint8_t> entity_layer_delta(std::uint32_t handle, std::uint8_t layer) {
+  if (!handle) throw std::runtime_error("Invalid entity layer projection");
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(32u ^ 1u)
+      .u8(layer).varuint(1).bytes;
+}
+
+// Component 24 is the native mob animation state (Queen Ant's laying bit).
+inline std::vector<std::uint8_t> mob_state_delta(std::uint32_t handle, std::uint8_t state) {
+  if (!handle) throw std::runtime_error("Invalid mob state projection");
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(86u ^ 1u)
+      .u8(state).varuint(1).bytes;
+}
+
 // f1412 field96 stores component26 +12 as u16le. Its bit8 selects the
 // original underground dot via f1430/f1967/f2586; bit1 selects the original
 // poison tint through f874/f633, independently of ordinary face flags.
@@ -318,16 +331,16 @@ inline std::vector<std::uint8_t> drop_appearance_delta(std::uint32_t handle, std
       .bytes;
 }
 
-// Component 17 +15/+16 hold collected state and its target entity handle.
-// Send this before deletion and retain the drop for its pickup animation.
+// Component 17 +15/+16 hold collected state and stack count. The recorded
+// pickup also changes fields 23/24; the native transform supplies the flight.
 inline std::vector<std::uint8_t> drop_state_delta(std::uint32_t handle,
                                                  bool collected,
-                                                 std::uint32_t target_handle = 0) {
-  if (!handle || (collected && !target_handle)) {
+                                                 std::uint32_t count = 1) {
+  if (!handle || !count) {
     throw std::runtime_error("Invalid drop state projection");
   }
   return Writer{}.u32(handle).u8(24).varuint(1).varuint(60u ^ 1u)
-      .u8(collected ? 1 : 0).varuint(1u ^ 1u).varuint(target_handle)
+      .u8(collected ? 1 : 0).varuint(1u ^ 1u).varuint(count)
       .varuint(1).bytes;
 }
 

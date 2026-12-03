@@ -70,10 +70,10 @@ struct Client {
     float x{}, y{}, radius{}, zoom{1};
     double world_time{};
     double monotonic_time{};
-    std::uint32_t mob_type{}, projectile_source{}, projectile_attachment{};
+    std::uint32_t mob_type{}, projectile_source{}, projectile_attachment{}, drop_count{};
     std::uint8_t mob_flags{}, projectile_type{}, shield{}, native_web_flags{};
-    std::uint8_t gaze{}, render_layer{}, style_flags{};
-    std::uint8_t petal_slot{}, petal_health{};
+    std::uint8_t gaze{}, render_layer{}, style_flags{}, health{}, health_flags{}, collected{}, mob_state{};
+    std::uint8_t petal_slot{}, petal_health{}, petal_flags{};
     std::uint16_t actions{}, angle{}, recharge_progress{}, effect_flags{};
     bool full{}, arriving{}, player{}, petal{}, drop{}, native_web{};
     wire::Equipment equipment{};
@@ -135,13 +135,17 @@ struct Client {
           break;
         case 14:
         case 27:
-        case 28:
-        case 30:
         case 89:
           (void)reader.u8();
           break;
+        case 28:
+          entity.health = reader.u8();
+          break;
+        case 30:
+          entity.health_flags = reader.u8();
+          break;
         case 86:
-          (void)reader.u8();  // Mob state component 24, independent of Web.
+          entity.mob_state = reader.u8();
           break;
         case 102:
           entity.native_web = true;
@@ -164,6 +168,9 @@ struct Client {
           break;
         case 18:
           entity.petal_health = reader.u8();
+          break;
+        case 17:
+          entity.petal_flags = reader.u8();
           break;
         case 16:
           entity.counter = reader.varuint();
@@ -222,8 +229,10 @@ struct Client {
           entity.drop = true;
           break;
         case 60:
-          (void)reader.u8();
-          (void)reader.varuint();
+          entity.collected = reader.u8();
+          break;
+        case 61:
+          entity.drop_count = reader.varuint();
           break;
         case 73:
           (void)reader.take(3);  // Native portal RGB.
@@ -526,6 +535,8 @@ void ready_input_death_continue(w::WorldInstance& world, Client& client) {
   require(sole_player(world).phase == sim::PlayerPhase::dead &&
               world.profile(entity)->health == 0 && world.bodies().find(entity) != nullptr,
           "Death must retain a zero-health body for the original Continue UI");
+  require(client.entities.at(static_cast<std::uint32_t>(handle)).render_layer == 6,
+          "A dead flower must move below loot and living mobs");
   client.send(requests({{3, 65, input(0, 100, 5)}}));
   advance(world, client);
   require(world.bodies().find(entity)->position == corpse && !sole_player(world).attack,
@@ -659,6 +670,25 @@ void projection_arrivals(const std::filesystem::path& path) {
     arriving_drops += entity.drop && entity.full && entity.arriving;
   }
   require(arriving_drops == 1, "New loot did not use the f1412 arrival header");
+
+  const auto position = world.bodies().find(sole_player(world).body)->position;
+  const auto mob = world.spawn_mob(w::Mob::rock, position + core::Vec2{300, 0}, 30, 100);
+  advance(world, client);
+  const auto visible_mob = std::ranges::find_if(client.entities, [](const auto& entry) {
+    return entry.second.mob_type == w::client_mob(w::Mob::rock);
+  });
+  require(visible_mob != client.entities.end() && visible_mob->second.render_layer == 12 &&
+              visible_mob->second.health == 255 && visible_mob->second.health_flags == 2,
+          "Living mobs must render above loot with native health bars");
+  const auto mob_handle = visible_mob->first;
+  world.profile(mob)->health = 0;
+  advance(world, client);
+  const auto& fading_mob = client.entities.at(mob_handle);
+  require(fading_mob.health == 0 && fading_mob.health_flags == 0 &&
+              (fading_mob.style_flags & 1) != 0,
+          "A dying mob must clear its bar in the same update that starts its native fade");
+  for (int tick = 0; tick < 9; ++tick) advance(world, client);
+  require(!client.entities.contains(mob_handle), "The faded mob must release its wire handle");
 }
 
 void recorded_native_projection(const std::filesystem::path& path) {
@@ -951,8 +981,19 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
           "New document did not own movement after replacement");
 
   const auto position = world.bodies().find(body)->position;
-  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, position + core::Vec2{20, 0});
-  world.step(0.05);
+  const auto drop = world.spawn_drop(w::Petal::basic, w::Rarity::unusual,
+                                      position + core::Vec2{20, 0});
+  advance(world, current);
+  require(guests.pickup_count() == 0 && world.view(drop).has_value(),
+          "A newly landed drop must appear before proximity pickup");
+  const auto visible_drop = std::ranges::find_if(current.entities, [](const auto& entry) {
+    return entry.second.drop;
+  });
+  require(visible_drop != current.entities.end() && visible_drop->second.collected == 0 &&
+              visible_drop->second.render_layer == 10 && visible_drop->second.drop_count == 1,
+          "The original drop must be projected on the ground layer before pickup");
+  const auto drop_handle = visible_drop->first;
+  for (int i = 0; i < 6; ++i) world.step(0.05);
   require(guests.pickup_count() == 1 && guests.inventory(identity).size() == 3 &&
               guests.inventory(identity)[1].count == 1 && guests.pending_pickups(identity).size() == 1 &&
               world.drops().empty(),
@@ -960,6 +1001,14 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   const auto confirmed_before_profile = current.tick;
   const auto profiles_before = current.profiles;
   current.publish(false);
+  require(current.entities.contains(drop_handle) &&
+              current.entities.at(drop_handle).collected == 1 &&
+              current.entities.at(drop_handle).drop_count == 1 &&
+              current.entities.at(drop_handle).x ==
+                  static_cast<float>(world.bodies().find(body)->position.x) &&
+              current.entities.at(drop_handle).y ==
+                  static_cast<float>(world.bodies().find(body)->position.y),
+          "Committed loot must retain its native flight toward the collector before deletion");
   // Frozen type-major inventory layout: Basic(type 1), Unusual(rarity 1) is slot 11.
   require(current.profiles == profiles_before + 1 && current.inventory[11] == 1 &&
               std::accumulate(current.inventory.begin(), current.inventory.end(), std::uint64_t{}) == 7 &&
@@ -1336,6 +1385,9 @@ void root_counter_projection(const std::filesystem::path& path) {
   require(active != client.entities.end() && active->second.petal_slot == 0 &&
               active->second.counter == 1,
           "The native slot must display zero Root layers immediately on Ready");
+  require(std::ranges::any_of(client.entities, [](const auto& entry) {
+            return entry.second.petal_slot == 1 && (entry.second.petal_flags & 2);
+          }), "The duplicate Root must use the original disabled-slot flag");
   const auto handle = active->first;
   for (int step = 0; step < 45; ++step) advance(world, client);
   require(client.entities.at(handle).counter == 2 &&
@@ -1346,6 +1398,9 @@ void root_counter_projection(const std::filesystem::path& path) {
   advance(world, client);
   require(client.entities.at(handle).counter == 0,
           "Removing Root must clear its retained native counter through a delta");
+  require(std::ranges::none_of(client.entities, [](const auto& entry) {
+            return (entry.second.petal_flags & 2) != 0;
+          }), "Unequipping a disabled petal must clear the native crossed-slot flag");
 }
 
 void equipment_visibility(const std::filesystem::path& path) {

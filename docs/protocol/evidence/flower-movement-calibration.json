@@ -1,0 +1,134 @@
+{
+  "schema": "world.flower-movement-calibration/1",
+  "clientBuild": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "speedUnitsPerSecond": 312.5,
+  "method": [
+    "Decode each physical WebSocket independently; identify flowers from known full petal owner links.",
+    "Read exact sparse fields 23/24 for each confirmed owner handle, retaining only snapshots that contain both coordinates.",
+    "For each same-tick observation use the median physical-connection arrival wallTimeMs. Do not multiply by an assumed server tick rate.",
+    "Take observed intervals from 3 to 4 seconds with net displacement / sampled path length >= 0.999. Summaries include all such intervals; examples are nearest the median speed, not the fastest arrivals."
+  ],
+  "limitations": [
+    "Intervals overlap and are not independent statistical samples.",
+    "Arrival timing, collisions, turns and abilities cause measurement spread; 312.5 is a fit to normal straight movement, not recovery of the official server constant.",
+    "The sparse coordinate reader is a bounded candidate reader, not a complete sequential entity replay."
+  ],
+  "recordings": [
+    {
+      "path": "data/local/recording/Garden-Shortcut/events.ndjson",
+      "eventsSha256": "74b3227e5c8450a0d8612f55517c9b3d2e738763ef9e34bdd187f8b803a114c0",
+      "owner": 247093243,
+      "coordinateSnapshots": 2786,
+      "straightIntervals": 388,
+      "medianSpeed": 311.9824322012759,
+      "percentile10": 296.3209874049292,
+      "percentile90": 316.60668828410894,
+      "examples": [
+        {
+          "a": {
+            "sequence": 13362,
+            "relativeMs": 106518,
+            "time": 1796211717155.238,
+            "x": 8084.4794921875,
+            "y": 28862.541015625,
+            "tick": 49997396
+          },
+          "b": {
+            "sequence": 13801,
+            "relativeMs": 109650,
+            "time": 1796211720288.208,
+            "x": 8117.884765625,
+            "y": 27885.6796875,
+            "tick": 49997481
+          },
+          "seconds": 3.132969970703125,
+          "straightness": 0.99959881737955,
+          "speed": 311.98266906338927,
+          "tickRate": 27.13080584711881,
+          "unitsPerTick": 11.499203924181288
+        },
+        {
+          "a": {
+            "sequence": 13370,
+            "relativeMs": 106553,
+            "time": 1796211717190.5608,
+            "x": 8085.79296875,
+            "y": 28850.84765625,
+            "tick": 49997397
+          },
+          "b": {
+            "sequence": 13786,
+            "relativeMs": 109577,
+            "time": 1796211720214.2332,
+            "x": 8117.734375,
+            "y": 27908.056640625,
+            "tick": 49997479
+          },
+          "seconds": 3.02367236328125,
+          "straightness": 0.9996309112390177,
+          "speed": 311.98219533916256,
+          "tickRate": 27.119340374237726,
+          "unitsPerTick": 11.504048071741929
+        }
+      ]
+    },
+    {
+      "path": "data/local/recording/Ant-Hell-2/events.ndjson",
+      "eventsSha256": "ae6752a064b11deecaf3bc406e23d3ec06f944a409e1e8448c00ef3710866219",
+      "owner": 975097541,
+      "coordinateSnapshots": 4079,
+      "straightIntervals": 5171,
+      "medianSpeed": 309.3915605965062,
+      "percentile10": 272.193561854002,
+      "percentile90": 335.9056059461227,
+      "examples": [
+        {
+          "a": {
+            "sequence": 25550,
+            "relativeMs": 236168,
+            "time": 1796299985416.2712,
+            "x": 16406.3671875,
+            "y": 17552.568359375,
+            "tick": 45678456
+          },
+          "b": {
+            "sequence": 26018,
+            "relativeMs": 240143,
+            "time": 1796299989391.14,
+            "x": 17628.142578125,
+            "y": 17412.388671875,
+            "tick": 45678535
+          },
+          "seconds": 3.97486865234375,
+          "straightness": 0.9999999992742531,
+          "speed": 309.3915605965062,
+          "tickRate": 19.874870570482443,
+          "unitsPerTick": 15.566972348288155
+        },
+        {
+          "a": {
+            "sequence": 25593,
+            "relativeMs": 236572,
+            "time": 1796299985819.9678,
+            "x": 16486.00390625,
+            "y": 17543.43359375,
+            "tick": 45678462
+          },
+          "b": {
+            "sequence": 25988,
+            "relativeMs": 239915,
+            "time": 1796299989163.2568,
+            "x": 17513.654296875,
+            "y": 17425.5234375,
+            "tick": 45678527
+          },
+          "seconds": 3.3432890625,
+          "straightness": 0.9999999993014587,
+          "speed": 309.39371948564167,
+          "tickRate": 19.441932415917147,
+          "unitsPerTick": 15.913732897885215
+        }
+      ]
+    }
+  ]
+}

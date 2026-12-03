@@ -113,6 +113,120 @@ void fang_waits_for_a_hit() {
         "Fang keeps orbiting an injured flower without granting free Rose-style healing");
 }
 
+void unstackable_selection_and_recharge() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::magnet, w::Rarity::common};
+  loadout[1] = {w::Petal::magnet, w::Rarity::rare};
+  loadout[2] = {w::Petal::magnet, w::Rarity::rare};
+  loadout[3] = {w::Petal::air, w::Rarity::common};
+  loadout[4] = {w::Petal::air, w::Rarity::rare};
+  auto world = make_world(loadout);
+  const auto life = player(*world).life;
+  const auto states = world->petal_states();
+  auto status = world->petal_slot_status(life);
+  check(status[0].disabled && !status[1].disabled && status[2].disabled &&
+            status[3].disabled && !status[4].disabled,
+        "only the first highest-rarity copy of each Unstackable petal is enabled");
+  check(!world->view(states[0].entity) && world->view(states[1].entity) &&
+            !world->view(states[2].entity),
+        "disabled copies have no native world sprite or contact body");
+  check(near(world->player_stats(life).size_delta,
+             attribute(w::Petal::air, w::Rarity::rare, "flower_radius")) &&
+            near(world->player_stats(life).pickup_bonus,
+                 attribute(w::Petal::magnet, w::Rarity::rare, "pick_up_range")),
+        "Unstackable passive and live-body bonuses apply once at the winning rarity");
+
+  world->profile(states[1].entity)->health = 0;
+  world->step(.05);
+  status = world->petal_slot_status(life);
+  check(!status[1].disabled && status[0].disabled && status[2].disabled &&
+            status[1].recharge_progress < 1 &&
+            near(world->player_stats(life).pickup_bonus, 0),
+        "a recharging winner does not enable another equipped Unstackable copy");
+  steps(*world, 40);
+  loadout[1] = {};
+  world->enqueue_loadout(core::AccountId(1), loadout);
+  world->step(.05);
+  status = world->petal_slot_status(life);
+  check(!status[2].disabled && near(status[2].recharge_progress, 0) &&
+            !world->petal_states()[1].entity.valid(),
+        "the next equal-rarity copy starts a full recharge when the winner is unequipped");
+  steps(*world, 20);
+  check(world->petal_slot_status(life)[2].recharge_progress < 1 &&
+            near(world->player_stats(life).pickup_bonus, 0),
+        "time spent disabled does not precharge the newly enabled copy");
+  steps(*world, 12);
+  check(near(world->petal_slot_status(life)[2].recharge_progress, 1) &&
+            near(world->player_stats(life).pickup_bonus,
+                 attribute(w::Petal::magnet, w::Rarity::rare, "pick_up_range")),
+        "the newly enabled copy supplies its effect after completing its own recharge");
+}
+
+void disabling_resets_petals_without_break_effects() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::basic, w::Rarity::common};
+  loadout[1] = {w::Petal::air, w::Rarity::common};
+  loadout[2] = {w::Petal::root, w::Rarity::common};
+  loadout[3] = {w::Petal::beetle_egg, w::Rarity::common};
+  loadout[4] = {w::Petal::magnet, w::Rarity::rare};
+  auto world = make_world(loadout);
+  const auto life = player(*world).life;
+  const auto flower = player(*world).body;
+  steps(*world, 19);
+  world->profile(flower)->status.burrow_until = world->elapsed() + 10;
+  steps(*world, 60);
+  const auto status = world->petal_slot_status(life);
+  check(std::all_of(status.begin(), status.begin() + 5,
+                    [](const auto& slot) { return slot.disabled; }),
+        "burrowing disables every equipped petal including passive Air and Root");
+  check(near(world->player_stats(life).size_delta, 0) &&
+            near(world->player_stats(life).pickup_bonus, 0) &&
+            near(world->player_stats(life).armor, 0),
+        "disabled wearables and orbiting petals supply no flower bonuses");
+  check(std::none_of(world->events().begin(), world->events().end(),
+                     [](const auto& event) { return event.type == "petal-summon"; }),
+        "disabling an Egg does not count as breaking or hatching it");
+  world->profile(flower)->status.burrow_until = 0;
+  world->step(.05);
+  const auto restarting = world->petal_slot_status(life);
+  check(!restarting[0].disabled && near(restarting[0].recharge_progress, 0) &&
+            near(restarting[2].recharge_progress, 0),
+        "emerging starts full petal recharge rather than restoring pre-burrow bodies");
+  steps(*world, 20);
+  check(world->petal_slot_status(life)[0].recharge_progress < 1 &&
+            near(world->player_stats(life).armor, 0),
+        "disabled time cannot finish a petal reload or accumulate Root armor");
+}
+
+void nonextending_attack_petals() {
+  auto world = make_world();
+  world->enqueue_talents(core::AccountId(1), {65});
+  world->step(.05);
+  const auto poo = spawn(*world, w::Petal::poo);
+  const auto plank = spawn(*world, w::Petal::plank);
+  const auto missile = spawn(*world, w::Petal::missile);
+  const auto sawblade = spawn(*world, w::Petal::sawblade);
+  const auto clover = spawn(*world, w::Petal::clover);
+  action(*world, 1, sim::input_attack_bit);
+  world->step(.05);
+  check(near(world->profile(poo)->orbit_radius, world->combat_rules().neutral_radius) &&
+            near(world->profile(plank)->orbit_radius, world->combat_rules().neutral_radius) &&
+            near(world->profile(missile)->orbit_radius, world->combat_rules().neutral_radius),
+        "Poo, Plank and unlaunched Missile remain at neutral radius while attacking");
+  check(world->talent_stats(core::AccountId(1)).reach > 0 &&
+            near(world->profile(sawblade)->orbit_radius, world->combat_rules().attack_radius) &&
+            near(world->profile(clover)->orbit_radius,
+                 world->combat_rules().attack_radius +
+                     world->talent_stats(core::AccountId(1)).reach),
+        "Sawblade ignores Reach while ordinary Clover still extends with it");
+  action(*world, 2, sim::input_defend_bit);
+  world->step(.05);
+  check(near(world->profile(poo)->orbit_radius, world->combat_rules().defend_radius) &&
+            near(world->profile(plank)->orbit_radius, world->combat_rules().defend_radius) &&
+            near(world->profile(missile)->orbit_radius, world->combat_rules().defend_radius),
+        "petals that cannot extend still retract in the defensive stance");
+}
+
 void special_orbits() {
   auto world = make_world();
   const auto magnet = spawn(*world, w::Petal::magnet);
@@ -308,13 +422,18 @@ void shell_shield_and_shovel_burrow() {
         "a ready Shovel enters the distinct underground simulation state");
   check(burrow->view(player(*burrow).body)->effect_flags == 8,
         "Shovel projects the original underground dot through its independent effect flags");
-  check(burrow->profile(basic) && !burrow->profile(basic)->orbit,
-        "other petals cannot contact enemies while the flower is underground");
+  check(!burrow->bodies().find(basic) && !burrow->view(basic),
+        "other petals have no contact body while the flower is underground");
   steps(*burrow, 41);
-  check(burrow->profile(basic) && burrow->profile(basic)->orbit,
-        "petal interactions resume when Shovel's two-second burrow ends");
+  const auto recharging = burrow->petal_states().back();
+  check(!recharging.entity.valid() && recharging.reload_remaining > 0,
+        "petals recharge after Shovel's two-second burrow ends");
   check(burrow->view(player(*burrow).body)->effect_flags == 0,
         "Shovel clears its native underground visual at emergence");
+  steps(*burrow, 60);
+  const auto reloaded = burrow->petal_states().back().entity;
+  check(burrow->profile(reloaded) && burrow->profile(reloaded)->orbit,
+        "petal interactions resume after the post-burrow recharge completes");
 }
 
 void uranium_rate_and_activation() {
@@ -474,8 +593,8 @@ void uranium_deploys_before_shovel() {
     check(world->profile(uranium) && !world->profile(uranium)->orbit &&
               world->profile(uranium)->lifetime > world->elapsed(),
           "a ready Uranium deploys before burrow independently of equipped slot order");
-    check(world->profile(basic) && !world->profile(basic)->orbit,
-          "other orbit bodies retract before contacts of the same burrow tick");
+    check(!world->profile(basic) && !world->bodies().find(basic),
+          "other orbit bodies are disabled before contacts of the same burrow tick");
   }
 }
 
@@ -522,6 +641,9 @@ int main() {
   leaf_rate_and_owner();
   yucca_stance_and_cooldown();
   fang_waits_for_a_hit();
+  unstackable_selection_and_recharge();
+  disabling_resets_petals_without_break_effects();
+  nonextending_attack_petals();
   special_orbits();
   orb_activation_and_projectile_radius();
   healing_activation_and_attack_radius();

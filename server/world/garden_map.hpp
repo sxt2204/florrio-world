@@ -114,14 +114,19 @@ class GardenMap {
   // leaves the map bounds. Candidate lookup goes through the spatial index; the
   // exact polygon test is still run for every candidate.
   [[nodiscard]] bool blocked(core::Vec2 center, double radius) const;
+  [[nodiscard]] bool shortcut(core::Vec2 center) const;
+  [[nodiscard]] bool petals_disabled(core::Vec2 center) const;
+  // Shortcut/resting areas are traversable by flowers, but solid to mobs.
+  [[nodiscard]] bool mob_blocked(core::Vec2 center, double radius) const;
   // Populate the shared navigation cache before a map starts serving players.
   void prepare_navigation() const;
   // A normal flower can reach this point from a spawn/portal entrance and the
   // destination has clearance for radius. Exact sweeps validate navigation links.
   [[nodiscard]] bool reachable(core::Vec2 center, double radius = 25) const;
-  // Applies `delta` from `from`, stopping at the first blocked step and sliding
-  // along a free axis when possible. The returned point is always free.
+  // Applies `delta` from `from`, stopping at first contact and sliding along
+  // the surface tangent when possible. A clear starting point remains clear.
   [[nodiscard]] core::Vec2 resolve_move(core::Vec2 from, core::Vec2 delta, double radius) const;
+  [[nodiscard]] core::Vec2 resolve_mob_move(core::Vec2 from, core::Vec2 delta, double radius) const;
 
  private:
   GardenMap() = default;
@@ -138,7 +143,7 @@ class GardenMap {
   [[nodiscard]] bool any_collision(const core::Aabb& area, Predicate&& matches) const;
   void build_navigation() const;
   [[nodiscard]] core::Vec2 resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
-                                                   double radius) const;
+                                                   double radius, bool mob = false) const;
 
   std::string map_id_;
   std::string source_sha256_;
@@ -149,6 +154,7 @@ class GardenMap {
   core::Aabb playable_region_{};
   core::Vec2 spawn_{};
   std::vector<CollisionShape> collision_;
+  std::vector<CollisionShape> shortcuts_, disabled_petals_;
   std::vector<MapSpawnArea> spawn_areas_;
   std::vector<MapCheckpoint> checkpoints_;
   std::vector<MapWarp> warps_;

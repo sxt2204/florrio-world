@@ -21,19 +21,21 @@ the last `1` ends fields. Values are not JSON and are not host-endian C++ struct
 | --- | --- | --- |
 | 1 | `varuint(appearance_flags)` | f650 installs player component 1 at `entity+64`; f874 passes flags at `+12` to f633. Bits 0/1 drive attack/defend face geometry |
 | 5 | `u8(gaze)` | component 1 `+20` is converted by f874 to `gaze * 2π/255`, independently of body rotation |
+| 17 | `u8(slot_flags)` | component 3 `+16`; bit 1 (`2`) draws the original disabled-slot cross through f2077 |
 | 18,19,21 | `u8(health_fraction), varuint(recharge_progress), u8(slot)` | f838 installs the per-slot HUD record. f2074 draws the remaining-Health mask from field 18 (1–255). f903 supplies the rotating Recharge fill from field 19 (0–65535). A recharging slot sends full health to suppress the Health mask. Active slot indices are zero-based |
 | 26 | `varuint(petal_type), u8(rarity)` | f1238 installs component 5 at `entity+76`; f479 reads the descriptor into `component+12` |
 | 27 | `u8(0)` | component 5 byte `+14`; only the zero state is emitted |
 | 28 | `u8(health_fraction)` | f1068 installs component 6 at `entity+80`; stores byte `+12` |
 | 29 | `u8(0)` | component 6 byte `+13`; normalized shield amount; current world mechanics grant no shield |
 | 30 | `u8(health_flags)` | component 6 byte `+14`; `2` selects the native mob health bar, while players retain the death/Continue behavior |
-| 31,32 | `u8(0), u8(layer)` | component 7 at `entity+84`. Orbiting petals use layer 15 and flowers use layer 16 |
+| 31,32 | `u8(0), u8(layer)` | component 7 at `entity+84`. Dead flowers use layer 6, drops 10, mobs 12, orbiting petals 15 and living flowers 16 |
 | 37,38 | `cstring(name), cstring("")` | component 7 text, bounded to 96 server-side bytes |
 | 52 | `varuint(mob_type), u8(rarity)` | f1234 installs component 14 at `entity+96`; f817 reads descriptor at `component+12` |
 | 53 | `u8(flags & 3)` | component 14 byte `+14`; supported emitter defaults to zero |
 | 59 | `varuint(0), varuint(petal_type), u8(rarity)` | f1067 installs component 17 at `entity+100`; f2093 variant 0 delegates to f479 |
-| 60 | `u8(collected), varuint(target_handle)` | component 17 `+15/+16`; starts and targets the native drop pickup flight |
+| 60,61 | `u8(collected), varuint(count)` | component 17 `+15/+16`; starts the native collection shrink and preserves the stack count. Position fields 23/24 supply the flight |
 | 85 | `u32(owner_handle)` | f613 links an orbiting petal to the followed flower. The renderer orders the followed player's petals above other flowers and below the followed flower |
+| 86 | `u8(mob_state)` | component 24; bit 0 reflects an active target and bit 1 drives Queen Ant's native laying animation |
 
 f479 accepts types 1–118 and rarities 0–9; f817 accepts types 1–84 and rarities
 0–9. Type zero has a special shorter representation and is deliberately excluded
@@ -135,7 +137,15 @@ bytes `+12/+13` to floats by dividing each by 255. The followed player's byte
 absolute maximum-health field here: `max_health` is server authority used to
 normalize health; byte `+13` is the independent shield fraction. Mob
 projections use flags `2` so the original renderer draws its name, rarity and
-health presentation together.
+health presentation together. When a mob dies, the same update sends health
+zero and health flags zero before its retained sprite fades. A dead flower
+also switches to layer 6, beneath mobs and drops.
+
+Disabled equipment sends field 17 bit 1 and removes its active petal entity
+without invoking break effects. Re-enabling clears the bit and starts a full
+fresh recharge; time spent disabled never advances the recharge. This applies
+to redundant Unstackable slots, shortcuts and Shovel's underground interval.
+See `evidence/unstackable-disable.json` for the renderer and recording boundary.
 
 Example complete sparse records (hex, handles 32772–32774):
 
@@ -193,7 +203,15 @@ existing target when its popup is created.
 Component 7 byte `+12` is a timed fade/scale flag, not a relative time. The
 server sets bit 0 on a disappearing nonplayer entity and keeps its last record
 alive for 400 ms, exceeding the native 150 ms fade. Pickup uses component 17's
-collected bit and target handle instead, then follows the same delayed removal.
+collected bit, updates its transform toward the collecting flower, and follows
+the same delayed removal. Field 61 is a stack count, not a target handle: the
+Ant-Hell-2 recording has counts 1–4 and continues sending coordinates alongside
+field 60 after collection. The server retains the committed drop's presentation
+and sends the collector's current position, using the original interpolation
+and shrinking card renderer. Newly created drops wait 300 ms before proximity
+collection so their native arrival is visible. These 300/400 ms server windows
+are local presentation choices, not recovered official constants. See
+`evidence/drop-pickup-flight.json` and the `W2-drop-flight` browser regression.
 
 ## Validation
 

@@ -46,7 +46,8 @@ std::unique_ptr<w::WorldInstance> world() {
   return result;
 }
 
-void check_geometry(const w::WorldInstance& instance) {
+void check_geometry(const w::WorldInstance& instance, bool check_overlaps = true,
+                    double moving_centipede_compression = 0) {
   const auto bodies = instance.visible_entities();
   for (std::size_t i = 0; i < bodies.size(); ++i) {
     const auto& first = bodies[i];
@@ -56,15 +57,27 @@ void check_geometry(const w::WorldInstance& instance) {
     check(!instance.map().blocked(first.position, first.collision_radius),
           "body is in a wall or outside the map");
     check(instance.map().reachable(first.position), "body is inaccessible to a flower");
-    for (std::size_t j = i + 1; j < bodies.size(); ++j) {
+    for (std::size_t j = i + 1; check_overlaps && j < bodies.size(); ++j) {
       const auto& second = bodies[j];
       if (!second.alive ||
           (second.kind != w::EntityKind::mob && second.kind != w::EntityKind::player)) {
         continue;
       }
-      check((first.position - second.position).length() + 1e-5 >=
-                first.collision_radius + second.collision_radius,
-            "solid bodies overlap");
+      const double distance = (first.position - second.position).length();
+      const auto centipede = [](w::Mob kind) {
+        return kind == w::Mob::centipede || kind == w::Mob::centipede_body;
+      };
+      const double radii = first.collision_radius + second.collision_radius;
+      const double tolerance = centipede(first.mob) && centipede(second.mob)
+                                   ? std::max(1e-5, radii * moving_centipede_compression)
+                                   : 1e-5;
+      if (distance + tolerance < radii) {
+        throw std::runtime_error("solid bodies overlap at tick " + std::to_string(instance.tick()) +
+                                 ": " + first.name + " slot " + std::to_string(first.id.slot) +
+                                 " and " + second.name + " slot " + std::to_string(second.id.slot) +
+                                 ", distance " + std::to_string(distance) + ", radii " +
+                                 std::to_string(first.collision_radius + second.collision_radius));
+      }
     }
   }
 }
@@ -79,18 +92,75 @@ void navigation() {
 
 void crowds_and_walls() {
   auto instance = world();
+  std::vector<core::EntityId> crowd;
   for (int i = 0; i < 18; ++i) {
     const auto id = instance->spawn_mob(w::Mob::rock, {35, 35}, 25, 1000000);
     instance->profile(id)->damage = 0;
+    crowd.push_back(id);
   }
   instance->spawn_mob(w::Mob::rock, {-50, 200}, 25, 1000000);
   instance->spawn_mob(w::Mob::rock, {710, 500}, 25, 1000000);
   instance->spawn_mob(w::Mob::rock, {800, 500}, 25, 1000000);
-  instance->step(0.05);
-  check_geometry(*instance);
-  for (int tick = 0; tick < 20; ++tick) {
+  for (int tick = 0; tick < 400; ++tick) {
+    std::vector<core::Vec2> before;
+    for (const auto id : crowd) before.push_back(instance->bodies().find(id)->position);
     instance->step(0.05);
-    check_geometry(*instance);
+    for (std::size_t i = 0; i < crowd.size(); ++i) {
+      const auto* body = instance->bodies().find(crowd[i]);
+      check(body && (body->position - before[i]).length() <= 6.25 + 1e-6,
+            "crowd separation teleports or removes a living mob");
+    }
+    check_geometry(*instance, false);
+  }
+  check_geometry(*instance);
+}
+
+void shortcuts_are_flower_only() {
+  auto level = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"shortcut","source":{"sha256":"test"},
+    "grid":{"width":16,"height":12,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":1024,"maxY":768},
+    "playableRegion":{"minX":0,"minY":0,"maxX":1024,"maxY":768},"spawn":[100,100],
+    "collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],"respawnAreas":[],
+    "shortcuts":[{"bounds":{"minX":400,"minY":100,"maxX":500,"maxY":500},
+                   "center":[450,300]}],
+    "disablePetals":[{"bounds":{"minX":600,"minY":100,"maxX":700,"maxY":500},
+                       "center":[650,300]}]
+  })");
+  check(level.shortcut({450, 300}) && level.petals_disabled({450, 300}),
+        "shortcut trigger was discarded");
+  check(!level.shortcut({650, 300}) && level.petals_disabled({650, 300}),
+        "resting area trigger was discarded");
+  check(!level.petals_disabled({350, 300}), "open ground disables petals");
+  check(!level.blocked({450, 300}, 25), "shortcut blocks flowers");
+  check(level.mob_blocked({450, 300}, 25) && level.mob_blocked({650, 300}, 25),
+        "shortcut/resting area permits mob placement");
+  check(level.resolve_move({350, 300}, {200, 0}, 25) == core::Vec2{550, 300},
+        "flower cannot enter and cross a shortcut");
+  const auto contact = level.resolve_mob_move({350, 300}, {400, 0}, 25);
+  check(contact.x <= 375 + 1e-6 && contact.x > 374.9,
+        "mob tunnels across a shortcut with a large movement");
+  const auto slide = level.resolve_mob_move({350, 200}, {100, 100}, 25);
+  check(slide.x <= 375 + 1e-6 && slide.y > 250,
+        "mob cannot slide along shortcut boundary");
+}
+
+void recorded_flower_movement() {
+  auto instance = world();
+  const auto* owner = instance->players().find_account(core::AccountId(1));
+  for (const auto [distance, expected] :
+       {std::pair{1000.0, 15.625}, std::pair{100.0, 15.625}, std::pair{50.0, 7.8125},
+        std::pair{10.0, 1.5625}, std::pair{0.0, 0.0}}) {
+    florr::sim::PlayerInput input;
+    input.sequence = static_cast<std::uint32_t>(instance->tick());
+    input.distance = distance;
+    input.buttons = florr::sim::input_baseline_bit;
+    const auto before = instance->bodies().find(owner->body)->position;
+    instance->enqueue_input(core::ConnectionId(1), owner->life, input);
+    instance->step(0.05);
+    const auto after = instance->bodies().find(owner->body)->position;
+    check(std::abs(after.x - before.x - expected) < 1e-6 && after.y == before.y,
+          "flower movement does not match recorded speed and native pointer scaling");
   }
 }
 
@@ -105,8 +175,20 @@ void segments_and_summons() {
   instance->enqueue_loadout(core::AccountId(1), equipment);
   for (int tick = 0; tick < 100; ++tick) {
     instance->step(0.05);
-    check_geometry(*instance);
+    // The moving chain can compress briefly while bending against itself.
+    // Bound that contact to 1% of the diameter; all other pairs stay strict.
+    check_geometry(*instance, true, 0.01);
   }
+  instance->enqueue_loadout(core::AccountId(1), {});
+  for (const auto& entity : instance->visible_entities()) {
+    if (entity.kind == w::EntityKind::mob) {
+      instance->profile(entity.id)->status.shock_until = instance->elapsed() + 2;
+    }
+  }
+  for (int tick = 0; tick < 20; ++tick) {
+    instance->step(0.05);
+  }
+  check_geometry(*instance);
 }
 
 void growth_near_walls() {
@@ -262,6 +344,8 @@ void wearables() {
 int main() {
   try {
     navigation();
+    shortcuts_are_flower_only();
+    recorded_flower_movement();
     crowds_and_walls();
     segments_and_summons();
     growth_near_walls();

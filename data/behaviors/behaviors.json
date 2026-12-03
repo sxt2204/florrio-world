@@ -194,29 +194,30 @@
      "kind": "summon",
      "summon": "ant_egg",
      "trigger": "periodic",
-     "count": 1
+     "count": 1,
+     "interval": 1.7
     }
    ],
    "family": "ant",
    "summary": "Aggressive high-health ant that periodically stops to lay Ant Eggs which hatch Soldier Ants one rarity below her.",
-   "notes": "The Queen Ant chases her target directly at moderate speed but briefly stops in place every time she lays an egg. Eggs are one rarity below the queen and hatch Soldier Ants of that lower rarity; the hatchlings stay near her, return to her position if separated (ignoring other mobs and flowers on the way) and are capped at twenty summoned soldiers according to the zh page. Attacking the queen aggros the Soldier Ants she has already summoned. An Ant Hole releases one Queen Ant of the hole's rarity once the hole drops below 40% health, and a hole-spawned queen stops chasing past a certain distance from her hole.",
+   "notes": "The Queen Ant chases her target directly at moderate speed but briefly stops in place every time she lays an egg. Eggs are one rarity below the queen and hatch Soldier Ants of that lower rarity; the hatchlings stay near her, return to her position if separated (ignoring other mobs and flowers on the way) and are capped at twenty summoned soldiers according to the zh page. Attacking the queen aggros the Soldier Ants she has already summoned. An Ant Hole releases one Queen Ant of the hole's rarity once the hole drops below 40% health, and a hole-spawned queen stops chasing past a certain distance from her hole. Ant-Hell-2 shows about a second between laying an egg and the Soldier appearing at the same position; laying briefly stops the queen, and requires an active target in the local simulation.",
    "evidence": [
     "reference/wiki/en/mobs/Queen_Ant.md",
     "reference/wiki/zh/mobs/蚁后.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/evidence/ant-hell2-ai.json"
    ],
    "unknowns": [
-    "egg-laying interval is not stated",
-    "egg hatch timer is not stated",
     "the summoned-soldier cap (20) is given only on the zh page, not the English page",
     "idle movement is not described; 'wander' is inferred from her roaming aggressive state",
-    "Runtime timing/distance approximations remain local choices: eggHatchSeconds, eggLayPauseSeconds, holeLeashDistance; wiki establishes the mechanism but not these exact constants."
+    "Ant-Hell-2 chaseSpeed=350, lay interval=1.7s and lay pause=0.35s are recording fits; exact official formulas and timing jitter remain unmeasured."
    ],
    "mechanics": {
+    "chaseSpeed": 350,
     "idleSpeed": 90,
     "movementResponse": 10,
-    "eggHatchSeconds": 2.5,
-    "eggLayPauseSeconds": 0.5,
+    "eggHatchSeconds": 1.0,
+    "eggLayPauseSeconds": 0.35,
     "holeLeashDistance": 1100,
     "soldierSummonCap": 20
    }
@@ -1724,17 +1725,21 @@
    "notes": "The Worm only moves while underground and is completely stationary while surfaced; above ground it burrows again after a set interval, and while underground it tries to surface when directly beneath its target. Its passive state is slow random lines and it never surfaces then. At Super and above it also swallows every player overlapping it when it surfaces, moving them into the Worm area where they take steady poison damage and must destroy the Worm Guts (whose damage transfers to the Worm) to escape.",
    "evidence": [
     "reference/wiki/en/mobs/Worm.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/evidence/ant-hell2-ai.json"
    ],
    "unknowns": [
     "burrow/resurface interval in seconds (page says only 'a set interval')",
     "surfacing damage separate from body damage",
-    "poison tick interval inside the Worm area"
+    "poison tick interval inside the Worm area",
+    "Local surfaceSeconds=1.0, burrowSeconds=1.4 and surfaceRange=12 implement the recorded state cycle; exact official thresholds have not been recovered."
    ],
    "mechanics": {
     "chaseSpeed": 750,
     "idleSpeed": 100,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "surfaceSeconds": 1.0,
+    "burrowSeconds": 1.4
    }
   },
   "worm_guts": {

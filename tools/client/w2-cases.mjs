@@ -347,6 +347,9 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         const underground = await until(() => liveScene(observed), scene =>
           scene.entities.some(entity => entity.player && (entity.effectFlags & 8)),
         'Shovel native field96 underground flag');
+        assert.ok(underground.recharge.filter(slot => slot.slot < 5).length === 5 &&
+          underground.recharge.filter(slot => slot.slot < 5).every(slot => slot.flags & 2),
+        'Every equipped petal uses the original disabled-slot flag underground');
         const dotProbe = await until(() => readNativeCanvasProbe(observed.page), probe =>
           probe.dots.some(dot => Math.abs(dot.x - 640) < 2 && Math.abs(dot.y - 450) < 2 &&
             Math.abs(dot.radius - 25) < 0.01), 'Original layer5 underground black dot');
@@ -360,6 +363,9 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         const emerged = await until(() => liveScene(observed), scene =>
           scene.entities.some(entity => entity.player && entity.effectFlags === 0),
         'Shovel expiry clears native underground flag');
+        assert.ok(emerged.recharge.every(slot => !(slot.flags & 2)) &&
+          emerged.recharge.some(slot => slot.progress < 65535),
+        'Emerging clears disabled slots and starts their recharge');
         await waitVisibleWorld(observed.page);
         const emergedAt = await observed.page.evaluate(() => performance.now());
         await observed.page.waitForTimeout(100);
@@ -838,6 +844,84 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         const decoded = await decodeObservedFrames(o.page);
         await save('W2-04',{before,killed,dead,afterDead,rockDeath,left,reentered,unknownDeath,abandoned,navigations,decoded,native:await state()});
       } finally { await o.context.close(); }
+    },
+    async 'W2-drop-flight'() {
+      await start('drop-flight');
+      const observed = await enter();
+      const stages = [];
+      try {
+        await post('clock?mode=manual');
+        await post(`fixture?name=empty&group=${observed.group}`);
+        await post('clock?mode=step&steps=10');
+        await observed.page.waitForTimeout(200);
+        await installNativeCanvasProbe(observed.page);
+        await post('fixture?name=drop');
+        await post('clock?mode=step&steps=2');
+        const ground = await until(() => liveScene(observed), scene =>
+          scene.entities.some(entity => entity.drop?.renderer && !entity.drop.collected),
+        'Native ground drop before pickup');
+        const drop = ground.entities.find(entity => entity.drop);
+        assert.equal(drop.style.type, 10, 'Ground drops render below mobs');
+        await observed.page.waitForTimeout(220);
+        const groundCanvas = await readNativeCanvasProbe(observed.page);
+        const flower = ground.entities.find(entity => entity.player);
+        const flowerDraw = groundCanvas.discs.findLast(disc => disc.style === '#ffe763' &&
+          Math.hypot(disc.screenX - 640, disc.screenY - 450) < 2);
+        assert.ok(flowerDraw, 'Original flower supplies the world-to-screen scale');
+        const scale = Math.hypot(flowerDraw.matrix[0], flowerDraw.matrix[1]);
+        const screenX = 640 + (drop.x - flower.x) * scale;
+        const screenY = 450 + (drop.y - flower.y) * scale;
+        const card = groundCanvas.images.findLast(image =>
+          Math.hypot(image.centerX - screenX, image.centerY - screenY) < 25);
+        assert.ok(card, 'The original Canvas draws the drop on the ground');
+        await capture(observed, 'W2-drop-flight-ground');
+        let collected;
+        for (let tick = 0; tick < 45; ++tick) {
+          await observed.page.mouse.move(1000 + tick % 2, 450);
+          await observed.page.waitForTimeout(35);
+          await post('clock?mode=step&steps=2');
+          await observed.page.waitForTimeout(35);
+          const scene = await liveScene(observed);
+          stages.push(scene);
+          if (scene.entities.find(entity => entity.handle === drop.handle)?.drop?.collected) {
+            collected = scene;
+            break;
+          }
+        }
+        assert.ok(collected, 'Approaching the drop starts native collection');
+        const flight = collected.entities.find(entity => entity.handle === drop.handle);
+        const collector = collected.entities.find(entity => entity.player);
+        assert.equal(flight.drop.count, 1, 'Native collection retains the drop stack count');
+        assert.ok(Math.hypot(flight.x - collector.x, flight.y - collector.y) < 1,
+          'The native transform receives the collecting flower position');
+        assert.equal(flight.style.flags & 1, 0, 'Collection uses its flight instead of death fade');
+        await observed.page.mouse.move(640, 450);
+        await observed.page.waitForTimeout(280);
+        const flightCanvas = await readNativeCanvasProbe(observed.page);
+        // The original cache recreates its Canvas at each animated scale.
+        // Match the drop renderer's destination rectangle across those sources.
+        const images = flightCanvas.images.filter(image =>
+          image.destination.length === card.destination.length &&
+          image.destination.every((value, index) => Math.abs(value - card.destination[index]) < 0.01) &&
+          image.now >= collected.now - 60);
+        assert.ok(images.length >= 2, 'The native drop remains drawn during collection');
+        const distances = images.map(image => Math.hypot(image.centerX - 640, image.centerY - 450));
+        assert.ok(Math.min(...distances) < 15 && Math.max(...distances) > 25,
+          'The original drop animation flies toward the flower');
+        await capture(observed, 'W2-drop-flight-collected');
+        await post('clock?mode=step&steps=10');
+        const gone = await until(() => liveScene(observed), scene =>
+          !scene.entities.some(entity => entity.handle === drop.handle), 'Completed drop retirement');
+        assert.equal(gone.inventory[11], 1, 'Collection commits the inventory exactly once');
+        await save('W2-drop-flight', { ground, groundCanvas, card, collected,
+          flightCanvas, distances, gone, native: await state() });
+      } catch (error) {
+        await save('W2-drop-flight-failure', { error: error.stack, stages,
+          scene: await readCombatScene(observed.page), canvas: await readNativeCanvasProbe(observed.page),
+          native: await state() });
+        await capture(observed, 'W2-drop-flight-failure');
+        throw error;
+      } finally { await observed.context.close(); }
     },
     async 'W2-05'() {
       const database=path.join(temporary,'w2-05.sqlite');

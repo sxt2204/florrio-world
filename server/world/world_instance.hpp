@@ -184,6 +184,7 @@ struct MobBrain {
   core::EntityId summoner;
   Mob summoner_kind{Mob::none};
   double hatch_at{};
+  double hatch_time{};
   double lay_pause_until{};
   double lowest_health_fraction{1};
   std::map<Mob, int> summons_released;
@@ -243,6 +244,7 @@ struct WorldEntityView {
   std::uint16_t effect_flags{};
   bool projectile_attached{};
   core::Vec2 projectile_offset;
+  std::uint8_t mob_state{};
 };
 
 struct PetalStateView {
@@ -347,6 +349,7 @@ struct PetalSlotStatus {
   double recharge_progress{1};
   // A missing counter hides the native slot label; zero is a visible value.
   std::optional<std::uint32_t> counter;
+  bool disabled{};
 };
 
 struct MobDefeat {
@@ -528,10 +531,13 @@ class WorldInstance {
     int charges{};
     core::EntityId placed{};
     core::EntityId anchor{};
+    bool disabled{};
   };
 
   [[nodiscard]] PetalSlot* active_root(core::LifeId life);
   [[nodiscard]] const PetalSlot* active_root(core::LifeId life) const;
+  [[nodiscard]] bool petal_enabled(const PetalSlot& slot) const;
+  [[nodiscard]] bool petals_disabled(core::LifeId life) const;
   void apply_join(const JoinQueueEntry& entry);
   void apply_leave(const LeaveQueueEntry& entry);
   void apply_death(core::LifeId life);
@@ -605,7 +611,7 @@ class WorldInstance {
   void update_checkpoints();
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600);
-  void separate_bodies();
+  void separate_bodies(double dt);
   // An optional index must reflect all currently live solid bodies.
   [[nodiscard]] bool position_available(core::Vec2 position, double radius,
                                         core::EntityId ignore = {},
