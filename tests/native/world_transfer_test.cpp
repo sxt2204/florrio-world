@@ -322,6 +322,9 @@ void failure_and_reconnect_keep_one_authoritative_source() {
                                     [](const auto& warp) { return warp.name == "to_garden"; });
   check(landing != target.map().warps().end(), "desert target name missing");
   target.bodies().find(blocker_player->body)->position = landing->position;
+  // A fully occupied landing neighborhood must reject; one ordinary body now
+  // allows a safe adjacent landing instead of overlapping or blocking the warp.
+  target.profile(blocker_player->body)->radius = 1000;
   const auto blocked = reject("desert", "to_garden", before.life, fixture.connection, "occupied");
   check(blocked.reason == "destination-blocked", "occupied target failed for an unrelated reason");
 

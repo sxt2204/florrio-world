@@ -351,8 +351,8 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(death_source_record(state));
     }
     if (entity.kind == Kind::player) {
-      records.push_back(
-          wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing));
+      records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing,
+                                                entity.appearance_flags));
       const auto talents = projected_talents(state, entity);
       records.push_back(wire::player_talents_delta(handle, talents));
       state.last_talents[entity.id] = talents;
@@ -429,9 +429,11 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     const auto last = state.last_entities.find(entity.id);
     if (entity.kind == world::EntityKind::player &&
         (last == state.last_entities.end() || last->second.attack != entity.attack ||
-         last->second.defend != entity.defend || !(last->second.facing == entity.facing))) {
-      records.push_back(
-          wire::player_face_delta(known->second, entity.attack, entity.defend, entity.facing));
+         last->second.defend != entity.defend ||
+         last->second.appearance_flags != entity.appearance_flags ||
+         !(last->second.facing == entity.facing))) {
+      records.push_back(wire::player_face_delta(known->second, entity.attack, entity.defend,
+                                                entity.facing, entity.appearance_flags));
     }
     const auto previous = state.last_positions.find(entity.id);
     if (previous == state.last_positions.end() || !(previous->second == entity.position)) {

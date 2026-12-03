@@ -4,6 +4,7 @@
 #include "core/json.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -477,6 +478,133 @@ bool GardenMap::blocked(core::Vec2 center, double radius) const {
   for (const auto candidate : candidates) {
     if (shape_hits(collision_[candidate], center, radius)) {
       return true;
+    }
+  }
+  return false;
+}
+
+void GardenMap::build_navigation() const {
+  // The original ordinary-map corridors are tile-sized. Eighth-tile samples
+  // keep the graph finer than those corridors, and sweeps preserve thin walls.
+  constexpr double flower_radius = 25;
+  navigation_step_ = std::clamp(tile_size_ / 8, 8.0, 64.0);
+  const double width = bounds_.max_x - bounds_.min_x;
+  const double height = bounds_.max_y - bounds_.min_y;
+  navigation_step_ = std::max(navigation_step_, std::max(width, height) / 2048);
+  navigation_columns_ = static_cast<std::size_t>(std::ceil(width / navigation_step_));
+  navigation_rows_ = static_cast<std::size_t>(std::ceil(height / navigation_step_));
+  navigation_.assign(navigation_columns_ * navigation_rows_, 0);
+  const auto point = [&](std::size_t index) {
+    return core::Vec2{bounds_.min_x + (static_cast<double>(index % navigation_columns_) + 0.5) *
+                                          navigation_step_,
+                      bounds_.min_y + (static_cast<double>(index / navigation_columns_) + 0.5) *
+                                          navigation_step_};
+  };
+  std::vector<std::size_t> queue;
+  std::vector<core::Vec2> entrances{spawn_};
+  for (const auto& area : respawns_) {
+    entrances.push_back(area.center);
+  }
+  for (const auto& warp : warps_) {
+    entrances.push_back(warp.position);
+  }
+  for (const auto entrance : entrances) {
+    const auto column =
+        static_cast<long>(std::floor((entrance.x - bounds_.min_x) / navigation_step_));
+    const auto row = static_cast<long>(std::floor((entrance.y - bounds_.min_y) / navigation_step_));
+    const bool entrance_blocked = blocked(entrance, flower_radius);
+    std::optional<std::size_t> nearest;
+    double nearest_distance = std::numeric_limits<double>::infinity();
+    for (long y = row - 2; y <= row + 2; ++y) {
+      for (long x = column - 2; x <= column + 2; ++x) {
+        if (x < 0 || y < 0 || static_cast<std::size_t>(x) >= navigation_columns_ ||
+            static_cast<std::size_t>(y) >= navigation_rows_) {
+          continue;
+        }
+        const auto index =
+            static_cast<std::size_t>(y) * navigation_columns_ + static_cast<std::size_t>(x);
+        const auto candidate = point(index);
+        if (blocked(candidate, flower_radius)) {
+          continue;
+        }
+        if (entrance_blocked) {
+          const double distance = (candidate - entrance).squared_length();
+          if (distance < nearest_distance) {
+            nearest = index;
+            nearest_distance = distance;
+          }
+          continue;
+        }
+        if (navigation_[index] == 2) {
+          continue;
+        }
+        if ((resolve_move(entrance, candidate - entrance, flower_radius) - candidate).length() >
+            1e-6) {
+          continue;
+        }
+        navigation_[index] = 2;
+        queue.push_back(index);
+      }
+    }
+    // A malformed entrance can sit in a wall. Its fallback must seed only one
+    // connected side, rather than making every nearby sealed pocket reachable.
+    if (nearest && navigation_[*nearest] != 2) {
+      navigation_[*nearest] = 2;
+      queue.push_back(*nearest);
+    }
+  }
+  for (std::size_t head = 0; head < queue.size(); ++head) {
+    const auto index = queue[head];
+    const auto from = point(index);
+    const auto x = index % navigation_columns_;
+    const auto y = index / navigation_columns_;
+    const std::array<std::size_t, 4> neighbors{
+        x > 0 ? index - 1 : index, x + 1 < navigation_columns_ ? index + 1 : index,
+        y > 0 ? index - navigation_columns_ : index,
+        y + 1 < navigation_rows_ ? index + navigation_columns_ : index};
+    for (const auto next : neighbors) {
+      if (navigation_[next] != 0) {
+        continue;
+      }
+      const auto target = point(next);
+      if (blocked(target, flower_radius)) {
+        navigation_[next] = 1;
+        continue;
+      }
+      if ((resolve_move(from, target - from, flower_radius) - target).length() > 1e-6) {
+        continue;
+      }
+      navigation_[next] = 2;
+      queue.push_back(next);
+    }
+  }
+}
+
+bool GardenMap::reachable(core::Vec2 center) const {
+  constexpr double flower_radius = 25;
+  if (blocked(center, flower_radius)) {
+    return false;
+  }
+  if (navigation_.empty()) {
+    build_navigation();
+  }
+  const auto column = static_cast<long>(std::floor((center.x - bounds_.min_x) / navigation_step_));
+  const auto row = static_cast<long>(std::floor((center.y - bounds_.min_y) / navigation_step_));
+  for (long y = row - 1; y <= row + 1; ++y) {
+    for (long x = column - 1; x <= column + 1; ++x) {
+      if (x < 0 || y < 0 || static_cast<std::size_t>(x) >= navigation_columns_ ||
+          static_cast<std::size_t>(y) >= navigation_rows_) {
+        continue;
+      }
+      if (navigation_[static_cast<std::size_t>(y) * navigation_columns_ +
+                      static_cast<std::size_t>(x)] != 2) {
+        continue;
+      }
+      const core::Vec2 from{bounds_.min_x + (static_cast<double>(x) + 0.5) * navigation_step_,
+                            bounds_.min_y + (static_cast<double>(y) + 0.5) * navigation_step_};
+      if ((resolve_move(from, center - from, flower_radius) - center).length() < 1e-6) {
+        return true;
+      }
     }
   }
   return false;

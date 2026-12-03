@@ -184,9 +184,16 @@ void mob_segments() {
     check(entity.rarity == w::Rarity::rare && entity.radius == head_radius &&
               entity.collision_radius == head_radius,
           "Centipede segments inherit the head's scaled radius");
-    const double offset = (head_position - entity.position).length();
-    check(std::abs(offset - head_radius * 1.4 * static_cast<double>(segments)) < 1e-9,
-          "Centipede segment spacing uses the scaled radius");
+    check(!instance->map().blocked(entity.position, head_radius),
+          "Centipede segments fit the map with their scaled radius");
+    for (const auto& other : instance->visible_entities()) {
+      if (other.id == entity.id || other.kind != w::EntityKind::mob) {
+        continue;
+      }
+      check((entity.position - other.position).length() + 1e-6 >=
+                entity.collision_radius + other.collision_radius,
+            "Centipede segments do not overlap other bodies");
+    }
   }
   check(segments == 9, "Centipede spawns nine body segments behind its head");
   step(*instance, 30);

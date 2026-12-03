@@ -271,7 +271,14 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
       value->armor = result.armor;
       const auto base = level_base_stats(player_level(player->account));
       value->damage = base.body_damage * talent.body_damage + result.body_damage;
-      value->radius = player_radius + result.size_delta;
+      const double radius = player_radius + result.size_delta;
+      const auto* body = store_.find(player->body);
+      // Air/Soil growth waits until the larger disc fits, as described by the
+      // original petal rules. Never strand an enlarged flower inside a wall.
+      if (radius <= value->radius ||
+          (body && position_available(body->position, radius, body->id))) {
+        value->radius = radius;
+      }
       value->display_radius = value->radius;
       value->evasion = result.evasion;
       const double maximum = level_health(player_level(player->account), talent.health) + result.max_health_bonus;
@@ -453,34 +460,8 @@ void WorldInstance::update_projectiles(double dt) {
         value.velocity = desired * speed;
       }
     }
-    const auto step = value.velocity * dt;
-    const auto desired = body->position + step;
-    auto resolved = map_->resolve_move(body->position, step, value.radius);
-    bool bounced{};
-    if ((desired - resolved).length() > 1e-6 && value.bounces > 0) {
-      value.bounces -= 1;
-      bounced = true;
-      const auto x_only = map_->resolve_move(body->position, {step.x, 0}, value.radius);
-      const auto y_only = map_->resolve_move(body->position, {0, step.y}, value.radius);
-      const bool x_blocked = (x_only - (body->position + core::Vec2{step.x, 0})).length() > 1e-6;
-      const bool y_blocked = (y_only - (body->position + core::Vec2{0, step.y})).length() > 1e-6;
-      if (x_blocked) {
-        value.velocity.x *= -1;
-      }
-      if (y_blocked) {
-        value.velocity.y *= -1;
-      }
-      if (!x_blocked && !y_blocked) {
-        value.velocity = value.velocity * -1;
-      }
-      resolved = map_->resolve_move(body->position, value.velocity * dt, value.radius);
-      record("projectile-bounce", entity, body->life, body->position, value.bounces, "wall");
-    }
     value.previous_position = body->position;
-    body->position = resolved;
-    if (bounced) {
-      body->facing = core::normalized_or(value.velocity, body->facing, 1e-9);
-    }
+    body->position += value.velocity * dt;
     if (value.lifetime <= 0) {
       record("projectile-expired", entity, body->life, body->position, 0, "lifetime");
       const auto& behavior_value = petal_behavior(value.petal);

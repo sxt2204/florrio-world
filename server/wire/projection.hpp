@@ -160,7 +160,8 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
 // gaze at +20 to radians using 2*pi/255, independently of body rotation.
 // Component 26 / field 96 owns effect tints and must not carry action buttons.
 inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool attack, bool defend,
-                                                   core::Vec2 facing) {
+                                                   core::Vec2 facing,
+                                                   std::uint32_t appearance_flags = 0) {
   if (!handle || !facing.finite()) {
     throw std::runtime_error("Invalid player face projection");
   }
@@ -172,7 +173,7 @@ inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool at
       .u8(24)
       .varuint(1)
       .varuint(1u ^ 1u)
-      .varuint((attack ? 1u : 0u) | (defend ? 2u : 0u))
+      .varuint((appearance_flags & ~3u) | (attack ? 1u : 0u) | (defend ? 2u : 0u))
       .varuint((5u - 1u) ^ 1u)
       .u8(gaze);
   return writer.varuint(1).bytes;

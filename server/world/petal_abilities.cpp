@@ -108,8 +108,14 @@ void WorldInstance::update_petals(double dt) {
     const int yin_yang =
         yin_yang_counts.count(slot.owner_life) > 0 ? yin_yang_counts[slot.owner_life] : 0;
     const double orbit_direction = (yin_yang % 2 == 0) ? 1.0 : -1.0;
-    slot.phase = std::fmod(slot.phase + dt * (combat_rules_.orbit_speed + talents.rotation - 2.5 +
-                                      life_stats.orbit_speed_multiplier - 1) * orbit_direction, tau);
+    const bool wearable = petal_definition(slot.kind).passive;
+    if (!wearable) {
+      slot.phase = std::fmod(slot.phase + dt *
+                                              (combat_rules_.orbit_speed + talents.rotation - 2.5 +
+                                               life_stats.orbit_speed_multiplier - 1) *
+                                              orbit_direction,
+                             tau);
+    }
     slot.active_seconds += dt;
 
     auto* body = store_.find(slot.entity);
@@ -184,7 +190,12 @@ void WorldInstance::update_petals(double dt) {
         orbit_centers.count(slot.owner_life) > 0 ? orbit_centers[slot.owner_life] : owner->position;
     auto orbit_target = center + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
                                      value->orbit_radius * behavior_value.param("orbitScale", 1.0);
-    if (slot.copies > 1) {
+    if (wearable) {
+      orbit_target = owner->position;
+      value->orbit_radius = 0;
+      value->orbit = false;
+    }
+    if (!wearable && slot.copies > 1) {
       const double angle = tau * static_cast<double>(slot.copy_index) / slot.copies;
       const double radius = slot.copies == 2 ? slot.radius : slot.radius * 1.35;
       orbit_target += core::Vec2{std::cos(angle), std::sin(angle)} * radius;
@@ -291,7 +302,7 @@ void WorldInstance::update_petals(double dt) {
           const auto heading = core::normalized_or(to_target, {1, 0}, 1e-9);
           const double speed = behavior_value.param("approachSpeed", 300);
           const auto step = heading * std::min(speed * dt, to_target.length());
-          body->position = map_->resolve_move(body->position, step, value->radius);
+          body->position += step;
           body->facing = heading;
           break;
         }
@@ -471,7 +482,10 @@ void WorldInstance::update_petals(double dt) {
             const auto spawn_position =
                 owner->position + core::Vec2{std::cos(angle), std::sin(angle)} * 60;
             const auto summoned =
-                spawn_mob_from_catalog(behavior_value.summon_kind, slot.rarity, spawn_position);
+                spawn_mob_near(behavior_value.summon_kind, slot.rarity, spawn_position);
+            if (!summoned.valid()) {
+              continue;
+            }
             auto& summoned_profile = profiles_.at(summoned);
             summoned_profile.owner = player->account;
             summoned_profile.owner_life = slot.owner_life;
@@ -649,11 +663,8 @@ void WorldInstance::update_petals(double dt) {
           break;
         }
         if ((corpse->position - body->position).length() > 50) {
-          body->position = map_->resolve_move(
-              body->position,
-              core::normalized_or(corpse->position - body->position, {1, 0}, 1e-9) *
-                  std::min(300 * dt, (corpse->position - body->position).length()),
-              value->radius);
+          body->position += core::normalized_or(corpse->position - body->position, {1, 0}, 1e-9) *
+                            std::min(300 * dt, (corpse->position - body->position).length());
           break;
         }
         rescue_queue_.push_back({player->controller, player->life, fallen->life,
@@ -712,6 +723,13 @@ void WorldInstance::update_petals(double dt) {
             advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
         body->facing = {std::cos(slot.phase), std::sin(slot.phase)};
         break;
+    }
+    // Only wearables attach to the flower. Other petals can cross map geometry.
+    if (wearable) {
+      if (auto* current = store_.find(slot.entity)) {
+        current->position = owner->position;
+        value->orbit_velocity = {};
+      }
     }
     (void)injured;
   }

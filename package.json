@@ -20,6 +20,7 @@
     "test:recording": "python3 -m unittest discover -s tests/recording -p '*_test.py'",
     "test:recorder:browser": "node tests/recorder/browser.mjs",
     "test:faces": "node tools/client/face-test.mjs",
+    "test:wearables": "node tools/client/wearables-test.mjs",
     "test:economy": "node tools/client/economy-test.mjs",
     "test:talents": "node tools/client/talents-test.mjs",
     "verify:standalone": "node tools/verification/standalone.mjs",

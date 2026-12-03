@@ -114,6 +114,9 @@ class GardenMap {
   // leaves the map bounds. Candidate lookup goes through the spatial index; the
   // exact polygon test is still run for every candidate.
   [[nodiscard]] bool blocked(core::Vec2 center, double radius) const;
+  // A normal flower can reach this point from a spawn/portal entrance. Static
+  // navigation is cached on the shared map; exact sweeps validate every link.
+  [[nodiscard]] bool reachable(core::Vec2 center) const;
   // Applies `delta` from `from`, stopping at the first blocked step and sliding
   // along a free axis when possible. The returned point is always free.
   [[nodiscard]] core::Vec2 resolve_move(core::Vec2 from, core::Vec2 delta, double radius) const;
@@ -121,6 +124,7 @@ class GardenMap {
  private:
   GardenMap() = default;
   void build_index();
+  void build_navigation() const;
 
   std::string map_id_;
   std::string source_sha256_;
@@ -136,6 +140,10 @@ class GardenMap {
   std::vector<MapWarp> warps_;
   std::vector<MapRespawnArea> respawns_;
   std::unique_ptr<core::QuadTree> index_;
+  mutable double navigation_step_{};
+  mutable std::size_t navigation_columns_{};
+  mutable std::size_t navigation_rows_{};
+  mutable std::vector<std::uint8_t> navigation_;
 };
 
 }  // namespace florr::world

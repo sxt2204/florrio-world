@@ -1,0 +1,277 @@
+#include "world/world_instance.hpp"
+#include "wire/projection.hpp"
+#include "wire/reader.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+
+namespace core = florr::core;
+namespace w = florr::world;
+
+namespace {
+void check(bool value, const char* message) {
+  if (!value) {
+    throw std::runtime_error(message);
+  }
+}
+
+std::shared_ptr<const w::WorldCatalog> catalog() {
+  static const auto result = std::make_shared<const w::WorldCatalog>(
+      w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return result;
+}
+
+w::GardenMap map() {
+  return w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":16,"height":12,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":1024,"maxY":768},
+    "playableRegion":{"minX":0,"minY":0,"maxX":1024,"maxY":768},"spawn":[100,100],
+    "collision":[[[700,400],[900,400],[900,420],[700,420]],
+                 [[700,600],[900,600],[900,620],[700,620]],
+                 [[700,400],[720,400],[720,620],[700,620]],
+                 [[880,400],[900,400],[900,620],[880,620]]],
+    "spawnAreas":[],"checkpoints":[],"warps":[],"respawnAreas":[]
+  })");
+}
+
+std::unique_ptr<w::WorldInstance> world() {
+  auto result = std::make_unique<w::WorldInstance>(core::WorldInstanceId(1), map(), 7, catalog());
+  result->enqueue_fixture("empty");
+  result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  result->step(0.05);
+  return result;
+}
+
+void check_geometry(const w::WorldInstance& instance) {
+  const auto bodies = instance.visible_entities();
+  for (std::size_t i = 0; i < bodies.size(); ++i) {
+    const auto& first = bodies[i];
+    if (!first.alive || (first.kind != w::EntityKind::mob && first.kind != w::EntityKind::player)) {
+      continue;
+    }
+    check(!instance.map().blocked(first.position, first.collision_radius),
+          "body is in a wall or outside the map");
+    check(instance.map().reachable(first.position), "body is inaccessible to a flower");
+    for (std::size_t j = i + 1; j < bodies.size(); ++j) {
+      const auto& second = bodies[j];
+      if (!second.alive ||
+          (second.kind != w::EntityKind::mob && second.kind != w::EntityKind::player)) {
+        continue;
+      }
+      check((first.position - second.position).length() + 1e-5 >=
+                first.collision_radius + second.collision_radius,
+            "solid bodies overlap");
+    }
+  }
+}
+
+void navigation() {
+  auto level = map();
+  check(level.reachable({400, 500}), "open ground is reachable");
+  check(!level.reachable({800, 500}), "sealed wall pocket must not spawn entities");
+  check(!level.reachable({710, 500}), "wall is unreachable");
+  check(!level.reachable({-50, 100}), "outside map is unreachable");
+}
+
+void crowds_and_walls() {
+  auto instance = world();
+  for (int i = 0; i < 18; ++i) {
+    const auto id = instance->spawn_mob(w::Mob::rock, {35, 35}, 25, 1000000);
+    instance->profile(id)->damage = 0;
+  }
+  instance->spawn_mob(w::Mob::rock, {-50, 200}, 25, 1000000);
+  instance->spawn_mob(w::Mob::rock, {710, 500}, 25, 1000000);
+  instance->spawn_mob(w::Mob::rock, {800, 500}, 25, 1000000);
+  instance->step(0.05);
+  check_geometry(*instance);
+  for (int tick = 0; tick < 20; ++tick) {
+    instance->step(0.05);
+    check_geometry(*instance);
+  }
+}
+
+void segments_and_summons() {
+  auto instance = world();
+  instance->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::common, {30, 250});
+  check_geometry(*instance);
+  const auto* owner = instance->players().find_account(core::AccountId(1));
+  instance->bodies().find(owner->body)->position = {25, 400};
+  w::Loadout equipment{};
+  equipment[0] = {w::Petal::ant_egg, w::Rarity::common};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  for (int tick = 0; tick < 100; ++tick) {
+    instance->step(0.05);
+    check_geometry(*instance);
+  }
+}
+
+void growth_near_walls() {
+  auto instance = world();
+  const auto* owner = instance->players().find_account(core::AccountId(1));
+  instance->bodies().find(owner->body)->position = {25, 200};
+  w::Loadout equipment{};
+  equipment[0] = {w::Petal::air, w::Rarity::common};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  instance->step(0.05);
+  check(instance->profile(owner->body)->radius == 25, "growth embeds a flower in a wall");
+  instance->bodies().find(owner->body)->position = {300, 200};
+  instance->step(0.05);
+  check(instance->profile(owner->body)->radius > 25, "growth does not resume on open ground");
+  check_geometry(*instance);
+}
+
+void occupied_transfer_landing() {
+  auto instance = world();
+  const core::Vec2 portal{300, 300};
+  instance->spawn_mob(w::Mob::rock, portal, 30, 1000);
+  check(!instance->can_receive_transfer(core::AccountId(2), portal),
+        "occupied transfer point accepted");
+  const auto landing = instance->available_transfer_point(core::AccountId(2), portal);
+  check(landing && (*landing - portal).length() >= 55, "transfer has no adjacent free landing");
+  check(instance->can_receive_transfer(core::AccountId(2), *landing),
+        "adjacent landing is blocked");
+}
+
+void petals_cross_walls_and_boundaries() {
+  for (const bool boundary : {false, true}) {
+    auto instance = world();
+    const auto* owner = instance->players().find_account(core::AccountId(1));
+    const core::Vec2 position = boundary ? core::Vec2{25, 300} : core::Vec2{674, 500};
+    instance->bodies().find(owner->body)->position = position;
+    const auto petal = instance->spawn_petal(owner->life, w::Petal::basic, position,
+                                             boundary ? 60 : 10, 100, 65, boundary ? 3.14 : 0);
+    bool crossed{};
+    bool entered_wall{};
+    for (int tick = 0; tick < 60; ++tick) {
+      instance->step(0.05);
+      const auto view = instance->view(petal);
+      check(view.has_value(), "map geometry destroys a petal");
+      crossed |= boundary ? view->position.x < 0 : view->position.x > 720;
+      entered_wall |= instance->map().blocked(view->position, 1);
+      const auto visible = instance->entities_in_interest(position, 200);
+      check(std::any_of(visible.begin(), visible.end(),
+                        [&](const auto& entity) { return entity.id == petal; }),
+            "petal beyond a wall or boundary is not projected");
+      check_geometry(*instance);
+    }
+    check(crossed, "petal cannot cross a wall or map boundary");
+    check(entered_wall, "petal is constrained by map geometry");
+  }
+}
+
+void projectiles_cross_walls_and_boundaries() {
+  auto instance = world();
+  const auto* owner = instance->players().find_account(core::AccountId(1));
+  for (const bool hostile : {false, true}) {
+    const core::Vec2 position{650, hostile ? 550.0 : 500.0};
+    const auto projectile = instance->spawn_entity(
+        w::EntityKind::projectile, "Missile", position, 5, 1,
+        hostile ? core::AccountId{} : owner->account, hostile ? core::LifeId{} : owner->life);
+    auto* profile = instance->profile(projectile);
+    profile->petal = w::Petal::missile;
+    profile->hostile = hostile;
+    profile->velocity = {400, 0};
+    profile->lifetime = 2;
+    profile->bounces = 3;
+    for (int tick = 1; tick <= 25; ++tick) {
+      instance->step(0.05);
+      const auto view = instance->view(projectile);
+      check(view && std::abs(view->position.x - (position.x + tick * 20)) < 1e-6 &&
+                view->position.y == position.y,
+            "wall or boundary blocks or reflects a projectile");
+      check(instance->profile(projectile)->velocity == core::Vec2{400, 0},
+            "wall changes projectile velocity");
+      const auto visible = instance->entities_in_interest(position, 600);
+      check(std::any_of(visible.begin(), visible.end(),
+                        [&](const auto& entity) { return entity.id == projectile; }),
+            "projectile beyond a wall or boundary is not projected");
+      check_geometry(*instance);
+    }
+    for (int tick = 0; tick < 20; ++tick) {
+      instance->step(0.05);
+    }
+    check(!instance->view(projectile), "projectile beyond the map never expires");
+  }
+}
+
+void wearables() {
+  auto instance = world();
+  const auto* owner = instance->players().find_account(core::AccountId(1));
+  w::Loadout equipment{};
+  equipment[0] = {w::Petal::antennae, w::Rarity::rare};
+  equipment[1] = {w::Petal::cutter, w::Rarity::common};
+  equipment[2] = {w::Petal::third_eye, w::Rarity::legendary};
+  equipment[3] = {w::Petal::disc, w::Rarity::common};
+  equipment[4] = {w::Petal::basic, w::Rarity::common};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  instance->step(0.05);
+  const auto initial = instance->petal_states();
+  for (int tick = 0; tick < 20; ++tick) {
+    instance->step(0.05);
+  }
+  const auto slots = instance->petal_states();
+  for (std::size_t i = 0; i < slots.size(); ++i) {
+    const auto* definition = catalog()->find_petal(slots[i].kind);
+    if (!definition->passive) {
+      continue;
+    }
+    check(slots[i].phase == initial[i].phase, "wearable participates in orbit rotation");
+    check(!instance->profile(slots[i].entity)->orbit, "wearable participates in contact combat");
+    check(!instance->view(slots[i].entity), "wearable has a separate sprite");
+    check(instance->bodies().find(slots[i].entity)->position ==
+              instance->bodies().find(owner->body)->position,
+          "wearable is not attached to the flower");
+  }
+  const auto flower = instance->view(owner->body);
+  check(flower && flower->appearance_flags == (4 | 8 | 16 | 256),
+        "native wearable flags are missing");
+  const auto face =
+      florr::wire::player_face_delta(32769, true, true, {1, 0}, flower->appearance_flags);
+  florr::wire::Reader reader(face);
+  (void)reader.u32();
+  (void)reader.u8();
+  (void)reader.varuint();
+  (void)reader.varuint();
+  check(reader.varuint() == (4 | 8 | 16 | 256 | 3), "actions clear native wearable flags");
+  equipment = {{{w::Petal::magic_eye, w::Rarity::common},
+                {w::Petal::mecha_antennae, w::Rarity::common},
+                {w::Petal::bandage, w::Rarity::common},
+                {w::Petal::pharaoh_crown, w::Rarity::common},
+                {w::Petal::goggles, w::Rarity::common}}};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  instance->step(0.05);
+  check(instance->view(owner->body)->appearance_flags == (128 | 16384 | 32768 | 65536 | 131072),
+        "native wearable variants have incorrect flags");
+  equipment = {};
+  equipment[0] = {w::Petal::corruption, w::Rarity::common};
+  equipment[1] = {w::Petal::champion_crown, w::Rarity::common};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  instance->step(0.05);
+  check(instance->view(owner->body)->appearance_flags == (512 | 262144),
+        "native crowns are missing");
+  instance->enqueue_loadout(core::AccountId(1), {});
+  instance->step(0.05);
+  check(instance->view(owner->body)->appearance_flags == 0, "unequipping leaves stale decorations");
+}
+}  // namespace
+
+int main() {
+  try {
+    navigation();
+    crowds_and_walls();
+    segments_and_summons();
+    growth_near_walls();
+    occupied_transfer_landing();
+    petals_cross_walls_and_boundaries();
+    projectiles_cross_walls_and_boundaries();
+    wearables();
+    std::cout << "Spatial constraints and native wearables passed\n";
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+}

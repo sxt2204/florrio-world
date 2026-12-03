@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <vector>
 
@@ -32,6 +33,8 @@ class EntityStore {
   // identity. The body's `id` and `life` fields are overwritten.
   [[nodiscard]] core::EntityId insert(core::LifeId life, core::Vec2 position);
 
+  // Body addresses survive insertions during summons/projectile updates.
+  // Erasing the body or clearing the store still invalidates its address.
   [[nodiscard]] Body* find(core::EntityId id);
   [[nodiscard]] const Body* find(core::EntityId id) const;
   [[nodiscard]] const Body* find_slot(std::size_t slot) const;
@@ -64,7 +67,7 @@ class EntityStore {
   };
 
   core::WorldInstanceId world_;
-  std::vector<Slot> slots_;
+  std::deque<Slot> slots_;
   std::vector<std::uint32_t> free_;
   std::size_t size_{};
 };

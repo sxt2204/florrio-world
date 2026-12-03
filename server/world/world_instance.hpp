@@ -207,6 +207,7 @@ struct WorldEntityView {
   bool defend{};
   MapObjectKind map_object{MapObjectKind::none};
   bool invulnerable{};
+  std::uint32_t appearance_flags{};
 };
 
 struct PetalStateView {
@@ -376,6 +377,8 @@ class WorldInstance {
   [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
   [[nodiscard]] std::optional<TransferPlayer> transfer_snapshot(core::AccountId account) const;
   [[nodiscard]] bool can_receive_transfer(core::AccountId account, core::Vec2 position) const;
+  [[nodiscard]] std::optional<core::Vec2> available_transfer_point(core::AccountId account,
+                                                                   core::Vec2 position) const;
   bool detach_transfer(core::AccountId account, core::LifeId expected_life);
   bool accept_transfer(const TransferPlayer& player, core::Vec2 position);
   [[nodiscard]] const CheckpointProgress* checkpoint_progress(core::AccountId account) const;
@@ -546,7 +549,13 @@ class WorldInstance {
   void update_checkpoints();
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600);
-  void separate_players();
+  void separate_bodies();
+  [[nodiscard]] bool position_available(core::Vec2 position, double radius,
+                                        core::EntityId ignore = {}) const;
+  [[nodiscard]] std::optional<core::Vec2> free_near(core::Vec2 position, double radius,
+                                                    core::EntityId ignore = {}) const;
+  core::EntityId spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position);
+  [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
   void rebuild_index(bool include_dead) const;
   std::optional<core::Vec2> available_spawn(core::AccountId account = {}) const;

@@ -39,6 +39,7 @@ add_library(
   server/world/combat.cpp
   server/world/mob_ai.cpp
   server/world/petal_abilities.cpp
+  server/world/spatial_constraints.cpp
 )
 target_include_directories(world_core PUBLIC server)
 target_compile_features(world_core PUBLIC cxx_std_20)
@@ -149,7 +150,7 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_behavior COMMAND world_behavior_test)
 
-  foreach(world_case IN ITEMS continuity transfer route_session)
+  foreach(world_case IN ITEMS continuity transfer route_session spatial_constraints)
     add_executable(world_${world_case}_test tests/native/world_${world_case}_test.cpp)
     target_link_libraries(world_${world_case}_test PRIVATE world_server)
     target_compile_definitions(

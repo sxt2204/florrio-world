@@ -188,8 +188,10 @@ TransferOperation WorldRouter::transfer(core::AccountId account, core::Connectio
     }
     origin = found->position;
   }
-  const auto reserved = safe_point(target->map(), origin);
-  if (!reserved || !target->can_receive_transfer(account, *reserved)) {
+  const auto map_point = safe_point(target->map(), origin);
+  const auto reserved =
+      map_point ? target->available_transfer_point(account, *map_point) : std::nullopt;
+  if (!reserved) {
     return reject("destination-blocked");
   }
   result.phase = TransferPhase::reserved;
@@ -198,7 +200,7 @@ TransferOperation WorldRouter::transfer(core::AccountId account, core::Connectio
   }
   result.phase = TransferPhase::detached;
   if (!target->accept_transfer(*snapshot, *reserved)) {
-    const auto fallback = safe_point(source->map(), snapshot->position);
+    const auto fallback = source->available_transfer_point(account, snapshot->position);
     if (!fallback || !source->accept_transfer(*snapshot, *fallback)) {
       throw std::runtime_error("Transfer rollback could not restore the reserved source");
     }

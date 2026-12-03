@@ -175,7 +175,10 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
     const auto position =
         body->position + core::Vec2{std::cos(angle), std::sin(angle)} * (mob.radius + 18);
-    const auto spawned = spawn_mob_from_catalog(summon->summon_kind, mob.rarity, position);
+    const auto spawned = spawn_mob_near(summon->summon_kind, mob.rarity, position);
+    if (!spawned.valid()) {
+      continue;
+    }
     record("mob-summon", spawned, {}, position, 1, std::string(mob_sid(summon->summon_kind)));
   }
   brain.summon_timer = elapsed_ + std::max(1.0, summon->interval_seconds);
@@ -486,14 +489,16 @@ void WorldInstance::update_mobs(double dt) {
     // Silverfish spawn holding a Garbage of their own rarity.
     if (value.carry_mob != Mob::none && !brain.carry_spawned) {
       brain.carry_spawned = true;
-      const auto carried = spawn_mob_from_catalog(value.carry_mob, mob.rarity,
-                                                  body->position + core::Vec2{0, mob.radius + 14});
-      auto& carried_brain = mob_brains_[carried];
-      carried_brain.behavior = &catalog_->mob_behavior(value.carry_mob);
-      carried_brain.carrier = entity;
-      carried_brain.attach_angle = 0;
-      brain.carrying = carried;
-      record("carry-acquired", carried, body->life, body->position, 0, "garbage");
+      const auto carried = spawn_mob_near(value.carry_mob, mob.rarity,
+                                          body->position + core::Vec2{0, mob.radius + 14});
+      if (carried.valid()) {
+        auto& carried_brain = mob_brains_[carried];
+        carried_brain.behavior = &catalog_->mob_behavior(value.carry_mob);
+        carried_brain.carrier = entity;
+        carried_brain.attach_angle = 0;
+        brain.carrying = carried;
+        record("carry-acquired", carried, body->life, body->position, 0, "garbage");
+      }
     }
 
     // Carried mobs ride on their carrier (Silverfish + Garbage).
@@ -503,9 +508,11 @@ void WorldInstance::update_mobs(double dt) {
         brain.carrier = {};
       } else {
         brain.attach_angle += dt * 1.1;
-        body->position = carrier->position +
-                         core::Vec2{std::cos(brain.attach_angle), std::sin(brain.attach_angle)} *
-                             (mob.radius + 14);
+        const auto target =
+            carrier->position +
+            core::Vec2{std::cos(brain.attach_angle), std::sin(brain.attach_angle)} *
+                (mob.radius + (profile(carrier->id) ? profile(carrier->id)->radius : 14) + 0.01);
+        body->position = map_->resolve_move(body->position, target - body->position, mob.radius);
         update_mob_attack(entity, mob, brain, dt);
         continue;
       }
@@ -762,9 +769,13 @@ void WorldInstance::update_mobs(double dt) {
           if (!attached || !attached->alive) {
             brain.attached = {};
           } else {
-            body->position = attached->position + core::Vec2{std::cos(brain.attach_angle),
-                                                             std::sin(brain.attach_angle)} *
-                                                      (mob.radius + player_radius * 0.5);
+            const auto attached_position =
+                attached->position +
+                core::Vec2{std::cos(brain.attach_angle), std::sin(brain.attach_angle)} *
+                    (mob.radius +
+                     (profile(attached->id) ? profile(attached->id)->radius : player_radius));
+            body->position =
+                map_->resolve_move(body->position, attached_position - body->position, mob.radius);
             if (value.has(MobAbilityKind::lifesteal)) {
               DamageEvent event;
               event.target = brain.attached;
@@ -808,7 +819,7 @@ void WorldInstance::update_mobs(double dt) {
           const auto target_radius =
               profile(target_body->id) ? profile(target_body->id)->radius : player_radius;
           const auto behind = target_body->position - direction * (target_radius + mob.radius + 8);
-          if (!map_->blocked(behind, mob.radius)) {
+          if (position_available(behind, mob.radius, entity)) {
             record("mob-teleport", entity, body->life, body->position, 0, "teleport");
             body->position = behind;
           }

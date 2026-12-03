@@ -72,6 +72,8 @@ symbols. `W2-flower-mobs` exercises all four renderers, including entity
 deletion/recreation, through the original browser and ordinary socket.
 `player_face_delta` publishes authoritative action flags and gaze on creation
 and whenever either changes, including stationary button presses and releases.
+It also preserves equipped decorations in the same appearance field; equipment
+changes publish a delta even when the flower is stationary.
 The body transform remains upright. The current artifact/WAT identities were
 reconfirmed with REA `ev_079e0550415aaecfc26fb60d055cddaa870efd2940b745f7597f8dc2987a2e3c`;
 f1412's sparse fields 1/5 and f874 establish the separate gaze/action consumers.
@@ -91,6 +93,33 @@ simulation starts a recharged petal at the owner's center, applies the recovered
 radial spring and damping each tick, and lets the rotating orbit target move
 continuously. Newly created drops keep their actual position and use the
 full-record arrival bit.
+
+Wearable petals marked `isPassive` by the frozen catalog do not advance an orbit
+phase, occupy orbit spacing, or publish separate petal sprites. Their abilities
+remain simulated at the owner's center. The original flower renderer draws
+visible attachments from field 1, not from the loadout descriptors alone:
+
+| Petal | Appearance mask |
+| --- | --- |
+| Antennae | 4 |
+| Cutter | 8 |
+| Third Eye | 16 |
+| Magic Eye | 128 |
+| Disc | 256 |
+| Corruption | 512 |
+| Mecha Antennae | 16384 |
+| Bandage | 32768 |
+| Pharaoh Crown | 65536 |
+| Goggles | 131072 |
+| Champion Crown | 262144 |
+
+REA static evidence `ev_af0b9c8e67cc689993f5ac10a679d947154a7ba224378e8381f16a9c753c6cda`
+reconfirms the frozen artifact identity. f1412 writes field 1 to component 1
+`+12`; f874 forwards it to f633, whose masks and native factory descriptors
+identify these attachments. These are recovered Wasm function indices, not
+original source names. `npm run test:wearables` exercises native Antennae,
+Cutter, Third Eye and Disc, verifies that only Basic remains a separate sprite,
+and checks attack, defend and unequip deltas through the real client.
 
 Drops have their own pass: f1967 layer 10 reads component 17, builds a 20-byte
 entry in the original queue rooted at `5415084/5415092`, and invokes the

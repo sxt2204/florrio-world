@@ -355,6 +355,16 @@ void continuous_contacts_knockback_and_death_life() {
   check(player(*death).life != old_life && player(*death).body != old_body,
         "Continue response allocates a new life and generation");
   check(player(*death).phase == sim::PlayerPhase::alive &&
+            death->profile(player(*death).body)->health == 200,
+        "Continue selects an unoccupied spawn away from the remaining hazard");
+  for (const auto& entity : death->visible_entities()) {
+    if (entity.kind == w::EntityKind::mob) {
+      death->bodies().find(entity.id)->position =
+          death->bodies().find(player(*death).body)->position;
+    }
+  }
+  death->step(0.05);
+  check(player(*death).phase == sim::PlayerPhase::alive &&
             death->profile(player(*death).body)->health == 200 &&
             events(*death, "damage-blocked") == 1,
         "respawn protection prevents the remaining contact hazard from killing the new life");
