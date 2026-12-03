@@ -3,7 +3,12 @@
 #include "core/id.hpp"
 #include "world/catalog_types.hpp"
 
+#include <algorithm>
 #include <cstdint>
+#include <map>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 namespace florr::world {
 
@@ -15,6 +20,23 @@ enum class DamageKind : std::uint8_t {
   true_damage,
 };
 
+struct PoisonEffect {
+  double dps{};
+  double until{};
+  core::EntityId source;
+  core::LifeId life;
+  core::AccountId owner;
+  Mob mob{Mob::none};
+
+  // A flower's poison does not stack with itself. Wild poison stacks across
+  // species, but repeated Spiders of one species share their strongest effect.
+  [[nodiscard]] auto group() const {
+    return std::tuple{owner.valid() ? life : core::LifeId{},
+                      owner.valid() ? Mob::none : mob,
+                      !owner.valid() && mob == Mob::none ? source : core::EntityId{}};
+  }
+};
+
 // Per-body status record. Durations are absolute simulation times; a zero
 // `until` means the status is inactive. Values are kept separately so the
 // display and the authority can diverge later without changing the wire.
@@ -23,6 +45,31 @@ struct StatusEffects {
   double poison_until{};
   core::EntityId poison_source;
   core::LifeId poison_life;  // source life for kill attribution
+  std::vector<PoisonEffect> poison_effects;
+
+  void refresh_poison(double now) {
+    std::erase_if(poison_effects, [now](const auto& effect) { return effect.until <= now; });
+    poison_dps = 0;
+    poison_until = 0;
+    poison_source = {};
+    poison_life = {};
+    std::map<decltype(PoisonEffect{}.group()), const PoisonEffect*> groups;
+    for (const auto& effect : poison_effects) {
+      auto& best = groups[effect.group()];
+      if (!best || effect.dps > best->dps) best = &effect;
+      poison_until = std::max(poison_until, effect.until);
+    }
+    double largest = 0;
+    for (const auto& [key, effect] : groups) {
+      (void)key;
+      poison_dps += effect->dps;
+      if (effect->dps > largest) {
+        largest = effect->dps;
+        poison_source = effect->source;
+        poison_life = effect->life;
+      }
+    }
+  }
 
   double slow_factor{1};
   double slow_until{};
@@ -34,16 +81,30 @@ struct StatusEffects {
 
   double heal_reduction{};
   double heal_reduction_until{};
+  std::vector<std::pair<double, double>> healing_debuffs;  // fraction, expiration
+
+  void refresh_healing_debuffs(double now) {
+    std::erase_if(healing_debuffs, [now](const auto& effect) { return effect.second <= now; });
+    heal_reduction = 0;
+    heal_reduction_until = 0;
+    for (const auto& [fraction, until] : healing_debuffs) {
+      heal_reduction += fraction;
+      heal_reduction_until = std::max(heal_reduction_until, until);
+    }
+    heal_reduction = std::clamp(heal_reduction, 0.0, 1.0);
+  }
 
   double undead_until{};
   double invulnerable_until{};
   double second_chance_until{};
   double shock_until{};
+  double burrow_until{};
 
   double shield{};
   double shield_max{};
 
   void expire(double now) {
+    if (!poison_effects.empty()) refresh_poison(now);
     if (poison_until <= now) {
       poison_dps = 0;
       poison_until = 0;
@@ -59,6 +120,7 @@ struct StatusEffects {
       armor_debuff = 0;
       armor_debuff_until = 0;
     }
+    if (!healing_debuffs.empty()) refresh_healing_debuffs(now);
     if (heal_reduction_until <= now) {
       heal_reduction = 0;
       heal_reduction_until = 0;
@@ -86,6 +148,7 @@ struct PlayerStats {
   double size_delta{};
   double vision_delta{};
   double pickup_multiplier{1};
+  double pickup_bonus{};
   double luck{};
   double heal_multiplier{1};
   double aggro_multiplier{1};
@@ -95,6 +158,7 @@ struct PlayerStats {
   double armor{};
   double shield_conversion{};
   double poison_resistance{};
+  double poison_negation_per_second{};
   double extra_drop_chance{};
   double mana{};
   double max_mana{};

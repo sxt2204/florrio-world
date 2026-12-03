@@ -1,6 +1,6 @@
 {
  "schema": "world.behaviors/1",
- "version": "2026-12-02-w4.2",
+ "version": "2026-12-03-recording",
  "sources": {
   "catalog": "data/catalog/catalog.json",
   "raw": "data/behaviors/raw/",
@@ -32,8 +32,12 @@
    "unknowns": [
     "cooldown between ejected Rocks is not stated",
     "number of Rocks ejected per hit is not stated",
-    "speedClass is not applicable (the mob is stationary)"
-   ]
+    "speedClass is not applicable (the mob is stationary)",
+    "LOCAL: rockEjectSpeed=400 and the equal Mythic/Ultra split at Super are provisional; the wiki establishes ejection and rarity choices, not speed or frequency."
+   ],
+   "mechanics": {
+    "rockEjectSpeed": 400
+   }
   },
   "cactus": {
    "aggro": "passive",
@@ -106,10 +110,11 @@
    "speedClass": "moderate",
    "family": "ant",
    "summary": "Passive, fragile wandering ant; the only passive black-ant type in Ant Hell.",
-   "notes": "Baby Ants are passive and only wander randomly, never chasing the player. They are the only passive black-ant type in Ant Hell, and a destroyed Ant Egg can spawn an aggressive Baby Ant of the same rarity. Uranium use keeps a Baby Ant hostile instead of letting it fall back to passive. No English wiki page exists for this mob; the facts above come from the zh page and the Ant Hell overview page.",
+   "notes": "Baby Ants are passive and only wander randomly, never chasing the player. They are the only passive black-ant type in Ant Hell, and a destroyed Ant Egg can spawn an aggressive Baby Ant of the same rarity. The current English Uranium page explicitly says Uranium no longer makes Baby Ants aggressive or chase the player; it supersedes the older zh claim. No dedicated English mob page exists; other facts come from the zh page and the Ant Hell overview page.",
    "evidence": [
     "reference/wiki/zh/mobs/幼蚁.md",
     "reference/wiki/en/mobs/Ant_Hell.md",
+    "reference/wiki/en/petals/Uranium.md",
     "docs/protocol/evidence/ant-hell-ai.json"
    ],
    "unknowns": [
@@ -163,7 +168,8 @@
    ],
    "unknowns": [
     "aggression radius value is not stated (only that it is the smallest of aggressive mobs)",
-    "passive speed is described as 'slow' and aggressive as 'medium'; no numeric speeds given"
+    "passive speed is described as 'slow' and aggressive as 'medium'; no numeric speeds given",
+    "Runtime timing/distance approximations remain local choices: summonerFollowDistance; wiki establishes the mechanism but not these exact constants."
    ],
    "mechanics": {
     "chaseSpeed": 300,
@@ -173,7 +179,8 @@
     "aggroRadiusPerRadius": 8,
     "aggroIncludesTargetRadius": 1,
     "movementResponse": 10,
-    "ownerFollowDistance": 220
+    "ownerFollowDistance": 220,
+    "summonerFollowDistance": 220
    }
   },
   "ant_queen": {
@@ -202,11 +209,16 @@
     "egg-laying interval is not stated",
     "egg hatch timer is not stated",
     "the summoned-soldier cap (20) is given only on the zh page, not the English page",
-    "idle movement is not described; 'wander' is inferred from her roaming aggressive state"
+    "idle movement is not described; 'wander' is inferred from her roaming aggressive state",
+    "Runtime timing/distance approximations remain local choices: eggHatchSeconds, eggLayPauseSeconds, holeLeashDistance; wiki establishes the mechanism but not these exact constants."
    ],
    "mechanics": {
     "idleSpeed": 90,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "eggHatchSeconds": 2.5,
+    "eggLayPauseSeconds": 0.5,
+    "holeLeashDistance": 1100,
+    "soldierSummonCap": 20
    }
   },
   "ant_hole": {
@@ -259,7 +271,17 @@
     "release interval between ant waves is not stated",
     "the zh page gives different totals (4 Baby Ants, 7 Worker Ants, 25 Soldier Ants, 1 Queen) plus a 2% Digger on death, and puts the Queen at 1/4 health rather than 40%",
     "speedClass is not applicable (the mob is stationary)"
-   ]
+   ],
+   "mechanics": {
+    "initialBabyAnts": 3,
+    "initialWorkerAnts": 2,
+    "initialSoldierAnts": 1,
+    "totalBabyAnts": 5,
+    "totalWorkerAnts": 8,
+    "totalSoldierAnts": 26,
+    "queenAnts": 1,
+    "queenSpawnHealthPercent": 40
+   }
   },
   "beetle": {
    "aggro": "aggressive",
@@ -317,12 +339,24 @@
     "missile firing interval is not stated numerically",
     "preferred stand-off distance is not stated",
     "spin-attack duration is only given as 'several seconds'",
-    "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description"
+    "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description",
+    "Runtime timing/distance approximations remain local choices: missileRecoil, fastFireIntervalScale, summonerFollowDistance; wiki establishes the mechanism but not these exact constants.",
+    "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, spinOrbitRadius, spinMissilesPerVolley, specialSpinTurns."
    ],
    "mechanics": {
     "chaseSpeed": 300,
     "idleSpeed": 90,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "summonerFollowDistance": 220,
+    "missileRecoil": 140,
+    "fastFireIntervalScale": 0.65,
+    "specialWindupSeconds": 0.3,
+    "specialSpinSeconds": 3,
+    "specialIntervalSeconds": 8,
+    "spinOrbitRadius": 120,
+    "spinMissilesPerVolley": 24,
+    "specialSpinTurns": 3,
+    "superSpinMissileVolleys": 3
    }
   },
   "centipede": {
@@ -368,11 +402,13 @@
    ],
    "unknowns": [
     "idle is inherited from the chain, not an independent wander state (schema has no 'follow' idle value)",
-    "follow spacing and per-segment turn rate are not stated"
+    "follow spacing and per-segment turn rate are not stated",
+    "LOCAL: segmentCatchupMargin=10 allows intact segments to keep pace with the leader; an isolated body's chaseSpeed=35 is not an intact chain speed."
    ],
    "mechanics": {
     "chaseSpeed": 35,
-    "idleSpeed": 25
+    "idleSpeed": 25,
+    "segmentCatchupMargin": 10
    }
   },
   "centipede_evil": {
@@ -544,12 +580,21 @@
     "web-laying interval is not stated",
     "giant web radius is not stated (zh page estimates a diameter near 1000)",
     "poison duration is not stated, only per-hit poison totals and per-second values",
-    "the three spins and the mob-faction ownership of its webs come from the zh page"
+    "the three spins and the mob-faction ownership of its webs come from the zh page",
+    "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, specialSpinTurns, giantWebRadius, giantWebLifetime."
    ],
    "mechanics": {
     "chaseSpeed": 300,
     "aggroRadius": 1200,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "specialWindupSeconds": 0.3,
+    "specialSpinSeconds": 1.5,
+    "specialIntervalSeconds": 8,
+    "specialSpinTurns": 3,
+    "giantWebRadius": 500,
+    "giantWebLifetime": 10,
+    "webTrailIntervalSeconds": 0.6,
+    "webRadiusScale": 0.7
    }
   },
   "scorpion": {
@@ -700,12 +745,14 @@
    "unknowns": [
     "pollen drop interval",
     "pollen lifetime",
-    "chase behaviour once provoked by Uranium"
+    "chase behaviour once provoked by Uranium",
+    "Garden measures Common Pollen radius 7 times the rarity multiplier and about 0.32s between 48 puffs from one Legendary bee. The 5s lifetime follows the Pollen petal wiki, not a direct mob TTL measurement."
    ],
    "mechanics": {
     "chaseSpeed": 400,
     "idleSpeed": 400,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "pollenIntervalSeconds": 0.32
    }
   },
   "shell": {
@@ -903,13 +950,16 @@
    "summary": "Stationary neutral Garden mob that answers damage by slowly firing all of its dandelion missiles in a spiral, each cutting the target's healing by 20% for 30 seconds.",
    "notes": "It never moves and only attacks when damaged, at which point it slowly shoots out all of its dandelion missiles in a spiral formation; if it dies before the volley finishes, every remaining missile is fired at once immediately. On contact a missile reduces the flower's healing by 20% for 30 seconds, the same debuff as the Dandelion petal. The missiles on its body are one-time use, and missile health/damage scale by rarity in the catalog.",
    "evidence": [
-    "reference/wiki/en/mobs/Dandelion_(Mob).md"
+    "reference/wiki/en/mobs/Dandelion_(Mob).md",
+    "docs/protocol/evidence/native-visual-recording-audit.json"
    ],
    "unknowns": [
-    "number of missiles per Dandelion",
     "delay between spiral shots",
     "missile travel speed"
-   ]
+   ],
+   "mechanics": {
+    "missileCount": 10
+   }
   },
   "fire_ant_baby": {
    "aggro": "passive",

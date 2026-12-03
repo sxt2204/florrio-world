@@ -13,16 +13,6 @@
 
 namespace florr::world {
 namespace {
-// Recovered legacy petal spring. The position update uses the same millisecond
-// distance factor and 0.992 damping curve as the legacy engine.
-constexpr double orbit_spring_distance_scale = 0.0011111111111111111;
-constexpr double orbit_spring_min_factor = 0.009999999776482582;
-constexpr double orbit_spring_max_factor = 2.0;
-constexpr double orbit_spring_acceleration = 0.007;
-constexpr double motion_damping = 0.992;
-constexpr double motion_drag_scale = 124.99999999999989;
-constexpr double velocity_epsilon = 2.220446049250313e-16;
-
 std::uint64_t first_life(core::WorldInstanceId id) {
   if (!id.valid() || id.value() > 0xffff'ffffULL) {
     throw std::invalid_argument("World identity exceeds life namespace");
@@ -182,7 +172,8 @@ void WorldInstance::enqueue_kill(core::LifeId life) {
 void WorldInstance::enqueue_fixture(std::string name) {
   if (name != "default" && name != "empty" && name != "arena" && name != "target" &&
       name != "orbit" && name != "death" && name != "drop" && name != "wall" &&
-      name != "flower-mobs") {
+      name != "flower-mobs" && name != "recorded-native" && name != "recorded-dandelion" &&
+      name != "recorded-dandelion-death" && name != "recorded-poison-contact") {
     throw std::invalid_argument("Unknown world fixture");
   }
   fixture_requested_ = std::move(name);
@@ -710,8 +701,17 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
   return true;
 }
 void WorldInstance::apply_input(const InputQueueEntry& entry, double dt) {
+  const auto* current = players_.find_life(entry.life);
+  const auto* current_profile = current ? profile(current->body) : nullptr;
+  double speed_scale = player_stats(entry.life).speed_multiplier;
+  if (current_profile) {
+    speed_scale *= current_profile->status.movement_scale(elapsed_);
+    // The wiki establishes slower underground movement but not its exact rate.
+    if (current_profile->status.burrow_until > elapsed_) speed_scale *= 0.5;
+  }
   const auto status =
-      players_.apply_input(entry.connection, entry.life, entry.input, dt, 220.0, 100.0, 1e-3);
+      players_.apply_input(entry.connection, entry.life, entry.input, dt,
+                            220.0 * std::max(0.01, speed_scale), 100.0, 1e-3);
   if (status == sim::InputApplyStatus::rejected) {
     record("input-rejected", {}, entry.life, map_->spawn_point(),
            static_cast<double>(entry.input.sequence));
@@ -904,11 +904,32 @@ void WorldInstance::space_equipped_petals(core::LifeId life, double phase) {
     }
   }
   if (equipped.empty()) return;
-  const double step = tau / static_cast<double>(equipped.size());
+  std::size_t orbit_positions = 0;
+  for (const auto& [index, slots] : equipped) {
+    (void)index;
+    const bool separate = slots.front()->kind == Petal::light ||
+                          slots.front()->kind == Petal::ant_egg ||
+                          slots.front()->kind == Petal::pollen;
+    orbit_positions += separate ? slots.size() : 1;
+  }
+  const auto yin_yangs = std::count_if(petal_slots_.begin(), petal_slots_.end(), [&](const auto& slot) {
+    return slot.owner_life == life && slot.kind == Petal::yin_yang && slot.copy_index == 0;
+  });
+  const auto minimum_layers = static_cast<std::size_t>(yin_yangs / 2 + 1);
+  const auto columns = std::max<std::size_t>(1, orbit_positions / minimum_layers);
+  const double step = tau / static_cast<double>(columns);
+  const double initial_phase = phase;
+  std::size_t orbit_index = 0;
   for (auto& [index, slots] : equipped) {
     (void)index;
-    for (auto* slot : slots) slot->phase = std::fmod(phase, tau);
-    phase += step;
+    const bool separate = slots.front()->kind == Petal::light ||
+                          slots.front()->kind == Petal::ant_egg ||
+                          slots.front()->kind == Petal::pollen;
+    for (auto* slot : slots) {
+      slot->phase = std::fmod(initial_phase + step * static_cast<double>(orbit_index % columns), tau);
+      if (separate) ++orbit_index;
+    }
+    if (!separate) ++orbit_index;
   }
 }
 core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
@@ -934,6 +955,10 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   }
   const auto& behavior_value = *slot.behavior;
   const auto& rules = definition_for_rarity(slot.kind, slot.rarity);
+  if (rules && !rules->health) {
+    value.orbit = false;
+    value.orbit_radius = 0;
+  }
   const auto attribute = [&](std::string_view key, double fallback) {
     if (!rules) {
       return fallback;
@@ -943,8 +968,12 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   };
   switch (behavior_value.ability) {
     case PetalAbility::poison:
-      value.poison_on_hit = attribute("poison", 0) * behavior_value.param("hitShare", 1.0);
-      value.poison_seconds = behavior_value.param("poisonSeconds", 3.0);
+      value.poison_on_hit = attribute("poison_per_second", attribute("poison", 0)) *
+                            behavior_value.param("hitShare", 1.0);
+      value.poison_seconds = attribute("poison_duration_seconds",
+                                      behavior_value.param("poisonSeconds", 3.0));
+      value.slow_on_hit = behavior_value.param("slowFactor", 1.0);
+      value.slow_seconds = behavior_value.param("slowSeconds", 0);
       break;
     case PetalAbility::lightning:
       value.chain_bounces = static_cast<int>(attribute("bounces", 0));
@@ -997,7 +1026,18 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
       auto& minion = profiles_.at(summoned);
       minion.owner = owner;
       minion.owner_life = life;
+      if (const auto* rules = definition_for_rarity(value->petal, rarity)) {
+        if (const auto health = rules->attributes.find("mob_health");
+            health != rules->attributes.end()) {
+          minion.max_health = health->second;
+        }
+        if (const auto damage = rules->attributes.find("mob_damage");
+            damage != rules->attributes.end()) {
+          minion.damage = damage->second;
+        }
+      }
       minion.max_health *= talent_stats(owner).summoner;
+      minion.damage *= talent_stats(owner).summoner;
       minion.health = minion.max_health;
       record("petal-summon", summoned, life, position, 1,
              std::string(mob_sid(ability.summon_kind)));
@@ -1066,6 +1106,7 @@ void WorldInstance::collect_drops() {
       if (player.phase != sim::PlayerPhase::alive || !body || !body->alive ||
           (body->position - drop.position).length() >
               combat_rules_.pickup_radius * player_stats(player.life).pickup_multiplier +
+                  player_stats(player.life).pickup_bonus +
                   talent_stats(account).pickup) {
         continue;
       }
@@ -1280,6 +1321,7 @@ void WorldInstance::step(double dt) {
           const double multiplier = effects.summoner / previous_effects.summoner;
           value.max_health *= multiplier;
           value.health *= multiplier;
+          value.damage *= multiplier;
         }
       }
       std::vector<core::EntityId> removed;
@@ -1465,12 +1507,15 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
     return std::nullopt;
   }
   const auto* player = value->kind == EntityKind::player ? players_.find_life(body->life) : nullptr;
+  const bool attached = value->projectile_attached && store_.find(value->projectile_source);
   return WorldEntityView{body->id,
                          body->life,
                          value->kind,
                          value->name,
                          body->position,
-                         body->facing,
+                         attached
+                             ? core::normalized_or(value->projectile_offset, {1, 0}, 1e-9)
+                             : body->facing,
                          value->display_radius,
                          value->health,
                          value->max_health,
@@ -1485,7 +1530,15 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                          player && player->defend,
                          value->map_object,
                          elapsed_ < value->status.second_chance_until,
-                         player ? flower_appearance(body->life) : 0};
+                         player ? flower_appearance(body->life) : 0,
+                         value->native_projectile_type,
+                         value->projectile_source,
+                         value->status.shield,
+                         value->native_web,
+                         static_cast<std::uint16_t>((value->status.poisoned(elapsed_) ? 1 : 0) |
+                                                   (value->status.burrow_until > elapsed_ ? 8 : 0)),
+                         attached,
+                         value->projectile_offset};
 }
 std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;
@@ -1539,6 +1592,9 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
       return;
     }
     selected.insert(body.id);
+    if (value->projectile_attached && store_.find(value->projectile_source)) {
+      selected.insert(value->projectile_source);
+    }
     if (value->kind == EntityKind::petal || value->kind == EntityKind::projectile) {
       if (const auto* owner = players_.find_life(value->owner_life); owner && owner->body.valid()) {
         selected.insert(owner->body);
@@ -1668,21 +1724,22 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
       if (const auto found = rules.attributes.find("poison_per_second");
           found != rules.attributes.end()) {
         per_second = found->second;
-      } else if (const auto found = rules.attributes.find("poison");
-                 found != rules.attributes.end()) {
-        per_second = found->second / 3.0;
+      } else if (const auto legacy_poison = rules.attributes.find("poison");
+                 legacy_poison != rules.attributes.end()) {
+        per_second = legacy_poison->second / 3.0;
       }
       if (per_second > 0) {
         value.poison_on_hit = per_second;
-        value.poison_seconds = 3.0;
+        const auto duration = rules.attributes.find("poison_duration_seconds");
+        value.poison_seconds = duration == rules.attributes.end() ? 3.0 : duration->second;
       }
     }
     if (behavior_value.segment_body != Mob::none && behavior_value.segment_count > 1) {
       core::EntityId leader = entity;
       const core::Vec2 spacing{radius * 2 + 0.01, 0};
       // Body segments have no catalogue stat rows (status: missing); they
-      // inherit a share of the head's stats instead.
-      const double segment_health = std::max(1.0, value.max_health * 0.5);
+      // inherit the head's complete health, damage and armor instead.
+      const double segment_health = std::max(1.0, value.max_health);
       for (int part = 1; part < behavior_value.segment_count; ++part) {
         const auto segment_position =
             free_near(position - spacing * static_cast<double>(part), radius, {}, index);
@@ -1697,7 +1754,7 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
         {
           auto& segment_profile = profiles_.at(segment);
           segment_profile.rarity = rarity;
-          segment_profile.damage = value.damage * 0.6;
+          segment_profile.damage = value.damage;
           segment_profile.armor = value.armor;
           segment_profile.invisible = value.invisible;
           segment_profile.segment = true;
@@ -1765,6 +1822,10 @@ core::EntityId WorldInstance::spawn_petal_from_catalog(core::LifeId owner_life, 
   slot.reload_seconds = rules.reload_seconds.value_or(0.0);
   profiles_.at(entity).damage = slot.damage;
   profiles_.at(entity).rarity = rarity;
+  if (!rules.health) {
+    profiles_.at(entity).orbit = false;
+    profiles_.at(entity).orbit_radius = 0;
+  }
   if (kind == Petal::wax) {
     if (const auto found = rules.attributes.find("radius"); found != rules.attributes.end()) {
       slot.radius = found->second;
@@ -1776,18 +1837,20 @@ core::EntityId WorldInstance::spawn_petal_from_catalog(core::LifeId owner_life, 
     const auto& behavior_value = *slot.behavior;
     const auto& row = slot.rarity;
     (void)row;
-    const auto* rules = definition_for_rarity(kind, rarity);
+    const auto* effective_rules = definition_for_rarity(kind, rarity);
     const auto attribute = [&](std::string_view key, double fallback) {
-      if (rules == nullptr) {
+      if (effective_rules == nullptr) {
         return fallback;
       }
-      const auto found = rules->attributes.find(std::string(key));
-      return found == rules->attributes.end() ? fallback : found->second;
+      const auto found = effective_rules->attributes.find(std::string(key));
+      return found == effective_rules->attributes.end() ? fallback : found->second;
     };
     if (behavior_value.ability == PetalAbility::poison) {
       value.poison_on_hit =
-          attribute("poison", value.poison_on_hit) * behavior_value.param("hitShare", 1.0);
-      value.poison_seconds = behavior_value.param("poisonSeconds", 3.0);
+          attribute("poison_per_second", attribute("poison", value.poison_on_hit)) *
+          behavior_value.param("hitShare", 1.0);
+      value.poison_seconds = attribute("poison_duration_seconds",
+                                      behavior_value.param("poisonSeconds", 3.0));
     } else if (behavior_value.ability == PetalAbility::lightning) {
       value.chain_bounces = static_cast<int>(attribute("bounces", value.chain_bounces));
       value.chain_damage = attribute("lightning", value.chain_damage);
@@ -1884,7 +1947,9 @@ void WorldInstance::apply_fixture(std::string_view name) {
     auto* value = profile(player.body);
     value->health = value->max_health;
     value->knockback = {};
-    if (name != "death" && name != "wall") {
+    if (name != "death" && name != "wall" && name != "recorded-native" &&
+        name != "recorded-dandelion" && name != "recorded-dandelion-death" &&
+        name != "recorded-poison-contact") {
       equip_initial_petals(player.life);
     }
   }
@@ -1900,6 +1965,76 @@ void WorldInstance::apply_fixture(std::string_view name) {
       const auto target = spawn_mob(kinds[index], spawn + offset, 30, 10000);
       profiles_.at(target).damage = 0;
       profiles_.at(target).speed = 0;
+    }
+  } else if (name == "recorded-dandelion" || name == "recorded-dandelion-death") {
+    const auto plant = spawn_mob_from_catalog(Mob::dandelion, Rarity::rare,
+                                               spawn + core::Vec2{220, 0});
+    profiles_.at(plant).health = profiles_.at(plant).max_health =
+        name == "recorded-dandelion-death" ? 1 : 1000;
+    profiles_.at(plant).damage = 0;
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      if (player.phase != sim::PlayerPhase::alive) continue;
+      auto& flower = profiles_.at(player.body);
+      flower.health = flower.max_health = 10000;
+      spawn_petal_from_catalog(player.life, Petal::basic, Rarity::common,
+                               store_.find(player.body)->position, 58, 0);
+    }
+  } else if (name == "recorded-poison-contact") {
+    // The fixture supplies a real Spider and the original player input makes
+    // contact; combat applies poison and its native tint through normal status.
+    const auto spider = spawn_mob_from_catalog(Mob::spider, Rarity::common,
+                                                spawn + core::Vec2{150, 0});
+    auto& source = profiles_.at(spider);
+    source.damage = 1;
+    source.status.shock_until = elapsed_ + 30;
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      if (player.phase != sim::PlayerPhase::alive) continue;
+      auto& flower = profiles_.at(player.body);
+      flower.health = flower.max_health = 10000;
+    }
+  } else if (name == "recorded-native") {
+    // A development scene for the frozen client's recorded native effects.
+    // Combat emits the Lightning coordinates and Shell grants its real shield.
+    const Mob kinds[]{Mob::dandelion, Mob::hornet, Mob::bumble_bee, Mob::spider};
+    const core::Vec2 offsets[]{{-180, -110}, {0, -170}, {180, -110}, {210, 130}};
+    core::EntityId sources[4];
+    for (std::size_t index = 0; index < std::size(kinds); ++index) {
+      sources[index] = spawn_mob_from_catalog(kinds[index], Rarity::rare, spawn + offsets[index]);
+      auto& source = profiles_.at(sources[index]);
+      source.damage = 0;
+      source.status.shock_until = elapsed_ + 30;
+    }
+    const Petal visuals[]{Petal::dandelion, Petal::missile, Petal::pollen};
+    const std::uint8_t native_types[]{1, 2, 5};
+    const double radii[]{16.2, 16.5, 10.5};
+    for (std::size_t index = 0; index < std::size(visuals); ++index) {
+      const auto effect = spawn_effect_petal(
+          visuals[index], Rarity::rare, "Recorded native visual",
+          spawn + core::Vec2{-180.0 + 120.0 * index, 110}, radii[index], {}, 30, {}, {});
+      auto& value = profiles_.at(effect);
+      value.native_projectile_type = native_types[index];
+      value.projectile_source = sources[index];
+      value.hostile = false;  // Stationary display fixture; retain the native source link.
+    }
+    const auto web = spawn_ground_petal(Petal::web, Rarity::rare,
+                                        spawn + core::Vec2{210, 40}, 17.85, 30, 0);
+    profiles_.at(web).native_web = true;
+    profiles_.at(web).projectile_source = sources[3];
+    for (const auto& [account, player] : players_.records()) {
+      if (player.phase != sim::PlayerPhase::alive) continue;
+      const auto position = store_.find(player.body)->position;
+      spawn_ground_petal(Petal::electric_web, Rarity::rare,
+                         spawn + core::Vec2{-210, 40}, 70, 30, 0, player.life);
+      spawn_petal_from_catalog(player.life, Petal::shell, Rarity::rare, position, 58, 0);
+      petal_slots_.back().active_seconds = petal_slots_.back().activation_seconds;
+      const auto origin = spawn + core::Vec2{-210, -80};
+      const auto lightning = spawn_effect_petal(Petal::lightning, Rarity::rare,
+          "Lightning source", origin, 5, {}, 1, player.life, account);
+      spawn_lightning(lightning, account, player.life, origin, 1, 3, 230, 0.4);
+      erase_entity(lightning);
+      break;
     }
   } else if (name == "target") {
     const auto target = spawn_mob(Mob::rock, spawn + core::Vec2{150, 0}, 30, 20);
@@ -1937,7 +2072,7 @@ void WorldInstance::record(std::string type, core::EntityId entity, core::LifeId
   const auto* entity_profile = profile(entity);
   events_.push_back({tick_, std::move(type), entity, life, position, value, ++event_sequence_,
                      std::move(cause), attacker, owner, attacker_life,
-                     entity_profile ? entity_profile->health : 0});
+                     entity_profile ? entity_profile->health : 0, {}});
   if (events_.size() > maximum_event_log) {
     events_.pop_front();
   }

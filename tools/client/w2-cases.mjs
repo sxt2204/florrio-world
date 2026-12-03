@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { writeFile } from 'node:fs/promises';
-import { readCombatScene } from './w2-observation.mjs';
+import { readCombatScene, installNativeCanvasProbe, readNativeCanvasProbe } from './w2-observation.mjs';
 import { readWorld, waitWorld, waitVisibleWorld } from './world-observation.mjs';
 import { observedPage } from './browser.mjs';
 import { decodeObservedFrames, runReconnectCase } from './reconnect-test.mjs';
@@ -104,6 +105,383 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
     return scene;
   };
   return {
+    async 'W2-recorded-dandelion'() {
+      await start('recorded-dandelion');
+      const observed = await enter();
+      const stages = [];
+      let pointer;
+      const seeds = (scene, source) => scene.entities.filter(entity =>
+        entity.nativeProjectile?.type === 1 && !(entity.style.flags & 1) &&
+        (!source || entity.nativeProjectile.source === source));
+      const advance = async (read, predicate, description, limit = 400) => {
+        let value;
+        for (let step = 0; step < limit; step += 2) {
+          if (pointer) await observed.page.mouse.move(pointer + (step % 4 ? 1 : 0), 450);
+          await post('clock?mode=step&steps=2');
+          await observed.page.waitForTimeout(60);
+          value = await read();
+          if (predicate(value)) return value;
+        }
+        throw new Error(`${description}: ${JSON.stringify(value)}`);
+      };
+      try {
+        await post('clock?mode=manual');
+        await post(`fixture?name=empty&group=${observed.group}`);
+        await post('clock?mode=step&steps=12');
+        await installNativeCanvasProbe(observed.page);
+        for (const death of [false, true]) {
+          const name = `recorded-dandelion${death ? '-death' : ''}`;
+          assert.equal((await post(`fixture?name=${name}&group=${observed.group}`)).queued, true);
+          await post('clock?mode=step&steps=2');
+          const ready = await until(() => liveScene(observed), scene => {
+            const plant = scene.entities.find(entity => entity.mob?.type === 36 && !(entity.style.flags & 1));
+            return plant && seeds(scene, plant.handle).length === 10 &&
+              seeds(scene, plant.handle).every(seed => seed.transformFollow === plant.handle &&
+                seed.worldTransform.valid);
+          }, 'Ten attached native Dandelion seeds');
+          await observed.page.waitForTimeout(180);
+          const attached = await liveScene(observed);
+          const plant = attached.entities.find(entity => entity.mob?.type === 36 && !(entity.style.flags & 1));
+          const original = seeds(attached, plant.handle);
+          const handles = original.map(seed => seed.handle);
+          const slots = [];
+          for (const seed of original) {
+            assert.equal(seed.petal, null, 'Attached seed uses native projectile component');
+            assert.equal(seed.style.type, 14);
+            assert.ok(Math.abs(seed.radius - 0.36 * plant.radius) < 0.001);
+            assert.ok(Math.abs(Math.hypot(seed.x, seed.y) - 1.8 * plant.radius) < 0.01);
+            const slot = (Math.atan2(seed.y, seed.x) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 5);
+            assert.ok(Math.abs(slot - Math.round(slot)) < 0.001);
+            slots.push(Math.round(slot) % 10);
+            const rotation = plant.worldTransform.angle;
+            const x = plant.worldTransform.x + seed.x * Math.cos(rotation) - seed.y * Math.sin(rotation);
+            const y = plant.worldTransform.y + seed.x * Math.sin(rotation) + seed.y * Math.cos(rotation);
+            assert.ok(Math.hypot(seed.worldTransform.x - x, seed.worldTransform.y - y) < 0.1,
+              'Original parent transform places each seed around its plant');
+          }
+          assert.equal(new Set(slots).size, 10, 'Ten distinct 36 degree attachment slots');
+          const attachedCanvas = await readNativeCanvasProbe(observed.page);
+          const flower = attached.entities.find(entity => entity.player);
+          const flowerDraw = attachedCanvas.discs.findLast(disc =>
+            disc.style === '#ffe763' && Math.abs(disc.screenX - 640) < 0.1 &&
+            Math.abs(disc.screenY - 450) < 0.1 && disc.radius === 23.5 && disc.alpha > 0.99);
+          assert.ok(flowerDraw, 'Original flower draw establishes the current camera scale');
+          const cameraScale = Math.hypot(...flowerDraw.matrix.slice(0, 2));
+          const canvasSeedMeasurements = original.map(seed => {
+            const expectedX = 640 + (seed.worldTransform.x - flower.worldTransform.x) * cameraScale;
+            const expectedY = 450 + (seed.worldTransform.y - flower.worldTransform.y) * cameraScale;
+            const draw = attachedCanvas.images.findLast(image => image.alpha > 0.99 &&
+              image.source.type === 'HTMLCanvasElement' && image.destination.join(',') === '-24,-12,36,24' &&
+              Math.hypot(image.matrix[4] - expectedX, image.matrix[5] - expectedY) < 0.15);
+            assert.ok(draw, `Original native sprite draws at seed ${seed.handle}'s parent-transformed center`);
+            const scale = Math.hypot(...draw.matrix.slice(0, 2));
+            assert.ok(Math.abs(scale / cameraScale - plant.radius / 25) < 0.0001,
+              'Original Dandelion bitmap uses the plant rarity scale');
+            const angle = Math.atan2(draw.matrix[1], draw.matrix[0]) - seed.worldTransform.angle;
+            assert.ok(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < 0.0001,
+              'Native sprite rotation follows the composed seed angle');
+            assert.ok(draw.originPixel?.slice(0, 3).every(channel => channel > 240) && draw.originPixel[3] === 255,
+              'The original native seed produces opaque white pixels at its logical center');
+            return { handle: seed.handle, expectedX, expectedY, cameraScale, scale, draw };
+          });
+          await capture(observed, `W2-recorded-dandelion${death ? '-death' : ''}-attached`);
+          const before = await session(observed.group);
+          await observed.page.mouse.down({ button: 'left' });
+          pointer = 940;
+          await observed.page.mouse.move(940, 450);
+          await advance(() => session(observed.group), current => current.attack &&
+            current.bodyX >= before.bodyX + 80, 'Real attack input approaches the Dandelion', 100);
+          pointer = undefined;
+          await observed.page.mouse.move(640, 450);
+          await advance(() => session(observed.group), current => current.aimDistance < 1,
+            'Original centered movement input');
+          const released = await advance(() => liveScene(observed), scene => death
+            ? !scene.entities.some(entity => entity.handle === plant.handle && !(entity.style.flags & 1)) &&
+              seeds(scene).some(entity => handles.includes(entity.handle) && !entity.transformFollow)
+            : seeds(scene).some(entity => handles.includes(entity.handle) && !entity.transformFollow),
+          death ? 'Death burst detaches existing seeds' : 'Real petal hit triggers a finite native shot');
+          const survivors = seeds(released).filter(entity => handles.includes(entity.handle));
+          assert.ok(survivors.length > 0, 'Released seeds retain their original entity handles');
+          if (death) assert.ok(survivors.every(seed => seed.transformFollow === 0),
+            'Death burst clears every surviving native attachment');
+          else assert.ok(survivors.some(seed => seed.transformFollow === plant.handle),
+            'A normal shot leaves other seeds attached');
+          assert.ok(seeds(released).every(seed => handles.includes(seed.handle)),
+            'Firing never spawns replacement seed entities');
+          const launched = survivors.filter(seed => !seed.transformFollow);
+          if (!death) assert.equal(launched.length, 1, 'One native seed detaches for a normal shot');
+          for (const seed of launched) {
+            assert.ok(Math.abs(seed.x) > 1000 && Math.abs(seed.y) > 1000,
+              'Detached native transform uses global coordinates');
+          }
+          const later = await advance(() => liveScene(observed), scene => launched.some(seed => {
+            const next = scene.entities.find(entity => entity.handle === seed.handle);
+            return next && Math.hypot(next.x - seed.x, next.y - seed.y) > 4;
+          }), 'Detached seeds move under the real projectile simulation', 20);
+          await observed.page.mouse.up({ button: 'left' });
+          await advance(() => session(observed.group), current => !current.attack,
+            'Original attack release');
+          assert.deepEqual(observed.errors, []);
+          await capture(observed, `W2-recorded-dandelion${death ? '-death' : ''}-released`);
+          stages.push({ death, ready, attached, handles, attachedCanvas, canvasSeedMeasurements, released, later,
+            canvas: await readNativeCanvasProbe(observed.page), native: await state() });
+        }
+        await save('W2-recorded-dandelion', { stages });
+      } catch (error) {
+        await save('W2-recorded-dandelion-failure', { error: error.stack, stages,
+          scene: await readCombatScene(observed.page), canvas: await readNativeCanvasProbe(observed.page),
+          native: await state() });
+        await capture(observed, 'W2-recorded-dandelion-failure');
+        throw error;
+      } finally { await observed.context.close(); }
+    },
+    async 'W2-recorded-poison'() {
+      await start('recorded-poison');
+      const observed = await enter();
+      let pointer;
+      const flowerDiscs = probe => probe.discs.filter(disc =>
+        Math.abs(disc.screenX - 640) < 2 && Math.abs(disc.screenY - 450) < 2 &&
+        disc.radius > 20 && disc.radius < 26 && disc.alpha > 0.95 && disc.style !== '#000000');
+      const advance = async (read, predicate, description, limit = 200) => {
+        let value;
+        for (let step = 0; step < limit; step += 2) {
+          if (pointer) await observed.page.mouse.move(pointer + (step % 4 ? 1 : 0), 450);
+          await post('clock?mode=step&steps=2');
+          await observed.page.waitForTimeout(60);
+          value = await read();
+          if (predicate(value)) return value;
+        }
+        throw new Error(`${description}: ${JSON.stringify(value)}`);
+      };
+      try {
+        await post('clock?mode=manual');
+        await post(`fixture?name=empty&group=${observed.group}`);
+        await post('clock?mode=step&steps=12');
+        await installNativeCanvasProbe(observed.page);
+        await post(`fixture?name=recorded-poison-contact&group=${observed.group}`);
+        await post('clock?mode=step&steps=2');
+        const before = await until(() => liveScene(observed), scene =>
+          scene.entities.some(entity => entity.mob?.type === 21) &&
+          scene.entities.some(entity => entity.player && entity.effectFlags === 0),
+        'Original flower before real Spider poison contact');
+        const baseline = await until(() => readNativeCanvasProbe(observed.page), probe =>
+          flowerDiscs(probe).length > 0, 'Original untinted flower Canvas fill');
+        const baselineFill = flowerDiscs(baseline).at(-1);
+        await capture(observed, 'W2-recorded-poison-before');
+        pointer = 940;
+        await observed.page.mouse.move(940, 450);
+        const poisoned = await advance(() => liveScene(observed), scene =>
+          scene.entities.some(entity => entity.player && (entity.effectFlags & 1)),
+        'Actual Spider contact sets native poison status');
+        pointer = 300;
+        await observed.page.mouse.move(300, 450);
+        await advance(() => session(observed.group), current => current.bodyX <
+          before.entities.find(entity => entity.player).x - 10, 'Retreat from the poisoning Spider');
+        pointer = undefined;
+        await observed.page.mouse.move(640, 450);
+        await advance(() => session(observed.group), current => current.aimDistance < 1,
+          'Centered input after poison contact');
+        const tinted = await until(() => liveScene(observed), scene =>
+          scene.entities.some(entity => entity.player && entity.faceRender.poison > 0.1),
+        'Original native poison tint interpolation');
+        const poisonCanvas = await until(() => readNativeCanvasProbe(observed.page), probe =>
+          flowerDiscs(probe).some(disc => disc.now > tinted.now &&
+            disc.pixel[2] > disc.pixel[0] && disc.pixel[0] > disc.pixel[1]),
+        'Original poisoned flower draws purple after the contact flash fades');
+        await capture(observed, 'W2-recorded-poison-tinted');
+        await post('clock?mode=step&steps=200');
+        const cleared = await until(() => liveScene(observed), scene =>
+          scene.entities.some(entity => entity.player && entity.effectFlags === 0 &&
+            entity.faceRender.poison < 0.01), 'Poison expiry clears native status and tint');
+        const clearCanvas = await until(() => readNativeCanvasProbe(observed.page), probe =>
+          flowerDiscs(probe).some(disc => disc.now > cleared.now && disc.style === baselineFill.style),
+        'Original flower returns to its untinted Canvas fill');
+        assert.deepEqual(observed.errors, []);
+        await capture(observed, 'W2-recorded-poison-cleared');
+        await save('W2-recorded-poison', { before, baseline, baselineFill, poisoned,
+          tinted, poisonCanvas, cleared, clearCanvas, native: await state() });
+      } catch (error) {
+        await save('W2-recorded-poison-failure', { error: error.stack,
+          scene: await readCombatScene(observed.page), canvas: await readNativeCanvasProbe(observed.page),
+          native: await state() });
+        await capture(observed, 'W2-recorded-poison-failure');
+        throw error;
+      } finally { await observed.context.close(); }
+    },
+    async 'W2-recorded-shovel'() {
+      const database = path.join(temporary, 'recorded-shovel.sqlite');
+      await start('recorded-shovel', { database });
+      const initial = await enter();
+      const token = await initial.page.evaluate(() => localStorage.cp6_player_id);
+      const storage = await initial.context.storageState();
+      const previousOrigin = new URL(host.url).origin;
+      await initial.context.close();
+      await host.close();
+      // Seed only isolated server equipment. The original client then joins
+      // through its normal hello/Ready and activates Shovel with a real click.
+      execFileSync('python3', ['-c',
+        'import sqlite3,sys\n' +
+        'with sqlite3.connect(sys.argv[1]) as db:\n' +
+        ' db.execute("INSERT INTO inventory(account,type,rarity,count) VALUES(?,73,0,1) ON CONFLICT(account,type,rarity) DO UPDATE SET count=MAX(count,1)",(sys.argv[2],))\n' +
+        ' db.execute("UPDATE equipment SET type=73,rarity=0 WHERE account=? AND slot=0",(sys.argv[2],))\n',
+        database, token]);
+      await start('recorded-shovel-restored', { database });
+      storage.origins = storage.origins.map(entry => entry.origin === previousOrigin
+        ? { ...entry, origin: new URL(host.url).origin } : entry);
+      const observed = await enter(storage);
+      try {
+        await post('clock?mode=manual');
+        await post(`fixture?name=empty&group=${observed.group}`);
+        await post('clock?mode=step&steps=12');
+        const before = await until(() => liveScene(observed), scene =>
+          !scene.entities.some(entity => entity.mob) && scene.entities.some(entity =>
+            entity.player && entity.equipment[0].type === 73 && entity.effectFlags === 0),
+        'Real Shovel loadout before underground activation');
+        await installNativeCanvasProbe(observed.page);
+        await observed.page.mouse.down({ button: 'right' });
+        await until(async () => {
+          await post('clock?mode=step&steps=2');
+          return session(observed.group);
+        }, current => current.defend, 'Original right-click defense input');
+        await post('clock?mode=step&steps=44');
+        const underground = await until(() => liveScene(observed), scene =>
+          scene.entities.some(entity => entity.player && (entity.effectFlags & 8)),
+        'Shovel native field96 underground flag');
+        const dotProbe = await until(() => readNativeCanvasProbe(observed.page), probe =>
+          probe.dots.some(dot => Math.abs(dot.x - 640) < 2 && Math.abs(dot.y - 450) < 2 &&
+            Math.abs(dot.radius - 25) < 0.01), 'Original layer5 underground black dot');
+        await capture(observed, 'W2-recorded-shovel-underground');
+        await observed.page.mouse.up({ button: 'right' });
+        await until(async () => {
+          await post('clock?mode=step&steps=2');
+          return session(observed.group);
+        }, current => !current.defend, 'Original right-click release');
+        await post('clock?mode=step&steps=44');
+        const emerged = await until(() => liveScene(observed), scene =>
+          scene.entities.some(entity => entity.player && entity.effectFlags === 0),
+        'Shovel expiry clears native underground flag');
+        await waitVisibleWorld(observed.page);
+        const emergedAt = await observed.page.evaluate(() => performance.now());
+        await observed.page.waitForTimeout(100);
+        const afterProbe = await readNativeCanvasProbe(observed.page);
+        assert.ok(!afterProbe.dots.some(dot => dot.now > emergedAt &&
+          Math.abs(dot.x - 640) < 2 && Math.abs(dot.y - 450) < 2 && Math.abs(dot.radius - 25) < 0.01),
+        'Native underground dot stops after expiry');
+        assert.deepEqual(observed.errors, []);
+        await capture(observed, 'W2-recorded-shovel-emerged');
+        await save('W2-recorded-shovel', { before, underground, emerged, dotProbe, afterProbe,
+          native: await state() });
+      } catch (error) {
+        await save('W2-recorded-shovel-failure', { error: error.stack,
+          scene: await readCombatScene(observed.page), canvas: await readNativeCanvasProbe(observed.page),
+          native: await state() });
+        await capture(observed, 'W2-recorded-shovel-failure');
+        throw error;
+      } finally { await observed.context.close(); }
+    },
+    async 'W2-recorded-native'() {
+      await start('recorded-native');
+      const observed = await enter();
+      try {
+        await post('clock?mode=manual');
+        await post(`fixture?name=empty&group=${observed.group}`);
+        await post('clock?mode=step&steps=12');
+        await until(() => liveScene(observed), scene => !scene.entities.some(entity => entity.mob),
+          'Initial ecology retired before native visual observation');
+        await installNativeCanvasProbe(observed.page);
+        assert.equal((await post(`fixture?name=recorded-native&group=${observed.group}`)).queued, true);
+        // The host publishes every two simulation steps; guarantee that the
+        // fixture has reached the ordinary socket publisher before observing.
+        await post('clock?mode=step&steps=2');
+        const early = await until(() => liveScene(observed), scene =>
+          [1, 2, 5].every(type => scene.entities.some(entity =>
+            entity.nativeProjectile?.type === type && entity.nativeProjectile.renderer)) &&
+          [0, 3].every(flags => scene.entities.some(entity =>
+            entity.nativeWeb?.flags === flags && entity.style?.type === 2)) &&
+          scene.entities.some(entity => entity.player && entity.secondaryHealth > 0),
+        'Recorded native renderers, Spider Web and Shell shield');
+        const descriptors = [
+          { type: 1, source: 36, radius: 16.2, layer: 14, vtable: 4335152 },
+          { type: 2, source: 11, radius: 16.5, layer: 14, vtable: 4286252 },
+          { type: 5, source: 27, radius: 10.5, layer: 11, vtable: 4335172 },
+        ];
+        for (const expected of descriptors) {
+          const entity = early.entities.find(entity => entity.nativeProjectile?.type === expected.type);
+          assert.equal(entity.petal, null, 'Native effects must install their original component');
+          assert.equal(entity.nativeProjectile.flags, 0);
+          assert.equal(entity.nativeProjectile.vtable, expected.vtable);
+          assert.equal(entity.style.type, expected.layer);
+          assert.ok(Math.abs(entity.radius - expected.radius) < 0.0001);
+          assert.equal(early.entities.find(source => source.handle === entity.nativeProjectile.source)?.mob?.type,
+            expected.source, 'Native effect keeps its original mob source');
+        }
+        const web = early.entities.find(entity => entity.nativeWeb?.flags === 0 && entity.style?.type === 2);
+        assert.equal(web.petal, null);
+        assert.equal(web.nativeWeb.flags, 0);
+        assert.equal(web.style.flags, 8);
+        assert.equal(early.entities.find(source => source.handle === web.nativeWeb.source)?.mob?.type, 21);
+        assert.ok(early.nativeWebPathReady && web.nativeWeb.opacity > 0,
+          'Original Web renderer initialized its cached path and opacity');
+        assert.ok(early.lightningEffects.length >= 3, 'Original Lightning effect vector received the chain');
+        const player = early.entities.find(entity => entity.player);
+        const electric = early.entities.find(entity => entity.nativeWeb?.flags === 3 && entity.style?.type === 2);
+        assert.equal(electric.petal, null);
+        assert.equal(electric.style.flags, 8);
+        assert.equal(electric.nativeWeb.source, player.handle);
+        assert.ok(Math.abs(electric.radius - 70) < 0.0001);
+        assert.ok(electric.nativeWeb.opacity > 0);
+        const source = type => early.entities.find(entity => entity.mob?.type === type);
+        const dandelion = source(36), hornet = source(11), bumble = source(27);
+        const expectedArcs = [
+          [player.x - 210, player.y - 80, dandelion.x, dandelion.y],
+          [dandelion.x, dandelion.y, hornet.x, hornet.y],
+          [hornet.x, hornet.y, bumble.x, bumble.y],
+        ];
+        const matches = (stroke, arc) => {
+          const [first, last] = stroke.endpoints;
+          return [first.x, first.y, last.x, last.y].every((value, index) => Math.abs(value - arc[index]) < 0.1);
+        };
+        const drawn = await until(() => readNativeCanvasProbe(observed.page), probe =>
+          expectedArcs.every(arc => probe.strokes.some(stroke => matches(stroke, arc))),
+        'Original Canvas Lightning paths');
+        for (const arc of expectedArcs) {
+          const strokes = drawn.strokes.filter(stroke => matches(stroke, arc));
+          assert.ok(strokes.some(stroke => stroke.alpha > 0.65 && stroke.whitePixels > 10),
+            'Lightning path must produce white pixels at its world coordinates');
+          assert.ok(strokes.every(stroke => Math.abs(stroke.width - 2.5) < 0.01),
+            'Lightning uses the original 2.5 world-unit stroke');
+        }
+        await capture(observed, 'W2-recorded-native');
+        await observed.page.waitForTimeout(700);
+        const late = await liveScene(observed), faded = await readNativeCanvasProbe(observed.page);
+        for (const arc of expectedArcs) {
+          const strokes = faded.strokes.filter(stroke => matches(stroke, arc));
+          assert.ok(strokes.some(stroke => stroke.alpha > 0.02 && stroke.alpha < 0.35),
+            'Original Lightning opacity falls during its 500 ms lifetime');
+          assert.ok(faded.now - strokes.at(-1).now > 150, 'Expired Lightning stops drawing');
+          const first = strokes[0];
+          for (const stroke of strokes.slice(1)) {
+            const expectedAlpha = first.alpha - (stroke.now - first.now) / 500;
+            assert.ok(Math.abs(stroke.alpha - expectedAlpha) < 0.08,
+              'Original Lightning fades linearly across 500 ms');
+          }
+        }
+        assert.equal(late.lightningEffects.length, 0, 'Original renderer removes expired effects');
+        assert.ok(late.entities.find(entity => entity.player)?.secondaryHealth > 0);
+        assert.deepEqual(observed.errors, []);
+        await save('W2-recorded-native', { early, late, expectedArcs, canvas: faded,
+          native: await state() });
+        await capture(observed, 'W2-recorded-native-faded');
+      } catch (error) {
+        await save('W2-recorded-native-failure', { error: error.stack,
+          scene: await readCombatScene(observed.page),
+          canvas: await readNativeCanvasProbe(observed.page), native: await state() });
+        await capture(observed, 'W2-recorded-native-failure');
+        throw error;
+      } finally {
+        await observed.context.close();
+      }
+    },
     async 'W2-flower-mobs'() {
       await start('flower-mobs');
       const observed = await enter();
@@ -365,6 +743,12 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         }
         for (const [o, label] of [[a,'A'],[b,'B']]) await capture(o, `W2-02-${label}`);
         await save('W2-02', { initial, movedA, stationaryB, movedB, sceneA, sceneB, native: await state() });
+      } catch (error) {
+        await save('W2-02-failure', { error: error.stack, sceneA: await readCombatScene(a.page),
+          sceneB: await readCombatScene(b.page), native: await state() });
+        await capture(a, 'W2-02-failure-A');
+        await capture(b, 'W2-02-failure-B');
+        throw error;
       } finally { await a.context.close(); await b.context.close(); }
     },
     async 'W2-03'() {

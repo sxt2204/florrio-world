@@ -73,6 +73,8 @@ void action(w::WorldInstance& instance, std::uint32_t sequence, std::uint8_t but
 
 void catalog_enum_rarity_lifecycle() {
   auto instance = make_world();
+  const auto& missile_rules =
+      *content_catalog()->petal(w::Petal::missile).rarities[w::Rarity::rare];
   const auto life = player(*instance).life;
   const auto start = instance->bodies().find(player(*instance).body)->position;
   const auto missile = instance->spawn_petal_from_catalog(
@@ -92,6 +94,8 @@ void catalog_enum_rarity_lifecycle() {
         "drop identity is independent of the duplicate Leaf display name");
 
   action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
+  step(*instance, static_cast<unsigned>(
+      std::ceil(missile_rules.activation_seconds.value_or(0) / .05)));
   bool launched{};
   for (const auto& entity : instance->visible_entities()) {
     launched |= entity.kind == w::EntityKind::projectile &&
@@ -104,7 +108,8 @@ void catalog_enum_rarity_lifecycle() {
   check(!instance->bodies().find(missile) &&
             events(*instance, "petal-recharged") == 0,
         "a higher-rarity missile waits for its inherited recharge duration");
-  step(*instance, 30);
+  step(*instance, static_cast<unsigned>(
+      std::ceil(missile_rules.reload_seconds.value_or(0) / .05)));
   bool recharged{};
   for (const auto& entity : instance->visible_entities()) {
     recharged |= entity.kind == w::EntityKind::petal &&
@@ -329,12 +334,19 @@ void orbit_rose_and_projectile() {
       player(*instance).life, w::Petal::rose, w::Rarity::common,
       instance->bodies().find(player(*instance).body)->position, 65, 3.14);
   const auto old_rose = entity_named(*instance, w::EntityKind::petal, "Rose");
-  step(*instance, 30);
+  step(*instance, 29);
+  check(instance->profile(player(*instance).body)->health == 50 &&
+            instance->bodies().find(old_rose),
+        "Rose waits its exported 1.5-second activation delay before seeking an injured owner");
+  step(*instance, 10);
   check(instance->profile(player(*instance).body)->health == 57.5,
         "Rose applies a bounded authoritative heal to an injured owner");
   check(!instance->bodies().find(old_rose) && events(*instance, "petal-broken", old_rose) == 1,
         "Rose activation enters its own reload state");
-  step(*instance, 72);
+  step(*instance, 60);
+  check(!entity_named(*instance, w::EntityKind::petal, "Rose").valid(),
+        "Rose cannot recharge before its separate 3.5-second cooldown ends");
+  step(*instance, 12);
   check(entity_named(*instance, w::EntityKind::petal, "Rose").valid(),
         "Rose returns after a separate cooldown");
 

@@ -135,6 +135,12 @@ struct EntityProfile {
   double knockback_amount{};
   bool segment{};
   double heal_on_hit{};
+  std::map<core::EntityId, double> contact_cooldowns;
+  std::uint8_t native_projectile_type{};
+  core::EntityId projectile_source;
+  bool native_web{};
+  bool projectile_attached{};
+  core::Vec2 projectile_offset;
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -174,6 +180,25 @@ struct MobBrain {
   int mitigation_charges{};
   double mitigation_timer{};
   double last_damage_time{};
+  // Wild summons belong to one spawning mob, independently of petal owners.
+  core::EntityId summoner;
+  Mob summoner_kind{Mob::none};
+  double hatch_at{};
+  double lay_pause_until{};
+  double lowest_health_fraction{1};
+  std::map<Mob, int> summons_released;
+  core::EntityId sampled_target;
+  core::Vec2 sampled_target_position;
+  double target_sample_time{};
+  double special_started{};
+  double special_until{};
+  double special_cooldown{};
+  core::Vec2 spin_center;
+  int special_shots{};
+  int fired_projectiles{};
+  bool dandelion_seeded{};
+  std::vector<core::EntityId> dandelion_seeds;
+  double honey_exposure_seconds{};
 };
 
 [[nodiscard]] inline bool is_friendly_body(const EntityProfile& profile) {
@@ -184,7 +209,9 @@ struct MobBrain {
 }
 [[nodiscard]] inline bool is_friendly_target_body(const EntityProfile& profile) {
   return profile.kind == EntityKind::player ||
-         (profile.kind == EntityKind::petal && profile.orbit) || profile.owner.valid();
+         (profile.kind == EntityKind::petal && profile.orbit && profile.health > 0) ||
+         ((profile.kind == EntityKind::mob || profile.kind == EntityKind::projectile) &&
+          profile.owner.valid());
 }
 
 struct WorldEntityView {
@@ -209,6 +236,13 @@ struct WorldEntityView {
   MapObjectKind map_object{MapObjectKind::none};
   bool invulnerable{};
   std::uint32_t appearance_flags{};
+  std::uint8_t native_projectile_type{};
+  core::EntityId projectile_source;
+  double shield{};
+  bool native_web{};
+  std::uint16_t effect_flags{};
+  bool projectile_attached{};
+  core::Vec2 projectile_offset;
 };
 
 struct PetalStateView {
@@ -235,6 +269,7 @@ struct WorldEvent {
   core::AccountId owner;
   core::LifeId attacker_life;
   double health_after{};
+  core::Vec2 source_position;
 };
 
 struct DroppedItem {
@@ -273,6 +308,10 @@ struct DamageEvent {
   double knockback{};
   int chain{};
   double chain_damage{};
+  // The time represented by a continuous damage application (for flat DPS negation).
+  double interval_seconds{};
+  double interval_start{};
+  Mob poison_mob{Mob::none};
 };
 
 struct JoinQueueEntry {
@@ -488,6 +527,7 @@ class WorldInstance {
     core::EntityId anchor{};
   };
 
+  [[nodiscard]] PetalSlot* active_root(core::LifeId life);
   void apply_join(const JoinQueueEntry& entry);
   void apply_leave(const LeaveQueueEntry& entry);
   void apply_death(core::LifeId life);
@@ -538,6 +578,10 @@ class WorldInstance {
   [[nodiscard]] const PetalBehavior& petal_behavior(Petal kind) const;
   [[nodiscard]] PlayerStats& stats(core::LifeId life);
   [[nodiscard]] double mob_speed_for(const MobBrain& brain, const EntityProfile& mob) const;
+  bool hatch_ant_egg(core::EntityId egg);
+  void initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
+  void release_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
+                                 bool all);
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,
                     double radius, bool force);
   void update_knockback(double dt);
@@ -562,7 +606,7 @@ class WorldInstance {
   core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position, double radius,
                                        core::QuadTree* index = nullptr);
   core::EntityId spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
-                               double radius_scale = 1.0);
+                               double radius_scale = 1.0, core::QuadTree* index = nullptr);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
   void rebuild_index(bool include_dead) const;

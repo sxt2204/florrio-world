@@ -72,10 +72,19 @@ int main() {
           world::GardenMap::load(root / "data/maps/world/garden.compiled.json"), 1, catalog);
       app::WorldRouter router(garden, catalog);
       router.load_maps(root / "data/maps/index.json");
+      // Destination ecology is an expensive first-tick setup. Run it when the
+      // instance is created, before the session starts its wall-clock transfer
+      // animation, so an initialization pause cannot masquerade as a fade ACK.
+      router.set_initializer([](world::WorldInstance& instance) {
+        instance.step(0.05);
+        instance.step(0.05);
+      });
       app::Sessions sessions(guests, &garden, "w3-route-test", &router);
       Client client(sessions);
       client.hello(token);
       client.send(request(1, 25, {1}));
+      router.step(0.05);
+      // The second tick releases each Ant Hole's initial ant population.
       router.step(0.05);
       (void)client.session.tick();
       const auto source = client.state();

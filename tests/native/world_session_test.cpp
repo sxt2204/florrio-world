@@ -65,11 +65,13 @@ struct Client {
   struct EntityRecord {
     std::uint32_t handle{};
     std::uint32_t petal_owner{};
-    float x{}, y{};
-    std::uint8_t gaze{}, render_layer{};
+    float x{}, y{}, radius{};
+    std::uint32_t mob_type{}, projectile_source{}, projectile_attachment{};
+    std::uint8_t mob_flags{}, projectile_type{}, shield{}, native_web_flags{};
+    std::uint8_t gaze{}, render_layer{}, style_flags{};
     std::uint8_t petal_slot{}, petal_health{};
-    std::uint16_t actions{}, angle{}, recharge_progress{};
-    bool full{}, arriving{}, player{}, petal{}, drop{};
+    std::uint16_t actions{}, angle{}, recharge_progress{}, effect_flags{};
+    bool full{}, arriving{}, player{}, petal{}, drop{}, native_web{};
     wire::Equipment equipment{};
     wire::TalentBits talents{};
   };
@@ -85,6 +87,7 @@ struct Client {
   std::vector<std::array<std::uint32_t, 3>> pickup_notices;
   std::vector<std::array<std::uint32_t, 5>> craft_results;
   std::vector<std::string> notices;
+  std::vector<std::array<float, 4>> lightning_arcs;
   std::map<std::uint32_t, EntityRecord> entities;
   bool closed{};
   explicit Client(app::Sessions& sessions) : session(sessions) {}
@@ -104,8 +107,14 @@ struct Client {
           entity.gaze = reader.u8();
           break;
         case 11: {
+          require(entity.full, "Player talents preceded the new entity's full baseline");
           const auto bits = reader.take(entity.talents.size());
           std::copy(bits.begin(), bits.end(), entity.talents.begin());
+          break;
+        }
+        case 96: {
+          const auto bytes = reader.take(2);
+          entity.effect_flags = static_cast<std::uint16_t>(bytes[0] | (bytes[1] << 8u));
           break;
         }
         case 13:  // Twenty nested equipment descriptors, then their terminator.
@@ -121,13 +130,31 @@ struct Client {
         case 14:
         case 27:
         case 28:
-        case 29:
         case 30:
-        case 31:
-        case 53:
-        case 86:
         case 89:
           (void)reader.u8();
+          break;
+        case 86:
+          (void)reader.u8();  // Mob state component 24, independent of Web.
+          break;
+        case 102:
+          entity.native_web = true;
+          entity.native_web_flags = reader.u8();
+          break;
+        case 31:
+          entity.style_flags = reader.u8();
+          break;
+        case 29:
+          entity.shield = reader.u8();
+          break;
+        case 35:
+          require(reader.u8() == 0, "Unexpected native projectile flags");
+          break;
+        case 36:
+          entity.projectile_type = reader.u8();
+          break;
+        case 53:
+          entity.mob_flags = reader.u8();
           break;
         case 18:
           entity.petal_health = reader.u8();
@@ -139,6 +166,8 @@ struct Client {
           entity.petal_slot = reader.u8();
           break;
         case 15:
+          entity.radius = reader.f32();
+          break;
         case 90:
           (void)reader.f32();
           break;
@@ -168,7 +197,7 @@ struct Client {
           (void)reader.cstring();
           break;
         case 52:
-          (void)reader.varuint();
+          entity.mob_type = reader.varuint();
           (void)reader.u8();
           break;
         case 59:
@@ -190,6 +219,10 @@ struct Client {
           break;
         case 85:
           entity.petal_owner = reader.u32();
+          entity.projectile_source = entity.petal_owner;
+          break;
+        case 84:
+          entity.projectile_attachment = reader.u32();
           break;
         case 88: {
           const auto source = reader.varuint();
@@ -237,7 +270,7 @@ struct Client {
       for (const auto component_id : components) {
         if (component_id == 2) {
           (void)reader.u8();
-          (void)reader.f32();
+          entity.radius = reader.f32();
         } else if (component_id == 4) {
           (void)reader.u32();
           entity.y = reader.f32();
@@ -251,7 +284,15 @@ struct Client {
         }
       }
     }
-    require(reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 &&
+    require(reader.u8() == 0, "World command prefix changed");
+    while (const auto tag = reader.varuint()) {
+      require(tag == tick + 1, "Embedded command must belong to this projection");
+      require(reader.varuint() == 73, "Unexpected native world command");
+      std::array<float, 4> arc{};
+      for (auto& coordinate : arc) coordinate = reader.f32();
+      lightning_arcs.push_back(arc);
+    }
+    require(reader.u8() == 0 &&
                 reader.u8() == 0 && reader.varuint() == 0 && reader.empty(),
             "World snapshot trailer changed");
   }
@@ -358,8 +399,15 @@ struct Client {
             } else if (command == 52) {
               notices.push_back(commands.cstring());
               (void)commands.take(3);
+            } else if (command == 86) {
+              require(commands.u32() != 0 && commands.u8() != 0,
+                      "Invalid native hit flash");
+            } else if (command == 17) {
+              require(commands.u32() != 0 && commands.u8() == 0 && commands.f32() > 0,
+                      "Invalid native damage number");
             } else {
-              throw std::runtime_error("Unexpected reliable command in world integration");
+              throw std::runtime_error("Unexpected reliable command in world integration: " +
+                                       std::to_string(command));
             }
           }
           break;
@@ -578,6 +626,206 @@ void projection_arrivals(const std::filesystem::path& path) {
     arriving_drops += entity.drop && entity.full && entity.arriving;
   }
   require(arriving_drops == 1, "New loot did not use the f1412 arrival header");
+}
+
+void recorded_native_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(15), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  client.receipt(client.tick);
+  client.send(requests({{1, 25, {1}}}));
+  advance(world, client);
+  world.enqueue_fixture("recorded-native");
+  advance(world, client);
+
+  const std::array<std::uint32_t, 3> sources{36, 11, 27};
+  const std::array<float, 3> radii{16.2f, 16.5f, 10.5f};
+  const std::array<std::uint8_t, 3> types{1, 2, 5};
+  for (std::size_t index = 0; index < types.size(); ++index) {
+    const auto effect = std::find_if(client.entities.begin(), client.entities.end(),
+        [&](const auto& entry) { return entry.second.projectile_type == types[index]; });
+    require(effect != client.entities.end(), "Recorded native projectile was not projected");
+    const auto& entity = effect->second;
+    require(!entity.petal && entity.render_layer == (types[index] == 5 ? 11 : 14) &&
+                std::abs(entity.radius - radii[index]) < 0.0001 &&
+                entity.projectile_source &&
+                client.entities.at(entity.projectile_source).mob_type == sources[index],
+            "Native projectile lost its recorded radius, layer or mob source");
+  }
+  const auto web = std::find_if(client.entities.begin(), client.entities.end(),
+      [](const auto& entry) { return entry.second.native_web &&
+          entry.second.native_web_flags == 0 && entry.second.render_layer == 2; });
+  require(web != client.entities.end() && !web->second.petal &&
+              web->second.native_web_flags == 0 && web->second.style_flags == 8 &&
+              client.entities.at(web->second.projectile_source).mob_type == 21,
+          "Spider Web did not install native component 28 and its source");
+  const auto player_handle =
+      static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+  const auto electric_web = std::find_if(client.entities.begin(), client.entities.end(),
+      [](const auto& entry) { return entry.second.native_web &&
+          entry.second.native_web_flags == 3 && entry.second.render_layer == 2; });
+  require(electric_web != client.entities.end() && !electric_web->second.petal &&
+              electric_web->second.style_flags == 8 &&
+              electric_web->second.projectile_source == player_handle &&
+              std::abs(electric_web->second.radius - 70) < 0.0001,
+          "Electric Web did not project its original colored component and flower source");
+  require(client.entities.at(player_handle).shield > 0,
+          "Shell shield did not reach the original health component");
+  require(std::any_of(world.events().begin(), world.events().end(), [](const auto& event) {
+            return event.type == "petal-shield" && event.cause == "shell";
+          }), "Fixture did not exercise the actual Shell ability");
+
+  std::vector<std::array<float, 4>> expected;
+  for (const auto& event : world.events()) {
+    if (event.type != "lightning-arc") continue;
+    expected.push_back({static_cast<float>(event.source_position.x),
+                        static_cast<float>(event.source_position.y),
+                        static_cast<float>(event.position.x),
+                        static_cast<float>(event.position.y)});
+  }
+  require(expected.size() == 3 && client.lightning_arcs == expected,
+          "Native Lightning command lost actual source/target coordinates");
+  for (std::size_t index = 1; index < expected.size(); ++index) {
+    require(expected[index - 1][2] == expected[index][0] &&
+                expected[index - 1][3] == expected[index][1],
+            "Lightning chain coordinates are not continuous");
+  }
+  advance(world, client);
+  require(client.lightning_arcs == expected, "Lightning events were replayed on the next tick");
+
+  std::vector<std::uint32_t> retired;
+  for (const auto& [handle, entity] : client.entities) {
+    if (entity.projectile_type || entity.native_web || entity.mob_type) retired.push_back(handle);
+  }
+  world.enqueue_fixture("recorded-native");
+  for (unsigned tick = 0; tick < 10; ++tick) advance(world, client);
+  for (const auto handle : retired) {
+    require(!client.entities.contains(handle), "Replaced native fixture retained a retired generation");
+  }
+  for (std::size_t index = 0; index < types.size(); ++index) {
+    const auto effect = std::find_if(client.entities.begin(), client.entities.end(),
+        [&](const auto& entry) { return entry.second.projectile_type == types[index]; });
+    require(effect != client.entities.end() && effect->second.projectile_source &&
+                client.entities.at(effect->second.projectile_source).mob_type == sources[index],
+            "Reused entity slots broke the native effect's new mob source handle");
+  }
+}
+
+void dandelion_attachment_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(26), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, 25, {1}}}));
+  advance(world, actor);
+  const auto source = world.spawn_mob_from_catalog(w::Mob::dandelion, w::Rarity::rare,
+      world.spawn_point() + core::Vec2{400, 0});
+  for (unsigned tick = 0; tick < 2; ++tick) advance(world, actor);
+  std::vector<std::uint32_t> seeds;
+  std::uint32_t source_handle{};
+  for (const auto& [handle, entity] : actor.entities) {
+    if (entity.projectile_type != 1) continue;
+    source_handle = entity.projectile_source;
+    require(entity.full && entity.projectile_attachment == source_handle &&
+                actor.entities.at(source_handle).mob_type == 36 && entity.render_layer == 14 &&
+                std::abs(entity.radius - 16.2) < .0001 &&
+                std::abs(std::hypot(entity.x, entity.y) - 81) < .0001,
+            "Dandelion baseline lost the recorded local geometry or attachment links");
+    seeds.push_back(handle);
+  }
+  require(seeds.size() == 10, "Dandelion baseline did not contain ten real native seeds");
+
+  Client observer(sessions);
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, 25, {1}}}));
+  for (unsigned tick = 0; tick < 2; ++tick) advance(world, observer);
+  require(std::count_if(observer.entities.begin(), observer.entities.end(), [](const auto& entry) {
+            const auto& entity = entry.second;
+            return entity.projectile_type == 1 && entity.projectile_attachment &&
+                entity.projectile_attachment == entity.projectile_source;
+          }) == 10, "A late observer missed the native seed attachments");
+
+  world.profile(source)->health = 0;
+  for (unsigned tick = 0; tick < 2; ++tick) {
+    advance(world, actor);
+    observer.publish();
+  }
+  for (const auto handle : seeds) {
+    require(actor.entities.contains(handle) &&
+                actor.entities.at(handle).projectile_attachment == 0 &&
+                actor.entities.at(handle).projectile_source == source_handle &&
+                std::hypot(actor.entities.at(handle).x, actor.entities.at(handle).y) > 1000,
+            "Seed release failed to reuse its handle and atomically switch to absolute coordinates");
+  }
+  require(std::count_if(observer.entities.begin(), observer.entities.end(), [](const auto& entry) {
+            return entry.second.projectile_type == 1 && entry.second.projectile_attachment == 0;
+          }) == 10, "Observer did not receive the seed attachment removal");
+}
+
+void shovel_effect_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(25), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, 25, {1}}}));
+  advance(world, actor);
+  const auto body = sole_player(world).body;
+  const auto account = sole_player(world).account;
+  const auto handle = static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::shovel, w::Rarity::common};
+  world.enqueue_loadout(account, loadout);
+  advance(world, actor);
+  actor.send(requests({{2, 65, input(0, 0, 6)}}));
+  // A live equip keeps Shovel's 15-second reload before its defend activation.
+  for (unsigned tick = 0; tick < 400 && actor.entities.at(handle).effect_flags == 0; ++tick)
+    advance(world, actor);
+  require(world.view(body)->effect_flags == 8 && actor.entities.at(handle).effect_flags == 8,
+          "Shovel did not project its native underground effect when activated");
+  actor.send(requests({{3, 65, input(0, 0, 4)}}));
+  world.profile(body)->status.poison_dps = 1;
+  world.profile(body)->status.poison_until = world.elapsed() + 3;
+  for (unsigned tick = 0; tick < 2; ++tick) advance(world, actor);
+  require(actor.entities.at(handle).effect_flags == 9,
+          "Native poison and underground flags did not compose independently");
+
+  Client observer(sessions);
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, 25, {1}}}));
+  advance(world, observer);
+  require(std::any_of(observer.entities.begin(), observer.entities.end(), [](const auto& entry) {
+            return entry.second.player && entry.second.effect_flags == 9;
+          }), "A newly joined observer missed the burrowed flower's effect in its full baseline");
+  for (unsigned tick = 0; tick < 45; ++tick) {
+    advance(world, actor);
+    observer.publish();
+  }
+  require(world.view(body)->effect_flags == 1 && actor.entities.at(handle).effect_flags == 1 &&
+              std::none_of(observer.entities.begin(), observer.entities.end(), [](const auto& entry) {
+                return entry.second.player && (entry.second.effect_flags & 8);
+              }), "Shovel emergence did not preserve poison while clearing the underground flag");
+  for (unsigned tick = 0; tick < 20; ++tick) {
+    advance(world, actor);
+    observer.publish();
+  }
+  require(actor.entities.at(handle).effect_flags == 0 &&
+              std::none_of(observer.entities.begin(), observer.entities.end(), [](const auto& entry) {
+                return entry.second.player && entry.second.effect_flags;
+              }), "Expired poison did not clear the original tint for both viewers");
 }
 
 void abandon_and_reenter(const std::filesystem::path& path) {
@@ -1001,6 +1249,9 @@ int main() {
     std::string identity;
     replacement_pickup_resume(database, identity);
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
+    recorded_native_projection(temporary.path / "recorded-native.sqlite");
+    dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
+    shovel_effect_projection(temporary.path / "shovel.sqlite");
     restart_profile(database, identity);
     equipment_lifecycle(temporary.path / "equipment.sqlite");
     equipment_visibility(temporary.path / "equipment-visibility.sqlite");

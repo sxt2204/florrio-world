@@ -786,13 +786,37 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
       throw core::JsonError("Catalog petal rarity array must have exactly 10 rows");
     }
     std::optional<double> reload_seconds;
+    std::optional<double> activation_seconds;
+    std::optional<double> num_copies;
+    std::optional<double> spawn_mana_cost;
+    PetalRarityRules previous_tooltip;
     for (const auto& identity : rarity_registry) {
       auto parsed = parse_petal_rarity(rarities.at(identity.client_id), identity.kind);
       if (parsed.exported) {
-        // The client export only emits reloadTime when it changes between tiers.
+        // f5670/f2453 delta-compress whole top-level JSON values. A missing
+        // tooltip reuses the previous complete tooltip; a present one replaces
+        // it, including the absence of health on indestructible petals.
+        const auto* raw = rarities.at(identity.client_id).find("raw");
+        if (raw && !raw->find("tooltip")) {
+          parsed.health = previous_tooltip.health;
+          parsed.damage = previous_tooltip.damage;
+          parsed.heal = previous_tooltip.heal;
+          parsed.heal_per_second = previous_tooltip.heal_per_second;
+          parsed.duration_seconds = previous_tooltip.duration_seconds;
+          parsed.radius = previous_tooltip.radius;
+          parsed.attributes = previous_tooltip.attributes;
+        }
+        previous_tooltip = parsed;
+        // The client export emits these fields only when they change between tiers.
         // An explicit zero overrides the preceding duration just like any other value.
         if (parsed.reload_seconds.has_value()) reload_seconds = parsed.reload_seconds;
+        if (parsed.activation_seconds.has_value()) activation_seconds = parsed.activation_seconds;
+        if (parsed.num_copies.has_value()) num_copies = parsed.num_copies;
+        if (parsed.spawn_mana_cost.has_value()) spawn_mana_cost = parsed.spawn_mana_cost;
         parsed.reload_seconds = reload_seconds;
+        parsed.activation_seconds = activation_seconds;
+        parsed.num_copies = num_copies;
+        parsed.spawn_mana_cost = spawn_mana_cost;
         petal.rarities[identity.kind] = std::move(parsed);
       }
     }

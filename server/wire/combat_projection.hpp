@@ -48,6 +48,15 @@ inline std::vector<std::uint8_t> warp_transition_command(bool departing) {
   return Writer{}.varuint(departing ? 89 : 67).bytes;
 }
 
+// Frozen f2108 command 73; Garden seq18621 contains three consecutive arcs.
+// f1938 draws the client's own white zigzag and fades it over 500 ms.
+inline std::vector<std::uint8_t> lightning_arc_command(float x1, float y1, float x2, float y2) {
+  if (!std::isfinite(x1) || !std::isfinite(y1) || !std::isfinite(x2) || !std::isfinite(y2)) {
+    throw std::runtime_error("Invalid lightning arc projection");
+  }
+  return Writer{}.varuint(73).f32(x1).f32(y1).f32(x2).f32(y2).bytes;
+}
+
 // Recording seq18300/18303: only after the visible spin does the old projection
 // become flags64, health0, renderer flags1, layer6. This retires a source-map
 // image; the destination's authoritative life and health are unaffected.
@@ -110,17 +119,18 @@ inline std::vector<std::uint8_t> petal_owner_delta(std::uint32_t handle,
 // Frozen build b7216f: f1412 sparse fields 28/29 store component 6 bytes
 // +12/+13. f2078 tests +12 == 0 before drawing the original death/Continue UI.
 // The client consumes normalized health/shield bytes, not absolute values.
-// No current world mechanic grants a shield, so field 29 remains zero.
 inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double health,
                                               double max_health,
-                                              std::uint8_t flags = 0) {
+                                              std::uint8_t flags = 0, double shield = 0) {
   if (!handle || !std::isfinite(health) || !std::isfinite(max_health) || max_health <= 0 ||
-      health < 0 || health > max_health) {
+      health < 0 || health > max_health || !std::isfinite(shield) || shield < 0) {
     throw std::runtime_error("Invalid health projection");
   }
   const auto fraction = std::clamp(health / max_health, 0.0, 1.0);
   const auto amount =
       static_cast<std::uint8_t>(health > 0 ? std::max(1.0, std::round(fraction * 255.0)) : 0.0);
+  const auto shield_amount = static_cast<std::uint8_t>(
+      std::clamp(std::round(shield / max_health * 255.0), 0.0, 255.0));
   return Writer{}
       .u32(handle)
       .u8(24)
@@ -128,7 +138,7 @@ inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double healt
       .varuint(28u ^ 1u)
       .u8(amount)
       .varuint(1u ^ 1u)
-      .u8(0)
+      .u8(shield_amount)
       .varuint(1u ^ 1u)
       .u8(flags)
       .varuint(1)
@@ -161,6 +171,17 @@ inline std::vector<std::uint8_t> entity_render_flags_delta(std::uint32_t handle,
   }
   return Writer{}.u32(handle).u8(24).varuint(1).varuint(31u ^ 1u)
       .u8(flags).varuint(1).bytes;
+}
+
+// f1412 field96 stores component26 +12 as u16le. Its bit8 selects the
+// original underground dot via f1430/f1967/f2586; bit1 selects the original
+// poison tint through f874/f633, independently of ordinary face flags.
+inline std::vector<std::uint8_t> entity_effect_flags_delta(std::uint32_t handle,
+                                                         std::uint16_t flags) {
+  if (!handle || flags > 1023) throw std::runtime_error("Invalid entity effect flags");
+  auto writer = Writer{}.u32(handle).u8(24).varuint(1).varuint(96u ^ 1u);
+  projection_u16(writer, flags);
+  return writer.varuint(1).bytes;
 }
 
 // Command 86 in this frozen build queues a timestamped hit flash on component
@@ -219,6 +240,32 @@ inline std::vector<std::uint8_t> petal_appearance_delta(std::uint32_t handle, st
       .u8(0)
       .varuint(1)
       .bytes;
+}
+
+// Recording mask0x0040026a installs component10. f1430 selects +13's native
+// projectile renderer: 1 Dandelion, 2 Hornet missile, 5 Bumble Bee pollen.
+inline std::vector<std::uint8_t> mob_projectile_appearance_delta(
+    std::uint32_t handle, std::uint8_t type, std::uint32_t source_handle = 0,
+    bool attached = false) {
+  if (!handle || (type != 1 && type != 2 && type != 5) || (attached && !source_handle)) {
+    throw std::runtime_error("Invalid mob projectile appearance");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1)
+      .varuint(35u ^ 1u).u8(0).varuint(1u ^ 1u).u8(type)
+      .varuint((84u - 36u) ^ 1u).u32(attached ? source_handle : 0)
+      .varuint(1u ^ 1u).u32(source_handle)
+      .varuint(1).bytes;
+}
+
+// Frozen f1412 field102 installs component28 through f1476. Spider trails use
+// its original Web renderer with byte0, style flags8/layer2 and source link85.
+// f1430 uses byte3 for Electric Web's yellow base and cyan pulsing overlay.
+inline std::vector<std::uint8_t> mob_web_appearance_delta(
+    std::uint32_t handle, std::uint32_t source_handle = 0, std::uint8_t flags = 0) {
+  if (!handle || flags > 3) throw std::runtime_error("Invalid mob web appearance");
+  return Writer{}.u32(handle).u8(24).varuint(1)
+      .varuint(84u ^ 1u).u32(0).varuint(1u ^ 1u).u32(source_handle)
+      .varuint((102u - 85u) ^ 1u).u8(flags).varuint(1).bytes;
 }
 
 // f817 is the mob counterpart of f479. Field 52 installs component 14 via

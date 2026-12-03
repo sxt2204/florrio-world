@@ -154,7 +154,7 @@ void mob_projectiles() {
   check(hostile || events(*instance, "mob-attack") > 0, "Hornet fires hostile missiles");
 }
 
-// Summons: the queen ant lays eggs that hatch hostile ants on death.
+// Summons: the queen ant lays eggs that auto-hatch into bound soldiers.
 void mob_summons() {
   auto instance = make_world();
   const auto start = instance->bodies().find(player(*instance).body)->position;
@@ -163,7 +163,7 @@ void mob_summons() {
   step(*instance, 100);
   check(events(*instance, "mob-summon") >= 1, "Queen Ant lays eggs over time");
   check(first_mob_named(*instance, "Ant Egg").valid() ||
-            first_mob_named(*instance, "Baby Ant").valid(),
+            first_mob_named(*instance, "Soldier Ant").valid(),
         "the summon is a real mob entity");
 }
 
@@ -348,8 +348,11 @@ void mecha_cogwheels() {
 void structure_summons() {
   auto instance = make_world();
   const auto start = instance->bodies().find(player(*instance).body)->position;
-  instance->spawn_mob_from_catalog(w::Mob::termite_mound, w::Rarity::common,
-                                   start + core::Vec2{140, 0});
+  const auto mound = instance->spawn_mob_from_catalog(w::Mob::termite_mound, w::Rarity::common,
+                                                      start + core::Vec2{140, 0});
+  // Isolate the proximity trigger from ordinary petal attraction: the
+  // catalogue has no mound HP, so its one-HP fallback can die before waking.
+  instance->profile(mound)->health = instance->profile(mound)->max_health = 1e9;
   step(*instance, 80);
   check(events(*instance, "mob-summon") >= 1,
         "the Termite Mound releases termites when a flower is near");
@@ -407,6 +410,435 @@ std::unique_ptr<w::WorldInstance> calibration_world() {
   result->enqueue_fixture("empty");
   result->step(0.05);
   return result;
+}
+
+std::size_t mobs_of_kind(const w::WorldInstance& instance, w::Mob kind) {
+  return static_cast<std::size_t>(std::ranges::count_if(
+      instance.visible_entities(), [&](const auto& entity) {
+        const auto* value = instance.profile(entity.id);
+        return value && value->kind == w::EntityKind::mob && value->mob == kind;
+      }));
+}
+
+void ant_hole_lifetime_budget() {
+  auto instance = calibration_world();
+  const auto first = instance->spawn_mob_from_catalog(w::Mob::ant_hole, w::Rarity::common,
+                                                       {4200, 3000});
+  const auto second = instance->spawn_mob_from_catalog(w::Mob::ant_hole, w::Rarity::common,
+                                                        {5400, 3000});
+  instance->step(0.05);
+  check(mobs_of_kind(*instance, w::Mob::ant_baby) == 6 &&
+            mobs_of_kind(*instance, w::Mob::ant_worker) == 4 &&
+            mobs_of_kind(*instance, w::Mob::ant_soldier) == 2,
+        "two Ant Holes each release their own initial 3/2/1 ants");
+  instance->profile(first)->health = instance->profile(first)->max_health * 0.35;
+  instance->step(0.05);
+  check(mobs_of_kind(*instance, w::Mob::ant_queen) == 1,
+        "only the damaged hole releases its Queen below forty percent HP");
+  check(mobs_of_kind(*instance, w::Mob::ant_baby) == 8 &&
+            mobs_of_kind(*instance, w::Mob::ant_worker) == 10,
+        "damage releases every ant type using that hole's lifetime budget");
+  const auto count = events(*instance, "mob-summon");
+  instance->profile(first)->health = instance->profile(first)->max_health;
+  instance->step(0.05);
+  instance->profile(first)->health = instance->profile(first)->max_health * 0.35;
+  instance->step(0.05);
+  check(events(*instance, "mob-summon") == count,
+        "healing and damaging an Ant Hole again cannot replenish spent ant waves");
+  check(instance->profile(second)->health == instance->profile(second)->max_health,
+        "a second hole's population is independent of the damaged hole");
+}
+
+void queen_eggs_and_hornet_parent_caps() {
+  auto queens = calibration_world();
+  queens->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::rare, {4400, 3000});
+  queens->spawn_mob_from_catalog(w::Mob::ant_queen, w::Rarity::rare, {5400, 3000});
+  step(*queens, 24);
+  check(mobs_of_kind(*queens, w::Mob::ant_egg) == 2,
+        "two Queens each lay an egg without consuming one global species cap");
+  for (const auto& entity : queens->visible_entities()) {
+    const auto* value = queens->profile(entity.id);
+    if (value && value->mob == w::Mob::ant_egg) {
+      check(value->rarity == w::Rarity::unusual, "Queen eggs are one rarity below their mother");
+    }
+  }
+  step(*queens, 54);
+  check(mobs_of_kind(*queens, w::Mob::ant_soldier) >= 2 &&
+            mobs_of_kind(*queens, w::Mob::ant_baby) == 0,
+        "Queen eggs auto-hatch into Soldiers instead of natural-egg Baby Ants");
+  for (const auto& entity : queens->visible_entities()) {
+    const auto* value = queens->profile(entity.id);
+    if (value && value->mob == w::Mob::ant_soldier) {
+      check(value->rarity == w::Rarity::unusual,
+            "hatched Soldiers keep their egg's lower rarity");
+    }
+  }
+
+  auto hornets = calibration_world();
+  hornets->spawn_mob_from_catalog(w::Mob::hornet, w::Rarity::super, {4500, 4200});
+  hornets->spawn_mob_from_catalog(w::Mob::hornet, w::Rarity::super, {5500, 4200});
+  // An unrelated wild Ultra Hornet must not consume either parent's five slots.
+  hornets->spawn_mob_from_catalog(w::Mob::hornet, w::Rarity::ultra, {4200, 5000});
+  step(*hornets, 25);
+  check(mobs_of_kind(*hornets, w::Mob::hornet) == 13,
+        "each Super Hornet summons five of its own Ultra Hornets");
+  step(*hornets, 80);
+  check(mobs_of_kind(*hornets, w::Mob::hornet) == 13,
+        "living bound Hornets prevent further summons independently per mother");
+}
+
+void hornet_prediction_and_recoil() {
+  for (const auto rarity : {w::Rarity::rare, w::Rarity::epic}) {
+    auto instance = calibration_world();
+    const auto mob = instance->spawn_mob_from_catalog(w::Mob::hornet, rarity, {3400, 3000});
+    const auto flower = player(*instance).body;
+    instance->profile(flower)->health = instance->profile(flower)->max_health = 1e9;
+    bool checked = false;
+    for (int tick = 0; tick < 40 && !checked; ++tick) {
+      instance->bodies().find(flower)->position.y += 5;
+      instance->step(0.05);
+      if (events(*instance, "mob-attack") == 0) continue;
+      const auto to_flower = instance->bodies().find(flower)->position -
+                             instance->bodies().find(mob)->position;
+      for (const auto& entity : instance->visible_entities()) {
+        const auto* value = instance->profile(entity.id);
+        if (!value || value->kind != w::EntityKind::projectile || !value->hostile) continue;
+        const double aim_slope = value->velocity.y / std::abs(value->velocity.x);
+        const double direct_slope = to_flower.y / std::abs(to_flower.x);
+        check(rarity == w::Rarity::epic ? aim_slope > direct_slope + 0.1
+                                      : std::abs(aim_slope - direct_slope) < 0.02,
+              "Epic Hornets lead a moving target while Rare Hornets shoot its present location");
+        check(instance->bodies().find(mob)->facing.dot(value->velocity) < -300,
+              "a firing Hornet rotates away from the missile direction");
+        check(instance->profile(mob)->knockback.dot(value->velocity) < 0,
+              "Hornet firing applies recoil away from its projectile");
+        const auto& rules = *content_catalog()->mob(w::Mob::hornet).rarities[rarity];
+        check(value->max_health == rules.attributes.at("missile_health"),
+              "Hornet missiles use their exported health rather than a fixed one HP");
+        checked = true;
+      }
+    }
+    check(checked, "Hornet fires during the motion prediction test");
+  }
+}
+
+void dandelion_finite_spiral_and_death_burst() {
+  for (const unsigned scenario : {0u, 1u, 2u}) {
+    const bool early_death = scenario != 0;
+    auto instance = calibration_world();
+    const auto flower = player(*instance).body;
+    instance->profile(flower)->health = instance->profile(flower)->max_health = 1e9;
+    const core::Vec2 position{3400, 3000};
+    const auto dandelion = instance->spawn_mob_from_catalog(w::Mob::dandelion,
+                                                           w::Rarity::common, position);
+    instance->profile(dandelion)->health = instance->profile(dandelion)->max_health = 1e9;
+    const auto hit = instance->spawn_entity(w::EntityKind::projectile, "Dandelion provoker",
+        position, 4, 100, player(*instance).account, player(*instance).life);
+    instance->profile(hit)->damage = 5;
+    instance->profile(hit)->lifetime = 1;
+    instance->step(0.05);
+    instance->erase_entity(hit);
+    const auto budget = static_cast<std::size_t>(content_catalog()->mob_behavior(w::Mob::dandelion)
+                                                     .mechanic("missileCount", 10));
+    std::vector<core::EntityId> seeds;
+    for (const auto& entity : instance->visible_entities()) {
+      if (entity.projectile_source != dandelion || entity.native_projectile_type != 1) continue;
+      seeds.push_back(entity.id);
+      check(entity.projectile_attached &&
+                std::abs(entity.projectile_offset.length() - 54) < 1e-8 &&
+                std::abs(entity.radius - 10.8) < 1e-8,
+            "Dandelion seeds retain recorded attachment geometry and native type");
+    }
+    check(budget == 10 && seeds.size() == budget,
+          "Dandelion begins with the ten captured, finite seed entities");
+    const core::Vec2 moved = position + core::Vec2{20, 0};
+    instance->bodies().find(dandelion)->position = moved;
+    instance->bodies().find(dandelion)->facing = {0, 1};
+    instance->step(.05);
+    for (const auto seed : seeds) {
+      const auto entity = instance->view(seed);
+      const auto offset = entity->projectile_offset;
+      check((entity->position - moved - core::Vec2{-offset.y, offset.x}).length() < 1e-8,
+            "Attached seeds follow the source's actual position and rotation");
+    }
+    auto expected = budget;
+    if (scenario == 2 && !seeds.empty()) {
+      instance->profile(seeds.front())->health = 0;
+      instance->step(.05);
+      --expected;
+      check(!instance->view(seeds.front()), "Attached Dandelion seeds can be destroyed before firing");
+    }
+    if (early_death) {
+      step(*instance, 65);
+      check(events(*instance, "mob-attack") > 0 && events(*instance, "mob-attack") < expected,
+            "a provoked Dandelion gradually spends its finite spiral volley");
+      instance->profile(dandelion)->health = 0;
+      instance->step(0.05);
+      check(events(*instance, "mob-attack") == expected,
+            "Dandelion death launches each surviving puff once without regrowing destroyed seeds");
+      for (const auto& entity : instance->visible_entities()) {
+        if (entity.projectile_source != dandelion || entity.native_projectile_type != 1) continue;
+        check(!entity.projectile_attached &&
+                  std::ranges::find(seeds, entity.id) != seeds.end(),
+              "Death releases surviving seeds with the same entity identities");
+      }
+    } else {
+      step(*instance, 720);
+      check(events(*instance, "mob-attack") == budget,
+            "a Dandelion cannot regrow its fired puffs into unlimited missiles");
+    }
+  }
+}
+
+void super_mob_spin_attacks() {
+  for (const auto kind : {w::Mob::spider, w::Mob::hornet}) {
+    auto instance = calibration_world();
+    const auto flower = player(*instance).body;
+    instance->profile(flower)->health = instance->profile(flower)->max_health = 1e12;
+    instance->profile(flower)->status.invulnerable_until = instance->elapsed() + 15;
+    const auto mob = instance->spawn_mob_from_catalog(kind, w::Rarity::super, {3400, 3000});
+    instance->profile(mob)->damage = 0;
+    instance->profile(mob)->poison_on_hit = 0;
+    step(*instance, 230);
+    check(events(*instance, "mob-special-start") >= 1,
+          "Super Hornet/Spider starts a timed spin attack against its target");
+    if (kind == w::Mob::spider) {
+      check(events(*instance, "mob-giant-web") == 1,
+            "Super Spider spins three turns then drops one giant hostile web");
+      bool giant = false;
+      for (const auto& entity : instance->visible_entities()) {
+        const auto* value = instance->profile(entity.id);
+        if (value && value->petal == w::Petal::web && value->effect_radius >= 500) {
+          giant = value->hostile;
+        }
+      }
+      check(giant, "the giant Spider web has its own large radius and hostile allegiance");
+    } else {
+      check(events(*instance, "mob-attack") >= 72,
+            "Super Hornet emits three local twenty-four-shot circular volleys");
+      bool lower_rarity = false;
+      for (const auto& entity : instance->visible_entities()) {
+        const auto* value = instance->profile(entity.id);
+        if (value && value->kind == w::EntityKind::projectile &&
+            value->rarity == w::Rarity::ultra && value->hostile) lower_rarity = true;
+      }
+      check(lower_rarity, "Super Hornet spin projectiles use the lower Ultra rarity");
+    }
+  }
+}
+
+void centipede_follow_speed_and_rock_ejection() {
+  auto chain = calibration_world();
+  const auto head = chain->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::rare,
+                                                 {2600, 3000});
+  core::EntityId follower;
+  double nearest = 1e9;
+  for (const auto& entity : chain->visible_entities()) {
+    const auto* value = chain->profile(entity.id);
+    if (!value || !value->segment) continue;
+    const double distance = (entity.position - chain->bodies().find(head)->position).length();
+    if (distance < nearest) {
+      nearest = distance;
+      follower = entity.id;
+    }
+    check(value->max_health == chain->profile(head)->max_health &&
+              value->damage == chain->profile(head)->damage,
+          "Centipede body segments inherit the head's full health and contact damage");
+  }
+  check(follower.valid(), "the Centipede has a first following segment");
+  if (follower.valid()) {
+    const auto hit = chain->spawn_entity(w::EntityKind::projectile, "Centipede provoker",
+        {2600, 3000}, 4, 100, player(*chain).account, player(*chain).life);
+    chain->profile(hit)->damage = 20;
+    chain->profile(hit)->lifetime = 1;
+    chain->step(0.05);
+    chain->erase_entity(hit);
+    const auto initial_head = chain->bodies().find(head)->position;
+    const auto initial_follower = chain->bodies().find(follower)->position;
+    for (int tick = 0; tick < 40; ++tick) {
+      chain->bodies().find(player(*chain).body)->position.x += 10;
+      chain->step(0.05);
+    }
+    const auto head_position = chain->bodies().find(head)->position;
+    const auto follower_position = chain->bodies().find(follower)->position;
+    const double head_displacement = (head_position - initial_head).length();
+    check(head_displacement > 100,
+          "a provoked Rare Centipede sustains a chase");
+    check((follower_position - initial_follower).length() > 0.8 * head_displacement &&
+              (head_position - follower_position).length() < nearest + 30,
+          "an intact body keeps pace with its chasing leader instead of lagging at 35 units/s");
+  }
+
+  auto rocks = calibration_world();
+  const core::Vec2 position{4500, 3000};
+  const auto parent = rocks->spawn_mob_from_catalog(w::Mob::rock, w::Rarity::super, position);
+  rocks->profile(parent)->armor = 0;
+  step(*rocks, 24);
+  const auto hit = rocks->spawn_entity(w::EntityKind::projectile, "Rock provoker", position,
+      4, 100, player(*rocks).account, player(*rocks).life);
+  rocks->profile(hit)->damage = 20;
+  rocks->profile(hit)->lifetime = 1;
+  rocks->step(0.05);
+  rocks->erase_entity(hit);
+  rocks->step(0.05);
+  bool ejected = false;
+  for (const auto& entity : rocks->visible_entities()) {
+    const auto* value = rocks->profile(entity.id);
+    if (!value || value->mob != w::Mob::rock || entity.id == parent) continue;
+    ejected = (value->rarity == w::Rarity::mythic || value->rarity == w::Rarity::ultra) &&
+              value->knockback.length() > 300;
+  }
+  check(ejected, "damaged Super Rocks eject a moving Mythic/Ultra Rock body");
+}
+
+void bumble_pollen_properties() {
+  for (const auto rarity : {w::Rarity::common, w::Rarity::legendary}) {
+    auto instance = calibration_world();
+    const auto bee = instance->spawn_mob_from_catalog(w::Mob::bumble_bee, rarity, {4500, 3000});
+    instance->profile(bee)->owner = player(*instance).account;
+    instance->profile(bee)->owner_life = player(*instance).life;
+    step(*instance, 12);
+    bool checked = false;
+    const auto& rules = *content_catalog()->mob(w::Mob::bumble_bee).rarities[rarity];
+    for (const auto& entity : instance->visible_entities()) {
+      const auto* value = instance->profile(entity.id);
+      if (!value || value->petal != w::Petal::pollen || value->orbit) continue;
+      check(value->radius == (rarity == w::Rarity::common ? 7 : 21),
+            "Bumble Pollen uses recorded Common 7 / Legendary 21 radii");
+      check(value->health == rules.attributes.at("pollen_health") &&
+                value->damage == rules.attributes.at("pollen_damage"),
+            "Bumble Pollen uses exported health and damage rather than one HP");
+      check(!value->hostile && value->owner == player(*instance).account &&
+                value->owner_life == player(*instance).life,
+            "Bumble Pollen keeps its source mob's allegiance");
+      check(value->native_projectile_type == 5 && value->projectile_source == bee,
+            "Bumble Pollen uses its source-linked native client projectile renderer");
+      checked = true;
+    }
+    check(checked, "a live Bumble Bee continuously creates real Pollen entities");
+    step(*instance, 20);
+    check(events(*instance, "ground-petal") >= 4,
+          "Bumble Pollen follows the recorded approximately 0.32-second cadence");
+  }
+
+  auto spider = calibration_world();
+  spider->spawn_mob_from_catalog(w::Mob::spider, w::Rarity::legendary, {3400, 3000});
+  step(*spider, 12);
+  bool measured_web = false;
+  for (const auto& entity : spider->visible_entities()) {
+    const auto* value = spider->profile(entity.id);
+    if (value && value->petal == w::Petal::web && !value->orbit) {
+      measured_web = value->hostile && std::abs(value->radius - 35.7) < 1e-6;
+      check(value->native_web && value->projectile_source.valid(),
+            "Spider webs use the source-linked native Web reader rather than a Web petal");
+    }
+  }
+  check(measured_web, "Legendary Spider Web uses the recorded 35.7 radius");
+}
+
+void underground_target_selection() {
+  for (const auto kind : {w::Mob::ant_soldier, w::Mob::worm}) {
+    auto instance = calibration_world();
+    instance->profile(player(*instance).body)->status.burrow_until = instance->elapsed() + 2;
+    const auto mob = instance->spawn_mob_from_catalog(kind, w::Rarity::common, {3400, 3000});
+    step(*instance, 4);
+    check(kind == w::Mob::worm ? instance->bodies().find(mob)->position.x < 3400
+                              : instance->bodies().find(mob)->position.x > 3400,
+          "only an underground Worm acquires a flower hidden by Shovel");
+  }
+}
+
+core::EntityId ground_honey(w::WorldInstance& instance, core::Vec2 position) {
+  const auto entity = instance.spawn_entity(w::EntityKind::petal, "Honey", position, 10, 1e9,
+                                             player(instance).account, player(instance).life);
+  auto* honey = instance.profile(entity);
+  honey->petal = w::Petal::honey;
+  honey->rarity = w::Rarity::rare;
+  honey->effect_radius = 600;
+  return entity;
+}
+
+void honey_target_rules() {
+  struct Case { w::Mob kind; w::Rarity rarity; bool attracted; };
+  for (const auto test : {Case{w::Mob::ant_worker, w::Rarity::unusual, true},
+                           Case{w::Mob::ant_worker, w::Rarity::rare, false},
+                           Case{w::Mob::hornet, w::Rarity::common, false},
+                           Case{w::Mob::bumble_bee, w::Rarity::common, false}}) {
+    auto instance = calibration_world();
+    instance->profile(player(*instance).body)->invisible = true;
+    ground_honey(*instance, {3800, 3000});
+    const auto mob = instance->spawn_mob_from_catalog(test.kind, test.rarity, {4000, 3000});
+    instance->profile(mob)->damage = 0;
+    step(*instance, 4);
+    check(test.attracted ? instance->bodies().find(mob)->position.x < 4000
+                         : instance->bodies().find(mob)->position.x > 4000,
+          "Rare Honey respects its exported Unusual mob cap and flying insect immunity");
+  }
+
+  auto instance = calibration_world();
+  instance->profile(player(*instance).body)->invisible = true;
+  auto honey = ground_honey(*instance, {3800, 3000});
+  const auto worker = instance->spawn_mob_from_catalog(w::Mob::ant_worker, w::Rarity::common,
+                                                        {4000, 3000});
+  instance->profile(worker)->damage = 0;
+  // Separate exposures to distinct Honey entities must accumulate. Hold the
+  // Worker in range so collisions and wandering cannot shorten either sample.
+  for (int tick = 0; tick < 62; ++tick) {
+    instance->bodies().find(worker)->position = {4000, 3000};
+    instance->step(0.05);
+  }
+  check(events(*instance, "mob-honey-immune") == 0,
+        "a short Honey exposure does not grant immediate immunity");
+  instance->erase_entity(honey);
+  step(*instance, 10);
+  honey = ground_honey(*instance, {3800, 3000});
+  for (int tick = 0; tick < 65; ++tick) {
+    instance->bodies().find(worker)->position = {4000, 3000};
+    instance->step(0.05);
+  }
+  check(events(*instance, "mob-honey-immune") == 1,
+        "Honey immunity follows cumulative exposure across different placed Honeys");
+  instance->erase_entity(honey);
+  const auto before = instance->bodies().find(worker)->position;
+  instance->step(0.05);
+  const auto after = instance->bodies().find(worker)->position;
+  const auto heading = core::normalized_or(after - before, {1, 0}, 1e-9);
+  ground_honey(*instance, after - heading * 200);
+  step(*instance, 4);
+  check((instance->bodies().find(worker)->position - after).dot(heading) >= -1e-6 &&
+            events(*instance, "mob-honey-immune") == 1,
+        "an immune Worker ignores a fresh Honey and immunity is recorded once");
+}
+
+void target_sight_memory() {
+  auto instance = calibration_world();
+  const auto flower = player(*instance).body;
+  const auto soldier = instance->spawn_mob_from_catalog(w::Mob::ant_soldier, w::Rarity::common,
+                                                         {3400, 3000});
+  instance->profile(soldier)->damage = 0;
+  step(*instance, 4);
+  check(instance->bodies().find(soldier)->position.x < 3400,
+        "a Soldier first acquires a visible flower inside its sight range");
+  instance->bodies().find(flower)->position = {1000, 3000};
+  // Keep the bodies outside sight throughout the local six-second memory
+  // window; a pursuing Soldier would otherwise eventually catch up.
+  for (int tick = 0; tick < 110; ++tick) {
+    instance->bodies().find(soldier)->position = {3400, 3000};
+    instance->step(0.05);
+  }
+  check(events(*instance, "mob-disengage") == 0,
+        "leaving sight preserves a Soldier's target for the configured memory window");
+  for (int tick = 0; tick < 20; ++tick) {
+    instance->bodies().find(soldier)->position = {3400, 3000};
+    instance->step(0.05);
+  }
+  check(events(*instance, "mob-disengage") == 1,
+        "a Soldier loses its target after it remains outside sight");
+  instance->bodies().find(flower)->position = {3000, 3000};
+  instance->bodies().find(soldier)->position = {3400, 3000};
+  step(*instance, 4);
+  check(instance->bodies().find(soldier)->position.x < 3400,
+        "a Soldier can acquire the flower again after sight returns");
 }
 
 void recorded_ant_hell_motion() {
@@ -503,6 +935,16 @@ int main() {
     silverfish_carry();
     structure_summons();
     recorded_ant_hell_motion();
+    ant_hole_lifetime_budget();
+    queen_eggs_and_hornet_parent_caps();
+    hornet_prediction_and_recoil();
+    dandelion_finite_spiral_and_death_burst();
+    super_mob_spin_attacks();
+    centipede_follow_speed_and_rock_ejection();
+    bumble_pollen_properties();
+    underground_target_selection();
+    honey_target_rules();
+    target_sight_memory();
   } catch (const std::exception& error) {
     std::cerr << "behaviour test threw: " << error.what() << '\n';
     return 1;

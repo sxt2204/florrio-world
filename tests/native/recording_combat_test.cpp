@@ -1,0 +1,440 @@
+#include "world/world_catalog.hpp"
+#include "world/world_instance.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <string>
+
+namespace core = florr::core;
+namespace sim = florr::sim;
+namespace w = florr::world;
+
+namespace {
+int failures{};
+void check(bool condition, const std::string& message) {
+  if (!condition) {
+    ++failures;
+    std::cerr << "FAIL: " << message << '\n';
+  }
+}
+bool near(double a, double b, double epsilon = 1e-6) {
+  return std::abs(a - b) <= epsilon;
+}
+std::shared_ptr<const w::WorldCatalog> catalog() {
+  static const auto result = std::make_shared<const w::WorldCatalog>(
+      w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return result;
+}
+std::unique_ptr<w::WorldInstance> make_world(w::Loadout loadout = {}) {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":100,"height":100,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+    "playableRegion":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+    "spawn":[3000,3000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
+    "respawnAreas":[{"x":2900,"y":2900,"width":200,"height":200,"center":[3000,3000]}]
+  })");
+  auto world = std::make_unique<w::WorldInstance>(core::WorldInstanceId(92), std::move(map),
+                                                  17, catalog());
+  world->enqueue_loadout(core::AccountId(1), loadout);
+  world->enqueue_level(core::AccountId(1), 55);
+  world->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world->enqueue_fixture("empty");
+  world->step(.05);
+  const auto* player = world->players().find_account(core::AccountId(1));
+  world->profile(player->body)->status.invulnerable_until = 0;
+  return world;
+}
+const sim::PlayerRecord& player(const w::WorldInstance& world) {
+  return *world.players().find_account(core::AccountId(1));
+}
+core::Vec2 center(const w::WorldInstance& world) {
+  return world.bodies().find(player(world).body)->position;
+}
+core::EntityId dummy(w::WorldInstance& world, core::Vec2 position, double health = 100000) {
+  const auto id = world.spawn_mob(w::Mob::rock, position, 5, health);
+  world.profile(id)->damage = 0;
+  return id;
+}
+core::EntityId contact_petal(w::WorldInstance& world, w::Petal kind, core::Vec2 position) {
+  const auto id = world.spawn_entity(w::EntityKind::petal, "contact fixture", position, 3, 100,
+                                     player(world).account, player(world).life);
+  auto* value = world.profile(id);
+  value->petal = kind;
+  value->orbit = true;
+  return id;
+}
+core::EntityId hostile_hit(w::WorldInstance& world, double damage) {
+  const auto id = world.spawn_entity(w::EntityKind::projectile, "incoming fixture", center(world),
+                                     1, 100);
+  auto* value = world.profile(id);
+  value->petal = w::Petal::missile;
+  value->hostile = true;
+  value->damage = damage;
+  value->lifetime = 2;
+  return id;
+}
+double attr(w::Petal kind, w::Rarity rarity, const std::string& key) {
+  return catalog()->petal(kind).rarities[rarity]->attributes.at(key);
+}
+core::EntityId equipped(const w::WorldInstance& world, std::size_t index) {
+  for (const auto& slot : world.petal_states()) {
+    if (slot.loadout_slot == index) return slot.entity;
+  }
+  return {};
+}
+
+void lightning_factions_and_projectile_bounces() {
+  auto world = make_world();
+  const auto origin = center(*world) + core::Vec2{200, 0};
+  const auto first = dummy(*world, origin);
+  const auto second = dummy(*world, origin + core::Vec2{200, 0});
+  const auto last = dummy(*world, origin + core::Vec2{400, 0});
+  const auto ally = dummy(*world, origin + core::Vec2{50, 0});
+  world->profile(ally)->owner = player(*world).account;
+  world->profile(ally)->owner_life = player(*world).life;
+  const auto missile = world->spawn_entity(w::EntityKind::projectile, "native missile",
+                                           origin + core::Vec2{80, 0}, 2, 100);
+  auto* projectile = world->profile(missile);
+  projectile->petal = w::Petal::missile;
+  projectile->native_projectile_type = 2;
+  projectile->hostile = true;
+  projectile->lifetime = 10;
+  const auto source = contact_petal(*world, w::Petal::lightning, origin);
+  world->profile(source)->chain_damage = 100;
+  world->profile(source)->chain_bounces = 3;
+  world->step(.05);
+  check(near(world->profile(first)->health, 99900) &&
+            near(world->profile(second)->health, 99900),
+        "Lightning applies equal full damage to each reached hostile mob");
+  check(near(world->profile(last)->health, 100000) &&
+            near(world->profile(ally)->health, 100000),
+        "a hostile projectile consumes a bounce and allied mobs are excluded");
+  check(world->profile(missile) && near(world->profile(missile)->health, 100) &&
+            world->profile(missile)->status.shock_until == 0,
+        "Lightning's projectile hop neither damages nor stuns the projectile");
+  check(!world->profile(source), "one Lightning contact consumes its petal exactly once");
+  const auto arcs = std::count_if(world->events().begin(), world->events().end(),
+                                  [](const auto& event) { return event.type == "lightning-arc"; });
+  check(arcs == 3, "one Lightning activation emits exactly its three native arcs");
+}
+
+void bone_armor_and_fang_applied_damage() {
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{200, 0};
+  const auto bone = contact_petal(*world, w::Petal::bone, point);
+  world->profile(bone)->armor = 40;
+  const auto rock = dummy(*world, point);
+  world->profile(rock)->damage = 30;
+  world->step(.05);
+  check(near(world->profile(bone)->health, 100) && near(world->profile(bone)->armor, 20),
+        "Bone halves armor even when the first physical hit is completely blocked");
+  world->step(.05);
+  check(near(world->profile(bone)->health, 90) && near(world->profile(bone)->armor, 10),
+        "Bone's next hit uses the already reduced armor");
+
+  auto fang_world = make_world();
+  auto* flower = fang_world->profile(player(*fang_world).body);
+  flower->health = 100;
+  flower->status.heal_reduction = .5;
+  flower->status.heal_reduction_until = 10;
+  const auto fang_point = center(*fang_world) + core::Vec2{200, 0};
+  const auto fang = contact_petal(*fang_world, w::Petal::fang, fang_point);
+  fang_world->profile(fang)->damage = 100;
+  dummy(*fang_world, fang_point, 30);
+  const double fraction = attr(w::Petal::fang, w::Rarity::common, "damage_healed");
+  fang_world->step(.05);
+  check(near(flower->health, 100 + 30 * fraction * .5),
+        "Fang heals from applied damage including overkill and normal healing reduction");
+}
+
+void cotton_overflow_and_lotus_slot_order() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::cotton, w::Rarity::common};
+  loadout[1] = {w::Petal::cotton, w::Rarity::common};
+  auto world = make_world(loadout);
+  const auto first = equipped(*world, 0);
+  const auto second = equipped(*world, 1);
+  world->profile(first)->health = 3;
+  world->profile(second)->health = 4;
+  const double before = world->profile(player(*world).body)->health;
+  hostile_hit(*world, 10);
+  world->step(.05);
+  check(!world->profile(first) && !world->profile(second) &&
+            near(world->profile(player(*world).body)->health, before - 3),
+        "Cotton spends health left to right and carries overflow through to the flower");
+
+  for (const bool lotus_first : {false, true}) {
+    loadout = {};
+    loadout[lotus_first ? 0 : 1] = {w::Petal::lotus, w::Rarity::common};
+    loadout[lotus_first ? 1 : 0] = {w::Petal::cotton, w::Rarity::common};
+    auto order = make_world(loadout);
+    const auto cotton = equipped(*order, lotus_first ? 1 : 0);
+    order->profile(cotton)->health = 100;
+    auto& status = order->profile(player(*order).body)->status;
+    status.poison_dps = 40;
+    status.poison_until = order->elapsed() + 1;
+    order->step(.1);
+    const double lost = lotus_first ? 4 - .1 * attr(w::Petal::lotus, w::Rarity::common,
+                                                   "poison_resistance") : 4;
+    check(near(order->profile(cotton)->health, 100 - lost),
+          "Cotton before Lotus absorbs raw poison; Lotus before Cotton negates poison first");
+  }
+}
+
+double independent_poison(double dt, bool lotus) {
+  w::Loadout loadout{};
+  if (lotus) loadout[0] = {w::Petal::lotus, w::Rarity::common};
+  auto world = make_world(loadout);
+  auto* flower = world->profile(player(*world).body);
+  const double before = flower->health;
+  const double now = world->elapsed();
+  const auto source = [&](std::uint32_t slot) { return core::EntityId{world->id(), slot, 1}; };
+  flower->status.poison_effects = {
+      {10, now + .2, source(10), core::LifeId(100), core::AccountId(1), w::Mob::none},
+      {20, now + .1, source(11), core::LifeId(100), core::AccountId(1), w::Mob::none},
+      {30, now + .2, source(12), core::LifeId(101), core::AccountId(2), w::Mob::none},
+      {40, now + .2, source(13), {}, {}, w::Mob::spider},
+      {15, now + .2, source(14), {}, {}, w::Mob::spider},
+      {5, now + .2, source(15), {}, {}, w::Mob::bee}};
+  for (double passed = 0; passed < .2 - 1e-9; passed += dt) world->step(dt);
+  return before - flower->health;
+}
+void poison_groups_and_partial_expiry() {
+  check(near(independent_poison(.1, false), 18) &&
+            near(independent_poison(.05, false), 18),
+        "poison adds different players/species while one player's or species' poison uses its strongest source");
+  check(near(independent_poison(.1, true), 15.2) &&
+            near(independent_poison(.05, true), 15.2),
+        "independent poison groups share one finite Lotus budget per interval");
+
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{200, 0};
+  const auto pincer = contact_petal(*world, w::Petal::pincer, point);
+  world->profile(pincer)->poison_on_hit = 20;
+  world->profile(pincer)->poison_seconds = .15;
+  const auto target = dummy(*world, point);
+  world->step(.05);
+  world->erase_entity(pincer);
+  world->step(.1);
+  world->step(.1);
+  check(near(world->profile(target)->health, 99997),
+        "Pincer poison survives source destruction and integrates the final partial interval");
+}
+
+void dandelion_healing_debuff_stacks_and_expiry() {
+  auto world = make_world();
+  const auto body = player(*world).body;
+  const auto hit = [&](double seconds) {
+    const auto seed = hostile_hit(*world, 1);
+    auto* value = world->profile(seed);
+    value->petal = w::Petal::dandelion;
+    value->native_projectile_type = 1;
+    value->heal_reduction_on_hit = .2;
+    value->heal_reduction_seconds = seconds;
+    world->step(.05);
+  };
+  hit(.2);
+  check(near(world->profile(body)->status.heal_reduction, .2),
+        "one native Dandelion hit applies its exported healing reduction");
+  hit(.4);
+  check(near(world->profile(body)->status.heal_reduction, .4),
+        "independent Dandelion hits stack rather than replacing one strongest value");
+  world->step(.2);
+  check(near(world->profile(body)->status.heal_reduction, .2),
+        "expiring one Dandelion hit preserves the other hit's remaining duration");
+  world->step(.25);
+  check(near(world->profile(body)->status.heal_reduction, 0),
+        "the last Dandelion expiration restores normal healing");
+  for (unsigned count = 0; count < 6; ++count) hit(30);
+  check(near(world->profile(body)->status.heal_reduction, 1),
+        "multiple Dandelion hits can stop healing without producing negative healing");
+}
+
+void live_buffs_and_health_growth() {
+  auto world = make_world();
+  const auto life = player(*world).life;
+  const auto spawn = [&](w::Petal kind, w::Rarity rarity) {
+    return world->spawn_petal_from_catalog(life, kind, rarity, center(*world), 65, 0);
+  };
+  spawn(w::Petal::magnet, w::Rarity::common);
+  const auto magnet = spawn(w::Petal::magnet, w::Rarity::rare);
+  spawn(w::Petal::poo, w::Rarity::common);
+  const auto poo = spawn(w::Petal::poo, w::Rarity::rare);
+  world->step(.05);
+  check(near(world->player_stats(life).pickup_bonus,
+             attr(w::Petal::magnet, w::Rarity::rare, "pick_up_range")) &&
+            near(world->player_stats(life).aggro_multiplier,
+                 1 - attr(w::Petal::poo, w::Rarity::rare, "mob_aggro_range")),
+        "Magnet and Poo select the strongest live petal instead of stacking");
+  world->profile(magnet)->health = 0;
+  world->profile(poo)->health = 0;
+  world->step(.05);
+  check(near(world->player_stats(life).pickup_bonus,
+             attr(w::Petal::magnet, w::Rarity::common, "pick_up_range")) &&
+            near(world->player_stats(life).aggro_multiplier,
+                 1 - attr(w::Petal::poo, w::Rarity::common, "mob_aggro_range")),
+        "destroyed/recharging Magnet and Poo stop contributing immediately");
+
+  auto growth = make_world();
+  auto* flower = growth->profile(player(*growth).body);
+  flower->health = flower->max_health * .4;
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::cactus, w::Rarity::common};
+  loadout[1] = {w::Petal::soil, w::Rarity::common};
+  growth->enqueue_loadout(player(*growth).account, loadout);
+  growth->step(.05);
+  check(near(flower->health / flower->max_health, .4) &&
+            growth->player_stats(player(*growth).life).speed_multiplier < 1,
+        "Cactus/Soil growth preserves health percentage and Soil applies its documented speed penalty");
+}
+
+void root_selects_highest_equipped() {
+  for (const bool reverse : {false, true}) {
+    w::Loadout loadout{};
+    loadout[reverse ? 2 : 0] = {w::Petal::root, w::Rarity::common};
+    loadout[1] = {w::Petal::root, w::Rarity::unusual};
+    loadout[reverse ? 0 : 2] = {w::Petal::root, w::Rarity::unusual};
+    auto world = make_world(loadout);
+    for (int step = 0; step < 45; ++step) world->step(.05);
+    auto* flower = world->profile(player(*world).body);
+    const double armor = attr(w::Petal::root, w::Rarity::unusual, "flower_armor");
+    check(near(flower->armor, armor),
+          "Root uses only one highest-rarity slot regardless of slot order or duplicates");
+    const double health = flower->health;
+    hostile_hit(*world, armor + 5);
+    world->step(.05);
+    check(near(flower->health, health - 5) && near(flower->armor, 0),
+          "a physical hit uses and consumes one active Root layer");
+    hostile_hit(*world, armor + 5);
+    world->step(.05);
+    check(near(flower->health, health - 10 - armor),
+          "an empty active Root does not fall back to charged lower or duplicate slots");
+  }
+}
+
+void glass_contact_cooldown() {
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{200, 0};
+  const auto glass = contact_petal(*world, w::Petal::glass, point);
+  world->profile(glass)->damage = 10;
+  const auto target = dummy(*world, point);
+  world->profile(target)->damage = 100;
+  world->step(.05);
+  for (unsigned i = 0; i < 18; ++i) world->step(.05);
+  check(near(world->profile(target)->health, 99990) &&
+            near(world->profile(glass)->health, 100),
+        "Glass neither takes contact damage nor repeatedly hits the same target inside one second");
+  world->step(.1);
+  check(near(world->profile(target)->health, 99980),
+        "Glass can hit that target again after its one-second cooldown");
+}
+
+void triangle_equipment_scaling() {
+  for (const unsigned count : {1u, 3u}) {
+    w::Loadout loadout{};
+    for (unsigned i = 0; i < count; ++i)
+      loadout[i] = {w::Petal::triangle, w::Rarity::common};
+    loadout[4] = {w::Petal::triangle, w::Rarity::rare};
+    auto world = make_world(loadout);
+    const auto point = center(*world) + core::Vec2{200, 0};
+    contact_petal(*world, w::Petal::triangle, point);
+    const auto target = dummy(*world, point);
+    world->step(.05);
+    const double expected = attr(w::Petal::triangle, w::Rarity::common, "triangle_base_damage") +
+        attr(w::Petal::triangle, w::Rarity::common, "triangle_bonus_damage") * (count - 1);
+    check(near(world->profile(target)->health, 100000 - expected),
+          "Triangle uses same-rarity equipped originals, excluding itself and other rarities");
+  }
+}
+
+double web_damage(double dt) {
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{500, 0};
+  const auto target = dummy(*world, point);
+  const auto ground = [&](core::AccountId account, core::LifeId life, double damage) {
+    const auto id = world->spawn_entity(w::EntityKind::petal, "electric web", point, 100, 1,
+                                         account, life);
+    auto* value = world->profile(id);
+    value->petal = w::Petal::electric_web;
+    value->effect_radius = 100;
+    value->damage = damage;
+    value->lifetime = world->elapsed() + 2;
+  };
+  ground(core::AccountId(1), player(*world).life, 40);
+  ground(core::AccountId(1), player(*world).life, 60);
+  ground(core::AccountId(2), core::LifeId(101), 30);
+  for (double passed = 0; passed < .2 - 1e-9; passed += dt) world->step(dt);
+  return 100000 - world->profile(target)->health;
+}
+void electric_web_damage_rate() {
+  check(near(web_damage(.1), 18) && near(web_damage(.05), 18),
+        "Electric Web DPS is independent of step size; one owner's webs do not stack and different owners do");
+}
+
+void equipped_web_ground_lifecycle() {
+  for (const auto kind : {w::Petal::web, w::Petal::electric_web}) {
+    w::Loadout loadout{};
+    loadout[0] = {kind, w::Rarity::ultra};
+    auto world = make_world(loadout);
+    const auto life = player(*world).life;
+    const auto flower = player(*world).body;
+    const auto input = [&](std::uint32_t sequence, std::uint8_t flags) {
+      world->enqueue_input(core::ConnectionId(1), life,
+          {sequence, static_cast<std::uint8_t>(sim::input_baseline_bit | flags), 0, 0, 0, 1});
+    };
+    input(1, sim::input_attack_bit);
+    core::EntityId shot;
+    for (unsigned tick = 0; tick < 30 && !shot.valid(); ++tick) {
+      world->step(.05);
+      for (const auto& entity : world->visible_entities()) {
+        if (entity.kind == w::EntityKind::projectile && entity.petal == kind) shot = entity.id;
+      }
+    }
+    check(shot.valid(), "an equipped Web activates and launches a real petal projectile");
+    input(2, 0);
+    core::EntityId ground;
+    for (unsigned tick = 0; tick < 30 && !ground.valid(); ++tick) {
+      world->step(.05);
+      for (const auto& entity : world->visible_entities()) {
+        if (entity.kind == w::EntityKind::petal && entity.petal == kind && entity.native_web)
+          ground = entity.id;
+      }
+    }
+    check(ground.valid() && !world->profile(shot),
+          "a flying Web becomes a native ground Web instead of leaving its petal sprite");
+    const auto* web = world->profile(ground);
+    if (!web) continue;
+    check(web->owner_life == life && web->owner == player(*world).account &&
+              web->projectile_source == flower && !web->orbit,
+          "a landed Web preserves its owner life and native flower source link");
+    check(near(web->radius, attr(kind, w::Rarity::ultra, "radius")) &&
+              near(web->radius, 200) && near(web->lifetime - world->elapsed(), 10),
+          "Ultra Web has its exported 200-unit ground radius and ten-second lifetime");
+    const auto projected = world->view(ground);
+    check(projected && projected->native_web && projected->projectile_source == flower &&
+              near(projected->radius, 200),
+          "the real ground lifecycle projects the native Web component and radius");
+    for (unsigned tick = 0; tick < 202; ++tick) world->step(.05);
+    check(!world->profile(ground), "a landed Web expires after its ten-second duration");
+  }
+}
+}  // namespace
+
+int main() {
+  lightning_factions_and_projectile_bounces();
+  bone_armor_and_fang_applied_damage();
+  cotton_overflow_and_lotus_slot_order();
+  poison_groups_and_partial_expiry();
+  dandelion_healing_debuff_stacks_and_expiry();
+  live_buffs_and_health_growth();
+  root_selects_highest_equipped();
+  glass_contact_cooldown();
+  triangle_equipment_scaling();
+  electric_web_damage_rate();
+  equipped_web_ground_lifecycle();
+  if (failures) return 1;
+  std::cout << "Recorded combat interactions passed\n";
+}

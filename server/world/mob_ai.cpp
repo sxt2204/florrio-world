@@ -1,6 +1,7 @@
 #include "world/world_instance.hpp"
 
 #include "world/combat_math.hpp"
+#include "world/rarity_radius.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,8 +14,10 @@ namespace {
 constexpr double default_missile_speed = 320;
 constexpr double default_missile_lifetime = 3.0;
 constexpr double default_attack_interval = 2.0;
+// LOCAL: wiki specifies losing sight and eventual Honey immunity, without
+// durations. Retain a six-second sight grace and cumulative Honey exposure.
 constexpr double default_aggro_memory = 6.0;
-constexpr double phase_turn = 1.4;
+constexpr double local_honey_immunity_exposure_seconds = 6.0;
 constexpr double fallback_aggro_radius = 550;
 
 MobBehavior make_fallback(MobAI ai) {
@@ -68,11 +71,16 @@ double WorldInstance::mob_speed_for(const MobBrain& brain, const EntityProfile& 
 
 void WorldInstance::spawn_mob_projectile(core::EntityId source, EntityProfile& mob,
                                          const MobAbility& ability, core::Vec2 direction) {
-  (void)source;
+  const auto* source_body = store_.find(source);
+  const auto origin = source_body ? source_body->position : mob.previous_position;
   const auto& definition = mob_definition(mob.mob);
   const auto& rules = definition.rarities[mob.rarity];
-  const double attribute_damage = rules && rules->attributes.count("missile_damage") > 0
-                                      ? rules->attributes.at("missile_damage")
+  const char* damage_key = ability.kind == MobAbilityKind::dandelion_missile
+                               ? "dandelion_damage" : "missile_damage";
+  const char* health_key = ability.kind == MobAbilityKind::dandelion_missile
+                               ? "dandelion_health" : "missile_health";
+  const double attribute_damage = rules && rules->attributes.count(damage_key) > 0
+                                      ? rules->attributes.at(damage_key)
                                       : mob.damage;
   const double damage = ability.damage > 0 ? ability.damage : attribute_damage;
   const double speed = ability.speed > 0 ? ability.speed : default_missile_speed;
@@ -103,13 +111,19 @@ void WorldInstance::spawn_mob_projectile(core::EntityId source, EntityProfile& m
   for (int index = 0; index < count; ++index) {
     const double angle = base_angle + spread * static_cast<double>(index);
     const core::Vec2 aim{std::cos(angle), std::sin(angle)};
-    const auto position = mob.previous_position + aim * (mob.radius + 6);
+    const auto position = origin + aim * (mob.radius + 6);
     const auto entity = spawn_effect_petal(visual, mob.rarity, definition.name, position,
-                                           ability.radius > 0 ? ability.radius : 9, aim * speed,
-                                           default_missile_lifetime, {}, {});
+                                           radius_for_rarity(ability.radius > 0 ? ability.radius : 9,
+                                                             mob.rarity), aim * speed,
+                                           default_missile_lifetime, mob.owner_life, mob.owner);
     auto& projectile = profiles_.at(entity);
+    projectile.projectile_source = source;
+    if (mob.mob == Mob::hornet) projectile.native_projectile_type = 2;
+    if (mob.mob == Mob::dandelion) projectile.native_projectile_type = 1;
     projectile.damage = damage;
-    projectile.hostile = true;
+    projectile.hostile = !mob.owner.valid();
+    projectile.health = projectile.max_health =
+        rules && rules->attributes.count(health_key) > 0 ? rules->attributes.at(health_key) : 1;
     projectile.homing = ability.homing;
     projectile.chain_bounces = ability.bounces;
     projectile.chain_damage = damage;
@@ -136,11 +150,101 @@ void WorldInstance::spawn_mob_projectile(core::EntityId source, EntityProfile& m
       store_.find(entity)->facing = aim;
     }
   }
-  record("mob-attack", {}, mob.owner_life, mob.previous_position, damage,
+  record("mob-attack", source, mob.owner_life, origin, damage,
          std::string(mob_ability_name(ability.kind)));
 }
 
 void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain) {
+  const auto* body = store_.find(entity);
+  if (!body) return;
+  const auto origin = body->position;
+  std::optional<core::QuadTree> summon_index;
+  const auto spawn_child = [&](Mob kind, Rarity rarity, int ordinal, int count) {
+    const double angle = tau * static_cast<double>(ordinal) / static_cast<double>(std::max(1, count));
+    const auto position = origin +
+        core::Vec2{std::cos(angle), std::sin(angle)} * (mob.radius + 18);
+    // A hole can release several ants in one wave. Reuse one exact spatial
+    // index for that batch rather than scan every world body at every probe.
+    if (mob.mob == Mob::ant_hole && !summon_index) {
+      summon_index.emplace(map_->bounds(), 16, 8);
+      store_.for_each([&](const sim::Body& other) {
+        const auto* other_profile = profile(other.id);
+        if (other.alive && other_profile &&
+            (other_profile->kind == EntityKind::player || other_profile->kind == EntityKind::mob)) {
+          summon_index->insert(other.id.slot, core::aabb_around(other.position, other_profile->radius));
+        }
+      });
+    }
+    const auto spawned = spawn_mob_near(kind, rarity, position, 1,
+                                         summon_index ? &*summon_index : nullptr);
+    if (!spawned.valid()) return spawned;
+    auto& child = profiles_.at(spawned);
+    child.owner = mob.owner;
+    child.owner_life = mob.owner_life;
+    auto& child_brain = mob_brains_[spawned];
+    child_brain.behavior = &catalog_->mob_behavior(kind);
+    child_brain.home = origin;
+    child_brain.summoner = entity;
+    child_brain.summoner_kind = mob.mob;
+    child_brain.attack_timer = elapsed_ + 0.6;
+    child_brain.trail_timer = elapsed_ + 0.5;
+    child_brain.summon_timer = elapsed_ + 1.0;
+    if (mob.mob == Mob::ant_queen && kind == Mob::ant_egg) {
+      child_brain.hatch_at = elapsed_ + brain.behavior->mechanic("eggHatchSeconds", 2.5);
+    }
+    if (mob.mob == Mob::rock) {
+      child.knockback = core::Vec2{std::cos(angle), std::sin(angle)} *
+                        brain.behavior->mechanic("rockEjectSpeed", 400);
+    }
+    record("mob-summon", spawned, mob.owner_life, position, 1, std::string(mob_sid(kind)));
+    return spawned;
+  };
+
+  if (mob.mob == Mob::ant_hole) {
+    // Wiki totals are lifetime totals for each individual hole. Regeneration or
+    // killing an ant must not replenish a hole, and another hole's ants do not
+    // consume this one's budget. The intermediate HP thresholds are local fits.
+    const double fraction = mob.max_health > 0 ? mob.health / mob.max_health : 1;
+    brain.lowest_health_fraction = std::min(brain.lowest_health_fraction, fraction);
+    struct Wave { Mob kind; const char* initial_key; int initial; const char* total_key; int total;
+                  double start; double end; };
+    const std::array waves{
+        Wave{Mob::ant_baby, "initialBabyAnts", 3, "totalBabyAnts", 5, 1.0, 0.8},
+        Wave{Mob::ant_worker, "initialWorkerAnts", 2, "totalWorkerAnts", 8, 0.95, 0.6},
+        Wave{Mob::ant_soldier, "initialSoldierAnts", 1, "totalSoldierAnts", 26, 0.85, 0.0}};
+    for (const auto& wave : waves) {
+      const int initial = static_cast<int>(brain.behavior->mechanic(wave.initial_key, wave.initial));
+      const int total = static_cast<int>(brain.behavior->mechanic(wave.total_key, wave.total));
+      const double progress = std::clamp((wave.start - brain.lowest_health_fraction) /
+                                            (wave.start - wave.end), 0.0, 1.0);
+      const int due = initial + static_cast<int>(std::floor(progress * (total - initial) + 1e-9));
+      auto& released = brain.summons_released[wave.kind];
+      while (released < due) {
+        if (!spawn_child(wave.kind, mob.rarity, released, total).valid()) break;
+        ++released;
+      }
+    }
+    const double queen_threshold = brain.behavior->mechanic("queenSpawnHealthPercent", 40) / 100;
+    if (brain.lowest_health_fraction < queen_threshold &&
+        brain.summons_released[Mob::ant_queen] == 0 &&
+        spawn_child(Mob::ant_queen, mob.rarity, 0, 1).valid()) {
+      ++brain.summons_released[Mob::ant_queen];
+    }
+    // Only workers from this hole answer damage to it; unrelated wild workers
+    // and the population belonging to another hole stay neutral.
+    if (brain.target.valid() && elapsed_ - brain.last_damage_time < 0.25) {
+      for (auto& [child_id, child_brain] : mob_brains_) {
+        const auto* child = profile(child_id);
+        if (child && child->mob == Mob::ant_worker && child_brain.summoner == entity) {
+          child_brain.target = brain.target;
+          child_brain.aggro = true;
+          child_brain.memory_until = elapsed_ + default_aggro_memory;
+        }
+      }
+    }
+    return;
+  }
+
   const auto* summon = brain.behavior->ability(MobAbilityKind::summon);
   if (summon == nullptr || !summon->active_for(mob.rarity)) {
     return;
@@ -148,57 +252,238 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
   if (summon->summon_kind == Mob::none) {
     return;
   }
+  // A capped mother still waits for the next laying attempt. Otherwise every
+  // capped Queen scans the entire mob population on each simulation tick.
+  brain.summon_timer = elapsed_ + std::max(1.0, summon->interval_seconds > 0
+                                                  ? summon->interval_seconds : 2.5);
+  Rarity child_rarity = mob.rarity;
+  if (mob.mob == Mob::ant_queen || mob.mob == Mob::hornet) {
+    child_rarity = static_cast<Rarity>(std::max(0, static_cast<int>(client_rarity(mob.rarity)) - 1));
+  } else if (mob.mob == Mob::rock) {
+    child_rarity = mob.rarity == Rarity::super && rng_.unit(core::RngStream::ecology) < 0.5
+                       ? Rarity::mythic : Rarity::ultra;
+  }
   const auto& summon_definition = mob_definition(summon->summon_kind);
-  if (!summon_definition.rarities[mob.rarity]) {
+  if (!summon_definition.rarities[child_rarity]) {
     // Name-only catalogue entries (status: missing) cannot be instantiated.
     return;
   }
-  const int maximum =
+  const int maximum = mob.mob == Mob::ant_queen
+          ? static_cast<int>(brain.behavior->mechanic("soldierSummonCap", 20))
+          : mob.mob == Mob::hornet ? 5 : mob.mob == Mob::rock
+          ? static_cast<int>(maximum_entities) :
       summon->maximum > 0
           ? summon->maximum
           : std::max(1, static_cast<int>(brain.behavior->mechanic("maxSummons", 4)));
-  if (!summon_populations_) {
-    auto& populations = summon_populations_.emplace();
-    for (const auto& [id, profile_value] : profiles_) {
-      (void)id;
-      if (profile_value.kind == EntityKind::mob && profile_value.mob != Mob::none) {
-        ++populations[profile_value.mob];
-      }
-    }
+  int alive = 0;
+  for (const auto& [child_id, child_brain] : mob_brains_) {
+    const auto* child = profile(child_id);
+    if (child && child->health > 0 && child_brain.summoner == entity &&
+        (child->mob == summon->summon_kind ||
+         (mob.mob == Mob::ant_queen && child->mob == Mob::ant_soldier))) ++alive;
   }
-  int alive = (*summon_populations_)[summon->summon_kind];
   if (alive >= maximum) {
-    return;
-  }
-  const auto* body = store_.find(entity);
-  if (!body) {
     return;
   }
   const int count = std::max(1, summon->count);
   for (int index = 0; index < count && alive < maximum; ++index, ++alive) {
-    const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
-    const auto position =
-        body->position + core::Vec2{std::cos(angle), std::sin(angle)} * (mob.radius + 18);
-    const auto spawned = spawn_mob_near(summon->summon_kind, mob.rarity, position);
+    const auto spawned = spawn_child(summon->summon_kind, child_rarity, index, count);
     if (!spawned.valid()) {
       continue;
     }
-    record("mob-summon", spawned, {}, position, 1, std::string(mob_sid(summon->summon_kind)));
   }
-  brain.summon_timer = elapsed_ + std::max(1.0, summon->interval_seconds);
+  if (mob.mob == Mob::ant_queen) {
+    brain.lay_pause_until = elapsed_ + brain.behavior->mechanic("eggLayPauseSeconds", 0.5);
+    brain.movement_velocity = {};
+  }
+}
+
+bool WorldInstance::hatch_ant_egg(core::EntityId egg) {
+  const auto found = mob_brains_.find(egg);
+  const auto* egg_profile = profile(egg);
+  const auto* egg_body = store_.find(egg);
+  if (found == mob_brains_.end() || !egg_profile || !egg_body ||
+      egg_profile->mob != Mob::ant_egg || found->second.summoner_kind != Mob::ant_queen) {
+    return false;
+  }
+  const auto parent = found->second.summoner;
+  const auto home = found->second.home;
+  const auto position = egg_body->position;
+  const auto rarity = egg_profile->rarity;
+  const auto owner = egg_profile->owner;
+  const auto life = egg_profile->owner_life;
+  const auto soldier = spawn_mob_near(Mob::ant_soldier, rarity, position);
+  if (!soldier.valid()) return false;
+  profiles_.at(soldier).owner = owner;
+  profiles_.at(soldier).owner_life = life;
+  auto& brain = mob_brains_[soldier];
+  brain.behavior = &catalog_->mob_behavior(Mob::ant_soldier);
+  brain.summoner = parent;
+  brain.summoner_kind = Mob::ant_queen;
+  brain.home = home;
+  erase_entity(egg);
+  record("mob-hatch", soldier, life, position, 1, "ant_soldier");
+  return true;
+}
+
+void WorldInstance::initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob,
+                                                MobBrain& brain) {
+  if (brain.dandelion_seeded) return;
+  brain.dandelion_seeded = true;
+  const auto* source = brain.behavior->ability(MobAbilityKind::dandelion_missile);
+  if (!source) return;
+  const auto* body = store_.find(entity);
+  if (!body) return;
+  const auto origin = body->position;
+  const double rotation = std::atan2(body->facing.y, body->facing.x);
+  const auto& rules = mob_definition(mob.mob).rarities[mob.rarity];
+  const auto attribute = [&](const char* key, double fallback) {
+    if (!rules) return fallback;
+    const auto found = rules->attributes.find(key);
+    return found == rules->attributes.end() ? fallback : found->second;
+  };
+  // Eight captured Garden plants each carry ten native type-1 entities at
+  // 36-degree intervals. Field84 attaches their local transforms to the mob.
+  const int budget = std::clamp(static_cast<int>(brain.behavior->mechanic("missileCount", 10)), 1, 128);
+  for (int index = 0; index < budget && store_.size() < maximum_entities; ++index) {
+    const double angle = tau * index / budget;
+    const core::Vec2 offset = core::Vec2{std::cos(angle), std::sin(angle)} * (1.8 * mob.radius);
+    const auto seed = spawn_effect_petal(Petal::dandelion, mob.rarity, mob.name,
+        origin + rotate(offset, rotation), 0.36 * mob.radius, {}, default_missile_lifetime,
+        mob.owner_life, mob.owner);
+    auto& projectile = profiles_.at(seed);
+    projectile.projectile_source = entity;
+    projectile.native_projectile_type = 1;
+    projectile.projectile_attached = true;
+    projectile.projectile_offset = offset;
+    projectile.damage = source->damage > 0 ? source->damage : attribute("dandelion_damage", mob.damage);
+    projectile.health = projectile.max_health = attribute("dandelion_health", 1);
+    projectile.heal_reduction_on_hit = 0.20;
+    projectile.heal_reduction_seconds = 30.0;
+    store_.find(seed)->facing = rotate({std::cos(angle), std::sin(angle)}, rotation);
+    brain.dandelion_seeds.push_back(seed);
+  }
+}
+
+void WorldInstance::release_dandelion_missiles(core::EntityId entity, EntityProfile& mob,
+                                             MobBrain& brain, bool all) {
+  initialize_dandelion_missiles(entity, mob, brain);
+  const auto* source = brain.behavior->ability(MobAbilityKind::dandelion_missile);
+  const auto* body = store_.find(entity);
+  if (!source || !body) return;
+  const auto origin = body->position;
+  const double rotation = std::atan2(body->facing.y, body->facing.x);
+  const double speed = source->speed > 0 ? source->speed : default_missile_speed;
+  const auto budget = static_cast<int>(brain.dandelion_seeds.size());
+  if (budget && brain.fired_projectiles == 0 && !all) {
+    // Begin with the closest outward-facing seed, then walk the existing ring.
+    // The first-seed selection and cadence remain local server choices.
+    const int nearest = static_cast<int>(std::lround((brain.phase - rotation) * budget / tau));
+    const int first = (nearest % budget + budget) % budget;
+    std::rotate(brain.dandelion_seeds.begin(), brain.dandelion_seeds.begin() + first,
+                brain.dandelion_seeds.end());
+  }
+  while (brain.fired_projectiles < budget) {
+    const auto seed = brain.dandelion_seeds[static_cast<std::size_t>(brain.fired_projectiles++)];
+    auto* projectile = profile(seed);
+    auto* seed_body = store_.find(seed);
+    if (!projectile || !seed_body || projectile->health <= 0 || !projectile->projectile_attached)
+      continue;  // Destroyed seeds never regrow or return in the death volley.
+    seed_body->position = origin + rotate(projectile->projectile_offset, rotation);
+    const auto aim = core::normalized_or(seed_body->position - origin, {1, 0}, 1e-9);
+    seed_body->facing = aim;
+    projectile->previous_position = seed_body->position;
+    projectile->projectile_attached = false;
+    projectile->velocity = aim * speed;
+    projectile->lifetime = default_missile_lifetime;
+    record("mob-attack", entity, mob.owner_life, origin, projectile->damage, "dandelion_missile");
+    if (!all) break;
+  }
 }
 
 void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                                       double dt) {
-  (void)entity;
   (void)dt;
   const auto& value = *brain.behavior;
   const auto* body = store_.find(entity);
   if (!body) {
     return;
   }
+  // EntityStore can relocate its bodies when an attack spawns entities.
+  // Keep values rather than borrowed Body pointers across those spawns.
+  const auto origin = body->position;
+  const auto life = body->life;
   const auto* target = brain.target.valid() ? store_.find(brain.target) : nullptr;
-  const double distance = target ? (target->position - body->position).length() : 0;
+  const bool has_target = target != nullptr;
+  const auto target_id = has_target ? target->id : core::EntityId{};
+  const auto target_position = has_target ? target->position : core::Vec2{};
+  const double distance = has_target ? (target_position - origin).length() : 0;
+  core::Vec2 target_velocity;
+  if (has_target && brain.sampled_target == target_id && elapsed_ > brain.target_sample_time) {
+    target_velocity = (target_position - brain.sampled_target_position) *
+                      (1.0 / (elapsed_ - brain.target_sample_time));
+  }
+  brain.sampled_target = target_id;
+  brain.sampled_target_position = target_position;
+  brain.target_sample_time = elapsed_;
+  if (mob.mob == Mob::ant_hole) {
+    mob_summon(entity, mob, brain);
+    return;
+  }
+
+  if (mob.rarity >= Rarity::super &&
+      (mob.mob == Mob::hornet || mob.mob == Mob::spider)) {
+    if (has_target && brain.special_until <= 0 && elapsed_ >= brain.special_cooldown) {
+      const bool hornet = mob.mob == Mob::hornet;
+      brain.special_started = elapsed_ + value.mechanic("specialWindupSeconds", 0.3);
+      brain.special_until = brain.special_started +
+          value.mechanic("specialSpinSeconds", hornet ? 3.0 : 1.5);
+      brain.special_cooldown = brain.special_until + value.mechanic("specialIntervalSeconds", 8.0);
+      brain.special_shots = 0;
+      brain.spin_center = origin - core::Vec2{value.mechanic("spinOrbitRadius", 120), 0};
+      brain.movement_velocity = {};
+      record("mob-special-start", entity, mob.owner_life, origin, 0,
+             hornet ? "hornet-spin" : "spider-spin");
+    }
+    if (brain.special_until > 0) {
+      if (mob.mob == Mob::hornet && elapsed_ >= brain.special_started) {
+        const int volleys = std::clamp(static_cast<int>(value.mechanic("superSpinMissileVolleys", 3)), 1, 10);
+        const int per_volley = std::clamp(static_cast<int>(value.mechanic("spinMissilesPerVolley", 24)), 1, 64);
+        const int total = volleys * per_volley;
+        const double progress = std::clamp((elapsed_ - brain.special_started) /
+                                              (brain.special_until - brain.special_started), 0.0, 1.0);
+        const int due = std::min(total, static_cast<int>(std::floor(progress * total)) + 1);
+        const auto* missile = value.ability(MobAbilityKind::missile);
+        if (missile) {
+          auto lower = mob;
+          lower.rarity = *rarity_from_client(client_rarity(mob.rarity) - 1);
+          auto shot = *missile;
+          shot.count = 1;
+          while (brain.special_shots < due) {
+            const double angle = tau * brain.special_shots / per_volley;
+            spawn_mob_projectile(entity, lower, shot, {std::cos(angle), std::sin(angle)});
+            ++brain.special_shots;
+          }
+        }
+      }
+      if (elapsed_ < brain.special_until) return;
+      if (mob.mob == Mob::spider) {
+        const auto patch = spawn_ground_petal(Petal::web, mob.rarity, origin,
+            value.mechanic("giantWebRadius", 500), value.mechanic("giantWebLifetime", 10), 0);
+        if (auto* web = profile(patch)) {
+          web->hostile = !mob.owner.valid();
+          web->owner = mob.owner;
+          web->owner_life = mob.owner_life;
+          web->native_web = true;
+          web->projectile_source = entity;
+        }
+        record("mob-giant-web", entity, mob.owner_life, origin,
+               value.mechanic("giantWebRadius", 500), "spider-spin");
+      }
+      brain.special_until = 0;
+      brain.attack_timer = elapsed_ + 0.5;
+    }
+  }
 
   for (const auto& ability : value.abilities) {
     if (!ability.active_for(mob.rarity)) {
@@ -213,20 +498,58 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
       case MobAbilityKind::poison_missile:
       case MobAbilityKind::pea:
       case MobAbilityKind::dandelion_missile: {
-        if (!target || distance > range) {
+        if (!has_target || distance > range) {
           break;
         }
         if (elapsed_ < brain.attack_timer) {
           break;
         }
-        const auto aim = core::normalized_or(target->position - body->position, {1, 0}, 1e-9);
+        if (mob.mob == Mob::dandelion && ability.kind == MobAbilityKind::dandelion_missile) {
+          if (brain.fired_projectiles == 0) {
+            brain.phase = std::atan2(target_position.y - origin.y,
+                                     target_position.x - origin.x);
+          }
+          release_dandelion_missiles(entity, mob, brain, false);
+          brain.attack_timer = elapsed_ + (ability.interval_seconds > 0
+                                             ? ability.interval_seconds : 2.5);
+          break;
+        }
+        auto aim_position = target_position;
+        if (mob.mob == Mob::hornet && mob.rarity >= Rarity::epic) {
+          const double shot_speed = ability.speed > 0 ? ability.speed : default_missile_speed;
+          // Constant-velocity interception. If the has_target is faster than the
+          // projectile and no positive root exists, shoot at its current point.
+          const auto offset = target_position - origin;
+          const double a = target_velocity.squared_length() - shot_speed * shot_speed;
+          const double b = 2 * offset.dot(target_velocity);
+          const double c = offset.squared_length();
+          double intercept = 0;
+          if (std::abs(a) < 1e-9) {
+            if (b < -1e-9) intercept = -c / b;
+          } else if (const double discriminant = b * b - 4 * a * c; discriminant >= 0) {
+            const double first = (-b - std::sqrt(discriminant)) / (2 * a);
+            const double second = (-b + std::sqrt(discriminant)) / (2 * a);
+            if (first > 0) intercept = first;
+            if (second > 0 && (intercept == 0 || second < intercept)) intercept = second;
+          }
+          aim_position += target_velocity * std::min(intercept, default_missile_lifetime);
+        }
+        const auto aim = core::normalized_or(aim_position - origin, {1, 0}, 1e-9);
         auto ability_value = ability;
         if (ability_value.count <= 1 && ability.kind == MobAbilityKind::shotgun_missile) {
           ability_value.count = 5;
         }
         spawn_mob_projectile(entity, mob, ability_value, aim);
-        brain.attack_timer = elapsed_ + (ability.interval_seconds > 0 ? ability.interval_seconds
-                                                                      : default_attack_interval);
+        double interval = ability.interval_seconds > 0 ? ability.interval_seconds
+                                                       : default_attack_interval;
+        if (mob.mob == Mob::hornet) {
+          store_.find(entity)->facing = aim * -1;
+          mob.knockback += aim * -value.mechanic("missileRecoil", 140);
+          if (mob.rarity >= Rarity::legendary) {
+            interval *= value.mechanic("fastFireIntervalScale", 0.65);
+          }
+        }
+        brain.attack_timer = elapsed_ + interval;
         break;
       }
       case MobAbilityKind::lightning_chain: {
@@ -242,13 +565,13 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
                             : rules && rules->attributes.count("bounces") > 0
                                 ? static_cast<int>(rules->attributes.at("bounces"))
                                 : 3;
-        spawn_lightning(entity, mob.owner, body->life, body->position, damage, std::max(1, bounces),
+        spawn_lightning(entity, mob.owner, life, origin, damage, std::max(1, bounces),
                         range > 0 ? range : 360, 0.35);
         brain.lightning_timer = elapsed_ + std::max(0.6, ability.interval_seconds);
         break;
       }
       case MobAbilityKind::laser: {
-        if (!target || distance > range || elapsed_ < brain.lightning_timer) {
+        if (!has_target || distance > range || elapsed_ < brain.lightning_timer) {
           break;
         }
         const auto& rules = mob_definition(mob.mob).rarities[mob.rarity];
@@ -256,8 +579,8 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
                               : rules && rules->attributes.count("damage_lightning") > 0
                                   ? rules->attributes.at("damage_lightning")
                                   : mob.damage;
-        const auto heading = core::normalized_or(target->position - body->position, {1, 0}, 1e-9);
-        const auto end = body->position + heading * range;
+        const auto heading = core::normalized_or(target_position - origin, {1, 0}, 1e-9);
+        const auto end = origin + heading * range;
         for (const auto& [account, player] : players_.records()) {
           (void)account;
           if (player.phase != sim::PlayerPhase::alive) {
@@ -267,7 +590,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
           if (!player_body) {
             continue;
           }
-          const auto to_player = player_body->position - body->position;
+          const auto to_player = player_body->position - origin;
           const double along = to_player.dot(heading);
           if (along < 0 || along > range) {
             continue;
@@ -279,13 +602,13 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
           DamageEvent event;
           event.target = player.body;
           event.attacker = entity;
-          event.attacker_life = body->life;
+          event.attacker_life = life;
           event.amount = -damage;
           event.kind = DamageKind::lightning;
           event.cause = "laser";
           apply_damage(event);
         }
-        record("mob-laser", entity, body->life, end, damage, "laser");
+        record("mob-laser", entity, life, end, damage, "laser");
         brain.lightning_timer = elapsed_ + std::max(0.8, ability.interval_seconds);
         break;
       }
@@ -301,13 +624,30 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         const double damage = rules && rules->attributes.count(damage_key) > 0
                                   ? rules->attributes.at(damage_key)
                                   : mob.damage;
+        const double radius = ability.kind == MobAbilityKind::pollen
+            ? radius_for_rarity(ability.radius > 0 ? ability.radius : 7, mob.rarity)
+            : ability.radius > 0 ? ability.radius : 26;
         const auto ground = spawn_ground_petal(
-            kind, mob.rarity, body->position, ability.radius > 0 ? ability.radius : 26,
-            ability.duration_seconds > 0 ? ability.duration_seconds : 12, damage);
+            kind, mob.rarity, origin, radius,
+            ability.duration_seconds > 0 ? ability.duration_seconds :
+                ability.kind == MobAbilityKind::pollen ? 5 : 12, damage);
         if (auto* ground_profile = profile(ground)) {
-          ground_profile->hostile = true;
+          ground_profile->hostile = !mob.owner.valid();
+          ground_profile->owner = mob.owner;
+          ground_profile->owner_life = mob.owner_life;
+          if (ability.kind == MobAbilityKind::pollen && mob.mob == Mob::bumble_bee) {
+            ground_profile->native_projectile_type = 5;
+            ground_profile->projectile_source = entity;
+          }
+          const char* health_key = ability.kind == MobAbilityKind::pollen
+              ? "pollen_health" : "pearl_health";
+          if (rules && rules->attributes.count(health_key) > 0) {
+            ground_profile->health = ground_profile->max_health = rules->attributes.at(health_key);
+          }
         }
-        brain.trail_timer = elapsed_ + std::max(1.0, ability.interval_seconds);
+        const double interval = mob.mob == Mob::bumble_bee
+            ? value.mechanic("pollenIntervalSeconds", 0.32) : ability.interval_seconds;
+        brain.trail_timer = elapsed_ + std::max(mob.mob == Mob::bumble_bee ? 0.05 : 1.0, interval);
         break;
       }
       case MobAbilityKind::web_trail:
@@ -315,12 +655,26 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         if (elapsed_ < brain.trail_timer) {
           break;
         }
+        if (brain.movement_velocity.squared_length() < 1) break;
         const Petal kind =
             ability.kind == MobAbilityKind::web_trail ? Petal::web : Petal::electric_web;
-        spawn_ground_petal(
-            kind, mob.rarity, body->position, ability.radius > 0 ? ability.radius : 60,
+        const double radius = ability.radius > 0 ? ability.radius :
+            mob.mob == Mob::spider ? mob.radius * value.mechanic("webRadiusScale", 0.7) : 60;
+        const auto ground = spawn_ground_petal(
+            kind, mob.rarity, origin, radius,
             ability.duration_seconds > 0 ? ability.duration_seconds : 10, ability.damage);
-        brain.trail_timer = elapsed_ + std::max(0.2, ability.interval_seconds);
+        if (auto* patch = profile(ground)) {
+          patch->hostile = !mob.owner.valid();
+          patch->owner = mob.owner;
+          patch->owner_life = mob.owner_life;
+          if (mob.mob == Mob::spider) {
+            patch->native_web = true;
+            patch->projectile_source = entity;
+          }
+        }
+        const double interval = mob.mob == Mob::spider
+            ? value.mechanic("webTrailIntervalSeconds", 0.6) : ability.interval_seconds;
+        brain.trail_timer = elapsed_ + std::max(0.2, interval);
         break;
       }
       case MobAbilityKind::poison_aura:
@@ -339,13 +693,13 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
           if (!player_body) {
             continue;
           }
-          if ((player_body->position - body->position).length() > radius + player_radius) {
+          if ((player_body->position - origin).length() > radius + player_radius) {
             continue;
           }
           DamageEvent event;
           event.target = player.body;
           event.attacker = entity;
-          event.attacker_life = body->life;
+          event.attacker_life = life;
           event.amount = -damage;
           event.kind = ability.kind == MobAbilityKind::poison_aura ? DamageKind::poison
                                                                    : DamageKind::radiation;
@@ -363,7 +717,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
                    elapsed_ - brain.last_damage_time < 0.2 && elapsed_ >= brain.summon_timer) {
           mob_summon(entity, mob, brain);
         } else if (ability.trigger == MobTrigger::player_nearby && elapsed_ >= brain.summon_timer) {
-          // Structures wake on proximity even while they have no combat target.
+          // Structures wake on proximity even while they have no combat has_target.
           double best = range;
           bool near = false;
           for (const auto& [account, player] : players_.records()) {
@@ -375,7 +729,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
             if (!player_body) {
               continue;
             }
-            const double distance_to_player = (player_body->position - body->position).length();
+            const double distance_to_player = (player_body->position - origin).length();
             if (distance_to_player < best) {
               best = distance_to_player;
               near = true;
@@ -401,7 +755,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
           if (!player_body) {
             continue;
           }
-          if ((player_body->position - body->position).length() > radius) {
+          if ((player_body->position - origin).length() > radius) {
             continue;
           }
           for (auto& slot : petal_slots_) {
@@ -423,7 +777,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         break;
       }
       case MobAbilityKind::swallow: {
-        if (!target || distance > (ability.radius > 0 ? ability.radius : 40)) {
+        if (!has_target || distance > (ability.radius > 0 ? ability.radius : 40)) {
           break;
         }
         if (elapsed_ < brain.attack_timer) {
@@ -432,7 +786,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         DamageEvent event;
         event.target = brain.target;
         event.attacker = entity;
-        event.attacker_life = body->life;
+        event.attacker_life = life;
         event.amount = -(ability.damage > 0 ? ability.damage : mob.damage * 0.25);
         event.kind = DamageKind::poison;
         event.poison_dps =
@@ -440,7 +794,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         event.poison_seconds = 3.0;
         event.cause = "swallowed";
         apply_damage(event);
-        record("swallowed", brain.target, body->life, target->position, 1, "swallow");
+        record("swallowed", brain.target, life, target_position, 1, "swallow");
         brain.attack_timer = elapsed_ + 1.0;
         break;
       }
@@ -448,6 +802,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
       case MobAbilityKind::explode_on_death:
       case MobAbilityKind::lifesteal:
       case MobAbilityKind::contact:
+      case MobAbilityKind::poison_contact:
       case MobAbilityKind::dash:
       case MobAbilityKind::lightning_contact:
         break;
@@ -456,6 +811,14 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
 }
 
 void WorldInstance::update_mobs(double dt) {
+  std::vector<core::EntityId> hatchlings;
+  for (const auto& [entity, brain] : mob_brains_) {
+    const auto* value = profile(entity);
+    if (brain.hatch_at > 0 && elapsed_ >= brain.hatch_at && value && value->health > 0) {
+      hatchlings.push_back(entity);
+    }
+  }
+  for (const auto egg : hatchlings) hatch_ant_egg(egg);
   const auto hostile_target = [&](const EntityProfile& candidate) {
     if (!is_hostile_mob_body(candidate)) return false;
     if (candidate.mob != Mob::none) {
@@ -465,9 +828,13 @@ void WorldInstance::update_mobs(double dt) {
     return true;
   };
   std::vector<core::EntityId> summoned_targets;
+  std::vector<core::EntityId> honey_targets;
   for (const auto& [entity, candidate] : profiles_) {
     if (candidate.kind == EntityKind::mob && candidate.owner.valid()) {
       summoned_targets.push_back(entity);
+    }
+    if (candidate.kind == EntityKind::petal && candidate.petal == Petal::honey && !candidate.orbit) {
+      honey_targets.push_back(entity);
     }
   }
   for (auto& [entity, mob] : profiles_) {
@@ -497,25 +864,33 @@ void WorldInstance::update_mobs(double dt) {
       brain.aura_timer = elapsed_ + 1.0;
       brain.teleport_timer = elapsed_ + 2.0;
       brain.dash_cooldown = elapsed_ + 2.0;
+      brain.special_cooldown = elapsed_ + brain.behavior->mechanic("specialIntervalSeconds", 8.0);
       brain.follow_distance = mob.radius * 2.2;
       mob_brains_.emplace(entity, brain);
       found = mob_brains_.find(entity);
     }
     auto& brain = found->second;
     const auto& value = *brain.behavior;
+    if (mob.mob == Mob::dandelion && !brain.dandelion_seeded) {
+      initialize_dandelion_missiles(entity, mob, brain);
+      body = store_.find(entity);
+    }
 
     // Silverfish spawn holding a Garbage of their own rarity.
     if (value.carry_mob != Mob::none && !brain.carry_spawned) {
       brain.carry_spawned = true;
+      const auto origin = body->position;
+      const auto life = body->life;
       const auto carried = spawn_mob_near(value.carry_mob, mob.rarity,
-                                          body->position + core::Vec2{0, mob.radius + 14});
+                                          origin + core::Vec2{0, mob.radius + 14});
+      body = store_.find(entity);
       if (carried.valid()) {
         auto& carried_brain = mob_brains_[carried];
         carried_brain.behavior = &catalog_->mob_behavior(value.carry_mob);
         carried_brain.carrier = entity;
         carried_brain.attach_angle = 0;
         brain.carrying = carried;
-        record("carry-acquired", carried, body->life, body->position, 0, "garbage");
+        record("carry-acquired", carried, life, origin, 0, "garbage");
       }
     }
 
@@ -548,6 +923,41 @@ void WorldInstance::update_mobs(double dt) {
     const bool friendly = mob.owner.valid() || value.aggro == MobAggro::ally;
     const bool can_aggro = rarity_allows_aggro && value.aggro != MobAggro::npc &&
                            value.aggro != MobAggro::object && !friendly;
+    if (const auto* previous_target = profile(brain.target);
+        previous_target && previous_target->petal == Petal::honey && !previous_target->orbit &&
+        previous_target->health > 0 &&
+        brain.honey_exposure_seconds < local_honey_immunity_exposure_seconds) {
+      brain.honey_exposure_seconds += dt;
+      if (brain.honey_exposure_seconds >= local_honey_immunity_exposure_seconds) {
+        record("mob-honey-immune", entity, mob.owner_life, body->position,
+               brain.honey_exposure_seconds, "cumulative-exposure");
+      }
+    }
+    const bool accepts_honey = !friendly &&
+        brain.honey_exposure_seconds < local_honey_immunity_exposure_seconds &&
+        value.idle != MobIdle::stationary &&
+        value.aggro != MobAggro::npc && value.aggro != MobAggro::object &&
+        mob.mob != Mob::hornet && mob.mob != Mob::bumble_bee &&
+        mob.mob != Mob::sandstorm && mob.mob != Mob::bubble;
+    const auto honey_target = [&](core::EntityId candidate_id, const EntityProfile& candidate) {
+      if (!accepts_honey || candidate.kind != EntityKind::petal ||
+          candidate.petal != Petal::honey || candidate.orbit || candidate.health <= 0) return false;
+      const auto* rules = definition_for_rarity(Petal::honey, candidate.rarity);
+      const auto* honey_body = store_.find(candidate_id);
+      if (!rules || !honey_body || !honey_body->alive) return false;
+      const auto limit = rules->attributes.find("max_mob_rarity_index");
+      if (limit == rules->attributes.end() ||
+          client_rarity(mob.rarity) > limit->second) return false;
+      return (honey_body->position - body->position).length() <=
+          std::max(candidate.effect_radius, candidate.radius) + mob.radius;
+    };
+    const auto visible_target = [&](const EntityProfile& candidate) {
+      if (candidate.invisible) return false;
+      const bool underground_target = candidate.kind == EntityKind::player &&
+                                      candidate.status.burrow_until > elapsed_;
+      return !underground_target ||
+             (brain.underground && (mob.mob == Mob::worm || mob.mob == Mob::centipede_desert));
+    };
 
     // Retain or acquire a target.
     const sim::Body* target = brain.target.valid() ? store_.find(brain.target) : nullptr;
@@ -557,10 +967,12 @@ void WorldInstance::update_mobs(double dt) {
     if (target) {
       const auto* target_profile = profile(brain.target);
       const bool valid = target_profile && target_profile->health > 0 &&
+                         visible_target(*target_profile) &&
                          (friendly ? hostile_target(*target_profile)
                                    : target_profile->kind == EntityKind::player ||
                                          (target_profile->kind == EntityKind::mob &&
-                                          target_profile->owner.valid()));
+                                          target_profile->owner.valid()) ||
+                                         honey_target(brain.target, *target_profile));
       if (!valid) {
         target = nullptr;
         brain.target = {};
@@ -577,21 +989,57 @@ void WorldInstance::update_mobs(double dt) {
         "aggroRadius", mob.aggro_radius > 0 ? mob.aggro_radius : fallback_aggro_radius);
     aggro_radius += mob.radius * value.mechanic("aggroRadiusPerRadius", 0);
     aggro_radius *= value.mechanic("aggroRadiusScale", 1.0);
+    if (target) {
+      const auto* candidate = profile(brain.target);
+      const double visibility = candidate && candidate->kind == EntityKind::player
+          ? player_stats(target->life).aggro_multiplier : 1.0;
+      const double distance = (target->position - body->position).length() -
+          (candidate ? candidate->radius : 0) * value.mechanic("aggroIncludesTargetRadius", 0);
+      if (distance < aggro_radius * visibility) {
+        brain.memory_until = elapsed_ + default_aggro_memory;
+      } else if (elapsed_ >= brain.memory_until) {
+        record("mob-disengage", entity, mob.owner_life, body->position, distance, "out-of-sight");
+        target = nullptr;
+        brain.target = {};
+        brain.aggro = false;
+        brain.provoked = false;
+      }
+    }
+    // A placed Honey has its own health and becomes the preferred target;
+    // passive and neutral mobs do not need their ordinary aggression gate.
+    if (accepts_honey) {
+      double best = std::numeric_limits<double>::infinity();
+      for (const auto honey : honey_targets) {
+        const auto* candidate = profile(honey);
+        if (!candidate || !honey_target(honey, *candidate)) continue;
+        const auto* honey_body = store_.find(honey);
+        const double distance = (honey_body->position - body->position).length();
+        if (distance < best) {
+          best = distance;
+          brain.target = honey;
+          target = honey_body;
+          brain.aggro = true;
+          brain.memory_until = elapsed_ + default_aggro_memory;
+        }
+      }
+    }
     if (!target && can_aggro &&
         (value.aggro == MobAggro::aggressive || brain.aggro ||
          (value.aggro == MobAggro::passive && brain.provoked))) {
-      double best = aggro_radius;
+      double best = std::numeric_limits<double>::infinity();
       auto consider = [&](core::EntityId candidate_id) {
         const auto* candidate = store_.find(candidate_id);
         const auto* candidate_profile = profile(candidate_id);
         if (!candidate || !candidate->alive || !candidate_profile ||
-            candidate_profile->health <= 0 || candidate_profile->invisible) {
+            candidate_profile->health <= 0 || !visible_target(*candidate_profile)) {
           return;
         }
         const double distance = (candidate->position - body->position).length() -
                                 candidate_profile->radius *
                                     value.mechanic("aggroIncludesTargetRadius", 0);
-        if (distance < best) {
+        const double visibility = candidate_profile->kind == EntityKind::player
+            ? player_stats(candidate->life).aggro_multiplier : 1.0;
+        if (distance < aggro_radius * visibility && distance < best) {
           best = distance;
           brain.target = candidate_id;
           brain.memory_until = elapsed_ + default_aggro_memory;
@@ -664,6 +1112,56 @@ void WorldInstance::update_mobs(double dt) {
       }
     };
 
+    if (elapsed_ < brain.lay_pause_until) {
+      brain.movement_velocity = {};
+      update_mob_attack(entity, mob, brain, dt);
+      continue;
+    }
+
+    if (mob.rarity >= Rarity::super && elapsed_ < brain.special_until &&
+        (mob.mob == Mob::hornet || mob.mob == Mob::spider)) {
+      brain.movement_velocity = {};
+      if (elapsed_ >= brain.special_started) {
+        const double progress = std::clamp((elapsed_ - brain.special_started) /
+                                              (brain.special_until - brain.special_started), 0.0, 1.0);
+        const double angle = progress * tau * value.mechanic("specialSpinTurns", 3);
+        body->facing = {std::cos(angle), std::sin(angle)};
+        if (mob.mob == Mob::hornet) {
+          const auto next = brain.spin_center + body->facing * value.mechanic("spinOrbitRadius", 120);
+          body->position = map_->resolve_move(body->position, next - body->position, mob.radius);
+        }
+      }
+      update_mob_attack(entity, mob, brain, dt);
+      continue;
+    }
+
+    if ((brain.summoner_kind == Mob::ant_queen && mob.mob == Mob::ant_soldier) ||
+        brain.summoner_kind == Mob::hornet ||
+        (brain.summoner_kind == Mob::ant_hole && mob.mob == Mob::ant_queen)) {
+      const auto* parent = store_.find(brain.summoner);
+      if (parent && parent->alive) brain.home = parent->position;
+      // Queen hatchlings return to their mother before fighting a remote
+      // target. Bound Hornets follow the parent only when they lack a target.
+      const auto offset = brain.home - body->position;
+      const double tether = brain.summoner_kind == Mob::ant_hole
+          ? value.mechanic("holeLeashDistance", 1100) + mob.radius
+          : value.mechanic("summonerFollowDistance", 220) + mob.radius;
+      const bool returning = offset.length() > tether &&
+          (brain.summoner_kind == Mob::ant_queen || brain.summoner_kind == Mob::ant_hole ||
+           !target_body);
+      if (returning) {
+        brain.target = {};
+        auto heading = core::normalized_or(offset, body->facing, 1e-9);
+        if (brain.summoner_kind == Mob::hornet) {
+          brain.phase += 3.2 * dt;
+          heading = rotate(heading, 0.4 * std::sin(brain.phase));
+        }
+        advance_motion(heading * std::min(speed, (offset.length() - tether) / dt));
+        update_mob_attack(entity, mob, brain, dt);
+        continue;
+      }
+    }
+
     // A segment follows its real leader even while the head has no combat target.
     if (value.pursuit == MobPursuit::segment && brain.leader.valid()) {
       const auto* leader = store_.find(brain.leader);
@@ -671,7 +1169,12 @@ void WorldInstance::update_mobs(double dt) {
         const auto offset = leader->position - body->position;
         const double gap = std::max(0.0, offset.length() - brain.follow_distance);
         const auto heading = core::normalized_or(offset, body->facing, 1e-9);
-        advance_motion(heading * std::min(speed, gap / dt));
+        double follow_speed = speed;
+        if (const auto head = mob_brains_.find(brain.leader); head != mob_brains_.end()) {
+          follow_speed = std::max(follow_speed, head->second.movement_velocity.length() +
+              value.mechanic("segmentCatchupMargin", 10) * mob.status.movement_scale(elapsed_));
+        }
+        advance_motion(heading * std::min(follow_speed, gap / dt));
         update_mob_attack(entity, mob, brain, dt);
         continue;
       }
@@ -679,6 +1182,7 @@ void WorldInstance::update_mobs(double dt) {
 
     // Movement.
     if (!target_body) {
+      if (mob.mob == Mob::worm) brain.underground = true;
       if (mob.owner.valid() && value.mechanic("ownerFollowDistance", 0) > 0) {
         const auto* owner = players_.find_life(mob.owner_life);
         const auto* owner_body = owner ? store_.find(owner->body) : nullptr;
@@ -747,6 +1251,13 @@ void WorldInstance::update_mobs(double dt) {
       update_mob_attack(entity, mob, brain, dt);
       continue;
     }
+    if (const auto* target_profile = profile(brain.target);
+        value.pursuit == MobPursuit::none && target_profile &&
+        target_profile->petal == Petal::honey) {
+      move(direction, 1.0);
+      update_mob_attack(entity, mob, brain, dt);
+      continue;
+    }
     switch (value.pursuit) {
       case MobPursuit::none:
         break;
@@ -763,7 +1274,15 @@ void WorldInstance::update_mobs(double dt) {
         break;
       }
       case MobPursuit::strafe: {
-        const double standoff = value.mechanic("standoff", 120) * (mob.radius / mob_radius);
+        double standoff = value.mechanic("standoff", 120) * (mob.radius / mob_radius);
+        if (mob.mob == Mob::hornet) {
+          const auto* missile = value.ability(MobAbilityKind::missile);
+          const double shot_range = missile && missile->range > 0 ? missile->range : 620;
+          // These are centre distances, as in the attack gate. Keep the whole
+          // local hover band within firing range; scaling by a Super body's
+          // radius alone otherwise makes it retreat beyond its own sight.
+          standoff = std::min(standoff, shot_range / 1.15);
+        }
         brain.phase += value.mechanic("strafeDirection", 1) * dt;
         if (distance > standoff * 1.15) {
           move(direction, 1.0);
@@ -929,11 +1448,11 @@ void WorldInstance::update_mobs(double dt) {
         if (mob_brains_.count(other) > 0 && mob_brains_[other].carrier.valid()) {
           continue;
         }
-        const double distance = (other_body->position - body->position).length();
-        if (distance >= best_distance) {
+        const double carry_distance = (other_body->position - body->position).length();
+        if (carry_distance >= best_distance) {
           continue;
         }
-        best_distance = distance;
+        best_distance = carry_distance;
         best = other;
       }
       if (best.valid()) {

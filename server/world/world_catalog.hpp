@@ -12,8 +12,9 @@
 namespace florr::world {
 
 // One exported rarity row of a petal. `raw` stays sparse in the JSON package
-// for evidence. Runtime reload_seconds inherits the last explicit duration;
-// other absent fields stay absent here.
+// for evidence. Omitted top-level scalars inherit their last exported value.
+// An omitted tooltip inherits the entire preceding group; an explicit tooltip
+// replaces that group, keeping genuinely absent health/damage attributes absent.
 struct PetalRarityRules {
   Rarity rarity{Rarity::common};
   bool exported{};

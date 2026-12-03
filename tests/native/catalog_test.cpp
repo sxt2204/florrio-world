@@ -91,6 +91,15 @@ void drop_chance_contract(const w::WorldCatalog& catalog) {
 }
 
 void petal_reload_contract(const w::WorldCatalog& catalog) {
+  check(catalog.petal(w::Petal::orange).rarities[w::Rarity::ultra]->num_copies == 3 &&
+            catalog.petal(w::Petal::dahlia).rarities[w::Rarity::ultra]->num_copies == 3,
+        "whole-row deltas preserve unchanged native multi-petal counts");
+  check(catalog.petal(w::Petal::bubble).rarities[w::Rarity::super]->health == 1 &&
+            !catalog.petal(w::Petal::root).rarities[w::Rarity::super]->health &&
+            !catalog.petal(w::Petal::basil).rarities[w::Rarity::super]->health,
+        "missing tooltips inherit while present tooltips replace the entire attribute set");
+  check(catalog.petal(w::Petal::rose).rarities[w::Rarity::ultra]->activation_seconds == 1.5,
+        "unchanged activationTime survives the client export delta compression");
   const auto source = core::read_text_file(
       std::string(WORLD_SOURCE_ROOT) + "/reference/2026-11-30/exports/petals.jsonl",
       8 * 1024 * 1024);

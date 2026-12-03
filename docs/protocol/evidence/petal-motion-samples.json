@@ -1,0 +1,1569 @@
+{
+  "schema": "world.petal-motion-samples/1",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "recording": "data/local/recording/Garden",
+  "eventsSha256": "b281319751e16337a1a8971a995f2d8d2c2dd3af71e6ce96ad851176d82f8732",
+  "method": [
+    "Decode physical connections independently and establish petal descriptors/owners with scene_audit known full layouts.",
+    "Search only the world entity section for confirmed handles.",
+    "Use owner and petal x/y from the same exact snapshot; do not interpolate or reuse a stale owner centre.",
+    "Retain known coordinate prefix fields even when a later sparse field is unknown; mark such samples partial.",
+    "Select fixed epoch/ticks, ordered by world tick; event arrival order can differ across physical sockets."
+  ],
+  "limitations": [
+    "A coordinate pair is observed geometry, not an exact orbit target or collision shape.",
+    "Inputs, talents, attraction, recoil, movement and spring state can alter the apparent radius.",
+    "Capture/arrival clocks and tick frequency vary; these samples do not establish a constant official tick rate.",
+    "The local Wing sinusoid and Orange triangle/spin defaults are approximations, not recovered official formulas.",
+    "Sparse records remain explicitly labelled scan candidates; this is not a complete sequential entity replay."
+  ],
+  "fullDescriptorEvidence": [
+    {
+      "sequence": 8449,
+      "connection": "page:64574.66",
+      "epoch": 1,
+      "tick": 51942103,
+      "relativeMs": 104430,
+      "handle": 259119346,
+      "header": 105,
+      "componentMask": "0x0040007a",
+      "radius": 12.0,
+      "radiusOffset": 1027,
+      "radiusHex": "00004041",
+      "parent": 32779,
+      "x": 16815.802734375,
+      "y": 48220.390625,
+      "angle": 0,
+      "offset": 1017,
+      "kind": "petal",
+      "type": 50,
+      "rarity": 6,
+      "flags": 0,
+      "healthBytes": [
+        255,
+        0,
+        0
+      ],
+      "styleBytes": [
+        0,
+        15
+      ],
+      "link84": 0,
+      "ownerHandle": 480397199,
+      "endOffset": 1061
+    },
+    {
+      "sequence": 12318,
+      "connection": "page:64574.65",
+      "epoch": 1,
+      "tick": 51942872,
+      "relativeMs": 131068,
+      "handle": 259513283,
+      "header": 105,
+      "componentMask": "0x0040007a",
+      "radius": 12.0,
+      "radiusOffset": 924,
+      "radiusHex": "00004041",
+      "parent": 32779,
+      "x": 17289.931640625,
+      "y": 54104.34765625,
+      "angle": 0,
+      "offset": 914,
+      "kind": "petal",
+      "type": 50,
+      "rarity": 6,
+      "flags": 0,
+      "healthBytes": [
+        255,
+        0,
+        0
+      ],
+      "styleBytes": [
+        0,
+        15
+      ],
+      "link84": 0,
+      "ownerHandle": 480397199,
+      "endOffset": 958
+    },
+    {
+      "sequence": 15259,
+      "connection": "page:64574.66",
+      "epoch": 1,
+      "tick": 51943458,
+      "relativeMs": 150789,
+      "handle": 264656883,
+      "header": 105,
+      "componentMask": "0x0040007a",
+      "radius": 15.0,
+      "radiusOffset": 582,
+      "radiusHex": "00007041",
+      "parent": 32779,
+      "x": 17043.703125,
+      "y": 57536.83203125,
+      "angle": 0,
+      "offset": 572,
+      "kind": "petal",
+      "type": 8,
+      "rarity": 6,
+      "flags": 0,
+      "healthBytes": [
+        255,
+        0,
+        0
+      ],
+      "styleBytes": [
+        0,
+        15
+      ],
+      "link84": 0,
+      "ownerHandle": 480397199,
+      "endOffset": 616
+    },
+    {
+      "sequence": 12351,
+      "connection": "page:64574.66",
+      "epoch": 1,
+      "tick": 51942878,
+      "relativeMs": 131287,
+      "handle": 535535429,
+      "header": 105,
+      "componentMask": "0x0040007a",
+      "radius": 12.0,
+      "radiusOffset": 307,
+      "radiusHex": "00004041",
+      "parent": 32779,
+      "x": 17293.14453125,
+      "y": 54105.13671875,
+      "angle": 0,
+      "offset": 297,
+      "kind": "petal",
+      "type": 50,
+      "rarity": 6,
+      "flags": 0,
+      "healthBytes": [
+        255,
+        0,
+        0
+      ],
+      "styleBytes": [
+        0,
+        15
+      ],
+      "link84": 0,
+      "ownerHandle": 480397199,
+      "endOffset": 341
+    }
+  ],
+  "samples": [
+    {
+      "sequence": 15463,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943500,
+      "relativeMs": 152190,
+      "wallTimeMs": 1796282544547.9587,
+      "owner": {
+        "handle": 480397199,
+        "x": 16641.416015625,
+        "y": 57792.65625,
+        "offset": 484,
+        "header": 10,
+        "endOffset": 500,
+        "prefixFields": {
+          "23": 57792.65625,
+          "24": 16641.416015625
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16847.189453125,
+          "y": 57755.94921875,
+          "offset": 663,
+          "header": 10,
+          "endOffset": 679,
+          "prefixFields": {
+            "23": 57755.94921875,
+            "24": 16847.189453125
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 209.02180202972818
+        },
+        {
+          "handle": 259513283,
+          "x": 16843.568359375,
+          "y": 57666.61328125,
+          "offset": 698,
+          "header": 10,
+          "endOffset": 714,
+          "prefixFields": {
+            "23": 57666.61328125,
+            "24": 16843.568359375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 238.22762235922946
+        },
+        {
+          "handle": 264656883,
+          "x": 16337.228515625,
+          "y": 57367.23828125,
+          "offset": 647,
+          "header": 10,
+          "endOffset": 663,
+          "prefixFields": {
+            "23": 57367.23828125,
+            "24": 16337.228515625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 522.9822973023331
+        },
+        {
+          "handle": 535535429,
+          "x": 16769.083984375,
+          "y": 57710.02734375,
+          "offset": 140,
+          "header": 10,
+          "endOffset": 156,
+          "prefixFields": {
+            "23": 57710.02734375,
+            "24": 16769.083984375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 152.07447646736208
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16819.947265625,
+          57710.86328125
+        ],
+        "centroidRadiusFromOwner": 196.3759072888041,
+        "partRadiiFromCentroid": [
+          52.6771159047177,
+          50.159929923658076,
+          50.87015009826989
+        ]
+      }
+    },
+    {
+      "sequence": 15493,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943505,
+      "relativeMs": 152411,
+      "wallTimeMs": 1796282544769.4048,
+      "owner": {
+        "handle": 480397199,
+        "x": 16596.599609375,
+        "y": 57819.71484375,
+        "offset": 555,
+        "header": 10,
+        "endOffset": 571,
+        "prefixFields": {
+          "23": 57819.71484375,
+          "24": 16596.599609375
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16796.341796875,
+          "y": 57865.66015625,
+          "offset": 737,
+          "header": 10,
+          "endOffset": 753,
+          "prefixFields": {
+            "23": 57865.66015625,
+            "24": 16796.341796875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 204.95832066058654
+        },
+        {
+          "handle": 259513283,
+          "x": 16832.77734375,
+          "y": 57784.765625,
+          "offset": 772,
+          "header": 10,
+          "endOffset": 788,
+          "prefixFields": {
+            "23": 57784.765625,
+            "24": 16832.77734375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 238.7495970797509
+        },
+        {
+          "handle": 264656883,
+          "x": 16498.259765625,
+          "y": 57265.49609375,
+          "offset": 721,
+          "header": 10,
+          "endOffset": 737,
+          "prefixFields": {
+            "23": 57265.49609375,
+            "24": 16498.259765625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 562.8757835618236
+        },
+        {
+          "handle": 535535429,
+          "x": 16745.521484375,
+          "y": 57790.390625,
+          "offset": 187,
+          "header": 10,
+          "endOffset": 203,
+          "prefixFields": {
+            "23": 57790.390625,
+            "24": 16745.521484375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 151.78153596143858
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16791.546875,
+          57813.60546875
+        ],
+        "centroidRadiusFromOwner": 195.0429717717481,
+        "partRadiiFromCentroid": [
+          52.275058742291336,
+          50.31588358430309,
+          51.548671685318446
+        ]
+      }
+    },
+    {
+      "sequence": 15508,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943510,
+      "relativeMs": 152540,
+      "wallTimeMs": 1796282544897.9858,
+      "owner": {
+        "handle": 480397199,
+        "x": 16549.388671875,
+        "y": 57847.05859375,
+        "offset": 590,
+        "header": 10,
+        "endOffset": 608,
+        "prefixFields": {
+          "5": 107,
+          "23": 57847.05859375,
+          "24": 16549.388671875
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16706.263671875,
+          "y": 57968.97265625,
+          "offset": 758,
+          "header": 10,
+          "endOffset": 774,
+          "prefixFields": {
+            "23": 57968.97265625,
+            "24": 16706.263671875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 198.67763905445904
+        },
+        {
+          "handle": 259513283,
+          "x": 16775.712890625,
+          "y": 57915.16015625,
+          "offset": 793,
+          "header": 10,
+          "endOffset": 809,
+          "prefixFields": {
+            "23": 57915.16015625,
+            "24": 16775.712890625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 236.34820669457017
+        },
+        {
+          "handle": 264656883,
+          "x": 16677.9765625,
+          "y": 57417.01953125,
+          "offset": 742,
+          "header": 10,
+          "endOffset": 758,
+          "prefixFields": {
+            "23": 57417.01953125,
+            "24": 16677.9765625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 448.8523597924666
+        },
+        {
+          "handle": 535535429,
+          "x": 16695.990234375,
+          "y": 57878.5234375,
+          "offset": 200,
+          "header": 10,
+          "endOffset": 216,
+          "prefixFields": {
+            "23": 57878.5234375,
+            "24": 16695.990234375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 149.94016980000163
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16725.988932291668,
+          57920.885416666664
+        ],
+        "centroidRadiusFromOwner": 191.41068873290072,
+        "partRadiiFromCentroid": [
+          51.97565304304024,
+          50.05247885143723,
+          51.90818004527214
+        ]
+      }
+    },
+    {
+      "sequence": 15556,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943520,
+      "relativeMs": 152886,
+      "wallTimeMs": 1796282545244.2297,
+      "owner": {
+        "handle": 480397199,
+        "x": 16455.58984375,
+        "y": 57897.88671875,
+        "offset": 554,
+        "header": 10,
+        "endOffset": 570,
+        "prefixFields": {
+          "23": 57897.88671875,
+          "24": 16455.58984375
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16448.98046875,
+          "y": 58056.30859375,
+          "offset": 712,
+          "header": 10,
+          "endOffset": 728,
+          "prefixFields": {
+            "23": 58056.30859375,
+            "24": 16448.98046875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 158.55968692074998
+        },
+        {
+          "handle": 259513283,
+          "x": 16550.05859375,
+          "y": 58107.33203125,
+          "offset": 744,
+          "header": 10,
+          "endOffset": 760,
+          "prefixFields": {
+            "23": 58107.33203125,
+            "24": 16550.05859375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 229.7644090253866
+        },
+        {
+          "handle": 264656883,
+          "x": 16600.390625,
+          "y": 57833.71875,
+          "offset": 696,
+          "header": 10,
+          "endOffset": 712,
+          "prefixFields": {
+            "23": 57833.71875,
+            "24": 16600.390625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 158.38179966180246
+        },
+        {
+          "handle": 535535429,
+          "x": 16531.71484375,
+          "y": 58019.609375,
+          "offset": 187,
+          "header": 10,
+          "endOffset": 203,
+          "prefixFields": {
+            "23": 58019.609375,
+            "24": 16531.71484375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 143.5667812189006
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16510.251302083332,
+          58061.083333333336
+        ],
+        "centroidRadiusFromOwner": 172.1075536941608,
+        "partRadiiFromCentroid": [
+          61.45659570338757,
+          61.02100071960496,
+          46.69874560105505
+        ]
+      }
+    },
+    {
+      "sequence": 15576,
+      "connection": "page:64574.66",
+      "epoch": 1,
+      "tick": 51943523,
+      "relativeMs": 152983,
+      "wallTimeMs": 1796282545340.967,
+      "owner": {
+        "handle": 480397199,
+        "x": 16426.26171875,
+        "y": 57913.46484375,
+        "offset": 518,
+        "header": 10,
+        "endOffset": 534,
+        "prefixFields": {
+          "23": 57913.46484375,
+          "24": 16426.26171875
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16387.931640625,
+          "y": 58086.64453125,
+          "offset": 711,
+          "header": 10,
+          "endOffset": 727,
+          "prefixFields": {
+            "23": 58086.64453125,
+            "24": 16387.931640625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 177.37079537417162
+        },
+        {
+          "handle": 259513283,
+          "x": 16459.23828125,
+          "y": 58138.48046875,
+          "offset": 746,
+          "header": 10,
+          "endOffset": 762,
+          "prefixFields": {
+            "23": 58138.48046875,
+            "24": 16459.23828125
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 227.41918381802586
+        },
+        {
+          "handle": 264656883,
+          "x": 16564.203125,
+          "y": 57878.71484375,
+          "offset": 695,
+          "header": 10,
+          "endOffset": 711,
+          "prefixFields": {
+            "23": 57878.71484375,
+            "24": 16564.203125
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 142.25116540200133
+        },
+        {
+          "handle": 535535429,
+          "x": 16467.4140625,
+          "y": 58048.6796875,
+          "offset": 147,
+          "header": 10,
+          "endOffset": 163,
+          "prefixFields": {
+            "23": 58048.6796875,
+            "24": 16467.4140625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 141.3384921613892
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16438.194661458332,
+          58091.268229166664
+        ],
+        "centroidRadiusFromOwner": 178.2033641301622,
+        "partRadiiFromCentroid": [
+          50.475239927280626,
+          51.68974270017768,
+          51.64840054180786
+        ]
+      }
+    },
+    {
+      "sequence": 15618,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943530,
+      "relativeMs": 153229,
+      "wallTimeMs": 1796282545587.446,
+      "owner": {
+        "handle": 480397199,
+        "x": 16358.765625,
+        "y": 57949.23828125,
+        "offset": 557,
+        "header": 10,
+        "endOffset": 573,
+        "prefixFields": {
+          "23": 57949.23828125,
+          "24": 16358.765625
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16223.12109375,
+          "y": 58062.08203125,
+          "offset": 770,
+          "header": 10,
+          "endOffset": 786,
+          "prefixFields": {
+            "23": 58062.08203125,
+            "24": 16223.12109375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 176.44588624304825
+        },
+        {
+          "handle": 259513283,
+          "x": 16254.2353515625,
+          "y": 58146.12109375,
+          "offset": 805,
+          "header": 10,
+          "endOffset": 821,
+          "prefixFields": {
+            "23": 58146.12109375,
+            "24": 16254.2353515625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 222.9112377670284
+        },
+        {
+          "handle": 264656883,
+          "x": 16665.125,
+          "y": 58059.69140625,
+          "offset": 754,
+          "header": 10,
+          "endOffset": 770,
+          "prefixFields": {
+            "23": 58059.69140625,
+            "24": 16665.125
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 325.6623396597406
+        },
+        {
+          "handle": 535535429,
+          "x": 16316.1025390625,
+          "y": 58079.25,
+          "offset": 143,
+          "header": 10,
+          "endOffset": 159,
+          "prefixFields": {
+            "23": 58079.25,
+            "24": 16316.1025390625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 136.83269314765244
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16264.486328125,
+          58095.817708333336
+        ],
+        "centroidRadiusFromOwner": 174.28170949162546,
+        "partRadiiFromCentroid": [
+          53.377696870226494,
+          51.33724870756509,
+          54.20998239220317
+        ]
+      }
+    },
+    {
+      "sequence": 15657,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943540,
+      "relativeMs": 153579,
+      "wallTimeMs": 1796282545937.012,
+      "owner": {
+        "handle": 480397199,
+        "x": 16261.61328125,
+        "y": 58000.69921875,
+        "offset": 553,
+        "header": 10,
+        "endOffset": 569,
+        "prefixFields": {
+          "23": 58000.69921875,
+          "24": 16261.61328125
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16093.6884765625,
+          "y": 57972.16796875,
+          "offset": 746,
+          "header": 10,
+          "endOffset": 762,
+          "prefixFields": {
+            "23": 57972.16796875,
+            "24": 16093.6884765625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 170.33136016570032
+        },
+        {
+          "handle": 259513283,
+          "x": 16043.029296875,
+          "y": 58036.1171875,
+          "offset": 781,
+          "header": 10,
+          "endOffset": 797,
+          "prefixFields": {
+            "23": 58036.1171875,
+            "24": 16043.029296875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 221.43484535101115
+        },
+        {
+          "handle": 264656883,
+          "x": 16422.09375,
+          "y": 58537.56640625,
+          "offset": 730,
+          "header": 10,
+          "endOffset": 746,
+          "prefixFields": {
+            "23": 58537.56640625,
+            "24": 16422.09375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 560.3395023237072
+        },
+        {
+          "handle": 535535429,
+          "x": 16134.349609375,
+          "y": 58045.56640625,
+          "offset": 186,
+          "header": 10,
+          "endOffset": 202,
+          "prefixFields": {
+            "23": 58045.56640625,
+            "24": 16134.349609375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 134.94112306212597
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16090.355794270834,
+          58017.950520833336
+        ],
+        "centroidRadiusFromOwner": 172.12418269955486,
+        "partRadiiFromCentroid": [
+          45.90369099016479,
+          50.693442707470226,
+          51.943169856737455
+        ]
+      }
+    },
+    {
+      "sequence": 15699,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943550,
+      "relativeMs": 153934,
+      "wallTimeMs": 1796282546292.179,
+      "owner": {
+        "handle": 480397199,
+        "x": 16164.01953125,
+        "y": 58052.38671875,
+        "offset": 571,
+        "header": 10,
+        "endOffset": 587,
+        "prefixFields": {
+          "23": 58052.38671875,
+          "24": 16164.01953125
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16082.650390625,
+          "y": 57894.109375,
+          "offset": 796,
+          "header": 10,
+          "endOffset": 812,
+          "prefixFields": {
+            "23": 57894.109375,
+            "24": 16082.650390625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 177.96812801905483
+        },
+        {
+          "handle": 259513283,
+          "x": 15996.896484375,
+          "y": 57894.35546875,
+          "offset": 831,
+          "header": 10,
+          "endOffset": 847,
+          "prefixFields": {
+            "23": 57894.35546875,
+            "24": 15996.896484375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 230.00867108295276
+        },
+        {
+          "handle": 264656883,
+          "x": 15990.0927734375,
+          "y": 58292.4765625,
+          "offset": 780,
+          "header": 10,
+          "endOffset": 796,
+          "prefixFields": {
+            "23": 58292.4765625,
+            "24": 15990.0927734375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 296.4686326663707
+        },
+        {
+          "handle": 535535429,
+          "x": 16045.16015625,
+          "y": 57974.265625,
+          "offset": 203,
+          "header": 10,
+          "endOffset": 219,
+          "prefixFields": {
+            "23": 57974.265625,
+            "24": 16045.16015625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 142.23380861836932
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16041.569010416666,
+          57920.91015625
+        ],
+        "centroidRadiusFromOwner": 179.66696006548102,
+        "partRadiiFromCentroid": [
+          49.050603211704164,
+          51.96908707266262,
+          53.47618511008894
+        ]
+      }
+    },
+    {
+      "sequence": 15754,
+      "connection": "page:64574.66",
+      "epoch": 1,
+      "tick": 51943558,
+      "relativeMs": 154297,
+      "wallTimeMs": 1796282546650.8848,
+      "owner": {
+        "handle": 480397199,
+        "x": 16084.8349609375,
+        "y": 58094.32421875,
+        "offset": 587,
+        "header": 10,
+        "endOffset": 603,
+        "prefixFields": {
+          "23": 58094.32421875,
+          "24": 16084.8349609375
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16131.556640625,
+          "y": 57913.46484375,
+          "offset": 819,
+          "header": 10,
+          "endOffset": 835,
+          "prefixFields": {
+            "23": 57913.46484375,
+            "24": 16131.556640625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 186.79675821119588
+        },
+        {
+          "handle": 259513283,
+          "x": 16067.3984375,
+          "y": 57851.3125,
+          "offset": 854,
+          "header": 10,
+          "endOffset": 870,
+          "prefixFields": {
+            "23": 57851.3125,
+            "24": 16067.3984375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 243.63646648113988
+        },
+        {
+          "handle": 264656883,
+          "x": 15977.4677734375,
+          "y": 58115.16015625,
+          "offset": 803,
+          "header": 10,
+          "endOffset": 819,
+          "prefixFields": {
+            "23": 58115.16015625,
+            "24": 15977.4677734375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 109.37023929371308
+        },
+        {
+          "handle": 535535429,
+          "x": 16038.802734375,
+          "y": 57940.76171875,
+          "offset": 237,
+          "header": 10,
+          "endOffset": 253,
+          "prefixFields": {
+            "23": 57940.76171875,
+            "24": 16038.802734375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 160.3134657118713
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16079.252604166666,
+          57901.846354166664
+        ],
+        "centroidRadiusFromOwner": 192.55879897236017,
+        "partRadiiFromCentroid": [
+          53.578928041094734,
+          51.90560359247146,
+          56.13018409747719
+        ]
+      }
+    },
+    {
+      "sequence": 15751,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943560,
+      "relativeMs": 154291,
+      "wallTimeMs": 1796282546646.519,
+      "owner": {
+        "handle": 480397199,
+        "x": 16065.142578125,
+        "y": 58104.75390625,
+        "offset": 658,
+        "header": 10,
+        "endOffset": 674,
+        "prefixFields": {
+          "23": 58104.75390625,
+          "24": 16065.142578125
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 16142.640625,
+          "y": 57935.26171875,
+          "offset": 843,
+          "header": 10,
+          "endOffset": 859,
+          "prefixFields": {
+            "23": 57935.26171875,
+            "24": 16142.640625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 186.3693882937186
+        },
+        {
+          "handle": 259513283,
+          "x": 16092.59765625,
+          "y": 57860.7578125,
+          "offset": 878,
+          "header": 10,
+          "endOffset": 894,
+          "prefixFields": {
+            "23": 57860.7578125,
+            "24": 16092.59765625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 245.5358936695583
+        },
+        {
+          "handle": 264656883,
+          "x": 15934.9931640625,
+          "y": 58111.66796875,
+          "offset": 827,
+          "header": 10,
+          "endOffset": 843,
+          "prefixFields": {
+            "23": 58111.66796875,
+            "24": 15934.9931640625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 130.33293613306645
+        },
+        {
+          "handle": 535535429,
+          "x": 16045.046875,
+          "y": 57939.7890625,
+          "offset": 308,
+          "header": 10,
+          "endOffset": 324,
+          "prefixFields": {
+            "23": 57939.7890625,
+            "24": 16045.046875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 166.184346307196
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16093.428385416666,
+          57911.936197916664
+        ],
+        "centroidRadiusFromOwner": 194.88138839063265,
+        "partRadiiFromCentroid": [
+          54.46030156870085,
+          51.18512718363588,
+          55.82609260637543
+        ]
+      }
+    },
+    {
+      "sequence": 15849,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943580,
+      "relativeMs": 154983,
+      "wallTimeMs": 1796282547341.373,
+      "owner": {
+        "handle": 480397199,
+        "x": 15846.2294921875,
+        "y": 58152.09375,
+        "offset": 778,
+        "header": 10,
+        "endOffset": 796,
+        "prefixFields": {
+          "23": 58152.09375,
+          "24": 15846.2294921875,
+          "28": 252
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 15994.10546875,
+          "y": 58227.4765625,
+          "offset": 983,
+          "header": 10,
+          "endOffset": 999,
+          "prefixFields": {
+            "23": 58227.4765625,
+            "24": 15994.10546875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 165.98154374725885
+        },
+        {
+          "handle": 259513283,
+          "x": 16077.7568359375,
+          "y": 58212.75,
+          "offset": 1018,
+          "header": 10,
+          "endOffset": 1034,
+          "prefixFields": {
+            "23": 58212.75,
+            "24": 16077.7568359375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 239.34095255094388
+        },
+        {
+          "handle": 264656883,
+          "x": 15897.6669921875,
+          "y": 57708.48046875,
+          "offset": 967,
+          "header": 10,
+          "endOffset": 983,
+          "prefixFields": {
+            "23": 57708.48046875,
+            "24": 15897.6669921875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 446.58544502440026
+        },
+        {
+          "handle": 535535429,
+          "x": 16019.5185546875,
+          "y": 58143.03125,
+          "offset": 423,
+          "header": 10,
+          "endOffset": 439,
+          "prefixFields": {
+            "23": 58143.03125,
+            "24": 16019.5185546875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 173.52587152461993
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          16030.460286458334,
+          58194.419270833336
+        ],
+        "centroidRadiusFromOwner": 189.03024962020095,
+        "partRadiiFromCentroid": [
+          49.137127540599074,
+          50.724542624027656,
+          52.539986479939515
+        ]
+      }
+    },
+    {
+      "sequence": 15916,
+      "connection": "page:64574.62",
+      "epoch": 1,
+      "tick": 51943590,
+      "relativeMs": 155334,
+      "wallTimeMs": 1796282547692.755,
+      "owner": {
+        "handle": 480397199,
+        "x": 15738.6689453125,
+        "y": 58178.484375,
+        "offset": 705,
+        "header": 10,
+        "endOffset": 725,
+        "prefixFields": {
+          "5": 127,
+          "23": 58178.484375,
+          "24": 15738.6689453125,
+          "28": 255
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 15782.294921875,
+          "y": 58334.5078125,
+          "offset": 978,
+          "header": 10,
+          "endOffset": 994,
+          "prefixFields": {
+            "23": 58334.5078125,
+            "24": 15782.294921875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 162.00783586094903
+        },
+        {
+          "handle": 259513283,
+          "x": 15835.755859375,
+          "y": 58396.1484375,
+          "offset": 1013,
+          "header": 10,
+          "endOffset": 1029,
+          "prefixFields": {
+            "23": 58396.1484375,
+            "24": 15835.755859375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 238.33487572359854
+        },
+        {
+          "handle": 264656883,
+          "x": 15898.205078125,
+          "y": 58105.96875,
+          "offset": 962,
+          "header": 10,
+          "endOffset": 978,
+          "prefixFields": {
+            "23": 58105.96875,
+            "24": 15898.205078125
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 175.24352639087203
+        },
+        {
+          "handle": 535535429,
+          "x": 15859.802734375,
+          "y": 58314.57421875,
+          "offset": 330,
+          "header": 10,
+          "endOffset": 346,
+          "prefixFields": {
+            "23": 58314.57421875,
+            "24": 15859.802734375
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 182.19176826777235
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          15825.951171875,
+          58348.41015625
+        ],
+        "centroidRadiusFromOwner": 191.0313016422451,
+        "partRadiiFromCentroid": [
+          45.816408914336186,
+          48.73474524070848,
+          47.86229152678873
+        ]
+      }
+    },
+    {
+      "sequence": 15974,
+      "connection": "page:64574.61",
+      "epoch": 1,
+      "tick": 51943594,
+      "relativeMs": 155747,
+      "wallTimeMs": 1796282548105.6343,
+      "owner": {
+        "handle": 480397199,
+        "x": 15694.556640625,
+        "y": 58180.45703125,
+        "offset": 719,
+        "header": 10,
+        "endOffset": 737,
+        "prefixFields": {
+          "5": 131,
+          "23": 58180.45703125,
+          "24": 15694.556640625
+        },
+        "partial": false,
+        "prefixError": null
+      },
+      "petals": [
+        {
+          "handle": 259119346,
+          "x": 15671.29296875,
+          "y": 58334.11328125,
+          "offset": 1007,
+          "header": 10,
+          "endOffset": 1023,
+          "prefixFields": {
+            "23": 58334.11328125,
+            "24": 15671.29296875
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 155.4073408599805
+        },
+        {
+          "handle": 259513283,
+          "x": 15709.5947265625,
+          "y": 58416.96484375,
+          "offset": 1042,
+          "header": 10,
+          "endOffset": 1058,
+          "prefixFields": {
+            "23": 58416.96484375,
+            "24": 15709.5947265625
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 236.9854202312851
+        },
+        {
+          "handle": 264656883,
+          "x": 15829.5439453125,
+          "y": 58149.6015625,
+          "offset": 991,
+          "header": 10,
+          "endOffset": 1007,
+          "prefixFields": {
+            "23": 58149.6015625,
+            "24": 15829.5439453125
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 8,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 138.46888595846428
+        },
+        {
+          "handle": 535535429,
+          "x": 15764.1220703125,
+          "y": 58346.33984375,
+          "offset": 311,
+          "header": 10,
+          "endOffset": 327,
+          "prefixFields": {
+            "23": 58346.33984375,
+            "24": 15764.1220703125
+          },
+          "partial": false,
+          "prefixError": null,
+          "type": 50,
+          "rarity": 6,
+          "ownerHandle": 480397199,
+          "radiusFromOwner": 179.8790051410021
+        }
+      ],
+      "orangeTriangle": {
+        "centroid": [
+          15715.003255208334,
+          58365.805989583336
+        ],
+        "centroidRadiusFromOwner": 186.47332356981264,
+        "partRadiiFromCentroid": [
+          53.99089648979262,
+          51.44395534714283,
+          52.83548836569931
+        ]
+      }
+    }
+  ]
+}

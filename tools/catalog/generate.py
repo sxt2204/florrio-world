@@ -80,8 +80,66 @@ PROJECTILE_PETALS = {
     "broccoli",
 }
 HEAL_PETALS = {"rose", "dahlia"}
-PETAL_RADIUS = {"default": 16.0, "rose": 14.0, "missile": 10.0, "magic_missile": 10.0,
-                "mecha_missile": 10.0}
+# Boundary-validated full entity records in both Ant-Hell and Garden. These
+# display radii stay constant across the rarities actually observed; see
+# docs/protocol/evidence/garden-recording-audit.json. Unobserved petals retain
+# their existing local fallback until a full record proves their radius.
+PETAL_RADIUS = {
+    "ant_egg": 14.0,
+    "basic": 10.0,
+    "basil": 13.0,
+    "beetle_egg": 16.0,
+    "bone": 14.0,
+    "bubble": 12.0,
+    "cactus": 15.0,
+    "clover": 10.0,
+    "cog": 13.0,
+    "coin": 13.0,
+    "compass": 14.0,
+    "corn": 17.0,
+    "cotton": 14.0,
+    "dahlia": 7.0,
+    "default": 16.0,
+    "electric_web": 10.0,
+    "fang": 10.0,
+    "faster": 7.0,
+    "glass": 13.0,
+    "golden_leaf": 10.0,
+    "honey": 10.0,
+    "iris": 6.0,
+    "leaf": 10.0,
+    "lentil": 10.0,
+    "light": 7.0,
+    "lightning": 20.0,
+    "lotus": 12.0,
+    "magic_bubble": 12.0,
+    "magic_leaf": 10.0,
+    "magic_missile": 10.0,
+    "magnet": 16.0,
+    "mecha_missile": 10.0,
+    "missile": 10.0,
+    "orange": 12.0,
+    "orb": 9.0,
+    "peas": 7.0,
+    "pincer": 10.0,
+    "poo": 13.0,
+    "powder": 10.0,
+    "rice": 5.0,
+    "rock": 14.0,
+    "root": 10.0,
+    "rose": 10.0,
+    "sand": 5.0,
+    "shell": 12.0,
+    "shovel": 10.0,
+    "soil": 10.0,
+    "stinger": 7.0,
+    "talisman": 10.0,
+    "triangle": 10.0,
+    "uranium": 12.0,
+    "wing": 15.0,
+    "yin_yang": 12.0,
+    "yucca": 10.0,
+}
 # Ant-Hell wire measurements (including the Garden portion of the recording).
 # Beetle's common radius is inferred from the recorded Ultra summoned radius
 # 80 and the same quarter-size summon policy measured for Soldier Ants.
@@ -146,6 +204,28 @@ def first_pair(attributes: dict[str, Any], key: str) -> list[float] | None:
     return None
 
 
+def runtime_attributes(attributes: dict[str, Any]) -> dict[str, Any]:
+    """Expose the components of compound tooltips without losing the raw values."""
+    result = dict(attributes)
+    poison = first_pair(attributes, "poison")
+    if poison is not None and poison[1] > 0:
+        result.update(poison_total=poison[0], poison_per_second=poison[1],
+                      poison_duration_seconds=poison[0] / poison[1])
+    rarity_keys = [entry["key"] for entry in RARITIES]
+    maximum = attributes.get("max_mob_rarity")
+    if isinstance(maximum, list) and len(maximum) == 2 and maximum[0] == "mr":
+        if maximum[1] in rarity_keys:
+            result["max_mob_rarity_index"] = rarity_keys.index(maximum[1])
+    triangle = attributes.get("damage_plus_per_petal")
+    if isinstance(triangle, list) and len(triangle) == 3:
+        if all(isinstance(v, (int, float)) for v in triangle[:2]):
+            result["triangle_base_damage"], result["triangle_bonus_damage"] = triangle[:2]
+        target = triangle[2]
+        if isinstance(target, list) and len(target) == 3 and target[2] in rarity_keys:
+            result["triangle_boost_rarity_index"] = rarity_keys.index(target[2])
+    return result
+
+
 def petal_derived(raw_rarity: dict[str, Any], sid: str) -> dict[str, Any]:
     attributes = parse_tooltip(raw_rarity)
     derived: dict[str, Any] = {}
@@ -181,7 +261,7 @@ def petal_derived(raw_rarity: dict[str, Any], sid: str) -> dict[str, Any]:
     if "spawnManaCost" in raw_rarity:
         derived["spawnManaCost"] = raw_rarity["spawnManaCost"]
     if attributes:
-        derived["attributes"] = attributes
+        derived["attributes"] = runtime_attributes(attributes)
     if health is not None or damage is not None:
         body: dict[str, Any] = {}
         if health is not None:
@@ -216,7 +296,7 @@ def mob_derived(raw_rarity: dict[str, Any]) -> dict[str, Any]:
     if "exp" in raw_rarity:
         derived["exp"] = raw_rarity["exp"]
     if attributes:
-        derived["attributes"] = attributes
+        derived["attributes"] = runtime_attributes(attributes)
     if "health" in derived or "damage" in derived:
         body: dict[str, Any] = {}
         if "health" in derived:

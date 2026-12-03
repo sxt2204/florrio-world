@@ -13,7 +13,8 @@
     "unknowns": [
       "cooldown between ejected Rocks is not stated",
       "number of Rocks ejected per hit is not stated",
-      "speedClass is not applicable (the mob is stationary)"
+      "speedClass is not applicable (the mob is stationary)",
+      "LOCAL: rockEjectSpeed=400 and the equal Mythic/Ultra split at Super are provisional; the wiki establishes ejection and rarity choices, not speed or frequency."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Rock_(Mob).md",
@@ -32,7 +33,8 @@
     "mechanics": {
       "rockShootMinRarity": "super",
       "spawnedRockRarityOffsets": [1, 2],
-      "spawnedRockMaxRarity": "ultra"
+      "spawnedRockMaxRarity": "ultra",
+      "rockEjectSpeed": 400
     },
     "segments": null,
     "family": "rock"
@@ -144,7 +146,7 @@
     "move": "",
     "attack": "",
     "summary": "Passive, fragile wandering ant; the only passive black-ant type in Ant Hell.",
-    "notes": "Baby Ants are passive and only wander randomly, never chasing the player. They are the only passive black-ant type in Ant Hell, and a destroyed Ant Egg can spawn an aggressive Baby Ant of the same rarity. Uranium use keeps a Baby Ant hostile instead of letting it fall back to passive. No English wiki page exists for this mob; the facts above come from the zh page and the Ant Hell overview page.",
+    "notes": "Baby Ants are passive and only wander randomly, never chasing the player. They are the only passive black-ant type in Ant Hell, and a destroyed Ant Egg can spawn an aggressive Baby Ant of the same rarity. The current English Uranium page explicitly says Uranium no longer makes Baby Ants aggressive or chase the player; it supersedes the older zh claim. No dedicated English mob page exists; other facts come from the zh page and the Ant Hell overview page.",
     "rarityGates": [],
     "unknowns": [
       "no English page exists (mobs/Baby_Ant.md is absent); the zh page is the only dedicated source",
@@ -155,6 +157,7 @@
     "evidence": [
       "reference/wiki/zh/mobs/幼蚁.md",
       "reference/wiki/en/mobs/Ant_Hell.md",
+      "reference/wiki/en/petals/Uranium.md",
       "docs/protocol/evidence/ant-hell-ai.json"
     ],
     "aggro": "passive",
@@ -217,7 +220,8 @@
     "rarityGates": [],
     "unknowns": [
       "aggression radius value is not stated (only that it is the smallest of aggressive mobs)",
-      "passive speed is described as 'slow' and aggressive as 'medium'; no numeric speeds given"
+      "passive speed is described as 'slow' and aggressive as 'medium'; no numeric speeds given",
+      "Runtime timing/distance approximations remain local choices: summonerFollowDistance; wiki establishes the mechanism but not these exact constants."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Soldier_Ant.md",
@@ -240,7 +244,8 @@
       "aggroRadiusPerRadius": 8,
       "aggroIncludesTargetRadius": 1,
       "summonChaseSpeed": 300,
-      "ownerFollowDistance": 220
+      "ownerFollowDistance": 220,
+      "summonerFollowDistance": 220
     },
     "segments": null,
     "family": "ant"
@@ -258,7 +263,8 @@
       "egg-laying interval is not stated",
       "egg hatch timer is not stated",
       "the summoned-soldier cap (20) is given only on the zh page, not the English page",
-      "idle movement is not described; 'wander' is inferred from her roaming aggressive state"
+      "idle movement is not described; 'wander' is inferred from her roaming aggressive state",
+      "Runtime timing/distance approximations remain local choices: eggHatchSeconds, eggLayPauseSeconds, holeLeashDistance; wiki establishes the mechanism but not these exact constants."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Queen_Ant.md",
@@ -279,7 +285,10 @@
       "eggRarityOffset": 1,
       "soldierSummonCap": 20,
       "idleSpeed": 90,
-      "movementResponse": 10
+      "movementResponse": 10,
+      "eggHatchSeconds": 2.5,
+      "eggLayPauseSeconds": 0.5,
+      "holeLeashDistance": 1100
     },
     "segments": null,
     "family": "ant"
@@ -379,7 +388,9 @@
       "missile firing interval is not stated numerically",
       "preferred stand-off distance is not stated",
       "spin-attack duration is only given as 'several seconds'",
-      "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description"
+      "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description",
+      "Runtime timing/distance approximations remain local choices: missileRecoil, fastFireIntervalScale, summonerFollowDistance; wiki establishes the mechanism but not these exact constants.",
+      "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, spinOrbitRadius, spinMissilesPerVolley, specialSpinTurns."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Hornet.md",
@@ -404,7 +415,16 @@
       "superSpinMissileVolleys": 3,
       "chaseSpeed": 300,
       "idleSpeed": 90,
-      "movementResponse": 10
+      "movementResponse": 10,
+      "missileRecoil": 140,
+      "fastFireIntervalScale": 0.65,
+      "summonerFollowDistance": 220,
+      "specialWindupSeconds": 0.3,
+      "specialSpinSeconds": 3,
+      "specialIntervalSeconds": 8,
+      "spinOrbitRadius": 120,
+      "spinMissilesPerVolley": 24,
+      "specialSpinTurns": 3
     },
     "segments": null,
     "family": "hornet"
@@ -460,7 +480,8 @@
     ],
     "unknowns": [
       "idle is inherited from the chain, not an independent wander state (schema has no 'follow' idle value)",
-      "follow spacing and per-segment turn rate are not stated"
+      "follow spacing and per-segment turn rate are not stated",
+      "LOCAL: segmentCatchupMargin=10 allows intact segments to keep pace with the leader; an isolated body's chaseSpeed=35 is not an intact chain speed."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Centipede.md",
@@ -479,7 +500,8 @@
       "segmentCount": 10,
       "respawnsAsHeadWhenCut": true,
       "chaseSpeed": 35,
-      "idleSpeed": 25
+      "idleSpeed": 25,
+      "segmentCatchupMargin": 10
     },
     "segments": {"bodySid": null, "count": 10},
     "family": "centipede"
@@ -737,7 +759,8 @@
       "web-laying interval is not stated",
       "giant web radius is not stated (zh page estimates a diameter near 1000)",
       "poison duration is not stated, only per-hit poison totals and per-second values",
-      "the three spins and the mob-faction ownership of its webs come from the zh page"
+      "the three spins and the mob-faction ownership of its webs come from the zh page",
+      "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, specialSpinTurns, giantWebRadius, giantWebLifetime."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Spider.md",
@@ -759,7 +782,15 @@
       "speedUpMinRarity": "legendary",
       "chaseSpeed": 300,
       "aggroRadius": 1200,
-      "movementResponse": 10
+      "movementResponse": 10,
+      "webRadiusScale": 0.7,
+      "webTrailIntervalSeconds": 0.6,
+      "specialWindupSeconds": 0.3,
+      "specialSpinSeconds": 1.5,
+      "specialIntervalSeconds": 8,
+      "specialSpinTurns": 3,
+      "giantWebRadius": 500,
+      "giantWebLifetime": 10
     },
     "segments": null,
     "family": "spider"

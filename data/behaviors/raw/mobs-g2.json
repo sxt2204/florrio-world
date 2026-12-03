@@ -257,6 +257,7 @@
     "mechanics": {
       "laysPollenWhileAlive": true,
       "pollenSizeScalesWithRarity": true,
+      "pollenIntervalSeconds": 0.32,
       "immuneToLightBulbAndHoney": true,
       "provokedByUranium": true,
       "idleSpeed": 400,
@@ -271,7 +272,8 @@
     "unknowns": [
       "pollen drop interval",
       "pollen lifetime",
-      "chase behaviour once provoked by Uranium"
+      "chase behaviour once provoked by Uranium",
+      "Garden measures Common Pollen radius 7 times the rarity multiplier and about 0.32s between 48 puffs from one Legendary bee. The 5s lifetime follows the Pollen petal wiki, not a direct mob TTL measurement."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Bumble_Bee.md",
@@ -631,7 +633,8 @@
       "debuffDurationSeconds": 30,
       "missilesFiredInSpiral": true,
       "remainingMissilesFireAtOnceOnDeath": true,
-      "missilesAreOneTimeUse": true
+      "missilesAreOneTimeUse": true,
+      "missileCount": 10
     },
     "segments": null,
     "family": "dandelion",
@@ -639,12 +642,12 @@
     "notes": "It never moves and only attacks when damaged, at which point it slowly shoots out all of its dandelion missiles in a spiral formation; if it dies before the volley finishes, every remaining missile is fired at once immediately. On contact a missile reduces the flower's healing by 20% for 30 seconds, the same debuff as the Dandelion petal. The missiles on its body are one-time use, and missile health/damage scale by rarity in the catalog.",
     "rarityGates": [],
     "unknowns": [
-      "number of missiles per Dandelion",
       "delay between spiral shots",
       "missile travel speed"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Dandelion_(Mob).md"
+      "reference/wiki/en/mobs/Dandelion_(Mob).md",
+      "docs/protocol/evidence/native-visual-recording-audit.json"
     ]
   },
   {

@@ -126,7 +126,7 @@
       "name": "Basic",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -407,7 +407,7 @@
       "name": "Light",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 7.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -693,7 +693,7 @@
       "name": "Rock",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 14.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -1066,7 +1066,7 @@
       "name": "Rose",
       "effect": "heal",
       "simulation": {
-        "radius": 14.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -1403,7 +1403,7 @@
       "name": "Stinger",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 7.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -1668,7 +1668,7 @@
       "name": "Iris",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 6.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -1709,7 +1709,10 @@
               "poison": [
                 70,
                 23.33333396911621
-              ]
+              ],
+              "poison_total": 70,
+              "poison_per_second": 23.33333396911621,
+              "poison_duration_seconds": 2.9999999182564894
             },
             "body": {
               "health": 5,
@@ -1748,7 +1751,10 @@
               "poison": [
                 210,
                 70
-              ]
+              ],
+              "poison_total": 210,
+              "poison_per_second": 70,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 15,
@@ -1785,7 +1791,10 @@
               "poison": [
                 630,
                 210
-              ]
+              ],
+              "poison_total": 630,
+              "poison_per_second": 210,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 45,
@@ -1822,7 +1831,10 @@
               "poison": [
                 1890,
                 630
-              ]
+              ],
+              "poison_total": 1890,
+              "poison_per_second": 630,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 135,
@@ -1859,7 +1871,10 @@
               "poison": [
                 5670,
                 1890
-              ]
+              ],
+              "poison_total": 5670,
+              "poison_per_second": 1890,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 405,
@@ -1896,7 +1911,10 @@
               "poison": [
                 17010,
                 5670
-              ]
+              ],
+              "poison_total": 17010,
+              "poison_per_second": 5670,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 1215,
@@ -1933,7 +1951,10 @@
               "poison": [
                 51030,
                 17010
-              ]
+              ],
+              "poison_total": 51030,
+              "poison_per_second": 17010,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 3645,
@@ -1971,7 +1992,10 @@
               "poison": [
                 153090,
                 51030
-              ]
+              ],
+              "poison_total": 153090,
+              "poison_per_second": 51030,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 10935,
@@ -2009,7 +2033,10 @@
               "poison": [
                 459270,
                 153090
-              ]
+              ],
+              "poison_total": 459270,
+              "poison_per_second": 153090,
+              "poison_duration_seconds": 3.0
             },
             "body": {
               "health": 32805,
@@ -2031,7 +2058,7 @@
       "name": "Wing",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 15.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -2641,7 +2668,10 @@
               "poison": [
                 25,
                 35.71428680419922
-              ]
+              ],
+              "poison_total": 25,
+              "poison_per_second": 35.71428680419922,
+              "poison_duration_seconds": 0.6999999786376959
             },
             "body": {
               "health": 5,
@@ -2678,7 +2708,10 @@
               "poison": [
                 75,
                 107.14286041259766
-              ]
+              ],
+              "poison_total": 75,
+              "poison_per_second": 107.14286041259766,
+              "poison_duration_seconds": 0.6999999786376959
             },
             "body": {
               "health": 15,
@@ -2715,7 +2748,10 @@
               "poison": [
                 225,
                 321.4285583496094
-              ]
+              ],
+              "poison_total": 225,
+              "poison_per_second": 321.4285583496094,
+              "poison_duration_seconds": 0.7000000284830741
             },
             "body": {
               "health": 45,
@@ -2752,7 +2788,10 @@
               "poison": [
                 675,
                 964.2857055664062
-              ]
+              ],
+              "poison_total": 675,
+              "poison_per_second": 964.2857055664062,
+              "poison_duration_seconds": 0.7000000063295718
             },
             "body": {
               "health": 135,
@@ -2789,7 +2828,10 @@
               "poison": [
                 2025,
                 2892.857177734375
-              ]
+              ],
+              "poison_total": 2025,
+              "poison_per_second": 2892.857177734375,
+              "poison_duration_seconds": 0.6999999915605711
             },
             "body": {
               "health": 405,
@@ -2826,7 +2868,10 @@
               "poison": [
                 6075,
                 8678.5712890625
-              ]
+              ],
+              "poison_total": 6075,
+              "poison_per_second": 8678.5712890625,
+              "poison_duration_seconds": 0.7000000112525722
             },
             "body": {
               "health": 1215,
@@ -2863,7 +2908,10 @@
               "poison": [
                 18225,
                 26035.71484375
-              ]
+              ],
+              "poison_total": 18225,
+              "poison_per_second": 26035.71484375,
+              "poison_duration_seconds": 0.699999984996571
             },
             "body": {
               "health": 3645,
@@ -2901,7 +2949,10 @@
               "poison": [
                 54675,
                 78107.140625
-              ]
+              ],
+              "poison_total": 54675,
+              "poison_per_second": 78107.140625,
+              "poison_duration_seconds": 0.7000000200045731
             },
             "body": {
               "health": 10935,
@@ -2939,7 +2990,10 @@
               "poison": [
                 164025,
                 234321.421875
-              ]
+              ],
+              "poison_total": 164025,
+              "poison_per_second": 234321.421875,
+              "poison_duration_seconds": 0.7000000200045731
             },
             "body": {
               "health": 32805,
@@ -2962,7 +3016,7 @@
       "name": "Cactus",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 15.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -3288,7 +3342,7 @@
       "name": "Faster",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 7.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -3613,7 +3667,7 @@
       "name": "Bubble",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 12.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -5292,7 +5346,7 @@
       "name": "Yin Yang",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 12.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -5966,7 +6020,7 @@
       "name": "Honey",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -6005,7 +6059,8 @@
               "max_mob_rarity": [
                 "mr",
                 "common"
-              ]
+              ],
+              "max_mob_rarity_index": 0
             },
             "body": {
               "health": 50
@@ -6037,7 +6092,8 @@
               "max_mob_rarity": [
                 "mr",
                 "common"
-              ]
+              ],
+              "max_mob_rarity_index": 0
             },
             "body": {
               "health": 150
@@ -6071,7 +6127,8 @@
               "max_mob_rarity": [
                 "mr",
                 "unusual"
-              ]
+              ],
+              "max_mob_rarity_index": 1
             },
             "body": {
               "health": 450
@@ -6103,7 +6160,8 @@
               "max_mob_rarity": [
                 "mr",
                 "rare"
-              ]
+              ],
+              "max_mob_rarity_index": 2
             },
             "body": {
               "health": 1350
@@ -6135,7 +6193,8 @@
               "max_mob_rarity": [
                 "mr",
                 "epic"
-              ]
+              ],
+              "max_mob_rarity_index": 3
             },
             "body": {
               "health": 4050
@@ -6167,7 +6226,8 @@
               "max_mob_rarity": [
                 "mr",
                 "legendary"
-              ]
+              ],
+              "max_mob_rarity_index": 4
             },
             "body": {
               "health": 12150
@@ -6199,7 +6259,8 @@
               "max_mob_rarity": [
                 "mr",
                 "mythic"
-              ]
+              ],
+              "max_mob_rarity_index": 5
             },
             "body": {
               "health": 36450
@@ -6232,7 +6293,8 @@
               "max_mob_rarity": [
                 "mr",
                 "ultra"
-              ]
+              ],
+              "max_mob_rarity_index": 6
             },
             "body": {
               "health": 109350
@@ -6265,7 +6327,8 @@
               "max_mob_rarity": [
                 "mr",
                 "super"
-              ]
+              ],
+              "max_mob_rarity_index": 7
             },
             "body": {
               "health": 328050
@@ -6286,7 +6349,7 @@
       "name": "Leaf",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -7099,7 +7162,7 @@
       "name": "Rice",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 5.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -7379,7 +7442,7 @@
       "name": "Corn",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 17.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -7659,7 +7722,7 @@
       "name": "Sand",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 5.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -7941,7 +8004,7 @@
       "name": "Pincer",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -7988,7 +8051,10 @@
                 15,
                 20
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 15,
+              "poison_per_second": 20,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 5,
@@ -8033,7 +8099,10 @@
                 45,
                 60
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 45,
+              "poison_per_second": 60,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 15,
@@ -8076,7 +8145,10 @@
                 135,
                 180
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 135,
+              "poison_per_second": 180,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 45,
@@ -8119,7 +8191,10 @@
                 405,
                 540
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 405,
+              "poison_per_second": 540,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 135,
@@ -8162,7 +8237,10 @@
                 1215,
                 1620
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 1215,
+              "poison_per_second": 1620,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 405,
@@ -8205,7 +8283,10 @@
                 3645,
                 4860
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 3645,
+              "poison_per_second": 4860,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 1215,
@@ -8248,7 +8329,10 @@
                 10935,
                 14580
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 10935,
+              "poison_per_second": 14580,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 3645,
@@ -8292,7 +8376,10 @@
                 32805,
                 43740
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 32805,
+              "poison_per_second": 43740,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 10935,
@@ -8336,7 +8423,10 @@
                 98415,
                 131220
               ],
-              "duration": 0.75
+              "duration": 0.75,
+              "poison_total": 98415,
+              "poison_per_second": 131220,
+              "poison_duration_seconds": 0.75
             },
             "body": {
               "health": 32805,
@@ -8358,7 +8448,7 @@
       "name": "Yucca",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -9953,7 +10043,7 @@
       "name": "Lightning",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 20.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -10912,7 +11002,7 @@
       "name": "Shell",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 12.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -11420,7 +11510,7 @@
       "name": "Dahlia",
       "effect": "heal",
       "simulation": {
-        "radius": 16.0
+        "radius": 7.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -11760,7 +11850,7 @@
       "name": "Uranium",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 12.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -12255,7 +12345,7 @@
       "name": "Soil",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -12625,7 +12715,7 @@
       "name": "Fang",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -13100,7 +13190,7 @@
       "name": "Peas",
       "effect": "projectile",
       "simulation": {
-        "radius": 16.0
+        "radius": 7.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -13805,7 +13895,7 @@
       "name": "Clover",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -14136,7 +14226,7 @@
       "name": "Powder",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -14178,7 +14268,8 @@
               "max_mob_rarity": [
                 "mr",
                 "common"
-              ]
+              ],
+              "max_mob_rarity_index": 0
             },
             "body": {
               "health": 10
@@ -14215,7 +14306,8 @@
               "max_mob_rarity": [
                 "mr",
                 "common"
-              ]
+              ],
+              "max_mob_rarity_index": 0
             },
             "body": {
               "health": 30
@@ -14254,7 +14346,8 @@
               "max_mob_rarity": [
                 "mr",
                 "common"
-              ]
+              ],
+              "max_mob_rarity_index": 0
             },
             "body": {
               "health": 90
@@ -14291,7 +14384,8 @@
               "max_mob_rarity": [
                 "mr",
                 "unusual"
-              ]
+              ],
+              "max_mob_rarity_index": 1
             },
             "body": {
               "health": 270
@@ -14328,7 +14422,8 @@
               "max_mob_rarity": [
                 "mr",
                 "rare"
-              ]
+              ],
+              "max_mob_rarity_index": 2
             },
             "body": {
               "health": 810
@@ -14365,7 +14460,8 @@
               "max_mob_rarity": [
                 "mr",
                 "epic"
-              ]
+              ],
+              "max_mob_rarity_index": 3
             },
             "body": {
               "health": 2430
@@ -14402,7 +14498,8 @@
               "max_mob_rarity": [
                 "mr",
                 "legendary"
-              ]
+              ],
+              "max_mob_rarity_index": 4
             },
             "body": {
               "health": 7290
@@ -14440,7 +14537,8 @@
               "max_mob_rarity": [
                 "mr",
                 "mythic"
-              ]
+              ],
+              "max_mob_rarity_index": 5
             },
             "body": {
               "health": 21870
@@ -14478,7 +14576,8 @@
               "max_mob_rarity": [
                 "mr",
                 "ultra"
-              ]
+              ],
+              "max_mob_rarity_index": 6
             },
             "body": {
               "health": 65610
@@ -14681,7 +14780,7 @@
       "name": "Basil",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 13.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -14864,7 +14963,7 @@
       "name": "Orange",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 12.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -15148,7 +15247,7 @@
       "name": "Egg",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 14.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -15592,7 +15691,7 @@
       "name": "Poo",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 13.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -16107,7 +16206,7 @@
       "name": "Lotus",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 12.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -16624,7 +16723,7 @@
       "name": "Cotton",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 14.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -17124,7 +17223,7 @@
       "name": "Bone",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 14.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -19354,7 +19453,7 @@
       "name": "Root",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -20141,7 +20240,7 @@
       "name": "Talisman",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -20999,7 +21098,7 @@
       "name": "Compass",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 14.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -21512,7 +21611,7 @@
       "name": "Shovel",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -21632,7 +21731,7 @@
       "name": "Coin",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 13.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -23058,7 +23157,7 @@
       "name": "Glass",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 13.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -23438,7 +23537,7 @@
       "name": "Orb",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 9.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -24550,7 +24649,7 @@
       "name": "Leaf",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -26528,7 +26627,7 @@
       "name": "Bubble",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 12.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -27766,7 +27865,7 @@
       "name": "Leaf",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -28094,7 +28193,7 @@
       "name": "Cog",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 13.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -30258,7 +30357,7 @@
       "name": "Triangle",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -30303,7 +30402,10 @@
                   "triangle",
                   "common"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 5,
+              "triangle_bonus_damage": 4,
+              "triangle_boost_rarity_index": 0
             },
             "body": {
               "health": 10
@@ -30343,7 +30445,10 @@
                   "triangle",
                   "unusual"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 15,
+              "triangle_bonus_damage": 12,
+              "triangle_boost_rarity_index": 1
             },
             "body": {
               "health": 30
@@ -30383,7 +30488,10 @@
                   "triangle",
                   "rare"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 45,
+              "triangle_bonus_damage": 36,
+              "triangle_boost_rarity_index": 2
             },
             "body": {
               "health": 90
@@ -30423,7 +30531,10 @@
                   "triangle",
                   "epic"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 135,
+              "triangle_bonus_damage": 108,
+              "triangle_boost_rarity_index": 3
             },
             "body": {
               "health": 270
@@ -30463,7 +30574,10 @@
                   "triangle",
                   "legendary"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 405,
+              "triangle_bonus_damage": 324,
+              "triangle_boost_rarity_index": 4
             },
             "body": {
               "health": 810
@@ -30503,7 +30617,10 @@
                   "triangle",
                   "mythic"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 1215,
+              "triangle_bonus_damage": 972,
+              "triangle_boost_rarity_index": 5
             },
             "body": {
               "health": 2430
@@ -30543,7 +30660,10 @@
                   "triangle",
                   "ultra"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 3645,
+              "triangle_bonus_damage": 2916,
+              "triangle_boost_rarity_index": 6
             },
             "body": {
               "health": 7290
@@ -30584,7 +30704,10 @@
                   "triangle",
                   "super"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 10935,
+              "triangle_bonus_damage": 8748,
+              "triangle_boost_rarity_index": 7
             },
             "body": {
               "health": 21870
@@ -30625,7 +30748,10 @@
                   "triangle",
                   "super"
                 ]
-              ]
+              ],
+              "triangle_base_damage": 32805,
+              "triangle_bonus_damage": 26244,
+              "triangle_boost_rarity_index": 7
             },
             "body": {
               "health": 65610
@@ -30646,7 +30772,7 @@
       "name": "Web",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -32732,7 +32858,7 @@
       "name": "Lentil",
       "effect": "contact",
       "simulation": {
-        "radius": 16.0
+        "radius": 10.0
       },
       "evidence": {
         "source": "reference/2026-11-30/exports/petals.jsonl",
@@ -33543,7 +33669,8 @@
               "max_mob_rarity": [
                 "mr",
                 "common"
-              ]
+              ],
+              "max_mob_rarity_index": 0
             }
           }
         },
@@ -33571,7 +33698,8 @@
               "max_mob_rarity": [
                 "mr",
                 "unusual"
-              ]
+              ],
+              "max_mob_rarity_index": 1
             }
           }
         },
@@ -33599,7 +33727,8 @@
               "max_mob_rarity": [
                 "mr",
                 "rare"
-              ]
+              ],
+              "max_mob_rarity_index": 2
             }
           }
         },
@@ -33627,7 +33756,8 @@
               "max_mob_rarity": [
                 "mr",
                 "epic"
-              ]
+              ],
+              "max_mob_rarity_index": 3
             }
           }
         },
@@ -33655,7 +33785,8 @@
               "max_mob_rarity": [
                 "mr",
                 "legendary"
-              ]
+              ],
+              "max_mob_rarity_index": 4
             }
           }
         },
@@ -33683,7 +33814,8 @@
               "max_mob_rarity": [
                 "mr",
                 "mythic"
-              ]
+              ],
+              "max_mob_rarity_index": 5
             }
           }
         },
@@ -33711,7 +33843,8 @@
               "max_mob_rarity": [
                 "mr",
                 "ultra"
-              ]
+              ],
+              "max_mob_rarity_index": 6
             }
           }
         },
@@ -33740,7 +33873,8 @@
               "max_mob_rarity": [
                 "mr",
                 "super"
-              ]
+              ],
+              "max_mob_rarity_index": 7
             }
           }
         },
@@ -33769,7 +33903,8 @@
               "max_mob_rarity": [
                 "mr",
                 "eternal"
-              ]
+              ],
+              "max_mob_rarity_index": 8
             }
           }
         },
@@ -33797,7 +33932,8 @@
               "max_mob_rarity": [
                 "mr",
                 "unique"
-              ]
+              ],
+              "max_mob_rarity_index": 9
             }
           }
         }
@@ -40669,7 +40805,10 @@
               "poison": [
                 40,
                 15
-              ]
+              ],
+              "poison_total": 40,
+              "poison_per_second": 15,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 60,
@@ -40714,7 +40853,10 @@
               "poison": [
                 120,
                 45
-              ]
+              ],
+              "poison_total": 120,
+              "poison_per_second": 45,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 225,
@@ -40759,7 +40901,10 @@
               "poison": [
                 360,
                 135
-              ]
+              ],
+              "poison_total": 360,
+              "poison_per_second": 135,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 810,
@@ -40804,7 +40949,10 @@
               "poison": [
                 1080,
                 405
-              ]
+              ],
+              "poison_total": 1080,
+              "poison_per_second": 405,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 3240,
@@ -40849,7 +40997,10 @@
               "poison": [
                 3240,
                 1215
-              ]
+              ],
+              "poison_total": 3240,
+              "poison_per_second": 1215,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 19440,
@@ -40894,7 +41045,10 @@
               "poison": [
                 9720,
                 3645
-              ]
+              ],
+              "poison_total": 9720,
+              "poison_per_second": 3645,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 189540,
@@ -40939,7 +41093,10 @@
               "poison": [
                 29160,
                 10935
-              ]
+              ],
+              "poison_total": 29160,
+              "poison_per_second": 10935,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 8748000,
@@ -40984,7 +41141,10 @@
               "poison": [
                 87480,
                 32805
-              ]
+              ],
+              "poison_total": 87480,
+              "poison_per_second": 32805,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 262440000,
@@ -41027,7 +41187,10 @@
               "poison": [
                 262440,
                 98415
-              ]
+              ],
+              "poison_total": 262440,
+              "poison_per_second": 98415,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 1574640000,
@@ -54050,7 +54213,10 @@
               "poison": [
                 80,
                 30
-              ]
+              ],
+              "poison_total": 80,
+              "poison_per_second": 30,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 150,
@@ -54093,7 +54259,10 @@
               "poison": [
                 240,
                 90
-              ]
+              ],
+              "poison_total": 240,
+              "poison_per_second": 90,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 562.5,
@@ -54138,7 +54307,10 @@
               "poison": [
                 720,
                 270
-              ]
+              ],
+              "poison_total": 720,
+              "poison_per_second": 270,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 2025,
@@ -54183,7 +54355,10 @@
               "poison": [
                 2160,
                 810
-              ]
+              ],
+              "poison_total": 2160,
+              "poison_per_second": 810,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 8100,
@@ -54228,7 +54403,10 @@
               "poison": [
                 6480,
                 2430
-              ]
+              ],
+              "poison_total": 6480,
+              "poison_per_second": 2430,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 48600,
@@ -54273,7 +54451,10 @@
               "poison": [
                 19440,
                 7290
-              ]
+              ],
+              "poison_total": 19440,
+              "poison_per_second": 7290,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 473850,
@@ -54318,7 +54499,10 @@
               "poison": [
                 58320,
                 21870
-              ]
+              ],
+              "poison_total": 58320,
+              "poison_per_second": 21870,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 21870000,
@@ -54363,7 +54547,10 @@
               "poison": [
                 174960,
                 65610
-              ]
+              ],
+              "poison_total": 174960,
+              "poison_per_second": 65610,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 656099968,
@@ -54406,7 +54593,10 @@
               "poison": [
                 524880,
                 196830
-              ]
+              ],
+              "poison_total": 524880,
+              "poison_per_second": 196830,
+              "poison_duration_seconds": 2.6666666666666665
             },
             "body": {
               "health": 3936600064,

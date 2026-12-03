@@ -312,10 +312,12 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
                                         bool appearance = true) {
   const auto handle = handle_for(state, entity.id);
   // Simulation positions are absolute for every kind, including orbiting petals.
+  // Attached native Dandelion seeds use field84 and coordinates local to the mob.
+  const auto position = entity.projectile_attached ? entity.projectile_offset : entity.position;
   const auto parent = region_handle;
   const wire::BasicEntity projected{handle,
-                                    static_cast<float>(entity.position.x),
-                                    static_cast<float>(entity.position.y),
+                                    static_cast<float>(position.x),
+                                    static_cast<float>(position.y),
                                     static_cast<float>(entity.radius),
                                     wire_angle(entity),
                                     entity.name,
@@ -324,29 +326,50 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
   std::vector<Bytes> records{wire::full_transform_entity(projected, parent, arriving)};
   if (appearance) {
     using Kind = world::EntityKind;
+    const auto layer = entity.native_web ? 2 : entity.native_projectile_type
+                           ? entity.native_projectile_type == 5 ? 11 : 14
+                           : entity.kind == Kind::petal ? petal_layer : 0;
     records.push_back(entity.kind == Kind::player
                           ? wire::basic_appearance_delta(projected, flower_layer)
                           : wire::entity_style_delta(handle, entity.name,
-                                                     entity.kind == Kind::petal ? petal_layer : 0));
-    if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
+                                                     static_cast<std::uint8_t>(layer)));
+    if (entity.native_web || entity.native_projectile_type) {
+      const auto source = state.wire_handles.find(entity.projectile_source);
+      const auto source_handle = source == state.wire_handles.end() ? 0 : source->second;
+      records.push_back(entity.native_web
+                            ? wire::mob_web_appearance_delta(
+                                  handle, source_handle,
+                                  entity.petal == world::Petal::electric_web
+                                      ? 3 : entity.owner_life.valid() ? 1 : 0)
+                            : wire::mob_projectile_appearance_delta(
+                                  handle, entity.native_projectile_type, source_handle,
+                                  entity.projectile_attached));
+      if (entity.native_web) records.push_back(wire::entity_render_flags_delta(handle, 8));
+    } else if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
       records.push_back(wire::petal_appearance_delta(handle, content::client_petal(entity.petal),
                                                      content::client_rarity(entity.rarity)));
-      if (entity.kind == Kind::petal && entity.owner_life == state.life) {
-        records.push_back(wire::petal_owner_delta(handle, state.entity_handle));
+      if (entity.kind == Kind::petal) {
+        const auto* owner = state.world->players().find_life(entity.owner_life);
+        const auto flower = owner ? state.wire_handles.find(owner->body) : state.wire_handles.end();
+        if (flower != state.wire_handles.end())
+          records.push_back(wire::petal_owner_delta(handle, flower->second));
       }
     } else if (entity.kind == Kind::mob) {
       const auto type = entity.map_object != world::MapObjectKind::none
                             ? world::client_map_object(entity.map_object)
                             : content::client_mob(entity.mob);
       records.push_back(
-          wire::mob_appearance_delta(handle, type, content::client_rarity(entity.rarity)));
+          wire::mob_appearance_delta(handle, type, content::client_rarity(entity.rarity),
+                                    entity.owner.valid() ? 1 : 0));
     } else if (entity.kind == Kind::drop) {
       records.push_back(wire::drop_appearance_delta(handle, content::client_petal(entity.petal),
                                                     content::client_rarity(entity.rarity)));
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          (entity.kind == Kind::mob ? 2 : 0) |
-                                             (entity.invulnerable ? 1 : 0)));
+                                             (entity.invulnerable ? 1 : 0), entity.shield));
+    if (entity.effect_flags)
+      records.push_back(wire::entity_effect_flags_delta(handle, entity.effect_flags));
     if (entity.id == state.body && !entity.alive) {
       records.push_back(death_source_record(state));
     }
@@ -379,7 +402,11 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   append_map_portals(state, records);
   const auto* player_body = player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
-  for (const auto& entity : world->entities_in_interest(center, 4096)) {
+  const auto entities = world->entities_in_interest(center, 4096);
+  // Allocate only entities actually selected for this view, before resolving
+  // owner/source links. Reused lower slots can precede their spawning mob.
+  for (const auto& entity : entities) (void)handle_for(state, entity.id);
+  for (const auto& entity : entities) {
     auto entity_records = world_entity_records(state, entity);
     records.insert(records.end(), entity_records.begin(), entity_records.end());
   }
@@ -405,9 +432,15 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto player_position =
       player_body != nullptr ? player_body->position : world->spawn_point();
-  for (const auto& entity : world->entities_in_interest(player_position, 4096)) {
+  const auto entities = world->entities_in_interest(player_position, 4096);
+  std::set<core::EntityId> newly_visible;
+  for (const auto& entity : entities) {
+    if (!state.last_entities.contains(entity.id)) newly_visible.insert(entity.id);
+    (void)handle_for(state, entity.id);
+  }
+  for (const auto& entity : entities) {
     present.insert(entity.id);
-    if (entity.kind == world::EntityKind::player && state.wire_handles.contains(entity.id)) {
+    if (entity.kind == world::EntityKind::player && !newly_visible.contains(entity.id)) {
       const auto talents = projected_talents(state, entity);
       if (!state.last_talents.contains(entity.id) || state.last_talents.at(entity.id) != talents) {
         records.push_back(wire::player_talents_delta(handle_for(state, entity.id), talents));
@@ -421,12 +454,30 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       }
     }
     const auto known = state.wire_handles.find(entity.id);
-    if (known == state.wire_handles.end()) {
+    if (newly_visible.contains(entity.id)) {
       auto added = world_entity_records(state, entity);
       records.insert(records.end(), added.begin(), added.end());
       continue;
     }
     const auto last = state.last_entities.find(entity.id);
+    if ((entity.native_web || entity.native_projectile_type) &&
+        (newly_visible.contains(entity.projectile_source) ||
+         (last != state.last_entities.end() &&
+          last->second.projectile_attached != entity.projectile_attached))) {
+      const auto source = state.wire_handles.find(entity.projectile_source);
+      const auto source_handle = source == state.wire_handles.end() ? 0 : source->second;
+      records.push_back(entity.native_web
+                            ? wire::mob_web_appearance_delta(
+                                  known->second, source_handle,
+                                  entity.petal == world::Petal::electric_web
+                                      ? 3 : entity.owner_life.valid() ? 1 : 0)
+                            : wire::mob_projectile_appearance_delta(
+                                  known->second, entity.native_projectile_type, source_handle,
+                                  entity.projectile_attached));
+    }
+    if (last == state.last_entities.end() || last->second.effect_flags != entity.effect_flags) {
+      records.push_back(wire::entity_effect_flags_delta(known->second, entity.effect_flags));
+    }
     if (entity.kind == world::EntityKind::player &&
         (last == state.last_entities.end() || last->second.attack != entity.attack ||
          last->second.defend != entity.defend ||
@@ -436,10 +487,18 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
                                                 entity.facing, entity.appearance_flags));
     }
     const auto previous = state.last_positions.find(entity.id);
-    if (previous == state.last_positions.end() || !(previous->second == entity.position)) {
+    if (last == state.last_entities.end() || last->second.radius != entity.radius) {
+      records.push_back(wire::radius_delta(known->second, static_cast<float>(entity.radius)));
+    }
+    if (previous == state.last_positions.end() || !(previous->second == entity.position) ||
+        last == state.last_entities.end() ||
+        last->second.projectile_attached != entity.projectile_attached ||
+        !(last->second.projectile_offset == entity.projectile_offset) ||
+        wire_angle(last->second) != wire_angle(entity)) {
+      const auto position = entity.projectile_attached ? entity.projectile_offset : entity.position;
       const wire::BasicEntity projected{handle_for(state, entity.id),
-                                        static_cast<float>(entity.position.x),
-                                        static_cast<float>(entity.position.y),
+                                        static_cast<float>(position.x),
+                                        static_cast<float>(position.y),
                                         static_cast<float>(entity.radius),
                                         wire_angle(entity),
                                         entity.name,
@@ -450,10 +509,11 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     const auto health = state.last_health.find(entity.id);
     if (health == state.last_health.end() || health->second != entity.health ||
         last == state.last_entities.end() || last->second.max_health != entity.max_health ||
+        last->second.shield != entity.shield ||
         last->second.invulnerable != entity.invulnerable) {
       records.push_back(wire::health_delta(known->second, entity.health, entity.max_health,
                                            (entity.kind == world::EntityKind::mob ? 2 : 0) |
-                                               (entity.invulnerable ? 1 : 0)));
+                                               (entity.invulnerable ? 1 : 0), entity.shield));
       if (entity.id == state.body && !entity.alive) {
         records.push_back(death_source_record(state));
       }
@@ -1566,6 +1626,18 @@ Result Session::tick_world() {
       deleted.insert(deleted.end(), state_->pending_deletions.begin(),
                      state_->pending_deletions.end());
       state_->pending_deletions.clear();
+    }
+  }
+  if (!departing) {
+    for (auto next = world->events_after(state_->event_cursor); next != world->events().end(); ++next) {
+      const auto& event = *next;
+      if (event.type == "lightning-arc" &&
+          (state_->last_entities.contains(event.entity) ||
+           state_->last_entities.contains(event.attacker))) {
+        commands.push_back(wire::lightning_arc_command(
+            static_cast<float>(event.source_position.x), static_cast<float>(event.source_position.y),
+            static_cast<float>(event.position.x), static_cast<float>(event.position.y)));
+      }
     }
   }
   if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {

@@ -233,6 +233,14 @@ inline std::vector<std::uint8_t> position_delta(const BasicEntity& entity) {
   return writer.bytes;
 }
 
+inline std::vector<std::uint8_t> radius_delta(std::uint32_t handle, float radius) {
+  if (!handle || !std::isfinite(radius) || radius <= 0) {
+    throw std::runtime_error("Invalid radius projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(15u ^ 1u)
+      .f32(radius).varuint(1).bytes;
+}
+
 // f4027 strips op1/epoch before queueing to f1412. f1412 reads tick, input ACK,
 // and deletion-section byte length. The two skip bytes below are consumed by
 // the original reader but their semantics remain unconfirmed.

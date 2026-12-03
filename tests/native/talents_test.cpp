@@ -208,13 +208,12 @@ void healing_summons_reload_and_pickup() {
   double minion_base_health = 0;
   for (const auto& entity : summoner->visible_entities()) {
     if (entity.kind == w::EntityKind::mob && entity.owner == core::AccountId(1)) {
-      const auto& row = catalog()->mob(entity.mob).rarities[entity.rarity];
-      if (row && row->health) {
-        check(near(entity.max_health, *row->health * 1.15), "summoner scales real minion health");
-      }
+      const auto& row = catalog()->petal(w::Petal::beetle_egg).rarities[w::Rarity::common];
+      const double egg_health = row->attributes.at("mob_health");
+      check(near(entity.max_health, egg_health * 1.15), "summoner scales the egg's exported minion health");
       summoned = true;
       minion = entity.id;
-      minion_base_health = *row->health;
+      minion_base_health = egg_health;
     }
   }
   check(summoned, "egg produces an owned minion");

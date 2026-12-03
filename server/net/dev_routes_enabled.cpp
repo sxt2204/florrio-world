@@ -118,7 +118,9 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
         } else if (name == "rescue") {
           ok = rescue_target && selected.session.prepare_rescue(*rescue_target);
         } else if (name == "default" || name == "empty" || name == "target" || name == "orbit" ||
-                   name == "death" || name == "drop" || name == "wall" || name == "flower-mobs") {
+                   name == "death" || name == "drop" || name == "wall" || name == "flower-mobs" ||
+                   name == "recorded-native" || name == "recorded-dandelion" ||
+                   name == "recorded-dandelion-death" || name == "recorded-poison-contact") {
           world->enqueue_fixture(std::string(name));
         } else {
           ok = false;

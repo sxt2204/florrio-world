@@ -68,7 +68,7 @@ std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double r
 }
 
 core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
-                                            double radius_scale) {
+                                            double radius_scale, core::QuadTree* index) {
   const auto& definition = mob_definition(kind);
   if (!definition.rarities[rarity] || store_.size() >= maximum_entities) {
     return {};
@@ -76,8 +76,8 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
   // Sample once: the collision clearance and the resulting body's radius must
   // describe the same Rock or summoned unit.
   const double radius = sample_mob_radius(kind, rarity, radius_scale);
-  const auto point = free_near(position, radius);
-  return point ? spawn_mob_with_radius(kind, rarity, *point, radius) : core::EntityId{};
+  const auto point = free_near(position, radius, {}, index);
+  return point ? spawn_mob_with_radius(kind, rarity, *point, radius, index) : core::EntityId{};
 }
 
 void WorldInstance::separate_bodies() {
@@ -91,7 +91,7 @@ void WorldInstance::separate_bodies() {
   body_by_slot.reserve(store_.size() + 1);
   store_.for_each([&](const sim::Body& body) {
     const auto* value = profile(body.id);
-    if (body.alive && value && solid(*value)) {
+    if (body.alive && value && solid(*value) && value->status.burrow_until <= elapsed_) {
       body_by_slot.resize(static_cast<std::size_t>(body.id.slot) + 1);
       body_by_slot[body.id.slot] = bodies.size() + 1;
       bodies.push_back({store_.find(body.id), value});
