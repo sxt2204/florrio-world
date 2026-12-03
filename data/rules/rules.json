@@ -8,7 +8,7 @@
       "value": 5,
       "unit": "petals",
       "status": "LOCAL-CHOICE",
-      "note": "Normal five-material attempts in Guests::craft; batch and special recipes remain disabled. See docs/economy.md."
+      "note": "Each attempt in Guests::craft needs five selected copies. Craft-All batches retry selected survivors until fewer than five remain; special recipes remain disabled. See docs/economy.md and docs/protocol/evidence/craft-all.json."
     },
     "craft.commonBaseChance": {
       "value": 0.64,

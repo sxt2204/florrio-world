@@ -105,6 +105,19 @@ struct Client {
   }
 };
 void request_boundaries() {
+  // Craft-All's five real Air selections; counts are not rounded to groups of five.
+  for (const auto selected : {25u, 56u, 36u, 23u, 14u, 137u}) {
+    const auto craft = wire::Writer{}.varuint(selected).varuint(200).varuint(48).u8(2).bytes;
+    const auto parsed = wire::parse_client_requests(batch(0, {{1, 7, craft}, {2, 25, {1}}}));
+    require(parsed.records.size() == 2 && !parsed.opaque_tail &&
+                parsed.records[0].payload == craft && parsed.records[1].payload == Bytes{1},
+            "Batch counts must retain varuint boundaries before the following request");
+    for (std::size_t bytes = 0; bytes < craft.size(); ++bytes) {
+      const Bytes truncated(craft.begin(), craft.begin() + bytes);
+      rejects([&] { (void)wire::parse_client_requests(batch(0, {{1, 7, truncated}})); },
+              "Truncated batch craft accepted");
+    }
+  }
   const auto talents = wire::parse_client_requests(
       batch(0, {{1, 44, {32}}, {2, 56, {32}}, {3, 95, {}}, {4, 26, {}}}));
   require(talents.records.size() == 4 && !talents.opaque_tail &&

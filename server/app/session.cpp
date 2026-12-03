@@ -1095,10 +1095,13 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                         world->catalog()->petal(*type).rarities[*to];
               }
               if (valid) {
-                std::random_device entropy;
-                const double roll = std::generate_canonical<double, 32>(entropy);
-                outcome = sessions_.guests_.craft(state_->identity, key, item.type, item.rarity,
-                                                  selected, observed, roll, 1u + entropy() % 4u);
+                std::mt19937 random(std::random_device{}());
+                outcome = sessions_.guests_.craft(
+                    state_->identity, key, item.type, item.rarity, selected, observed, [&] {
+                      return store::CraftRoll{
+                          std::generate_canonical<double, 32>(random),
+                          std::uniform_int_distribution<std::uint32_t>(1, 4)(random)};
+                    });
               } else {
                 outcome.error = "invalid-craft";
               }

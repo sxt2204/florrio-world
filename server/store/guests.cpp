@@ -631,12 +631,11 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
 
 EconomyResult Guests::craft(const std::string& token, const std::string& key, std::uint32_t type,
                             int rarity, std::uint32_t selected, std::uint32_t observed_count,
-                            double roll, std::uint32_t failure_loss) {
+                            const std::function<CraftRoll()>& next_roll) {
   // LOCAL-CHOICE: five-material attempts, 64% / 2^rarity chance, 1..4 loss.
   // Official server pity/boost rules remain unknown; this never consumes equipment.
   if (!bounded_text(key, 256) || type == 0 || type > 118 || rarity < 0 || rarity > 7 ||
-      (type == 1 && rarity == 0) || selected != 5 || !std::isfinite(roll) || roll < 0 ||
-      roll >= 1 || failure_loss < 1 || failure_loss > 4) {
+      (type == 1 && rarity == 0) || selected < 5 || !next_roll) {
     return {false, false, false, 0, 0, 0, "invalid-craft"};
   }
   const auto fingerprint = "craft/1:" + std::to_string(type) + ":" + std::to_string(rarity) + ":" +
@@ -657,13 +656,30 @@ EconomyResult Guests::craft(const std::string& token, const std::string& key, st
     return {false, false, false, 0, 0, 0, "insufficient-materials"};
   }
   EconomyResult result;
-  result.success = roll < std::ldexp(0.64, -rarity);
-  result.produced = result.success ? 1 : 0;
-  result.consumed = result.success ? selected : failure_loss;
   const auto target = owned(db_, token, type, rarity + 1);
-  if (result.produced && target >= std::numeric_limits<std::uint32_t>::max()) {
-    return {false, false, false, 0, 0, 0, "inventory-overflow"};
+  // Craft-All command 7 selects any count, including nonmultiples of five.
+  // Reuse failed attempts' survivors until fewer than five selected copies remain;
+  // command 34 reports the aggregate output and loss (e.g. 36 -> 2 outputs, 35 loss).
+  // Each attempt draws independently, after the durable replay and ownership checks.
+  const auto chance = std::ldexp(0.64, -rarity);
+  while (selected - result.consumed >= 5) {
+    const auto roll = next_roll();
+    if (!std::isfinite(roll.value) || roll.value < 0 || roll.value >= 1 || roll.failure_loss < 1 ||
+        roll.failure_loss > 4) {
+      return {false, false, false, 0, 0, 0, "invalid-craft"};
+    }
+    if (roll.value < chance) {
+      ++result.produced;
+      result.consumed += 5;
+      if (static_cast<std::uint64_t>(target) + result.produced >
+          std::numeric_limits<std::uint32_t>::max()) {
+        return {false, false, false, 0, 0, 0, "inventory-overflow"};
+      }
+    } else {
+      result.consumed += roll.failure_loss;
+    }
   }
+  result.success = result.produced != 0;
   Statement consume(db_, "UPDATE inventory SET count=count-?4 "
                          "WHERE account=?1 AND type=?2 AND rarity=?3");
   consume.text(db_, 1, token);
@@ -672,11 +688,13 @@ EconomyResult Guests::craft(const std::string& token, const std::string& key, st
   consume.integer(db_, 4, result.consumed);
   consume.step(db_);
   if (result.produced) {
-    Statement produce(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,1) "
-                           "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1");
+    Statement produce(db_,
+                      "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
+                      "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+excluded.count");
     produce.text(db_, 1, token);
     produce.integer(db_, 2, type);
     produce.integer(db_, 3, rarity + 1);
+    produce.integer(db_, 4, result.produced);
     produce.step(db_);
   }
   finish_economy(db_, token, key, fingerprint, result);

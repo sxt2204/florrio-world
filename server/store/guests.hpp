@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -51,6 +52,11 @@ struct EconomyResult {
   std::string error;
 };
 
+struct CraftRoll {
+  double value{};
+  std::uint32_t failure_loss{};
+};
+
 struct PickupResult {
   bool committed{};
   bool replayed{};
@@ -90,8 +96,8 @@ class Guests {
   EconomyResult change_equipment(const std::string& token, const std::string& key,
                                  std::uint32_t command, const std::vector<EquipmentEntry>& items);
   EconomyResult craft(const std::string& token, const std::string& key, std::uint32_t type,
-                      int rarity, std::uint32_t selected, std::uint32_t observed_count, double roll,
-                      std::uint32_t failure_loss);
+                      int rarity, std::uint32_t selected, std::uint32_t observed_count,
+                      const std::function<CraftRoll()>& next_roll);
 
   // `drop_key` is a server-generated persistent identity, shared by every
   // claimant. Never use a client request number or a wire handle here.

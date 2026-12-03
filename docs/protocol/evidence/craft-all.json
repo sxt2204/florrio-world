@@ -1,0 +1,183 @@
+{
+  "schema": "world.craft-all-evidence/1",
+  "recording": "data/local/recording/Craft-All",
+  "eventsSha256": "a1e3e817e429eb57a1be864da4116e2cfc98835dcf0b3585559c82dbfc584bc3",
+  "build": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "method": [
+    "Decode outbound API sends independently of CDP with tools/recording/analyze.py frames --source api --hex. Read reliable records sequentially, skipping known 65/1/53 boundaries before command 7; deduplicate by epoch/sequence.",
+    "Decode inbound CDP frames with tools/recording/analyze.py frames --direction server-to-client --hex. For world opcode 1, read epoch/tick/ack/blockBytes, skip blockBytes plus the command prefix byte, and read the first embedded effect tag/command 34. Preserve cumulative request ACK and original effect tag (a repeated effect may have tag <= tick). Correlate by request sequence, source descriptor and arrival window.",
+    "Retain only command 7/34 fields; no login, account, chat or handshake payloads are included."
+  ],
+  "staticConsumers": [
+    "f5791 writes selected/observedOwned/source descriptor.",
+    "f5793 adds five copies per click and accepts -1 as all available copies.",
+    "f2108 command 34 reads success/source descriptor/produced/consumed; f2524 applies aggregate result."
+  ],
+  "observed": {
+    "samples": 5,
+    "selected": [
+      25,
+      56,
+      36,
+      23,
+      14
+    ],
+    "produced": [
+      4,
+      8,
+      2,
+      0,
+      0
+    ],
+    "consumed": [
+      24,
+      52,
+      35,
+      21,
+      11
+    ]
+  },
+  "inference": "All five requests spend only the selected type/rarity, return an aggregate result and leave fewer than five selected copies. The local batch retries selected survivors until fewer than five remain.",
+  "limitations": [
+    "The recording does not expose individual random rolls, failure loss distribution or pity mechanics. Existing local per-attempt probability/loss policies are retained.",
+    "The decode inspects only verified request boundaries and the first embedded command; it is not a complete world replay."
+  ],
+  "samples": [
+    {
+      "request": {
+        "eventSequence": 2627,
+        "relativeMs": 28455.400146484375,
+        "requestSequence": 258,
+        "selected": 25,
+        "observedOwned": 25,
+        "type": 48,
+        "rarity": 0,
+        "payloadHex": "19193000"
+      },
+      "result": {
+        "eventSequence": 2697,
+        "relativeMs": 28919,
+        "epoch": 1,
+        "tick": 48047094,
+        "requestAck": 258,
+        "effectTag": 48047095,
+        "commandOffset": 247,
+        "success": true,
+        "type": 48,
+        "rarity": 0,
+        "produced": 4,
+        "consumed": 24,
+        "payloadHex": "0130000418"
+      }
+    },
+    {
+      "request": {
+        "eventSequence": 2763,
+        "relativeMs": 29346.2001953125,
+        "requestSequence": 273,
+        "selected": 56,
+        "observedOwned": 56,
+        "type": 48,
+        "rarity": 1,
+        "payloadHex": "38383001"
+      },
+      "result": {
+        "eventSequence": 2823,
+        "relativeMs": 29744,
+        "epoch": 1,
+        "tick": 48047126,
+        "requestAck": 273,
+        "effectTag": 48047127,
+        "commandOffset": 261,
+        "success": true,
+        "type": 48,
+        "rarity": 1,
+        "produced": 8,
+        "consumed": 52,
+        "payloadHex": "0130010834"
+      }
+    },
+    {
+      "request": {
+        "eventSequence": 3183,
+        "relativeMs": 32079.5,
+        "requestSequence": 321,
+        "selected": 36,
+        "observedOwned": 36,
+        "type": 48,
+        "rarity": 2,
+        "payloadHex": "24243002"
+      },
+      "result": {
+        "eventSequence": 3263,
+        "relativeMs": 32582,
+        "epoch": 1,
+        "tick": 48047233,
+        "requestAck": 322,
+        "effectTag": 48047234,
+        "commandOffset": 247,
+        "success": true,
+        "type": 48,
+        "rarity": 2,
+        "produced": 2,
+        "consumed": 35,
+        "payloadHex": "0130020223"
+      }
+    },
+    {
+      "request": {
+        "eventSequence": 3437,
+        "relativeMs": 33673.10009765625,
+        "requestSequence": 356,
+        "selected": 23,
+        "observedOwned": 23,
+        "type": 48,
+        "rarity": 3,
+        "payloadHex": "17173003"
+      },
+      "result": {
+        "eventSequence": 3513,
+        "relativeMs": 34150,
+        "epoch": 1,
+        "tick": 48047293,
+        "requestAck": 356,
+        "effectTag": 48047294,
+        "commandOffset": 256,
+        "success": false,
+        "type": 48,
+        "rarity": 3,
+        "produced": 0,
+        "consumed": 21,
+        "payloadHex": "0030030015"
+      }
+    },
+    {
+      "request": {
+        "eventSequence": 3715,
+        "relativeMs": 35388.5,
+        "requestSequence": 393,
+        "selected": 14,
+        "observedOwned": 14,
+        "type": 48,
+        "rarity": 4,
+        "payloadHex": "0e0e3004"
+      },
+      "result": {
+        "eventSequence": 3780,
+        "relativeMs": 35843,
+        "epoch": 1,
+        "tick": 48047357,
+        "requestAck": 393,
+        "effectTag": 48047357,
+        "commandOffset": 255,
+        "success": false,
+        "type": 48,
+        "rarity": 4,
+        "produced": 0,
+        "consumed": 11,
+        "payloadHex": "003004000b"
+      }
+    }
+  ]
+}

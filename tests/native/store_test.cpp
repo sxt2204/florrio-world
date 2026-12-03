@@ -49,6 +49,10 @@ struct Database {
   }
 };
 
+auto fixed_craft_roll(double value, std::uint32_t failure_loss) {
+  return [=] { return florr::store::CraftRoll{value, failure_loss}; };
+}
+
 void identities_and_restart(const std::filesystem::path& path) {
   std::string first, second;
   {
@@ -313,26 +317,29 @@ void equipment_and_crafting(const std::filesystem::path& path) {
             "Stale equipment actions cannot alter the loadout or profile version");
     require(guests.pickup(token, "craft-materials", 5, 0, 9).committed,
             "Craft material fixture failed");
-    const auto success = guests.craft(token, "success", 5, 0, 5, 10, 0.0, 1);
+    const auto success = guests.craft(token, "success", 5, 0, 5, 10, fixed_craft_roll(0.0, 1));
     require(success.committed && success.success && success.produced == 1 &&
                 success.consumed == 5 && item_count(guests, token, 5, 0) == 5 &&
                 item_count(guests, token, 5, 1) == 1,
             "Successful craft consumes five free copies and produces the next rarity");
-    const auto replay = guests.craft(token, "success", 5, 0, 5, 10, 0.99, 4);
+    const auto replay = guests.craft(token, "success", 5, 0, 5, 10, fixed_craft_roll(0.99, 4));
     require(replay.replayed && replay.success && replay.version == success.version &&
                 item_count(guests, token, 5, 0) == 5,
             "Retrying a craft must preserve its result rather than roll or spend again");
-    require(guests.craft(token, "protected", 5, 0, 5, 5, 0.0, 1).error == "insufficient-materials",
+    require(guests.craft(token, "protected", 5, 0, 5, 5, fixed_craft_roll(0.0, 1)).error ==
+                "insufficient-materials",
             "Reserve equipment is protected from crafting just like active equipment");
     require(guests.change_equipment(token, "release", 23, {{5, 5, 0}}).committed,
             "Cannot release reserve craft material");
-    const auto failure = guests.craft(token, "failure", 5, 0, 5, 5, 0.99, 3);
+    const auto failure = guests.craft(token, "failure", 5, 0, 5, 5, fixed_craft_roll(0.99, 3));
     require(failure.committed && !failure.success && failure.consumed == 3 &&
                 failure.produced == 0 && item_count(guests, token, 5, 0) == 2 &&
                 item_count(guests, token, 5, 1) == 1,
             "Failed craft loses its committed material count without granting an upgrade");
-    require(guests.craft(token, "bad", 5, 0, 500, 500, 0.0, 1).error == "invalid-craft" &&
-                guests.craft(token, "basic", 1, 0, 5, 5, 0.0, 1).error == "invalid-craft",
+    require(guests.craft(token, "bad", 5, 0, 4, 500, fixed_craft_roll(0.0, 1)).error ==
+                    "invalid-craft" &&
+                guests.craft(token, "basic", 1, 0, 5, 5, fixed_craft_roll(0.0, 1)).error ==
+                    "invalid-craft",
             "Untrusted material counts and noncraftable Common Basic must be rejected");
 
     Database control(path);
@@ -353,14 +360,113 @@ void equipment_and_crafting(const std::filesystem::path& path) {
   require(reopened.identify(token).restored && reopened.profile_version(token) == version &&
               reopened.equipment(token).size() == 5 && item_count(reopened, token, 5, 0) == 2 &&
               item_count(reopened, token, 5, 1) == 1 &&
-              reopened.craft(token, "failure", 5, 0, 5, 5, 0.0, 1).replayed,
+              reopened.craft(token, "failure", 5, 0, 5, 5, fixed_craft_roll(0.0, 1)).replayed,
           "Equipment, crafted inventory and original operation results survive restart");
+}
+
+void batch_crafting(const std::filesystem::path& path) {
+  std::string token;
+  std::uint64_t version{};
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    require(guests.pickup(token, "materials", 5, 0, 24).committed &&
+                guests.change_equipment(token, "active", 12, {{0, 5, 0}}).committed &&
+                guests.change_equipment(token, "reserve", 12, {{5, 5, 0}}).committed,
+            "Cannot seed protected batch materials");
+    unsigned draws{};
+    const auto success = [&] {
+      ++draws;
+      return florr::store::CraftRoll{0, 1};
+    };
+    const auto before = guests.profile_version(token);
+    const auto partial = guests.craft(token, "partial", 5, 0, 17, 23, success);
+    require(partial.committed && partial.success && partial.produced == 3 &&
+                partial.consumed == 15 && draws == 3 && partial.version == before + 1 &&
+                item_count(guests, token, 5, 0) == 10 && item_count(guests, token, 5, 1) == 3,
+            "A partial batch uses only selected copies and commits one aggregate result");
+    draws = 0;
+    require(guests.craft(token, "partial", 5, 0, 17, 23, success).replayed && draws == 0 &&
+                guests.profile_version(token) == partial.version &&
+                guests.craft(token, "partial", 5, 0, 18, 23, success).error == "operation-conflict",
+            "Batch retries must neither reroll nor accept a changed selection");
+    require(guests.craft(token, "protected", 5, 0, 9, 1000, success).error ==
+                    "insufficient-materials" &&
+                draws == 0,
+            "A stale or forged count cannot spend active or reserve equipment");
+    const auto all = guests.craft(token, "all", 5, 0, 8, 8, success);
+    require(all.committed && all.produced == 1 && all.consumed == 5 &&
+                item_count(guests, token, 5, 0) == 5 && item_count(guests, token, 5, 1) == 4 &&
+                guests.equipment(token).front() == florr::store::EquipmentEntry{0, 5, 0} &&
+                guests.equipment(token).back() == florr::store::EquipmentEntry{5, 5, 0},
+            "Craft-all must leave fewer than five free copies and protect both equipment rows");
+    version = all.version;
+
+    require(guests.pickup(token, "rare-air", 48, 2, 36).committed,
+            "Cannot seed the Craft-All recording's nonmultiple selection");
+    draws = 0;
+    const auto mixed = guests.craft(token, "mixed", 48, 2, 36, 36, [&] {
+      const auto index = draws++;
+      return florr::store::CraftRoll{index == 1 || index == 2 ? 0.0 : 0.99, index == 0 ? 1u : 4u};
+    });
+    require(mixed.committed && mixed.success && mixed.produced == 2 && mixed.consumed == 35 &&
+                draws == 9 && item_count(guests, token, 48, 2) == 1 &&
+                item_count(guests, token, 48, 3) == 2,
+            "Failed survivors must be retried, matching the recorded 36 -> 2, loss 35 aggregate");
+    require(guests.pickup(token, "epic-air", 48, 3, 12).committed,
+            "Cannot seed an all-failure batch");
+    const auto failure = guests.craft(token, "failure", 48, 3, 14, 14, fixed_craft_roll(0.99, 4));
+    require(failure.committed && !failure.success && failure.produced == 0 &&
+                failure.consumed == 12 && item_count(guests, token, 48, 3) == 2 &&
+                item_count(guests, token, 48, 4) == 0,
+            "An all-failure batch must report zero outputs and the full material loss");
+
+    require(guests.pickup(token, "rollback-air", 48, 2, 35).committed,
+            "Cannot seed batch rollback");
+    const auto rollback_version = guests.profile_version(token);
+    Database control(path);
+    control.execute("CREATE TRIGGER fail_batch BEFORE INSERT ON economy_operations "
+                    "BEGIN SELECT RAISE(ABORT,'injected batch failure'); END;");
+    bool failed{};
+    try {
+      (void)guests.craft(token, "rollback", 48, 2, 36, 36, success);
+    } catch (const std::runtime_error&) {
+      failed = true;
+    }
+    require(failed && guests.profile_version(token) == rollback_version &&
+                item_count(guests, token, 48, 2) == 36 && item_count(guests, token, 48, 3) == 2,
+            "A ledger failure must roll back every output and material in the batch");
+    control.execute("DROP TRIGGER fail_batch;");
+    draws = 0;
+    const auto invalid = guests.craft(token, "invalid-roll", 48, 2, 36, 36, [&] {
+      return florr::store::CraftRoll{++draws == 2 ? std::numeric_limits<double>::quiet_NaN() : 0,
+                                     1};
+    });
+    require(invalid.error == "invalid-craft" && item_count(guests, token, 48, 2) == 36 &&
+                guests.profile_version(token) == rollback_version,
+            "An invalid later draw must discard the entire batch");
+    require(
+        guests.pickup(token, "target-limit", 48, 3, std::numeric_limits<std::uint32_t>::max() - 3LL)
+            .committed,
+        "Cannot seed the batch output limit");
+    require(guests.craft(token, "overflow", 48, 2, 10, 36, success).error == "inventory-overflow" &&
+                item_count(guests, token, 48, 2) == 36 &&
+                item_count(guests, token, 48, 3) == std::numeric_limits<std::uint32_t>::max() - 1LL,
+            "Overflow on a later output must not commit an earlier part of the batch");
+  }
+  florr::store::Guests reopened(path);
+  const auto replay = reopened.craft(token, "all", 5, 0, 8, 8, []() -> florr::store::CraftRoll {
+    throw std::runtime_error("A durable replay must never draw");
+  });
+  require(replay.replayed && replay.version == version && replay.produced == 1 &&
+              replay.consumed == 5 && item_count(reopened, token, 5, 0) == 5,
+          "The complete batch result must survive restart");
 }
 
 void concurrent_crafting(const std::filesystem::path& path) {
   florr::store::Guests first(path), second(path);
   const auto token = first.identify("").token;
-  require(first.pickup(token, "materials", 5, 0, 4).committed, "Material fixture failed");
+  require(first.pickup(token, "materials", 5, 0, 24).committed, "Material fixture failed");
   std::atomic<unsigned> ready{};
   florr::store::EconomyResult results[2];
   std::exception_ptr errors[2];
@@ -370,7 +476,8 @@ void concurrent_crafting(const std::filesystem::path& path) {
       std::this_thread::yield();
     }
     try {
-      results[index] = guests.craft(token, "attempt-" + std::to_string(index), 5, 0, 5, 5, 0.0, 1);
+      results[index] = guests.craft(token, "attempt-" + std::to_string(index), 5, 0, 25, 25,
+                                    fixed_craft_roll(0.0, 1));
     } catch (...) {
       errors[index] = std::current_exception();
     }
@@ -379,8 +486,8 @@ void concurrent_crafting(const std::filesystem::path& path) {
   one.join();
   two.join();
   require(!errors[0] && !errors[1] && results[0].committed != results[1].committed &&
-              item_count(first, token, 5, 0) == 0 && item_count(first, token, 5, 1) == 1,
-          "Concurrent attempts cannot spend the same five materials twice");
+              item_count(first, token, 5, 0) == 0 && item_count(first, token, 5, 1) == 5,
+          "Concurrent batches cannot spend the same twenty-five materials twice");
 }
 
 void migrations(const std::filesystem::path& path) {
@@ -585,6 +692,7 @@ int main() {
     world_progress_restart(temporary.path / "world-progress.sqlite");
     mob_experience(temporary.path / "progression.sqlite");
     equipment_and_crafting(temporary.path / "economy.sqlite");
+    batch_crafting(temporary.path / "batch-craft.sqlite");
     concurrent_crafting(temporary.path / "craft-race.sqlite");
     talent_transactions(temporary.path / "talents.sqlite");
     std::cout

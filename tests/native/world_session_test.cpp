@@ -808,6 +808,32 @@ void equipment_lifecycle(const std::filesystem::path& path) {
     client.send(requests({{8, 7, {5, 6, 5, 0}}}));
     require(client.craft_results.size() == 1 && guests.profile_version(identity) == version,
             "Reliable request retries cannot consume or roll craft materials twice");
+    require(guests.pickup(identity, "batch-fixture", 48, 2, 200).committed,
+            "Cannot seed bulk craft materials");
+    const auto selected = wire::Writer{}.varuint(137).varuint(200).varuint(48).u8(2).bytes;
+    const auto batch_version = guests.profile_version(identity);
+    client.send(requests({{9, 7, selected}}));
+    const auto partial = client.craft_results.back();
+    require(
+        client.craft_results.size() == 2 && partial[1] == 48 && partial[2] == 2 &&
+            partial[4] > 132 && partial[4] <= 137 && partial[3] * 5 <= partial[4] &&
+            partial[0] == (partial[3] != 0) && client.inventory[482] == 200 - partial[4] &&
+            client.inventory[483] == partial[3] &&
+            guests.profile_version(identity) == batch_version + 1,
+        "A wide partial batch must publish one aggregate feedback and matching absolute profile");
+    client.send(requests({{9, 7, selected}}));
+    require(client.craft_results.size() == 2 &&
+                guests.profile_version(identity) == batch_version + 1,
+            "Retransmitting a batch cannot spend or reroll any part of it");
+    const auto remaining = static_cast<std::uint32_t>(client.inventory[482]);
+    const auto all = wire::Writer{}.varuint(remaining).varuint(remaining).varuint(48).u8(2).bytes;
+    client.send(requests({{10, 7, all}}));
+    const auto complete = client.craft_results.back();
+    require(client.craft_results.size() == 3 && client.inventory[482] < 5 &&
+                client.inventory[482] == remaining - complete[4] &&
+                client.inventory[483] == partial[3] + complete[3] &&
+                guests.equipment(identity).back() == florr::store::EquipmentEntry{5, 5, 0},
+            "Craft-all must spend only the selected rarity and preserve equipment");
   }
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(14), garden(), 47, content_catalog());

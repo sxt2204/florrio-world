@@ -199,10 +199,86 @@ try {
   assert.deepEqual(equipment(), saved);
   assert.equal(count(0), 30 - result[2]);
   assert.equal(count(1), result[1]);
+  await page.screenshot({ path: path.join(output, 'restored.png') });
+
+  // Air sorts first in the original craft grid. Exercise real selection and
+  // modifier keys without changing the frozen client's UI or Wasm memory.
+  sql('INSERT INTO inventory(account,type,rarity,count) VALUES(?,48,0,40),(?,48,2,200)', [
+    token,
+    token,
+  ]);
+  sql('UPDATE profiles SET version=version+1 WHERE account=?', [token]);
+  await page.waitForTimeout(500);
+  await click(640, 450);
+  await page.keyboard.press('c');
+  await page.waitForTimeout(500);
+  const airCount = (rarity) =>
+    sql('SELECT count FROM inventory WHERE account=? AND type=48 AND rarity=?', [
+      token,
+      rarity,
+    ])[0]?.[0] ?? 0;
+  const batches = [];
+  const craftAir = async (rarity, selected, action) => {
+    const source = airCount(rarity);
+    const target = airCount(rarity + 1);
+    const fingerprint = `craft/1:48:${rarity}:${selected}:${source}`;
+    await action();
+    const [success, produced, consumed] = (
+      await until(
+        () =>
+          sql(
+            'SELECT success,produced,consumed FROM economy_operations WHERE account=? AND fingerprint=?',
+            [token, fingerprint],
+          ),
+        (rows) => rows.length === 1,
+        `Air batch ${fingerprint}`,
+      )
+    )[0];
+    assert.ok(consumed <= selected && selected - consumed < 5);
+    assert.ok(produced * 5 <= consumed);
+    assert.equal(success, produced > 0 ? 1 : 0);
+    assert.equal(airCount(rarity), source - consumed);
+    assert.equal(airCount(rarity + 1), target + produced);
+    assert.deepEqual(equipment(), saved);
+    batches.push({ rarity, selected, source, produced, consumed });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: path.join(output, `batch-${batches.length}.png`) });
+  };
+  const modifiedClick = async (keys, x, y) => {
+    for (const key of keys) await page.keyboard.down(key);
+    try {
+      await click(x, y);
+    } finally {
+      for (const key of keys.toReversed()) await page.keyboard.up(key);
+    }
+  };
+  await craftAir(0, 10, async () => {
+    await click(123, 725);
+    await page.waitForTimeout(150);
+    await click(123, 725);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(output, 'batch-selected.png') });
+    await click(442, 542);
+  });
+  await craftAir(0, airCount(0), async () => {
+    await modifiedClick(['Shift'], 123, 725);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(output, 'all-selected.png') });
+    await click(442, 542);
+  });
+  assert.ok(airCount(0) < 5);
+  await craftAir(2, 5, () => modifiedClick(['Alt'], 243, 725));
+  await craftAir(2, airCount(2), () => modifiedClick(['Alt', 'Shift'], 243, 725));
+  assert.ok(airCount(2) < 5);
+  const persisted = [0, 1, 2, 3].map(airCount);
+  await page.reload();
+  await enter();
+  assert.deepEqual([0, 1, 2, 3].map(airCount), persisted);
+  assert.deepEqual(equipment(), saved);
   const sessions = await state();
   assert.ok(sessions.every((s) => s.unsupportedTypes === 0));
   assert.deepEqual(observed.errors, []);
-  await page.screenshot({ path: path.join(output, 'restored.png') });
+  await page.screenshot({ path: path.join(output, 'batch-restored.png') });
   await writeFile(
     path.join(output, 'report.json'),
     JSON.stringify(
@@ -210,6 +286,7 @@ try {
         passed: true,
         tutorial: 'complete',
         craft: result,
+        batches,
         equipment: saved,
         errors: observed.errors,
       },
@@ -217,7 +294,7 @@ try {
       2,
     ) + '\n',
   );
-  console.log('Original browser: equip, unequip, reserve swap, craft and refresh passed');
+  console.log('Original browser: equipment, partial/all craft, Alt shortcuts and refresh passed');
   await observed.context.close();
 } catch (error) {
   const page = browser.contexts().flatMap((context) => context.pages())[0];
