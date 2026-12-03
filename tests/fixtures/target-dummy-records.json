@@ -1,0 +1,70 @@
+{
+  "sourceEventsSha256": "2f228c119f1e366c240c0328db58c22814509ac4f8b7e7996cea6e9f3d8fc983",
+  "sourceRecording": "data/local/recording/Target-Dummy",
+  "samples": [
+    {
+      "rarity": 0,
+      "expectedRadius": 25.0,
+      "sequence": 7508,
+      "tick": 48009842,
+      "offset": 420,
+      "recordAndFollowingHex": "cb277b1e59ea804002000000c8410b800000337d2846005c61460000ff000200093900000000000020800000000050297c1e0a"
+    },
+    {
+      "rarity": 1,
+      "expectedRadius": 30.000001907348633,
+      "sequence": 7736,
+      "tick": 48009884,
+      "offset": 642,
+      "recordAndFollowingHex": "0f389e1c59ea804002000100f0410b800000cda43e46339b71460000ff0002000939010000000000208000000000c63b3f1d0a"
+    },
+    {
+      "rarity": 2,
+      "expectedRadius": 37.5,
+      "sequence": 8219,
+      "tick": 48009973,
+      "offset": 56,
+      "recordAndFollowingHex": "87891c1e59ea80400200000016420b800000cd9a5f46cd9476460000ff00020009390200000000002080000000007e0d271e1a"
+    },
+    {
+      "rarity": 3,
+      "expectedRadius": 47.5,
+      "sequence": 8563,
+      "tick": 48010036,
+      "offset": 998,
+      "recordAndFollowingHex": "d0cf131159ea8040020000003e420b80000033637e4633c371460000ff00020009390300000000002080000000000000000069"
+    },
+    {
+      "rarity": 4,
+      "expectedRadius": 75.0,
+      "sequence": 2438,
+      "tick": 48008912,
+      "offset": 255,
+      "recordAndFollowingHex": "e128d01c59ea80400200000096420b80000033e08c4633d892460000ff000200093904000000000020800000000050297c1e0a"
+    },
+    {
+      "rarity": 5,
+      "expectedRadius": 125.0,
+      "sequence": 2438,
+      "tick": 48008912,
+      "offset": 481,
+      "recordAndFollowingHex": "67c1e71859ea804002000000fa420b800000cd688c4633bbac460000ff000200093905000000000020800000000040c5e51a0a"
+    },
+    {
+      "rarity": 6,
+      "expectedRadius": 200.0,
+      "sequence": 3605,
+      "tick": 48009125,
+      "offset": 321,
+      "recordAndFollowingHex": "ce3c841a59ea80400200000048430b800000cde3864666eebf460000ff000200093906000000000020800000000032bd091c1a"
+    },
+    {
+      "rarity": 7,
+      "expectedRadius": 325.0,
+      "sequence": 4724,
+      "tick": 48009328,
+      "offset": 32,
+      "recordAndFollowingHex": "f58e000059ea804002000080a2430b8000006622664600c4be460000ff00020009390700000000002080000000005690b91e1a"
+    }
+  ]
+}

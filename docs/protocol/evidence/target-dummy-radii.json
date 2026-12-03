@@ -1,0 +1,915 @@
+{
+  "schema": "world.recorded-radii/1",
+  "mobType": 57,
+  "tiers": [
+    {
+      "rarity": 0,
+      "sid": "common",
+      "radii": [
+        25.0
+      ],
+      "observationCount": 5,
+      "handles": [
+        511387595
+      ],
+      "samples": [
+        {
+          "sequence": 7508,
+          "connection": "page:89219.19",
+          "relativeMs": 74005,
+          "epoch": 1,
+          "tick": 48009842,
+          "handle": 511387595,
+          "offset": 420,
+          "radiusOffset": 430,
+          "radiusHex": "0000c841",
+          "radius": 25.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 456,
+          "endOffset": 466,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7511,
+          "connection": "page:89219.20",
+          "relativeMs": 74050,
+          "epoch": 1,
+          "tick": 48009843,
+          "handle": 511387595,
+          "offset": 420,
+          "radiusOffset": 430,
+          "radiusHex": "0000c841",
+          "radius": 25.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 456,
+          "endOffset": 466,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7516,
+          "connection": "page:89219.22",
+          "relativeMs": 74089,
+          "epoch": 1,
+          "tick": 48009844,
+          "handle": 511387595,
+          "offset": 416,
+          "radiusOffset": 426,
+          "radiusHex": "0000c841",
+          "radius": 25.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 452,
+          "endOffset": 462,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7523,
+          "connection": "page:89219.23",
+          "relativeMs": 74130,
+          "epoch": 1,
+          "tick": 48009845,
+          "handle": 511387595,
+          "offset": 416,
+          "radiusOffset": 426,
+          "radiusHex": "0000c841",
+          "radius": 25.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 452,
+          "endOffset": 462,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7528,
+          "connection": "page:89219.24",
+          "relativeMs": 74175,
+          "epoch": 1,
+          "tick": 48009846,
+          "handle": 511387595,
+          "offset": 416,
+          "radiusOffset": 426,
+          "radiusHex": "0000c841",
+          "radius": 25.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 452,
+          "endOffset": 462,
+          "opaqueSuffixHex": "00000000208000000000"
+        }
+      ],
+      "ratiosToCommon": [
+        1.0
+      ]
+    },
+    {
+      "rarity": 1,
+      "sid": "unusual",
+      "radii": [
+        30.000001907348633
+      ],
+      "observationCount": 5,
+      "handles": [
+        480131087
+      ],
+      "samples": [
+        {
+          "sequence": 7736,
+          "connection": "page:89219.22",
+          "relativeMs": 75785,
+          "epoch": 1,
+          "tick": 48009884,
+          "handle": 480131087,
+          "offset": 642,
+          "radiusOffset": 652,
+          "radiusHex": "0100f041",
+          "radius": 30.000001907348633,
+          "componentMask": 37781738,
+          "prefixEndOffset": 678,
+          "endOffset": 688,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7743,
+          "connection": "page:89219.23",
+          "relativeMs": 75821,
+          "epoch": 1,
+          "tick": 48009885,
+          "handle": 480131087,
+          "offset": 642,
+          "radiusOffset": 652,
+          "radiusHex": "0100f041",
+          "radius": 30.000001907348633,
+          "componentMask": 37781738,
+          "prefixEndOffset": 678,
+          "endOffset": 688,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7748,
+          "connection": "page:89219.24",
+          "relativeMs": 75868,
+          "epoch": 1,
+          "tick": 48009886,
+          "handle": 480131087,
+          "offset": 642,
+          "radiusOffset": 652,
+          "radiusHex": "0100f041",
+          "radius": 30.000001907348633,
+          "componentMask": 37781738,
+          "prefixEndOffset": 678,
+          "endOffset": 688,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7757,
+          "connection": "page:89219.20",
+          "relativeMs": 75985,
+          "epoch": 1,
+          "tick": 48009888,
+          "handle": 480131087,
+          "offset": 582,
+          "radiusOffset": 592,
+          "radiusHex": "0100f041",
+          "radius": 30.000001907348633,
+          "componentMask": 37781738,
+          "prefixEndOffset": 618,
+          "endOffset": 628,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 7760,
+          "connection": "page:89219.19",
+          "relativeMs": 75985,
+          "epoch": 1,
+          "tick": 48009887,
+          "handle": 480131087,
+          "offset": 582,
+          "radiusOffset": 592,
+          "radiusHex": "0100f041",
+          "radius": 30.000001907348633,
+          "componentMask": 37781738,
+          "prefixEndOffset": 618,
+          "endOffset": 628,
+          "opaqueSuffixHex": "00000000208000000000"
+        }
+      ],
+      "ratiosToCommon": [
+        1.2000000762939453
+      ]
+    },
+    {
+      "rarity": 2,
+      "sid": "rare",
+      "radii": [
+        37.5
+      ],
+      "observationCount": 5,
+      "handles": [
+        505186695
+      ],
+      "samples": [
+        {
+          "sequence": 8219,
+          "connection": "page:89219.20",
+          "relativeMs": 79524,
+          "epoch": 1,
+          "tick": 48009973,
+          "handle": 505186695,
+          "offset": 56,
+          "radiusOffset": 66,
+          "radiusHex": "00001642",
+          "radius": 37.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 92,
+          "endOffset": 102,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8230,
+          "connection": "page:89219.23",
+          "relativeMs": 79655,
+          "epoch": 1,
+          "tick": 48009975,
+          "handle": 505186695,
+          "offset": 56,
+          "radiusOffset": 66,
+          "radiusHex": "00001642",
+          "radius": 37.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 92,
+          "endOffset": 102,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8233,
+          "connection": "page:89219.24",
+          "relativeMs": 79655,
+          "epoch": 1,
+          "tick": 48009976,
+          "handle": 505186695,
+          "offset": 56,
+          "radiusOffset": 66,
+          "radiusHex": "00001642",
+          "radius": 37.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 92,
+          "endOffset": 102,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8238,
+          "connection": "page:89219.19",
+          "relativeMs": 79692,
+          "epoch": 1,
+          "tick": 48009977,
+          "handle": 505186695,
+          "offset": 65,
+          "radiusOffset": 75,
+          "radiusHex": "00001642",
+          "radius": 37.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 101,
+          "endOffset": 111,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8276,
+          "connection": "page:89219.22",
+          "relativeMs": 80027,
+          "epoch": 1,
+          "tick": 48009974,
+          "handle": 505186695,
+          "offset": 52,
+          "radiusOffset": 62,
+          "radiusHex": "00001642",
+          "radius": 37.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 88,
+          "endOffset": 98,
+          "opaqueSuffixHex": "00000000208000000000"
+        }
+      ],
+      "ratiosToCommon": [
+        1.5
+      ]
+    },
+    {
+      "rarity": 3,
+      "sid": "epic",
+      "radii": [
+        47.5
+      ],
+      "observationCount": 10,
+      "handles": [
+        286511056
+      ],
+      "samples": [
+        {
+          "sequence": 8563,
+          "connection": "page:89219.24",
+          "relativeMs": 82174,
+          "epoch": 1,
+          "tick": 48010036,
+          "handle": 286511056,
+          "offset": 998,
+          "radiusOffset": 1008,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1034,
+          "endOffset": 1044,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8572,
+          "connection": "page:89219.19",
+          "relativeMs": 82277,
+          "epoch": 1,
+          "tick": 48010037,
+          "handle": 286511056,
+          "offset": 975,
+          "radiusOffset": 985,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1011,
+          "endOffset": 1021,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8575,
+          "connection": "page:89219.20",
+          "relativeMs": 82277,
+          "epoch": 1,
+          "tick": 48010038,
+          "handle": 286511056,
+          "offset": 951,
+          "radiusOffset": 961,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 987,
+          "endOffset": 997,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8585,
+          "connection": "page:89219.22",
+          "relativeMs": 82342,
+          "epoch": 1,
+          "tick": 48010039,
+          "handle": 286511056,
+          "offset": 956,
+          "radiusOffset": 966,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 992,
+          "endOffset": 1002,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 8588,
+          "connection": "page:89219.23",
+          "relativeMs": 82343,
+          "epoch": 1,
+          "tick": 48010040,
+          "handle": 286511056,
+          "offset": 1000,
+          "radiusOffset": 1010,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1036,
+          "endOffset": 1046,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 9653,
+          "connection": "page:89219.24",
+          "relativeMs": 90584,
+          "epoch": 1,
+          "tick": 48010236,
+          "handle": 286511056,
+          "offset": 972,
+          "radiusOffset": 982,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1008,
+          "endOffset": 1018,
+          "opaqueSuffixHex": "00000000208000000600"
+        },
+        {
+          "sequence": 9661,
+          "connection": "page:89219.19",
+          "relativeMs": 90665,
+          "epoch": 1,
+          "tick": 48010237,
+          "handle": 286511056,
+          "offset": 984,
+          "radiusOffset": 994,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1020,
+          "endOffset": 1030,
+          "opaqueSuffixHex": "00000000208000000600"
+        },
+        {
+          "sequence": 9664,
+          "connection": "page:89219.20",
+          "relativeMs": 90665,
+          "epoch": 1,
+          "tick": 48010238,
+          "handle": 286511056,
+          "offset": 998,
+          "radiusOffset": 1008,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1034,
+          "endOffset": 1044,
+          "opaqueSuffixHex": "00000000208000000600"
+        },
+        {
+          "sequence": 9669,
+          "connection": "page:89219.22",
+          "relativeMs": 90697,
+          "epoch": 1,
+          "tick": 48010239,
+          "handle": 286511056,
+          "offset": 994,
+          "radiusOffset": 1004,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1030,
+          "endOffset": 1040,
+          "opaqueSuffixHex": "00000000208000000600"
+        },
+        {
+          "sequence": 9674,
+          "connection": "page:89219.23",
+          "relativeMs": 90738,
+          "epoch": 1,
+          "tick": 48010240,
+          "handle": 286511056,
+          "offset": 991,
+          "radiusOffset": 1001,
+          "radiusHex": "00003e42",
+          "radius": 47.5,
+          "componentMask": 37781738,
+          "prefixEndOffset": 1027,
+          "endOffset": 1037,
+          "opaqueSuffixHex": "00000000208000000600"
+        }
+      ],
+      "ratiosToCommon": [
+        1.9
+      ]
+    },
+    {
+      "rarity": 4,
+      "sid": "legendary",
+      "radii": [
+        75.0
+      ],
+      "observationCount": 9,
+      "handles": [
+        483404001
+      ],
+      "samples": [
+        {
+          "sequence": 2438,
+          "connection": "page:89219.23",
+          "relativeMs": 34787,
+          "epoch": 1,
+          "tick": 48008912,
+          "handle": 483404001,
+          "offset": 255,
+          "radiusOffset": 265,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 291,
+          "endOffset": 301,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 2443,
+          "connection": "page:89219.19",
+          "relativeMs": 34834,
+          "epoch": 1,
+          "tick": 48008913,
+          "handle": 483404001,
+          "offset": 255,
+          "radiusOffset": 265,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 291,
+          "endOffset": 301,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 2450,
+          "connection": "page:89219.20",
+          "relativeMs": 34876,
+          "epoch": 1,
+          "tick": 48008914,
+          "handle": 483404001,
+          "offset": 246,
+          "radiusOffset": 256,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 282,
+          "endOffset": 292,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 2458,
+          "connection": "page:89219.22",
+          "relativeMs": 34913,
+          "epoch": 1,
+          "tick": 48008915,
+          "handle": 483404001,
+          "offset": 246,
+          "radiusOffset": 256,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 282,
+          "endOffset": 292,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 9196,
+          "connection": "page:89219.20",
+          "relativeMs": 87084,
+          "epoch": 1,
+          "tick": 48010153,
+          "handle": 483404001,
+          "offset": 723,
+          "radiusOffset": 733,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 759,
+          "endOffset": 769,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 9201,
+          "connection": "page:89219.22",
+          "relativeMs": 87125,
+          "epoch": 1,
+          "tick": 48010154,
+          "handle": 483404001,
+          "offset": 708,
+          "radiusOffset": 718,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 744,
+          "endOffset": 754,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 9206,
+          "connection": "page:89219.23",
+          "relativeMs": 87167,
+          "epoch": 1,
+          "tick": 48010155,
+          "handle": 483404001,
+          "offset": 618,
+          "radiusOffset": 628,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 654,
+          "endOffset": 664,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 9213,
+          "connection": "page:89219.24",
+          "relativeMs": 87214,
+          "epoch": 1,
+          "tick": 48010156,
+          "handle": 483404001,
+          "offset": 607,
+          "radiusOffset": 617,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 643,
+          "endOffset": 653,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 9223,
+          "connection": "page:89219.19",
+          "relativeMs": 87299,
+          "epoch": 1,
+          "tick": 48010157,
+          "handle": 483404001,
+          "offset": 603,
+          "radiusOffset": 613,
+          "radiusHex": "00009642",
+          "radius": 75.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 639,
+          "endOffset": 649,
+          "opaqueSuffixHex": "00000000208000000000"
+        }
+      ],
+      "ratiosToCommon": [
+        3.0
+      ]
+    },
+    {
+      "rarity": 5,
+      "sid": "mythic",
+      "radii": [
+        125.0
+      ],
+      "observationCount": 4,
+      "handles": [
+        417841511
+      ],
+      "samples": [
+        {
+          "sequence": 2438,
+          "connection": "page:89219.23",
+          "relativeMs": 34787,
+          "epoch": 1,
+          "tick": 48008912,
+          "handle": 417841511,
+          "offset": 481,
+          "radiusOffset": 491,
+          "radiusHex": "0000fa42",
+          "radius": 125.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 517,
+          "endOffset": 527,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 2443,
+          "connection": "page:89219.19",
+          "relativeMs": 34834,
+          "epoch": 1,
+          "tick": 48008913,
+          "handle": 417841511,
+          "offset": 481,
+          "radiusOffset": 491,
+          "radiusHex": "0000fa42",
+          "radius": 125.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 517,
+          "endOffset": 527,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 2450,
+          "connection": "page:89219.20",
+          "relativeMs": 34876,
+          "epoch": 1,
+          "tick": 48008914,
+          "handle": 417841511,
+          "offset": 472,
+          "radiusOffset": 482,
+          "radiusHex": "0000fa42",
+          "radius": 125.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 508,
+          "endOffset": 518,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 2458,
+          "connection": "page:89219.22",
+          "relativeMs": 34913,
+          "epoch": 1,
+          "tick": 48008915,
+          "handle": 417841511,
+          "offset": 472,
+          "radiusOffset": 482,
+          "radiusHex": "0000fa42",
+          "radius": 125.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 508,
+          "endOffset": 518,
+          "opaqueSuffixHex": "00000000208000000000"
+        }
+      ],
+      "ratiosToCommon": [
+        5.0
+      ]
+    },
+    {
+      "rarity": 6,
+      "sid": "ultra",
+      "radii": [
+        200.0
+      ],
+      "observationCount": 5,
+      "handles": [
+        444873934
+      ],
+      "samples": [
+        {
+          "sequence": 3605,
+          "connection": "page:89219.23",
+          "relativeMs": 43694,
+          "epoch": 1,
+          "tick": 48009125,
+          "handle": 444873934,
+          "offset": 321,
+          "radiusOffset": 331,
+          "radiusHex": "00004843",
+          "radius": 200.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 357,
+          "endOffset": 367,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 3613,
+          "connection": "page:89219.24",
+          "relativeMs": 43746,
+          "epoch": 1,
+          "tick": 48009126,
+          "handle": 444873934,
+          "offset": 321,
+          "radiusOffset": 331,
+          "radiusHex": "00004843",
+          "radius": 200.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 357,
+          "endOffset": 367,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 3618,
+          "connection": "page:89219.19",
+          "relativeMs": 43779,
+          "epoch": 1,
+          "tick": 48009127,
+          "handle": 444873934,
+          "offset": 321,
+          "radiusOffset": 331,
+          "radiusHex": "00004843",
+          "radius": 200.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 357,
+          "endOffset": 367,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 3624,
+          "connection": "page:89219.20",
+          "relativeMs": 43821,
+          "epoch": 1,
+          "tick": 48009128,
+          "handle": 444873934,
+          "offset": 367,
+          "radiusOffset": 377,
+          "radiusHex": "00004843",
+          "radius": 200.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 403,
+          "endOffset": 413,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 3629,
+          "connection": "page:89219.22",
+          "relativeMs": 43860,
+          "epoch": 1,
+          "tick": 48009129,
+          "handle": 444873934,
+          "offset": 367,
+          "radiusOffset": 377,
+          "radiusHex": "00004843",
+          "radius": 200.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 403,
+          "endOffset": 413,
+          "opaqueSuffixHex": "00000000208000000000"
+        }
+      ],
+      "ratiosToCommon": [
+        8.0
+      ]
+    },
+    {
+      "rarity": 7,
+      "sid": "super",
+      "radii": [
+        325.0
+      ],
+      "observationCount": 5,
+      "handles": [
+        36597
+      ],
+      "samples": [
+        {
+          "sequence": 4724,
+          "connection": "page:89219.20",
+          "relativeMs": 52283,
+          "epoch": 1,
+          "tick": 48009328,
+          "handle": 36597,
+          "offset": 32,
+          "radiusOffset": 42,
+          "radiusHex": "0080a243",
+          "radius": 325.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 68,
+          "endOffset": 78,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 4731,
+          "connection": "page:89219.22",
+          "relativeMs": 52392,
+          "epoch": 1,
+          "tick": 48009329,
+          "handle": 36597,
+          "offset": 32,
+          "radiusOffset": 42,
+          "radiusHex": "0080a243",
+          "radius": 325.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 68,
+          "endOffset": 78,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 4734,
+          "connection": "page:89219.23",
+          "relativeMs": 52392,
+          "epoch": 1,
+          "tick": 48009330,
+          "handle": 36597,
+          "offset": 36,
+          "radiusOffset": 46,
+          "radiusHex": "0080a243",
+          "radius": 325.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 72,
+          "endOffset": 82,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 4739,
+          "connection": "page:89219.24",
+          "relativeMs": 52411,
+          "epoch": 1,
+          "tick": 48009331,
+          "handle": 36597,
+          "offset": 36,
+          "radiusOffset": 46,
+          "radiusHex": "0080a243",
+          "radius": 325.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 72,
+          "endOffset": 82,
+          "opaqueSuffixHex": "00000000208000000000"
+        },
+        {
+          "sequence": 4744,
+          "connection": "page:89219.19",
+          "relativeMs": 52453,
+          "epoch": 1,
+          "tick": 48009332,
+          "handle": 36597,
+          "offset": 36,
+          "radiusOffset": 46,
+          "radiusHex": "0080a243",
+          "radius": 325.0,
+          "componentMask": 37781738,
+          "prefixEndOffset": 72,
+          "endOffset": 82,
+          "opaqueSuffixHex": "00000000208000000000"
+        }
+      ],
+      "ratiosToCommon": [
+        13.0
+      ]
+    }
+  ],
+  "unobservedRarities": [
+    "eternal",
+    "unique"
+  ],
+  "limitations": [
+    "Full-record scanning matches a known component prefix and checks the following boundary; it is not a complete world parser.",
+    "Unknown suffix bytes are retained opaquely. Sparse records require an explicit handle and stop at unknown fields.",
+    "Wire radius is observed; generalizing its rarity ratios to other species is a simulation policy, not a measurement of those species.",
+    "Sort trajectories by logical epoch/tick; sequence and extension time describe physical arrival order."
+  ],
+  "eventsSha256": "2f228c119f1e366c240c0328db58c22814509ac4f8b7e7996cea6e9f3d8fc983",
+  "recording": "data/local/recording/Target-Dummy",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3"
+}

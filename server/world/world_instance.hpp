@@ -351,14 +351,15 @@ class WorldInstance {
   [[nodiscard]] std::uint64_t tick() const { return tick_; }
   [[nodiscard]] const sim::EntityStore& bodies() const { return store_; }
   [[nodiscard]] sim::EntityStore& bodies() {
-    interest_index_current_ = false;
+    interest_index_state_ = InterestIndex::unavailable;
     return store_;
   }
   [[nodiscard]] const sim::PlayerRegistry& players() const { return players_; }
   [[nodiscard]] sim::PlayerRegistry& players() { return players_; }
   [[nodiscard]] const sim::LifeAuthority& authority() const { return authority_; }
   [[nodiscard]] sim::LifeAuthority& authority() { return authority_; }
-  [[nodiscard]] const std::vector<WorldEvent>& events() const { return events_; }
+  [[nodiscard]] const std::deque<WorldEvent>& events() const { return events_; }
+  [[nodiscard]] std::deque<WorldEvent>::const_iterator events_after(std::uint64_t cursor) const;
   [[nodiscard]] const std::vector<DroppedItem>& drops() const { return drops_; }
   [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
   [[nodiscard]] double elapsed() const { return elapsed_; }
@@ -529,7 +530,7 @@ class WorldInstance {
                      double cooldown = 600);
   void separate_players();
   void apply_fixture(std::string_view name);
-  void rebuild_index(bool for_projection);
+  void rebuild_index(bool include_dead) const;
   std::optional<core::Vec2> available_spawn(core::AccountId account = {}) const;
   std::optional<core::Vec2> safe_near(core::Vec2 center, double radius,
                                       const MapShape* region = nullptr,
@@ -549,6 +550,9 @@ class WorldInstance {
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
   std::map<core::EntityId, MobBrain> mob_brains_;
+  // Built on the first summon check of a tick, then maintained as mobs spawn
+  // or are removed so all summoners see the same world-wide cap.
+  std::optional<std::map<Mob, int>> summon_populations_;
   std::map<core::LifeId, PlayerStats> stats_;
   std::map<core::LifeId, double> mana_;
   std::vector<PetalSlot> petal_slots_;
@@ -570,7 +574,7 @@ class WorldInstance {
   std::map<core::ConnectionId, core::LifeId> respawn_queue_;
   std::deque<core::AccountId> expire_queue_;
   std::vector<DroppedItem> drops_;
-  std::vector<WorldEvent> events_;
+  std::deque<WorldEvent> events_;
   std::vector<DamageEvent> pending_health_;
   std::map<core::EntityId, std::map<core::AccountId, double>> contributions_;
   std::map<core::EntityId, DamageEvent> last_damage_;
@@ -582,8 +586,9 @@ class WorldInstance {
   std::uint64_t drop_sequence_{};
   std::uint64_t event_sequence_{};
   double elapsed_{};
-  core::QuadTree entity_index_;
-  bool interest_index_current_{};
+  enum class InterestIndex { unavailable, pending, current };
+  mutable core::QuadTree entity_index_;
+  mutable InterestIndex interest_index_state_{InterestIndex::unavailable};
   struct SpawnSlot {
     const MapSpawnArea* area{};
     double next_spawn{};

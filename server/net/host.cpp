@@ -107,7 +107,8 @@ struct Host {
     });
     configure_instance(world, combat_rules);
     configure_dev_access();
-    schedule_world();
+    schedule_world(asio::steady_timer::clock_type::now() +
+                   std::chrono::nanoseconds(intervals.simulation_step));
   }
   void configure_instance(florr::world::WorldInstance& instance,
                           const florr::world::CombatRules& combat_rules) {
@@ -127,16 +128,21 @@ struct Host {
     });
   }
   void configure_dev_access();
-  void schedule_world() {
-    world_timer.expires_after(std::chrono::nanoseconds(intervals.simulation_step));
-    world_timer.async_wait([this](beast::error_code error) {
+  void schedule_world(asio::steady_timer::time_point deadline) {
+    world_timer.expires_at(deadline);
+    world_timer.async_wait([this, deadline](beast::error_code error) {
       if (error) {
         return;
       }
       if (!manual_clock) {
         advance_world(1);
       }
-      schedule_world();
+      const auto interval = std::chrono::nanoseconds(intervals.simulation_step);
+      const auto next = deadline + interval;
+      const auto now = asio::steady_timer::clock_type::now();
+      // Keep normal ticks on the steady clock. After an overrun, allow I/O
+      // to run before resuming the fixed simulation step.
+      schedule_world(next > now ? next : now + interval);
     });
   }
   void advance_world(std::size_t steps) {

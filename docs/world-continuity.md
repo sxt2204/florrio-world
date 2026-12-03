@@ -23,7 +23,7 @@
 
 原地图的 `team`、延时、难度、密度和 force/max 原值均保留。`team=2` 的官方敌友含义、别名内部成员权重、睡眠/降频及自然消失时限尚无原服样本，不能据本地模拟计入官方一致率。NPC、召唤及分节使用已有行为/owner 管线，只有标记 `spawn_area` 的自然实体消耗该区域人口；删除召唤或投影不会释放无关区域的名额。完整活动/实例脚本属于 W4/W7。
 
-Target Dummy 是 map-only 类型，原客户端 kind=57，独立于 83 个正常 mob ID。静态英文 wiki 给出的 HP `10^10`、每 tick 回满、静止/无击退、伤害和护甲表被单列使用；半径25、无经济奖励仍为本地选择。未猜测原件 Last/Total/DPS 专用字段。训练场和 Jungle 的点生成不以 Rock 替代木桩，也不将木桩静默丢弃。
+Target Dummy 是 map-only 类型，原客户端 kind=57，独立于 83 个正常 mob ID。静态英文 wiki 给出的 HP `10^10`、每 tick 回满、静止/无击退、伤害和护甲表被单列使用；Common–Super 的半径根据 `Target-Dummy` 录制改为 25、30、37.5、47.5、75、125、200、325，同时用于显示、碰撞和出生空间校验，原始 f32 与帧位置见[录制证据](protocol/evidence/target-dummy-radii.json)。普通 mob 保留各自 Common 基础半径，使用相同比例是本地规则；未录到的 Eternal/Unique 和无经济奖励仍沿用原本地配置。未猜测原件 Last/Total/DPS 专用字段。点生成不以 Rock 替代木桩，也不将木桩静默丢弃。
 
 `world_continuity_test` 覆盖固定种子、无人补生、观察者离开不改变实体、重叠点阻塞、force/max、全29图和11点语义。额外以512个种子产生4096个自然样本：Ladybug 3053，Common 85、Unusual 3300、Rare 709、其余2，比较显式1:3种类权重和本地 difficulty10 分布；该统计只验证本地声明的算法，不是官方概率采样。
 

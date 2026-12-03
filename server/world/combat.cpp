@@ -500,26 +500,28 @@ void WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
   for (int index = 0; index < bounces; ++index) {
     core::EntityId best{};
     double best_distance = radius;
-    for (const auto& body : store_.snapshot()) {
-      if (!body.alive || hit.count(body.id) != 0) {
-        continue;
+    store_.for_each([&](const sim::Body& body) {
+      const auto offset = body.position - origin;
+      if (!body.alive || std::abs(offset.x) > best_distance ||
+          std::abs(offset.y) > best_distance || hit.contains(body.id)) {
+        return;
       }
       const auto* target = profile(body.id);
       if (!target) {
-        continue;
+        return;
       }
       if (!(is_hostile_mob_body(*target) || (target->kind == EntityKind::player))) {
-        continue;
+        return;
       }
       if (target->kind == EntityKind::player && !owner.valid()) {
-        continue;
+        return;
       }
-      const double distance = (body.position - origin).length();
+      const double distance = offset.length();
       if (distance <= best_distance) {
         best = body.id;
         best_distance = distance;
       }
-    }
+    });
     if (!best.valid()) {
       break;
     }
@@ -584,6 +586,8 @@ core::EntityId WorldInstance::spawn_ground_petal(Petal kind, Rarity rarity, core
 void WorldInstance::update_ground_petals(double dt) {
   (void)dt;
   std::vector<core::EntityId> expired;
+  std::vector<std::size_t> candidates;
+  bool indexed = false;
   for (auto& [entity, value] : profiles_) {
     if (value.kind != EntityKind::petal || value.orbit) {
       continue;
@@ -598,31 +602,31 @@ void WorldInstance::update_ground_petals(double dt) {
       continue;
     }
     const auto& behavior_value = petal_behavior(value.petal);
-    if (!behavior_value.defined) {
+    const auto ability = behavior_value.ability;
+    if (!behavior_value.defined || (ability != PetalAbility::web &&
+                                    ability != PetalAbility::poison &&
+                                    ability != PetalAbility::radiation)) {
       continue;
     }
     const double radius = std::max(value.effect_radius, value.radius);
-    for (const auto& other : store_.snapshot()) {
+    const auto apply_effect = [&](const sim::Body& other) {
       if (other.id == entity || !other.alive) {
-        continue;
+        return;
       }
       auto* target = profile(other.id);
-      if (!target) {
-        continue;
-      }
-      if ((other.position - body->position).length() > radius + target->radius) {
-        continue;
+      if (!target || (other.position - body->position).length() > radius + target->radius) {
+        return;
       }
       if (target->kind == EntityKind::mob) {
         const auto found = mob_brains_.find(other.id);
         if (found != mob_brains_.end() && found->second.behavior &&
             found->second.behavior->defends(MobDefenseKind::immune_web)) {
-          continue;
+          return;
         }
       }
-      if (behavior_value.ability == PetalAbility::web) {
+      if (ability == PetalAbility::web) {
         if (target->kind != EntityKind::mob && target->kind != EntityKind::player) {
-          continue;
+          return;
         }
         const double factor = web_slow_factor(value.rarity, target->rarity);
         if (target->status.slow_until <= elapsed_ || factor < target->status.slow_factor) {
@@ -641,21 +645,34 @@ void WorldInstance::update_ground_petals(double dt) {
           apply_damage(event);
           target->status.shock_until = elapsed_ + 0.25;
         }
-      } else if (behavior_value.ability == PetalAbility::poison ||
-                 behavior_value.ability == PetalAbility::radiation) {
+      } else {
         if (value.hostile ? target->kind != EntityKind::player : target->kind != EntityKind::mob) {
-          continue;
+          return;
         }
         DamageEvent event;
         event.target = other.id;
         event.amount = -value.damage;
-        event.kind = behavior_value.ability == PetalAbility::poison ? DamageKind::poison
-                                                                    : DamageKind::radiation;
-        event.cause = value.hostile                                    ? "mob-pollen"
-                      : behavior_value.ability == PetalAbility::poison ? "pollen-poison"
-                                                                       : "radiation";
+        event.kind = ability == PetalAbility::poison ? DamageKind::poison : DamageKind::radiation;
+        event.cause = value.hostile                 ? "mob-pollen"
+                      : ability == PetalAbility::poison ? "pollen-poison"
+                                                        : "radiation";
         apply_damage(event);
       }
+    };
+    const auto area = core::aabb_around(body->position, radius);
+    if (area.valid() && area.intersects(entity_index_.bounds())) {
+      if (!indexed) {
+        rebuild_index(false);
+        indexed = true;
+      }
+      entity_index_.query(area, candidates);
+      for (const auto candidate : candidates) {
+        if (const auto* other = store_.find_slot(candidate)) {
+          apply_effect(*other);
+        }
+      }
+    } else {
+      store_.for_each(apply_effect);
     }
     if (behavior_value.ability == PetalAbility::web) {
       // The patch keeps refreshing its own lifetime while it is alive.
@@ -704,34 +721,30 @@ void WorldInstance::explode_petal(core::EntityId entity, EntityProfile& petal,
 }
 
 void WorldInstance::resolve_contacts(double dt) {
-  const auto bodies = store_.snapshot();
-  std::map<std::size_t, core::EntityId> by_slot;
-  for (const auto& body : bodies) {
-    by_slot.emplace(body.id.slot, body.id);
-  }
+  std::vector<std::size_t> candidates;
   std::vector<core::EntityId> spent_projectiles;
   std::vector<std::pair<core::EntityId, core::EntityId>> body_contacts;
   std::vector<core::EntityId> broken_petals;
   std::vector<core::EntityId> lightning_hits;
 
-  for (const auto& snapshot : bodies) {
-    auto* first = store_.find(snapshot.id);
-    auto* first_profile = profile(snapshot.id);
-    if (!first || !first->alive || !first_profile) {
-      continue;
+  store_.for_each([&](const sim::Body& body) {
+    const auto* first = &body;
+    const auto* first_profile = profile(body.id);
+    if (!first->alive || !first_profile) {
+      return;
     }
     const bool orbiting_petal = first_profile->kind == EntityKind::petal && first_profile->orbit;
     const bool projectile = first_profile->kind == EntityKind::projectile;
     const bool player = first_profile->kind == EntityKind::player;
     if (!orbiting_petal && !projectile && !player) {
-      continue;
+      return;
     }
     if (projectile && !first_profile->owner.valid() && !first_profile->hostile) {
-      continue;
+      return;
     }
     const bool hostile_projectile = projectile && first_profile->hostile;
     if (projectile && first_profile->lifetime <= 0) {
-      continue;
+      return;
     }
 
     const auto previous = first_profile->previous_position;
@@ -740,24 +753,23 @@ void WorldInstance::resolve_contacts(double dt) {
                            std::min(previous.y, first->position.y) - envelope,
                            std::max(previous.x, first->position.x) + envelope,
                            std::max(previous.y, first->position.y) + envelope};
-    std::vector<std::size_t> candidates;
     entity_index_.query(broad, candidates);
     if (projectile) {
       std::stable_sort(candidates.begin(), candidates.end(), [&](auto left, auto right) {
-        const auto* left_body = store_.find(by_slot.at(left));
-        const auto* right_body = store_.find(by_slot.at(right));
+        const auto* left_body = store_.find_slot(left);
+        const auto* right_body = store_.find_slot(right);
         return segment_fraction(previous, first->position, left_body->position) <
                segment_fraction(previous, first->position, right_body->position);
       });
     }
     for (const auto candidate : candidates) {
-      const auto target = by_slot.at(candidate);
-      if (target == snapshot.id) {
+      const auto* second = store_.find_slot(candidate);
+      if (!second || !second->alive || second->id == body.id) {
         continue;
       }
-      auto* second = store_.find(target);
-      auto* second_profile = profile(target);
-      if (!second || !second->alive || !second_profile) {
+      const auto target = second->id;
+      const auto* second_profile = profile(target);
+      if (!second_profile) {
         continue;
       }
       if (second_profile->kind == EntityKind::drop) {
@@ -843,7 +855,7 @@ void WorldInstance::resolve_contacts(double dt) {
         break;
       }
     }
-  }
+  });
   for (const auto& [flower_id, mob_id] : body_contacts) {
     auto* flower = store_.find(flower_id);
     auto* mob = store_.find(mob_id);

@@ -12,7 +12,7 @@
 | 2 | varuint | epoch；`f4027` 丢弃旧 epoch，较高 epoch 重置世界 |
 | 3 | varuint | tick；`f1412` 写 `STATE+1356` |
 | 4 | varuint | 客户端可靠请求累计 ACK；写 `STATE+1436` |
-| 5 | varuint | 后续删除区的字节数，不是删除数量 |
+| 5 | varuint | 原样记录为 blockBytes；官方录像中包含实体数据，不能按删除区长度跳过 |
 | 6 | 删除区 | varuint 删除数量、一个未知 skip 字节、每项 u32le handle |
 | 7 | u8 | 第二个未知 skip 字节；当前本地 writer 发 0 |
 | 8 | 实体记录序列 | 见下一节 |

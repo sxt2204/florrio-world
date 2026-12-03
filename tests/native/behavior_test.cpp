@@ -122,9 +122,21 @@ void web_ground_patch() {
   if (!patch.valid()) return;
   const auto position = instance->bodies().find(patch)->position;
   const auto beetle = instance->spawn_mob_from_catalog(w::Mob::beetle, w::Rarity::common, position);
+  const auto* patch_profile = instance->profile(patch);
+  const double radius = std::max(patch_profile->effect_radius, patch_profile->radius);
+  const auto overlapping =
+      instance->spawn_mob(w::Mob::beetle, position + core::Vec2{radius + 16, 0}, 32, 100);
+  const auto outside =
+      instance->spawn_mob(w::Mob::beetle, position + core::Vec2{radius + 40, 0}, 32, 100);
+  instance->profile(overlapping)->status.shock_until = instance->elapsed() + 1;
+  instance->profile(outside)->status.shock_until = instance->elapsed() + 1;
   step(*instance, 2);
   const auto* slowed = instance->profile(beetle);
   check(slowed != nullptr && slowed->status.slow_until > 0, "the web slows mobs inside it");
+  check(instance->profile(overlapping)->status.slow_until > 0,
+        "the web includes mobs whose collision radius overlaps the patch");
+  check(instance->profile(outside)->status.slow_until == 0,
+        "the web excludes mobs outside the patch");
 }
 
 // Mobs use their own projectiles: Hornet missiles are hostile entities.

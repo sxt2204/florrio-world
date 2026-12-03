@@ -1,6 +1,7 @@
 #include "world/world_instance.hpp"
 
 #include "world/combat_math.hpp"
+#include "world/rarity_radius.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -30,8 +31,7 @@ std::uint64_t first_life(core::WorldInstanceId id) {
 }
 
 double mob_radius_for_rarity(const MobDefinition& definition, Rarity rarity) {
-  constexpr double radius_increase_per_tier = 0.15;
-  return definition.simulation_radius * (1.0 + radius_increase_per_tier * client_rarity(rarity));
+  return radius_for_rarity(definition.simulation_radius, rarity);
 }
 
 // Interpolate Garden's difficulty bands. Relative rarity weights and
@@ -359,7 +359,7 @@ bool WorldInstance::detach_transfer(core::AccountId account, core::LifeId expect
   remove_owned_entities(expected_life);
   remove_orphans();
   record("transfer-detached", {}, expected_life, map_->spawn_point());
-  interest_index_current_ = false;
+  interest_index_state_ = InterestIndex::unavailable;
   return true;
 }
 
@@ -398,7 +398,7 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
   equip_initial_petals(result.life);
   input_queue_.erase(incoming.connection);
   record("transfer-accepted", result.body, result.life, position, 0, map_->map_id());
-  interest_index_current_ = false;
+  interest_index_state_ = InterestIndex::unavailable;
   return true;
 }
 
@@ -1117,7 +1117,7 @@ void WorldInstance::update_spawn_areas() {
         break;
       }
       const double radius = definition ? mob_radius_for_rarity(*definition, *rarity)
-                                       : map_object_definition(choice->map_object).radius;
+                                       : map_object_radius_for_rarity(choice->map_object, *rarity);
       bool spawned = false;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
         ++slot.attempted_positions;
@@ -1188,17 +1188,15 @@ std::vector<SpawnAreaStatus> WorldInstance::spawn_area_status() const {
   return result;
 }
 
-void WorldInstance::rebuild_index(bool for_projection) {
+void WorldInstance::rebuild_index(bool include_dead) const {
   entity_index_.clear();
-  for (const auto& body : store_.snapshot()) {
-    const auto* value = profile(body.id);
-    if (body.alive || for_projection) {
+  store_.for_each([&](const sim::Body& body) {
+    if (body.alive || include_dead) {
+      const auto* value = profile(body.id);
       entity_index_.insert(body.id.slot,
                            core::aabb_around(body.position, value ? value->radius : 25));
     }
-  }
-  entity_index_.compact();
-  interest_index_current_ = for_projection;
+  });
 }
 
 void WorldInstance::step(double dt) {
@@ -1207,7 +1205,8 @@ void WorldInstance::step(double dt) {
     throw std::invalid_argument("World step requires a bounded positive interval and tick");
   }
   ++tick_;
-  interest_index_current_ = false;
+  interest_index_state_ = InterestIndex::unavailable;
+  summon_populations_.reset();
   elapsed_ += dt;
   // Names are display-only and never change collision or combat. Apply them
   // before this tick's joins so a new player profile carries its nickname.
@@ -1334,7 +1333,9 @@ void WorldInstance::step(double dt) {
   commit_mob_defeats();
   collect_drops();
   update_spawn_areas();
-  rebuild_index(true);
+  // Most ticks and unobserved maps do not publish. Build the post-step
+  // index only on the first interest query for this tick.
+  interest_index_state_ = InterestIndex::pending;
   std::erase_if(last_damage_, [this](const auto& entry) { return !store_.find(entry.first); });
   std::erase_if(contributions_, [this](const auto& entry) { return !store_.find(entry.first); });
 }
@@ -1424,7 +1425,11 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
       }
     }
   };
-  if (interest_index_current_ && bounds.intersects(entity_index_.bounds())) {
+  if (interest_index_state_ == InterestIndex::pending) {
+    rebuild_index(true);
+    interest_index_state_ = InterestIndex::current;
+  }
+  if (interest_index_state_ == InterestIndex::current && bounds.intersects(entity_index_.bounds())) {
     std::vector<std::size_t> slots;
     entity_index_.query(bounds, slots);
     for (const auto slot : slots) {
@@ -1433,9 +1438,7 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
       }
     }
   } else {
-    for (const auto& body : store_.snapshot()) {
-      consider(body);
-    }
+    store_.for_each(consider);
   }
   std::vector<WorldEntityView> result;
   result.reserve(selected.size());
@@ -1462,7 +1465,7 @@ core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, co
     throw std::invalid_argument("Invalid or saturated world entity spawn");
   }
   const auto entity = store_.insert(owner_life.valid() ? owner_life : lives_.next(), position);
-  interest_index_current_ = false;
+  interest_index_state_ = InterestIndex::unavailable;
   EntityProfile value;
   value.kind = kind;
   value.name = std::move(name);
@@ -1486,6 +1489,9 @@ core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double ra
   const auto entity = spawn_entity(EntityKind::mob, definition.name, position, radius, health);
   auto& value = profiles_.at(entity);
   value.mob = definition.kind;
+  if (summon_populations_) {
+    ++(*summon_populations_)[value.mob];
+  }
   value.damage = first && first->damage ? *first->damage : 0.0;
   value.speed = definition.ai == MobAI::stationary ? 0.0 : combat_rules_.mob_speed;
   value.aggro_radius = combat_rules_.mob_aggro_radius;
@@ -1669,14 +1675,20 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
     return false;
   }
   mob_brains_.erase(entity);
-  interest_index_current_ = false;
-  if (const auto* value = profile(entity); value && value->spawn_area) {
-    auto& slot = spawn_slots_.at(*value->spawn_area);
-    --slot.population;
-    slot.next_spawn =
-        std::max(slot.next_spawn, elapsed_ + mob_respawn_seconds + slot.area->extra_spawn_delay);
+  interest_index_state_ = InterestIndex::unavailable;
+  if (const auto found = profiles_.find(entity); found != profiles_.end()) {
+    const auto& value = found->second;
+    if (summon_populations_ && value.kind == EntityKind::mob && value.mob != Mob::none) {
+      --(*summon_populations_)[value.mob];
+    }
+    if (value.spawn_area) {
+      auto& slot = spawn_slots_.at(*value.spawn_area);
+      --slot.population;
+      slot.next_spawn =
+          std::max(slot.next_spawn, elapsed_ + mob_respawn_seconds + slot.area->extra_spawn_delay);
+    }
+    profiles_.erase(found);
   }
-  profiles_.erase(entity);
   std::erase_if(drops_, [entity](const auto& drop) { return drop.entity == entity; });
   return true;
 }
@@ -1783,10 +1795,13 @@ void WorldInstance::record(std::string type, core::EntityId entity, core::LifeId
                      std::move(cause), attacker, owner, attacker_life,
                      entity_profile ? entity_profile->health : 0});
   if (events_.size() > maximum_event_log) {
-    events_.erase(events_.begin(), events_.begin() + static_cast<std::ptrdiff_t>(
-                                                         events_.size() - maximum_event_log));
+    events_.pop_front();
   }
 }
+std::deque<WorldEvent>::const_iterator WorldInstance::events_after(std::uint64_t cursor) const {
+  return std::ranges::upper_bound(events_, cursor, {}, &WorldEvent::sequence);
+}
+
 std::string WorldInstance::digest() const {
   std::ostringstream out;
   out << std::setprecision(17);

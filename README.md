@@ -28,6 +28,7 @@ W3.1–W3.6 已接入全量29份原地图资源和八张普通运行地图：Tra
 - [规则包参数与 LOCAL-CHOICE/UNKNOWN 登记](data/rules/rules.json)
 - [复用台账](docs/reuse-ledger.json)
 - [编码规范](docs/conventions.md)
+- [录像 WebSocket 分析工具](tools/recording/README.md)
 
 冻结于 2026-11-30，入口实际加载的 build 为 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。这是采集日期，不是推定的版本发布日期。
 

@@ -153,13 +153,16 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
       summon->maximum > 0
           ? summon->maximum
           : std::max(1, static_cast<int>(brain.behavior->mechanic("maxSummons", 4)));
-  int alive = 0;
-  for (const auto& [other, profile_value] : profiles_) {
-    (void)other;
-    if (profile_value.kind == EntityKind::mob && profile_value.mob == summon->summon_kind) {
-      ++alive;
+  if (!summon_populations_) {
+    auto& populations = summon_populations_.emplace();
+    for (const auto& [id, profile_value] : profiles_) {
+      (void)id;
+      if (profile_value.kind == EntityKind::mob && profile_value.mob != Mob::none) {
+        ++populations[profile_value.mob];
+      }
     }
   }
+  int alive = (*summon_populations_)[summon->summon_kind];
   if (alive >= maximum) {
     return;
   }

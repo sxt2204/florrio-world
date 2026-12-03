@@ -286,20 +286,29 @@ void catalog_spawns_every_entity() {
 }
 
 void mob_radii_follow_rarity() {
+  constexpr std::array<double, 8> measured_dummy_radii{25, 30, 37.5, 47.5, 75, 125, 200, 325};
   w::WorldInstance instance(core::WorldInstanceId(6), garden(), 6, content_catalog());
   for (const auto kind : {w::Mob::rock, w::Mob::ant_baby, w::Mob::jellyfish}) {
     const auto& definition = instance.catalog()->mob(kind);
     double previous_radius = 0;
     for (const auto& tier : w::rarity_registry) {
-      if (!definition.rarities[tier.kind]) continue;
+      if (!definition.rarities[tier.kind]) {
+        continue;
+      }
       const auto id = instance.spawn_mob_from_catalog(kind, tier.kind, instance.spawn_point());
       const auto mob = instance.view(id);
-      const double expected = definition.simulation_radius * (1.0 + 0.15 * tier.client_id);
-      check(mob && mob->radius > previous_radius && std::abs(mob->radius - expected) < 1e-9 &&
-                mob->collision_radius == mob->radius,
-            "higher rarity increases both display and collision radius: " +
+      const double expected =
+          definition.simulation_radius *
+          (tier.client_id < measured_dummy_radii.size()
+               ? measured_dummy_radii[tier.client_id] / measured_dummy_radii.front()
+               : 1.0 + 0.15 * tier.client_id);
+      check(mob && (tier.kind > w::Rarity::super || mob->radius > previous_radius) &&
+                std::abs(mob->radius - expected) < 1e-9 && mob->collision_radius == mob->radius,
+            "recorded rarity scales both display and collision radius: " +
                 std::string(definition.name) + " / " + std::string(tier.sid));
-      if (mob) previous_radius = mob->radius;
+      if (mob) {
+        previous_radius = mob->radius;
+      }
     }
   }
 }

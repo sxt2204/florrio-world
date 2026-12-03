@@ -61,7 +61,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 - `startingPetals`：五个 `basic` 活动槽。账号首次登录获得 5 Common Basic 和 1 Common Rose；库存数量包含装备中的副本，Rose 保留在库存。赠送规则是本项目的明确产品选择，取代旧的 Basic/Rose/Missile 占位。
 - `petalEffect` / `mobAi`：W3 的占位分类，只服务旧显示与旧生成路径。W4 起真实机理由
   `data/behaviors/behaviors.json` 驱动（见 [behaviors.md](behaviors.md)），这两个字段不再决定行为。
-- 每个条目的 `simulation.radius` 是碰撞/显示半径的本地值，不是导出字段。
+- 每个条目的 `simulation.radius` 是 Common 碰撞/显示基础半径的本地值，不是导出字段。Common–Super 使用 Target Dummy 录制得到的 `1/1.2/1.5/1.9/3/5/8/13` 倍率；应用到其他物种是本地规则，Eternal/Unique 保留原本地值，见[分析工具与证据边界](../tools/recording/README.md)。
 
 这些字段让 118/83 个条目都能被目录驱动地创建、查询和投影。W4 已把 118/118 花瓣、
 83/83 怪物的机理记录进 `data/behaviors/behaviors.json`，由 `mob_ai.cpp`、`petal_abilities.cpp`

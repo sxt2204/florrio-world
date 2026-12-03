@@ -440,10 +440,10 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       if (retiring == state.retiring_entities.end() && cached != state.last_entities.end() &&
           cached->second.kind != world::EntityKind::player && !world->view(it->first)) {
         core::EntityId pickup_target;
-        for (const auto& event : world->events()) {
-          if (event.sequence > state.event_cursor && event.entity == it->first &&
-              event.type == "pickup") {
-            pickup_target = event.attacker;
+        for (auto event = world->events_after(state.event_cursor); event != world->events().end();
+             ++event) {
+          if (event->entity == it->first && event->type == "pickup") {
+            pickup_target = event->attacker;
             break;
           }
         }
@@ -1448,9 +1448,9 @@ Result Session::tick_world() {
     double max_health{};
   };
   std::vector<FeedbackEvent> feedback_events;
-  for (const auto& event : world->events()) {
-    if (event.sequence <= state_->event_cursor || event.type != "health-change" ||
-        event.value >= 0) {
+  for (auto next = world->events_after(state_->event_cursor); next != world->events().end(); ++next) {
+    const auto& event = *next;
+    if (event.type != "health-change" || event.value >= 0) {
       continue;
     }
     FeedbackEvent feedback{event};

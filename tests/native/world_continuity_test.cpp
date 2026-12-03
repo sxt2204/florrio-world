@@ -24,7 +24,7 @@ std::shared_ptr<const w::WorldCatalog> catalog() {
       w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
   return result;
 }
-w::GardenMap fixture(std::string name = "fixture", bool dummy = false) {
+w::GardenMap fixture(std::string name = "fixture", bool dummy = false, unsigned rarity = 0) {
   std::string text = R"({"schema":"world.compiled-map/1","mapId":")" + name + R"(",
     "source":{"sha256":"0000000000000000000000000000000000000000000000000000000000000000"},
     "grid":{"width":8,"height":8,"tileWidth":512},
@@ -46,6 +46,8 @@ w::GardenMap fixture(std::string name = "fixture", bool dummy = false) {
       text.replace(position, 13, "\"mobs\":\"dummy\"");
       position += 14;
     }
+    const auto forced = text.find("\"forceRarity\":0");
+    text.replace(forced, 15, "\"forceRarity\":" + std::to_string(rarity));
   }
   return w::GardenMap::load_from_text(text);
 }
@@ -158,6 +160,34 @@ void map_only_targets() {
   check(!world.bodies().find(target.id) && events(world, "map-object-destroyed") == 1 &&
             events(world, "drop-created") == 0 && events(world, "reward-contribution") == 0,
         "extreme test damage cannot grant catalogue mob rewards from a map-only target");
+}
+
+void recorded_training_radii() {
+  constexpr std::array<double, 8> radii{25, 30, 37.5, 47.5, 75, 125, 200, 325};
+  for (unsigned rarity = 0; rarity < radii.size(); ++rarity) {
+    w::WorldInstance world(core::WorldInstanceId(10), fixture("dummy-radius", true, rarity), 123,
+                           catalog());
+    world.step(0.05);
+    bool observed = false;
+    for (const auto& entity : world.visible_entities()) {
+      if (entity.map_object != w::MapObjectKind::target_dummy ||
+          w::client_rarity(entity.rarity) != rarity) {
+        continue;
+      }
+      observed = true;
+      check(std::abs(entity.radius - radii[rarity]) < 1e-9 &&
+                entity.collision_radius == entity.radius &&
+                world.profile(entity.id)->radius == entity.radius,
+            "dummy point spawns use recorded display and collision radius");
+      check(!world.map().blocked(entity.position, entity.collision_radius),
+            "recorded-radius dummy is placed using its actual collision bounds");
+    }
+    check(observed, "each recorded dummy rarity spawns through the map-only ecology path");
+  }
+  for (const auto rarity : {w::Rarity::eternal, w::Rarity::unique}) {
+    check(w::map_object_radius_for_rarity(w::MapObjectKind::target_dummy, rarity) == 25,
+          "unrecorded map-only rarities retain their existing local radius");
+  }
 }
 void ecology_sampling() {
   const auto map = std::make_shared<const w::GardenMap>(w::GardenMap::load_from_text(R"({
@@ -346,6 +376,7 @@ int main() {
     ecology_is_continuous();
     ecology_sampling();
     map_only_targets();
+    recorded_training_radii();
     checkpoint_lifecycle();
     transfer_ownership();
     yggdrasil_rescue();

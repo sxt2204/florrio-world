@@ -16,6 +16,8 @@
     "test:wire": "npm run build && ctest --test-dir build/world/native --output-on-failure",
     "test:browser": "node tools/client/browser-test.mjs",
     "test:recorder": "node --test tests/recorder/protocol.test.mjs",
+    "analyze:recording": "python3 tools/recording/analyze.py",
+    "test:recording": "python3 -m unittest discover -s tests/recording -p '*_test.py'",
     "test:recorder:browser": "node tests/recorder/browser.mjs",
     "test:faces": "node tools/client/face-test.mjs",
     "test:economy": "node tools/client/economy-test.mjs",

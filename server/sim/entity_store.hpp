@@ -42,6 +42,17 @@ class EntityStore {
   // Copies every body in slot order. Used by digests and replay comparisons.
   [[nodiscard]] std::vector<Body> snapshot() const;
 
+  // Visits bodies in slot order. Visitors may inspect bodies but must not
+  // insert or erase slots during the visit.
+  template <typename Visitor>
+  void for_each(Visitor&& visit) const {
+    for (const auto& slot : slots_) {
+      if (slot.body) {
+        visit(*slot.body);
+      }
+    }
+  }
+
   [[nodiscard]] core::WorldInstanceId world() const { return world_; }
   [[nodiscard]] std::size_t size() const { return size_; }
   void clear();
