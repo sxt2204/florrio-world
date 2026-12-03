@@ -57,8 +57,12 @@ void WorldRouter::load_maps(const std::filesystem::path& index) {
     if (map->map_id() != entry.at("mapId").as_string()) {
       throw core::JsonError("World map identity differs from its index");
     }
+    if (map->map_id() != primary_.map().map_id()) {
+      map->prepare_navigation();
+    }
     register_map(std::move(map));
   }
+  primary_.map().prepare_navigation();
 }
 void WorldRouter::set_initializer(std::function<void(world::WorldInstance&)> initializer) {
   initializer_ = std::move(initializer);
@@ -101,6 +105,23 @@ bool WorldRouter::restore_map(core::AccountId account, const std::string& map) {
     return false;
   }
   remember(account, *destination);
+  return true;
+}
+bool WorldRouter::select_start_map(core::AccountId account, const std::string& map) {
+  auto* destination = ensure_world(map);
+  if (!destination) return false;
+  auto* source = world_for(account);
+  // A committed transfer already moved ownership. Abandoning that run from
+  // home closes its projection wait so a future run can use portals again.
+  confirm_projection(account, *source);
+  if (source != destination) {
+    // A fresh document can reach the home page while its previous document's
+    // player still exists. Release that life before another Ready can join.
+    source->expire_account(account);
+    remember(account, *destination);
+    warp_armed_[account] = false;
+    warp_lives_.erase(account);
+  }
   return true;
 }
 std::optional<core::Vec2> WorldRouter::safe_point(const world::GardenMap& map, core::Vec2 origin) {

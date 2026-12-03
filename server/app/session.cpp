@@ -3,6 +3,7 @@
 #include "core/hash.hpp"
 #include "wire/combat_projection.hpp"
 #include "wire/identity.hpp"
+#include "wire/player_settings.hpp"
 #include "wire/projection.hpp"
 #include "wire/reader.hpp"
 #include "wire/requests.hpp"
@@ -21,6 +22,14 @@ namespace florr::app {
 
 namespace content = world;
 namespace {
+// f482's native main-map table; this selector is distinct from resource kind.
+constexpr std::array<std::string_view, 5> main_maps{"garden", "desert", "ocean", "jungle", "hel"};
+
+bool selectable_main_map(const WorldRouter* router, const world::WorldInstance* world,
+                         std::string_view map) {
+  return router ? router->maps().contains(std::string(map)) || router->find_world(map)
+                : world && world->map().map_id() == map;
+}
 core::AccountId account_from_token(std::string_view token) {
   // Visitor tokens are opaque credentials; the account identity is a stable
   // non-reversible projection so the world never stores the credential itself.
@@ -101,7 +110,8 @@ std::uint16_t wire_angle(const world::WorldEntityView& entity) {
   const double normalized = turns - std::floor(turns);
   return static_cast<std::uint16_t>(std::min(65535.0, std::floor(normalized * 65536.0)));
 }
-wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state) {
+wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
+                                  const WorldRouter* router) {
   wire::GuestProfile result;
   result.token = state.identity;
   result.nickname = state.name;
@@ -123,6 +133,27 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
       result.mob_defeats[entry.type * rarities + entry.rarity] = entry.count;
     }
   }
+  for (const auto& map : guests.visited_maps(state.identity)) {
+    if (!selectable_main_map(router, state.world, map)) continue;
+    for (std::size_t index = 0; index < main_maps.size(); ++index) {
+      if (map == main_maps[index]) result.visited_main_maps |= std::uint16_t(1u << index);
+    }
+  }
+  return result;
+}
+wire::PlayerSettings stored_settings(store::Guests& guests, const LogicalSession& state) {
+  const auto saved = guests.settings(state.identity);
+  wire::PlayerSettings result;
+  result.auto_save = saved.auto_save;
+  for (const auto& preset : saved.loadouts) {
+    wire::SavedLoadout loadout;
+    loadout.index = preset.index;
+    loadout.zoom = preset.zoom;
+    for (const auto& item : preset.equipment) {
+      loadout.equipment.at(item.slot) = {item.type, static_cast<std::uint8_t>(item.rarity)};
+    }
+    result.loadouts.push_back(loadout);
+  }
   return result;
 }
 constexpr std::uint32_t region_handle = 32771;
@@ -134,6 +165,14 @@ constexpr std::uint8_t petal_layer = 15;
 // Ready button. Clearing it enters the world. This is an observed consumer
 // state, not a value the host writes into browser memory.
 constexpr std::uint8_t ready_view_flags = 4;
+
+Bytes world_clock_record() {
+  return wire::world_time_delta(
+      region_handle, std::chrono::duration<double, std::milli>(
+          std::chrono::steady_clock::now().time_since_epoch()).count(),
+      std::floor(std::chrono::duration<double>(
+          std::chrono::system_clock::now().time_since_epoch()).count()));
+}
 
 void append_transfer_motion(LogicalSession& state, double seconds, std::vector<Bytes>& records) {
   const auto rotate = [](core::Vec2 value, double angle) {
@@ -188,6 +227,7 @@ std::vector<Bytes> start_page_records(const LogicalSession& state) {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
           region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1),
+      world_clock_record(),
       wire::camera_delta(view_handle, state.entity_x, state.entity_y),
       wire::view_delta(view_handle, 0, ready_view_flags),
   };
@@ -203,6 +243,7 @@ std::vector<Bytes> current_world_records(const LogicalSession& state) {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
           region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1),
+      world_clock_record(),
   };
   if (state.projection_phase == static_cast<std::uint8_t>(ProjectionStep::deleted)) {
     // A spawned session whose fixture deleted its player still keeps the
@@ -221,6 +262,7 @@ std::vector<Bytes> world_region_records(const LogicalSession& state) {
   return {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(region_handle, wire::map_resource_kind(state.world->map().map_id())),
+      world_clock_record(),
   };
 }
 std::uint32_t allocate_wire_handle(LogicalSession& state) {
@@ -276,8 +318,9 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
         std::clamp(std::lround(slots[slot].health_fraction * full_health), 1L, 255L));
     const auto recharge =
         static_cast<std::uint16_t>(std::clamp(slots[slot].recharge_progress, 0.0, 1.0) * ready);
+    const auto counter = slots[slot].counter;
     auto& previous = state.petal_slots[slot];
-    if (!previous.handle && health == full_health && recharge == ready) {
+    if (!previous.handle && health == full_health && recharge == ready && !counter) {
       continue;
     }
     if (!previous.handle || previous.health != health || previous.recharge != recharge) {
@@ -288,6 +331,10 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
                                                health, recharge));
       previous.health = health;
       previous.recharge = recharge;
+    }
+    if (previous.counter != counter) {
+      records.push_back(wire::petal_slot_counter_delta(previous.handle, counter));
+      previous.counter = counter;
     }
   }
 }
@@ -389,6 +436,11 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
   state.last_entities[entity.id] = entity;
   return records;
 }
+double world_interest_radius(const LogicalSession& state) {
+  // Field 90 zooms the native camera out as vision grows. Use the same
+  // authoritative scale for selection so Antennae never reveal an empty ring.
+  return 4096 * (1 + state.world->player_stats(state.life).vision_delta);
+}
 std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_region = false) {
   std::vector<Bytes> records;
   if (include_region) {
@@ -402,7 +454,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   append_map_portals(state, records);
   const auto* player_body = player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world->entities_in_interest(center, 4096);
+  const auto entities = world->entities_in_interest(center, world_interest_radius(state));
   // Allocate only entities actually selected for this view, before resolving
   // owner/source links. Reused lower slots can precede their spawning mob.
   for (const auto& entity : entities) (void)handle_for(state, entity.id);
@@ -432,7 +484,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto player_position =
       player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world->entities_in_interest(player_position, 4096);
+  const auto entities = world->entities_in_interest(player_position, world_interest_radius(state));
   std::set<core::EntityId> newly_visible;
   for (const auto& entity : entities) {
     if (!state.last_entities.contains(entity.id)) newly_visible.insert(entity.id);
@@ -857,6 +909,19 @@ void Session::refresh_equipment() {
     state_->world->enqueue_loadout(state_->account, world_loadout(state_->equipment));
   }
 }
+std::string Session::select_start_map(std::uint32_t selector) {
+  if (state_->playing) return "map-selection-requires-home";
+  if (!sessions_.router_ || selector >= main_maps.size()) return "map-unavailable";
+  const std::string map(main_maps[selector]);
+  const auto visited = sessions_.guests_.visited_maps(state_->identity);
+  if (std::find(visited.begin(), visited.end(), map) == visited.end()) return "map-not-visited";
+  if (!selectable_main_map(sessions_.router_, state_->world, map) ||
+      !sessions_.router_->select_start_map(state_->account, map)) {
+    return "map-unavailable";
+  }
+  sync_world();
+  return {};
+}
 Result Session::receive(std::span<const std::uint8_t> bytes) {
   if (closed_) {
     return {{}, true, {}};
@@ -906,21 +971,21 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
         };
         if (state_->last_confirmed_tick < state_->last_projection_tick) {
           // A consumer that confirmed a tick keeps its retained world, so the
-          // resume replays only the projections it never read, one frame each
-          // and in commit order; a merged frame would order every deletion
-          // before every record. Re-sending one whole world instead adds a
-          // second region/view for handles the consumer holds and crashes the
-          // original renderer (W1-unconfirmed browser evidence).
+          // resume replays the unconfirmed projections with their original
+          // ticks and in commit order. The native reader skips an already-read
+          // tick, including when another pooled socket delivered it before its
+          // receipt arrived. A new tick for an old record would apply it twice.
           std::vector<Bytes> replay;
           if (state_->last_confirmed_tick >= 1 && !state_->pending.empty()) {
-            for (auto& entry : state_->pending) {
-              const auto tick = next_tick();
-              entry.tick = tick;
-              state_->last_projection_tick = tick;
+            for (const auto& entry : state_->pending) {
               replay.push_back(codec_.encode_server(wire::snapshot_frame(
-                  state_->epoch, tick, state_->request_ack, entry.deleted, entry.records,
+                  state_->epoch, entry.tick, state_->request_ack, entry.deleted, entry.records,
                   entry.commands)));
             }
+            // A fresh heartbeat acknowledges this physical socket even if all
+            // replayed ticks were already read on the existing publisher.
+            replay.push_back(codec_.encode_server(wire::snapshot_frame(
+                state_->epoch, next_tick(), state_->request_ack, {}, {})));
             ++state_->resync_count;
           } else {
             // Nothing was confirmed, so the consumer may hold no world at all.
@@ -935,6 +1000,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             // the session crossed Ready, so a queued spawn must not duplicate
             // that full record on the next publisher tick.
             state_->spawn_pending = false;
+            state_->start_page_pending = false;
+            state_->start_page_map_pending = false;
             ++state_->full_resyncs;
             ++state_->resync_count;
             state_->last_projection_tick = next_tick();
@@ -975,7 +1042,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           if (state_->profile_delivery_tick != 0) {
             const std::array<wire::ReliableCommand, 1> profile{{
                 {++state_->reliable_sequence,
-                 wire::profile_command(stored_profile(sessions_.guests_, *state_))},
+                 wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
             }};
             replay.insert(replay.begin(),
                           codec_.encode_server(wire::reliable_frame(state_->epoch, profile)));
@@ -996,9 +1063,12 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       state_->sent_profile_version = state_->profile_version;
       state_->profile_delivery_tick =
           sessions_.guests_.pending_pickups(state_->identity).empty() ? 0 : 1;
-      const std::array<wire::ReliableCommand, 2> commands{{
+      const std::array<wire::ReliableCommand, 4> commands{{
           {1, wire::identity_command(state_->identity)},
-          {2, wire::profile_command(stored_profile(sessions_.guests_, *state_))},
+          {2, wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
+          {++state_->reliable_sequence, wire::Writer{}.varuint(72).varuint(0).bytes},
+          {++state_->reliable_sequence,
+           wire::player_settings_command(stored_settings(sessions_.guests_, *state_))},
       }};
       auto records = current_world_records(*state_);
       if (auto* world = state_->world;
@@ -1037,6 +1107,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
         const auto batch = wire::parse_client_requests(frame);
         std::vector<wire::ReliableCommand> economy_feedback;
         bool economy_changed{};
+        bool settings_changed{};
         bool name_changed{};
         bool name_rejected{};
         std::string name_error;
@@ -1109,6 +1180,53 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           if (request.command == 16 && state_->playing) {
             leave_world();
           }
+          if (request.command == 54) {
+            const auto error = select_start_map(wire::Reader(request.payload).varuint());
+            if (!error.empty()) {
+              economy_feedback.push_back(
+                  {++state_->reliable_sequence,
+                   wire::notice_command("Action rejected: " + error)});
+            }
+          }
+          if (request.command == 62) {
+            const auto settings = wire::parse_player_settings(request.payload);
+            std::vector<store::SavedLoadout> loadouts;
+            bool valid = true;
+            for (const auto& saved : settings.loadouts) {
+              store::SavedLoadout loadout;
+              loadout.index = saved.index;
+              loadout.zoom = saved.zoom;
+              for (std::uint32_t slot = 0; slot < saved.equipment.size(); ++slot) {
+                const auto& item = saved.equipment[slot];
+                if (!item.type) continue;
+                if (const auto* world = state_->world; world && world->catalog()) {
+                  const auto type = content::petal_from_client(item.type);
+                  const auto rarity = content::rarity_from_client(item.rarity);
+                  if (!type || !rarity || !world->catalog()->petal(*type).rarities[*rarity]) {
+                    valid = false;
+                  }
+                }
+                loadout.equipment.push_back({slot, item.type, item.rarity});
+              }
+              loadouts.push_back(std::move(loadout));
+            }
+            if (!loadouts.empty() || settings.auto_save) {
+              store::EconomyResult outcome;
+              if (valid) {
+                const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
+                outcome = sessions_.guests_.save_settings(state_->identity, key, loadouts,
+                                                         settings.auto_save);
+              } else {
+                outcome.error = "invalid-loadout";
+              }
+              if (!outcome.error.empty()) {
+                economy_feedback.push_back(
+                    {++state_->reliable_sequence,
+                     wire::notice_command("Action rejected: " + outcome.error)});
+              }
+              settings_changed = true;
+            }
+          }
           if (request.command == 68) {
             // The original title dialog submits its permanent nickname as one
             // C string. Accept it once, persist it, and project the accepted
@@ -1176,8 +1294,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               economy_feedback.push_back({++state_->reliable_sequence, result.bytes});
             } else {
               std::vector<store::EquipmentEntry> items;
+              std::optional<std::uint32_t> loadout_index;
               if (request.command == 10) {
-                (void)fields.u8();
+                loadout_index = fields.u8();
                 for (std::uint32_t slot = 0; slot < 20; ++slot) {
                   const auto item = descriptor(slot);
                   if (item.type) {
@@ -1211,7 +1330,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               }
               if (valid) {
                 outcome = sessions_.guests_.change_equipment(state_->identity, key, request.command,
-                                                             items);
+                                                             items, loadout_index);
               } else {
                 outcome.error = "invalid-equipment";
               }
@@ -1260,10 +1379,15 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           economy_feedback.push_back(
               {++state_->reliable_sequence, wire::notice_command(name_feedback(name_error))});
         }
+        if (settings_changed) {
+          economy_feedback.push_back(
+              {++state_->reliable_sequence,
+               wire::player_settings_command(stored_settings(sessions_.guests_, *state_))});
+        }
         if (economy_changed || name_changed || name_rejected) {
           economy_feedback.push_back(
               {++state_->reliable_sequence,
-               wire::profile_command(stored_profile(sessions_.guests_, *state_))});
+               wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))});
           ++sent_;
           state_->profile_version = sessions_.guests_.profile_version(state_->identity);
           state_->sent_profile_version = state_->profile_version;
@@ -1339,6 +1463,61 @@ void Session::sync_world() {
   }
   auto* destination = sessions_.router_->world_for(state_->account);
   if (!destination || destination == state_->world) {
+    persist_world_progress();
+    return;
+  }
+  if (!state_->playing) {
+    for (const auto& [entity, handle] : state_->wire_handles) {
+      (void)entity;
+      state_->pending_deletions.push_back(handle);
+    }
+    state_->pending_deletions.insert(state_->pending_deletions.end(), state_->portal_handles.begin(),
+                                     state_->portal_handles.end());
+    state_->portal_handles.clear();
+    clear_petal_slots(*state_, state_->pending_deletions);
+    state_->pending_deletions.push_back(region_handle);
+    state_->pending_deletions.push_back(view_handle);
+    std::sort(state_->pending_deletions.begin(), state_->pending_deletions.end());
+    state_->pending_deletions.erase(
+        std::unique(state_->pending_deletions.begin(), state_->pending_deletions.end()),
+        state_->pending_deletions.end());
+    state_->wire_handles.clear();
+    state_->last_positions.clear();
+    state_->last_health.clear();
+    state_->last_entities.clear();
+    state_->last_equipment.clear();
+    state_->last_talents.clear();
+    state_->retiring_entities.clear();
+    state_->pending.clear();
+    state_->pending_input.reset();
+    state_->world_baseline = false;
+    state_->world = destination;
+    const auto spawn = destination->spawn_point();
+    state_->entity_x = static_cast<float>(spawn.x);
+    state_->entity_y = static_cast<float>(spawn.y);
+    state_->life = {};
+    state_->body = {};
+    state_->follow_pending = false;
+    state_->spawn_pending = false;
+    state_->start_page_pending = true;
+    state_->start_page_map_pending = true;
+    state_->transfer_pending = false;
+    state_->transfer_animation = LogicalSession::TransferAnimation::none;
+    state_->transfer_source_petals.clear();
+    state_->receipt_floor = state_->world_tick + 1;
+    state_->event_cursor = destination->event_cursor();
+    destination->enqueue_talents(state_->account, sessions_.guests_.talents(state_->identity));
+    destination->enqueue_level(state_->account,
+        world::level_from_experience(sessions_.guests_.experience(state_->identity)));
+    destination->enqueue_name(state_->account, state_->name);
+    destination->enqueue_loadout(state_->account, world_loadout(state_->equipment));
+    if (const auto progress = sessions_.guests_.world_progress(state_->identity);
+        progress && !progress->checkpoint_id.empty()) {
+      destination->restore_checkpoint(state_->account,
+          world::CheckpointProgress{progress->checkpoint_map, progress->checkpoint_id, progress->tier,
+                                    progress->last_touched, progress->death_count, progress->eligible});
+    }
+    state_->world_progress_pending = true;
     persist_world_progress();
     return;
   }
@@ -1523,6 +1702,34 @@ bool Session::prepare_rescue(Session& target) {
   return true;
 }
 Result Session::tick_world() {
+  std::size_t retained_records{};
+  std::size_t retained_bytes{};
+  for (const auto& entry : state_->pending) {
+    retained_records += entry.records.size() + entry.deleted.size();
+    retained_bytes += entry.deleted.size() * sizeof(std::uint32_t);
+    for (const auto& record : entry.records) retained_bytes += record.size();
+    for (const auto& command : entry.commands) retained_bytes += command.size();
+  }
+  // A wide Antennae view can fill the consumer's next frame by itself. Wait
+  // for its cumulative receipt before generating more work, leaving all
+  // projection caches and event cursors untouched. The next projection then
+  // describes the latest authority instead of retaining obsolete deltas.
+  // One complete view is always admitted, so the bound is this credit plus
+  // one world-capacity-limited projection, regardless of receipt latency.
+  if (state_->pending.size() >= 32 || retained_records >= 8192 ||
+      retained_bytes >= 256 * 1024) {
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("World tick exhausted");
+    }
+    const auto tick = ++state_->world_tick;
+    std::vector<Bytes> frames;
+    append_profile_update(frames, tick);
+    const std::array<Bytes, 1> clock{world_clock_record()};
+    frames.push_back(codec_.encode_server(
+        wire::snapshot_frame(state_->epoch, tick, state_->request_ack, {}, clock)));
+    sent_ += frames.size();
+    return {std::move(frames), false, {}};
+  }
   auto* world = state_->world;
   std::vector<Bytes> records;
   std::vector<Bytes> commands;
@@ -1609,7 +1816,6 @@ Result Session::tick_world() {
     deleted = std::move(state_->pending_deletions);
     state_->pending_deletions.clear();
   }
-  state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   const auto* player = world->players().find_life(state_->life);
   // The client follows the zero-health body until the player leaves the run.
   if (!departing && player != nullptr &&
@@ -1643,39 +1849,9 @@ Result Session::tick_world() {
   if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
     throw std::runtime_error("World tick exhausted");
   }
-  std::size_t backlog = deleted.size();
-  std::size_t bytes{};
-  for (const auto& entry : state_->pending) {
-    backlog += entry.records.size() + entry.deleted.size();
-    for (const auto& record : entry.records) {
-      bytes += record.size();
-    }
-  }
-  for (const auto& record : records) {
-    bytes += record.size();
-  }
-  if (state_->pending.size() >= 64 || backlog + records.size() > 4096 || bytes > 1024 * 1024) {
-    disconnect();
-    return {{}, true, "Unconfirmed projection backlog exceeded"};
-  }
   const auto tick = ++state_->world_tick;
   std::vector<Bytes> frames;
-  if (state_->profile_version != state_->sent_profile_version) {
-    std::vector<wire::ReliableCommand> commands;
-    for (const auto& pickup : sessions_.guests_.pending_pickups(state_->identity)) {
-      if (pickup.version > state_->sent_profile_version &&
-          pickup.version <= state_->profile_version) {
-        commands.push_back({++state_->reliable_sequence,
-                            wire::pickup_notice_command(pickup.type, pickup.rarity,
-                                                        static_cast<std::uint32_t>(pickup.count))});
-      }
-    }
-    commands.push_back({++state_->reliable_sequence,
-                        wire::profile_command(stored_profile(sessions_.guests_, *state_))});
-    frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
-    state_->sent_profile_version = state_->profile_version;
-    state_->profile_delivery_tick = tick;
-  }
+  append_profile_update(frames, tick);
   std::vector<wire::ReliableCommand> feedback;
   for (auto& pending : feedback_events) {
     if (!pending.handle) {
@@ -1709,10 +1885,31 @@ Result Session::tick_world() {
   if (!feedback.empty()) {
     frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, feedback)));
   }
+  // Clocks are replaced in every live snapshot, so a resume needs only the
+  // retained entity changes and the next current clock, not old clock deltas.
+  records.push_back(world_clock_record());
   frames.push_back(codec_.encode_server(
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands)));
   sent_ += frames.size();
   return {std::move(frames), false, {}};
+}
+
+void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick) {
+  state_->profile_version = sessions_.guests_.profile_version(state_->identity);
+  if (state_->profile_version == state_->sent_profile_version) return;
+  std::vector<wire::ReliableCommand> commands;
+  for (const auto& pickup : sessions_.guests_.pending_pickups(state_->identity)) {
+    if (pickup.version > state_->sent_profile_version && pickup.version <= state_->profile_version) {
+      commands.push_back({++state_->reliable_sequence,
+                          wire::pickup_notice_command(pickup.type, pickup.rarity,
+                                                      static_cast<std::uint32_t>(pickup.count))});
+    }
+  }
+  commands.push_back({++state_->reliable_sequence,
+                      wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))});
+  frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
+  state_->sent_profile_version = state_->profile_version;
+  state_->profile_delivery_tick = tick;
 }
 
 bool Session::publishes() const {
@@ -1739,6 +1936,7 @@ Result Session::tick() {
             false,
             {}};
   }
+  sync_world();
   if (state_->start_page_pending) {
     if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
       throw std::runtime_error("World tick exhausted");
@@ -1750,11 +1948,12 @@ Result Session::tick() {
         wire::view_delta(view_handle, 0, ready_view_flags),
     };
     std::vector<Bytes> commands;
-    if (state_->transfer_pending) {
+    if (state_->transfer_pending || state_->start_page_map_pending) {
       // Leaving during departure deletes the retained source region/view too.
       records = start_page_records(*state_);
-      commands.push_back(wire::warp_transition_command(false));
+      if (state_->transfer_pending) commands.push_back(wire::warp_transition_command(false));
       state_->transfer_pending = false;
+      state_->start_page_map_pending = false;
     }
     auto deleted = std::move(state_->pending_deletions);
     state_->pending_deletions.clear();
@@ -1762,15 +1961,14 @@ Result Session::tick() {
     const auto tick = ++state_->world_tick;
     state_->last_projection_tick = tick;
     state_->pending.push_back({records, deleted, tick, commands});
-    ++sent_;
-    return {{codec_.encode_server(
-                wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records,
-                                     commands))},
-            false,
-            {}};
+    std::vector<Bytes> frames;
+    append_profile_update(frames, tick);
+    frames.push_back(codec_.encode_server(wire::snapshot_frame(
+        state_->epoch, tick, state_->request_ack, deleted, records, commands)));
+    sent_ += frames.size();
+    return {std::move(frames), false, {}};
   }
   if (state_->world != nullptr && state_->playing && !state_->fixture_mode) {
-    sync_world();
     return tick_world();
   }
   if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
@@ -1799,11 +1997,13 @@ Result Session::tick() {
             false,
             {}};
   }
-  ++sent_;
-  return {{codec_.encode_server(wire::snapshot_frame(state_->epoch, ++state_->world_tick,
-                                                     state_->request_ack, {}, {}))},
-          false,
-          {}};
+  const auto tick = ++state_->world_tick;
+  std::vector<Bytes> frames;
+  append_profile_update(frames, tick);
+  frames.push_back(codec_.encode_server(
+      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, {}, {})));
+  sent_ += frames.size();
+  return {std::move(frames), false, {}};
 }
 Result Session::notice(std::string message) {
   if (!publishes()) {

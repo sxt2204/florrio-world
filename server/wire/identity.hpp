@@ -63,6 +63,7 @@ struct GuestProfile {
   std::array<std::uint8_t, 142> progress{};
   std::array<std::uint8_t, 14> talents{};
   std::array<std::uint32_t, gallery_species * gallery_rarities> mob_defeats{};
+  std::uint16_t visited_main_maps{};
 };
 
 // f2108 command 59 -> length-prefixed blob -> f1711 version 11 full account.
@@ -103,12 +104,16 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
     gallery_masks[index / rarities] |= static_cast<std::uint8_t>(1u << (index % rarities));
     gallery_counts.varuint(count);
   }
+  std::uint32_t extension = 1;
   if (!gallery_counts.bytes.empty()) {
     auto gallery = Writer{}.varuint(static_cast<std::uint32_t>(gallery_masks.size()))
                         .append(gallery_masks).append(gallery_counts.bytes);
     body.varuint((2u - 1u) xor 1u).varuint(static_cast<std::uint32_t>(gallery.bytes.size()))
         .append(gallery.bytes);
+    extension = 2;
   }
+  // f1711 stores extension 6 in the bitset read by the native home-map picker.
+  body.varuint((6u - extension) xor 1u).varuint(2).u16(profile.visited_main_maps);
   body.varuint(1);  // end of tagged settings.
   Writer result;
   result.varuint(59).varuint(static_cast<std::uint32_t>(body.bytes.size())).append(body.bytes);

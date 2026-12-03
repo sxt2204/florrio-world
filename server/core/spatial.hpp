@@ -37,7 +37,7 @@ class QuadTree {
     if (!area.valid()) {
       throw std::invalid_argument("Quadtree query box is invalid");
     }
-    return size_ != 0 && any_at(0, area, matches);
+    return size_ != 0 && bounds_.intersects(area) && any_at(0, area, matches);
   }
 
   [[nodiscard]] std::size_t size() const { return size_; }
@@ -58,36 +58,55 @@ class QuadTree {
     [[nodiscard]] bool leaf() const { return children[0] < 0; }
   };
 
-  [[nodiscard]] int path_for(const Aabb& box) const;
+  struct Location {
+    int node{-1};
+    std::size_t offset{};
+  };
+
   [[nodiscard]] int containing_child(std::size_t node_index, const Aabb& box) const;
   void insert_at(std::size_t node_index, std::size_t id, const Aabb& box);
   void split_at(std::size_t node_index);
   template <typename Predicate>
   [[nodiscard]] bool any_at(std::size_t node_index, const Aabb& area, Predicate& matches) const {
     const Node& node = nodes_[node_index];
-    if (!area.intersects(node.bounds)) {
-      return false;
-    }
     for (const Item& item : node.items) {
       if (item.box.intersects(area) && matches(item.id)) {
         return true;
       }
     }
-    if (!node.leaf()) {
-      for (const int child : node.children) {
-        if (any_at(static_cast<std::size_t>(child), area, matches)) {
-          return true;
-        }
+    if (node.leaf()) {
+      return false;
+    }
+
+    // The caller already tested this node. Within it, only the split lines
+    // are needed to identify which child bounds intersect the query.
+    const auto& split = nodes_[static_cast<std::size_t>(node.children[0])].bounds;
+    const bool left = area.min_x <= split.max_x;
+    const bool right = area.max_x >= split.max_x;
+    if (area.min_y <= split.max_y) {
+      if (left && any_at(static_cast<std::size_t>(node.children[0]), area, matches)) {
+        return true;
+      }
+      if (right && any_at(static_cast<std::size_t>(node.children[1]), area, matches)) {
+        return true;
+      }
+    }
+    if (area.max_y >= split.max_y) {
+      if (left && any_at(static_cast<std::size_t>(node.children[2]), area, matches)) {
+        return true;
+      }
+      if (right && any_at(static_cast<std::size_t>(node.children[3]), area, matches)) {
+        return true;
       }
     }
     return false;
   }
   void compact_at(std::size_t node_index);
-  void set_location(std::size_t id, int node_index);
+  void append(std::size_t node_index, std::size_t id, const Aabb& box);
 
   std::vector<Node> nodes_;
   std::vector<int> free_nodes_;
-  std::vector<int> location_;
+  std::vector<Location> locations_;
   Aabb bounds_;
   std::size_t capacity_;
   unsigned max_depth_;

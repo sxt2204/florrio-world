@@ -51,6 +51,8 @@ class WorldRouter {
   [[nodiscard]] const auto& operations() const { return operations_; }
   void remember(core::AccountId account, world::WorldInstance& world);
   bool restore_map(core::AccountId account, const std::string& map);
+  // The authenticated start-page session checks discovery and idle state.
+  bool select_start_map(core::AccountId account, const std::string& map);
   void step(double dt);
   TransferOperation transfer(core::AccountId account, core::ConnectionId connection,
                              core::LifeId expected_life, std::string destination,

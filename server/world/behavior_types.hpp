@@ -145,7 +145,7 @@ struct MobBehavior {
   MobSpeedClass speed{MobSpeedClass::moderate};
   std::vector<MobAbility> abilities;
   std::vector<MobDefenseKind> defenses;
-  std::map<std::string, double> mechanics;
+  std::map<std::string, double, std::less<>> mechanics;
   Mob segment_body{Mob::none};
   int segment_count{};
   Mob carry_mob{Mob::none};
@@ -230,7 +230,7 @@ struct PetalBehavior {
   PetalBuff buff;
   std::string summon_mob;
   Mob summon_kind{Mob::none};
-  std::map<std::string, double> params;
+  std::map<std::string, double, std::less<>> params;
   std::string summary;
   std::string notes;
   std::vector<std::string> evidence;

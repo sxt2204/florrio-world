@@ -345,6 +345,8 @@ inline constexpr std::size_t active_loadout_slots = 10;
 struct PetalSlotStatus {
   double health_fraction{1};
   double recharge_progress{1};
+  // A missing counter hides the native slot label; zero is a visible value.
+  std::optional<std::uint32_t> counter;
 };
 
 struct MobDefeat {
@@ -460,6 +462,7 @@ class WorldInstance {
   void enqueue_rescue(core::ConnectionId rescuer, core::LifeId rescuer_life,
                       core::LifeId target_life);
   void enqueue_expire(core::AccountId account);
+  void expire_account(core::AccountId account);
   void enqueue_fixture(std::string name = "default");
   void step(double dt);
 
@@ -528,6 +531,7 @@ class WorldInstance {
   };
 
   [[nodiscard]] PetalSlot* active_root(core::LifeId life);
+  [[nodiscard]] const PetalSlot* active_root(core::LifeId life) const;
   void apply_join(const JoinQueueEntry& entry);
   void apply_leave(const LeaveQueueEntry& entry);
   void apply_death(core::LifeId life);
@@ -540,15 +544,22 @@ class WorldInstance {
                                        std::size_t slot) const;
   void space_equipped_petals(core::LifeId life, double phase);
   core::EntityId materialize_petal(PetalSlot& slot);
-  void break_petal(core::EntityId entity, std::string cause);
+  void break_petal(core::EntityId entity, std::string cause, core::QuadTree* placement = nullptr);
   void remove_owned_entities(core::LifeId life);
   void remove_orphans();
   void update_petals(double dt);
   void update_mobs(double dt);
   void update_projectiles(double dt);
   void update_statuses(double dt);
-  void update_mob_attack(core::EntityId entity, EntityProfile& mob, MobBrain& brain, double dt);
-  void mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
+  // Placement probes in one AI phase share an index of the current solid bodies.
+  struct MobPlacementIndex {
+    bool ready{};
+  };
+  [[nodiscard]] core::QuadTree* prepare_mob_placement(MobPlacementIndex* placement);
+  void update_mob_attack(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
+                         MobPlacementIndex& placement);
+  void mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
+                  MobPlacementIndex* placement = nullptr);
   void spawn_mob_projectile(core::EntityId source, EntityProfile& mob, const MobAbility& ability,
                             core::Vec2 direction);
   void spawn_lightning(core::EntityId source, core::AccountId owner, core::LifeId life,
@@ -578,7 +589,7 @@ class WorldInstance {
   [[nodiscard]] const PetalBehavior& petal_behavior(Petal kind) const;
   [[nodiscard]] PlayerStats& stats(core::LifeId life);
   [[nodiscard]] double mob_speed_for(const MobBrain& brain, const EntityProfile& mob) const;
-  bool hatch_ant_egg(core::EntityId egg);
+  bool hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placement = nullptr);
   void initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
   void release_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                                  bool all);
@@ -629,9 +640,6 @@ class WorldInstance {
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
   std::map<core::EntityId, MobBrain> mob_brains_;
-  // Built on the first summon check of a tick, then maintained as mobs spawn
-  // or are removed so all summoners see the same world-wide cap.
-  std::optional<std::map<Mob, int>> summon_populations_;
   std::map<core::LifeId, PlayerStats> stats_;
   std::map<core::LifeId, double> mana_;
   std::vector<PetalSlot> petal_slots_;

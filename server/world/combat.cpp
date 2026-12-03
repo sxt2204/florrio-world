@@ -133,8 +133,12 @@ PlayerStats WorldInstance::player_stats(core::LifeId life) const {
 }
 
 WorldInstance::PetalSlot* WorldInstance::active_root(core::LifeId life) {
-  PetalSlot* result = nullptr;
-  for (auto& slot : petal_slots_) {
+  return const_cast<PetalSlot*>(static_cast<const WorldInstance&>(*this).active_root(life));
+}
+
+const WorldInstance::PetalSlot* WorldInstance::active_root(core::LifeId life) const {
+  const PetalSlot* result = nullptr;
+  for (const auto& slot : petal_slots_) {
     if (slot.owner_life != life || slot.kind != Petal::root || slot.copy_index != 0) continue;
     if (!result || client_rarity(slot.rarity) > client_rarity(result->rarity) ||
         (slot.rarity == result->rarity && slot.loadout_slot < result->loadout_slot)) {
@@ -861,6 +865,7 @@ void WorldInstance::resolve_contacts(double dt) {
   std::vector<std::pair<core::EntityId, core::EntityId>> body_contacts;
   std::vector<core::EntityId> broken_petals;
   std::vector<core::EntityId> lightning_hits;
+  bool indexed = false;
 
   store_.for_each([&](const sim::Body& body) {
     const auto* first = &body;
@@ -902,6 +907,10 @@ void WorldInstance::resolve_contacts(double dt) {
                            std::min(previous.y, first->position.y) - envelope,
                            std::max(previous.x, first->position.x) + envelope,
                            std::max(previous.y, first->position.y) + envelope};
+    if (!indexed) {
+      rebuild_index(false);
+      indexed = true;
+    }
     entity_index_.query(broad, candidates);
     if (projectile) {
       std::stable_sort(candidates.begin(), candidates.end(), [&](auto left, auto right) {

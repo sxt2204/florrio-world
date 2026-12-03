@@ -457,12 +457,76 @@ GardenMap GardenMap::load_from_text(std::string_view text_value, std::string_vie
   return map;
 }
 
+GardenMap::CellRange GardenMap::collision_cells(const core::Aabb& area) const {
+  const auto coordinate = [this](double value, double origin, std::size_t count) {
+    return static_cast<std::size_t>(
+        std::clamp((value - origin) * collision_cell_scale_, 0.0, static_cast<double>(count - 1)));
+  };
+  return {coordinate(area.min_x, bounds_.min_x, collision_columns_),
+          coordinate(area.max_x, bounds_.min_x, collision_columns_),
+          coordinate(area.min_y, bounds_.min_y, collision_rows_),
+          coordinate(area.max_y, bounds_.min_y, collision_rows_)};
+}
+
 void GardenMap::build_index() {
   index_ = std::make_unique<core::QuadTree>(bounds_, 16, 8);
   for (std::size_t i = 0; i < collision_.size(); ++i) {
     index_->insert(i, collision_[i].bounds);
   }
   index_->compact();
+  if (collision_.empty()) {
+    return;
+  }
+
+  // Most discs and short sweeps touch only a few half-tile cells.
+  constexpr double max_grid_axis = 256;
+  constexpr std::size_t max_cell_references = 1 << 20;
+  const double width = bounds_.max_x - bounds_.min_x;
+  const double height = bounds_.max_y - bounds_.min_y;
+  if (!(width > 0) || !(height > 0) || !std::isfinite(width) || !std::isfinite(height)) {
+    return;
+  }
+  const double cell_size = std::max(tile_size_ * 0.5, std::max(width, height) / max_grid_axis);
+  collision_cell_scale_ = 1.0 / cell_size;
+  collision_columns_ = static_cast<std::size_t>(std::ceil(width / cell_size));
+  collision_rows_ = static_cast<std::size_t>(std::ceil(height / cell_size));
+  collision_grid_.resize(collision_columns_ * collision_rows_);
+  std::size_t references = 0;
+  for (std::size_t i = 0; i < collision_.size(); ++i) {
+    const auto cells = collision_cells(collision_[i].bounds);
+    if (cells.size() > max_cell_references - references) {
+      // Large shapes can make a grid more expensive than the quadtree.
+      collision_grid_.clear();
+      return;
+    }
+    references += cells.size();
+    for (auto y = cells.first_row; y <= cells.last_row; ++y) {
+      for (auto x = cells.first_column; x <= cells.last_column; ++x) {
+        collision_grid_[y * collision_columns_ + x].push_back(i);
+      }
+    }
+  }
+}
+
+template <typename Predicate>
+bool GardenMap::any_collision(const core::Aabb& area, Predicate&& matches) const {
+  if (!collision_grid_.empty()) {
+    const auto cells = collision_cells(area);
+    if (cells.size() <= 4) {
+      for (auto y = cells.first_row; y <= cells.last_row; ++y) {
+        for (auto x = cells.first_column; x <= cells.last_column; ++x) {
+          for (const auto i : collision_grid_[y * collision_columns_ + x]) {
+            const auto& shape = collision_[i];
+            if (shape.bounds.intersects(area) && matches(shape)) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+  }
+  return index_->any(area, [&](std::size_t i) { return matches(collision_[i]); });
 }
 
 bool GardenMap::blocked(core::Vec2 center, double radius) const {
@@ -473,8 +537,8 @@ bool GardenMap::blocked(core::Vec2 center, double radius) const {
       center.y - radius < bounds_.min_y || center.y + radius > bounds_.max_y) {
     return true;
   }
-  return index_->any(core::aabb_around(center, radius), [&](std::size_t candidate) {
-    return shape_hits(collision_[candidate], center, radius);
+  return any_collision(core::aabb_around(center, radius), [&](const CollisionShape& shape) {
+    return shape_hits(shape, center, radius);
   });
 }
 
@@ -575,14 +639,18 @@ void GardenMap::build_navigation() const {
   }
 }
 
+void GardenMap::prepare_navigation() const {
+  if (navigation_.empty()) {
+    build_navigation();
+  }
+}
+
 bool GardenMap::reachable(core::Vec2 center, double radius) const {
   constexpr double flower_radius = 25;
   if (!(radius >= 0) || blocked(center, std::max(flower_radius, radius))) {
     return false;
   }
-  if (navigation_.empty()) {
-    build_navigation();
-  }
+  prepare_navigation();
   const auto column = static_cast<long>(std::floor((center.x - bounds_.min_x) / navigation_step_));
   const auto row = static_cast<long>(std::floor((center.y - bounds_.min_y) / navigation_step_));
   const auto linked = [&](long x, long y) {
@@ -629,8 +697,7 @@ core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
     }
     const core::Aabb sweep{std::min(start.x, end.x) - radius, std::min(start.y, end.y) - radius,
                            std::max(start.x, end.x) + radius, std::max(start.y, end.y) + radius};
-    return index_->any(sweep, [&](std::size_t index) {
-      const auto& shape = collision_[index];
+    return any_collision(sweep, [&](const CollisionShape& shape) {
       if (shape_hits(shape, end, radius)) {
         return true;
       }
@@ -652,35 +719,71 @@ core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
   const core::Vec2 increment = delta / static_cast<double>(steps);
   core::Vec2 position = from;
   for (int i = 0; i < steps; ++i) {
-    const auto candidate = position + increment;
-    if (!path_blocked(position, candidate)) {
-      position = candidate;
-      continue;
-    }
-    const auto before_slide = position;
-    const core::Vec2 horizontal{position.x + increment.x, position.y};
-    if (horizontal != position && !path_blocked(position, horizontal)) {
-      position = horizontal;
-    }
-    const core::Vec2 vertical{position.x, position.y + increment.y};
-    if (vertical != position && !path_blocked(position, vertical)) {
-      position = vertical;
-    }
-    if (position == before_slide) {
+    const auto before_step = position;
+    auto remaining = increment;
+    for (unsigned contact = 0; contact < 4; ++contact) {
+      if (!path_blocked(position, position + remaining)) {
+        position += remaining;
+        break;
+      }
       // Every prefix of the path up to the first contact is safe.
       double low = 0;
       double high = 1;
       for (int j = 0; j < 32; ++j) {
         const double middle = (low + high) * 0.5;
-        if (path_blocked(position, position + increment * middle)) {
+        if (path_blocked(position, position + remaining * middle)) {
           high = middle;
         } else {
           low = middle;
         }
       }
-      position += increment * low;
-      break;
+      // Leave a small clearance so rounding cannot put the next tangent sweep
+      // inside the surface it just touched.
+      low = std::max(0.0, low - 1e-7 / remaining.length());
+      position += remaining * low;
+      remaining = remaining * (1 - low);
+      const auto before_projection = remaining;
+      const auto slide = [&](core::Vec2 normal) {
+        const double squared = normal.squared_length();
+        if (squared > 0) {
+          const double inward = remaining.dot(normal);
+          if (inward < 0) remaining = remaining - normal * (inward / squared);
+        }
+      };
+      constexpr double contact_tolerance = 1e-5;
+      if (position.x - radius <= bounds_.min_x + contact_tolerance) slide({1, 0});
+      if (position.x + radius >= bounds_.max_x - contact_tolerance) slide({-1, 0});
+      if (position.y - radius <= bounds_.min_y + contact_tolerance) slide({0, 1});
+      if (position.y + radius >= bounds_.max_y - contact_tolerance) slide({0, -1});
+      // Project onto the actual edge/vertex tangent, including sloping tile
+      // borders. Axis-only retries stop completely when both axes enter a wall.
+      (void)any_collision(core::aabb_around(position, radius + contact_tolerance),
+                          [&](const CollisionShape& shape) {
+        for (std::size_t a = 0, b = shape.points.size() - 1; a < shape.points.size(); b = a++) {
+          const auto edge = shape.points[a] - shape.points[b];
+          const double squared = edge.squared_length();
+          const double along = squared > 0
+                                   ? std::clamp((position - shape.points[b]).dot(edge) / squared,
+                                                0.0, 1.0)
+                                   : 0;
+          auto normal = position - (shape.points[b] + edge * along);
+          if (normal.squared_length() <=
+              (radius + contact_tolerance) * (radius + contact_tolerance)) {
+            if (along > 0 && along < 1) {
+              // At zero radius the clearance vector is tiny; derive the edge
+              // normal directly rather than magnifying subtraction roundoff.
+              const auto outward = normal;
+              normal = {-edge.y, edge.x};
+              if (normal.dot(outward) < 0) normal = normal * -1;
+            }
+            slide(normal);
+          }
+        }
+        return false;
+      });
+      if (remaining == before_projection || remaining.squared_length() < 1e-18) return position;
     }
+    if (position == before_step) break;
   }
   return position;
 }

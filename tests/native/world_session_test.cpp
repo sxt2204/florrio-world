@@ -1,6 +1,7 @@
 #include "app/session.hpp"
 #include "core/json.hpp"
 #include "wire/identity.hpp"
+#include "wire/player_settings.hpp"
 #include "world/garden_map.hpp"
 
 #include <algorithm>
@@ -65,7 +66,10 @@ struct Client {
   struct EntityRecord {
     std::uint32_t handle{};
     std::uint32_t petal_owner{};
-    float x{}, y{}, radius{};
+    std::uint32_t counter{};
+    float x{}, y{}, radius{}, zoom{1};
+    double world_time{};
+    double monotonic_time{};
     std::uint32_t mob_type{}, projectile_source{}, projectile_attachment{};
     std::uint8_t mob_flags{}, projectile_type{}, shield{}, native_web_flags{};
     std::uint8_t gaze{}, render_layer{}, style_flags{};
@@ -83,6 +87,8 @@ struct Client {
   std::array<std::uint32_t, 1190> inventory{};
   std::map<std::uint32_t, std::uint32_t> gallery;
   std::int64_t experience{};
+  std::uint16_t visited_main_maps{};
+  wire::PlayerSettings settings;
   std::uint64_t profiles{};
   std::vector<std::array<std::uint32_t, 3>> pickup_notices;
   std::vector<std::array<std::uint32_t, 5>> craft_results;
@@ -159,6 +165,9 @@ struct Client {
         case 18:
           entity.petal_health = reader.u8();
           break;
+        case 16:
+          entity.counter = reader.varuint();
+          break;
         case 19:
           entity.recharge_progress = static_cast<std::uint16_t>(reader.varuint());
           break;
@@ -169,7 +178,13 @@ struct Client {
           entity.radius = reader.f32();
           break;
         case 90:
-          (void)reader.f32();
+          entity.zoom = reader.f32();
+          break;
+        case 47:
+          entity.world_time = reader.f64();
+          break;
+        case 46:
+          entity.monotonic_time = reader.f64();
           break;
         case 22:
         case 91:
@@ -244,7 +259,7 @@ struct Client {
     }
   }
 
-  void read_entity_records(wire::Reader& reader) {
+  void read_entity_records(wire::Reader& reader, std::size_t projection_end) {
     require(reader.u8() == 0, "Unexpected entity-section skip byte");
     while (const auto handle = reader.u32()) {
       auto& entity = entities[handle];
@@ -284,6 +299,7 @@ struct Client {
         }
       }
     }
+    require(reader.position() == projection_end, "World projection block length mismatch");
     require(reader.u8() == 0, "World command prefix changed");
     while (const auto tag = reader.varuint()) {
       require(tag == tick + 1, "Embedded command must belong to this projection");
@@ -317,23 +333,27 @@ struct Client {
     require(profile.varuint() == 0 && profile.varuint() == 14,
             "Profile must supply the native talent bitset");
     (void)profile.take(14);
-    auto tag = profile.varuint();
-    if (tag == 0) {
-      const auto size = profile.varuint();
-      wire::Reader counts(profile.take(size));
-      const auto mask_size = counts.varuint();
-      require(mask_size == 85, "Unexpected Mob Gallery masks");
-      const auto masks = counts.take(mask_size);
-      for (std::uint32_t type = 0; type < masks.size(); ++type) {
-        for (std::uint32_t rarity = 0; rarity < 8; ++rarity) {
-          if (masks[type] & (1u << rarity)) gallery[type * 8 + rarity] = counts.varuint();
+    std::uint32_t tag = 1;
+    for (;;) {
+      const auto delta = profile.varuint() xor 1u;
+      if (!delta) break;
+      tag += delta;
+      wire::Reader extension(profile.take(profile.varuint()));
+      if (tag == 2) {
+        const auto mask_size = extension.varuint();
+        require(mask_size == 85, "Unexpected Mob Gallery masks");
+        const auto masks = extension.take(mask_size);
+        for (std::uint32_t type = 0; type < masks.size(); ++type) {
+          for (std::uint32_t rarity = 0; rarity < 8; ++rarity) {
+            if (masks[type] & (1u << rarity)) gallery[type * 8 + rarity] = extension.varuint();
+          }
         }
+      } else if (tag == 6) {
+        visited_main_maps = extension.u16();
       }
-      require(counts.empty(), "Mob Gallery count blob length mismatch");
-      tag = profile.varuint();
+      require(extension.empty(), "Profile extension length mismatch");
     }
-    require(tag == 1 && profile.empty(),
-            "Profile cursor did not reach the frozen settings terminator");
+    require(profile.empty(), "Profile cursor did not reach the frozen settings terminator");
     ++profiles;
   }
   void observe(const app::Result& result) {
@@ -349,18 +369,17 @@ struct Client {
           require(envelope.varuint() == 0, "World epoch changed unexpectedly");
           tick = envelope.varuint();
           request_ack = envelope.varuint();
-          const auto deletion_bytes = envelope.varuint();
-          wire::Reader deletion(envelope.take(deletion_bytes));
-          const auto count = deletion.varuint();
-          require(deletion.u8() == 0, "Unexpected deletion prefix");
+          const auto projection_bytes = envelope.varuint();
+          const auto projection_end = envelope.position() + projection_bytes;
+          const auto count = envelope.varuint();
+          require(envelope.u8() == 0, "Unexpected deletion prefix");
           deleted.clear();
           for (std::uint32_t i = 0; i < count; ++i) {
-            const auto handle = deletion.u32();
+            const auto handle = envelope.u32();
             deleted.push_back(handle);
             entities.erase(handle);
           }
-          require(deletion.empty(), "Deletion section length mismatch");
-          read_entity_records(envelope);
+          read_entity_records(envelope, projection_end);
           break;
         }
         case 3:
@@ -383,6 +402,13 @@ struct Client {
             } else if (command == 59) {
               const auto length = commands.varuint();
               read_profile(commands.take(length));
+            } else if (command == 62) {
+              const auto length = commands.varuint();
+              const auto body = commands.take(length);
+              settings = wire::parse_player_settings(
+                  wire::Writer{}.varuint(length).append(body).bytes);
+            } else if (command == 72) {
+              require(commands.varuint() == 0, "Native settings must initialize before restore");
             } else if (command == 24) {
               // Original collected-petal notice: type, rarity, count.
               const auto type = commands.varuint();
@@ -427,6 +453,10 @@ struct Client {
     require(!result.close && result.frames.size() == 3 && identity.size() == 64 &&
                 connection_token.size() == 64,
             "Guest identification did not return its profile, world and resume token");
+    const auto now = std::chrono::duration<double>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    require(entities.at(32771).world_time > now - 5 && entities.at(32771).world_time <= now + 1,
+            "The native home-map selector requires a world-time singleton in Unix seconds");
   }
   void receipt(std::uint32_t value) {
     require(!send(wire::Writer{}.u8(2).varuint(0).varuint(value).bytes).close,
@@ -436,8 +466,11 @@ struct Client {
     const auto previous = tick;
     const auto result = session.tick();
     observe(result);
-    require(!result.close && !result.frames.empty() && tick > previous,
-            "Live world stream did not advance");
+    if (result.close || result.frames.empty() || tick <= previous) {
+      throw std::runtime_error("Live world stream did not advance: " + result.reason +
+                               " previous=" + std::to_string(previous) +
+                               " current=" + std::to_string(tick) + " " + session.diagnostic());
+    }
     if (acknowledge) {
       receipt(tick);
     }
@@ -1098,6 +1131,223 @@ void equipment_lifecycle(const std::filesystem::path& path) {
       "Host restart must restore the saved reserve and active equipment through the real protocol");
 }
 
+void saved_loadout_switches(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(26), garden(), 43, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  const auto identity = client.identity;
+  client.receipt(client.tick);
+  require(client.settings.auto_save == true && client.settings.loadouts.empty(),
+          "New accounts must initialize the native auto-save default");
+  wire::SavedLoadout basic{0};
+  for (unsigned slot = 0; slot < 5; ++slot) basic.equipment[slot] = {1, 0};
+  wire::SavedLoadout desired{19};
+  desired.equipment[0] = {5, 2};
+  desired.equipment[5] = {1, 0};
+  desired.zoom = 0.75f;
+  wire::PlayerSettings saved{{basic, desired}, false};
+  const auto settings_command = wire::player_settings_command(saved);
+  const Bytes settings_payload(settings_command.begin() + 1, settings_command.end());
+  client.send(requests({{1, 62, settings_payload}, {2, 25, {1}}}));
+  advance(world, client);
+  const auto account = sole_player(world).account;
+  const auto handle =
+      static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+  require(world.loadout(account)->at(0).kind == w::Petal::basic &&
+              client.entities.at(handle).equipment == basic.equipment &&
+              guests.settings(identity).loadouts.size() == 2 &&
+              client.settings.auto_save == false,
+          "Saving native presets must retain equipment and persist auto-save");
+  const auto selection = [](std::uint8_t index, const wire::Equipment& equipment) {
+    wire::Writer fields;
+    fields.u8(index);
+    for (const auto& item : equipment) {
+      fields.varuint(item.type);
+      if (item.type) fields.u8(item.rarity);
+    }
+    return fields.bytes;
+  };
+  auto actual = desired.equipment;
+  actual[0].rarity = 0;  // The native client chooses the owned Rose rarity.
+  const auto switch_payload = selection(19, actual);
+  client.send(requests({{3, 10, switch_payload}}));
+  advance(world, client);
+  const auto persisted = guests.settings(identity);
+  require(world.loadout(account)->at(0).kind == w::Petal::rose &&
+              client.entities.at(handle).equipment == actual &&
+              persisted.selected_loadout == 19 && persisted.loadouts.back().equipment.front().rarity == 2,
+          "L/K must equip the owned descriptors while retaining the desired saved rarity");
+  const auto version = guests.profile_version(identity);
+  client.send(requests({{3, 10, switch_payload}, {4, 10, selection(0, basic.equipment)}}));
+  advance(world, client);
+  require(guests.profile_version(identity) == version + 1 &&
+              client.entities.at(handle).equipment == basic.equipment &&
+              guests.settings(identity).selected_loadout == 0,
+          "A repeated saved-loadout request must not block or repeat the next selection");
+  client.send(requests({{5, 10, selection(20, actual)},
+                        {6, 10, selection(19, desired.equipment)}}));
+  advance(world, client);
+  require(client.notices.size() >= 2 && guests.settings(identity).selected_loadout == 0 &&
+              client.entities.at(handle).equipment == basic.equipment,
+          "Invalid preset indices or unavailable copies changed live equipment");
+  client.send(requests({{7, 10, selection(2, {})}}));
+  advance(world, client);
+  require(guests.equipment(identity).empty() && guests.settings(identity).selected_loadout == 2 &&
+              client.entities.at(handle).equipment == wire::Equipment{},
+          "Selecting an empty saved slot must clear the whole native loadout");
+  Client restored(sessions);
+  restored.identify(identity);
+  require(restored.settings.loadouts.size() == 2 && restored.settings.auto_save == false &&
+              restored.settings.loadouts.back().index == 19 &&
+              restored.settings.loadouts.back().equipment == desired.equipment &&
+              restored.settings.loadouts.back().zoom == 0.75f,
+          "A fresh document must restore native saved presets, desired rarity and zoom");
+}
+
+void antennae_visibility(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(16), garden(), 59, content_catalog());
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  require(guests.pickup(client.identity, "antennae", 17, 7).committed &&
+              guests.pickup(client.identity, "mecha-antennae", 100, 7).committed,
+          "Cannot seed vision equipment");
+  client.send(requests({{1, 25, {1}}}));
+  advance(world, client);
+  const auto player = sole_player(world);
+  const auto center = world.bodies().find(player.body)->position;
+  const auto far = center + core::Vec2{6500, 0};
+  const auto drop = world.spawn_drop(w::Petal::basic, w::Rarity::common, far);
+  const auto edge = world.spawn_drop(w::Petal::rose, w::Rarity::common,
+                                     center + core::Vec2{4100, 0});
+  const auto visible_at = [&](core::Vec2 position) {
+    return std::any_of(client.entities.begin(), client.entities.end(), [&](const auto& entry) {
+      return entry.second.drop && entry.second.x == static_cast<float>(position.x) &&
+             entry.second.y == static_cast<float>(position.y);
+    });
+  };
+  advance(world, client);
+  require(!visible_at(far) && visible_at(world.bodies().find(edge)->position),
+          "Normal vision must cull distant entities and keep bodies intersecting its edge");
+  client.send(requests({{2, 12, {0, 17, 7}}}));
+  advance(world, client);
+  require(visible_at(far) && client.entities.at(32770).zoom < 1,
+          "Equipping Antennae must expand entity selection with the native camera zoom");
+  world.bodies().find(drop)->position.x += 20;
+  advance(world, client);
+  require(visible_at(world.bodies().find(drop)->position),
+          "Distant visible entities must continue receiving position deltas");
+  client.send(requests({{3, 16, {}}}));
+  advance(world, client);
+  client.send(requests({{4, 25, {1}}}));
+  advance(world, client);
+  require(visible_at(world.bodies().find(drop)->position),
+          "Ready with saved Antennae must use expanded interest for the full baseline");
+  client.send(requests({{5, 12, {0, 100, 7}}}));
+  advance(world, client);
+  require(visible_at(world.bodies().find(drop)->position),
+          "Mecha Antennae must expand interest using the same vision calculation");
+  client.send(requests({{6, 23, {0, 100, 7}}}));
+  advance(world, client);
+  require(!visible_at(world.bodies().find(drop)->position) && client.entities.at(32770).zoom == 1,
+          "Unequipping vision equipment must retire distant entities and restore camera zoom");
+}
+
+void antennae_slow_consumer(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(18), garden(), 67, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  require(guests.pickup(client.identity, "wide-view", 100, 7).committed,
+          "Cannot seed slow-consumer vision equipment");
+  client.send(requests({{1, 12, {0, 100, 7}}, {2, 25, {1}}}));
+  advance(world, client);
+  const auto center = world.bodies().find(sole_player(world).body)->position;
+  core::EntityId moving;
+  for (unsigned index = 0; index < 4200; ++index) {
+    const auto entity = world.spawn_mob(w::Mob::rock,
+        center + core::Vec2{6500.0 + index % 70, static_cast<double>(index / 70)}, 30, 75);
+    if (!index) moving = entity;
+  }
+  client.publish(false);
+  require(std::count_if(client.entities.begin(), client.entities.end(),
+                        [](const auto& entry) { return entry.second.mob_type != 0; }) == 4200,
+          "The first wide projection must contain every visible entity before throttling");
+  const auto visible = std::find_if(client.entities.begin(), client.entities.end(),
+      [&](const auto& entry) { return entry.second.x == static_cast<float>(center.x + 6500) &&
+                                     entry.second.y == static_cast<float>(center.y); });
+  require(visible != client.entities.end(), "Cannot find the moving wide-view entity");
+  const auto handle = visible->first;
+  const auto old_x = visible->second.x;
+  const auto old_clock = client.entities.at(32771).monotonic_time;
+  const auto projection_tick = client.diagnostic().at("lastProjectionTick").as_integer();
+  world.bodies().find(moving)->position.x += 100;
+  for (unsigned tick = 0; tick < 200; ++tick) client.publish(false);
+  require(client.diagnostic().at("pendingProjections").as_integer() == 1 &&
+              client.diagnostic().at("lastProjectionTick").as_integer() == projection_tick &&
+              client.entities.at(handle).x == old_x && !client.closed &&
+              client.entities.at(32771).monotonic_time > old_clock,
+          "An unconfirmed wide view must receive bounded heartbeats without changing projection caches");
+  client.receipt(client.tick);
+  client.publish();
+  require(client.entities.at(handle).x == old_x + 100 &&
+              client.diagnostic().at("pendingProjections").as_integer() == 0,
+          "A cumulative heartbeat receipt must release credit and project the latest position");
+
+  // Small deltas also need a count bound when a consumer never acknowledges.
+  for (unsigned tick = 0; tick < 100; ++tick) {
+    world.bodies().find(moving)->position.x += 1;
+    client.publish(false);
+  }
+  require(client.diagnostic().at("pendingProjections").as_integer() == 32 && !client.closed,
+          "Small unconfirmed deltas must stop at the projection-count credit");
+  client.receipt(client.tick);
+  client.publish();
+  require(client.entities.at(handle).x == static_cast<float>(world.bodies().find(moving)->position.x),
+          "Resuming a throttled small stream must not lose changes made while waiting");
+}
+
+void root_counter_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(17), garden(), 61, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  const auto type = w::client_petal(w::Petal::root);
+  require(guests.pickup(client.identity, "roots", type, 2, 2).committed,
+          "Cannot seed Root equipment");
+  const auto equip = [&](std::uint8_t slot) {
+    return wire::Writer{}.u8(slot).varuint(type).u8(2).bytes;
+  };
+  client.send(requests({{1, 12, equip(0)}, {2, 12, equip(1)}, {3, 25, {1}}}));
+  advance(world, client);
+  const auto active = std::find_if(client.entities.begin(), client.entities.end(),
+      [](const auto& entry) { return entry.second.counter != 0; });
+  require(active != client.entities.end() && active->second.petal_slot == 0 &&
+              active->second.counter == 1,
+          "The native slot must display zero Root layers immediately on Ready");
+  const auto handle = active->first;
+  for (int step = 0; step < 45; ++step) advance(world, client);
+  require(client.entities.at(handle).counter == 2 &&
+              std::count_if(client.entities.begin(), client.entities.end(),
+                            [](const auto& entry) { return entry.second.counter != 0; }) == 1,
+          "Root growth must update the sole active native slot label without duplicating counters");
+  client.send(requests({{4, 23, equip(0)}, {5, 23, equip(1)}}));
+  advance(world, client);
+  require(client.entities.at(handle).counter == 0,
+          "Removing Root must clear its retained native counter through a delta");
+}
+
 void equipment_visibility(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(15), garden(), 53, content_catalog());
@@ -1254,6 +1504,10 @@ int main() {
     shovel_effect_projection(temporary.path / "shovel.sqlite");
     restart_profile(database, identity);
     equipment_lifecycle(temporary.path / "equipment.sqlite");
+    saved_loadout_switches(temporary.path / "saved-loadouts.sqlite");
+    antennae_visibility(temporary.path / "antennae.sqlite");
+    antennae_slow_consumer(temporary.path / "antennae-slow-consumer.sqlite");
+    root_counter_projection(temporary.path / "root-counter.sqlite");
     equipment_visibility(temporary.path / "equipment-visibility.sqlite");
     mob_gallery_and_progression(temporary.path / "gallery.sqlite");
     std::cout

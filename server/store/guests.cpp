@@ -4,6 +4,7 @@
 #include "core/level_stats.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -39,6 +40,9 @@ struct Statement {
   }
   void integer(sqlite3* db, int index, std::int64_t number) {
     check(sqlite3_bind_int64(value, index, number), db);
+  }
+  void real(sqlite3* db, int index, double number) {
+    check(sqlite3_bind_double(value, index, number), db);
   }
   int step(sqlite3* db) {
     const auto rc = sqlite3_step(value);
@@ -167,6 +171,33 @@ constexpr char migration_9[] =
     "account TEXT NOT NULL REFERENCES profiles(account), id INTEGER NOT NULL,"
     "PRIMARY KEY(account,id));";
 
+constexpr char migration_10[] =
+    "CREATE TABLE visited_maps("
+    "account TEXT NOT NULL REFERENCES profiles(account), map_id TEXT NOT NULL,"
+    "PRIMARY KEY(account,map_id));"
+    // Existing World accounts began in Garden before visit history existed.
+    "INSERT OR IGNORE INTO visited_maps(account,map_id) SELECT account,'garden' FROM world_progress;"
+    "INSERT OR IGNORE INTO visited_maps(account,map_id) "
+    "SELECT account,map_id FROM world_progress WHERE length(map_id)>0;"
+    "INSERT OR IGNORE INTO visited_maps(account,map_id) "
+    "SELECT account,checkpoint_map FROM world_progress WHERE length(checkpoint_map)>0;"
+    "CREATE TABLE player_settings("
+    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
+    "auto_save INTEGER NOT NULL DEFAULT 1 CHECK(auto_save IN(0,1)),"
+    "selected_loadout INTEGER CHECK(selected_loadout BETWEEN 0 AND 19));"
+    "CREATE TABLE saved_loadouts("
+    "account TEXT NOT NULL REFERENCES profiles(account),"
+    "loadout_index INTEGER NOT NULL CHECK(loadout_index BETWEEN 0 AND 19),"
+    "zoom REAL NOT NULL CHECK(zoom>=0), PRIMARY KEY(account,loadout_index));"
+    "CREATE TABLE saved_loadout_equipment("
+    "account TEXT NOT NULL, loadout_index INTEGER NOT NULL,"
+    "slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 19),"
+    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
+    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
+    "PRIMARY KEY(account,loadout_index,slot),"
+    "FOREIGN KEY(account,loadout_index) REFERENCES saved_loadouts(account,loadout_index) "
+    "ON DELETE CASCADE);";
+
 core::TalentSet read_talents(sqlite3* db, const std::string& token) {
   Statement query(db, "SELECT id FROM talents WHERE account=?1 ORDER BY id");
   query.text(db, 1, token);
@@ -294,7 +325,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 9) {
+    if (schema > 10) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -306,7 +337,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 9) {
+    if (schema > 10) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -352,6 +383,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_9);
       record_migration(db_, 9, migration_9);
       execute(db_, "PRAGMA user_version=9");
+    }
+    if (schema < 10) {
+      execute(db_, migration_10);
+      record_migration(db_, 10, migration_10);
+      execute(db_, "PRAGMA user_version=10");
     }
     migration.commit();
   } catch (...) {
@@ -550,11 +586,16 @@ EconomyResult Guests::change_talents(const std::string& token, const std::string
 
 EconomyResult Guests::change_equipment(const std::string& token, const std::string& key,
                                        std::uint32_t command,
-                                       const std::vector<EquipmentEntry>& items) {
-  if (!bounded_text(key, 256) || items.empty() || items.size() > 20) {
+                                       const std::vector<EquipmentEntry>& items,
+                                       std::optional<std::uint32_t> loadout_index) {
+  if (!bounded_text(key, 256) || items.empty() || items.size() > 20 ||
+      (loadout_index && (command != 10 || *loadout_index >= 20))) {
     return {false, false, false, 0, 0, 0, "invalid-equipment"};
   }
   std::string fingerprint = "equipment/1:" + std::to_string(command);
+  if (loadout_index) {
+    fingerprint += ":loadout=" + std::to_string(*loadout_index);
+  }
   for (const auto& item : items) {
     if (item.slot >= 20 || item.type > 118 || item.rarity < 0 || item.rarity > 9) {
       return {false, false, false, 0, 0, 0, "invalid-equipment"};
@@ -621,6 +662,127 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
     insert.integer(db_, 3, item.type);
     insert.integer(db_, 4, item.rarity);
     insert.step(db_);
+  }
+  if (loadout_index) {
+    Statement select(db_, "INSERT INTO player_settings(account,selected_loadout) VALUES(?1,?2) "
+                          "ON CONFLICT(account) DO UPDATE SET selected_loadout=excluded.selected_loadout");
+    select.text(db_, 1, token);
+    select.integer(db_, 2, *loadout_index);
+    select.step(db_);
+  }
+  EconomyResult result;
+  result.success = true;
+  finish_economy(db_, token, key, fingerprint, result);
+  transaction.commit();
+  return result;
+}
+
+PlayerSettings Guests::settings(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  PlayerSettings result;
+  Statement settings(db_, "SELECT auto_save,selected_loadout FROM player_settings WHERE account=?1");
+  settings.text(db_, 1, token);
+  if (settings.step(db_) == SQLITE_ROW) {
+    result.auto_save = sqlite3_column_int(settings.value, 0) != 0;
+    if (sqlite3_column_type(settings.value, 1) != SQLITE_NULL) {
+      result.selected_loadout = static_cast<std::uint32_t>(sqlite3_column_int(settings.value, 1));
+    }
+  }
+  Statement loadouts(db_, "SELECT loadout_index,zoom FROM saved_loadouts "
+                          "WHERE account=?1 ORDER BY loadout_index");
+  loadouts.text(db_, 1, token);
+  while (loadouts.step(db_) == SQLITE_ROW) {
+    SavedLoadout loadout;
+    loadout.index = static_cast<std::uint32_t>(sqlite3_column_int(loadouts.value, 0));
+    loadout.zoom = static_cast<float>(sqlite3_column_double(loadouts.value, 1));
+    Statement items(db_, "SELECT slot,type,rarity FROM saved_loadout_equipment "
+                        "WHERE account=?1 AND loadout_index=?2 ORDER BY slot");
+    items.text(db_, 1, token);
+    items.integer(db_, 2, loadout.index);
+    while (items.step(db_) == SQLITE_ROW) {
+      loadout.equipment.push_back({static_cast<std::uint32_t>(sqlite3_column_int(items.value, 0)),
+                                   static_cast<std::uint32_t>(sqlite3_column_int(items.value, 1)),
+                                   sqlite3_column_int(items.value, 2)});
+    }
+    result.loadouts.push_back(std::move(loadout));
+  }
+  return result;
+}
+
+EconomyResult Guests::save_settings(const std::string& token, const std::string& key,
+                                    const std::vector<SavedLoadout>& loadouts,
+                                    std::optional<bool> auto_save) {
+  if (!bounded_text(key, 256) || loadouts.size() > 20 || (loadouts.empty() && !auto_save)) {
+    return {false, false, false, 0, 0, 0, "invalid-settings"};
+  }
+  auto normalized = loadouts;
+  std::sort(normalized.begin(), normalized.end(),
+            [](const auto& left, const auto& right) { return left.index < right.index; });
+  std::string fingerprint = "settings/1:auto=" +
+                            (auto_save ? std::to_string(*auto_save) : std::string("unchanged"));
+  std::optional<std::uint32_t> previous;
+  for (auto& loadout : normalized) {
+    if (loadout.index >= 20 || previous == loadout.index || !std::isfinite(loadout.zoom) ||
+        loadout.zoom < 0 || loadout.equipment.size() > 20) {
+      return {false, false, false, 0, 0, 0, "invalid-settings"};
+    }
+    previous = loadout.index;
+    std::sort(loadout.equipment.begin(), loadout.equipment.end(),
+              [](const auto& left, const auto& right) { return left.slot < right.slot; });
+    std::optional<std::uint32_t> previous_slot;
+    for (const auto& item : loadout.equipment) {
+      if (item.slot >= 20 || previous_slot == item.slot || item.type > 118 || item.rarity < 0 ||
+          item.rarity > 9) {
+        return {false, false, false, 0, 0, 0, "invalid-settings"};
+      }
+      previous_slot = item.slot;
+    }
+    std::erase_if(loadout.equipment, [](const auto& item) { return item.type == 0; });
+    fingerprint += ":" + std::to_string(loadout.index) + "," +
+                   std::to_string(std::bit_cast<std::uint32_t>(loadout.zoom));
+    for (const auto& item : loadout.equipment) {
+      fingerprint += ":" + std::to_string(item.slot) + "," + std::to_string(item.type) + "," +
+                     std::to_string(item.rarity);
+    }
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
+    return *replay;
+  }
+  Statement profile(db_, "SELECT 1 FROM profiles WHERE account=?1");
+  profile.text(db_, 1, token);
+  if (profile.step(db_) != SQLITE_ROW) {
+    return {false, false, false, 0, 0, 0, "unknown-account"};
+  }
+  if (auto_save) {
+    Statement update(db_, "INSERT INTO player_settings(account,auto_save) VALUES(?1,?2) "
+                          "ON CONFLICT(account) DO UPDATE SET auto_save=excluded.auto_save");
+    update.text(db_, 1, token);
+    update.integer(db_, 2, *auto_save);
+    update.step(db_);
+  }
+  for (const auto& loadout : normalized) {
+    Statement header(db_, "INSERT INTO saved_loadouts(account,loadout_index,zoom) VALUES(?1,?2,?3) "
+                          "ON CONFLICT(account,loadout_index) DO UPDATE SET zoom=excluded.zoom");
+    header.text(db_, 1, token);
+    header.integer(db_, 2, loadout.index);
+    header.real(db_, 3, loadout.zoom);
+    header.step(db_);
+    Statement clear(db_, "DELETE FROM saved_loadout_equipment WHERE account=?1 AND loadout_index=?2");
+    clear.text(db_, 1, token);
+    clear.integer(db_, 2, loadout.index);
+    clear.step(db_);
+    for (const auto& item : loadout.equipment) {
+      Statement insert(db_, "INSERT INTO saved_loadout_equipment(account,loadout_index,slot,type,rarity) "
+                            "VALUES(?1,?2,?3,?4,?5)");
+      insert.text(db_, 1, token);
+      insert.integer(db_, 2, loadout.index);
+      insert.integer(db_, 3, item.slot);
+      insert.integer(db_, 4, item.type);
+      insert.integer(db_, 5, item.rarity);
+      insert.step(db_);
+    }
   }
   EconomyResult result;
   result.success = true;
@@ -986,6 +1148,16 @@ std::optional<WorldProgress> Guests::world_progress(const std::string& token) co
                        static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 5)),
                        sqlite3_column_int(query.value, 6) != 0};
 }
+std::vector<std::string> Guests::visited_maps(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT map_id FROM visited_maps WHERE account=?1 ORDER BY map_id");
+  query.text(db_, 1, token);
+  std::vector<std::string> result;
+  while (query.step(db_) == SQLITE_ROW) {
+    result.push_back(column_text(query.value, 0));
+  }
+  return result;
+}
 void Guests::save_world_progress(const std::string& token, const WorldProgress& progress) {
   if (!bounded_text(progress.map_id, 64) || progress.checkpoint_map.size() > 64 ||
       progress.checkpoint_id.size() > 128 || progress.tier < 0 ||
@@ -995,6 +1167,17 @@ void Guests::save_world_progress(const std::string& token, const WorldProgress& 
   }
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
+  Statement visit(db_, "INSERT INTO visited_maps(account,map_id) VALUES(?1,?2) ON CONFLICT DO NOTHING");
+  visit.text(db_, 1, token);
+  visit.text(db_, 2, progress.map_id);
+  visit.step(db_);
+  if (sqlite3_changes(db_) != 0) {
+    Statement version(db_, "UPDATE profiles SET version=version+1 WHERE account=?1 "
+                           "AND version<9223372036854775807");
+    version.text(db_, 1, token);
+    version.step(db_);
+    if (sqlite3_changes(db_) != 1) throw std::runtime_error("Profile version exhausted");
+  }
   Statement update(
       db_,
       "INSERT INTO world_progress(account,map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible) "

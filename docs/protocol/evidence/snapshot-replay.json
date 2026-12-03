@@ -1,0 +1,133 @@
+{
+  "schema": "world.snapshot-replay-evidence/1",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "clientWasm": "reference/2026-11-30/client.wasm",
+  "clientWasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "watSha256": "054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9",
+  "watTool": "WABT wasm2wat",
+  "staticEvidence": {
+    "previousMaximumTick": {
+      "function": "f1412",
+      "functionLines": [139, 141],
+      "watLines": [419925, 419927],
+      "behavior": "The previous maximum snapshot tick at world+1352 is saved in local21 before parsing the incoming tick. Lines312..322 update latestTick at world+1356 and retain max(previousMaximumTick,incomingTick) at world+1352."
+    },
+    "snapshotBlockLength": {
+      "function": "f1412",
+      "gateFunctionLines": [1187, 1206],
+      "gateWatLines": [420973, 420992],
+      "staleBranchFunctionLines": [2116, 2141],
+      "staleBranchWatLines": [421902, 421927],
+      "afterBlockFunctionLines": [62688, 62700],
+      "afterBlockWatLines": [482474, 482486],
+      "behavior": "The varuint after tick and input ACK is a whole snapshot-block byte count. If incomingTick exceeds the old maximum, f1412 reads deletions and entity records. Otherwise lines2126..2130 add local3 (the block length) to the cursor and branch out of block@3, bypassing both deletions and all entity records. At lines62692..62696, both branches then advance the cursor by one extra separator byte before embedded commands.",
+      "included": [
+        "deletion count varuint",
+        "deletion separator byte",
+        "deleted handles as little-endian u32 values",
+        "entity separator byte",
+        "all entity records",
+        "entity terminator u32(0)"
+      ],
+      "excluded": [
+        "the separator byte after the entity terminator",
+        "embedded command tags and command bodies",
+        "the command terminator and trailing bytes"
+      ],
+      "emptyBlockBytes": 7,
+      "localWriterFormula": "deletion.bytes.size() + 1 + sum(entityRecord.size()) + 4",
+      "incorrectLengthFailure": "Writing only deletion.bytes.size() leaves an old or duplicated snapshot's cursor inside the entity records. f2108 then interprets entity bytes as embedded commands, which can request invalid string/vector allocations and exhaust the original Wasm heap."
+    },
+    "embeddedCommandDeduplication": {
+      "function": "f1412",
+      "functionLines": [63130, 63147],
+      "watLines": [482916, 482933],
+      "behavior": "Tag0 ends the command list. Tag1 is a transient command. For tags greater than1, f1412 passes (tag-1 <= previousMaximumTick) as f2108's suppression flag. Replaying a retained projection must preserve its original snapshot tick and its original tick+1 command tag. Reassigning a new tick also makes previously applied embedded commands eligible again."
+    },
+    "epochReset": {
+      "function": "f4027",
+      "functionLines": [539, 592],
+      "watLines": [1469779, 1469832],
+      "behavior": "A lower epoch returns without replacing the world. A higher epoch clears the queued snapshots, stores the new epoch, and runs f1245 followed by f1490 to rebuild the component world. Adding a physical socket to the same logical pool must not create a new epoch."
+    }
+  },
+  "recording": {
+    "path": "data/local/recording/SwitchMap-MoveAlongBorder-PetalRoot-SaveLoadout/events.ndjson",
+    "sha256": "8fe2745acabece8f7377d410a78a326bf997b906b970eccbf9cd8e14ba7e0f97",
+    "method": "Offline current-build decoding with tools/recording/analyze.py; only numeric boundaries and frame digests retained. No authentication strings or complete frames included.",
+    "offsetBasis": "Zero-based byte offsets in the decoded and decompressed logical server frame, including opcode and epoch.",
+    "examples": [
+      {
+        "sequence": 56,
+        "logicalBytes": 1627,
+        "logicalSha256": "2441ccfb9373ca83607f3bf6c8d9066fc5d07af195650c8eb50c768cea321aba",
+        "tick": 52228864,
+        "blockBytes": 1613,
+        "blockStart": 9,
+        "blockEndExclusive": 1622,
+        "entityOffset": 12,
+        "entityTerminatorOffset": 1618,
+        "entityTerminatorIsZero": true,
+        "followingSeparatorOffset": 1622,
+        "followingSeparatorValue": 57,
+        "firstCommandTagOffset": 1623,
+        "firstCommandTag": 0
+      },
+      {
+        "sequence": 140,
+        "logicalBytes": 44,
+        "logicalSha256": "7583ab29744ec06be3a75ec2ac55a46765cf20af263440c506cc23e10e626c80",
+        "tick": 52228884,
+        "blockBytes": 31,
+        "blockStart": 8,
+        "blockEndExclusive": 39,
+        "entityOffset": 11,
+        "entityTerminatorOffset": 35,
+        "entityTerminatorIsZero": true,
+        "followingSeparatorOffset": 39,
+        "followingSeparatorValue": 169,
+        "firstCommandTagOffset": 40,
+        "firstCommandTag": 0
+      },
+      {
+        "sequence": 282,
+        "logicalBytes": 202,
+        "logicalSha256": "03017898e76413f22a90a923b904ba8e61e87c8ae8650e1229c59eee34701b85",
+        "tick": 52228925,
+        "blockBytes": 22,
+        "blockStart": 8,
+        "blockEndExclusive": 30,
+        "entityTerminatorOffset": 26,
+        "entityTerminatorIsZero": true,
+        "followingSeparatorOffset": 30,
+        "firstCommandTagOffset": 31,
+        "firstCommandTag": 52228926
+      },
+      {
+        "sequence": 285,
+        "logicalBytes": 202,
+        "logicalSha256": "2bdc628406b4816927b72de9e03648adc0df4c587f0d4853c097489168dcda2e",
+        "tick": 52228926,
+        "blockBytes": 22,
+        "blockStart": 8,
+        "blockEndExclusive": 30,
+        "entityTerminatorOffset": 26,
+        "entityTerminatorIsZero": true,
+        "followingSeparatorOffset": 30,
+        "firstCommandTagOffset": 31,
+        "firstCommandTag": 52228926,
+        "interpretation": "The next snapshot repeats the previous command tag, so the original consumer suppresses its already-applied side effects."
+      }
+    ]
+  },
+  "implementation": {
+    "projectionWriter": "server/wire/projection.hpp::snapshot_frame",
+    "resume": "server/app/session.cpp::Session::receive",
+    "requirements": [
+      "Count the complete deletions-and-entities block, including its u32 entity terminator and excluding the next separator byte.",
+      "Replay pending projections in original order using their retained tick values.",
+      "Preserve each embedded command tag when replaying its projection.",
+      "Use a fresh empty snapshot after retained replay when the newly opened socket needs a current ordered confirmation."
+    ]
+  }
+}

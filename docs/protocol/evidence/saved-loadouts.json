@@ -1,0 +1,439 @@
+{
+  "schema": "world.saved-loadouts-evidence/1",
+  "recording": "data/local/recording/SwitchMap-MoveAlongBorder-PetalRoot-SaveLoadout",
+  "eventsSha256": "8fe2745acabece8f7377d410a78a326bf997b906b970eccbf9cd8e14ba7e0f97",
+  "build": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "clientWasm": "reference/2026-11-30/client.wasm",
+  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "method": [
+    "Inspect the frozen original Wasm through WABT text. Function line ranges below are relative to each WAT function. The implementation does not modify the original client.",
+    "Decode recorded outbound CDP frames with the repository codec and read compound reliable requests sequentially at verified field boundaries; deduplicate by request sequence.",
+    "Retain only saved equipment, preset indexes, zoom and request metadata. Login, account credentials, connection tokens, chat and unrelated settings are excluded."
+  ],
+  "nativeStorage": {
+    "settingsBase": 5447276,
+    "settingsBytes": 968,
+    "initializedFlag": 5448244,
+    "loadoutsBase": 5447280,
+    "loadoutCount": 20,
+    "loadoutStrideBytes": 44,
+    "loadoutLayout": "Twenty packed (u8 type,u8 rarity) pairs in memory; f32 zoom at offset 40.",
+    "autoSaveAddress": 5448226,
+    "selectedLoadoutAddress": 4391872,
+    "selectedIndexScope": "A full frozen-Wasm reference scan finds the selected-index address only in f2077. No selected-index settings tag or profile extension has been established."
+  },
+  "commands": {
+    "72": {
+      "direction": "server-to-client",
+      "role": "Full settings initialization",
+      "payload": "varuint binary-blob byte length, binary settings blob",
+      "emptyInitializationPayloadHex": "00",
+      "emptyInitializationCommandHex": "4800",
+      "consumer": {
+        "function": "f2108",
+        "functionLines": [
+          25722,
+          29795
+        ]
+      },
+      "defaults": {
+        "function": "f1140",
+        "functionLines": [
+          1,
+          445
+        ],
+        "behavior": "Constructs the complete default settings before optional binary fields are read. Each saved zoom defaults to 1. At offset 950 it stores integer 1, making auto-save at settingsBase+950 true."
+      },
+      "behavior": "When uninitialized, f2108 calls f1140, copies all 968 bytes to 5447276 and sets 5448244 to 1. A zero-length blob therefore installs native defaults."
+    },
+    "62": {
+      "direction": "client-to-server and server-to-client",
+      "role": "Incremental account settings",
+      "payload": "varuint tagged-blob byte length, tagged settings stream",
+      "consumer": {
+        "function": "f2108",
+        "functionLines": [
+          17907,
+          24693
+        ]
+      },
+      "writer": {
+        "function": "f1938",
+        "commandWriteFunctionLine": 5756
+      },
+      "initializationGate": "f2108 applies command 62 only when flag 5448244 is nonzero; otherwise it skips the update. A new document must receive command 72 before restored command 62.",
+      "tagEncoding": "Start tag at zero. Read varuint XOR 1; stop if zero, otherwise add that delta to tag. Each outer field is a varuint-length-prefixed blob. Raw varuint 1 terminates the stream.",
+      "tags": {
+        "2": {
+          "name": "saved loadouts",
+          "consumerFunctionLines": [
+            18684,
+            19293
+          ],
+          "value": "Nested cumulative tagged stream with logical tag=index+1, range 1..20. Every entry directly contains twenty wire descriptors and f32 zoom, without an entry length. Raw varuint 1 terminates the nested stream.",
+          "descriptor": "varuint type; u8 rarity only when type is nonzero",
+          "effect": "Replace supplied saved slots while preserving omitted slots. Do not immediately equip their items."
+        },
+        "18": {
+          "name": "auto-save loadout",
+          "consumerFunctionLines": [
+            22747,
+            22991
+          ],
+          "writer": {
+            "function": "f1938",
+            "functionLines": [
+              3888,
+              4115
+            ]
+          },
+          "value": "Length-prefixed blob, currently one byte. The consumer reads bit 0 into 5448226 and clears dirty flag 5448227.",
+          "default": true,
+          "semantics": "On switching a preset f2077 checks 5448226 and, when enabled, calls f1990 for the old selected index before switching."
+        }
+      }
+    },
+    "10": {
+      "direction": "client-to-server",
+      "role": "Select and apply a saved loadout",
+      "payload": "u8 target saved-loadout index, range 0..19, then twenty wire descriptors",
+      "writer": {
+        "function": "f2077",
+        "functionLines": [
+          2350,
+          3395
+        ]
+      },
+      "descriptorWriter": "f1485",
+      "applicationBehavior": "f2077 reads the desired preset and reconciles its descriptors with inventory, including lower-rarity fallback, then sends the twenty actual descriptors. The server must still validate unlocked slots and owned copies.",
+      "persistenceBehavior": "Selecting a slot must not immediately replace its desired preset with inventory-adjusted actual equipment. With auto-save enabled f1990 saves actual equipment when switching away; explicit save also uses f1990 followed by command 62."
+    }
+  },
+  "saveRoutine": {
+    "function": "f1990",
+    "behavior": "Copies the twenty current actual equipment descriptors and user zoom to loadoutsBase+44*index, then marks overall and per-preset dirty flags. f1938 emits command 62 for dirty settings and presets.",
+    "zoomSlider": {
+      "globalAddress": 5462164,
+      "savedOffset": 40,
+      "writerRange": [
+        0,
+        1
+      ],
+      "zeroIsValid": true,
+      "evidence": "f1990 clamps global 5462164 with min(value,1) and a negative-value selection of 0 before copying it into the saved structure. This is the user zoom slider, distinct from the world camera scale."
+    }
+  },
+  "observedPresetSwitches": [
+    {
+      "eventSequence": 5779,
+      "relativeMs": 56915,
+      "requestSequence": 844,
+      "index": 3
+    },
+    {
+      "eventSequence": 8945,
+      "relativeMs": 79910,
+      "requestSequence": 1476,
+      "index": 3
+    },
+    {
+      "eventSequence": 9079,
+      "relativeMs": 80885,
+      "requestSequence": 1504,
+      "index": 3
+    },
+    {
+      "eventSequence": 9170,
+      "relativeMs": 81552,
+      "requestSequence": 1524,
+      "index": 4
+    },
+    {
+      "eventSequence": 9277,
+      "relativeMs": 82340,
+      "requestSequence": 1544,
+      "index": 3
+    },
+    {
+      "eventSequence": 9428,
+      "relativeMs": 83460,
+      "requestSequence": 1574,
+      "index": 2
+    },
+    {
+      "eventSequence": 9543,
+      "relativeMs": 84297,
+      "requestSequence": 1596,
+      "index": 3
+    },
+    {
+      "eventSequence": 9669,
+      "relativeMs": 85182,
+      "requestSequence": 1623,
+      "index": 4
+    },
+    {
+      "eventSequence": 9809,
+      "relativeMs": 86127,
+      "requestSequence": 1650,
+      "index": 5
+    },
+    {
+      "eventSequence": 9921,
+      "relativeMs": 86927,
+      "requestSequence": 1673,
+      "index": 6
+    },
+    {
+      "eventSequence": 10013,
+      "relativeMs": 87649,
+      "requestSequence": 1694,
+      "index": 7
+    },
+    {
+      "eventSequence": 10157,
+      "relativeMs": 88679,
+      "requestSequence": 1721,
+      "index": 1
+    }
+  ],
+  "fixtures": [
+    {
+      "eventSequence": 5781,
+      "relativeMs": 56916,
+      "requestSequence": 845,
+      "command": 62,
+      "payloadHex": "31032e001606210608063a064a064a0632061a0502051d0513050d050d050d0502050205020502051a0511050000803f0101",
+      "payloadIncludes": "varuint settings-blob length and tagged blob; excludes command 62 and request sequence",
+      "decodedLoadouts": [
+        {
+          "index": 0,
+          "equipment": [
+            {
+              "slot": 0,
+              "type": 22,
+              "rarity": 6
+            },
+            {
+              "slot": 1,
+              "type": 33,
+              "rarity": 6
+            },
+            {
+              "slot": 2,
+              "type": 8,
+              "rarity": 6
+            },
+            {
+              "slot": 3,
+              "type": 58,
+              "rarity": 6
+            },
+            {
+              "slot": 4,
+              "type": 74,
+              "rarity": 6
+            },
+            {
+              "slot": 5,
+              "type": 74,
+              "rarity": 6
+            },
+            {
+              "slot": 6,
+              "type": 50,
+              "rarity": 6
+            },
+            {
+              "slot": 7,
+              "type": 26,
+              "rarity": 5
+            },
+            {
+              "slot": 8,
+              "type": 2,
+              "rarity": 5
+            },
+            {
+              "slot": 9,
+              "type": 29,
+              "rarity": 5
+            },
+            {
+              "slot": 10,
+              "type": 19,
+              "rarity": 5
+            },
+            {
+              "slot": 11,
+              "type": 13,
+              "rarity": 5
+            },
+            {
+              "slot": 12,
+              "type": 13,
+              "rarity": 5
+            },
+            {
+              "slot": 13,
+              "type": 13,
+              "rarity": 5
+            },
+            {
+              "slot": 14,
+              "type": 2,
+              "rarity": 5
+            },
+            {
+              "slot": 15,
+              "type": 2,
+              "rarity": 5
+            },
+            {
+              "slot": 16,
+              "type": 2,
+              "rarity": 5
+            },
+            {
+              "slot": 17,
+              "type": 2,
+              "rarity": 5
+            },
+            {
+              "slot": 18,
+              "type": 26,
+              "rarity": 5
+            },
+            {
+              "slot": 19,
+              "type": 17,
+              "rarity": 5
+            }
+          ],
+          "zoom": 1.0
+        }
+      ]
+    },
+    {
+      "eventSequence": 8947,
+      "relativeMs": 79910,
+      "requestSequence": 1477,
+      "command": 62,
+      "payloadHex": "23032005410541050e0105000201180100000000000000000000000000000000803f0101",
+      "payloadIncludes": "varuint settings-blob length and tagged blob; excludes command 62 and request sequence",
+      "decodedLoadouts": [
+        {
+          "index": 3,
+          "equipment": [
+            {
+              "slot": 0,
+              "type": 65,
+              "rarity": 5
+            },
+            {
+              "slot": 1,
+              "type": 65,
+              "rarity": 5
+            },
+            {
+              "slot": 2,
+              "type": 14,
+              "rarity": 1
+            },
+            {
+              "slot": 3,
+              "type": 5,
+              "rarity": 0
+            },
+            {
+              "slot": 4,
+              "type": 2,
+              "rarity": 1
+            },
+            {
+              "slot": 5,
+              "type": 24,
+              "rarity": 1
+            },
+            {
+              "slot": 6,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 7,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 8,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 9,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 10,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 11,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 12,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 13,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 14,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 15,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 16,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 17,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 18,
+              "type": 0,
+              "rarity": 0
+            },
+            {
+              "slot": 19,
+              "type": 0,
+              "rarity": 0
+            }
+          ],
+          "zoom": 1.0
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Fixtures establish client-to-server boundaries. Server-to-client initialization and restoration semantics are established by frozen original Wasm consumers, not by an emulated-server observation.",
+    "Only saved-loadout and auto-save tags are implemented in this change. Other native settings retain outer length boundaries but their persistence is outside scope.",
+    "No wire format restoring the locally selected preset index is established; retain it server-side without inventing a settings tag."
+  ]
+}

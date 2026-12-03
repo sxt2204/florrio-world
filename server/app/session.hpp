@@ -46,7 +46,7 @@ struct LogicalSession {
   // The original client opens on a start page until it asks to play. This
   // session state is the server's authority over that transition; it is not
   // inferred from a view flag or written into browser memory.
-  bool playing{}, spawn_pending{}, start_page_pending{};
+  bool playing{}, spawn_pending{}, start_page_pending{}, start_page_map_pending{};
   core::AccountId account;
   std::uint64_t control_connection{};
   core::LifeId life;
@@ -61,6 +61,7 @@ struct LogicalSession {
     std::uint32_t handle{};
     std::uint8_t health{};
     std::uint16_t recharge{};
+    std::optional<std::uint32_t> counter;
   };
   std::array<PetalSlotProjection, world::active_loadout_slots> petal_slots{};
   float view_zoom{1};
@@ -188,7 +189,9 @@ class Session {
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
   Result tick_world();
+  void append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick);
   void refresh_equipment();
+  std::string select_start_map(std::uint32_t selector);
   void sync_world();
   void persist_world_progress();
 };

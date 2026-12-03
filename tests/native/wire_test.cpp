@@ -1,6 +1,7 @@
 #include "wire/codec.hpp"
 #include "wire/combat_projection.hpp"
 #include "wire/equipment_projection.hpp"
+#include "wire/player_settings.hpp"
 #include "wire/reader.hpp"
 #include "wire/requests.hpp"
 #include "wire/writer.hpp"
@@ -242,7 +243,7 @@ void combat_feedback_bytes() {
           "Recording flower departure fields changed wire layout");
   const std::vector<std::vector<std::uint8_t>> closing{wire::warp_transition_command(true)};
   require(wire::snapshot_frame(1, 10, 0, {}, {}, closing) ==
-              unhex("01010a000200000000000000000b5900000000"),
+              unhex("01010a000700000000000000000b5900000000"),
           "Native transition command must be embedded with its projection tick");
   require(wire::warp_transition_command(false) == unhex("43"),
           "Native transition reset command changed");
@@ -277,12 +278,48 @@ void combat_feedback_bytes() {
           "Hit flash accepted nonpositive damage");
 }
 
+void saved_loadout_settings() {
+  // SwitchMap-MoveAlongBorder-PetalRoot-SaveLoadout, C->S event 5781.
+  const auto recorded = unhex(
+      "31032e001606210608063a064a064a0632061a0502051d0513050d050d050d050205020502050205"
+      "1a0511050000803f0101");
+  const auto settings = wire::parse_player_settings(recorded);
+  require(settings.loadouts.size() == 1 && settings.loadouts.front().index == 0 &&
+              settings.loadouts.front().zoom == 1 && !settings.auto_save &&
+              settings.loadouts.front().equipment[0].type == 22 &&
+              settings.loadouts.front().equipment[0].rarity == 6 &&
+              settings.loadouts.front().equipment[19].type == 17,
+          "Recorded preset did not match the original twenty-descriptor settings layout");
+  auto encoded = wire::player_settings_command(settings);
+  require(encoded.front() == 62 && Bytes(encoded.begin() + 1, encoded.end()) == recorded,
+          "Saved-loadout restoration must preserve recorded native bytes");
+  auto merged = settings;
+  merged.auto_save = false;
+  merged.loadouts.push_back({19, {}, 0});
+  encoded = wire::player_settings_command(merged);
+  const auto restored = wire::parse_player_settings(
+      std::span<const std::uint8_t>(encoded).subspan(1));
+  require(restored.loadouts.size() == 2 && restored.loadouts[1].index == 19 &&
+              restored.loadouts[1].zoom == 0 && restored.auto_save == false,
+          "Sparse saved slots or disabled auto-save did not survive native settings");
+  for (std::size_t length = 0; length < recorded.size(); ++length) {
+    rejects([&] { (void)wire::parse_player_settings(
+        std::span<const std::uint8_t>(recorded).first(length)); },
+        "Truncated saved loadout settings accepted");
+  }
+  rejects([&] { (void)wire::parse_player_settings(unhex("03000100")); },
+          "Settings update without an outer terminator accepted");
+  rejects([&] { (void)wire::parse_player_settings(unhex("051301020101")); },
+          "Nonboolean loadout auto-save accepted");
+}
+
 int main() {
   try {
     original_codec_fixtures();
     field_boundaries();
     economy_request_boundaries();
     combat_feedback_bytes();
+    saved_loadout_settings();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;

@@ -1,5 +1,6 @@
 #include "app/session.hpp"
 #include "wire/identity.hpp"
+#include "wire/player_settings.hpp"
 #include "wire/requests.hpp"
 
 #include <chrono>
@@ -123,6 +124,17 @@ void request_boundaries() {
   require(talents.records.size() == 4 && !talents.opaque_tail &&
               talents.records[1].payload == Bytes{32} && talents.records[2].payload.empty(),
           "Talent activation, refund and reset must preserve following request boundaries");
+  const Bytes settings{4, 19, 1, 1, 1};
+  const auto preferences = wire::parse_client_requests(
+      batch(0, {{1, 54, {128, 1}}, {2, 62, settings}, {3, 25, {1}}}));
+  require(preferences.records.size() == 3 && !preferences.opaque_tail &&
+              preferences.records[0].payload == Bytes({128, 1}) &&
+              preferences.records[1].payload == settings && preferences.max_complete_sequence() == 3,
+          "Map selectors or saved settings blocked the following Ready request");
+  rejects([&] { (void)wire::parse_client_requests(batch(0, {{1, 54, {128}}})); },
+          "Truncated home-map selector accepted");
+  rejects([&] { (void)wire::parse_client_requests(batch(0, {{1, 62, {3, 1}}})); },
+          "Truncated saved settings blob accepted");
   rejects([&] { (void)wire::parse_client_requests(batch(0, {{1, 44, {}}})); },
           "Truncated talent activation accepted");
   rejects([&] { (void)wire::parse_client_requests(batch(0, {{1, 56, {128}}})); },
@@ -280,6 +292,10 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
       (void)commands.take(3);
       continue;
     }
+    if (command == 62 || command == 72) {
+      (void)commands.take(commands.varuint());
+      continue;
+    }
     require(command == 59, "Unexpected command in reliable profile result");
     wire::Reader body(commands.take(commands.varuint()));
     wire::GuestProfile result;
@@ -320,6 +336,8 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
             }
           }
         }
+      } else if (tag == 6) {
+        result.visited_main_maps = extension.u16();
       }
       require(extension.empty(), "Profile extension has unconsumed fields");
     }
@@ -583,16 +601,17 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
     require(reader.u8() == 1 && reader.varuint() == 0 && reader.varuint() == tick &&
                 reader.varuint() == 1,
             "Projection changed epoch/ACK or failed to advance its logical tick");
-    const auto deletion_length = reader.varuint();
-    wire::Reader deleted(reader.take(deletion_length));
-    require(deleted.varuint() == expected_deleted.size() && deleted.u8() == 0,
+    const auto projection_length = reader.varuint();
+    const auto projection_end = reader.position() + projection_length;
+    require(reader.varuint() == expected_deleted.size() && reader.u8() == 0,
             "Wrong projection deletion count");
     for (const auto handle : expected_deleted) {
-      require(deleted.u32() == handle, "Deletion used the wrong handle generation");
+      require(reader.u32() == handle, "Deletion used the wrong handle generation");
     }
-    require(deleted.empty() && reader.u8() == 0, "Projection section boundary is invalid");
+    require(reader.u8() == 0, "Projection section boundary is invalid");
     require(reader.remaining() >= 9, "Projection lost its entity terminator or reader trailer");
     const auto records = reader.take(reader.remaining() - 5);
+    require(reader.position() == projection_end, "Projection block length is invalid");
     require(reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 && reader.u8() == 0 &&
                 reader.varuint() == 0 && reader.empty(),
             "Projection trailer can advance the client beyond its frame");
@@ -691,21 +710,29 @@ struct RetainedWorld {
     wire::Reader reader(frame);
     require(reader.u8() == 1 && reader.varuint() == 0, "Recovery changed world epoch");
     const auto next_tick = reader.varuint();
-    require(next_tick > tick, "Recovery did not use a newer tick");
-    tick = next_tick;
     request_ack = reader.varuint();
-    const auto deletion_size = reader.varuint();
-    wire::Reader deletion(reader.take(deletion_size));
-    const auto count = deletion.varuint();
-    require(deletion.u8() == 0, "Recovery deletion alignment changed");
+    const auto projection_size = reader.varuint();
+    const auto projection_end = reader.position() + projection_size;
     deleted.clear();
+    records_read = 0;
+    if (next_tick <= tick) {
+      // f1412 skips this whole block, including full entity records, when a
+      // pooled socket replays a projection whose receipt has not arrived yet.
+      (void)reader.take(projection_size);
+      require(reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 &&
+                  reader.u8() == 0 && reader.varuint() == 0 && reader.empty(),
+              "Duplicate snapshot block did not end at its commands");
+      return;
+    }
+    tick = next_tick;
+    const auto count = reader.varuint();
+    require(reader.u8() == 0, "Recovery deletion alignment changed");
     for (unsigned i = 0; i < count; ++i) {
-      const auto handle = deletion.u32();
+      const auto handle = reader.u32();
       deleted.push_back(handle);
       players.erase(handle);
     }
-    require(deletion.empty() && reader.u8() == 0, "Recovery deletion boundary changed");
-    records_read = 0;
+    require(reader.u8() == 0, "Recovery deletion boundary changed");
     while (const auto handle = reader.u32()) {
       ++records_read;
       const auto header = reader.u8();
@@ -766,6 +793,10 @@ struct RetainedWorld {
           case 38:
             reader.cstring();
             break;
+          case 46:
+          case 47:
+            require(reader.f64() > 0, "Recovery lost the native world-time singleton");
+            break;
           case 81:
             map_id = reader.varuint();
             seed = reader.varuint();
@@ -791,6 +822,7 @@ struct RetainedWorld {
         }
       }
     }
+    require(reader.position() == projection_end, "Recovery projection block length mismatch");
     require(reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 && reader.u8() == 0 &&
                 reader.varuint() == 0 && reader.empty(),
             "Recovery frame lost its complete trailer");
@@ -823,29 +855,36 @@ void unconfirmed_projection_resume(florr::app::Sessions& sessions) {
     if (phase) {
       primary.send(wire::Writer{}.u8(2).varuint(0).varuint(2).bytes);
     }
-    // Returned bytes are deliberately never delivered or acknowledged. These
-    // cover missing delta, deletion, and deletion+handle reuse.
+    auto already_read = retained;
+    // Deliver to just one consumer without acknowledging. The missed consumer
+    // needs replay; the other must skip the very same delta/delete/full reuse.
     for (unsigned step = 1; step <= phase; ++step) {
-      primary.session.project(static_cast<Step>(step));
+      const auto emitted = primary.consume(primary.session.project(static_cast<Step>(step)));
+      already_read.apply(emitted.front());
     }
     primary.session.disconnect();
     Client resumed(sessions);
     const auto result = resumed.send(wire::Writer{}.u8(49).cstring(token).bytes);
     require(!result.close, "Recovery replayed reliable identity/profile effects");
     const auto logical = resumed.consume(result);
-    // One frame per unconfirmed projection, in commit order; an already-current
-    // world is exactly one empty tick.
-    require(logical.size() == std::max<std::size_t>(1, phase),
+    // Original projection ticks plus a fresh heartbeat let both consumers
+    // converge, even when the publisher and pooled socket race each other.
+    require(logical.size() == (phase ? phase + 1 : 1),
             "Recovery did not replay one frame per unconfirmed projection");
     std::vector<std::uint32_t> replayed_deleted;
     for (const auto& frame : logical) {
       retained.apply(frame);
+      already_read.apply(frame);
+      if (phase) {
+        require(already_read.records_read == 0 && already_read.deleted.empty(),
+                "An already-read projection was applied twice on socket resume");
+      }
       replayed_deleted.insert(replayed_deleted.end(), retained.deleted.begin(),
                               retained.deleted.end());
     }
     // Phase 0 has no unconfirmed projection to replay, so the resume is one
     // empty tick; each later phase replays one committed frame per projection.
-    const auto expected_tick = phase ? 2u + 2 * phase : 3u;
+    const auto expected_tick = 3u + phase;
     const auto tick_message =
         "Resume did not replay its pending projections with the retained request ACK (" +
         std::to_string(retained.tick) + " != " + std::to_string(expected_tick) + ", ack " +

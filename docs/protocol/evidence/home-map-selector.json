@@ -1,0 +1,286 @@
+{
+  "schema": "world.home-map-selector-evidence/1",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "clientWasm": "reference/2026-11-30/client.wasm",
+  "clientWasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "watSha256": "054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9",
+  "watTool": "WABT wasm2wat",
+  "selectors": [
+    {
+      "selector": 0,
+      "visitBit": 0,
+      "sid": "garden",
+      "sidAddress": 81098
+    },
+    {
+      "selector": 1,
+      "visitBit": 1,
+      "sid": "desert",
+      "sidAddress": 67624
+    },
+    {
+      "selector": 2,
+      "visitBit": 2,
+      "sid": "ocean",
+      "sidAddress": 81195
+    },
+    {
+      "selector": 3,
+      "visitBit": 3,
+      "sid": "jungle",
+      "sidAddress": 93218
+    },
+    {
+      "selector": 4,
+      "visitBit": 4,
+      "sid": "hel",
+      "sidAddress": 82200
+    }
+  ],
+  "staticEvidence": {
+    "mainMapTable": {
+      "function": "f482",
+      "watLines": [
+        70099,
+        70612
+      ],
+      "address": 5476408,
+      "stride": 24,
+      "sidFieldOffset": 4,
+      "sidReader": "f811",
+      "behavior": "The five records are initialized in selector order from the listed null-terminated map sids. Field +20 is separate rendering metadata and is not a visit-bit index."
+    },
+    "menuConstruction": {
+      "function": "f2075",
+      "watLines": [
+        878651,
+        879816
+      ],
+      "menuAddress": 5301704,
+      "rowAddress": 5301712,
+      "rowStride": 336,
+      "populatedRows": 5,
+      "rowFields": {
+        "visitBitIndex": 0,
+        "mapColorSelector": 264,
+        "command54Selector": 268,
+        "eligibilitySelector": 272
+      },
+      "behavior": "The loop index local35 runs from 0 through 4. It initializes the row's visit-bit index and all four enum words at stack offsets 1280, 1284, 1288 and 1292 to the same value. The enum block is copied unchanged to row+264, proving that visitBitIndex, command54Selector and eligibilitySelector are identical.",
+      "enumBlockCopyOffsets": [
+        1280,
+        1840,
+        1528,
+        1848,
+        616,
+        1536,
+        1856,
+        936,
+        1544,
+        1864,
+        280
+      ],
+      "enumBlockCopyBase": "local12 stack base; the final block at +280 is copied to the static row at +264",
+      "visitBitAssignmentWatLine": 879555,
+      "enumAssignmentWatLine": 879078,
+      "rowCopyWatLine": 879709
+    },
+    "visibility": {
+      "function": "f2043",
+      "watLines": [
+        854112,
+        854189
+      ],
+      "accountAddress": 5429232,
+      "visitMaskAddress": 5439668,
+      "visitMaskAccountOffset": 10436,
+      "behavior": "A selector 0..4 is eligible when its bit is set. Garden (selector 0) also remains eligible whenever any of the low five bits is set. While the native special-Hel timer is active, only selector 4 is eligible.",
+      "buttonFunction": "f2046",
+      "buttonWatLines": [
+        854653,
+        854844
+      ],
+      "buttonBehavior": "The original home map-switch button requires a connected account and the native world-time component, then more than one eligible map. f1465 and f4328 filter the individual menu rows with the same mask and Garden fallback."
+    },
+    "request": {
+      "function": "f4328",
+      "watLines": [
+        1525252,
+        1525475
+      ],
+      "command": 54,
+      "payloadType": "varuint",
+      "behavior": "After f2043 approves row+272, the click handler loads row+268 and sends command 54 followed by that unsigned varuint selector. The same selector indexes the main-map color table at 5476408 with stride 24."
+    },
+    "worldTimeComponentGate": {
+      "constructor": {
+        "function": "f1490",
+        "callWatLines": [
+          734263,
+          734264
+        ],
+        "observationRootAddress": 5277400,
+        "componentWorldAddress": 5277408
+      },
+      "presence": {
+        "rootByteOffset": 11,
+        "componentWorldByteOffset": 3,
+        "entityPresenceByteOffset": 58,
+        "entityPresenceBit": 32,
+        "fullComponentMaskBit": 13,
+        "fullInstaller": "f2095",
+        "deltaComponentTag": 14
+      },
+      "sparseField": {
+        "id": 47,
+        "wireType": "f64le",
+        "reader": "f1412",
+        "wabtFunctionLines": [
+          36924,
+          37143
+        ],
+        "watLines": [
+          456710,
+          456929
+        ],
+        "storeWatLine": 456928,
+        "ownerComponentOffset": 6952,
+        "valueOffset": 24
+      },
+      "behavior": "Installing the native world-time component sets component-world+3, which is observation-root+11. f2046 returns false while this byte is zero, before testing the visited-map mask. Sparse field 47 installs the component when absent and writes its f64 value at owner+6976; f2046 reads the same component+24 value for map eligibility timers.",
+      "consumer": {
+        "function": "f2046",
+        "gateWatLines": [
+          854672,
+          854691
+        ],
+        "timeWatLines": [
+          854729,
+          854736
+        ]
+      },
+      "numbering": "The full-component mask bit is recorded explicitly. It must not be confused with sparse-field IDs or inferred component numbering.",
+      "highResolutionClock": {
+        "sparseField": 46,
+        "wireType": "f64le",
+        "ownerValueOffset": 6968,
+        "componentValueOffset": 16,
+        "units": "milliseconds; the recovered consumers require elapsed time, not a particular origin",
+        "sparseWatLines": [
+          456486,
+          456708
+        ],
+        "readers": [
+          {
+            "function": "f2108",
+            "wabtFunctionLines": [
+              7470,
+              7495
+            ],
+            "watLines": [
+              985850,
+              985875
+            ],
+            "behavior": "On Target Dummy damage, update the accumulated total, first-hit timestamp and last-hit timestamp from field 46."
+          },
+          {
+            "function": "f2108",
+            "wabtFunctionLines": [
+              7706,
+              7724
+            ],
+            "watLines": [
+              986086,
+              986104
+            ],
+            "behavior": "Divide the accumulated damage by (current field46 - first-hit timestamp)/1000 to show DPS."
+          },
+          {
+            "function": "f2079",
+            "wabtFunctionLines": [
+              1135,
+              1158
+            ],
+            "watLines": [
+              924789,
+              924812
+            ],
+            "behavior": "Clear the Target Dummy statistics after field46 - last-hit timestamp reaches 10000 milliseconds."
+          }
+        ],
+        "textKeys": [
+          {
+            "address": 82639,
+            "text": "UI/Dummy/Total"
+          },
+          {
+            "address": 111569,
+            "text": "UI/Dummy/DPS"
+          }
+        ],
+        "requirement": "Initialize and advance field 46 with projected snapshots as well as field 47, so installing this native component preserves Target Dummy statistics."
+      }
+    }
+  },
+  "recording": {
+    "path": "data/local/recording/SwitchMap-MoveAlongBorder-PetalRoot-SaveLoadout/events.ndjson",
+    "sha256": "8fe2745acabece8f7377d410a78a326bf997b906b970eccbf9cd8e14ba7e0f97",
+    "sample": {
+      "eventSequence": 871,
+      "relativeMs": 17038,
+      "requestSequence": 7,
+      "command": 54,
+      "selector": 0,
+      "recordHex": "073600"
+    },
+    "worldTimeComponent": {
+      "handle": 32776,
+      "full": {
+        "sequence": 56,
+        "offset": 76,
+        "field46Offset": 83,
+        "field46": 1837346029.2752213,
+        "field47Offset": 91,
+        "field47": 1796293001.0
+      },
+      "fullDeltaComponentTags": [
+        14
+      ],
+      "updates": [
+        {
+          "eventSequence": 140,
+          "recordOffset": 11,
+          "receivedAtSeconds": 1796293001.999,
+          "field47": 1796293002.0
+        },
+        {
+          "eventSequence": 242,
+          "recordOffset": 11,
+          "receivedAtSeconds": 1796293003.028,
+          "field47": 1796293003.0
+        }
+      ],
+      "conclusion": "Field 47 is the server wall clock in Unix seconds carried as f64le. The full value and later sparse updates match the recording receive timestamps within one second.",
+      "highResolutionUpdates": [
+        {
+          "eventSequence": 59,
+          "relativeMs": 5955,
+          "field46": 1837346066.9372213
+        },
+        {
+          "eventSequence": 65,
+          "relativeMs": 5990,
+          "field46": 1837346102.1602213
+        }
+      ]
+    }
+  },
+  "limits": [
+    "The native selector 4 names hel. It is not ant_hell; these identifiers must not be substituted.",
+    "The recording directly demonstrates selector 0. The complete five-map selector and visit-bit mapping is established by the frozen client's initialization and consumers."
+  ],
+  "serverPersistence": {
+    "history": "Record only reached map identifiers. A first visit advances the native profile version; world and home publisher ticks deliver the updated mask.",
+    "migration": "Before visit history existed every World account began in Garden. Schema 10 restores that initial visit as well as the persisted current and checkpoint maps, matching native Garden fallback."
+  }
+}

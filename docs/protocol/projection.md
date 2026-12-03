@@ -12,7 +12,7 @@
 | 2 | varuint | epoch；`f4027` 丢弃旧 epoch，较高 epoch 重置世界 |
 | 3 | varuint | tick；`f1412` 写 `STATE+1356` |
 | 4 | varuint | 客户端可靠请求累计 ACK；写 `STATE+1436` |
-| 5 | varuint | 原样记录为 blockBytes；官方录像中包含实体数据，不能按删除区长度跳过 |
+| 5 | varuint | blockBytes；从删除区起至实体 u32le 零结束符止的总字节数，不含命令流前的第三个 skip 字节 |
 | 6 | 删除区 | varuint 删除数量、一个未知 skip 字节、每项 u32le handle |
 | 7 | u8 | 第二个未知 skip 字节；当前本地 writer 发 0 |
 | 8 | 实体记录序列 | 见下一节 |
@@ -27,6 +27,8 @@ skip 字节的业务含义未确认，不能将它们命名为保留 flag。客�
 实体的 u32le 零不是世界帧结束。W1 的空命令尾部为 `00 00 00 00 00`，分别对应 skip 1 字节、可靠 tag 0、skip 2 字节和末尾 varuint 0。`f1412` 最后按消费游标对缓冲区的一段重新 XOR；若 writer 在实体零结束符处提前结束，游标可超出消息末尾并改写相邻排队帧。其表现包括后续 tick 被改大、最大 tick 滞留、合法 delta 被旧 tick 门控丢弃。修复必须补齐尾部，不能通过抬高 tick 绕过。
 
 `f1412` 先把传入 tick 写入 `STATE+1356`，并把 `STATE+1352` 更新为旧值与传入值的最大值。删除和实体正文只在传入 tick 严格大于旧 `STATE+1352` 时解析；旧 tick 仍可能更新帧头与请求 ACK。检查 delta 时必须同时观察 latest tick 与累计最大 tick，不能只看回执。该分支不证明旧包已经应用到实体。
+
+旧 tick 路径直接跳过 `blockBytes`，再跳过第三个 skip 字节后解析命令。空投影的 `blockBytes` 为 7：删除数量 0、删除 skip、实体 skip 和四字节实体结束符。若只计算删除区，重复包中的实体数据会被误作命令并造成原客户端内存分配失败。连接恢复保留未确认投影的原始 tick，随后发送新的空心跳；同一投影即使先从另一物理连接到达，也只应用一次。原件分支和录像逐字节边界见 [snapshot-replay.json](evidence/snapshot-replay.json)。
 
 ## 实体 header、组件与字段
 

@@ -74,6 +74,44 @@ void swept_collision() {
   check(!map.blocked({19.9, 108}, 0), "non-rectangular polygons are not replaced by their bounds");
   const auto large = map.resolve_move({20, 20}, {1e20, 0}, 0.01);
   check(large.x < 80.25 && !map.blocked(large, 0.01), "very large displacement cannot overflow or tunnel");
+  const auto vertical_slide = map.resolve_move({75.25, 20}, {20, 40}, 5);
+  check(std::abs(vertical_slide.x - 75.25) < 1e-5 &&
+            std::abs(vertical_slide.y - 60) < 1e-5 && !map.blocked(vertical_slide, 5),
+        "pushing into a vertical wall retains the full tangential movement");
+  const auto point_slide = map.resolve_move({80.2499, 20}, {20, 40}, 0);
+  check(point_slide.x <= 80.25 && std::abs(point_slide.y - 60) < 1e-5 &&
+            !map.blocked(point_slide, 0),
+        "zero-radius movement keeps sliding without amplifying contact-normal roundoff");
+  const auto boundary_slide = map.resolve_move({10, 5}, {40, -20}, 5);
+  check(std::abs(boundary_slide.x - 50) < 1e-5 && boundary_slide.y >= 5 &&
+            !map.blocked(boundary_slide, 5),
+        "pushing into a horizontal map boundary still moves along it");
+  const auto corner = map.resolve_move({5, 5}, {-40, -20}, 5);
+  check(corner == core::Vec2{5, 5}, "two blocking corner normals stop motion without crossing walls");
+
+  const auto sloped = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"slope","source":{"sha256":"test"},
+    "grid":{"width":10,"height":10,"tileWidth":100},
+    "bounds":{"minX":0,"minY":0,"maxX":1000,"maxY":1000},
+    "playableRegion":{"minX":0,"minY":0,"maxX":1000,"maxY":1000},"spawn":[50,50],
+    "collision":[[[100,100],[800,800],[820,780],[120,80]]],
+    "spawnAreas":[],"checkpoints":[],"warps":[],"respawnAreas":[]
+  })");
+  core::Vec2 along_slope{250, 250 + 25 * std::sqrt(2.0) + 1e-4};
+  for (int i = 0; i < 5; ++i) {
+    const auto next = sloped.resolve_move(along_slope, {40, 0}, 25);
+    check(next.x > along_slope.x + 19 && next.y > along_slope.y + 19 &&
+              !sloped.blocked(next, 25),
+          "horizontal input into a sloped wall continues along the edge on successive ticks");
+    along_slope = next;
+  }
+  const auto point_slope = sloped.resolve_move({250, 250.0001}, {100, 0}, 0);
+  check(point_slope.x > 299 && point_slope.y > 299 && !sloped.blocked(point_slope, 0),
+        "zero-radius movement remains on the clear side of a sloped wall");
+  const auto other_side = sloped.resolve_move({400, 400 - 40 - 25 * std::sqrt(2.0) - 1e-4},
+                                               {0, 100}, 25);
+  check(other_side.x > 449 && other_side.y > 374 && !sloped.blocked(other_side, 25),
+        "vertical input slides along the opposite face of a sloped wall");
 }
 
 void safe_spawn_fallback() {
@@ -209,8 +247,8 @@ void map_contract() {
         "open-field movement is linear");
 
   const auto north = map.resolve_move({20736, 24000}, {0, -3000}, 25);
-  check(north.y > 22280 && north.y < 22380,
-        "movement stops at the water edge (got " + std::to_string(north.y) + ")");
+  check(north.y > 21000 && north.y < 22380 && north.x > 20761,
+        "movement reaches the sloping water edge and continues along its shore");
   check(!map.blocked(north, 25), "resolved movement never ends inside a wall");
   check(map.blocked({0, 0}, 25), "map boundary is solid");
   rejects([&] { (void)w::GardenMap::load(compiled_path(), std::string(64, '0')); },

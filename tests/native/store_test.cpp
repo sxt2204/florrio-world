@@ -140,8 +140,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 9 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 9 &&
+  require(inspect.scalar("PRAGMA user_version") == 10 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 10 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -600,12 +600,17 @@ void world_progress_restart(const std::filesystem::path& path) {
   {
     florr::store::Guests guests(path);
     token = guests.identify("").token;
-    require(!guests.world_progress(token), "Fresh account has no fabricated checkpoint");
+    require(!guests.world_progress(token) && guests.visited_maps(token).empty(),
+            "Fresh account has no fabricated checkpoint or visited map");
     guests.save_world_progress(token, {"desert", "garden", "garden/10/161", 10, 123, 2, true});
     const auto before = guests.profile_version(token);
     guests.save_world_progress(token, {"factory", "garden", "garden/10/161", 10, 123, 3, true});
-    require(guests.profile_version(token) == before && guests.pickup_count() == 0,
-            "World ownership and checkpoint progress cannot mint an economic result");
+    require(guests.profile_version(token) == before + 1 && guests.pickup_count() == 0 &&
+                guests.visited_maps(token) == std::vector<std::string>{"desert", "factory"},
+            "A first map visit must refresh the profile without minting an economic result");
+    guests.save_world_progress(token, {"factory", "garden", "garden/10/161", 10, 124, 4, true});
+    require(guests.profile_version(token) == before + 1,
+            "Checkpoint updates in an already visited map must not repeatedly refresh the profile");
     Database fault(path);
     fault.execute(
         "CREATE TRIGGER fail_world_progress BEFORE UPDATE ON world_progress BEGIN SELECT RAISE(ABORT,'injected'); END;");
@@ -615,14 +620,136 @@ void world_progress_restart(const std::filesystem::path& path) {
     } catch (const std::exception&) {
       rejected = true;
     }
-    require(rejected && guests.world_progress(token)->map_id == "factory",
-            "Failed progress transaction must preserve the previous committed location");
+    require(rejected && guests.world_progress(token)->map_id == "factory" &&
+                guests.profile_version(token) == before + 1 &&
+                guests.visited_maps(token) == std::vector<std::string>{"desert", "factory"},
+            "Failed progress transaction must preserve location and cannot unlock a visited map");
   }
   florr::store::Guests reopened(path);
   const auto restored = reopened.world_progress(token);
   require(restored && restored->map_id == "factory" && restored->checkpoint_map == "garden" &&
-              restored->checkpoint_id == "garden/10/161" && restored->death_count == 3,
+              restored->checkpoint_id == "garden/10/161" && restored->death_count == 4 &&
+              reopened.visited_maps(token) == std::vector<std::string>{"desert", "factory"},
           "Map ownership and checkpoint identity must survive database restart");
+}
+
+void saved_loadouts(const std::filesystem::path& path) {
+  using florr::store::EquipmentEntry;
+  using florr::store::SavedLoadout;
+  std::string token;
+  std::uint64_t version{};
+  const SavedLoadout desired{1, {{0, 5, 0}, {5, 1, 0}}, 0};
+  const SavedLoadout missing{19, {{0, 118, 9}, {19, 5, 9}}, 0.75f};
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    const auto initial = guests.settings(token);
+    require(initial.loadouts.empty() && initial.auto_save && !initial.selected_loadout,
+            "New profiles have no fabricated saved loadouts or selected preset");
+    const auto equipped = guests.equipment(token);
+    const auto saved = guests.save_settings(token, "save", {missing, desired}, false);
+    require(saved.committed && saved.success && guests.equipment(token) == equipped &&
+                item_count(guests, token, 118, 9) == 0,
+            "Saving desired presets never equips, grants or consumes their descriptors");
+    auto settings = guests.settings(token);
+    require(settings.loadouts == std::vector<SavedLoadout>{desired, missing} && !settings.auto_save,
+            "Twenty saved slots retain desired equipment, locked indexes and each zoom value");
+    require(guests.save_settings(token, "save", {desired, missing}, false).replayed &&
+                guests.save_settings(token, "save", {desired}, false).error == "operation-conflict",
+            "Settings replay binds all saved slots and permits canonical input order");
+    auto padded = desired;
+    padded.equipment.clear();
+    for (std::uint32_t slot = 0; slot < 20; ++slot) padded.equipment.push_back({slot, 0, 0});
+    padded.equipment[0] = desired.equipment[0];
+    padded.equipment[5] = desired.equipment[1];
+    require(guests.save_settings(token, "save", {padded, missing}, false).replayed,
+            "Native twenty-descriptor presets normalize empty slots without conflicting with sparse saves");
+    require(guests.change_equipment(token, "load", 10, {{0, 5, 0}}, 1).committed &&
+                guests.settings(token).selected_loadout == 1 &&
+                guests.settings(token).loadouts[0] == desired &&
+                !guests.settings(token).auto_save,
+            "Loading actual equipment selects the slot without replacing the desired preset");
+    require(guests.change_equipment(token, "missing", 10, missing.equipment, 19).error ==
+                    "invalid-equipment" &&
+                guests.change_equipment(token, "unowned", 10, {{0, 118, 9}}, 19).error ==
+                    "item-not-available" &&
+                guests.change_equipment(token, "invalid-index", 10, {{0, 1, 0}}, 20).error ==
+                    "invalid-equipment" &&
+                guests.settings(token).selected_loadout == 1,
+            "Unavailable items and invalid preset indexes cannot change the active selection");
+    require(guests.change_equipment(token, "other", 10, {{0, 1, 0}}, 0).committed &&
+                guests.change_equipment(token, "load", 10, {{0, 5, 0}}, 1).replayed &&
+                guests.change_equipment(token, "load", 10, {{0, 5, 0}}, 2).error ==
+                    "operation-conflict" &&
+                guests.settings(token).selected_loadout == 0,
+            "A replayed load cannot restore an old selection or acquire a different target");
+    require(guests.save_settings(token, "empty", {{0, {}, 1}}).committed &&
+                guests.save_settings(token, "auto", {}, true).committed &&
+                guests.settings(token).loadouts.size() == 3 && guests.settings(token).auto_save,
+            "Empty saved slots and the auto-save flag merge without discarding other presets");
+    const auto before = guests.profile_version(token);
+    require(guests.save_settings(token, "bad-index", {{20, {}, 1}}).error == "invalid-settings" &&
+                guests.save_settings(token, "bad-zoom", {{0, {},
+                  std::numeric_limits<float>::quiet_NaN()}}).error == "invalid-settings" &&
+                guests.save_settings(token, "duplicate-index", {desired, desired}).error ==
+                    "invalid-settings" &&
+                guests.save_settings(token, "duplicate-slot", {{0, {{0, 1, 0}, {0, 5, 0}}, 1}}).error ==
+                    "invalid-settings" && guests.profile_version(token) == before,
+            "Invalid preset descriptors and zoom values cannot alter durable settings");
+    Database fault(path);
+    fault.execute("CREATE TRIGGER fail_settings BEFORE INSERT ON economy_operations "
+                  "BEGIN SELECT RAISE(ABORT,'injected settings failure'); END;");
+    bool settings_failed{}, selection_failed{};
+    try {
+      (void)guests.save_settings(token, "rollback-settings", {{1, {}, 2}}, false);
+    } catch (const std::runtime_error&) {
+      settings_failed = true;
+    }
+    try {
+      (void)guests.change_equipment(token, "rollback-selection", 10, {{0, 5, 0}}, 19);
+    } catch (const std::runtime_error&) {
+      selection_failed = true;
+    }
+    settings = guests.settings(token);
+    require(settings_failed && selection_failed && settings.auto_save &&
+                settings.loadouts[1] == desired && settings.selected_loadout == 0 &&
+                guests.equipment(token) == std::vector<EquipmentEntry>{{0, 1, 0}} &&
+                guests.profile_version(token) == before,
+            "Ledger failure rolls back presets, settings, selected slot and active equipment");
+    fault.execute("DROP TRIGGER fail_settings;");
+    version = guests.profile_version(token);
+  }
+  florr::store::Guests reopened(path);
+  const auto settings = reopened.settings(token);
+  require(settings.auto_save && settings.selected_loadout == 0 &&
+              settings.loadouts == std::vector<SavedLoadout>{{0, {}, 1}, desired, missing} &&
+              reopened.profile_version(token) == version &&
+              reopened.save_settings(token, "save", {desired, missing}, false).replayed,
+          "Saved loadouts, zoom, auto-save, selection and their request ledger survive restart");
+}
+
+void visited_maps_migration(const std::filesystem::path& path) {
+  std::string token;
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    guests.save_world_progress(token, {"ocean", "ocean", "ocean/checkpoint", 0, 0, 0, true});
+  }
+  {
+    Database old(path);
+    old.execute("DROP TABLE saved_loadout_equipment; DROP TABLE saved_loadouts;"
+                "DROP TABLE player_settings; DROP TABLE visited_maps;"
+                "DELETE FROM schema_migrations WHERE version=10; PRAGMA user_version=9;");
+  }
+  florr::store::Guests migrated(path);
+  require(migrated.identify(token).restored &&
+              migrated.visited_maps(token) == std::vector<std::string>{"garden", "ocean"} &&
+              migrated.settings(token).loadouts.empty(),
+          "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
+  Database inspect(path);
+  require(inspect.scalar("PRAGMA user_version") == 10 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
+          "Map and saved-loadout migration commits its schema version and checksum once");
 }
 
 void talent_transactions(const std::filesystem::path& path) {
@@ -690,6 +817,8 @@ int main() {
     starter_for_existing_accounts(temporary.path / "starter.sqlite");
     migrations(temporary.path / "migration.sqlite");
     world_progress_restart(temporary.path / "world-progress.sqlite");
+    visited_maps_migration(temporary.path / "visited-migration.sqlite");
+    saved_loadouts(temporary.path / "saved-loadouts.sqlite");
     mob_experience(temporary.path / "progression.sqlite");
     equipment_and_crafting(temporary.path / "economy.sqlite");
     batch_crafting(temporary.path / "batch-craft.sqlite");

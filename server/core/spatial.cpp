@@ -24,25 +24,33 @@ QuadTree::QuadTree(Aabb bounds, std::size_t capacity, unsigned max_depth)
 }
 
 void QuadTree::clear() {
-  nodes_.clear();
+  // The simulation rebuilds this index every step. Retain each node's item storage.
+  for (auto& node : nodes_) {
+    node.items.clear();
+    node.children = {{-1, -1, -1, -1}};
+  }
   free_nodes_.clear();
-  location_.clear();
+  for (auto index = nodes_.size(); index > 1; --index) {
+    free_nodes_.push_back(static_cast<int>(index - 1));
+  }
+  locations_.clear();
   size_ = 0;
-  nodes_.push_back(Node{bounds_, {{-1, -1, -1, -1}}, {}, 0});
 }
 
-void QuadTree::set_location(std::size_t id, int node_index) {
-  if (location_.size() <= id) {
-    location_.resize(id + 1, -1);
+void QuadTree::append(std::size_t node_index, std::size_t id, const Aabb& box) {
+  if (locations_.size() <= id) {
+    locations_.resize(id + 1);
   }
-  location_[id] = node_index;
+  auto& items = nodes_[node_index].items;
+  items.push_back(Item{id, box});
+  locations_[id] = {static_cast<int>(node_index), items.size() - 1};
 }
 
 void QuadTree::insert(std::size_t id, const Aabb& box) {
   if (!box.valid()) {
     throw std::invalid_argument("Quadtree body box is invalid");
   }
-  if (id < location_.size() && location_[id] >= 0) {
+  if (id < locations_.size() && locations_[id].node >= 0) {
     remove(id);
   }
   insert_at(0, id, box);
@@ -51,41 +59,26 @@ void QuadTree::insert(std::size_t id, const Aabb& box) {
 
 int QuadTree::containing_child(std::size_t node_index, const Aabb& box) const {
   const Node& node = nodes_[node_index];
-  int found = -1;
-  for (const int child : node.children) {
-    if (child < 0) {
-      continue;
-    }
-    const Aabb& bounds = nodes_[static_cast<std::size_t>(child)].bounds;
-    if (box.min_x >= bounds.min_x && box.max_x <= bounds.max_x && box.min_y >= bounds.min_y &&
-        box.max_y <= bounds.max_y) {
-      if (found >= 0) {
-        return -1;
-      }
-      found = child;
-    }
+  if (!node.bounds.contains(box)) {
+    return -1;
   }
-  return found;
-}
-
-int QuadTree::path_for(const Aabb& box) const {
-  int node_index = 0;
-  while (!nodes_[static_cast<std::size_t>(node_index)].leaf()) {
-    const int child = containing_child(static_cast<std::size_t>(node_index), box);
-    if (child < 0) {
-      return node_index;
-    }
-    node_index = child;
+  const auto& split = nodes_[static_cast<std::size_t>(node.children[0])].bounds;
+  const bool left = box.max_x <= split.max_x;
+  const bool right = box.min_x >= split.max_x;
+  const bool top = box.max_y <= split.max_y;
+  const bool bottom = box.min_y >= split.max_y;
+  // A box that crosses a split or lies on it belongs to the parent.
+  if (left == right || top == bottom) {
+    return -1;
   }
-  return node_index;
+  return node.children[static_cast<std::size_t>(right) + 2 * static_cast<std::size_t>(bottom)];
 }
 
 void QuadTree::insert_at(std::size_t node_index, std::size_t id, const Aabb& box) {
   if (nodes_[node_index].leaf() &&
       (nodes_[node_index].items.size() < capacity_ ||
        nodes_[node_index].depth >= max_depth_)) {
-    nodes_[node_index].items.push_back(Item{id, box});
-    set_location(id, static_cast<int>(node_index));
+    append(node_index, id, box);
     return;
   }
   if (nodes_[node_index].leaf()) {
@@ -98,12 +91,11 @@ void QuadTree::insert_at(std::size_t node_index, std::size_t id, const Aabb& box
   }
   // A box that straddles a child boundary stays at this node; it is still
   // returned by every query that intersects it.
-  nodes_[node_index].items.push_back(Item{id, box});
-  set_location(id, static_cast<int>(node_index));
+  append(node_index, id, box);
 }
 
 void QuadTree::split_at(std::size_t node_index) {
-  if (nodes_.size() + 4 > static_cast<std::size_t>(maximum_node_index)) {
+  if (node_count() + 4 > static_cast<std::size_t>(maximum_node_index)) {
     throw std::length_error("Quadtree node limit reached");
   }
   const Aabb bounds = nodes_[node_index].bounds;
@@ -126,33 +118,38 @@ void QuadTree::split_at(std::size_t node_index) {
       const int child = free_nodes_.back();
       free_nodes_.pop_back();
       children[static_cast<std::size_t>(index)] = child;
-      nodes_[static_cast<std::size_t>(child)] = Node{
-          child_bounds[static_cast<std::size_t>(index)], {{-1, -1, -1, -1}}, {}, depth + 1};
+      auto& node = nodes_[static_cast<std::size_t>(child)];
+      node.bounds = child_bounds[static_cast<std::size_t>(index)];
+      node.depth = depth + 1;
     }
   }
-  std::vector<Item> old = std::move(nodes_[node_index].items);
-  nodes_[node_index] = Node{bounds, children, {}, depth};
-  for (const auto& item : old) {
-    insert_at(node_index, item.id, item.box);
+  auto& parent = nodes_[node_index];
+  parent.children = children;
+  // A full leaf has at most capacity_ items, so redistributing them cannot
+  // split a new child. Move contained items and compact the parent in place.
+  std::size_t kept = 0;
+  for (const auto& item : parent.items) {
+    const int child = containing_child(node_index, item.box);
+    if (child < 0) {
+      parent.items[kept] = item;
+      locations_[item.id].offset = kept++;
+    } else {
+      append(static_cast<std::size_t>(child), item.id, item.box);
+    }
   }
+  parent.items.resize(kept);
 }
 
 void QuadTree::remove(std::size_t id) {
-  if (id >= location_.size() || location_[id] < 0) {
+  if (id >= locations_.size() || locations_[id].node < 0) {
     return;
   }
-  Node& node = nodes_[static_cast<std::size_t>(location_[id])];
-  const auto found = std::find_if(node.items.begin(), node.items.end(),
-                                  [id](const Item& item) { return item.id == id; });
-  if (found == node.items.end()) {
-    return;
-  }
-  const auto index = static_cast<std::size_t>(found - node.items.begin());
-  const Item moved = node.items.back();
-  node.items[index] = moved;
-  node.items.pop_back();
-  set_location(moved.id, location_[id]);
-  location_[id] = -1;
+  const auto [node, offset] = locations_[id];
+  auto& items = nodes_[static_cast<std::size_t>(node)].items;
+  items[offset] = items.back();
+  locations_[items[offset].id].offset = offset;
+  items.pop_back();
+  locations_[id] = {};
   --size_;
 }
 
@@ -160,18 +157,16 @@ void QuadTree::update(std::size_t id, const Aabb& box) {
   if (!box.valid()) {
     throw std::invalid_argument("Quadtree body box is invalid");
   }
-  if (id < location_.size() && location_[id] >= 0) {
-    Node& node = nodes_[static_cast<std::size_t>(location_[id])];
-    if (path_for(box) == location_[id]) {
-      for (Item& item : node.items) {
-        if (item.id == id) {
-          item.box = box;
-          return;
-        }
-      }
+  if (id < locations_.size() && locations_[id].node >= 0) {
+    const auto [node_index, offset] = locations_[id];
+    const auto index = static_cast<std::size_t>(node_index);
+    Node& node = nodes_[index];
+    if ((index == 0 || node.bounds.contains(box)) &&
+        (node.leaf() || containing_child(index, box) < 0)) {
+      node.items[offset].box = box;
+      return;
     }
   }
-  remove(id);
   insert(id, box);
 }
 
@@ -199,8 +194,7 @@ void QuadTree::compact_at(std::size_t node_index) {
   for (const int child : children) {
     Node& node = nodes_[static_cast<std::size_t>(child)];
     for (const Item& item : node.items) {
-      nodes_[node_index].items.push_back(item);
-      set_location(item.id, static_cast<int>(node_index));
+      append(node_index, item.id, item.box);
     }
     node.items.clear();
     free_nodes_.push_back(child);
@@ -213,7 +207,7 @@ void QuadTree::query(const Aabb& area, std::vector<std::size_t>& out) const {
     throw std::invalid_argument("Quadtree query box is invalid");
   }
   out.clear();
-  if (size_ == 0) {
+  if (size_ == 0 || !bounds_.intersects(area)) {
     return;
   }
   auto append = [&out](std::size_t id) {
@@ -222,7 +216,6 @@ void QuadTree::query(const Aabb& area, std::vector<std::size_t>& out) const {
   };
   (void)any_at(0, area, append);
   std::sort(out.begin(), out.end());
-  out.erase(std::unique(out.begin(), out.end()), out.end());
 }
 
 }  // namespace florr::core

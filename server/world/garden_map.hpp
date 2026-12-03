@@ -114,6 +114,8 @@ class GardenMap {
   // leaves the map bounds. Candidate lookup goes through the spatial index; the
   // exact polygon test is still run for every candidate.
   [[nodiscard]] bool blocked(core::Vec2 center, double radius) const;
+  // Populate the shared navigation cache before a map starts serving players.
+  void prepare_navigation() const;
   // A normal flower can reach this point from a spawn/portal entrance and the
   // destination has clearance for radius. Exact sweeps validate navigation links.
   [[nodiscard]] bool reachable(core::Vec2 center, double radius = 25) const;
@@ -123,7 +125,17 @@ class GardenMap {
 
  private:
   GardenMap() = default;
+  struct CellRange {
+    std::size_t first_column, last_column, first_row, last_row;
+    [[nodiscard]] std::size_t size() const {
+      return (last_column - first_column + 1) * (last_row - first_row + 1);
+    }
+  };
+
   void build_index();
+  [[nodiscard]] CellRange collision_cells(const core::Aabb& area) const;
+  template <typename Predicate>
+  [[nodiscard]] bool any_collision(const core::Aabb& area, Predicate&& matches) const;
   void build_navigation() const;
   [[nodiscard]] core::Vec2 resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
                                                    double radius) const;
@@ -142,6 +154,9 @@ class GardenMap {
   std::vector<MapWarp> warps_;
   std::vector<MapRespawnArea> respawns_;
   std::unique_ptr<core::QuadTree> index_;
+  double collision_cell_scale_{};
+  std::size_t collision_columns_{}, collision_rows_{};
+  std::vector<std::vector<std::size_t>> collision_grid_;
   mutable double navigation_step_{};
   mutable std::size_t navigation_columns_{};
   mutable std::size_t navigation_rows_{};

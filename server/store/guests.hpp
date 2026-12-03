@@ -45,6 +45,19 @@ struct EquipmentEntry {
   bool operator==(const EquipmentEntry&) const = default;
 };
 
+struct SavedLoadout {
+  std::uint32_t index{};
+  std::vector<EquipmentEntry> equipment;
+  float zoom{1};
+  bool operator==(const SavedLoadout&) const = default;
+};
+
+struct PlayerSettings {
+  std::vector<SavedLoadout> loadouts;
+  bool auto_save{true};
+  std::optional<std::uint32_t> selected_loadout;
+};
+
 struct EconomyResult {
   bool committed{}, replayed{}, success{};
   std::uint64_t version{};
@@ -94,7 +107,14 @@ class Guests {
   [[nodiscard]] std::vector<EquipmentEntry> equipment(const std::string& token) const;
   // Counts include equipped copies; all mutations serialize with pickup transactions.
   EconomyResult change_equipment(const std::string& token, const std::string& key,
-                                 std::uint32_t command, const std::vector<EquipmentEntry>& items);
+                                 std::uint32_t command, const std::vector<EquipmentEntry>& items,
+                                 std::optional<std::uint32_t> loadout_index = std::nullopt);
+  [[nodiscard]] PlayerSettings settings(const std::string& token) const;
+  // Settings merge the supplied saved slots without consuming or equipping items.
+  // A saved descriptor can outlive ownership; applying it still validates inventory.
+  EconomyResult save_settings(const std::string& token, const std::string& key,
+                              const std::vector<SavedLoadout>& loadouts,
+                              std::optional<bool> auto_save = std::nullopt);
   EconomyResult craft(const std::string& token, const std::string& key, std::uint32_t type,
                       int rarity, std::uint32_t selected, std::uint32_t observed_count,
                       const std::function<CraftRoll()>& next_roll);
@@ -125,6 +145,7 @@ class Guests {
                                                           std::size_t limit = 128) const;
   void acknowledge_pickup(const std::string& token, const std::string& drop_key);
   [[nodiscard]] std::optional<WorldProgress> world_progress(const std::string& token) const;
+  [[nodiscard]] std::vector<std::string> visited_maps(const std::string& token) const;
   void save_world_progress(const std::string& token, const WorldProgress& progress);
 
  private:

@@ -270,6 +270,30 @@ void spatial_contract() {
   tree.query(core::Aabb{0, 0, 40, 40}, candidates);
   check(std::find(candidates.begin(), candidates.end(), 2) == candidates.end(),
         "the updated body left its old area");
+  core::QuadTree moving(core::Aabb{0, 0, 100, 100}, 2, 4);
+  moving.insert(1, {10, 10, 11, 11});
+  moving.insert(2, {12, 12, 13, 13});
+  moving.insert(3, {50, 50, 50, 50});
+  moving.remove(1);
+  moving.update(2, {14, 14, 15, 15});
+  moving.compact();
+  moving.insert(4, {79, 79, 80, 80});
+  moving.update(3, {50, 55, 51, 56});
+  moving.query({50, 54, 50, 57}, candidates);
+  check(candidates == std::vector<std::size_t>{3}, "query keeps inclusive split boundaries");
+  moving.remove(2);
+  moving.insert(4, {90, 90, 91, 91});
+  moving.query(moving.bounds(), candidates);
+  check(candidates == std::vector<std::size_t>{3, 4} && moving.size() == 2,
+        "moving, removing and replacing items after compaction preserves their locations");
+  moving.clear();
+  check(moving.size() == 0 && moving.node_count() == 1, "clear resets the tree to its root");
+  moving.insert(4, {10, 10, 11, 11});
+  moving.insert(7, {10, 10, 11, 11});
+  moving.insert(8, {89, 89, 90, 90});
+  moving.query({9, 9, 12, 12}, candidates);
+  check(candidates == std::vector<std::size_t>{4, 7}, "reused nodes retain only new items");
+
   rejects([&] { tree.insert(9, core::Aabb{5, 5, 1, 1}); }, "inverted box refused");
   rejects([&] { tree.query(core::Aabb{0, 0, -1, 10}, candidates); }, "inverted query refused");
 }

@@ -12,7 +12,7 @@ bool MobBehavior::defends(MobDefenseKind kind) const {
   return std::find(defenses.begin(), defenses.end(), kind) != defenses.end();
 }
 double MobBehavior::mechanic(std::string_view key, double fallback) const {
-  const auto found = mechanics.find(std::string(key));
+  const auto found = mechanics.find(key);
   return found == mechanics.end() ? fallback : found->second;
 }
 const MobAbility* MobBehavior::ability(MobAbilityKind kind) const {
@@ -30,7 +30,7 @@ bool PetalBuff::neutral() const {
 }
 
 double PetalBehavior::param(std::string_view key, double fallback) const {
-  const auto found = params.find(std::string(key));
+  const auto found = params.find(key);
   return found == params.end() ? fallback : found->second;
 }
 

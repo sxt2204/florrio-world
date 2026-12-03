@@ -8,6 +8,7 @@
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <deque>
 #include <filesystem>
@@ -140,9 +141,9 @@ struct Host {
       const auto interval = std::chrono::nanoseconds(intervals.simulation_step);
       const auto next = deadline + interval;
       const auto now = asio::steady_timer::clock_type::now();
-      // Keep normal ticks on the steady clock. After an overrun, allow I/O
-      // to run before resuming the fixed simulation step.
-      schedule_world(next > now ? next : now + interval);
+      // Rebase a missed deadline and let the event loop dispatch the next
+      // step. A late step does not need another full interval of idle time.
+      schedule_world(std::max(next, now));
     });
   }
   void advance_world(std::size_t steps) {

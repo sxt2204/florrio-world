@@ -4,6 +4,8 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -56,6 +58,18 @@ inline std::vector<std::uint8_t> petal_slot_delta(std::uint32_t handle, std::uin
   return Writer{}.u32(handle).u8(24).varuint(1).varuint(18u ^ 1u).u8(health)
       .varuint((19u - 18u) ^ 1u).varuint(recharge)
       .varuint((21u - 19u) ^ 1u).u8(slot).varuint(1).bytes;
+}
+
+// Frozen f1412 field16 stores a varuint at slot component3 +12. f2074
+// hides zero and otherwise draws value-1 above the petal. The SwitchMap-
+// MoveAlongBorder-PetalRoot-SaveLoadout recording seq6993 sends 3 for 2 layers.
+inline std::vector<std::uint8_t> petal_slot_counter_delta(
+    std::uint32_t handle, std::optional<std::uint32_t> counter) {
+  if (!handle || counter == std::numeric_limits<std::uint32_t>::max()) {
+    throw std::runtime_error("Invalid petal slot counter projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(16u ^ 1u)
+      .varuint(counter ? *counter + 1 : 0).varuint(1).bytes;
 }
 
 }  // namespace florr::wire

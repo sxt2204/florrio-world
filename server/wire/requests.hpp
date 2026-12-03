@@ -89,7 +89,7 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
           (void)reader.u8();
         }
         break;
-      case 10:  // f2077/f1485: save the twenty descriptors (O / auto-save).
+      case 10:  // f2077/f1485: select a saved loadout and its twenty descriptors.
         (void)reader.u8();
         for (int item = 0; item < 20; ++item) {
           if (reader.varuint()) {
@@ -128,6 +128,14 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
       case 53:  // f1938: renderer scale telemetry, once per 1231 drawn frames.
         reader.f32();
         break;
+      case 54:  // f2046: select one of the visited main maps on the start page.
+        (void)reader.varuint();
+        break;
+      case 62: {  // f1938: a length-prefixed tagged settings update.
+        const auto size = reader.varuint();
+        (void)reader.take(size);
+        break;
+      }
       case 65:  // observed periodic input: u8, f32, f32, u8, f32. Its observed
                 // boundary is exactly 14 bytes; W1 keeps the bytes without
                 // assigning field meanings or a gameplay side effect.

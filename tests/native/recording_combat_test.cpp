@@ -298,20 +298,39 @@ void root_selects_highest_equipped() {
     loadout[1] = {w::Petal::root, w::Rarity::unusual};
     loadout[reverse ? 0 : 2] = {w::Petal::root, w::Rarity::unusual};
     auto world = make_world(loadout);
+    const std::size_t active_slot = reverse ? 0 : 1;
+    const auto counters = [&] {
+      return world->petal_slot_status(player(*world).life);
+    };
+    check(counters()[active_slot].counter == 0,
+          "the selected Root exposes a visible zero before the first layer");
     for (int step = 0; step < 45; ++step) world->step(.05);
     auto* flower = world->profile(player(*world).body);
     const double armor = attr(w::Petal::root, w::Rarity::unusual, "flower_armor");
     check(near(flower->armor, armor),
           "Root uses only one highest-rarity slot regardless of slot order or duplicates");
+    for (std::size_t slot = 0; slot < 3; ++slot) {
+      check(slot == active_slot ? counters()[slot].counter == 1 : !counters()[slot].counter,
+            "only the highest-rarity leftmost Root displays its current layer count");
+    }
     const double health = flower->health;
     hostile_hit(*world, armor + 5);
     world->step(.05);
     check(near(flower->health, health - 5) && near(flower->armor, 0),
           "a physical hit uses and consumes one active Root layer");
+    check(counters()[active_slot].counter == 0,
+          "a physical hit immediately updates the visible Root counter to zero");
     hostile_hit(*world, armor + 5);
     world->step(.05);
     check(near(flower->health, health - 10 - armor),
           "an empty active Root does not fall back to charged lower or duplicate slots");
+    for (unsigned step = 0; step < 22; ++step) world->step(1);
+    check(counters()[active_slot].counter == 10,
+          "the visible Root count stops at the exported ten-layer limit");
+    world->enqueue_loadout(player(*world).account, {});
+    world->step(.05);
+    check(!counters()[active_slot].counter,
+          "removing Root clears the native slot counter");
   }
 }
 

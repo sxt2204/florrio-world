@@ -183,6 +183,46 @@ void WorldInstance::enqueue_expire(core::AccountId account) {
     expire_queue_.push_back(account);
   }
 }
+void WorldInstance::expire_account(core::AccountId account) {
+  // Home-map selection can be followed by Ready in the same request batch.
+  // Release source authority now, including a not-yet-applied join.
+  const auto clear_connection = [this](core::ConnectionId connection) {
+    input_queue_.erase(connection);
+    respawn_queue_.erase(connection);
+    std::erase_if(leave_queue_, [connection](const auto& entry) {
+      return entry.connection == connection;
+    });
+  };
+  std::erase_if(join_queue_, [account, &clear_connection](const auto& entry) {
+    if (entry.account != account) return false;
+    clear_connection(entry.connection);
+    return true;
+  });
+  std::erase(expire_queue_, account);
+  pending_loadouts_.erase(account);
+  pending_names_.erase(account);
+  pending_talents_.erase(account);
+  pending_levels_.erase(account);
+  loadouts_.erase(account);
+  names_.erase(account);
+  talents_.erase(account);
+  levels_.erase(account);
+  second_chance_ready_.erase(account);
+  if (const auto* player = players_.find_account(account)) {
+    const auto life = player->life;
+    const auto connection = player->controller;
+    clear_connection(connection);
+    if (life.valid()) {
+      std::erase_if(rescue_queue_, [life](const auto& request) {
+        return request.rescuer_life == life || request.target_life == life;
+      });
+    }
+    (void)players_.expire(account);
+    if (life.valid()) remove_owned_entities(life);
+  }
+  remove_orphans();
+  interest_index_state_ = InterestIndex::unavailable;
+}
 void WorldInstance::enqueue_respawn(core::ConnectionId connection, core::LifeId life) {
   if (connection.valid() && life.valid() &&
       (respawn_queue_.contains(connection) || respawn_queue_.size() < 1024)) {
@@ -1003,7 +1043,8 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   slot.active_seconds = 0;
   return entity;
 }
-void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
+void WorldInstance::break_petal(core::EntityId entity, std::string cause,
+                                core::QuadTree* placement) {
   auto* value = profile(entity);
   const auto* body = store_.find(entity);
   if (!value || !body) {
@@ -1021,7 +1062,7 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause) {
     const auto life = value->owner_life;
     const auto rarity = value->rarity;
     const auto summoned = spawn_mob_near(ability.summon_kind, rarity, position,
-                                         summoned_mob_radius_scale(ability.summon_kind));
+                                         summoned_mob_radius_scale(ability.summon_kind), placement);
     if (summoned.valid()) {
       auto& minion = profiles_.at(summoned);
       minion.owner = owner;
@@ -1275,13 +1316,11 @@ std::vector<SpawnAreaStatus> WorldInstance::spawn_area_status() const {
 
 void WorldInstance::rebuild_index(bool include_dead) const {
   entity_index_.clear();
-  store_.for_each([&](const sim::Body& body) {
-    if (body.alive || include_dead) {
-      const auto* value = profile(body.id);
-      entity_index_.insert(body.id.slot,
-                           core::aabb_around(body.position, value ? value->radius : 25));
+  for (const auto& [id, value] : profiles_) {
+    if (const auto* body = store_.find(id); body && (body->alive || include_dead)) {
+      entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
     }
-  });
+  }
 }
 
 void WorldInstance::step(double dt) {
@@ -1291,7 +1330,6 @@ void WorldInstance::step(double dt) {
   }
   ++tick_;
   interest_index_state_ = InterestIndex::unavailable;
-  summon_populations_.reset();
   elapsed_ += dt;
   // Names are display-only and never change collision or combat. Apply them
   // before this tick's joins so a new player profile carries its nickname.
@@ -1432,16 +1470,7 @@ void WorldInstance::step(double dt) {
   while (!expire_queue_.empty()) {
     const auto account = expire_queue_.front();
     expire_queue_.pop_front();
-    loadouts_.erase(account);
-    names_.erase(account);
-    talents_.erase(account);
-    levels_.erase(account);
-    second_chance_ready_.erase(account);
-    if (const auto* player = players_.find_account(account)) {
-      const auto life = player->life;
-      (void)players_.expire(account);
-      remove_owned_entities(life);
-    }
+    expire_account(account);
   }
   remove_orphans();
   if (fixture_requested_) {
@@ -1484,7 +1513,6 @@ void WorldInstance::step(double dt) {
   update_projectiles(dt);
   update_ground_petals(dt);
   update_checkpoints();
-  rebuild_index(false);
   resolve_contacts(dt);
   apply_health_changes();
   settle_deaths();
@@ -1551,11 +1579,15 @@ std::vector<PetalStateView> WorldInstance::petal_states() const {
 std::array<PetalSlotStatus, active_loadout_slots>
 WorldInstance::petal_slot_status(core::LifeId life) const {
   std::array<PetalSlotStatus, active_loadout_slots> status{};
+  const auto* root = active_root(life);
   for (const auto& slot : petal_slots_) {
     if (slot.owner_life != life || slot.loadout_slot >= status.size()) {
       continue;
     }
     auto& current = status[slot.loadout_slot];
+    if (&slot == root) {
+      current.counter = static_cast<std::uint32_t>(std::max(0, slot.charges));
+    }
     if (const auto* petal = profile(slot.entity)) {
       current.health_fraction = petal->health / petal->max_health;
     } else if (slot.reload_duration > 0) {
@@ -1584,11 +1616,8 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
   }
   std::set<core::EntityId> selected;
   const auto consider = [&](const sim::Body& body) {
-    if ((body.position - center).length() > radius) {
-      return;
-    }
     const auto* value = profile(body.id);
-    if (!value) {
+    if (!value || (body.position - center).length() > radius + value->display_radius) {
       return;
     }
     selected.insert(body.id);
@@ -1665,9 +1694,6 @@ core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double ra
   const auto entity = spawn_entity(EntityKind::mob, definition.name, position, radius, health);
   auto& value = profiles_.at(entity);
   value.mob = definition.kind;
-  if (summon_populations_) {
-    ++(*summon_populations_)[value.mob];
-  }
   value.damage = first && first->damage ? *first->damage : 0.0;
   value.speed = definition.ai == MobAI::stationary ? 0.0 : combat_rules_.mob_speed;
   value.aggro_radius = combat_rules_.mob_aggro_radius;
@@ -1706,8 +1732,7 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
   value.rarity = rarity;
   value.damage = rules.damage.value_or(0.0);
   value.armor = rules.armor.value_or(0.0);
-  const auto& behavior_value =
-      catalog_->has_behaviors() ? catalog_->mob_behavior(kind) : MobBehavior{};
+  const auto& behavior_value = catalog_->mob_behavior(kind);
   if (behavior_value.defined) {
     if (behavior_value.defends(MobDefenseKind::evasion)) {
       value.evasion = std::clamp(behavior_value.mechanic("evasion", 0.9), 0.0, 1.0);
@@ -1885,9 +1910,6 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   interest_index_state_ = InterestIndex::unavailable;
   if (const auto found = profiles_.find(entity); found != profiles_.end()) {
     const auto& value = found->second;
-    if (summon_populations_ && value.kind == EntityKind::mob && value.mob != Mob::none) {
-      --(*summon_populations_)[value.mob];
-    }
     if (value.spawn_area) {
       auto& slot = spawn_slots_.at(*value.spawn_area);
       --slot.population;

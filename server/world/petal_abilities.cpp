@@ -92,11 +92,17 @@ void WorldInstance::update_petals(double dt) {
   // Mob positions do not advance until after this ability pass. Index them
   // once so ordinary petal attraction never scans all world entities per petal.
   core::QuadTree attraction_index(map_->bounds(), 16, 8);
-  store_.for_each([&](const sim::Body& body) {
-    const auto* candidate = profile(body.id);
-    if (body.alive && candidate && is_hostile_mob_body(*candidate))
-      attraction_index.insert(body.id.slot, core::aabb_around(body.position, candidate->radius));
-  });
+  if (!petal_slots_.empty()) {
+    for (const auto& [id, candidate] : profiles_) {
+      if (!is_hostile_mob_body(candidate)) {
+        continue;
+      }
+      if (const auto* body = store_.find(id); body && body->alive) {
+        attraction_index.insert(id.slot, core::aabb_around(body->position, candidate.radius));
+      }
+    }
+  }
+  std::vector<std::size_t> nearby_mobs;
   for (auto& slot : petal_slots_) {
     if (slot.kind == Petal::yin_yang && slot.copy_index == 0) {
       ++yin_yang_counts[slot.owner_life];
@@ -366,9 +372,7 @@ void WorldInstance::update_petals(double dt) {
                     life_stats.petal_attraction;
       core::Vec2 best_point{};
       bool found = false;
-      std::vector<std::size_t> nearby_mobs;
       attraction_index.query(core::aabb_around(body->position, best), nearby_mobs);
-      std::sort(nearby_mobs.begin(), nearby_mobs.end());
       for (const auto entity_slot : nearby_mobs) {
         const auto* other = store_.find_slot(entity_slot);
         if (!other || !other->alive) {

@@ -13,6 +13,22 @@ bool solid(const EntityProfile& value) {
 }
 }  // namespace
 
+core::QuadTree* WorldInstance::prepare_mob_placement(MobPlacementIndex* placement) {
+  if (!placement) {
+    return nullptr;
+  }
+  if (!placement->ready) {
+    entity_index_.clear();
+    store_.for_each([&](const sim::Body& body) {
+      if (const auto* value = profile(body.id); body.alive && value && solid(*value)) {
+        entity_index_.insert(body.id.slot, core::aabb_around(body.position, value->radius));
+      }
+    });
+    placement->ready = true;
+  }
+  return &entity_index_;
+}
+
 bool WorldInstance::position_available(core::Vec2 position, double radius, core::EntityId ignore,
                                        const core::QuadTree* index) const {
   if (!map_->reachable(position, radius)) {
@@ -82,55 +98,81 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
 
 void WorldInstance::separate_bodies() {
   struct SolidBody {
-    sim::Body* body{};
-    const EntityProfile* profile{};
+    sim::Body* body;
+    double radius;
+    bool fixed;
+    bool is_mob;
+    bool removable;
+    bool needs_query{true};
+    bool needs_overlap_check{};
   };
   std::vector<SolidBody> bodies;
   std::vector<std::size_t> body_by_slot;
   bodies.reserve(store_.size());
   body_by_slot.reserve(store_.size() + 1);
-  store_.for_each([&](const sim::Body& body) {
-    const auto* value = profile(body.id);
-    if (body.alive && value && solid(*value) && value->status.burrow_until <= elapsed_) {
-      body_by_slot.resize(static_cast<std::size_t>(body.id.slot) + 1);
-      body_by_slot[body.id.slot] = bodies.size() + 1;
-      bodies.push_back({store_.find(body.id), value});
+  entity_index_.clear();
+  for (const auto& [id, value] : profiles_) {
+    if (!solid(value)) {
+      continue;
     }
-  });
+    auto* body = store_.find(id);
+    if (!body || !body->alive) {
+      continue;
+    }
+    // Buried bodies still occupy space for placement and recovery.
+    entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
+    if (value.status.burrow_until <= elapsed_) {
+      body_by_slot.resize(static_cast<std::size_t>(id.slot) + 1);
+      body_by_slot[id.slot] = bodies.size() + 1;
+      const bool is_mob = value.kind == EntityKind::mob;
+      bodies.push_back({body, value.radius, value.map_object == MapObjectKind::target_dummy, is_mob,
+                        is_mob && value.map_object == MapObjectKind::none});
+    }
+  }
   if (bodies.empty()) {
     return;
   }
-  rebuild_index(false);
+  const auto solid_index = [&](std::size_t slot) {
+    return slot < body_by_slot.size() ? body_by_slot[slot] : 0;
+  };
+  const auto remove = [&](SolidBody& entry) {
+    const auto id = entry.body->id;
+    body_by_slot[id.slot] = 0;
+    entry.body = nullptr;
+    erase_entity(id);
+    entity_index_.remove(id.slot);
+  };
   // Repair direct attachment/teleport writes before separating overlaps.
-  for (auto& [body, value] : bodies) {
-    const auto id = body->id;
-    if (!map_->reachable(body->position, value->radius)) {
-      if (const auto point = free_near(body->position, value->radius, id, &entity_index_)) {
-        body->position = *point;
-        entity_index_.update(id.slot, core::aabb_around(*point, value->radius));
-      } else if (value->kind == EntityKind::mob) {
-        body_by_slot[id.slot] = 0;
-        body = nullptr;
-        value = nullptr;
-        erase_entity(id);
-        entity_index_.remove(id.slot);
+  for (auto& entry : bodies) {
+    auto& body = *entry.body;
+    if (!map_->reachable(body.position, entry.radius)) {
+      if (const auto point = free_near(body.position, entry.radius, body.id, &entity_index_)) {
+        body.position = *point;
+        entity_index_.update(body.id.slot, core::aabb_around(*point, entry.radius));
+      } else if (entry.is_mob) {
+        remove(entry);
       }
     }
   }
   std::vector<std::size_t> candidates;
-  std::vector<bool> needs_query(body_by_slot.size(), true);
-  const auto update_position = [&](const sim::Body& body, double radius, core::Vec2 before) {
+  const auto update_position = [&](SolidBody& entry, core::Vec2 before) {
+    const auto& body = *entry.body;
     if (body.position == before) {
       return false;
     }
-    const auto bounds = core::aabb_around(body.position, radius);
+    const auto bounds = core::aabb_around(body.position, entry.radius);
     entity_index_.update(body.id.slot, bounds);
-    needs_query[body.id.slot] = true;
+    entry.needs_query = true;
+    entry.needs_overlap_check = true;
     // Pairs are resolved by the lower slot. Leave it queued for the next pass
     // when it has already been visited or gained a neighbor mid-query.
-    (void)entity_index_.any(bounds, [&](std::size_t neighbor) {
-      if (neighbor < body.id.slot) {
-        needs_query[neighbor] = true;
+    (void)entity_index_.any(bounds, [&](std::size_t slot) {
+      if (const auto index = solid_index(slot)) {
+        auto& neighbor = bodies[index - 1];
+        neighbor.needs_overlap_check = true;
+        if (slot < body.id.slot) {
+          neighbor.needs_query = true;
+        }
       }
       return false;
     });
@@ -141,87 +183,100 @@ void WorldInstance::separate_bodies() {
   // to the other body instead of trapping half of the overlap against it.
   for (unsigned pass = 0; pass < 16; ++pass) {
     bool changed = false;
-    for (const auto& [first, left] : bodies) {
-      if (!first || !needs_query[first->id.slot]) {
+    for (auto& left : bodies) {
+      if (!left.body || !left.needs_query) {
         continue;
       }
-      const auto slot_id = first->id.slot;
-      needs_query[slot_id] = false;
-      entity_index_.query(core::aabb_around(first->position, left->radius), candidates);
-      for (const auto slot : candidates) {
-        if (slot <= slot_id || slot >= body_by_slot.size() || body_by_slot[slot] == 0) {
+      auto& first = *left.body;
+      left.needs_query = false;
+      candidates.clear();
+      (void)entity_index_.any(core::aabb_around(first.position, left.radius),
+                              [&](std::size_t slot) {
+                                if (slot > first.id.slot) {
+                                  if (const auto index = solid_index(slot)) {
+                                    candidates.push_back(index - 1);
+                                  }
+                                }
+                                return false;
+                              });
+      // Compact body indices follow slot order, even after removals.
+      std::sort(candidates.begin(), candidates.end());
+      for (const auto index : candidates) {
+        auto& right = bodies[index];
+        auto& second = *right.body;
+        if (left.fixed && right.fixed) {
           continue;
         }
-        const auto& [second, right] = bodies[body_by_slot[slot] - 1];
-        const auto delta = first->position - second->position;
+        const auto delta = first.position - second.position;
+        const double combined_radius = left.radius + right.radius;
+        if (delta.squared_length() > combined_radius * combined_radius) {
+          continue;
+        }
         const double distance = delta.length();
-        const double depth = left->radius + right->radius - distance;
+        if (distance + 1e-6 < combined_radius) {
+          left.needs_overlap_check = true;
+          right.needs_overlap_check = true;
+        }
+        const double depth = combined_radius - distance;
         if (depth <= 1e-6) {
           continue;
         }
+
         const auto direction = distance > 1e-9 ? delta / distance : core::Vec2{1, 0};
-        const bool left_fixed = left->map_object == MapObjectKind::target_dummy;
-        const bool right_fixed = right->map_object == MapObjectKind::target_dummy;
-        if (left_fixed && right_fixed) {
-          continue;
+        const double share = right.fixed ? 1
+                             : left.fixed
+                                 ? 0
+                                 : right.radius * right.radius /
+                                       (left.radius * left.radius + right.radius * right.radius);
+        const auto before = first.position;
+        if (!left.fixed) {
+          first.position =
+              map_->resolve_move(before, direction * ((depth + 0.01) * share), left.radius);
         }
-        const double share =
-            right_fixed  ? 1
-            : left_fixed ? 0
-                         : right->radius * right->radius /
-                               (left->radius * left->radius + right->radius * right->radius);
-        const auto before = first->position;
-        if (!left_fixed) {
-          first->position =
-              map_->resolve_move(before, direction * ((depth + 0.01) * share), left->radius);
+        const double moved = std::max(0.0, (first.position - before).dot(direction));
+        const auto other_before = second.position;
+        if (!right.fixed) {
+          second.position =
+              map_->resolve_move(other_before, direction * -(depth + 0.01 - moved), right.radius);
         }
-        const double moved = std::max(0.0, (first->position - before).dot(direction));
-        const auto other_before = second->position;
-        if (!right_fixed) {
-          second->position =
-              map_->resolve_move(other_before, direction * -(depth + 0.01 - moved), right->radius);
+        const double other_moved = std::max(0.0, (other_before - second.position).dot(direction));
+        if (!left.fixed && moved + other_moved < depth) {
+          first.position = map_->resolve_move(
+              first.position, direction * (depth + 0.01 - moved - other_moved), left.radius);
         }
-        const double other_moved = std::max(0.0, (other_before - second->position).dot(direction));
-        if (!left_fixed && moved + other_moved < depth) {
-          first->position = map_->resolve_move(
-              first->position, direction * (depth + 0.01 - moved - other_moved), left->radius);
-        }
-        changed |= update_position(*first, left->radius, before);
-        changed |= update_position(*second, right->radius, other_before);
+        changed |= update_position(left, before);
+        changed |= update_position(right, other_before);
       }
     }
     if (!changed) {
       break;
     }
   }
-  // A dense pile or a corner may have no separating direction. Place only
-  // unresolved bodies into a nearby free disc; never push one through a wall.
-  for (auto& [body, value] : bodies) {
-    if (!body || value->map_object == MapObjectKind::target_dummy) {
+  // Recover bodies still overlapping after the passes. A remaining overlap
+  // was either seen during resolution or introduced by one of its displacements.
+  for (auto& entry : bodies) {
+    if (!entry.body || !entry.needs_overlap_check || entry.fixed) {
       continue;
     }
-    const auto id = body->id;
+    auto& body = *entry.body;
     const bool overlap =
-        entity_index_.any(core::aabb_around(body->position, value->radius), [&](std::size_t slot) {
-          if (slot == id.slot || slot >= body_by_slot.size() || body_by_slot[slot] == 0) {
+        entity_index_.any(core::aabb_around(body.position, entry.radius), [&](std::size_t slot) {
+          const auto index = solid_index(slot);
+          if (slot == body.id.slot || index == 0) {
             return false;
           }
-          const auto& [other, other_profile] = bodies[body_by_slot[slot] - 1];
-          return (other->position - body->position).length() + 1e-6 <
-                 value->radius + other_profile->radius;
+          const auto& other = bodies[index - 1];
+          return (other.body->position - body.position).length() + 1e-6 <
+                 entry.radius + other.radius;
         });
     if (!overlap) {
       continue;
     }
-    if (const auto position = free_near(body->position, value->radius, id, &entity_index_)) {
-      body->position = *position;
-      entity_index_.update(body->id.slot, core::aabb_around(body->position, value->radius));
-    } else if (value->kind == EntityKind::mob && value->map_object == MapObjectKind::none) {
-      body_by_slot[id.slot] = 0;
-      body = nullptr;
-      value = nullptr;
-      erase_entity(id);
-      entity_index_.remove(id.slot);
+    if (const auto position = free_near(body.position, entry.radius, body.id, &entity_index_)) {
+      body.position = *position;
+      entity_index_.update(body.id.slot, core::aabb_around(body.position, entry.radius));
+    } else if (entry.removable) {
+      remove(entry);
     }
   }
 }

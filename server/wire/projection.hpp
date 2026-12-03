@@ -100,6 +100,21 @@ inline std::vector<std::uint8_t> map_region_delta(std::uint32_t handle, std::uin
 inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::uint32_t seed = 1) {
   return map_region_delta(handle, 1, seed);
 }
+
+// f1412 fields 46/47 install the native world singleton: monotonic milliseconds
+// at owner+6968 drive Target Dummy DPS, and Unix seconds at +6976 drive map
+// eligibility deadlines. f2046 also requires this component for the home button.
+inline std::vector<std::uint8_t> world_time_delta(std::uint32_t handle,
+                                                 double monotonic_milliseconds,
+                                                 double unix_seconds) {
+  if (!handle || !std::isfinite(monotonic_milliseconds) || monotonic_milliseconds < 0 ||
+      !std::isfinite(unix_seconds) || unix_seconds < 0) {
+    throw std::runtime_error("Invalid world time projection");
+  }
+  return Writer{}.u32(handle).u8(24).varuint(1).varuint(46u ^ 1u)
+      .f64(monotonic_milliseconds).varuint(1u ^ 1u).f64(unix_seconds).varuint(1).bytes;
+}
+
 // Current-build f811 resource names, retained in projection-fields.json.
 inline std::uint16_t map_resource_kind(std::string_view name) {
   if (name == "training_grounds") {
@@ -242,8 +257,9 @@ inline std::vector<std::uint8_t> radius_delta(std::uint32_t handle, float radius
 }
 
 // f4027 strips op1/epoch before queueing to f1412. f1412 reads tick, input ACK,
-// and deletion-section byte length. The two skip bytes below are consumed by
-// the original reader but their semantics remain unconfirmed.
+// and the byte length of the whole deletion/entity block. f1412 skips that
+// block for an already-read tick before parsing embedded commands. Counting
+// only deletions makes an old snapshot's entity bytes look like commands.
 inline std::vector<std::uint8_t>
 snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
                std::span<const std::uint32_t> deleted,
@@ -260,18 +276,25 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
     }
     deletion.u32(handle);
   }
+  std::uint64_t projection_bytes = deletion.bytes.size() + 1 + sizeof(std::uint32_t);
+  for (const auto& record : entities) {
+    if (record.size() < 6) {
+      throw std::runtime_error("Invalid projected entity record");
+    }
+    projection_bytes += record.size();
+    if (projection_bytes > std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("Oversized local world projection");
+    }
+  }
   Writer writer;
   writer.u8(1)
       .varuint(epoch)
       .varuint(tick)
       .varuint(input_ack)
-      .varuint(static_cast<std::uint32_t>(deletion.bytes.size()))
+      .varuint(static_cast<std::uint32_t>(projection_bytes))
       .append(deletion.bytes)
       .u8(0);
   for (const auto& record : entities) {
-    if (record.size() < 6) {
-      throw std::runtime_error("Invalid projected entity record");
-    }
     writer.append(record);
   }
   // f1412 consumes embedded f2108 commands after the entity terminator. A tag

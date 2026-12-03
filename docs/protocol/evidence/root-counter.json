@@ -1,0 +1,115 @@
+{
+  "schema": "world.root-counter-evidence/1",
+  "recording": "data/local/recording/SwitchMap-MoveAlongBorder-PetalRoot-SaveLoadout",
+  "recordingSha256": "8fe2745acabece8f7377d410a78a326bf997b906b970eccbf9cd8e14ba7e0f97",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "clientWasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+  "observations": {
+    "field": 16,
+    "wireType": "varuint",
+    "component": 3,
+    "componentInstaller": "f838",
+    "componentOffset": 12,
+    "reader": {
+      "function": "f1412",
+      "functionLines": [
+        31109,
+        31501
+      ]
+    },
+    "display": {
+      "function": "f2074",
+      "functionLines": [
+        2236,
+        2274
+      ],
+      "behavior": "Nonzero component3+12 is decremented by one, stored as the original petal label counter, and drawn through f536; zero hides the counter."
+    },
+    "visualReference": {
+      "video": "canvas/7a4245d4-b158-4d8a-a041-4f2b8ae34bef.webm",
+      "videoSeconds": 4,
+      "relativeMs": 70050.6,
+      "behavior": "The first Rare Root slot displays 2; the second Rare Root slot has no counter."
+    },
+    "counterEncoding": {
+      "hidden": 0,
+      "zeroLayers": 1,
+      "tenLayers": 11
+    }
+  },
+  "samples": [
+    {
+      "sequence": 6431,
+      "relativeMs": 61968,
+      "tick": 52224298,
+      "offset": 523,
+      "handle": 261936881,
+      "field16": 1,
+      "displayedLayers": 0,
+      "recordHex": "f1d69c0f1a110103ff01",
+      "boundary": "explicit-handle sparse candidate with a complete known field stream"
+    },
+    {
+      "sequence": 6709,
+      "relativeMs": 63784,
+      "tick": 52224351,
+      "offset": 568,
+      "handle": 261936881,
+      "field16": 2,
+      "displayedLayers": 1,
+      "recordHex": "f1d69c0f1a110201",
+      "boundary": "explicit-handle sparse candidate with a complete known field stream"
+    },
+    {
+      "sequence": 6993,
+      "relativeMs": 65790,
+      "tick": 52224406,
+      "offset": 188,
+      "handle": 261936881,
+      "field16": 3,
+      "displayedLayers": 2,
+      "recordHex": "f1d69c0f1a110301",
+      "boundary": "explicit-handle sparse candidate with a complete known field stream"
+    },
+    {
+      "sequence": 7042,
+      "relativeMs": 66160,
+      "tick": 52224414,
+      "offset": 214,
+      "handle": 261936881,
+      "field16": 2,
+      "displayedLayers": 1,
+      "recordHex": "f1d69c0f1a110201",
+      "boundary": "explicit-handle sparse candidate with a complete known field stream"
+    },
+    {
+      "sequence": 8098,
+      "relativeMs": 73795,
+      "tick": 52224615,
+      "offset": 267,
+      "handle": 261936881,
+      "field16": 4,
+      "displayedLayers": 3,
+      "recordHex": "f1d69c0f1a110401",
+      "boundary": "explicit-handle sparse candidate with a complete known field stream"
+    },
+    {
+      "sequence": 9206,
+      "relativeMs": 81891,
+      "tick": 52224829,
+      "offset": 240,
+      "handle": 261936881,
+      "field16": 8,
+      "displayedLayers": 7,
+      "recordHex": "f1d69c0f1a110801",
+      "boundary": "explicit-handle sparse candidate with a complete known field stream"
+    }
+  ],
+  "implementation": "PetalSlotStatus.counter uses the same highest-rarity and leftmost active Root as armor. Session projection writes field16 when the optional counter changes, including clearing it when Root is unequipped.",
+  "limits": [
+    "Sparse candidates were read only for the explicit handle 0x0f9cd6f1. This is not a complete recording state replay.",
+    "The recording corroborates the visible counter encoding and rise/fall; maximum layers and intervals remain exported catalog values."
+  ],
+  "watSha256": "054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9",
+  "watTool": "WABT wasm2wat"
+}
