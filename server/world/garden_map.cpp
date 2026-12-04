@@ -122,22 +122,31 @@ std::string_view trim(std::string_view value) {
 }
 
 std::vector<MapMobWeight> parse_mob_weights(std::string_view value) {
-  // Garden's roaming species. The map supplies weights for the whole pool
-  // and additional species. The pool's internal weights are a local choice.
-  // Pool membership and equal within-pool weights are LOCAL-CHOICE pending
-  // official server sampling. Explicit map sid:weight terms are preserved.
-  static const std::map<std::string_view, std::vector<std::string_view>> pools{
+  struct PoolMember {
+    std::string_view sid;
+    double weight;
+  };
+  // Local encounter-weight fits, counting each segmented mob by its head.
+  // See docs/protocol/ecology-calibration.md and ecology-recording-audit.json.
+  // A pool still contributes exactly its TMJ weight; explicit sid:weight
+  // additions retain their original weights and regional concentrations.
+  static const std::map<std::string_view, std::vector<PoolMember>> pools{
       {"garden",
-       {"rock", "ladybug", "bee", "ant_baby", "ant_worker", "ant_soldier", "ant_hole",
-        "centipede"}},
+       {{"rock", 23}, {"ladybug", 54}, {"bee", 59}, {"ant_baby", 30},
+        {"ant_worker", 25}, {"ant_soldier", 39}, {"ant_hole", 2}, {"centipede", 8},
+        {"hornet", 43}, {"spider", 30}, {"bumble_bee", 8}, {"dandelion", 7}}},
       {"desert",
-       {"cactus", "sandstorm", "beetle", "scorpion", "ladybug_shiny", "fire_ant_baby",
-        "fire_ant_worker", "fire_ant_soldier"}},
-      {"ocean", {"bubble", "jellyfish", "sponge", "shell", "starfish", "crab", "leech"}},
+       {{"cactus", 1}, {"sandstorm", 1}, {"beetle", 1}, {"scorpion", 1},
+        {"ladybug_shiny", 1}, {"fire_ant_baby", 1}, {"fire_ant_worker", 1},
+        {"fire_ant_soldier", 1}}},
+      {"ocean", {{"bubble", 1}, {"jellyfish", 1}, {"sponge", 1}, {"shell", 1},
+                 {"starfish", 1}, {"crab", 1}, {"leech", 1}}},
       {"jungle",
-       {"bush", "leafbug", "mantis", "firefly", "wasp", "centipede", "termite_baby",
-        "termite_worker", "termite_soldier"}},
-      {"sewers", {"roach", "silverfish", "garbage", "spider", "moth"}}};
+       {{"bush", 125}, {"leafbug", 165}, {"mantis", 226}, {"firefly", 91},
+        {"wasp", 220}, {"centipede_evil", 23}, {"ladybug_dark", 127},
+        {"termite_mound", 13}, {"leafbug_shiny", 3}}},
+      {"sewers", {{"roach", 1}, {"silverfish", 1}, {"garbage", 1}, {"spider", 1},
+                  {"moth", 1}}}};
   std::vector<MapMobWeight> choices;
   while (!value.empty()) {
     const auto end = value.find(';');
@@ -161,13 +170,15 @@ std::vector<MapMobWeight> parse_mob_weights(std::string_view value) {
       }
     }
     if (const auto pool = pools.find(sid); pool != pools.end()) {
-      for (const auto name : pool->second) {
-        const auto kind = mob_from_sid(name);
+      double pool_weight = 0;
+      for (const auto& member : pool->second) pool_weight += member.weight;
+      for (const auto& member : pool->second) {
+        const auto kind = mob_from_sid(member.sid);
         if (!kind) {
-          throw core::JsonError("Invalid configured biome pool member: " + std::string(name));
+          throw core::JsonError("Invalid configured biome pool member: " + std::string(member.sid));
         }
         choices.push_back(
-            {*kind, weight / static_cast<double>(pool->second.size()), std::string(name)});
+            {*kind, weight * member.weight / pool_weight, std::string(member.sid)});
       }
     } else if (const auto kind = mob_from_sid(sid)) {
       choices.push_back({*kind, weight, std::string(sid)});

@@ -139,6 +139,13 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_world COMMAND world_world_test)
 
+  add_executable(world_ecology_test tests/native/ecology_test.cpp)
+  target_link_libraries(world_ecology_test PRIVATE world_core)
+  target_compile_definitions(
+    world_ecology_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_ecology COMMAND world_ecology_test)
+
   add_executable(world_combat_test tests/native/combat_test.cpp)
   target_link_libraries(world_combat_test PRIVATE world_core)
   target_compile_definitions(world_combat_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")

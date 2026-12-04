@@ -83,7 +83,12 @@ WorldInstance::WorldInstance(core::WorldInstanceId id, std::shared_ptr<const Gar
     throw std::invalid_argument("WorldInstance requires a valid identity");
   }
   spawn_slots_.reserve(map_->spawn_areas().size());
-  constexpr double area_per_mob = 1000.0 * 1000.0;
+  // Recording windows contain about 1.3 heads / million square units at
+  // TMJ density 1.4. These rounded local fits retain regional density ratios;
+  // body segments do not consume independent natural-spawn slots.
+  const double area_per_mob = map_->map_id() == "garden" ? 1'100'000.0
+                             : map_->map_id() == "jungle" ? 1'050'000.0
+                                                          : 1'000'000.0;
   for (const auto& area : map_->spawn_areas()) {
     const double capacity =
         std::min(std::max(1.0, std::ceil(area.area / area_per_mob * area.density)),
