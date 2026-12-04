@@ -22,6 +22,7 @@ inline constexpr std::uint32_t leave_run = 43U;
 inline constexpr std::uint32_t unequip_to_inventory = 88U;
 inline constexpr std::uint32_t ready = 45U;
 inline constexpr std::uint32_t initialize = 17U;
+inline constexpr std::uint32_t initialize_reply = 70U;
 inline constexpr std::uint32_t buy_talent = 8U;
 inline constexpr std::uint32_t client_environment = 28U;
 inline constexpr std::uint32_t renderer_scale = 37U;
@@ -36,6 +37,8 @@ inline constexpr std::uint32_t continue_after_death = 57U;
 inline constexpr std::uint32_t chat = 74U;
 inline constexpr std::uint32_t reset_talents = 13U;
 inline constexpr std::uint32_t passkey_challenge = 3U;
+inline constexpr std::uint32_t passkey_create = 89U;
+inline constexpr std::uint32_t passkey_get = 51U;
 inline constexpr std::uint32_t world_loaded = 72U;
 }  // namespace client_command
 
@@ -52,6 +55,9 @@ inline constexpr std::uint32_t warp_end = 14U;
 inline constexpr std::uint32_t lightning_arc = 75U;
 inline constexpr std::uint32_t hit_flash = 58U;
 inline constexpr std::uint32_t combat_number = 99U;
+inline constexpr std::uint32_t passkey_challenge = 11U;
+inline constexpr std::uint32_t passkey_unknown = 34U;
+inline constexpr std::uint32_t passkey_failed = 84U;
 }  // namespace server_command
 
 namespace entity_field {

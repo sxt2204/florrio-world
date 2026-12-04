@@ -10,7 +10,8 @@
     "browserReport": "../../reference/2026-12-04/evidence/client-update/browser-acceptance.json",
     "scope": "Frozen original-client static analysis, original function replay and local-server frame consumption; no official-server gameplay capture.",
     "comparison": "../../reports/client-update-2026-12-04.json",
-    "semanticCorrections": "../../reference/2026-12-04/evidence/client-update/semantic-field-corrections.json"
+    "semanticCorrections": "../../reference/2026-12-04/evidence/client-update/semantic-field-corrections.json",
+    "passkeys": "docs/protocol/passkey-evidence.md"
   },
   "types": {
     "varuint": "Unsigned base-128, at most five bytes and 32 bits; local parser rejects truncation/overflow without committing its cursor.",
@@ -403,8 +404,10 @@
         },
         {
           "command": 3,
-          "meaning": "Empty native Passkey challenge request; local server emits native unsupported notice and acknowledges; no authentication implemented",
-          "fields": []
+          "meaning": "Empty native Passkey challenge request; local server emits command11 with a single-use 32-byte random challenge",
+          "fields": [],
+          "source": "docs/protocol/passkey-evidence.md",
+          "writer": "f2130/f1421"
         },
         {
           "command": 72,
@@ -412,11 +415,43 @@
           "fields": [
             "cstring resource"
           ]
+        },
+        {
+          "command": 89,
+          "meaning": "Enroll a discoverable Passkey on the current authenticated guest/account session",
+          "fields": [
+            "varuint blobBytes",
+            "blob { varuint idBytes, bytes[idBytes] rawId, ZigZag varint32 algorithm, varuint spkiBytes, bytes[spkiBytes] SPKI DER, cstring clientDataJSON }"
+          ],
+          "writer": "f4252",
+          "source": "docs/protocol/passkey-evidence.md",
+          "localReader": "wire/passkey.hpp:parse_passkey_create; app/session.cpp"
+        },
+        {
+          "command": 51,
+          "meaning": "Signed discoverable Passkey assertion; verify before switching account",
+          "fields": [
+            "varuint blobBytes",
+            "blob { cstring clientDataJSON, varuint authDataBytes, bytes[authDataBytes] authenticatorData, varuint signatureBytes, bytes[signatureBytes] signature, cstring userHandle, varuint idBytes, bytes[idBytes] rawId }"
+          ],
+          "writer": "f4249",
+          "source": "docs/protocol/passkey-evidence.md",
+          "localReader": "wire/passkey.hpp:parse_passkey_get; app/session.cpp"
+        },
+        {
+          "command": 70,
+          "meaning": "Native initialization reply; local server acknowledges the bounded opaque blob without changing authoritative account data",
+          "fields": [
+            "varuint blobBytes",
+            "bytes[blobBytes] initialization"
+          ],
+          "writer": "f1969",
+          "source": "docs/protocol/passkey-evidence.md",
+          "localReader": "requests.hpp:parse_client_requests"
         }
       ],
       "unknown": [
-        "Input field3/zoom gameplay meaning and Ready values other than1",
-        "Passkey credential submission beyond the empty challenge request"
+        "Input field3/zoom gameplay meaning and Ready values other than1"
       ]
     },
     {
@@ -464,7 +499,8 @@
           "previousCommand": 59,
           "meaning": "full profile",
           "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md",
-          "packedFlags": "Four bits after progress; fourth is hasPasskey=false. No extra byte is appended."
+          "packedFlags": "Four bits after progress; fourth is hasPasskey (mask8), reflecting stored credentials. No extra byte is appended.",
+          "accountHandle": "First profile C string is the public resident user.id (64 ASCII hex bytes); secret bearer is sent only in identity command92."
         },
         {
           "command": 46,
@@ -536,11 +572,35 @@
           "previousCommand": 17,
           "meaning": "combat number",
           "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 11,
+          "meaning": "Invoke the original Passkey create/get bridge with the pending challenge",
+          "fields": [
+            "varuint challengeBytes",
+            "bytes[challengeBytes] challenge"
+          ],
+          "source": "docs/protocol/passkey-evidence.md",
+          "localWriter": "wire/passkey.hpp:passkey_challenge_command"
+        },
+        {
+          "command": 84,
+          "meaning": "Reset original authentication/profile state after a rejected assertion or registration; return to native login for retry",
+          "fields": [],
+          "source": "docs/protocol/passkey-evidence.md"
+        },
+        {
+          "command": 34,
+          "meaning": "Native signalUnknownCredential; known from original Wasm, not emitted locally",
+          "fields": [
+            "varuint credentialIdBytes",
+            "bytes[credentialIdBytes] rawId"
+          ],
+          "source": "docs/protocol/passkey-evidence.md"
         }
       ],
       "unknown": [
-        "Reliable ciphertext receipt is opaque, not a plaintext command ACK",
-        "Passkey credential challenge/return path is not implemented"
+        "Reliable ciphertext receipt is opaque, not a plaintext command ACK"
       ]
     },
     {
@@ -733,14 +793,27 @@
       "W2-G2",
       "W2-G3"
     ],
-    "notWiredToUi": [
-      "Passkey authentication"
-    ],
+    "notWiredToUi": [],
     "readOutButUnverified": [
       "Official-server behavior is not established by local tests",
       "Complete full-component schema outside radius2/transform7"
     ],
     "report": "../../reference/2026-12-04/evidence/client-update/browser-acceptance.json",
-    "passkeyAuthenticationSupported": false
+    "passkeyAuthenticationSupported": true,
+    "passkeyReport": "../../reports/local/passkey/report.json",
+    "passkeyChecks": [
+      "native enrollment",
+      "existing progress retained",
+      "native Ready enters world",
+      "empty browser login",
+      "Ready after account switch",
+      "reload identity",
+      "unknown credential rejection",
+      "retry after failure",
+      "server restart",
+      "native account menu enrollment",
+      "no external requests",
+      "no runtime errors"
+    ]
   }
 }

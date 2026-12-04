@@ -77,7 +77,8 @@ struct Host {
       : listener(io, {asio::ip::address_v4::loopback(), port}), guests(database),
         world(florr::core::WorldInstanceId(1), startup.garden, 1, startup.content),
         router(world, startup.content),
-        sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router),
+        sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router,
+                 florr::auth::PasskeyConfig::for_origin(origin)),
         world_timer(io), startup(startup), intervals(startup.intervals), origin(std::move(origin)) {
     if (!startup.garden) {
       throw std::runtime_error("The host requires a compiled Garden map");

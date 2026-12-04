@@ -15,6 +15,7 @@ W3.1–W3.6 已接入全量29份原地图资源和八张普通运行地图：Tra
 - [当前协议与证据](docs/protocol/transport.md)
 - [花瓣/怪物内容目录（118 / 83）](docs/catalog.md)
 - [消息登记与未知项](docs/protocol/messages.json)
+- [Passkey 注册、登录与兼容边界](docs/protocol/passkeys.md)
 - [模拟契约（单位/时间/身份/RNG）](docs/simulation-contract.md)
 - [Garden 编译地图与碰撞](docs/garden-map.md)
 - [全量地图、对象与启用状态](docs/world-maps.md)
@@ -32,9 +33,9 @@ W3.1–W3.6 已接入全量29份原地图资源和八张普通运行地图：Tra
 
 当前冻结于 2026-12-04，入口实际加载的 build 为 `367f7f58cf1d58cdab9c5375804f83d84adb471f`。这是采集日期，不是推定的版本发布日期。
 
-本次客户端迁移同步更新帧 codec、双向命令、实体字段、profile v12 和诊断工具。变动的 opcode／ID 集中在 `server/wire/protocol.hpp`，浏览器工具对应 `tools/client/protocol.mjs`；运行时地址集中在 `tools/client/runtime-layout.mjs`。旧快照保留，录像按录制 build 选择 decoder。详见[迁移报告](reports/client-update-2026-12-04.md)。Passkey 暂不支持，访客保留原生倒计时后的 Skip 入口。
+本次客户端迁移同步更新帧 codec、双向命令、实体字段、profile v12 和诊断工具。变动的 opcode／ID 集中在 `server/wire/protocol.hpp`，浏览器工具对应 `tools/client/protocol.mjs`；运行时地址集中在 `tools/client/runtime-layout.mjs`。旧快照保留，录像按录制 build 选择 decoder。详见[迁移报告](reports/client-update-2026-12-04.md)。现已接通原生 Passkey 注册和登录，可绑定已有访客存档、跨浏览器恢复；访客仍保留原生倒计时后的 Skip 入口。
 
-需要 Node.js 22+、CMake 3.20+、C++20 编译器和 SQLite3 开发库；重新提取数据另需 Python 3。构建会获取固定 SHA-256 的 Boost 1.86 头文件归档，不依赖相邻仓库。可用 `-DWORLD_BOOST_ARCHIVE=/absolute/path/to/boost_1_86_0.tar.bz2` 提供同一哈希的离线归档。
+需要 Node.js 22+、CMake 3.20+、C++20 编译器、SQLite3 和 OpenSSL 3.0+ Crypto 开发库；重新提取数据另需 Python 3。构建会获取固定 SHA-256 的 Boost 1.86 头文件归档，不依赖相邻仓库。可用 `-DWORLD_BOOST_ARCHIVE=/absolute/path/to/boost_1_86_0.tar.bz2` 提供同一哈希的离线归档。
 
 ```sh
 npm run verify:reference
@@ -61,6 +62,7 @@ npm run test:maps          # 通用Tiled和原版全量地图测试
 npm run test:unit
 npm run test:economy       # 原版浏览器：装备、卸下、交换、合成与刷新恢复
 npm run test:name          # 原版浏览器：设置永久昵称、标题/HUD 显示与重名拒绝
+npm run test:passkey       # 原版浏览器：注册、跨浏览器登录、失败重试与重启恢复
 npm run test:faces         # 原版浏览器：攻防嘴眼、正常颜色与四方向瞳孔
 npm run verify:standalone  # 复制到临时目录、离线构建、跑测试并启动宿主
 npm run test:browser -- --case 'W1-*'

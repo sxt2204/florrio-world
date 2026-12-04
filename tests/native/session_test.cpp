@@ -399,7 +399,7 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
     require(body.varuint() == wire::protocol::profile::version,
             "Talent state must use the frozen profile version");
     result.token = body.cstring(128);
-    result.account_name = body.cstring(96);
+    result.support_pin = body.cstring(96);
     result.nickname = body.cstring(96);
     require(body.u8() == 0, "Unexpected optional profile header");
     (void)body.varint64();
@@ -613,9 +613,11 @@ void unsupported_passkey_session(florr::app::Sessions& sessions) {
     plaintext[i] ^= wire::reliable_payload_key[i & 255];
   }
   wire::Reader commands(plaintext);
+  require(commands.varuint() > 0 && commands.varuint() == server_command::passkey_failed,
+          "Unconfigured Passkey must reset the native authentication flow");
   require(commands.varuint() > 0 && commands.varuint() == server_command::notice &&
-              commands.cstring() == "暂不支持 Passkey",
-          "Unsupported Passkey response changed credentials or omitted the native notice");
+              commands.cstring() == "Passkey authentication failed. Please try again.",
+          "Unconfigured Passkey response changed credentials or omitted the native notice");
   (void)commands.take(3);
   require(commands.empty() && client.tick_ack() == 3 &&
               client.session.diagnostic().find("\"playing\":true") != std::string::npos,

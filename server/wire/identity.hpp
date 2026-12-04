@@ -53,11 +53,11 @@ struct GuestProfile {
   static constexpr std::size_t gallery_species = 85;
   static constexpr std::size_t gallery_rarities = 8;
 
+  // Public account ID / resident credential user.id; the bearer is command92.
   std::string token;
-  // The original version-12 profile carries two name strings: the linked
-  // account's display name (empty for a guest) and the permanent nickname the
-  // title screen reads. A guest nickname belongs in the second one.
-  std::string account_name;
+  // f1502 displays the second string through UI/Login/SupportPIN. The third
+  // string is the permanent nickname consumed by the title and HUD.
+  std::string support_pin;
   std::string nickname;
   std::int64_t experience{};
   std::array<std::uint32_t, 1190> inventory{};
@@ -65,6 +65,7 @@ struct GuestProfile {
   std::array<std::uint8_t, 14> talents{};
   std::array<std::uint32_t, gallery_species * gallery_rarities> mob_defeats{};
   std::uint16_t visited_main_maps{};
+  bool has_passkey{};
 };
 
 // f1969 command profile -> length-prefixed blob -> f1720 full account.
@@ -72,13 +73,13 @@ struct GuestProfile {
 // eight-rarity presence mask, with absolute counts for set bits in bit order.
 inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   if (profile.token.empty() || profile.token.size() > 128 ||
-      profile.account_name.size() > 96 || profile.nickname.size() > 96) {
+      profile.support_pin.size() > 96 || profile.nickname.size() > 96) {
     throw std::runtime_error("Invalid local profile strings");
   }
   Writer body;
   body.varuint(protocol::profile::version)
       .cstring(profile.token)
-      .cstring(profile.account_name)
+      .cstring(profile.support_pin)
       .cstring(profile.nickname);
   body.u8(0);  // optional u64 absent, following boolean false; next read aligns.
   // The second ZigZag i64 feeds f1705, which updates the native Level Bar.
@@ -87,7 +88,7 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
     body.varuint(count);
   }
   body.append(profile.progress);
-  body.u8(0);       // four packed flags, including hasPasskey=false; then align.
+  body.u8(profile.has_passkey ? 8 : 0);  // Fourth packed profile flag in f1720.
   body.u8(0);       // signed varint zero.
   body.varuint(0);  // consumed but not used by this client build.
 

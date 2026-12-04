@@ -1,5 +1,6 @@
 #pragma once
 
+#include "auth/passkey.hpp"
 #include "core/id.hpp"
 #include "sim/player_input.hpp"
 #include "store/guests.hpp"
@@ -41,6 +42,7 @@ struct LogicalSession {
   // several physical World sockets that all resume into this one world state.
   std::uint64_t group{};
   std::string identity, connection_token, name;
+  auth::Challenge passkey_challenge;
   std::uint32_t epoch{}, world_tick{}, last_confirmed_tick{}, request_ack{}, reliable_sequence{2};
   std::uint32_t last_projection_tick{};
   // The original client opens on a start page until it asks to play. This
@@ -134,8 +136,10 @@ struct LogicalSession {
 class Sessions {
  public:
   explicit Sessions(store::Guests& guests, world::WorldInstance* world = nullptr,
-                    std::string rules_version = "w2-local-pickup/1", WorldRouter* router = nullptr)
-      : guests_(guests), rules_version_(std::move(rules_version)), world_(world), router_(router) {}
+                    std::string rules_version = "w2-local-pickup/1", WorldRouter* router = nullptr,
+                    auth::PasskeyConfig passkeys = {})
+      : guests_(guests), rules_version_(std::move(rules_version)), world_(world), router_(router),
+        passkeys_(std::move(passkeys)) {}
   [[nodiscard]] world::WorldInstance* world() const { return world_; }
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
@@ -149,6 +153,7 @@ class Sessions {
   std::string rules_version_;
   world::WorldInstance* world_{};
   WorldRouter* router_{};
+  auth::PasskeyConfig passkeys_;
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   // A queued defeat can still commit after its logical session expires.
@@ -156,6 +161,7 @@ class Sessions {
   std::uint64_t next_connection_{1}, next_group_{1};
   void prune();
   std::shared_ptr<LogicalSession> create(const std::string& account_token);
+  void bind_identity(LogicalSession& state, const std::string& identity);
   std::shared_ptr<LogicalSession> resume(const std::string& connection_token);
   bool current(const std::shared_ptr<LogicalSession>& state) const;
 };

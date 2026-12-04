@@ -3,6 +3,7 @@
 #include "core/hash.hpp"
 #include "wire/combat_projection.hpp"
 #include "wire/identity.hpp"
+#include "wire/passkey.hpp"
 #include "wire/player_settings.hpp"
 #include "wire/protocol.hpp"
 #include "wire/projection.hpp"
@@ -135,8 +136,11 @@ std::uint16_t wire_angle(const world::WorldEntityView& entity) {
 wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
                                   const WorldRouter* router) {
   wire::GuestProfile result;
-  result.token = state.identity;
+  // f1969 uses this public account ID as the resident credential's user.id.
+  // Keep the secret guest/session bearer in command identity only.
+  result.token = core::sha256_hex("passkey-user/1:" + state.identity);
   result.nickname = state.name;
+  result.has_passkey = guests.has_passkey(state.identity);
   result.experience = guests.experience(state.identity);
   for (const auto id : guests.talents(state.identity)) {
     result.talents.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
@@ -739,6 +743,48 @@ void Sessions::prune() {
     return true;
   });
 }
+void Sessions::bind_identity(LogicalSession& state, const std::string& identity) {
+  state.identity = identity;
+  state.name = guests_.name(identity);
+  state.account = account_from_token(identity);
+  state.equipment = {};
+  for (const auto& item : guests_.equipment(identity)) {
+    if (item.slot < state.equipment.size()) {
+      state.equipment[item.slot] = {static_cast<std::uint32_t>(item.type),
+                                    static_cast<std::uint8_t>(item.rarity)};
+    }
+  }
+  const auto saved_world = guests_.world_progress(identity);
+  if (router_ && saved_world) {
+    router_->restore_map(state.account, saved_world->map_id);
+  }
+  state.world = router_ ? router_->world_for(state.account) : world_;
+  state.world_progress_pending =
+      router_ && state.world &&
+      (!saved_world || saved_world->map_id != state.world->map().map_id());
+  if (state.world) {
+    state.world->enqueue_talents(state.account, guests_.talents(identity));
+    state.world->enqueue_level(state.account,
+                               world::level_from_experience(guests_.experience(identity)));
+    const auto spawn = state.world->map().spawn_point();
+    state.entity_x = static_cast<float>(spawn.x);
+    state.entity_y = static_cast<float>(spawn.y);
+  }
+  if (state.world && saved_world && !saved_world->checkpoint_id.empty()) {
+    state.world->restore_checkpoint(
+        state.account,
+        world::CheckpointProgress{saved_world->checkpoint_map, saved_world->checkpoint_id,
+                                  saved_world->tier, saved_world->last_touched,
+                                  saved_world->death_count, saved_world->eligible});
+  }
+
+  if (state.world && !state.name.empty()) {
+    state.world->enqueue_name(state.account, state.name);
+  }
+  if (state.world && state.world->catalog()) {
+    state.world->enqueue_loadout(state.account, world_loadout(state.equipment));
+  }
+}
 std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_token) {
   prune();
   if (sessions_.size() >= 1024) {
@@ -749,45 +795,7 @@ std::shared_ptr<LogicalSession> Sessions::create(const std::string& account_toke
   // Only op49 may share a logical group. The newest group owns account control.
   auto state = std::make_shared<LogicalSession>();
   state->group = next_group_++;
-  state->identity = identity;
-  state->name = guests_.name(identity);
-  state->account = account_from_token(identity);
-  for (const auto& item : guests_.equipment(identity)) {
-    if (item.slot < state->equipment.size()) {
-      state->equipment[item.slot] = {static_cast<std::uint32_t>(item.type),
-                                     static_cast<std::uint8_t>(item.rarity)};
-    }
-  }
-  const auto saved_world = guests_.world_progress(identity);
-  if (router_ && saved_world) {
-    router_->restore_map(state->account, saved_world->map_id);
-  }
-  state->world = router_ ? router_->world_for(state->account) : world_;
-  state->world_progress_pending =
-      router_ && state->world &&
-      (!saved_world || saved_world->map_id != state->world->map().map_id());
-  if (state->world) {
-    state->world->enqueue_talents(state->account, guests_.talents(identity));
-    state->world->enqueue_level(state->account,
-                                world::level_from_experience(guests_.experience(identity)));
-    const auto spawn = state->world->map().spawn_point();
-    state->entity_x = static_cast<float>(spawn.x);
-    state->entity_y = static_cast<float>(spawn.y);
-  }
-  if (state->world && saved_world && !saved_world->checkpoint_id.empty()) {
-    state->world->restore_checkpoint(
-        state->account,
-        world::CheckpointProgress{saved_world->checkpoint_map, saved_world->checkpoint_id,
-                                  saved_world->tier, saved_world->last_touched,
-                                  saved_world->death_count, saved_world->eligible});
-  }
-
-  if (state->world && !state->name.empty()) {
-    state->world->enqueue_name(state->account, state->name);
-  }
-  if (state->world && state->world->catalog()) {
-    state->world->enqueue_loadout(state->account, world_loadout(state->equipment));
-  }
+  bind_identity(*state, identity);
   do {
     state->connection_token = random_connection_token();
   } while (sessions_.contains(state->connection_token));
@@ -1109,9 +1117,96 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           }
           // Initialization and telemetry only advance the request receipt.
           // Input is forwarded to the authoritative world after validation.
-          if (request.command == client_command::passkey_challenge) {
-            economy_feedback.push_back(
-                {++state_->reliable_sequence, wire::notice_command("暂不支持 Passkey")});
+          if (request.command == client_command::passkey_challenge ||
+              request.command == client_command::passkey_create ||
+              request.command == client_command::passkey_get) {
+            bool authenticated{};
+            try {
+              if (!sessions_.passkeys_.enabled() || state_->playing) {
+                throw std::runtime_error(
+                    "Passkey requires the title screen and a configured origin");
+              }
+              if (request.command == client_command::passkey_challenge) {
+                state_->passkey_challenge = auth::Challenge::create();
+                economy_feedback.push_back(
+                    {++state_->reliable_sequence,
+                     wire::passkey_challenge_command(state_->passkey_challenge.bytes)});
+              } else {
+                const auto challenge = state_->passkey_challenge.consume();
+                if (request.command == client_command::passkey_create) {
+                  const auto credential = wire::parse_passkey_create(request.payload);
+                  auth::verify_registration(sessions_.passkeys_, challenge, credential.public_key,
+                                            credential.algorithm, credential.client_data);
+                  if (!sessions_.guests_.add_passkey(
+                          {auth::base64url(credential.credential_id), state_->identity,
+                           auth::base64url(credential.public_key),
+                           core::sha256_hex("passkey-user/1:" + state_->identity),
+                           credential.algorithm, 0})) {
+                    throw std::runtime_error("Passkey registration could not be committed");
+                  }
+                } else {
+                  const auto assertion = wire::parse_passkey_get(request.payload);
+                  const auto credential =
+                      sessions_.guests_.passkey(auth::base64url(assertion.credential_id));
+                  if (!credential || assertion.user_handle != credential->user_handle) {
+                    throw std::runtime_error("Unknown Passkey");
+                  }
+                  const auto counter = auth::verify_assertion(
+                      sessions_.passkeys_, challenge, auth::unbase64url(credential->public_key),
+                      credential->algorithm, assertion.client_data, assertion.authenticator_data,
+                      assertion.signature, credential->sign_count);
+                  if (!sessions_.guests_.advance_passkey_counter(credential->credential_id,
+                                                                 credential->sign_count, counter)) {
+                    throw std::runtime_error("Passkey counter changed");
+                  }
+                  if (credential->account != state_->identity) {
+                    // Preserve this document's reliable stream and every pooled
+                    // socket. Its world projection is replaced on the next tick.
+                    const auto previous = sessions_.by_identity_.find(state_->identity);
+                    if (previous != sessions_.by_identity_.end() &&
+                        previous->second.lock() == state_) {
+                      sessions_.by_identity_.erase(previous);
+                    }
+                    sessions_.bind_identity(*state_, credential->account);
+                    sessions_.by_identity_[state_->identity] = state_;
+                    sessions_.known_accounts_[state_->account] = state_->identity;
+                    state_->pending.clear();
+                    state_->pending_input.reset();
+                    state_->pending_deletions.push_back(region_handle);
+                    state_->pending_deletions.push_back(view_handle);
+                    state_->wire_handles.clear();
+                    state_->last_positions.clear();
+                    state_->last_health.clear();
+                    state_->last_entities.clear();
+                    state_->last_equipment.clear();
+                    state_->last_talents.clear();
+                    state_->retiring_entities.clear();
+                    state_->event_cursor = state_->world ? state_->world->event_cursor() : 0;
+                    state_->start_page_pending = true;
+                    state_->start_page_map_pending = true;
+                    state_->world_baseline = false;
+                    state_->receipt_floor = state_->world_tick + 1;
+                  }
+                  economy_feedback.push_back(
+                      {++state_->reliable_sequence, wire::identity_command(state_->identity)});
+                  economy_feedback.push_back(
+                      {++state_->reliable_sequence,
+                       wire::player_settings_command(stored_settings(sessions_.guests_, *state_))});
+                }
+                authenticated = true;
+              }
+            } catch (const std::exception&) {
+              state_->passkey_challenge.bytes.clear();
+              economy_feedback.push_back(
+                  {++state_->reliable_sequence,
+                   wire::Writer{}.varuint(server_command::passkey_failed).bytes});
+              economy_feedback.push_back(
+                  {++state_->reliable_sequence,
+                   wire::notice_command("Passkey authentication failed. Please try again.")});
+            }
+            if (authenticated) {
+              economy_changed = true;
+            }
           }
           if (request.command == client_command::renderer_state) {
             ++state_->renderer_state_requests;

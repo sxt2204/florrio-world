@@ -13,6 +13,7 @@ export const client_command = Object.freeze({
   "unequip_to_inventory": 88,
   "ready": 45,
   "initialize": 17,
+  "initialize_reply": 70,
   "buy_talent": 8,
   "client_environment": 28,
   "renderer_scale": 37,
@@ -27,6 +28,8 @@ export const client_command = Object.freeze({
   "chat": 74,
   "reset_talents": 13,
   "passkey_challenge": 3,
+  "passkey_create": 89,
+  "passkey_get": 51,
   "world_loaded": 72
 });
 export const server_command = Object.freeze({
@@ -41,7 +44,10 @@ export const server_command = Object.freeze({
   "warp_end": 14,
   "lightning_arc": 75,
   "hit_flash": 58,
-  "combat_number": 99
+  "combat_number": 99,
+  "passkey_challenge": 11,
+  "passkey_unknown": 34,
+  "passkey_failed": 84
 });
 export const entity_field = Object.freeze({
   "flower_flags": 15,

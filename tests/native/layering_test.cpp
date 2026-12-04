@@ -11,7 +11,7 @@
 
 // Enforces the one-way dependency rule from goals/research/reuse-audit.md §3:
 //
-//   net -> app -> sim/world/store
+//   net -> app -> auth/sim/world/store
 //   app <-> wire  (through explicit DTOs only)
 //   wire reads the frozen snapshot; it never writes authoritative inventory
 //   sim/world never read browser memory, an opcode, or a wire parser
@@ -32,9 +32,10 @@ const std::map<std::string, Layer>& layers() {
       {"world", {{"core", "sim", "world"}}},
       {"catalog", {{"core", "catalog"}}},
       {"store", {{"core", "store"}}},
+      {"auth", {{"auth", "core"}}},
       {"wire", {{"core", "wire"}}},
-      {"app", {{"app", "catalog", "core", "sim", "store", "wire", "world"}}},
-      {"net", {{"app", "catalog", "core", "net", "sim", "store", "wire", "world"}}},
+      {"app", {{"app", "auth", "catalog", "core", "sim", "store", "wire", "world"}}},
+      {"net", {{"app", "auth", "catalog", "core", "net", "sim", "store", "wire", "world"}}},
   };
   return value;
 }

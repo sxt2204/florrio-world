@@ -28,6 +28,12 @@ struct Guest {
   std::string token;
   bool restored;
 };
+
+struct Passkey {
+  std::string credential_id, account, public_key, user_handle;
+  std::int32_t algorithm{};
+  std::uint32_t sign_count{};
+};
 struct WorldProgress {
   std::string map_id, checkpoint_map, checkpoint_id;
   int tier{};
@@ -110,6 +116,12 @@ class Guests {
   Guests(const Guests&) = delete;
   Guests& operator=(const Guests&) = delete;
   Guest identify(const std::string& token);
+  [[nodiscard]] bool has_passkey(const std::string& token) const;
+  [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
+  bool add_passkey(const Passkey& credential);
+  // Compare-and-swap serializes assertion counters across sockets/processes.
+  bool advance_passkey_counter(const std::string& credential_id, std::uint32_t previous,
+                               std::uint32_t next);
   // Inventory counts include equipped copies. The first admission grants the
   // starter once, including for accounts created before starter grants existed.
   bool ensure_starter(const std::string& token);

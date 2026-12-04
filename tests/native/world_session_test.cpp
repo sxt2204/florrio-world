@@ -1,5 +1,6 @@
 #include "app/session.hpp"
 #include "core/json.hpp"
+#include "core/hash.hpp"
 #include "wire/identity.hpp"
 #include "wire/protocol.hpp"
 #include "wire/player_settings.hpp"
@@ -347,8 +348,8 @@ struct Client {
     wire::Reader profile(payload);
     require(profile.varuint() == wire::protocol::profile::version, "Unexpected profile version");
     const auto token = profile.cstring(128);
-    require(identity.empty() || token == identity, "Profile belongs to another identity");
-    identity = token;
+    require(!identity.empty() && token == core::sha256_hex("passkey-user/1:" + identity),
+            "Profile must expose the public account ID, separate from the guest bearer");
     (void)profile.cstring(96);
     (void)profile.cstring();
     require(profile.u8() == 0 && profile.varint64() == 0, "Unexpected optional profile fields");

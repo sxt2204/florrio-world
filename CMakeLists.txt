@@ -15,6 +15,7 @@ include(cmake/BuildIdentity.cmake)
 
 find_package(Threads REQUIRED)
 find_package(SQLite3 REQUIRED)
+find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 
 # world_core: deterministic simulation primitives. It must never include a wire
 # header, a Boost networking header or a browser/UI object (the world_layering
@@ -53,6 +54,7 @@ endif()
 # logic. This is where the wire layer becomes visible.
 add_library(
   world_server STATIC
+  server/auth/passkey.cpp
   server/app/session.cpp
   server/app/world_router.cpp
   server/app/startup.cpp
@@ -62,7 +64,7 @@ add_library(
 )
 target_link_libraries(
   world_server
-  PUBLIC world_core SQLite::SQLite3 Threads::Threads
+  PUBLIC world_core SQLite::SQLite3 Threads::Threads OpenSSL::Crypto
 )
 if(MSVC)
   target_compile_options(world_server PRIVATE /W4 /permissive-)
@@ -116,6 +118,10 @@ if(BUILD_TESTING)
   add_executable(world_store_test tests/native/store_test.cpp)
   target_link_libraries(world_store_test PRIVATE world_server)
   add_test(NAME world_store COMMAND world_store_test)
+
+  add_executable(world_passkey_test tests/native/passkey_test.cpp)
+  target_link_libraries(world_passkey_test PRIVATE world_server)
+  add_test(NAME world_passkey COMMAND world_passkey_test)
 
   add_executable(world_session_test tests/native/session_test.cpp)
   target_link_libraries(world_session_test PRIVATE world_server)

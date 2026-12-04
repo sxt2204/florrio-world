@@ -34,7 +34,8 @@
     "catalog:check": "python3 tools/catalog/generate.py --check",
     "behaviors:merge": "python3 tools/behaviors/merge.py",
     "behaviors:check": "python3 tools/behaviors/merge.py --check",
-    "test:name": "node tools/client/name-test.mjs"
+    "test:name": "node tools/client/name-test.mjs",
+    "test:passkey": "node tools/client/passkey-test.mjs"
   },
   "engines": {
     "node": ">=22"

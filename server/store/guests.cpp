@@ -198,6 +198,14 @@ constexpr char migration_10[] =
     "FOREIGN KEY(account,loadout_index) REFERENCES saved_loadouts(account,loadout_index) "
     "ON DELETE CASCADE);";
 
+constexpr char migration_11[] =
+    "CREATE TABLE passkeys("
+    "credential_id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES profiles(account),"
+    "public_key TEXT NOT NULL, user_handle TEXT NOT NULL,"
+    "algorithm INTEGER NOT NULL CHECK(algorithm IN(-7,-257)),"
+    "sign_count INTEGER NOT NULL DEFAULT 0 CHECK(sign_count BETWEEN 0 AND 4294967295));"
+    "CREATE INDEX passkeys_account ON passkeys(account);";
+
 core::TalentSet read_talents(sqlite3* db, const std::string& token) {
   Statement query(db, "SELECT id FROM talents WHERE account=?1 ORDER BY id");
   query.text(db, 1, token);
@@ -325,7 +333,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 10) {
+    if (schema > 11) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -337,7 +345,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 10) {
+    if (schema > 11) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -389,6 +397,11 @@ Guests::Guests(const std::filesystem::path& path) {
       record_migration(db_, 10, migration_10);
       execute(db_, "PRAGMA user_version=10");
     }
+    if (schema < 11) {
+      execute(db_, migration_11);
+      record_migration(db_, 11, migration_11);
+      execute(db_, "PRAGMA user_version=11");
+    }
     migration.commit();
   } catch (...) {
     sqlite3_close(db_);
@@ -426,6 +439,78 @@ Guest Guests::identify(const std::string& token) {
   transaction.commit();
   ensure_starter_locked(guest.token);
   return guest;
+}
+
+bool Guests::has_passkey(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT 1 FROM passkeys WHERE account=?1 LIMIT 1");
+  query.text(db_, 1, token);
+  return query.step(db_) == SQLITE_ROW;
+}
+
+std::optional<Passkey> Guests::passkey(const std::string& credential_id) const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT account,public_key,user_handle,algorithm,sign_count FROM passkeys "
+                       "WHERE credential_id=?1");
+  query.text(db_, 1, credential_id);
+  if (query.step(db_) != SQLITE_ROW) {
+    return std::nullopt;
+  }
+  return Passkey{credential_id,
+                 column_text(query.value, 0),
+                 column_text(query.value, 1),
+                 column_text(query.value, 2),
+                 sqlite3_column_int(query.value, 3),
+                 static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 4))};
+}
+
+bool Guests::add_passkey(const Passkey& credential) {
+  if (!bounded_text(credential.credential_id, 2048) || !bounded_text(credential.public_key, 4096) ||
+      !bounded_text(credential.user_handle, 128) ||
+      (credential.algorithm != -7 && credential.algorithm != -257) || credential.sign_count != 0) {
+    return false;
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  Statement limit(db_, "SELECT count(*) FROM passkeys WHERE account=?1");
+  limit.text(db_, 1, credential.account);
+  limit.step(db_);
+  if (sqlite3_column_int(limit.value, 0) >= 10) {
+    return false;
+  }
+  Statement insert(db_,
+                   "INSERT INTO passkeys(credential_id,account,public_key,user_handle,algorithm) "
+                   "SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM profiles WHERE account=?2) "
+                   "ON CONFLICT(credential_id) DO NOTHING");
+  insert.text(db_, 1, credential.credential_id);
+  insert.text(db_, 2, credential.account);
+  insert.text(db_, 3, credential.public_key);
+  insert.text(db_, 4, credential.user_handle);
+  insert.integer(db_, 5, credential.algorithm);
+  insert.step(db_);
+  if (sqlite3_changes(db_) != 1) {
+    return false;
+  }
+  Statement profile(db_, "UPDATE profiles SET version=version+1 WHERE account=?1");
+  profile.text(db_, 1, credential.account);
+  profile.step(db_);
+  transaction.commit();
+  return true;
+}
+
+bool Guests::advance_passkey_counter(const std::string& credential_id, std::uint32_t previous,
+                                     std::uint32_t next) {
+  if ((previous != 0 || next != 0) && next <= previous) {
+    return false;
+  }
+  std::lock_guard lock(mutex_);
+  Statement update(db_,
+                   "UPDATE passkeys SET sign_count=?1 WHERE credential_id=?2 AND sign_count=?3");
+  update.integer(db_, 1, next);
+  update.text(db_, 2, credential_id);
+  update.integer(db_, 3, previous);
+  update.step(db_);
+  return sqlite3_changes(db_) == 1;
 }
 
 bool Guests::ensure_starter(const std::string& token) {

@@ -129,9 +129,25 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         (void)reader.varuint();
         break;
       case protocol::client_command::reset_talents:      // Reset every selected talent, no payload.
-      case protocol::client_command::passkey_challenge:  // f2130: unsupported auth challenge,
-                                                         // empty.
+      case protocol::client_command::passkey_challenge:  // f2130: empty challenge request.
         break;
+      case protocol::client_command::passkey_create:  // f4252: bounded credential blob.
+      case protocol::client_command::passkey_get: {   // f4249: bounded assertion blob.
+        const auto size = reader.varuint();
+        if (size > 16384) {
+          throw std::runtime_error("Oversized Passkey response");
+        }
+        (void)reader.take(size);
+        break;
+      }
+      case protocol::client_command::initialize_reply: {  // f1969: native initialization blob.
+        const auto size = reader.varuint();
+        if (size > 16384) {
+          throw std::runtime_error("Oversized initialization reply");
+        }
+        (void)reader.take(size);
+        break;
+      }
       case protocol::client_command::client_environment:  // f1421: u8 presence/flags +
                                                           // userAgent/referrer/language C strings.
         (void)reader.u8();
