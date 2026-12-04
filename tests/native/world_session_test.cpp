@@ -94,6 +94,8 @@ struct Client {
   std::vector<std::array<std::uint32_t, 5>> craft_results;
   std::vector<std::string> notices;
   std::vector<std::array<float, 4>> lightning_arcs;
+  std::vector<std::uint32_t> hit_flashes;
+  std::map<std::uint32_t, double> damage_numbers;
   std::map<std::uint32_t, EntityRecord> entities;
   bool closed{};
   explicit Client(app::Sessions& sessions) : session(sessions) {}
@@ -435,11 +437,17 @@ struct Client {
               notices.push_back(commands.cstring());
               (void)commands.take(3);
             } else if (command == 86) {
-              require(commands.u32() != 0 && commands.u8() != 0,
+              const auto handle = commands.u32();
+              require(handle != 0 && commands.u8() != 0,
                       "Invalid native hit flash");
+              hit_flashes.push_back(handle);
             } else if (command == 17) {
-              require(commands.u32() != 0 && commands.u8() == 0 && commands.f32() > 0,
+              const auto handle = commands.u32();
+              require(handle != 0 && commands.u8() == 0,
                       "Invalid native damage number");
+              const auto amount = commands.f32();
+              require(amount > 0, "Invalid native damage amount");
+              damage_numbers[handle] += amount;
             } else {
               throw std::runtime_error("Unexpected reliable command in world integration: " +
                                        std::to_string(command));
@@ -689,6 +697,62 @@ void projection_arrivals(const std::filesystem::path& path) {
           "A dying mob must clear its bar in the same update that starts its native fade");
   for (int tick = 0; tick < 9; ++tick) advance(world, client);
   require(!client.entities.contains(mob_handle), "The faded mob must release its wire handle");
+}
+
+void petal_damage_feedback(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(24), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  client.receipt(client.tick);
+  client.send(requests({{1, 25, {1}}}));
+  advance(world, client);
+  const auto& player = sole_player(world);
+  world.enqueue_loadout(player.account, {});
+  advance(world, client);
+
+  const auto point = world.bodies().find(player.body)->position + core::Vec2{200, 0};
+  const auto petal = world.spawn_entity(w::EntityKind::petal, "Basic", point, 3, 20,
+                                       player.account, player.life);
+  auto* source = world.profile(petal);
+  source->petal = w::Petal::basic;
+  source->orbit = true;
+  source->health = 10;
+  source->damage = 20;
+  source->armor = 2;
+  const auto mob = world.spawn_mob(w::Mob::rock, point, 5, 100);
+  world.profile(mob)->damage = 7;
+  world.profile(mob)->armor = 3;
+  client.publish();
+  std::uint32_t petal_handle{}, mob_handle{};
+  for (const auto& [handle, entity] : client.entities) {
+    if (std::hypot(entity.x - point.x, entity.y - point.y) > 1) continue;
+    if (entity.petal) petal_handle = handle;
+    if (entity.mob_type == w::client_mob(w::Mob::rock)) mob_handle = handle;
+  }
+  require(petal_handle && mob_handle, "Combat targets were not projected before their collision");
+
+  for (const double expected : {7.0, 2.0}) {
+    client.hit_flashes.clear();
+    client.damage_numbers.clear();
+    advance(world, client);
+    require(client.damage_numbers.size() == 1 && client.damage_numbers.contains(mob_handle) &&
+                std::abs(client.damage_numbers.at(mob_handle) - expected) < 1e-6,
+            "Only the mob must receive a damage number, using scaled damage after armor");
+    require(std::ranges::find(client.hit_flashes, petal_handle) != client.hit_flashes.end() &&
+                std::ranges::find(client.hit_flashes, mob_handle) != client.hit_flashes.end(),
+            "Petal and mob damage must retain their native hit flash");
+  }
+  require(!world.profile(petal) && (client.entities.at(petal_handle).style_flags & 1),
+          "A broken petal must fade without receiving a damage number on its last hit");
+  client.hit_flashes.clear();
+  client.damage_numbers.clear();
+  client.publish();
+  require(client.hit_flashes.empty() && client.damage_numbers.empty(),
+          "Publishing the same combat state must not replay damage feedback");
 }
 
 void recorded_native_projection(const std::filesystem::path& path) {
@@ -1632,6 +1696,7 @@ int main() {
     std::string identity;
     replacement_pickup_resume(database, identity);
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
+    petal_damage_feedback(temporary.path / "petal-damage-feedback.sqlite");
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
     shovel_effect_projection(temporary.path / "shovel.sqlite");

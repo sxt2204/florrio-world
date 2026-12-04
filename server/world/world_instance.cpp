@@ -1722,6 +1722,7 @@ core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double ra
   auto& value = profiles_.at(entity);
   value.mob = definition.kind;
   value.damage = first && first->damage ? *first->damage : 0.0;
+  value.armor = first && first->armor ? *first->armor : 0.0;
   value.speed = definition.ai == MobAI::stationary ? 0.0 : combat_rules_.mob_speed;
   value.aggro_radius = combat_rules_.mob_aggro_radius;
   return entity;

@@ -19,6 +19,15 @@ constexpr double poison_tick_floor = 1e-6;
 constexpr double aggro_memory_seconds = 6;
 constexpr double local_soil_speed_multiplier = 0.9;
 
+double contact_damage(const EntityProfile& source, double damage) {
+  if (source.kind != EntityKind::petal && source.kind != EntityKind::projectile) {
+    return damage;
+  }
+  return source.max_health > 0
+             ? damage * std::clamp(source.health / source.max_health, 0.0, 1.0)
+             : 0;
+}
+
 int rarity_gap(Rarity stronger, Rarity weaker) {
   return static_cast<int>(client_rarity(stronger)) - static_cast<int>(client_rarity(weaker));
 }
@@ -408,7 +417,7 @@ void WorldInstance::apply_contact_damage(core::EntityId attacker, core::EntityId
   event.attacker = attacker;
   event.owner = source.owner;
   event.attacker_life = source.owner_life;
-  event.amount = -source.damage;
+  event.amount = -contact_damage(source, source.damage);
   if (source.petal == Petal::dice && source.owner_life.valid()) {
     const double chance = std::clamp(0.05 + 0.04 * player_stats(source.owner_life).luck, 0.0, 1.0);
     if (rng_.unit(core::RngStream::effects) < chance) {
@@ -999,7 +1008,7 @@ void WorldInstance::resolve_contacts(double dt) {
       hit.attacker = first->id;
       hit.owner = first_profile->owner;
       hit.attacker_life = source_life;
-      hit.amount = -first_profile->damage;
+      double damage = first_profile->damage;
       if (first_profile->petal == Petal::triangle) {
         if (const auto* rules = definition_for_rarity(Petal::triangle, first_profile->rarity)) {
           const auto attr = [&](const char* key, double fallback) {
@@ -1015,10 +1024,11 @@ void WorldInstance::resolve_contacts(double dt) {
                 slot.copy_index == 0 && client_rarity(slot.rarity) == boost_rarity) ++count;
           }
           if (client_rarity(first_profile->rarity) == boost_rarity) count = std::max(0, count - 1);
-          hit.amount = -(attr("triangle_base_damage", first_profile->damage) +
-                         attr("triangle_bonus_damage", 0) * count);
+          damage = attr("triangle_base_damage", first_profile->damage) +
+                   attr("triangle_bonus_damage", 0) * count;
         }
       }
+      hit.amount = -contact_damage(*first_profile, damage);
       hit.kind = DamageKind::physical;
       hit.cause = cause;
       hit.slow_factor = first_profile->slow_on_hit;
@@ -1256,6 +1266,7 @@ void WorldInstance::apply_health_changes() {
     }
     if (value->kind == EntityKind::player && change.amount < 0 &&
         (value->status.burrow_until > elapsed_ || map_->shortcut(target->position))) continue;
+    double damage_multiplier = 1;
     if (value->kind == EntityKind::mob) {
       const auto brain = mob_brains_.find(target->id);
       if (brain != mob_brains_.end() && brain->second.underground && change.amount < 0 &&
@@ -1287,9 +1298,7 @@ void WorldInstance::apply_health_changes() {
                    -change.amount * (1 - keep), "charges", change.attacker, change.owner,
                    change.attacker_life);
             --state.mitigation_charges;
-            value->health =
-                std::max(0.0, std::min(value->max_health, value->health + change.amount * keep));
-            continue;
+            damage_multiplier = keep;
           }
         }
       }
@@ -1352,7 +1361,7 @@ void WorldInstance::apply_health_changes() {
       }
       continue;
     }
-    double amount = -change.amount;
+    double amount = -change.amount * damage_multiplier;
     TalentEffects source_talents;
     if (const auto* owner = players_.find_life(change.attacker_life)) source_talents = talent_stats(owner->account);
     if (change.kind == DamageKind::poison && change.cause != "poison") amount *= source_talents.poison;

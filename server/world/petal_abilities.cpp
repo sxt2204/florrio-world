@@ -615,6 +615,8 @@ void WorldInstance::update_petals(double dt) {
               behavior_value.param("lifetime", combat_rules_.projectile_lifetime), slot.owner_life,
               player->account);
           auto& projectile_profile = profiles_.at(projectile);
+          projectile_profile.health = value->health;
+          projectile_profile.max_health = value->max_health;
           projectile_profile.damage = slot.damage * life_stats.damage_multiplier;
           projectile_profile.bounces = static_cast<int>(behavior_value.param("bounces", 0));
           projectile_profile.piercing = behavior_value.param("pierce", 0) > 0;

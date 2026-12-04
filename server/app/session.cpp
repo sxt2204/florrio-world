@@ -1837,6 +1837,7 @@ Result Session::tick_world() {
     world::WorldEvent event;
     std::uint32_t handle{};
     double max_health{};
+    bool show_damage_number{};
   };
   std::vector<FeedbackEvent> feedback_events;
   for (auto next = world->events_after(state_->event_cursor); next != world->events().end(); ++next) {
@@ -1852,6 +1853,8 @@ Result Session::tick_world() {
     if (const auto cached = state_->last_entities.find(event.entity);
         cached != state_->last_entities.end()) {
       feedback.max_health = cached->second.max_health;
+      feedback.show_damage_number = cached->second.kind == world::EntityKind::player ||
+                                    cached->second.kind == world::EntityKind::mob;
     }
     feedback_events.push_back(std::move(feedback));
   }
@@ -1914,6 +1917,8 @@ Result Session::tick_world() {
       if (const auto cached = state_->last_entities.find(pending.event.entity);
           cached != state_->last_entities.end()) {
         pending.max_health = cached->second.max_health;
+        pending.show_damage_number = cached->second.kind == world::EntityKind::player ||
+                                     cached->second.kind == world::EntityKind::mob;
       }
     }
     if (!pending.handle || pending.max_health <= 0) {
@@ -1922,10 +1927,12 @@ Result Session::tick_world() {
     const auto damage = -pending.event.value;
     feedback.push_back({++state_->reliable_sequence,
                         wire::hit_flash_command(pending.handle, damage, pending.max_health)});
-    feedback.push_back({++state_->reliable_sequence,
-                        wire::damage_number_command(pending.handle, damage,
-                                                    static_cast<float>(pending.event.position.x),
-                                                    static_cast<float>(pending.event.position.y))});
+    if (pending.show_damage_number) {
+      feedback.push_back({++state_->reliable_sequence,
+                          wire::damage_number_command(pending.handle, damage,
+                                                      static_cast<float>(pending.event.position.x),
+                                                      static_cast<float>(pending.event.position.y))});
+    }
   }
   if (!records.empty() || !deleted.empty() || !commands.empty()) {
     state_->last_projection_tick = tick;

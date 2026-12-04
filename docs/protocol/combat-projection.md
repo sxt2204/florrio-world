@@ -208,6 +208,11 @@ transform and merges repeated damage text. The server publishes those reliable
 commands before the corresponding snapshot so a killing hit still has an
 existing target when its popup is created.
 
+Damage numbers are emitted only for flower and mob targets, using their actual
+health loss after mitigation. Petals and petal projectiles retain command 86's
+native hit flash without command 17's damage text, including the hit that breaks
+the petal and starts its fade.
+
 Component 7 byte `+12` is a timed fade/scale flag, not a relative time. The
 server sets bit 0 on a disappearing nonplayer entity and keeps its last record
 alive for 400 ms, exceeding the native 150 ms fade. Pickup uses component 17's

@@ -56,6 +56,7 @@ core::Vec2 center(const w::WorldInstance& world) {
 core::EntityId dummy(w::WorldInstance& world, core::Vec2 position, double health = 100000) {
   const auto id = world.spawn_mob(w::Mob::rock, position, 5, health);
   world.profile(id)->damage = 0;
+  world.profile(id)->armor = 0;
   return id;
 }
 core::EntityId contact_petal(w::WorldInstance& world, w::Petal kind, core::Vec2 position) {
@@ -84,6 +85,113 @@ core::EntityId equipped(const w::WorldInstance& world, std::size_t index) {
     if (slot.loadout_slot == index) return slot.entity;
   }
   return {};
+}
+
+void petal_health_scaled_contacts() {
+  for (const double health : {100.0, 50.0, 25.0}) {
+    auto world = make_world();
+    const auto point = center(*world) + core::Vec2{200, 0};
+    const auto petal = contact_petal(*world, w::Petal::basic, point);
+    auto* source = world->profile(petal);
+    source->health = health;
+    source->damage = 20;
+    source->armor = 3;
+    const auto target = world->spawn_mob(w::Mob::rock, point, 5, 1000);
+    auto* mob = world->profile(target);
+    check(near(mob->armor, *catalog()->mob(w::Mob::rock).rarities[w::Rarity::common]->armor),
+          "custom-health mob spawns retain their catalog armor");
+    mob->armor = 3;
+    mob->damage = 8;
+
+    world->step(.05);
+    const double first = std::max(0.0, health / 100 * 20 - 3);
+    check(near(mob->health, 1000 - first) && near(source->health, health - 5),
+          "petals scale outgoing damage by remaining health before each target's flat armor");
+    world->step(.05);
+    const double second = std::max(0.0, (health - 5) / 100 * 20 - 3);
+    check(near(mob->health, 1000 - first - second) && near(source->health, health - 10) &&
+              near(source->damage, 20),
+          "later contacts use the petal's new health while mob damage and base petal damage stay fixed");
+
+    mob->armor = source->armor = 100;
+    const double mob_health = mob->health;
+    const double petal_health = source->health;
+    world->step(.05);
+    check(near(mob->health, mob_health) && near(source->health, petal_health),
+          "armor above achieved damage blocks health loss without healing either participant");
+  }
+
+  auto triangle_world = make_world();
+  const auto point = center(*triangle_world) + core::Vec2{200, 0};
+  const auto triangle = contact_petal(*triangle_world, w::Petal::triangle, point);
+  triangle_world->profile(triangle)->health = 50;
+  const auto target = dummy(*triangle_world, point);
+  triangle_world->profile(target)->armor = 3;
+  triangle_world->step(.05);
+  const double damage = attr(w::Petal::triangle, w::Rarity::common, "triangle_base_damage") * .5;
+  check(near(triangle_world->profile(target)->health, 100000 - std::max(0.0, damage - 3)),
+        "Triangle applies its health fraction after computing its special base damage");
+
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::bone, w::Rarity::unusual};
+  auto bone_world = make_world(loadout);
+  check(near(bone_world->profile(equipped(*bone_world, 0))->armor,
+             attr(w::Petal::bone, w::Rarity::unusual, "armor")),
+        "equipped petals load their armor at the selected rarity");
+}
+
+void mitigated_mob_armor() {
+  for (const double damage : {20.0, 200.0}) {
+    auto world = make_world();
+    const auto point = center(*world) + core::Vec2{200, 0};
+    const auto petal = contact_petal(*world, w::Petal::basic, point);
+    world->profile(petal)->health = 50;
+    world->profile(petal)->damage = damage;
+    const auto target = world->spawn_mob_from_catalog(w::Mob::beetle_nazar, w::Rarity::common, point);
+    auto* mob = world->profile(target);
+    mob->damage = 0;
+    mob->status.shock_until = 10;
+    const double health = mob->health;
+    const double applied = std::max(0.0, damage * .5 * .02 - mob->armor);
+    world->step(.05);
+    check(near(mob->health, health - applied),
+          "charged mob mitigation still subtracts armor from the health-scaled petal damage");
+    const auto recorded = std::count_if(world->events().begin(), world->events().end(),
+        [&](const auto& event) {
+          return event.entity == target && event.type == "health-change" &&
+                 near(event.value, -applied);
+        });
+    check(recorded == (applied > 0 ? 1 : 0),
+          "mitigated hits record only their actual health loss for native feedback and credit");
+  }
+}
+
+void damaged_petal_projectile() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::missile, w::Rarity::common};
+  auto world = make_world(loadout);
+  auto* source = world->profile(equipped(*world, 0));
+  source->health = source->max_health * .4;
+  const double damage = source->damage * .4;
+  const auto target = dummy(*world, center(*world) + core::Vec2{300, 0}, 1000);
+  world->profile(target)->armor = 3;
+  world->enqueue_input(core::ConnectionId(1), player(*world).life,
+                       {1, sim::input_baseline_bit | sim::input_attack_bit, 0, 0, 255, 1});
+  bool launched{};
+  for (int tick = 0; tick < 40 && near(world->profile(target)->health, 1000); ++tick) {
+    world->step(.05);
+    for (const auto& entity : world->visible_entities()) {
+      if (entity.kind != w::EntityKind::projectile || entity.petal != w::Petal::missile) continue;
+      launched = true;
+      const auto* projectile = world->profile(entity.id);
+      check(near(projectile->health / projectile->max_health, .4),
+            "launched petals preserve their remaining health fraction");
+    }
+  }
+  check(launched && near(world->profile(target)->health, 1000 - std::max(0.0, damage - 3)),
+        "a damaged Missile applies scaled damage and target armor when its projectile hits: expected " +
+            std::to_string(1000 - std::max(0.0, damage - 3)) + ", got " +
+            std::to_string(world->profile(target)->health));
 }
 
 void lightning_factions_and_projectile_bounces() {
@@ -441,6 +549,9 @@ void equipped_web_ground_lifecycle() {
 }  // namespace
 
 int main() {
+  petal_health_scaled_contacts();
+  mitigated_mob_armor();
+  damaged_petal_projectile();
   lightning_factions_and_projectile_bounces();
   bone_armor_and_fang_applied_damage();
   cotton_overflow_and_lotus_slot_order();
