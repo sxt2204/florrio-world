@@ -597,7 +597,19 @@ void WorldInstance::update_projectiles(double dt) {
       value.projectile_age += dt;
       body->facing = core::normalized_or(value.velocity, body->facing, 1e-9);
     }
-    body->position += value.velocity * dt;
+    if (value.projectile_speed_response > 0 && value.projectile_cruise_speed > 0) {
+      const double response = value.projectile_speed_response;
+      const double speed = value.velocity.length();
+      const auto heading = core::normalized_or(value.velocity, body->facing, 1e-9);
+      const double cruise = value.projectile_cruise_speed;
+      const double decay = std::exp(-response * dt);
+      // Integrate the response exactly, so changing the local simulation step
+      // does not change the distance travelled by the fitted launch transient.
+      body->position += heading * (cruise * dt + (speed - cruise) * (1 - decay) / response);
+      value.velocity = heading * (cruise + (speed - cruise) * decay);
+    } else {
+      body->position += value.velocity * dt;
+    }
     if (value.lifetime <= 0) {
       record("projectile-expired", entity, body->life, body->position, 0, "lifetime");
       const auto& behavior_value = petal_behavior(value.petal);
@@ -809,6 +821,10 @@ void WorldInstance::update_ground_petals(double dt) {
           target->status.slow_until = elapsed_ + 0.5;
           target->status.slow_rarity = value.rarity;
           target->status.slow_electric = value.petal == Petal::electric_web;
+        } else if (factor == target->status.slow_factor) {
+          // Movement runs before ground effects. Refresh continuous contact so
+          // expiry cannot give a full-speed tick every 0.5 seconds inside a web.
+          target->status.slow_until = std::max(target->status.slow_until, elapsed_ + 0.5);
         }
         if (value.petal == Petal::electric_web && value.damage > 0) {
           DamageEvent event;
@@ -1001,7 +1017,12 @@ void WorldInstance::resolve_contacts(double dt) {
           valid_target = true;
         }
       } else if (first_profile->owner.valid() || player || orbiting_petal) {
-        valid_target = is_hostile_mob_body(*second_profile);
+        // Mounted seeds/missiles have their own HP, just like released shots.
+        // Keeping them out of the attacking-projectile pass must not exclude
+        // them from ordinary flower, petal and interceptor damage.
+        valid_target = is_hostile_mob_body(*second_profile) ||
+                       (second_profile->kind == EntityKind::projectile && second_profile->hostile &&
+                        second_profile->health > 0 && !second_profile->native_web);
         if (summon && valid_target && second_profile->mob != Mob::none) {
           const auto allegiance = catalog_->mob_behavior(second_profile->mob).aggro;
           valid_target = allegiance != MobAggro::ally && allegiance != MobAggro::npc;
@@ -1726,6 +1747,13 @@ void WorldInstance::apply_health_changes() {
     if (applied == 0) {
       continue;
     }
+    if (applied < 0 && value->kind == EntityKind::mob && value->mob == Mob::dandelion) {
+      if (auto brain = mob_brains_.find(target->id);
+          brain != mob_brains_.end() && !brain->second.dandelion_firing) {
+        brain->second.dandelion_firing = true;
+        brain->second.attack_timer = elapsed_;
+      }
+    }
     record("health-change", target->id, target->life, target->position, applied, change.cause,
            change.attacker, change.owner, change.attacker_life, amount);
     last_damage_[change.target] = change;
@@ -1936,7 +1964,16 @@ void WorldInstance::settle_deaths() {
     for (auto& [other, other_brain] : mob_brains_) {
       if (other != id && other_brain.leader == id) {
         other_brain.leader = {};
-        if (living_killer) {
+        const auto* successor = profile(other);
+        const auto* successor_behavior = other_brain.behavior;
+        const bool retaliates = successor && successor_behavior &&
+                                successor_behavior->aggro != MobAggro::passive &&
+                                (!successor_behavior->aggro_min_rarity ||
+                                 client_rarity(successor->rarity) >=
+                                     client_rarity(*successor_behavior->aggro_min_rarity));
+        // Garden-SuperHornet: Rare successors keep wandering at25; Epic+
+        // successors turn toward the cutter and pursue at300.
+        if (living_killer && retaliates) {
           other_brain.target = killer->body;
           other_brain.aggro = true;
           other_brain.provoked = true;

@@ -60,6 +60,9 @@ void check_geometry(const w::WorldInstance& instance, bool check_overlaps = true
     check(instance.map().reachable(first.position), "body is inaccessible to a flower");
     for (std::size_t j = i + 1; check_overlaps && j < bodies.size(); ++j) {
       const auto& second = bodies[j];
+      if (first.mob == w::Mob::ant_hole || second.mob == w::Mob::ant_hole) {
+        continue;
+      }
       if (!second.alive ||
           (second.kind != w::EntityKind::mob && second.kind != w::EntityKind::player)) {
         continue;
@@ -125,9 +128,10 @@ void legacy_contact_response() {
     check(instance->bodies().find(fixed)->position == core::Vec2{300, 300} &&
               instance->profile(fixed)->knockback == core::Vec2{},
           "legacy static body receives collision response");
-    check(instance->bodies().find(moving)->position == core::Vec2{360, 300} &&
+    check(instance->bodies().find(moving)->position ==
+                  core::Vec2{kind == w::Mob::ant_hole ? 340.0 : 360.0, 300} &&
               instance->profile(moving)->knockback == core::Vec2{},
-          "resting overlap must be fully corrected without adding a velocity impulse");
+          "Ant Hole allows overlap; other fixed bodies separate resting contacts without impulse");
   }
   for (const double speed : {100.0, -100.0}) {
     auto instance = world();

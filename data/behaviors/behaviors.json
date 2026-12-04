@@ -1,6 +1,6 @@
 {
  "schema": "world.behaviors/1",
- "version": "2026-12-04-ocean-jungle-recording",
+ "version": "2026-12-04-garden-ocean-jungle-recording",
  "sources": {
   "catalog": "data/catalog/catalog.json",
   "raw": "data/behaviors/raw/",
@@ -64,20 +64,22 @@
    "speedClass": "moderate",
    "family": "ladybug",
    "summary": "Wandering Garden mob that is passive below Rare and turns neutral at Rare+, chasing whatever damages or provokes it.",
-   "notes": "Common and Unusual Ladybugs are passive; Rare+ Ladybugs are neutral and start chasing whoever damaged or provoked them, continuing until either side dies or the Ladybug loses sight of the target. Idle movement is random straight lines of a few tiles separated by pauses, while the aggressive chase is a direct approach at moderate speed. When the flower or friendly unit that provoked it dies, the Ladybug returns to its passive state. Uranium and Light Bulb provoke it at any rarity.",
+   "notes": "Common and Unusual Ladybugs are passive; Rare+ Ladybugs are neutral and start chasing whoever damaged or provoked them, continuing until either side dies or the Ladybug loses sight of the target. Idle movement is random straight lines of a few tiles separated by pauses, while the aggressive chase is a direct approach at moderate speed. When the flower or friendly unit that provoked it dies, the Ladybug returns to its passive state. Uranium and Light Bulb provoke it at any rarity. Garden-SuperHornet: Common/Unusual remain passive after ordinary damage; Rare+ damage-attributed retaliation is directly observed. Idle platform120 and chase platform300 are shared across observed rarities. Chasing heads face the current target directly each tick, before movement inertia catches up; no prediction or dash phase is observed.",
    "evidence": [
     "reference/wiki/en/mobs/Ladybug.md",
     "reference/wiki/zh/mobs/瓢虫.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden-superhornet-calibration.md"
    ],
    "unknowns": [
     "aggression radius is not stated",
-    "sight-loss / chase-abandon distance is not stated",
-    "provoked chase speed is only given as the 'Moderate' move class"
+    "sight-loss / chase-abandon distance is not stated"
    ],
    "mechanics": {
+    "chaseSpeed": 300,
     "idleSpeed": 120,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "faceMovementDrive": 1
    }
   },
   "bee": {
@@ -88,19 +90,29 @@
    "speedClass": "moderately_fast",
    "family": "bee",
    "summary": "Fast Garden mob that is passive below Rare and, once provoked at Rare+, chases its target along a sinusoidal path.",
-   "notes": "Common and Unusual Bees are passive and only drift in slow random curves with pauses; Rare+ Bees are neutral and turn aggressive when damaged or provoked, then approach the target in a sine-wave path at moderately fast speed. Bee body damage is the highest base damage of any mob at Common rarity (50), and a Bee moves slightly faster than an unmodified player. Bees keep chasing until the target or the Bee dies, and revert to passive when the provoking unit dies.",
+   "notes": "Common and Unusual Bees are passive and only drift in slow random curves with pauses; Rare+ Bees are neutral and turn aggressive when damaged or provoked, then approach the target in a sine-wave path at moderately fast speed. Bee body damage is the highest base damage of any mob at Common rarity (50), and a Bee moves slightly faster than an unmodified player. Bees keep chasing until the target or the Bee dies, and revert to passive when the provoking unit dies. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-2 live Mythic chase samples reach 482 units/s with a clear oscillating lateral velocity; chase drive 500 is a LOCAL fit, not a measured hard cap. Sine amplitude/frequency remain LOCAL. The wiki establishes retention until either target or Bee dies. Garden-SuperHornet: Rare/Epic live chase supports drive500 and response10/s; a joint short-track fit supports sineAmplitude1.3rad and sineFrequency3.2rad/s, while initial phase and exact global path law remain unisolated. The head follows the oscillating drive rather than the lagging velocity. Idle125 remains supported. No rarity-specific dash or speed tier is observed.",
    "evidence": [
     "reference/wiki/en/mobs/Bee.md",
     "reference/wiki/zh/mobs/蜜蜂.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-hornet-bee-evidence.md",
+    "docs/protocol/garden-superhornet-calibration.md"
    ],
    "unknowns": [
     "aggression radius is not stated",
-    "sine amplitude and wavelength of the chase path are not stated"
+    "sine amplitude and wavelength of the chase path are not stated",
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants.",
+    "The rounded1.3rad/3.2rad/s pursuit fit is based on short living Rare/Epic tracks; these are not uniquely recovered official constants."
    ],
    "mechanics": {
+    "chaseSpeed": 500,
     "idleSpeed": 125,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "faceMovementDrive": 1,
+    "sineAmplitude": 1.3,
+    "sineFrequency": 3.2,
+    "retainTargetUntilDeath": 1
    }
   },
   "ant_baby": {
@@ -110,20 +122,26 @@
    "speedClass": "moderate",
    "family": "ant",
    "summary": "Passive, fragile wandering ant; the only passive black-ant type in Ant Hell.",
-   "notes": "Baby Ants are passive and only wander randomly, never chasing the player. They are the only passive black-ant type in Ant Hell, and a destroyed Ant Egg can spawn an aggressive Baby Ant of the same rarity. The current English Uranium page explicitly says Uranium no longer makes Baby Ants aggressive or chase the player; it supersedes the older zh claim. No dedicated English mob page exists; other facts come from the zh page and the Ant Hell overview page.",
+   "notes": "Baby Ants are passive and only wander randomly, never chasing the player. They are the only passive black-ant type in Ant Hell, and a destroyed Ant Egg can spawn an aggressive Baby Ant of the same rarity. The current English Uranium page explicitly says Uranium no longer makes Baby Ants aggressive or chase the player; it supersedes the older zh claim. No dedicated English mob page exists; other facts come from the zh page and the Ant Hell overview page. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-AntHole native-clock samples distinguish idle 125 from home return: a hole-born Baby/Worker turns home when its surface gap from the hole exceeds 500 and returns at about 300. Stopping at centre distance 25 is a LOCAL fit; it is not permanent fast idle or aggro.",
    "evidence": [
     "reference/wiki/zh/mobs/幼蚁.md",
     "reference/wiki/en/mobs/Ant_Hell.md",
     "reference/wiki/en/petals/Uranium.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-ant-hole-evidence.md"
    ],
    "unknowns": [
     "no English page exists (mobs/Baby_Ant.md is absent); the zh page is the only dedicated source",
     "speedClass and aggression radius are not stated in either wiki",
     "Infobox Status/Move/Attack boxes are unavailable, so status/move/attack are left empty",
-    "Ant Egg to Baby Ant spawn chance is 30% on the English Ant Hell page but about 10% on the zh page"
+    "Ant Egg to Baby Ant spawn chance is 30% on the English Ant Hell page but about 10% on the zh page",
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
    ],
    "mechanics": {
+    "holeHomeSurfaceDistance": 500,
+    "holeHomeStopDistance": 25,
+    "homeReturnSpeed": 300,
     "idleSpeed": 125,
     "movementResponse": 10
    }
@@ -136,20 +154,26 @@
    "speedClass": "moderate",
    "family": "ant",
    "summary": "Neutral wandering ant that chases whoever damages or provokes it, at moderate speed.",
-   "notes": "Worker Ants are neutral at every rarity: they wander in random lines until damaged or provoked by Light Bulb, Honey or Uranium, then approach the attacker directly at moderate speed and keep chasing until one of them dies. When the provoking flower or friendly unit dies the ant returns to passive wandering. They also spawn from Ant Holes, and attacking a hole aggros every Worker Ant that belongs to it.",
+   "notes": "Worker Ants are neutral at every rarity: they wander in random lines until damaged or provoked by Light Bulb, Honey or Uranium, then approach the attacker directly at moderate speed and keep chasing until one of them dies. When the provoking flower or friendly unit dies the ant returns to passive wandering. They also spawn from Ant Holes, and attacking a hole aggros every Worker Ant that belongs to it. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-AntHole births are at the exact hole centre and can be one rarity below the hole. A passive hole-born Worker has the same separate home-return mode as a Baby Ant; surface leash 500 and return speed 300 are recorded, stop distance 25 remains LOCAL.",
    "evidence": [
     "reference/wiki/en/mobs/Worker_Ant.md",
     "reference/wiki/zh/mobs/工蚁.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-ant-hole-evidence.md"
    ],
    "unknowns": [
     "aggression radius is not stated",
-    "rarity of Ant Hole summons is the parent's rarity but counts per hole are only given for the hole as a whole"
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
    ],
    "mechanics": {
+    "holeHomeSurfaceDistance": 500,
+    "holeHomeStopDistance": 25,
+    "homeReturnSpeed": 300,
     "chaseSpeed": 300,
     "idleSpeed": 125,
-    "movementResponse": 10
+    "movementResponse": 10,
+    "retainTargetUntilDeath": 1
    }
   },
   "ant_soldier": {
@@ -195,29 +219,31 @@
      "summon": "ant_egg",
      "trigger": "periodic",
      "count": 1,
-     "interval": 1.7
+     "interval": 1.5
     }
    ],
    "family": "ant",
    "summary": "Aggressive high-health ant that periodically stops to lay Ant Eggs which hatch Soldier Ants one rarity below her.",
-   "notes": "The Queen Ant chases her target directly at moderate speed but briefly stops in place every time she lays an egg. Eggs are one rarity below the queen and hatch Soldier Ants of that lower rarity; the hatchlings stay near her, return to her position if separated (ignoring other mobs and flowers on the way) and are capped at twenty summoned soldiers according to the zh page. Attacking the queen aggros the Soldier Ants she has already summoned. An Ant Hole releases one Queen Ant of the hole's rarity once the hole drops below 40% health, and a hole-spawned queen stops chasing past a certain distance from her hole. Ant-Hell-2 shows about a second between laying an egg and the Soldier appearing at the same position; laying briefly stops the queen, and requires an active target in the local simulation.",
+   "notes": "The Queen Ant chases her target directly at moderate speed but briefly stops in place every time she lays an egg. Eggs are one rarity below the queen and hatch Soldier Ants of that lower rarity; the hatchlings stay near her, return to her position if separated (ignoring other mobs and flowers on the way) and are capped at twenty summoned soldiers according to the zh page. Attacking the queen aggros the Soldier Ants she has already summoned. An Ant Hole releases one Queen Ant of the hole's rarity once the hole drops below 40% health, and a hole-spawned queen stops chasing past a certain distance from her hole. Ant-Hell-2 shows about a second between laying an egg and the Soldier appearing at the same position; laying briefly stops the queen, and requires an active target in the local simulation. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-AntHole native server clock supersedes arrival-time fits: chase about300, laying starts every approximately1.5s, native laying state lasts about0.3s, and the egg appears at the rear when that state ends. Egg hatching remains about1s. These are rounded recording fits; exact jitter is unresolved.",
    "evidence": [
     "reference/wiki/en/mobs/Queen_Ant.md",
     "reference/wiki/zh/mobs/蚁后.md",
     "docs/protocol/evidence/ant-hell-ai.json",
-    "docs/protocol/evidence/ant-hell2-ai.json"
+    "docs/protocol/evidence/ant-hell2-ai.json",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-ant-hole-evidence.md"
    ],
    "unknowns": [
     "the summoned-soldier cap (20) is given only on the zh page, not the English page",
     "idle movement is not described; 'wander' is inferred from her roaming aggressive state",
-    "Ant-Hell-2 chaseSpeed=350, lay interval=1.7s and lay pause=0.35s are recording fits; exact official formulas and timing jitter remain unmeasured."
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
    ],
    "mechanics": {
-    "chaseSpeed": 350,
+    "chaseSpeed": 300,
     "idleSpeed": 90,
     "movementResponse": 10,
     "eggHatchSeconds": 1.0,
-    "eggLayPauseSeconds": 0.35,
+    "eggLayPauseSeconds": 0.3,
     "holeLeashDistance": 1100,
     "soldierSummonCap": 20
    }
@@ -263,17 +289,28 @@
    ],
    "family": "ant",
    "summary": "Stationary passive structure mob that releases ants in waves as it loses health, ending with a Queen Ant.",
-   "notes": "An Ant Hole spawns three Baby Ants, two Worker Ants and one Soldier Ant around itself when it appears, then releases more ants as it is damaged: five Baby Ants, eight Worker Ants, twenty-six Soldier Ants and one Queen Ant of the hole's rarity in total, with the Queen coming out only when the hole is low on health (below 40% per the Queen Ant page). Baby Ants and Worker Ants tend to come out before Soldier Ants, and hitting the hole aggros all Worker Ants that belong to it. The ants released per hole are a fixed total, so a hole that regenerates before being hit again releases no extra ants. As of April 2024 all rarities are attackable and deal contact damage instead of being enterable.",
+   "notes": "An Ant Hole spawns three Baby Ants, two Worker Ants and one Soldier Ant around itself when it appears, then releases more ants as it is damaged: five Baby Ants, eight Worker Ants, twenty-six Soldier Ants and one Queen Ant in total; the Queen inherits the hole rarity, while the other ants may be the same rarity or one lower, with the Queen coming out only when the hole is low on health (below 40% per the Queen Ant page). Baby Ants and Worker Ants tend to come out before Soldier Ants, and hitting the hole aggros all Worker Ants that belong to it. The ants released per hole are a fixed total, so a hole that regenerates before being hit again releases no extra ants. As of April 2024 all rarities are attackable and deal contact damage instead of being enterable. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-AntHole records exact-centre, overlapping births and both same-rarity/one-lower non-queen ants. The 50% lower-rarity chance and HP curves are LOCAL fits: Baby [1,.93], Worker [.95,.6], Soldier [.65,0]. The Soldier curve reproduces eight extra Soldiers at HP108/255; the old [.85,0] incorrectly released twelve. Observed completed Common lifetime total is 5/8/25/1, conflicting with the English wiki Soldier total26, which is retained pending another isolated lifetime sample. A same-rarity Digger is directly observed in the Common death volley; its 2% probability comes only from the current zh page.",
    "evidence": [
     "reference/wiki/en/mobs/Ant_Hole.md",
-    "reference/wiki/zh/mobs/蚁穴.md"
+    "reference/wiki/zh/mobs/蚁穴.md",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-ant-hole-evidence.md"
    ],
    "unknowns": [
     "release interval between ant waves is not stated",
     "the zh page gives different totals (4 Baby Ants, 7 Worker Ants, 25 Soldier Ants, 1 Queen) plus a 2% Digger on death, and puts the Queen at 1/4 health rather than 40%",
-    "speedClass is not applicable (the mob is stationary)"
+    "speedClass is not applicable (the mob is stationary)",
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
    ],
    "mechanics": {
+    "babyReleaseStart": 1,
+    "babyReleaseEnd": 0.93,
+    "workerReleaseStart": 0.95,
+    "workerReleaseEnd": 0.6,
+    "soldierReleaseStart": 0.65,
+    "soldierReleaseEnd": 0,
+    "lowerRarityAntChance": 0.5,
+    "diggerSpawnChancePercent": 2,
     "initialBabyAnts": 3,
     "initialWorkerAnts": 2,
     "initialSoldierAnts": 1,
@@ -317,7 +354,9 @@
    "abilities": [
     {
      "kind": "missile",
-     "interval": 1.6
+     "interval": 1.75,
+     "speed": 600,
+     "range": 1200
     },
     {
      "kind": "summon",
@@ -330,11 +369,14 @@
    ],
    "family": "hornet",
    "summary": "Aggressive ranged mob that holds a set distance and fires recoil missiles which get predictive and faster at higher rarity.",
-   "notes": "Hornets are aggressive at every rarity: on aggro they approach to a fixed stand-off distance and hover there like a Crab, then spin 180 degrees and fire the missile on their back, taking recoil away from the target. Epic+ Hornets lead their shots by predicting target movement, and Legendary+ Hornets fire noticeably faster; missiles are separate entities with their own health and can be destroyed. At Super+ the Hornet also summons up to five Ultra Hornets from its back (never more than five alive at once) and, after a brief wind-up, performs a clockwise spinning attack that fires three volleys of missiles one rarity below itself.",
+   "notes": "Hornets are aggressive at every rarity: on aggro they approach to a fixed stand-off distance and hover there like a Crab, then spin 180 degrees and fire the missile on their back, taking recoil away from the target. Epic+ Hornets lead their shots by predicting target movement, and Legendary+ Hornets fire noticeably faster; missiles are separate entities with their own health and can be destroyed. At Super+ the Hornet also summons up to five Ultra Hornets from its back (never more than five alive at once) and, after a brief wind-up, performs a clockwise spinning attack that fires three volleys of missiles one rarity below itself. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-2 confirms native type2 mounted missile radius11/30 of body and rear distance47/30, same-handle release, reload about.55s, and about.3s locked firing windup with decaying movement. Epic+ constant-velocity interception at windup start with prediction speed800 best fits stable targets; this is separate from measured cruise speed600. Launch2200, response8/s and braking8/s are LOCAL exponential fits. Rounded release periods E/L/M/Ultra=1.75/1.55/1.25/1.25s are fits; lower tiers use the unmeasured1.75s fallback. Aggro500+12*bodyRadius+targetRadius and firing surface gap1200 are LOCAL fits affected by Poo, scan delay and other friendly targets. Hover distance, recoil140 and Super special constants remain unisolated. Follow-up recording check: normal pursuit keeps the head facing the current flower independently of velocity, and the hover band has no tangential drive. Only the locked firing windup temporarily points the head backward; Super spin remains separate. Garden-SuperHornet correction: nearby targets do not trigger active radial retreat. Disable retreat drive; preserve follow drive, firing recoil and current-flower facing. Near-target tracks can have tangential displacement, so they do not establish a zero total velocity or an exact hover threshold. Super+ special attacks remain uncalibrated in this pass.",
    "evidence": [
     "reference/wiki/en/mobs/Hornet.md",
     "reference/wiki/zh/mobs/黄蜂.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-hornet-bee-evidence.md",
+    "docs/protocol/garden-superhornet-calibration.md"
    ],
    "unknowns": [
     "missile firing interval is not stated numerically",
@@ -342,11 +384,22 @@
     "spin-attack duration is only given as 'several seconds'",
     "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description",
     "Runtime timing/distance approximations remain local choices: missileRecoil, fastFireIntervalScale, summonerFollowDistance; wiki establishes the mechanism but not these exact constants.",
-    "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, spinOrbitRadius, spinMissilesPerVolley, specialSpinTurns."
+    "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, spinOrbitRadius, spinMissilesPerVolley, specialSpinTurns.",
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
    ],
    "mechanics": {
+    "missileLaunchSpeed": 2200,
+    "missileSpeedResponse": 8,
+    "missilePredictionSpeed": 800,
+    "missileWindupSeconds": 0.3,
+    "missileWindupBrakeResponse": 8,
+    "missileRangeIncludesRadii": 1,
+    "missileIntervalRarity6": 1.25,
     "chaseSpeed": 300,
     "idleSpeed": 90,
+    "aggroRadius": 500,
+    "aggroRadiusPerRadius": 12,
+    "aggroIncludesTargetRadius": 1,
     "movementResponse": 10,
     "summonerFollowDistance": 220,
     "missileRecoil": 140,
@@ -357,58 +410,75 @@
     "spinOrbitRadius": 120,
     "spinMissilesPerVolley": 24,
     "specialSpinTurns": 3,
-    "superSpinMissileVolleys": 3
+    "superSpinMissileVolleys": 3,
+    "strafeSpeedScale": 0,
+    "retreatSpeedScale": 0,
+    "missileReloadDelay": 0.55,
+    "missileIntervalRarity3": 1.75,
+    "missileIntervalRarity4": 1.55,
+    "missileIntervalRarity5": 1.25
    }
   },
   "centipede": {
    "aggro": "neutral",
-   "aggroMinRarity": "rare",
+   "aggroMinRarity": "epic",
    "idle": "wander",
    "pursuit": "direct",
    "speedClass": "moderate",
    "family": "centipede",
-   "summary": "Ten-segment Garden centipede whose head wanders passively and turns neutral at Rare+, with body segments following the segment ahead.",
-   "notes": "The head of a Garden Centipede wanders in random lines and is passive below Rare; Rare+ heads are neutral and chase whoever damaged them or triggered a nearby Light Bulb, at moderate speed. Each of the other nine segments simply follows the head or the segment it is attached to, so the chain trails the head's path, and destroying a middle segment promotes the segment behind it to a new head that chases the flower which broke the chain. A centipede therefore splits into two when cut in the middle, and each destroyed segment changes the chain's direction.",
+   "summary": "Ten-segment Garden centipede whose head follows a slow curved path; it stays passive below Epic and retaliates at Epic+.",
+   "notes": "The head of a Garden Centipede wanders in slow curves and is passive below Epic; Epic+ heads are neutral and chase whoever damaged them or triggered a nearby Light Bulb, at moderate speed. Each of the other nine segments simply follows the head or the segment it is attached to, so the chain trails the head's path, and destroying a middle segment promotes the segment behind it to a new head that chases the flower which broke the chain at Epic+, or continues passive movement below Epic. A centipede therefore splits into two when cut in the middle, and each destroyed segment changes the chain's direction. Garden-SuperHornet overrides the local English wiki snapshot gate: Common/Unusual/Rare are passive, including surviving heads promoted by a cut; Epic+ promotes into retaliation against the killer. Passive original and promoted heads move at25 with heading base +/-0.006*t +0.6*sin(0.1*t+phase), without timed heading resets or pauses. Epic+ chase heads face the current flower directly and sustain300. Intact followers need not set their own aggression bit. Nonlethal body-hit propagation has not been isolated.",
    "evidence": [
     "reference/wiki/en/mobs/Centipede.md",
     "reference/wiki/zh/mobs/蜈蚣.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden-superhornet-calibration.md"
    ],
    "unknowns": [
     "aggression radius is not stated",
     "the English page puts the neutral gate at Rare while the zh page puts it at Epic",
-    "no numeric speed beyond the 'Moderate' / provoked 'moderate' wording"
+    "English snapshot says Rare+; Chinese snapshot and recorded successors establish Epic+. Phase/turn-sign distributions remain local; preserve facing at curve initialization. Nonlethal middle-segment retaliation is unisolated."
    ],
    "segments": {
     "bodySid": "centipede_body",
     "count": 10
    },
    "mechanics": {
-    "idleSpeed": 25
+    "chaseSpeed": 300,
+    "idleSpeed": 25,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.6,
+    "idleSineFrequency": 0.1,
+    "idleCurveTurn": 0.006
    }
   },
   "centipede_body": {
    "aggro": "neutral",
-   "aggroMinRarity": "rare",
+   "aggroMinRarity": "epic",
    "idle": "wander",
    "pursuit": "segment",
    "speedClass": "moderate",
    "family": "centipede",
    "summary": "Follow-the-leader body segment of the Garden Centipede; it has no AI of its own until the chain is cut.",
-   "notes": "A body segment does not navigate: it follows the head or the segment it is attached to, so the whole chain trails the head's path. A body segment only acts like a head once the segment in front of it is destroyed, and it then chases the flower that destroyed that segment, splitting the centipede in two. Body segments carry the same health, body damage and armour as the head and roll their own drops independently. A body segment that would spawn inside a wall does not spawn at all.",
+   "notes": "A body segment does not navigate: it follows the head or the segment it is attached to, so the whole chain trails the head's path. A body segment only acts like a head once the segment in front of it is destroyed, and at Epic+ it then chases the flower that destroyed that segment, while lower rarities keep moving passively, splitting the centipede in two. Body segments carry the same health, body damage and armour as the head and roll their own drops independently. A body segment that would spawn inside a wall does not spawn at all. Garden-SuperHornet overrides the local English wiki snapshot gate: Common/Unusual/Rare are passive, including surviving heads promoted by a cut; Epic+ promotes into retaliation against the killer. Passive original and promoted heads move at25 with heading base +/-0.006*t +0.6*sin(0.1*t+phase), without timed heading resets or pauses. Epic+ chase heads face the current flower directly and sustain300. Intact followers need not set their own aggression bit. Nonlethal body-hit propagation has not been isolated.",
    "evidence": [
     "reference/wiki/en/mobs/Centipede.md",
     "reference/wiki/zh/mobs/蜈蚣（身体）.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden-superhornet-calibration.md"
    ],
    "unknowns": [
     "idle is inherited from the chain, not an independent wander state (schema has no 'follow' idle value)",
     "follow spacing and per-segment turn rate are not stated",
-    "LOCAL: segmentCatchupMargin=10 allows intact segments to keep pace with the leader; an isolated body's chaseSpeed=35 is not an intact chain speed."
+    "English snapshot says Rare+; Chinese snapshot and recorded successors establish Epic+. Phase/turn-sign distributions remain local; preserve facing at curve initialization. Nonlethal middle-segment retaliation is unisolated."
    ],
    "mechanics": {
-    "chaseSpeed": 35,
+    "chaseSpeed": 300,
     "idleSpeed": 25,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.6,
+    "idleSineFrequency": 0.1,
+    "idleCurveTurn": 0.006,
     "segmentCatchupMargin": 10
    }
   },
@@ -577,6 +647,7 @@
     {
      "kind": "web_trail",
      "interval": 2.5,
+     "duration": 10,
      "minRarity": "legendary"
     }
    ],
@@ -585,22 +656,28 @@
    ],
    "family": "spider",
    "summary": "Aggressive mob that deals poison on contact, is immune to webs, and leaves its own web trail from Legendary+.",
-   "notes": "Spiders are aggressive at every rarity with a much larger aggression radius than other aggressive mobs, and they chase directly, dealing poison damage on contact in addition to body damage. They are immune to Web and Electric Web (neither slows nor damages them) while from Legendary+ they lay webs of their own as they move, leaving a slowing trail; their speed is Moderate up to Epic and Moderately Fast from Legendary+, faster than an unmodified player. At Super+ they periodically spin in place three times and drop an enormous web that can pin most nearby players.",
+   "notes": "Spiders are aggressive at every rarity with a much larger aggression radius than other aggressive mobs, and they chase directly, dealing poison damage on contact in addition to body damage. They are immune to Web and Electric Web (neither slows nor damages them) while from Legendary+ they lay webs of their own as they move, leaving a slowing trail; their speed is Moderate up to Epic and Moderately Fast from Legendary+, faster than an unmodified player. At Super+ they periodically spin in place three times and drop an enormous web that can pin most nearby players. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-2 confirms that Legendary+ normal weaving begins on the alerted transition, even before substantial movement, and then repeats at about.6s; idle moving Spiders do not weave. Normal web radius=.7*body and TTL about10s are measured. Chase is288 through Epic and360 from Legendary; idle about120. Aggro900*1.3^rarityId is only a LOCAL fit to Unusual/Epic/Legendary boundary samples, with other rarities extrapolated and Poo/other targets unresolved. Super spin constants remain uncalibrated.",
    "evidence": [
     "reference/wiki/en/mobs/Spider.md",
     "reference/wiki/zh/mobs/蜘蛛.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-spider-dandelion-evidence.md"
    ],
    "unknowns": [
     "web-laying interval is not stated",
     "giant web radius is not stated (zh page estimates a diameter near 1000)",
     "poison duration is not stated, only per-hit poison totals and per-second values",
     "the three spins and the mob-faction ownership of its webs come from the zh page",
-    "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, specialSpinTurns, giantWebRadius, giantWebLifetime."
+    "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, specialSpinTurns, giantWebRadius, giantWebLifetime.",
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
    ],
    "mechanics": {
-    "chaseSpeed": 300,
-    "aggroRadius": 1200,
+    "highRarityChaseSpeed": 360,
+    "aggroRadiusRarityScale": 1.3,
+    "chaseSpeed": 288,
+    "idleSpeed": 120,
+    "aggroRadius": 900,
     "movementResponse": 10,
     "specialWindupSeconds": 0.3,
     "specialSpinSeconds": 1.5,
@@ -760,21 +837,29 @@
    ],
    "family": "bee",
    "summary": "Fast, erratic passive flyer that continuously drops damaging pollen behind itself.",
-   "notes": "It moves quickly in an erratic pattern and lays damaging pieces of Pollen in its tracks for as long as it is alive; the pollen's size scales with the Bumble Bee's rarity, and pollen health/damage live in the catalog. It is passive unless provoked by Uranium, and unlike most passive mobs it is immune to the effects of Light Bulb and Honey.",
+   "notes": "It moves quickly in an erratic pattern and lays damaging pieces of Pollen in its tracks for as long as it is alive; the pollen's size scales with the Bumble Bee's rarity, and pollen health/damage live in the catalog. It is passive unless provoked by Uranium, and unlike most passive mobs it is immune to the effects of Light Bulb and Honey. Garden-SuperHornet: continuous idle drive400 with heading base+0.6*sin(3*t+phase), facing the drive before velocity catches up. Continuous windows fit the heading within about0.007-0.014rad. Occasional base-heading changes remain;5-8s between changes is a local approximation of clean4-8s stretches. No generic35% random stopping is observed. Ordinary damage does not initiate pursuit; the Uranium exception remains uncalibrated.",
    "evidence": [
     "reference/wiki/en/mobs/Bumble_Bee.md",
-    "docs/protocol/evidence/ant-hell-ai.json"
+    "docs/protocol/evidence/ant-hell-ai.json",
+    "docs/protocol/garden-superhornet-calibration.md"
    ],
    "unknowns": [
     "pollen drop interval",
     "pollen lifetime",
     "chase behaviour once provoked by Uranium",
-    "Garden measures Common Pollen radius 7 times the rarity multiplier and about 0.32s between 48 puffs from one Legendary bee. The 5s lifetime follows the Pollen petal wiki, not a direct mob TTL measurement."
+    "Garden measures Common Pollen radius 7 times the rarity multiplier and about 0.32s between 48 puffs from one Legendary bee. The 5s lifetime follows the Pollen petal wiki, not a direct mob TTL measurement.",
+    "Exact stochastic base-heading-change timing is not recovered; the5-8s interval is local. The speed400 and0.6rad/3rad/s heading oscillation are supported by continuous recording windows."
    ],
    "mechanics": {
     "chaseSpeed": 400,
     "idleSpeed": 400,
     "movementResponse": 10,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.6,
+    "idleSineFrequency": 3,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 5,
+    "wanderMaxSeconds": 8,
     "pollenIntervalSeconds": 0.32
    }
   },
@@ -1019,21 +1104,25 @@
    "abilities": [
     {
      "kind": "dandelion_missile",
-     "interval": 2.5
+     "interval": 0.2,
+     "speed": 600
     }
    ],
    "family": "dandelion",
-   "summary": "Stationary neutral Garden mob that answers damage by slowly firing all of its dandelion missiles in a spiral, each cutting the target's healing by 20% for 30 seconds.",
-   "notes": "It never moves and only attacks when damaged, at which point it slowly shoots out all of its dandelion missiles in a spiral formation; if it dies before the volley finishes, every remaining missile is fired at once immediately. On contact a missile reduces the flower's healing by 20% for 30 seconds, the same debuff as the Dandelion petal. The missiles on its body are one-time use, and missile health/damage scale by rarity in the catalog.",
+   "summary": "Stationary neutral Garden mob that answers damage by firing all of its dandelion missiles in a spiral, each cutting the target's healing by 20% for 30 seconds.",
+   "notes": "It never moves and only attacks when damaged, at which point it slowly shoots out all of its dandelion missiles in a spiral formation; if it dies before the volley finishes, every remaining missile is fired at once immediately. On contact a missile reduces the flower's healing by 20% for 30 seconds, the same debuff as the Dandelion petal. The missiles on its body are one-time use, and missile health/damage scale by rarity in the catalog. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-AntHole records a damage-triggered autonomous spiral starting next tick at local slot0, then one surviving seed every about.2s, independent of target range or survival. Destroyed slots are skipped without a new interval and never regrow. Death releases every remaining attached handle immediately. Cruise600 is measured; launch300 and exponential response8/s are LOCAL fits to the initial acceleration.",
    "evidence": [
     "reference/wiki/en/mobs/Dandelion_(Mob).md",
-    "docs/protocol/evidence/native-visual-recording-audit.json"
+    "docs/protocol/evidence/native-visual-recording-audit.json",
+    "docs/protocol/garden2-calibration.md",
+    "docs/protocol/garden-spider-dandelion-evidence.md"
    ],
    "unknowns": [
-    "delay between spiral shots",
-    "missile travel speed"
+    "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
    ],
    "mechanics": {
+    "missileLaunchSpeed": 300,
+    "missileSpeedResponse": 8,
     "missileCount": 10
    }
   },
@@ -1383,6 +1472,7 @@
     "whether the interior spawn counts vary with mound rarity"
    ],
    "mechanics": {
+    "diggerSpawnChancePercent": 10,
     "invulnerable": 1
    }
   },

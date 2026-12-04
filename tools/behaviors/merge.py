@@ -133,6 +133,27 @@ SEGMENTS = {
 # Mechanics numeric fields copied into the runtime `mechanics` map. Keys are
 # raw mechanic names, values are runtime names.
 MOB_MECHANIC_COPY = {
+    "highRarityChaseSpeed": "highRarityChaseSpeed",
+    "aggroRadiusRarityScale": "aggroRadiusRarityScale",
+    "holeHomeSurfaceDistance": "holeHomeSurfaceDistance",
+    "holeHomeStopDistance": "holeHomeStopDistance",
+    "homeReturnSpeed": "homeReturnSpeed",
+    "babyReleaseStart": "babyReleaseStart",
+    "babyReleaseEnd": "babyReleaseEnd",
+    "workerReleaseStart": "workerReleaseStart",
+    "workerReleaseEnd": "workerReleaseEnd",
+    "soldierReleaseStart": "soldierReleaseStart",
+    "soldierReleaseEnd": "soldierReleaseEnd",
+    "lowerRarityAntChance": "lowerRarityAntChance",
+    "diggerSpawnChancePercent": "diggerSpawnChancePercent",
+    "missileLaunchSpeed": "missileLaunchSpeed",
+    "missileSpeedResponse": "missileSpeedResponse",
+    "missilePredictionSpeed": "missilePredictionSpeed",
+    "missileWindupSeconds": "missileWindupSeconds",
+    "missileWindupBrakeResponse": "missileWindupBrakeResponse",
+    "missileRangeIncludesRadii": "missileRangeIncludesRadii",
+    "missileIntervalRarity6": "missileIntervalRarity6",
+
     "invulnerable": "invulnerable",
     "immuneMobEffects": "immuneMobEffects",
     "immovable": "immovable",
@@ -144,6 +165,13 @@ MOB_MECHANIC_COPY = {
     "aggroRadiusPerRadius": "aggroRadiusPerRadius",
     "aggroIncludesTargetRadius": "aggroIncludesTargetRadius",
     "movementResponse": "movementResponse",
+    "faceMovementDrive": "faceMovementDrive",
+    "idleSineAmplitude": "idleSineAmplitude",
+    "idleSineFrequency": "idleSineFrequency",
+    "idleCurveTurn": "idleCurveTurn",
+    "wanderPauseChance": "wanderPauseChance",
+    "wanderMinSeconds": "wanderMinSeconds",
+    "wanderMaxSeconds": "wanderMaxSeconds",
     "ownerFollowDistance": "ownerFollowDistance",
     "standoff": "standoff",
     "sineAmplitude": "sineAmplitude",
@@ -204,6 +232,7 @@ MOB_MECHANIC_COPY = {
     "dashDrag": "dashDrag",
     "dashSpeed": "dashSpeed",
     "strafeSpeedScale": "strafeSpeedScale",
+    "retreatSpeedScale": "retreatSpeedScale",
     "peaBurstSpacingSeconds": "peaBurstSpacingSeconds",
     "missileCurveAmplitude": "missileCurveAmplitude",
     "missileCurveFrequency": "missileCurveFrequency",
@@ -510,7 +539,7 @@ def build() -> dict:
     petals = {sid: petal_record(petal_raw[sid], sid) for sid in petal_sids}
     return {
         "schema": "world.behaviors/1",
-        "version": "2026-12-04-ocean-jungle-recording",
+        "version": "2026-12-04-garden-ocean-jungle-recording",
         "sources": {
             "catalog": "data/catalog/catalog.json",
             "raw": "data/behaviors/raw/",

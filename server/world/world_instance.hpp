@@ -151,6 +151,10 @@ struct EntityProfile {
   double projectile_age{};
   double projectile_curve_amplitude{};
   double projectile_curve_frequency{};
+  // Recorded mob shots approach a cruising velocity after launch. Zero keeps
+  // the existing constant-velocity path for other projectile families.
+  double projectile_cruise_speed{};
+  double projectile_speed_response{};
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -162,7 +166,11 @@ struct MobBrain {
   core::EntityId target;
   double memory_until{};
   core::Vec2 home;
+  double home_radius{};
+  bool returning_home{};
   core::Vec2 wander_direction{1, 0};
+  bool idle_heading_initialized{};
+  double idle_curve_turn{};
   core::Vec2 movement_velocity;
   double wander_until{};
   double phase{};
@@ -197,6 +205,7 @@ struct MobBrain {
   double hatch_at{};
   double hatch_time{};
   double lay_pause_until{};
+  bool egg_pending{};
   double lowest_health_fraction{1};
   std::map<Mob, int> summons_released;
   core::EntityId sampled_target;
@@ -209,6 +218,8 @@ struct MobBrain {
   int special_shots{};
   int fired_projectiles{};
   bool dandelion_seeded{};
+  bool dandelion_firing{};
+  bool spider_weaving{};
   std::vector<core::EntityId> dandelion_seeds;
   double honey_exposure_seconds{};
   int burst_shots{};
@@ -217,6 +228,8 @@ struct MobBrain {
   bool defensive{};
   core::EntityId mounted_projectile;
   double mounted_projectile_ready{};
+  double shot_release_at{};
+  core::Vec2 shot_direction;
   double strafe_direction{1};
 };
 
@@ -622,7 +635,7 @@ class WorldInstance {
   [[nodiscard]] double mob_speed_for(const MobBrain& brain, const EntityProfile& mob) const;
   bool hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placement = nullptr);
   void initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
-  void initialize_wasp_missile(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
+  void initialize_mounted_missile(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
   void release_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                                  bool all);
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,

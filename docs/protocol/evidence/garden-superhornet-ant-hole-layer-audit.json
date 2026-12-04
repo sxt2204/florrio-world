@@ -1,0 +1,2678 @@
+{
+  "schema": "world.garden-superhornet-ant-hole-layer-audit/1",
+  "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "recording": "data/local/recording/Garden-SuperHornet",
+  "eventsSha256": "b655bfb07f93da7b28e42893c93671a6a78a7167ca9560002ad2d5a3408a8150",
+  "clientWasmSha256": "0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10",
+  "worldSnapshots": 19467,
+  "connections": {
+    "page:16590.32": 4055,
+    "page:16590.33": 3999,
+    "page:16590.34": 3919,
+    "page:16590.35": 3865,
+    "page:16590.36": 3629
+  },
+  "hellos": [
+    {
+      "sequence": 122,
+      "connection": "page:16590.32",
+      "recordedBuildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+      "recordedResourceBuildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f"
+    }
+  ],
+  "fullStyleCounts": [
+    {
+      "mobType": 1,
+      "mobSid": "rock",
+      "styleBytes": [
+        9,
+        0
+      ],
+      "count": 410
+    },
+    {
+      "mobType": 1,
+      "mobSid": "rock",
+      "styleBytes": [
+        9,
+        1
+      ],
+      "count": 5
+    },
+    {
+      "mobType": 3,
+      "mobSid": "ladybug",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 1115
+    },
+    {
+      "mobType": 3,
+      "mobSid": "ladybug",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 16
+    },
+    {
+      "mobType": 4,
+      "mobSid": "bee",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 1108
+    },
+    {
+      "mobType": 4,
+      "mobSid": "bee",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 5
+    },
+    {
+      "mobType": 5,
+      "mobSid": "ant_baby",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 735
+    },
+    {
+      "mobType": 5,
+      "mobSid": "ant_baby",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 16
+    },
+    {
+      "mobType": 6,
+      "mobSid": "ant_worker",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 494
+    },
+    {
+      "mobType": 6,
+      "mobSid": "ant_worker",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 67
+    },
+    {
+      "mobType": 7,
+      "mobSid": "ant_soldier",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 955
+    },
+    {
+      "mobType": 7,
+      "mobSid": "ant_soldier",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 188
+    },
+    {
+      "mobType": 8,
+      "mobSid": "ant_queen",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 15
+    },
+    {
+      "mobType": 8,
+      "mobSid": "ant_queen",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 10
+    },
+    {
+      "mobType": 9,
+      "mobSid": "ant_hole",
+      "styleBytes": [
+        4,
+        0
+      ],
+      "count": 38
+    },
+    {
+      "mobType": 11,
+      "mobSid": "hornet",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 1019
+    },
+    {
+      "mobType": 12,
+      "mobSid": "centipede",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 144
+    },
+    {
+      "mobType": 13,
+      "mobSid": "centipede_body",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 1329
+    },
+    {
+      "mobType": 13,
+      "mobSid": "centipede_body",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 18
+    },
+    {
+      "mobType": 21,
+      "mobSid": "spider",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 441
+    },
+    {
+      "mobType": 21,
+      "mobSid": "spider",
+      "styleBytes": [
+        12,
+        1
+      ],
+      "count": 7
+    },
+    {
+      "mobType": 27,
+      "mobSid": "bumble_bee",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 184
+    },
+    {
+      "mobType": 32,
+      "mobSid": "digger",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 5
+    },
+    {
+      "mobType": 36,
+      "mobSid": "dandelion",
+      "styleBytes": [
+        9,
+        0
+      ],
+      "count": 218
+    },
+    {
+      "mobType": 40,
+      "mobSid": "ant_egg",
+      "styleBytes": [
+        12,
+        0
+      ],
+      "count": 25
+    }
+  ],
+  "holeUniqueHandles": 7,
+  "holeFullRecords": 38,
+  "holeSparseLayerChanges": 0,
+  "holeSparseFlagChanges": 20,
+  "holeFirstFulls": [
+    {
+      "sequence": 1237,
+      "connection": "page:16590.34",
+      "relativeMs": 45941,
+      "wallTimeMs": 1796388340730.046,
+      "epoch": 1,
+      "tick": 1137548,
+      "offset": 1066,
+      "endOffset": 1112,
+      "handle": 14255647,
+      "header": 5,
+      "flags": 65,
+      "componentMask": 21610,
+      "x": 23050.392578125,
+      "y": 23186.34765625,
+      "radius": 48.0,
+      "healthBytes": [
+        255,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 1,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    },
+    {
+      "sequence": 7306,
+      "connection": "page:16590.32",
+      "relativeMs": 89376,
+      "wallTimeMs": 1796388384165.446,
+      "epoch": 1,
+      "tick": 1138741,
+      "offset": 4284,
+      "endOffset": 4330,
+      "handle": 16718107,
+      "header": 5,
+      "flags": 65,
+      "componentMask": 21610,
+      "x": 27343.267578125,
+      "y": 22541.125,
+      "radius": 40.0,
+      "healthBytes": [
+        79,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 0,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    },
+    {
+      "sequence": 8320,
+      "connection": "page:16590.36",
+      "relativeMs": 96600,
+      "wallTimeMs": 1796388391388.644,
+      "epoch": 1,
+      "tick": 1138950,
+      "offset": 1405,
+      "endOffset": 1451,
+      "handle": 14720541,
+      "header": 5,
+      "flags": 65,
+      "componentMask": 21610,
+      "x": 29636.9765625,
+      "y": 22040.84375,
+      "radius": 48.0,
+      "healthBytes": [
+        255,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 1,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    },
+    {
+      "sequence": 11907,
+      "connection": "page:16590.33",
+      "relativeMs": 120487,
+      "wallTimeMs": 1796388415276.5789,
+      "epoch": 1,
+      "tick": 1139662,
+      "offset": 422,
+      "endOffset": 468,
+      "handle": 18320867,
+      "header": 5,
+      "flags": 65,
+      "componentMask": 21610,
+      "x": 34379.15234375,
+      "y": 25335.02734375,
+      "radius": 48.0,
+      "healthBytes": [
+        255,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 1,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    },
+    {
+      "sequence": 17067,
+      "connection": "page:16590.34",
+      "relativeMs": 155314,
+      "wallTimeMs": 1796388450103.6968,
+      "epoch": 1,
+      "tick": 1140683,
+      "offset": 1110,
+      "endOffset": 1156,
+      "handle": 11872513,
+      "header": 5,
+      "flags": 65,
+      "componentMask": 21610,
+      "x": 32385.001953125,
+      "y": 34311.8203125,
+      "radius": 48.0,
+      "healthBytes": [
+        255,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 1,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    },
+    {
+      "sequence": 19804,
+      "connection": "page:16590.34",
+      "relativeMs": 174446,
+      "wallTimeMs": 1796388469236.0596,
+      "epoch": 1,
+      "tick": 1141233,
+      "offset": 1159,
+      "endOffset": 1205,
+      "handle": 11777751,
+      "header": 7,
+      "flags": 67,
+      "componentMask": 21610,
+      "x": 27298.6015625,
+      "y": 34355.13671875,
+      "radius": 48.0,
+      "healthBytes": [
+        255,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 1,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    },
+    {
+      "sequence": 64083,
+      "connection": "page:16590.35",
+      "relativeMs": 464326,
+      "wallTimeMs": 1796388759117.087,
+      "epoch": 1,
+      "tick": 1150359,
+      "offset": 815,
+      "endOffset": 861,
+      "handle": 12631274,
+      "header": 5,
+      "flags": 65,
+      "componentMask": 21610,
+      "x": 16627.82421875,
+      "y": 56954.26171875,
+      "radius": 76.0,
+      "healthBytes": [
+        255,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 3,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    }
+  ],
+  "holeStyleDeltas": [
+    {
+      "sequence": 2766,
+      "connection": "page:16590.33",
+      "relativeMs": 56643,
+      "wallTimeMs": 1796388351431.167,
+      "epoch": 1,
+      "tick": 1137837,
+      "offset": 172,
+      "endOffset": 182,
+      "handle": 14255647,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 2775,
+      "connection": "page:16590.35",
+      "relativeMs": 56727,
+      "wallTimeMs": 1796388351515.923,
+      "epoch": 1,
+      "tick": 1137839,
+      "offset": 176,
+      "endOffset": 186,
+      "handle": 14255647,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 2780,
+      "connection": "page:16590.34",
+      "relativeMs": 56758,
+      "wallTimeMs": 1796388351547.4727,
+      "epoch": 1,
+      "tick": 1137838,
+      "offset": 176,
+      "endOffset": 186,
+      "handle": 14255647,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 2789,
+      "connection": "page:16590.32",
+      "relativeMs": 56874,
+      "wallTimeMs": 1796388351662.893,
+      "epoch": 1,
+      "tick": 1137841,
+      "offset": 154,
+      "endOffset": 164,
+      "handle": 14255647,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 2803,
+      "connection": "page:16590.36",
+      "relativeMs": 57013,
+      "wallTimeMs": 1796388351801.868,
+      "epoch": 1,
+      "tick": 1137840,
+      "offset": 150,
+      "endOffset": 160,
+      "handle": 14255647,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 7444,
+      "connection": "page:16590.34",
+      "relativeMs": 90322,
+      "wallTimeMs": 1796388385111.2136,
+      "epoch": 1,
+      "tick": 1138773,
+      "offset": 1792,
+      "endOffset": 1802,
+      "handle": 16718107,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 7456,
+      "connection": "page:16590.36",
+      "relativeMs": 90432,
+      "wallTimeMs": 1796388385220.5942,
+      "epoch": 1,
+      "tick": 1138775,
+      "offset": 1719,
+      "endOffset": 1729,
+      "handle": 16718107,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 7469,
+      "connection": "page:16590.35",
+      "relativeMs": 90498,
+      "wallTimeMs": 1796388385286.6619,
+      "epoch": 1,
+      "tick": 1138774,
+      "offset": 1734,
+      "endOffset": 1744,
+      "handle": 16718107,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 7478,
+      "connection": "page:16590.32",
+      "relativeMs": 90619,
+      "wallTimeMs": 1796388385408.3308,
+      "epoch": 1,
+      "tick": 1138771,
+      "offset": 1814,
+      "endOffset": 1824,
+      "handle": 16718107,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 7633,
+      "connection": "page:16590.33",
+      "relativeMs": 91794,
+      "wallTimeMs": 1796388386582.8638,
+      "epoch": 1,
+      "tick": 1138772,
+      "offset": 1814,
+      "endOffset": 1824,
+      "handle": 16718107,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 10768,
+      "connection": "page:16590.34",
+      "relativeMs": 112582,
+      "wallTimeMs": 1796388407371.0708,
+      "epoch": 1,
+      "tick": 1139438,
+      "offset": 2035,
+      "endOffset": 2045,
+      "handle": 14720541,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 10778,
+      "connection": "page:16590.36",
+      "relativeMs": 112649,
+      "wallTimeMs": 1796388407438.494,
+      "epoch": 1,
+      "tick": 1139440,
+      "offset": 2054,
+      "endOffset": 2064,
+      "handle": 14720541,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 10781,
+      "connection": "page:16590.32",
+      "relativeMs": 112662,
+      "wallTimeMs": 1796388407451.236,
+      "epoch": 1,
+      "tick": 1139441,
+      "offset": 2061,
+      "endOffset": 2071,
+      "handle": 14720541,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 10786,
+      "connection": "page:16590.35",
+      "relativeMs": 112672,
+      "wallTimeMs": 1796388407461.712,
+      "epoch": 1,
+      "tick": 1139439,
+      "offset": 2008,
+      "endOffset": 2018,
+      "handle": 14720541,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 10844,
+      "connection": "page:16590.33",
+      "relativeMs": 113131,
+      "wallTimeMs": 1796388407909.5068,
+      "epoch": 1,
+      "tick": 1139437,
+      "offset": 2029,
+      "endOffset": 2039,
+      "handle": 14720541,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 67152,
+      "connection": "page:16590.32",
+      "relativeMs": 483516,
+      "wallTimeMs": 1796388778307.019,
+      "epoch": 1,
+      "tick": 1151001,
+      "offset": 2851,
+      "endOffset": 2861,
+      "handle": 12631274,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 67163,
+      "connection": "page:16590.33",
+      "relativeMs": 483640,
+      "wallTimeMs": 1796388778431.9038,
+      "epoch": 1,
+      "tick": 1151002,
+      "offset": 2888,
+      "endOffset": 2898,
+      "handle": 12631274,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 67166,
+      "connection": "page:16590.35",
+      "relativeMs": 483645,
+      "wallTimeMs": 1796388778436.003,
+      "epoch": 1,
+      "tick": 1151004,
+      "offset": 2925,
+      "endOffset": 2935,
+      "handle": 12631274,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 67169,
+      "connection": "page:16590.34",
+      "relativeMs": 483645,
+      "wallTimeMs": 1796388778436.3157,
+      "epoch": 1,
+      "tick": 1151003,
+      "offset": 2934,
+      "endOffset": 2944,
+      "handle": 12631274,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    },
+    {
+      "sequence": 67174,
+      "connection": "page:16590.36",
+      "relativeMs": 483671,
+      "wallTimeMs": 1796388778459.464,
+      "epoch": 1,
+      "tick": 1151005,
+      "offset": 2529,
+      "endOffset": 2539,
+      "handle": 12631274,
+      "header": 76,
+      "flags": 8,
+      "fields": {
+        "28": 1
+      }
+    }
+  ],
+  "selectedOverlap": {
+    "holeFirstFull": {
+      "sequence": 64083,
+      "connection": "page:16590.35",
+      "relativeMs": 464326,
+      "wallTimeMs": 1796388759117.087,
+      "epoch": 1,
+      "tick": 1150359,
+      "offset": 815,
+      "endOffset": 861,
+      "handle": 12631274,
+      "header": 5,
+      "flags": 65,
+      "componentMask": 21610,
+      "x": 16627.82421875,
+      "y": 56954.26171875,
+      "radius": 76.0,
+      "healthBytes": [
+        255,
+        0,
+        2
+      ],
+      "styleBytes": [
+        4,
+        0
+      ],
+      "mob": {
+        "type": 9,
+        "rarity": 3,
+        "flags": 0
+      },
+      "petalOwner": 32801,
+      "attachedSource": 0,
+      "followingBoundaryChecked": true
+    },
+    "antFullRecords": [
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 47,
+        "endOffset": 94,
+        "handle": 14549372,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 193,
+        "endOffset": 240,
+        "handle": 15664745,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 256,
+        "endOffset": 303,
+        "handle": 16189098,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 373,
+        "endOffset": 420,
+        "handle": 14027299,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 6,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 455,
+        "endOffset": 502,
+        "handle": 14519149,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 38.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 6,
+          "rarity": 3,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 726,
+        "endOffset": 773,
+        "handle": 14193865,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 38.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 6,
+          "rarity": 3,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 808,
+        "endOffset": 855,
+        "handle": 15636231,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 887,
+        "endOffset": 934,
+        "handle": 12654620,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 950,
+        "endOffset": 997,
+        "handle": 13572343,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 1324,
+        "endOffset": 1371,
+        "handle": 12853719,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 1371,
+        "endOffset": 1418,
+        "handle": 15377235,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 6,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 1453,
+        "endOffset": 1500,
+        "handle": 14459976,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 6,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 1586,
+        "endOffset": 1633,
+        "handle": 13019175,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 33.25,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 5,
+          "rarity": 3,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 1684,
+        "endOffset": 1731,
+        "handle": 13085150,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 24.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 6,
+          "rarity": 1,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 1842,
+        "endOffset": 1889,
+        "handle": 12693159,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 2169,
+        "endOffset": 2216,
+        "handle": 13515881,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 30.0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 7,
+          "rarity": 2,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      },
+      {
+        "sequence": 67147,
+        "connection": "page:16590.36",
+        "relativeMs": 483473,
+        "wallTimeMs": 1796388778264.1802,
+        "epoch": 1,
+        "tick": 1151000,
+        "offset": 2355,
+        "endOffset": 2402,
+        "handle": 12795962,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 21866,
+        "x": 16627.82421875,
+        "y": 56954.26171875,
+        "radius": 33.25,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 5,
+          "rarity": 3,
+          "flags": 0
+        },
+        "petalOwner": 12631274,
+        "attachedSource": 0,
+        "followingBoundaryChecked": true,
+        "holeHandle": 12631274,
+        "centerDistance": 0
+      }
+    ],
+    "antCounts": {
+      "7": 9,
+      "6": 6,
+      "5": 2
+    },
+    "video": {
+      "file": "canvas/6d5d2233-06d8-4146-83c9-c18b411af294.webm",
+      "recordingSeconds": 483.6,
+      "segmentSeconds": 12.596300048828141,
+      "sourceWidth": 1864,
+      "sourceHeight": 872,
+      "cropBox": [
+        770,
+        545,
+        920,
+        670
+      ]
+    }
+  },
+  "methods": [
+    "Decode every physical game socket independently with the explicitly frozen codec.",
+    "Validate both hello build hashes; never export credentials or complete frame payloads.",
+    "Identify mob type9 only through supported full component masks and following boundaries.",
+    "Count every supported full record, including repeated views across sockets.",
+    "Read sparse layer27/flags28 only for handles already established by a hole full.",
+    "Use the full record field43 link and identical x/y to associate centered ants with a hole.",
+    "Video time uses metadata wallTimeMs minus recording startedAt, not server tick duration."
+  ],
+  "findings": [
+    "All 38 supported Ant Hole full records have styleBytes [4,0].",
+    "Hornets and active ants use layer12; the native client draws them above hole layer4.",
+    "Native f536 compares distinct layers in ascending order, then Y and handle for ties.",
+    "Use native field27=4 for Ant Hole appearance, preserving all collision behavior."
+  ],
+  "limitations": [
+    "Known-layout scanning is bounded evidence, not a complete parse of every entity.",
+    "A full arrival can be view entry; centered field43-linked ant rows establish this example.",
+    "Capture and native interpolation delay mean the 483.6 s image represents a short window.",
+    "No original-client overlay, renderer patch or added UI is involved."
+  ],
+  "nativeStaticEvidence": {
+    "watSha256": "df14f91b1937086128667bbadd429515517a94d669e0c34226c1a8708b130b8a",
+    "functions": [
+      {
+        "function": "f536",
+        "functionLines": 230,
+        "spans": [
+          {
+            "fromLine": 18,
+            "toLine": 25,
+            "lines": [
+              {
+                "line": 18,
+                "wat": "block  ;; label = @2"
+              },
+              {
+                "line": 19,
+                "wat": "block  ;; label = @3"
+              },
+              {
+                "line": 20,
+                "wat": "local.get 1"
+              },
+              {
+                "line": 21,
+                "wat": "i32.load8_u offset=12"
+              },
+              {
+                "line": 22,
+                "wat": "local.tee 4"
+              },
+              {
+                "line": 23,
+                "wat": "i32.const 15"
+              },
+              {
+                "line": 24,
+                "wat": "i32.sub"
+              },
+              {
+                "line": 25,
+                "wat": "br_table 0 (;@3;) 1 (;@2;) 2 (;@1;)"
+              }
+            ]
+          },
+          {
+            "fromLine": 149,
+            "toLine": 156,
+            "lines": [
+              {
+                "line": 149,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 150,
+                "wat": "local.get 4"
+              },
+              {
+                "line": 151,
+                "wat": "i32.ne"
+              },
+              {
+                "line": 152,
+                "wat": "if  ;; label = @1"
+              },
+              {
+                "line": 153,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 154,
+                "wat": "local.get 4"
+              },
+              {
+                "line": 155,
+                "wat": "i32.gt_u"
+              },
+              {
+                "line": 156,
+                "wat": "return"
+              }
+            ]
+          },
+          {
+            "fromLine": 158,
+            "toLine": 230,
+            "lines": [
+              {
+                "line": 158,
+                "wat": "block  ;; label = @1"
+              },
+              {
+                "line": 159,
+                "wat": "block  ;; label = @2"
+              },
+              {
+                "line": 160,
+                "wat": "local.get 6"
+              },
+              {
+                "line": 161,
+                "wat": "i32.load offset=84"
+              },
+              {
+                "line": 162,
+                "wat": "local.tee 0"
+              },
+              {
+                "line": 163,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 164,
+                "wat": "br_if 0 (;@2;)"
+              },
+              {
+                "line": 165,
+                "wat": "local.get 5"
+              },
+              {
+                "line": 166,
+                "wat": "i32.load offset=84"
+              },
+              {
+                "line": 167,
+                "wat": "local.tee 3"
+              },
+              {
+                "line": 168,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 169,
+                "wat": "br_if 0 (;@2;)"
+              },
+              {
+                "line": 170,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 171,
+                "wat": "i32.load8_u offset=352"
+              },
+              {
+                "line": 172,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 173,
+                "wat": "if  ;; label = @3"
+              },
+              {
+                "line": 174,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 175,
+                "wat": "call 452"
+              },
+              {
+                "line": 176,
+                "wat": "end"
+              },
+              {
+                "line": 177,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 178,
+                "wat": "f64.load offset=368"
+              },
+              {
+                "line": 179,
+                "wat": "local.set 8"
+              },
+              {
+                "line": 180,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 181,
+                "wat": "i32.load8_u offset=352"
+              },
+              {
+                "line": 182,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 183,
+                "wat": "if  ;; label = @3"
+              },
+              {
+                "line": 184,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 185,
+                "wat": "call 452"
+              },
+              {
+                "line": 186,
+                "wat": "end"
+              },
+              {
+                "line": 187,
+                "wat": "local.get 8"
+              },
+              {
+                "line": 188,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 189,
+                "wat": "f64.load offset=368"
+              },
+              {
+                "line": 190,
+                "wat": "f64.ne"
+              },
+              {
+                "line": 191,
+                "wat": "br_if 1 (;@1;)"
+              },
+              {
+                "line": 192,
+                "wat": "local.get 2"
+              },
+              {
+                "line": 193,
+                "wat": "i32.load"
+              },
+              {
+                "line": 194,
+                "wat": "local.set 5"
+              },
+              {
+                "line": 195,
+                "wat": "local.get 1"
+              },
+              {
+                "line": 196,
+                "wat": "i32.load"
+              },
+              {
+                "line": 197,
+                "wat": "local.set 6"
+              },
+              {
+                "line": 198,
+                "wat": "end"
+              },
+              {
+                "line": 199,
+                "wat": "local.get 6"
+              },
+              {
+                "line": 200,
+                "wat": "i32.load offset=28"
+              },
+              {
+                "line": 201,
+                "wat": "i32.const 32767"
+              },
+              {
+                "line": 202,
+                "wat": "i32.and"
+              },
+              {
+                "line": 203,
+                "wat": "local.get 5"
+              },
+              {
+                "line": 204,
+                "wat": "i32.load offset=28"
+              },
+              {
+                "line": 205,
+                "wat": "i32.const 32767"
+              },
+              {
+                "line": 206,
+                "wat": "i32.and"
+              },
+              {
+                "line": 207,
+                "wat": "i32.lt_u"
+              },
+              {
+                "line": 208,
+                "wat": "return"
+              },
+              {
+                "line": 209,
+                "wat": "end"
+              },
+              {
+                "line": 210,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 211,
+                "wat": "i32.load8_u offset=352"
+              },
+              {
+                "line": 212,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 213,
+                "wat": "if  ;; label = @1"
+              },
+              {
+                "line": 214,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 215,
+                "wat": "call 452"
+              },
+              {
+                "line": 216,
+                "wat": "end"
+              },
+              {
+                "line": 217,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 218,
+                "wat": "f64.load offset=368"
+              },
+              {
+                "line": 219,
+                "wat": "local.set 8"
+              },
+              {
+                "line": 220,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 221,
+                "wat": "i32.load8_u offset=352"
+              },
+              {
+                "line": 222,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 223,
+                "wat": "if  ;; label = @1"
+              },
+              {
+                "line": 224,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 225,
+                "wat": "call 452"
+              },
+              {
+                "line": 226,
+                "wat": "end"
+              },
+              {
+                "line": 227,
+                "wat": "local.get 8"
+              },
+              {
+                "line": 228,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 229,
+                "wat": "f64.load offset=368"
+              },
+              {
+                "line": 230,
+                "wat": "f64.lt)"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "function": "f1219",
+        "functionLines": 417,
+        "spans": [
+          {
+            "fromLine": 1,
+            "toLine": 8,
+            "lines": [
+              {
+                "line": 1,
+                "wat": "(func (;1219;) (type 3) (param i32) (result i32)"
+              },
+              {
+                "line": 2,
+                "wat": "(local i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32 i32)"
+              },
+              {
+                "line": 3,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 4,
+                "wat": "i32.load offset=80"
+              },
+              {
+                "line": 5,
+                "wat": "local.tee 2"
+              },
+              {
+                "line": 6,
+                "wat": "if (result i32)  ;; label = @1"
+              },
+              {
+                "line": 7,
+                "wat": "local.get 2"
+              },
+              {
+                "line": 8,
+                "wat": "else"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "function": "f1434",
+        "functionLines": 63478,
+        "spans": [
+          {
+            "fromLine": 32231,
+            "toLine": 32277,
+            "lines": [
+              {
+                "line": 32231,
+                "wat": "local.get 12"
+              },
+              {
+                "line": 32232,
+                "wat": "call 1219"
+              },
+              {
+                "line": 32233,
+                "wat": "local.set 2"
+              },
+              {
+                "line": 32234,
+                "wat": "block  ;; label = @120"
+              },
+              {
+                "line": 32235,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32236,
+                "wat": "i32.load offset=12"
+              },
+              {
+                "line": 32237,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 32238,
+                "wat": "if  ;; label = @121"
+              },
+              {
+                "line": 32239,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32240,
+                "wat": "i32.load offset=8"
+              },
+              {
+                "line": 32241,
+                "wat": "local.set 1"
+              },
+              {
+                "line": 32242,
+                "wat": "br 1 (;@120;)"
+              },
+              {
+                "line": 32243,
+                "wat": "end"
+              },
+              {
+                "line": 32244,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32245,
+                "wat": "i32.const 0"
+              },
+              {
+                "line": 32246,
+                "wat": "i32.store offset=12"
+              },
+              {
+                "line": 32247,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32248,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32249,
+                "wat": "i32.load offset=8"
+              },
+              {
+                "line": 32250,
+                "wat": "i32.const 1"
+              },
+              {
+                "line": 32251,
+                "wat": "i32.add"
+              },
+              {
+                "line": 32252,
+                "wat": "local.tee 1"
+              },
+              {
+                "line": 32253,
+                "wat": "i32.store offset=8"
+              },
+              {
+                "line": 32254,
+                "wat": "end"
+              },
+              {
+                "line": 32255,
+                "wat": "local.get 2"
+              },
+              {
+                "line": 32256,
+                "wat": "local.get 1"
+              },
+              {
+                "line": 32257,
+                "wat": "i32.const 1"
+              },
+              {
+                "line": 32258,
+                "wat": "i32.add"
+              },
+              {
+                "line": 32259,
+                "wat": "local.tee 2"
+              },
+              {
+                "line": 32260,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32261,
+                "wat": "i32.load offset=4"
+              },
+              {
+                "line": 32262,
+                "wat": "i32.le_u"
+              },
+              {
+                "line": 32263,
+                "wat": "if (result i32)  ;; label = @120"
+              },
+              {
+                "line": 32264,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32265,
+                "wat": "local.get 2"
+              },
+              {
+                "line": 32266,
+                "wat": "i32.store offset=8"
+              },
+              {
+                "line": 32267,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32268,
+                "wat": "i32.load"
+              },
+              {
+                "line": 32269,
+                "wat": "local.get 1"
+              },
+              {
+                "line": 32270,
+                "wat": "i32.add"
+              },
+              {
+                "line": 32271,
+                "wat": "i32.load8_u"
+              },
+              {
+                "line": 32272,
+                "wat": "else"
+              },
+              {
+                "line": 32273,
+                "wat": "i32.const 0"
+              },
+              {
+                "line": 32274,
+                "wat": "end"
+              },
+              {
+                "line": 32275,
+                "wat": "i32.store8 offset=12"
+              },
+              {
+                "line": 32276,
+                "wat": "br 112 (;@7;)"
+              },
+              {
+                "line": 32277,
+                "wat": "end"
+              }
+            ]
+          },
+          {
+            "fromLine": 32278,
+            "toLine": 32324,
+            "lines": [
+              {
+                "line": 32278,
+                "wat": "local.get 12"
+              },
+              {
+                "line": 32279,
+                "wat": "call 1219"
+              },
+              {
+                "line": 32280,
+                "wat": "local.set 2"
+              },
+              {
+                "line": 32281,
+                "wat": "block  ;; label = @119"
+              },
+              {
+                "line": 32282,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32283,
+                "wat": "i32.load offset=12"
+              },
+              {
+                "line": 32284,
+                "wat": "i32.eqz"
+              },
+              {
+                "line": 32285,
+                "wat": "if  ;; label = @120"
+              },
+              {
+                "line": 32286,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32287,
+                "wat": "i32.load offset=8"
+              },
+              {
+                "line": 32288,
+                "wat": "local.set 1"
+              },
+              {
+                "line": 32289,
+                "wat": "br 1 (;@119;)"
+              },
+              {
+                "line": 32290,
+                "wat": "end"
+              },
+              {
+                "line": 32291,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32292,
+                "wat": "i32.const 0"
+              },
+              {
+                "line": 32293,
+                "wat": "i32.store offset=12"
+              },
+              {
+                "line": 32294,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32295,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32296,
+                "wat": "i32.load offset=8"
+              },
+              {
+                "line": 32297,
+                "wat": "i32.const 1"
+              },
+              {
+                "line": 32298,
+                "wat": "i32.add"
+              },
+              {
+                "line": 32299,
+                "wat": "local.tee 1"
+              },
+              {
+                "line": 32300,
+                "wat": "i32.store offset=8"
+              },
+              {
+                "line": 32301,
+                "wat": "end"
+              },
+              {
+                "line": 32302,
+                "wat": "local.get 2"
+              },
+              {
+                "line": 32303,
+                "wat": "local.get 1"
+              },
+              {
+                "line": 32304,
+                "wat": "i32.const 1"
+              },
+              {
+                "line": 32305,
+                "wat": "i32.add"
+              },
+              {
+                "line": 32306,
+                "wat": "local.tee 2"
+              },
+              {
+                "line": 32307,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32308,
+                "wat": "i32.load offset=4"
+              },
+              {
+                "line": 32309,
+                "wat": "i32.le_u"
+              },
+              {
+                "line": 32310,
+                "wat": "if (result i32)  ;; label = @119"
+              },
+              {
+                "line": 32311,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32312,
+                "wat": "local.get 2"
+              },
+              {
+                "line": 32313,
+                "wat": "i32.store offset=8"
+              },
+              {
+                "line": 32314,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 32315,
+                "wat": "i32.load"
+              },
+              {
+                "line": 32316,
+                "wat": "local.get 1"
+              },
+              {
+                "line": 32317,
+                "wat": "i32.add"
+              },
+              {
+                "line": 32318,
+                "wat": "i32.load8_u"
+              },
+              {
+                "line": 32319,
+                "wat": "else"
+              },
+              {
+                "line": 32320,
+                "wat": "i32.const 0"
+              },
+              {
+                "line": 32321,
+                "wat": "end"
+              },
+              {
+                "line": 32322,
+                "wat": "i32.store8 offset=13"
+              },
+              {
+                "line": 32323,
+                "wat": "br 111 (;@7;)"
+              },
+              {
+                "line": 32324,
+                "wat": "end"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "function": "f1451",
+        "functionLines": 604,
+        "spans": [
+          {
+            "fromLine": 27,
+            "toLine": 35,
+            "lines": [
+              {
+                "line": 27,
+                "wat": "local.get 2"
+              },
+              {
+                "line": 28,
+                "wat": "i32.load"
+              },
+              {
+                "line": 29,
+                "wat": "i32.load"
+              },
+              {
+                "line": 30,
+                "wat": "local.get 7"
+              },
+              {
+                "line": 31,
+                "wat": "i32.load"
+              },
+              {
+                "line": 32,
+                "wat": "local.get 4"
+              },
+              {
+                "line": 33,
+                "wat": "i32.load"
+              },
+              {
+                "line": 34,
+                "wat": "call 536"
+              },
+              {
+                "line": 35,
+                "wat": "i32.eqz"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "function": "f1971",
+        "functionLines": 24526,
+        "spans": [
+          {
+            "fromLine": 14478,
+            "toLine": 14532,
+            "lines": [
+              {
+                "line": 14478,
+                "wat": "local.get 9"
+              },
+              {
+                "line": 14479,
+                "wat": "local.get 9"
+              },
+              {
+                "line": 14480,
+                "wat": "i32.const 360"
+              },
+              {
+                "line": 14481,
+                "wat": "i32.add"
+              },
+              {
+                "line": 14482,
+                "wat": "i32.store offset=352"
+              },
+              {
+                "line": 14483,
+                "wat": "local.get 13"
+              },
+              {
+                "line": 14484,
+                "wat": "i32.load offset=160"
+              },
+              {
+                "line": 14485,
+                "wat": "local.tee 0"
+              },
+              {
+                "line": 14486,
+                "wat": "local.get 13"
+              },
+              {
+                "line": 14487,
+                "wat": "i32.load offset=152"
+              },
+              {
+                "line": 14488,
+                "wat": "local.tee 4"
+              },
+              {
+                "line": 14489,
+                "wat": "i32.const 2"
+              },
+              {
+                "line": 14490,
+                "wat": "i32.shl"
+              },
+              {
+                "line": 14491,
+                "wat": "local.tee 5"
+              },
+              {
+                "line": 14492,
+                "wat": "i32.add"
+              },
+              {
+                "line": 14493,
+                "wat": "local.set 8"
+              },
+              {
+                "line": 14494,
+                "wat": "local.get 9"
+              },
+              {
+                "line": 14495,
+                "wat": "local.get 9"
+              },
+              {
+                "line": 14496,
+                "wat": "i32.const 352"
+              },
+              {
+                "line": 14497,
+                "wat": "i32.add"
+              },
+              {
+                "line": 14498,
+                "wat": "i32.store offset=208"
+              },
+              {
+                "line": 14499,
+                "wat": "i32.const 0"
+              },
+              {
+                "line": 14500,
+                "wat": "local.set 3"
+              },
+              {
+                "line": 14501,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 14502,
+                "wat": "local.get 8"
+              },
+              {
+                "line": 14503,
+                "wat": "local.get 9"
+              },
+              {
+                "line": 14504,
+                "wat": "i32.const 208"
+              },
+              {
+                "line": 14505,
+                "wat": "i32.add"
+              },
+              {
+                "line": 14506,
+                "wat": "local.get 5"
+              },
+              {
+                "line": 14507,
+                "wat": "i32.const 5"
+              },
+              {
+                "line": 14508,
+                "wat": "i32.ge_u"
+              },
+              {
+                "line": 14509,
+                "wat": "if (result i32)  ;; label = @13"
+              },
+              {
+                "line": 14510,
+                "wat": "loop  ;; label = @14"
+              },
+              {
+                "line": 14511,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 14512,
+                "wat": "i32.const 1"
+              },
+              {
+                "line": 14513,
+                "wat": "i32.add"
+              },
+              {
+                "line": 14514,
+                "wat": "local.set 3"
+              },
+              {
+                "line": 14515,
+                "wat": "local.get 4"
+              },
+              {
+                "line": 14516,
+                "wat": "i32.const 3"
+              },
+              {
+                "line": 14517,
+                "wat": "i32.gt_u"
+              },
+              {
+                "line": 14518,
+                "wat": "local.set 0"
+              },
+              {
+                "line": 14519,
+                "wat": "local.get 4"
+              },
+              {
+                "line": 14520,
+                "wat": "i32.const 1"
+              },
+              {
+                "line": 14521,
+                "wat": "i32.shr_u"
+              },
+              {
+                "line": 14522,
+                "wat": "local.set 4"
+              },
+              {
+                "line": 14523,
+                "wat": "local.get 0"
+              },
+              {
+                "line": 14524,
+                "wat": "br_if 0 (;@14;)"
+              },
+              {
+                "line": 14525,
+                "wat": "end"
+              },
+              {
+                "line": 14526,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 14527,
+                "wat": "i32.const 1"
+              },
+              {
+                "line": 14528,
+                "wat": "i32.shl"
+              },
+              {
+                "line": 14529,
+                "wat": "else"
+              },
+              {
+                "line": 14530,
+                "wat": "i32.const 0"
+              },
+              {
+                "line": 14531,
+                "wat": "end"
+              },
+              {
+                "line": 14532,
+                "wat": "call 1451"
+              }
+            ]
+          },
+          {
+            "fromLine": 15968,
+            "toLine": 15983,
+            "lines": [
+              {
+                "line": 15968,
+                "wat": "local.get 13"
+              },
+              {
+                "line": 15969,
+                "wat": "local.get 9"
+              },
+              {
+                "line": 15970,
+                "wat": "i32.load offset=364"
+              },
+              {
+                "line": 15971,
+                "wat": "local.get 3"
+              },
+              {
+                "line": 15972,
+                "wat": "local.get 7"
+              },
+              {
+                "line": 15973,
+                "wat": "f64.load offset=8"
+              },
+              {
+                "line": 15974,
+                "wat": "f32.demote_f64"
+              },
+              {
+                "line": 15975,
+                "wat": "call 1450"
+              },
+              {
+                "line": 15976,
+                "wat": "local.get 10"
+              },
+              {
+                "line": 15977,
+                "wat": "i32.const 4"
+              },
+              {
+                "line": 15978,
+                "wat": "i32.add"
+              },
+              {
+                "line": 15979,
+                "wat": "local.tee 10"
+              },
+              {
+                "line": 15980,
+                "wat": "local.get 8"
+              },
+              {
+                "line": 15981,
+                "wat": "i32.ne"
+              },
+              {
+                "line": 15982,
+                "wat": "br_if 0 (;@11;)"
+              },
+              {
+                "line": 15983,
+                "wat": "end"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

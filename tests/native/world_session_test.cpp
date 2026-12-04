@@ -1058,6 +1058,47 @@ void recorded_native_projection(const std::filesystem::path& path) {
   }
 }
 
+void ant_hole_overlap_layers(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(28), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, actor);
+  const auto center = world.spawn_point() + core::Vec2{400, 0};
+  const auto hole = world.spawn_mob_from_catalog(w::Mob::ant_hole, w::Rarity::common, center);
+  const auto bee = world.spawn_mob_from_catalog(w::Mob::bee, w::Rarity::common, center);
+  world.profile(hole)->status.shock_until = world.elapsed() + 10;
+  world.profile(bee)->status.shock_until = world.elapsed() + 10;
+  const auto check_layers = [&](const Client& client) {
+    const auto find_mob = [&](w::Mob kind) {
+      return std::ranges::find_if(client.entities, [&](const auto& entry) {
+        return entry.second.mob_type == w::client_mob(kind);
+      });
+    };
+    const auto projected_hole = find_mob(w::Mob::ant_hole), projected_bee = find_mob(w::Mob::bee);
+    require(projected_hole != client.entities.end() && projected_bee != client.entities.end(),
+            "Overlapping hole and Bee must both reach the native client");
+    require(projected_hole->second.render_layer == 4 && projected_bee->second.render_layer == 12,
+            "The original layer sort must always draw the Bee above the hole");
+  };
+  for (const double y : {-20., 0., 20.}) {
+    world.bodies().find(bee)->position = center + core::Vec2{0, y};
+    advance(world, actor);
+    check_layers(actor);
+  }
+  Client observer(sessions);
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, observer);
+  check_layers(observer);
+}
+
 void dandelion_attachment_projection(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(26), garden(), 37, content_catalog());
@@ -1931,6 +1972,7 @@ int main() {
     recorded_damage_feedback(temporary.path);
     petal_healing_feedback(temporary.path / "petal-healing-feedback.sqlite");
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
+    ant_hole_overlap_layers(temporary.path / "ant-hole-layers.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
     shovel_effect_projection(temporary.path / "shovel.sqlite");
     restart_profile(database, identity);

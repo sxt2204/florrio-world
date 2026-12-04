@@ -12,6 +12,9 @@ namespace {
 bool solid(const EntityProfile& value) {
   return value.kind == EntityKind::player || value.kind == EntityKind::mob;
 }
+bool blocks_body_overlap(const EntityProfile& value) {
+  return solid(value) && value.mob != Mob::ant_hole;
+}
 }  // namespace
 
 bool WorldInstance::mob_underground(core::EntityId entity) const {
@@ -28,7 +31,8 @@ core::QuadTree* WorldInstance::prepare_mob_placement(MobPlacementIndex* placemen
   if (!placement->ready) {
     entity_index_.clear();
     store_.for_each([&](const sim::Body& body) {
-      if (const auto* value = profile(body.id); body.alive && value && solid(*value)) {
+      if (const auto* value = profile(body.id);
+          body.alive && value && blocks_body_overlap(*value)) {
         entity_index_.insert(body.id.slot, core::aabb_around(body.position, value->radius));
       }
     });
@@ -47,7 +51,7 @@ bool WorldInstance::position_available(core::Vec2 position, double radius, core:
       return false;
     }
     const auto* other = profile(body.id);
-    return other && solid(*other) && mob_underground(body.id) == underground_worm &&
+    return other && blocks_body_overlap(*other) && mob_underground(body.id) == underground_worm &&
            (!underground_worm || other->mob == Mob::worm) &&
            core::overlaps(position, radius + 0.01, body.position, other->radius);
   };
@@ -160,6 +164,11 @@ void WorldInstance::resolve_body_collisions(double dt) {
   entity_index_.clear();
   auto brain = mob_brains_.cbegin();
   for (auto& [id, value] : profiles_) {
+    // An Ant Hole is damageable but has no overlap separation or collision
+    // impulse response, including against its own centre-spawned ants.
+    if (value.mob == Mob::ant_hole) {
+      continue;
+    }
     const bool body_solid = solid(value);
     if (!body_solid && !(value.kind == EntityKind::petal && value.orbit) &&
         !(value.kind == EntityKind::projectile && value.lifetime > 0 &&
@@ -180,13 +189,13 @@ void WorldInstance::resolve_body_collisions(double dt) {
     if (value.status.burrow_until > elapsed_ ||
         (underground && value.mob != Mob::worm) ||
         (value.kind == EntityKind::player && map_->shortcut(body->position))) continue;
-    // Legacy's Rock/Boulder, Cactus and Ant Hole have no mass participation.
-    const bool fixed = body_solid &&
-        (value.map_object != MapObjectKind::none || value.mob == Mob::rock ||
-         value.mob == Mob::cactus || value.mob == Mob::ant_hole || value.mob == Mob::sponge ||
-         (value.kind == EntityKind::mob && catalog_ &&
-          behavior(value.mob).mechanic("immovable", 0) != 0) ||
-         (value.mob == Mob::worm && !underground));
+    // Fixed bodies participate in contact response without receiving impulses.
+    const bool fixed =
+        body_solid && (value.map_object != MapObjectKind::none || value.mob == Mob::rock ||
+                       value.mob == Mob::cactus || value.mob == Mob::sponge ||
+                       (value.kind == EntityKind::mob && catalog_ &&
+                        behavior(value.mob).mechanic("immovable", 0) != 0) ||
+                       (value.mob == Mob::worm && !underground));
     const auto velocity = body_solid
         ? (body->position - value.previous_position - value.knockback_displacement) / dt +
               value.knockback

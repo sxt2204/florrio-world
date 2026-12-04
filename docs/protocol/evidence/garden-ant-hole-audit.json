@@ -1,0 +1,5178 @@
+{
+  "schema": "world.garden-ant-hole-audit/1",
+  "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "method": [
+    "Use the explicitly frozen current codec independently for every physical socket.",
+    "Identify mobs through supported full component masks and checked following boundaries.",
+    "Order same-epoch records by server tick; deduplicate full identities across sockets.",
+    "Read health only through exact already-identified hole handles (current sparse field11).",
+    "Associate a first ant full at precisely the stationary hole center with that release batch.",
+    "Selected motion windows use native monotonic milliseconds field85 and update mob_state35.",
+    "Preserve normalized health bytes and source locations; do not infer exact real HP."
+  ],
+  "limitations": [
+    "Known-layout scanning does not recover all entities or prove a missing entity never existed.",
+    "Arriving header flags signify entry into projection, which may be view entry rather than birth.",
+    "The initial 3/2/1 ant attribution comes from wiki and matching nearby observed composition.",
+    "A sudden health jump crosses many release thresholds, preventing independent threshold fits.",
+    "Unusual samples show same-rarity and one-lower ants; a 50% rarity split is only a local fit.",
+    "Server tick is retained for ordering; receive-time delay must not be used as a fixed simulation clock.",
+    "This capture sees 24 additional Soldiers per hole versus 25 implied by the English lifetime total26."
+  ],
+  "recordings": [
+    {
+      "recording": "data/local/recording/Garden-2",
+      "eventsSha256": "61fe8a7c806b7e5c477a1cce29ab881f34f7b5a92ebd4c5a10530f60121b994a",
+      "worldSnapshots": 15667,
+      "connections": {
+        "page:89064.49": 114,
+        "page:89064.50": 44,
+        "page:89064.52": 357,
+        "page:89064.53": 304,
+        "page:89064.54": 166,
+        "page:89064.55": 119,
+        "page:89064.56": 113,
+        "page:89064.58": 3135,
+        "page:89064.59": 3047,
+        "page:89064.60": 2959,
+        "page:89064.61": 2890,
+        "page:89064.63": 2419
+      },
+      "firstAntTypeCounts": {
+        "ant_baby": {
+          "common": 6,
+          "unusual": 9,
+          "rare": 5,
+          "epic": 4,
+          "legendary": 18,
+          "mythic": 2
+        },
+        "ant_soldier": {
+          "common": 5,
+          "unusual": 8,
+          "rare": 4,
+          "epic": 5,
+          "legendary": 15,
+          "mythic": 1
+        },
+        "ant_worker": {
+          "common": 5,
+          "unusual": 8,
+          "rare": 10,
+          "epic": 8,
+          "legendary": 17,
+          "mythic": 4
+        }
+      },
+      "holes": [
+        {
+          "handle": 8136615,
+          "firstObserved": {
+            "sequence": 10050,
+            "connection": "page:89064.60",
+            "relativeMs": 151784,
+            "wallTimeMs": 1796382905596.168,
+            "epoch": 1,
+            "tick": 952348,
+            "handle": 8136615,
+            "offset": 484,
+            "endOffset": 530,
+            "header": 5,
+            "flags": 65,
+            "componentMask": 21610,
+            "x": 15371.173828125,
+            "y": 45123.25,
+            "radius": 60.0,
+            "healthBytes": [
+              255,
+              0,
+              2
+            ],
+            "mob": {
+              "type": 9,
+              "rarity": 2,
+              "flags": 0
+            }
+          },
+          "healthChanges": [
+            {
+              "sequence": 10050,
+              "connection": "page:89064.60",
+              "relativeMs": 151784,
+              "wallTimeMs": 1796382905596.168,
+              "epoch": 1,
+              "tick": 952348,
+              "handle": 8136615,
+              "offset": 484,
+              "endOffset": 530,
+              "header": 5,
+              "flags": 65,
+              "componentMask": 21610,
+              "x": 15371.173828125,
+              "y": 45123.25,
+              "radius": 60.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 9,
+                "rarity": 2,
+                "flags": 0
+              },
+              "healthByte": 255
+            }
+          ],
+          "exactCenterReleaseCounts": {},
+          "exactCenterReleaseRarities": {},
+          "batches": [],
+          "nearbyOnFirstView": {
+            "radius": 60,
+            "counts": {},
+            "entities": [],
+            "limitation": "Same-view proximity and arriving flags do not establish birth or summoner identity."
+          }
+        },
+        {
+          "handle": 10428860,
+          "firstObserved": {
+            "sequence": 13874,
+            "connection": "page:89064.59",
+            "relativeMs": 174569,
+            "wallTimeMs": 1796382928381.573,
+            "epoch": 1,
+            "tick": 953163,
+            "handle": 10428860,
+            "offset": 293,
+            "endOffset": 339,
+            "header": 5,
+            "flags": 65,
+            "componentMask": 21610,
+            "x": 9431.818359375,
+            "y": 57340.1796875,
+            "radius": 76.0,
+            "healthBytes": [
+              255,
+              0,
+              2
+            ],
+            "mob": {
+              "type": 9,
+              "rarity": 3,
+              "flags": 0
+            }
+          },
+          "healthChanges": [
+            {
+              "sequence": 13874,
+              "connection": "page:89064.59",
+              "relativeMs": 174569,
+              "wallTimeMs": 1796382928381.573,
+              "epoch": 1,
+              "tick": 953163,
+              "handle": 10428860,
+              "offset": 293,
+              "endOffset": 339,
+              "header": 5,
+              "flags": 65,
+              "componentMask": 21610,
+              "x": 9431.818359375,
+              "y": 57340.1796875,
+              "radius": 76.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 9,
+                "rarity": 3,
+                "flags": 0
+              },
+              "healthByte": 255
+            }
+          ],
+          "exactCenterReleaseCounts": {},
+          "exactCenterReleaseRarities": {},
+          "batches": [],
+          "nearbyOnFirstView": {
+            "radius": 60,
+            "counts": {},
+            "entities": [],
+            "limitation": "Same-view proximity and arriving flags do not establish birth or summoner identity."
+          }
+        },
+        {
+          "handle": 11379116,
+          "firstObserved": {
+            "sequence": 7066,
+            "connection": "page:89064.59",
+            "relativeMs": 133862,
+            "wallTimeMs": 1796382887674.836,
+            "epoch": 1,
+            "tick": 951707,
+            "handle": 11379116,
+            "offset": 782,
+            "endOffset": 828,
+            "header": 5,
+            "flags": 65,
+            "componentMask": 21610,
+            "x": 30101.111328125,
+            "y": 28553.470703125,
+            "radius": 48.0,
+            "healthBytes": [
+              255,
+              0,
+              2
+            ],
+            "mob": {
+              "type": 9,
+              "rarity": 1,
+              "flags": 0
+            }
+          },
+          "healthChanges": [
+            {
+              "sequence": 7066,
+              "connection": "page:89064.59",
+              "relativeMs": 133862,
+              "wallTimeMs": 1796382887674.836,
+              "epoch": 1,
+              "tick": 951707,
+              "handle": 11379116,
+              "offset": 782,
+              "endOffset": 828,
+              "header": 5,
+              "flags": 65,
+              "componentMask": 21610,
+              "x": 30101.111328125,
+              "y": 28553.470703125,
+              "radius": 48.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 9,
+                "rarity": 1,
+                "flags": 0
+              },
+              "healthByte": 255
+            }
+          ],
+          "exactCenterReleaseCounts": {},
+          "exactCenterReleaseRarities": {},
+          "batches": [],
+          "nearbyOnFirstView": {
+            "radius": 60,
+            "counts": {},
+            "entities": [],
+            "limitation": "Same-view proximity and arriving flags do not establish birth or summoner identity."
+          }
+        },
+        {
+          "handle": 11605457,
+          "firstObserved": {
+            "sequence": 6768,
+            "connection": "page:89064.60",
+            "relativeMs": 131964,
+            "wallTimeMs": 1796382885776.75,
+            "epoch": 1,
+            "tick": 951644,
+            "handle": 11605457,
+            "offset": 369,
+            "endOffset": 415,
+            "header": 5,
+            "flags": 65,
+            "componentMask": 21610,
+            "x": 30021.947265625,
+            "y": 25588.56640625,
+            "radius": 48.0,
+            "healthBytes": [
+              255,
+              0,
+              2
+            ],
+            "mob": {
+              "type": 9,
+              "rarity": 1,
+              "flags": 0
+            }
+          },
+          "healthChanges": [
+            {
+              "sequence": 6768,
+              "connection": "page:89064.60",
+              "relativeMs": 131964,
+              "wallTimeMs": 1796382885776.75,
+              "epoch": 1,
+              "tick": 951644,
+              "handle": 11605457,
+              "offset": 369,
+              "endOffset": 415,
+              "header": 5,
+              "flags": 65,
+              "componentMask": 21610,
+              "x": 30021.947265625,
+              "y": 25588.56640625,
+              "radius": 48.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 9,
+                "rarity": 1,
+                "flags": 0
+              },
+              "healthByte": 255
+            }
+          ],
+          "exactCenterReleaseCounts": {},
+          "exactCenterReleaseRarities": {},
+          "batches": [],
+          "nearbyOnFirstView": {
+            "radius": 60,
+            "counts": {},
+            "entities": [],
+            "limitation": "Same-view proximity and arriving flags do not establish birth or summoner identity."
+          }
+        }
+      ],
+      "motionCases": [],
+      "queen": null,
+      "canvasSegments": [
+        {
+          "file": "canvas/2b844f5d-1525-44ad-af3c-5acdfabfbe42.webm",
+          "fromMs": 31458.5,
+          "toMs": 32907.10009765625
+        },
+        {
+          "file": "canvas/8f60e198-22f3-4b8b-82da-d46702210b7e.webm",
+          "fromMs": 33120.5,
+          "toMs": 63449.89990234375
+        },
+        {
+          "file": "canvas/4a6a3ebb-639f-4fd1-b826-18b239c0def8.webm",
+          "fromMs": 63982.60009765625,
+          "toMs": 94449.5
+        },
+        {
+          "file": "canvas/b8387182-369b-4ee9-8ac8-5c580e187047.webm",
+          "fromMs": 94887.80004882812,
+          "toMs": 124950.60009765625
+        },
+        {
+          "file": "canvas/f447ae2f-d254-4239-b4dd-8a113a590a1f.webm",
+          "fromMs": 125265.80004882812,
+          "toMs": 155450.19995117188
+        },
+        {
+          "file": "canvas/87fe3a87-c298-4a43-bb59-b30edbbd666f.webm",
+          "fromMs": 155692.89990234375,
+          "toMs": 185950.19995117188
+        },
+        {
+          "file": "canvas/d3f949b4-8de3-48ec-b952-ee4d195dc632.webm",
+          "fromMs": 186248.39990234375,
+          "toMs": 216451.30004882812
+        },
+        {
+          "file": "canvas/73a93d79-29ab-4599-ae9e-05ad7aceb639.webm",
+          "fromMs": 216688.19995117188,
+          "toMs": 246949.80004882812
+        },
+        {
+          "file": "canvas/e1fa4656-3015-4090-b3e1-b037210deef0.webm",
+          "fromMs": 247307,
+          "toMs": 277449.89990234375
+        },
+        {
+          "file": "canvas/7385e804-7ac7-472d-bf4b-f53180840efe.webm",
+          "fromMs": 277687.1999511719,
+          "toMs": 307951.8000488281
+        },
+        {
+          "file": "canvas/2788bb37-9530-4c44-b197-dc5f4e7efb37.webm",
+          "fromMs": 308310.6999511719,
+          "toMs": 338450.39990234375
+        },
+        {
+          "file": "canvas/3afa95a1-adb3-4969-8d0b-860ca96f3ad5.webm",
+          "fromMs": 338692.3000488281,
+          "toMs": 368950.8000488281
+        },
+        {
+          "file": "canvas/1f046c91-d297-4956-a0e7-d7c7948b0ca8.webm",
+          "fromMs": 369223.8000488281,
+          "toMs": 399449.39990234375
+        },
+        {
+          "file": "canvas/4e239886-8489-48fc-a98f-eb9dde81b061.webm",
+          "fromMs": 399771.60009765625,
+          "toMs": 429949.39990234375
+        },
+        {
+          "file": "canvas/c5a95732-0581-4479-b353-d88bf0897c82.webm",
+          "fromMs": 430235.1999511719,
+          "toMs": 460451.1999511719
+        },
+        {
+          "file": "canvas/562a6f78-99c8-470c-ac92-ccc1e0463836.webm",
+          "fromMs": 460705.60009765625,
+          "toMs": 490949.89990234375
+        },
+        {
+          "file": "canvas/a71f552e-2272-49bc-aaf7-e1c4da55c800.webm",
+          "fromMs": 491196.60009765625,
+          "toMs": 519118
+        }
+      ]
+    },
+    {
+      "recording": "data/local/recording/Garden-AntHole",
+      "eventsSha256": "0b1a3ad312451545a415e8ee674632f1bf27857a88e41a64a18a7f842302a9d1",
+      "worldSnapshots": 2971,
+      "connections": {
+        "page:89064.78": 890,
+        "page:89064.82": 620,
+        "page:89064.83": 519,
+        "page:89064.84": 483,
+        "page:89064.85": 459
+      },
+      "firstAntTypeCounts": {
+        "ant_baby": {
+          "common": 10,
+          "unusual": 6
+        },
+        "ant_queen": {
+          "common": 1,
+          "unusual": 1
+        },
+        "ant_soldier": {
+          "common": 44,
+          "unusual": 12
+        },
+        "ant_worker": {
+          "common": 14,
+          "unusual": 7
+        },
+        "digger": {
+          "common": 1
+        }
+      },
+      "holes": [
+        {
+          "handle": 11241916,
+          "firstObserved": {
+            "sequence": 4939,
+            "connection": "page:89064.83",
+            "relativeMs": 80970,
+            "wallTimeMs": 1796383440098.0698,
+            "epoch": 1,
+            "tick": 971273,
+            "handle": 11241916,
+            "offset": 378,
+            "endOffset": 424,
+            "header": 7,
+            "flags": 67,
+            "componentMask": 21610,
+            "x": 23118.89453125,
+            "y": 23050.994140625,
+            "radius": 40.0,
+            "healthBytes": [
+              255,
+              0,
+              2
+            ],
+            "mob": {
+              "type": 9,
+              "rarity": 0,
+              "flags": 0
+            }
+          },
+          "healthChanges": [
+            {
+              "sequence": 4939,
+              "connection": "page:89064.83",
+              "relativeMs": 80970,
+              "wallTimeMs": 1796383440098.0698,
+              "epoch": 1,
+              "tick": 971273,
+              "handle": 11241916,
+              "offset": 378,
+              "endOffset": 424,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21610,
+              "x": 23118.89453125,
+              "y": 23050.994140625,
+              "radius": 40.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 9,
+                "rarity": 0,
+                "flags": 0
+              },
+              "healthByte": 255
+            },
+            {
+              "sequence": 10430,
+              "connection": "page:89064.85",
+              "relativeMs": 115787,
+              "wallTimeMs": 1796383474914.3389,
+              "epoch": 1,
+              "tick": 972495,
+              "handle": 11241916,
+              "offset": 610,
+              "endOffset": 620,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 0,
+                "28": 1
+              },
+              "healthByte": 0
+            }
+          ],
+          "exactCenterReleaseCounts": {
+            "ant_baby": 2,
+            "ant_queen": 1,
+            "ant_soldier": 24,
+            "ant_worker": 6,
+            "digger": 1
+          },
+          "exactCenterReleaseRarities": {
+            "ant_baby": {
+              "common": 2
+            },
+            "ant_queen": {
+              "common": 1
+            },
+            "ant_soldier": {
+              "common": 24
+            },
+            "ant_worker": {
+              "common": 6
+            },
+            "digger": {
+              "common": 1
+            }
+          },
+          "batches": [
+            {
+              "tick": 972495,
+              "counts": {
+                "ant_baby": 2,
+                "ant_queen": 1,
+                "ant_soldier": 24,
+                "ant_worker": 6,
+                "digger": 1
+              },
+              "rarities": {
+                "ant_baby": {
+                  "common": 2
+                },
+                "ant_queen": {
+                  "common": 1
+                },
+                "ant_soldier": {
+                  "common": 24
+                },
+                "ant_worker": {
+                  "common": 6
+                },
+                "digger": {
+                  "common": 1
+                }
+              },
+              "previousHealthByte": 255,
+              "currentHealthByte": 0,
+              "maximumCenterOffset": 0.0,
+              "entities": [
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 6498162,
+                  "offset": 1760,
+                  "endOffset": 1807,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 7486173,
+                  "offset": 2845,
+                  "endOffset": 2892,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 7715843,
+                  "offset": 2924,
+                  "endOffset": 2971,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 7848137,
+                  "offset": 3108,
+                  "endOffset": 3155,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 8234529,
+                  "offset": 1697,
+                  "endOffset": 1744,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 8628740,
+                  "offset": 1914,
+                  "endOffset": 1961,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 9385709,
+                  "offset": 2655,
+                  "endOffset": 2702,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 9417180,
+                  "offset": 2434,
+                  "endOffset": 2481,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 40.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 8,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 9536941,
+                  "offset": 299,
+                  "endOffset": 346,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 9545687,
+                  "offset": 1807,
+                  "endOffset": 1854,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 9613455,
+                  "offset": 2261,
+                  "endOffset": 2308,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 9615984,
+                  "offset": 2798,
+                  "endOffset": 2845,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 10033362,
+                  "offset": 1173,
+                  "endOffset": 1220,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 10104216,
+                  "offset": 2097,
+                  "endOffset": 2144,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 10267350,
+                  "offset": 1980,
+                  "endOffset": 2027,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 10334200,
+                  "offset": 2214,
+                  "endOffset": 2261,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 10454321,
+                  "offset": 167,
+                  "endOffset": 214,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 10619501,
+                  "offset": 666,
+                  "endOffset": 713,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 10665013,
+                  "offset": 2971,
+                  "endOffset": 3018,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11088240,
+                  "offset": 2340,
+                  "endOffset": 2387,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 50.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 32,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11178626,
+                  "offset": 954,
+                  "endOffset": 1001,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11306308,
+                  "offset": 233,
+                  "endOffset": 280,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11306512,
+                  "offset": 346,
+                  "endOffset": 393,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11514310,
+                  "offset": 2387,
+                  "endOffset": 2434,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11733043,
+                  "offset": 512,
+                  "endOffset": 559,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11772264,
+                  "offset": 1583,
+                  "endOffset": 1630,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 11835733,
+                  "offset": 1220,
+                  "endOffset": 1267,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 17.5,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 5,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 12228445,
+                  "offset": 1107,
+                  "endOffset": 1154,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 12361733,
+                  "offset": 1451,
+                  "endOffset": 1498,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 17.5,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 5,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 12721078,
+                  "offset": 1318,
+                  "endOffset": 1365,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 12944976,
+                  "offset": 430,
+                  "endOffset": 477,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 13173240,
+                  "offset": 76,
+                  "endOffset": 123,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 13213751,
+                  "offset": 1498,
+                  "endOffset": 1545,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10430,
+                  "connection": "page:89064.85",
+                  "relativeMs": 115787,
+                  "wallTimeMs": 1796383474914.3389,
+                  "epoch": 1,
+                  "tick": 972495,
+                  "handle": 13995888,
+                  "offset": 891,
+                  "endOffset": 938,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23118.89453125,
+                  "y": 23050.994140625,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                }
+              ]
+            }
+          ],
+          "nearbyOnFirstView": {
+            "radius": 60,
+            "counts": {
+              "ant_baby": 3,
+              "ant_soldier": 1,
+              "ant_worker": 2
+            },
+            "entities": [
+              {
+                "sequence": 4939,
+                "connection": "page:89064.83",
+                "relativeMs": 80970,
+                "wallTimeMs": 1796383440098.0698,
+                "epoch": 1,
+                "tick": 971273,
+                "handle": 7911494,
+                "offset": 2027,
+                "endOffset": 2074,
+                "header": 7,
+                "flags": 67,
+                "componentMask": 21866,
+                "x": 23155.263671875,
+                "y": 23036.603515625,
+                "radius": 17.5,
+                "healthBytes": [
+                  255,
+                  0,
+                  2
+                ],
+                "mob": {
+                  "type": 5,
+                  "rarity": 0,
+                  "flags": 0
+                }
+              },
+              {
+                "sequence": 4939,
+                "connection": "page:89064.83",
+                "relativeMs": 80970,
+                "wallTimeMs": 1796383440098.0698,
+                "epoch": 1,
+                "tick": 971273,
+                "handle": 9506747,
+                "offset": 685,
+                "endOffset": 732,
+                "header": 7,
+                "flags": 67,
+                "componentMask": 21866,
+                "x": 23105.626953125,
+                "y": 23032.265625,
+                "radius": 20.0,
+                "healthBytes": [
+                  255,
+                  0,
+                  2
+                ],
+                "mob": {
+                  "type": 7,
+                  "rarity": 0,
+                  "flags": 0
+                }
+              },
+              {
+                "sequence": 4939,
+                "connection": "page:89064.83",
+                "relativeMs": 80970,
+                "wallTimeMs": 1796383440098.0698,
+                "epoch": 1,
+                "tick": 971273,
+                "handle": 9648521,
+                "offset": 2090,
+                "endOffset": 2137,
+                "header": 7,
+                "flags": 67,
+                "componentMask": 21866,
+                "x": 23079.072265625,
+                "y": 23062.1796875,
+                "radius": 20.0,
+                "healthBytes": [
+                  255,
+                  0,
+                  2
+                ],
+                "mob": {
+                  "type": 6,
+                  "rarity": 0,
+                  "flags": 0
+                }
+              },
+              {
+                "sequence": 4939,
+                "connection": "page:89064.83",
+                "relativeMs": 80970,
+                "wallTimeMs": 1796383440098.0698,
+                "epoch": 1,
+                "tick": 971273,
+                "handle": 11277214,
+                "offset": 866,
+                "endOffset": 913,
+                "header": 7,
+                "flags": 67,
+                "componentMask": 21866,
+                "x": 23128.083984375,
+                "y": 23013.72265625,
+                "radius": 17.5,
+                "healthBytes": [
+                  255,
+                  0,
+                  2
+                ],
+                "mob": {
+                  "type": 5,
+                  "rarity": 0,
+                  "flags": 0
+                }
+              },
+              {
+                "sequence": 4939,
+                "connection": "page:89064.83",
+                "relativeMs": 80970,
+                "wallTimeMs": 1796383440098.0698,
+                "epoch": 1,
+                "tick": 971273,
+                "handle": 11311265,
+                "offset": 1015,
+                "endOffset": 1062,
+                "header": 7,
+                "flags": 67,
+                "componentMask": 21866,
+                "x": 23128.015625,
+                "y": 23082.890625,
+                "radius": 17.5,
+                "healthBytes": [
+                  255,
+                  0,
+                  2
+                ],
+                "mob": {
+                  "type": 5,
+                  "rarity": 0,
+                  "flags": 0
+                }
+              },
+              {
+                "sequence": 4939,
+                "connection": "page:89064.83",
+                "relativeMs": 80970,
+                "wallTimeMs": 1796383440098.0698,
+                "epoch": 1,
+                "tick": 971273,
+                "handle": 14715419,
+                "offset": 440,
+                "endOffset": 487,
+                "header": 7,
+                "flags": 67,
+                "componentMask": 21866,
+                "x": 23129.736328125,
+                "y": 23064.072265625,
+                "radius": 20.0,
+                "healthBytes": [
+                  255,
+                  0,
+                  2
+                ],
+                "mob": {
+                  "type": 6,
+                  "rarity": 0,
+                  "flags": 0
+                }
+              }
+            ],
+            "limitation": "Same-view proximity and arriving flags do not establish birth or summoner identity."
+          }
+        },
+        {
+          "handle": 12197980,
+          "firstObserved": {
+            "sequence": 4119,
+            "connection": "page:89064.83",
+            "relativeMs": 75951,
+            "wallTimeMs": 1796383435079.019,
+            "epoch": 1,
+            "tick": 971098,
+            "handle": 12197980,
+            "offset": 4410,
+            "endOffset": 4456,
+            "header": 5,
+            "flags": 65,
+            "componentMask": 21610,
+            "x": 23195.578125,
+            "y": 22117.19921875,
+            "radius": 48.0,
+            "healthBytes": [
+              255,
+              0,
+              2
+            ],
+            "mob": {
+              "type": 9,
+              "rarity": 1,
+              "flags": 0
+            }
+          },
+          "healthChanges": [
+            {
+              "sequence": 4119,
+              "connection": "page:89064.83",
+              "relativeMs": 75951,
+              "wallTimeMs": 1796383435079.019,
+              "epoch": 1,
+              "tick": 971098,
+              "handle": 12197980,
+              "offset": 4410,
+              "endOffset": 4456,
+              "header": 5,
+              "flags": 65,
+              "componentMask": 21610,
+              "x": 23195.578125,
+              "y": 22117.19921875,
+              "radius": 48.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 9,
+                "rarity": 1,
+                "flags": 0
+              },
+              "healthByte": 255
+            },
+            {
+              "sequence": 7164,
+              "connection": "page:89064.83",
+              "relativeMs": 94973,
+              "wallTimeMs": 1796383454099.935,
+              "epoch": 1,
+              "tick": 971768,
+              "handle": 12197980,
+              "offset": 635,
+              "endOffset": 643,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 254
+              },
+              "healthByte": 254
+            },
+            {
+              "sequence": 7512,
+              "connection": "page:89064.82",
+              "relativeMs": 97079,
+              "wallTimeMs": 1796383456200.012,
+              "epoch": 1,
+              "tick": 971792,
+              "handle": 12197980,
+              "offset": 607,
+              "endOffset": 615,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 253
+              },
+              "healthByte": 253
+            },
+            {
+              "sequence": 7714,
+              "connection": "page:89064.85",
+              "relativeMs": 98137,
+              "wallTimeMs": 1796383457264.9238,
+              "epoch": 1,
+              "tick": 971880,
+              "handle": 12197980,
+              "offset": 627,
+              "endOffset": 635,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 252
+              },
+              "healthByte": 252
+            },
+            {
+              "sequence": 7846,
+              "connection": "page:89064.84",
+              "relativeMs": 98991,
+              "wallTimeMs": 1796383458114.116,
+              "epoch": 1,
+              "tick": 971889,
+              "handle": 12197980,
+              "offset": 641,
+              "endOffset": 649,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 251
+              },
+              "healthByte": 251
+            },
+            {
+              "sequence": 7957,
+              "connection": "page:89064.82",
+              "relativeMs": 99693,
+              "wallTimeMs": 1796383458820.105,
+              "epoch": 1,
+              "tick": 971927,
+              "handle": 12197980,
+              "offset": 607,
+              "endOffset": 615,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 250
+              },
+              "healthByte": 250
+            },
+            {
+              "sequence": 8031,
+              "connection": "page:89064.83",
+              "relativeMs": 100056,
+              "wallTimeMs": 1796383459183.126,
+              "epoch": 1,
+              "tick": 971948,
+              "handle": 12197980,
+              "offset": 580,
+              "endOffset": 588,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 249
+              },
+              "healthByte": 249
+            },
+            {
+              "sequence": 8179,
+              "connection": "page:89064.78",
+              "relativeMs": 101160,
+              "wallTimeMs": 1796383460287.209,
+              "epoch": 1,
+              "tick": 971981,
+              "handle": 12197980,
+              "offset": 557,
+              "endOffset": 565,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 248
+              },
+              "healthByte": 248
+            },
+            {
+              "sequence": 8454,
+              "connection": "page:89064.84",
+              "relativeMs": 102717,
+              "wallTimeMs": 1796383461844.884,
+              "epoch": 1,
+              "tick": 972019,
+              "handle": 12197980,
+              "offset": 532,
+              "endOffset": 540,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 247
+              },
+              "healthByte": 247
+            },
+            {
+              "sequence": 8488,
+              "connection": "page:89064.84",
+              "relativeMs": 102883,
+              "wallTimeMs": 1796383462010.4019,
+              "epoch": 1,
+              "tick": 972039,
+              "handle": 12197980,
+              "offset": 553,
+              "endOffset": 561,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 246
+              },
+              "healthByte": 246
+            },
+            {
+              "sequence": 8695,
+              "connection": "page:89064.84",
+              "relativeMs": 104823,
+              "wallTimeMs": 1796383463950.0378,
+              "epoch": 1,
+              "tick": 972099,
+              "handle": 12197980,
+              "offset": 537,
+              "endOffset": 545,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 245
+              },
+              "healthByte": 245
+            },
+            {
+              "sequence": 8878,
+              "connection": "page:89064.85",
+              "relativeMs": 106399,
+              "wallTimeMs": 1796383465526.5256,
+              "epoch": 1,
+              "tick": 972160,
+              "handle": 12197980,
+              "offset": 545,
+              "endOffset": 553,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 244
+              },
+              "healthByte": 244
+            },
+            {
+              "sequence": 8947,
+              "connection": "page:89064.85",
+              "relativeMs": 107036,
+              "wallTimeMs": 1796383466163.1877,
+              "epoch": 1,
+              "tick": 972185,
+              "handle": 12197980,
+              "offset": 592,
+              "endOffset": 600,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 243
+              },
+              "healthByte": 243
+            },
+            {
+              "sequence": 8956,
+              "connection": "page:89064.85",
+              "relativeMs": 107115,
+              "wallTimeMs": 1796383466242.2908,
+              "epoch": 1,
+              "tick": 972190,
+              "handle": 12197980,
+              "offset": 898,
+              "endOffset": 906,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 108
+              },
+              "healthByte": 108
+            },
+            {
+              "sequence": 10023,
+              "connection": "page:89064.84",
+              "relativeMs": 113455,
+              "wallTimeMs": 1796383472582.0151,
+              "epoch": 1,
+              "tick": 972379,
+              "handle": 12197980,
+              "offset": 536,
+              "endOffset": 544,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 107
+              },
+              "healthByte": 107
+            },
+            {
+              "sequence": 10082,
+              "connection": "page:89064.84",
+              "relativeMs": 113659,
+              "wallTimeMs": 1796383472786.683,
+              "epoch": 1,
+              "tick": 972434,
+              "handle": 12197980,
+              "offset": 530,
+              "endOffset": 538,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 106
+              },
+              "healthByte": 106
+            },
+            {
+              "sequence": 10120,
+              "connection": "page:89064.78",
+              "relativeMs": 113952,
+              "wallTimeMs": 1796383473078.81,
+              "epoch": 1,
+              "tick": 972436,
+              "handle": 12197980,
+              "offset": 800,
+              "endOffset": 810,
+              "header": 76,
+              "flags": 8,
+              "fields": {
+                "11": 0,
+                "28": 1
+              },
+              "healthByte": 0
+            }
+          ],
+          "exactCenterReleaseCounts": {
+            "ant_baby": 2,
+            "ant_queen": 1,
+            "ant_soldier": 24,
+            "ant_worker": 6
+          },
+          "exactCenterReleaseRarities": {
+            "ant_baby": {
+              "common": 1,
+              "unusual": 1
+            },
+            "ant_queen": {
+              "unusual": 1
+            },
+            "ant_soldier": {
+              "common": 14,
+              "unusual": 10
+            },
+            "ant_worker": {
+              "common": 2,
+              "unusual": 4
+            }
+          },
+          "batches": [
+            {
+              "tick": 972039,
+              "counts": {
+                "ant_baby": 1
+              },
+              "rarities": {
+                "ant_baby": {
+                  "unusual": 1
+                }
+              },
+              "previousHealthByte": 247,
+              "currentHealthByte": 246,
+              "maximumCenterOffset": 0.0,
+              "entities": [
+                {
+                  "sequence": 8488,
+                  "connection": "page:89064.84",
+                  "relativeMs": 102883,
+                  "wallTimeMs": 1796383462010.4019,
+                  "epoch": 1,
+                  "tick": 972039,
+                  "handle": 12915764,
+                  "offset": 366,
+                  "endOffset": 413,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 21.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 5,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                }
+              ]
+            },
+            {
+              "tick": 972190,
+              "counts": {
+                "ant_baby": 1,
+                "ant_soldier": 8,
+                "ant_worker": 6
+              },
+              "rarities": {
+                "ant_baby": {
+                  "common": 1
+                },
+                "ant_soldier": {
+                  "common": 4,
+                  "unusual": 4
+                },
+                "ant_worker": {
+                  "common": 2,
+                  "unusual": 4
+                }
+              },
+              "previousHealthByte": 243,
+              "currentHealthByte": 108,
+              "maximumCenterOffset": 0.0,
+              "entities": [
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 7648169,
+                  "offset": 1424,
+                  "endOffset": 1471,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 7776649,
+                  "offset": 1036,
+                  "endOffset": 1083,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 8270577,
+                  "offset": 1358,
+                  "endOffset": 1405,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 8563266,
+                  "offset": 1118,
+                  "endOffset": 1165,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 17.5,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 5,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 8595669,
+                  "offset": 989,
+                  "endOffset": 1036,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 9213459,
+                  "offset": 711,
+                  "endOffset": 758,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 9224142,
+                  "offset": 1609,
+                  "endOffset": 1656,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 9253532,
+                  "offset": 1311,
+                  "endOffset": 1358,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 9899641,
+                  "offset": 423,
+                  "endOffset": 470,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 10399741,
+                  "offset": 1248,
+                  "endOffset": 1295,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 10457107,
+                  "offset": 534,
+                  "endOffset": 581,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 12031264,
+                  "offset": 664,
+                  "endOffset": 711,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 12977110,
+                  "offset": 124,
+                  "endOffset": 171,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 13698062,
+                  "offset": 171,
+                  "endOffset": 218,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 6,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 8956,
+                  "connection": "page:89064.85",
+                  "relativeMs": 107115,
+                  "wallTimeMs": 1796383466242.2908,
+                  "epoch": 1,
+                  "tick": 972190,
+                  "handle": 14254504,
+                  "offset": 43,
+                  "endOffset": 90,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                }
+              ]
+            },
+            {
+              "tick": 972436,
+              "counts": {
+                "ant_queen": 1,
+                "ant_soldier": 16
+              },
+              "rarities": {
+                "ant_queen": {
+                  "unusual": 1
+                },
+                "ant_soldier": {
+                  "common": 10,
+                  "unusual": 6
+                }
+              },
+              "previousHealthByte": 106,
+              "currentHealthByte": 0,
+              "maximumCenterOffset": 0.0,
+              "entities": [
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 8203783,
+                  "offset": 1167,
+                  "endOffset": 1214,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 8207203,
+                  "offset": 1551,
+                  "endOffset": 1598,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 8697258,
+                  "offset": 1375,
+                  "endOffset": 1422,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 8924818,
+                  "offset": 1214,
+                  "endOffset": 1261,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 9256822,
+                  "offset": 1685,
+                  "endOffset": 1732,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 48.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 8,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 9317570,
+                  "offset": 1041,
+                  "endOffset": 1088,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 9385445,
+                  "offset": 1422,
+                  "endOffset": 1469,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 9481429,
+                  "offset": 1088,
+                  "endOffset": 1135,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 9515052,
+                  "offset": 1277,
+                  "endOffset": 1324,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 10043901,
+                  "offset": 1803,
+                  "endOffset": 1850,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 10200567,
+                  "offset": 940,
+                  "endOffset": 987,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 11148401,
+                  "offset": 702,
+                  "endOffset": 749,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 11508461,
+                  "offset": 604,
+                  "endOffset": 651,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 11601215,
+                  "offset": 79,
+                  "endOffset": 126,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 11666792,
+                  "offset": 126,
+                  "endOffset": 173,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 12064195,
+                  "offset": 508,
+                  "endOffset": 555,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 20.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 0,
+                    "flags": 0
+                  }
+                },
+                {
+                  "sequence": 10120,
+                  "connection": "page:89064.78",
+                  "relativeMs": 113952,
+                  "wallTimeMs": 1796383473078.81,
+                  "epoch": 1,
+                  "tick": 972436,
+                  "handle": 12820659,
+                  "offset": 810,
+                  "endOffset": 857,
+                  "header": 7,
+                  "flags": 67,
+                  "componentMask": 21866,
+                  "x": 23195.578125,
+                  "y": 22117.19921875,
+                  "radius": 24.0,
+                  "healthBytes": [
+                    255,
+                    0,
+                    2
+                  ],
+                  "mob": {
+                    "type": 7,
+                    "rarity": 1,
+                    "flags": 0
+                  }
+                }
+              ]
+            }
+          ],
+          "nearbyOnFirstView": {
+            "radius": 60,
+            "counts": {},
+            "entities": [],
+            "limitation": "Same-view proximity and arriving flags do not establish birth or summoner identity."
+          }
+        }
+      ],
+      "motionCases": [
+        {
+          "case": "worker_home_return",
+          "handle": 14715419,
+          "holeHandle": 11241916,
+          "units": "world units/second; native field85 milliseconds",
+          "trace": [
+            {
+              "tick": 972370,
+              "sequence": 9688,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33667508.29600061,
+              "x": 22914.302734375,
+              "y": 22548.486328125,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.025497000001370906,
+              "speed": 104.04077856906453,
+              "centerDistance": 542.5605081205933,
+              "surfaceGap": 482.56050812059334
+            },
+            {
+              "tick": 972371,
+              "sequence": 9725,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33667534.306000605,
+              "x": 22914.4140625,
+              "y": 22545.845703125,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026009999997913837,
+              "speed": 101.6136386781119,
+              "centerDistance": 544.9653255106339,
+              "surfaceGap": 484.9653255106339
+            },
+            {
+              "tick": 972374,
+              "sequence": 10020,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33667615.3190006,
+              "x": 22914.740234375,
+              "y": 22538.10546875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.028068999998271466,
+              "speed": 92.55785626093665,
+              "centerDistance": 552.0269619051473,
+              "surfaceGap": 492.02696190514735
+            },
+            {
+              "tick": 972375,
+              "sequence": 9712,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33667641.2500006,
+              "x": 22914.8359375,
+              "y": 22535.81640625,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.025931000001728533,
+              "speed": 88.35225198729506,
+              "centerDistance": 554.1191276963697,
+              "surfaceGap": 494.1191276963697
+            },
+            {
+              "tick": 972376,
+              "sequence": 9728,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33667668.58600061,
+              "x": 22914.93359375,
+              "y": 22533.4921875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.027336000002920628,
+              "speed": 85.09911643839378,
+              "centerDistance": 556.2448521236566,
+              "surfaceGap": 496.24485212365664
+            },
+            {
+              "tick": 972377,
+              "sequence": 9734,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33667695.25600061,
+              "x": 22915.0234375,
+              "y": 22531.330078125,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02667000000178814,
+              "speed": 81.13892921110195,
+              "centerDistance": 558.224113345908,
+              "surfaceGap": 498.224113345908
+            },
+            {
+              "tick": 972378,
+              "sequence": 9718,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33667722.21900061,
+              "x": 22915.111328125,
+              "y": 22529.248046875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026962999999523164,
+              "speed": 77.28685704961666,
+              "centerDistance": 560.1308599062087,
+              "surfaceGap": 500.1308599062087
+            },
+            {
+              "tick": 972379,
+              "sequence": 10023,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33667749.45900061,
+              "x": 22915.55078125,
+              "y": 22529.119140625,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02724000000208616,
+              "speed": 16.812382148413985,
+              "centerDistance": 560.0912392539831,
+              "surfaceGap": 500.0912392539831
+            },
+            {
+              "tick": 972380,
+              "sequence": 9770,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33667778.12500061,
+              "x": 22916.32421875,
+              "y": 22530.732421875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.028666000001132487,
+              "speed": 62.41194724423494,
+              "centerDistance": 558.3072518811231,
+              "surfaceGap": 498.3072518811231
+            },
+            {
+              "tick": 972381,
+              "sequence": 9746,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33667805.44000061,
+              "x": 22917.28125,
+              "y": 22533.53125,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.027314999997615816,
+              "speed": 108.28957088384263,
+              "centerDistance": 555.3519229735073,
+              "surfaceGap": 495.35192297350727
+            },
+            {
+              "tick": 972382,
+              "sequence": 9752,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33667832.56400061,
+              "x": 22918.40625,
+              "y": 22537.31640625,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.027123999997973443,
+              "speed": 145.5833005228036,
+              "centerDistance": 551.4166897285683,
+              "surfaceGap": 491.41668972856826
+            },
+            {
+              "tick": 972383,
+              "sequence": 9749,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33667859.434000604,
+              "x": 22919.658203125,
+              "y": 22541.859375,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02686999999731779,
+              "speed": 175.37473546330233,
+              "centerDistance": 546.7296626421108,
+              "surfaceGap": 486.72966264211084
+            },
+            {
+              "tick": 972386,
+              "sequence": 9762,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33667941.277000606,
+              "x": 22924.080078125,
+              "y": 22559.181640625,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02783600000292063,
+              "speed": 236.01742140232759,
+              "centerDistance": 528.9916883114921,
+              "surfaceGap": 468.9916883114921
+            },
+            {
+              "tick": 972391,
+              "sequence": 9780,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668078.51400061,
+              "x": 22932.57421875,
+              "y": 22594.544921875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026247000001370906,
+              "speed": 277.43542084611073,
+              "centerDistance": 493.01232048254434,
+              "surfaceGap": 433.01232048254434
+            },
+            {
+              "tick": 972396,
+              "sequence": 9808,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668210.483000614,
+              "x": 22941.23046875,
+              "y": 22631.4921875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026239000000059604,
+              "speed": 292.05012760766346,
+              "centerDistance": 455.5726152653313,
+              "surfaceGap": 395.5726152653313
+            },
+            {
+              "tick": 972401,
+              "sequence": 9866,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668347.829000615,
+              "x": 22950.451171875,
+              "y": 22671.171875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.0283940000012517,
+              "speed": 298.90591353546887,
+              "centerDistance": 415.4974353495379,
+              "surfaceGap": 355.4974353495379
+            },
+            {
+              "tick": 972406,
+              "sequence": 9886,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668488.56200062,
+              "x": 22959.958984375,
+              "y": 22712.205078125,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.028346000000834464,
+              "speed": 299.73213575256966,
+              "centerDistance": 374.21723227302647,
+              "surfaceGap": 314.21723227302647
+            },
+            {
+              "tick": 972411,
+              "sequence": 9933,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668627.31900062,
+              "x": 22969.328125,
+              "y": 22752.6875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.028108999997377395,
+              "speed": 300.1188072064119,
+              "centerDistance": 333.70190547779754,
+              "surfaceGap": 273.70190547779754
+            },
+            {
+              "tick": 972416,
+              "sequence": 9959,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668767.281000614,
+              "x": 22978.791015625,
+              "y": 22793.591796875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02802099999785423,
+              "speed": 300.0477674780143,
+              "centerDistance": 293.06136159254737,
+              "surfaceGap": 233.06136159254737
+            },
+            {
+              "tick": 972421,
+              "sequence": 9975,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668907.288000606,
+              "x": 22988.255859375,
+              "y": 22834.513671875,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.027902999997138977,
+              "speed": 299.8896277151519,
+              "centerDistance": 252.8443314363279,
+              "surfaceGap": 192.8443314363279
+            },
+            {
+              "tick": 972426,
+              "sequence": 9999,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669049.37300061,
+              "x": 22997.87109375,
+              "y": 22876.078125,
+              "radius": 20.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02820099999755621,
+              "speed": 299.9806518097115,
+              "centerDistance": 212.70233883632227,
+              "surfaceGap": 152.70233883632227
+            }
+          ]
+        },
+        {
+          "case": "baby_home_return",
+          "handle": 11277214,
+          "holeHandle": 11241916,
+          "units": "world units/second; native field85 milliseconds",
+          "trace": [
+            {
+              "tick": 972380,
+              "sequence": 9770,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33667778.12500061,
+              "x": 23397.30078125,
+              "y": 22578.78515625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.028666000001132487,
+              "speed": 66.58688967461563,
+              "centerDistance": 548.1709267769785,
+              "surfaceGap": 490.6709267769785
+            },
+            {
+              "tick": 972381,
+              "sequence": 9746,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33667805.44000061,
+              "x": 23396.330078125,
+              "y": 22577.115234375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.027314999997615816,
+              "speed": 70.7140661671549,
+              "centerDistance": 549.1190221240989,
+              "surfaceGap": 491.61902212409893
+            },
+            {
+              "tick": 972384,
+              "sequence": 10026,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33667887.4360006,
+              "x": 23393.04296875,
+              "y": 22571.466796875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.028001999996602536,
+              "speed": 84.32735473286493,
+              "centerDistance": 552.3620544422129,
+              "surfaceGap": 494.86205444221287
+            },
+            {
+              "tick": 972385,
+              "sequence": 9773,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33667913.4410006,
+              "x": 23391.896484375,
+              "y": 22569.494140625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02600500000268221,
+              "speed": 87.73782092106195,
+              "centerDistance": 553.5090933399963,
+              "surfaceGap": 496.0090933399963
+            },
+            {
+              "tick": 972386,
+              "sequence": 9762,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33667941.277000606,
+              "x": 23390.6015625,
+              "y": 22567.265625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02783600000292063,
+              "speed": 92.59311951542908,
+              "centerDistance": 554.8134710508157,
+              "surfaceGap": 497.3134710508157
+            },
+            {
+              "tick": 972387,
+              "sequence": 9765,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33667969.59000061,
+              "x": 23389.22265625,
+              "y": 22564.896484375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.028313000001013278,
+              "speed": 96.81792437431788,
+              "centerDistance": 556.2087976450559,
+              "surfaceGap": 498.70879764505594
+            },
+            {
+              "tick": 972388,
+              "sequence": 9824,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33667997.46900061,
+              "x": 23387.814453125,
+              "y": 22562.4765625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02787900000065565,
+              "speed": 100.42798402850671,
+              "centerDistance": 557.6444642586991,
+              "surfaceGap": 500.14446425869914
+            },
+            {
+              "tick": 972389,
+              "sequence": 10029,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33668025.51100061,
+              "x": 23385.80859375,
+              "y": 22561.984375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.028042000003159047,
+              "speed": 73.65245141105179,
+              "centerDistance": 557.1118986674682,
+              "surfaceGap": 499.61189866746815
+            },
+            {
+              "tick": 972390,
+              "sequence": 9783,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33668052.26700061,
+              "x": 23383.4765625,
+              "y": 22562.939453125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.026755999997258185,
+              "speed": 94.18554966098363,
+              "centerDistance": 555.1585622604579,
+              "surfaceGap": 497.65856226045787
+            },
+            {
+              "tick": 972391,
+              "sequence": 9780,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668078.51400061,
+              "x": 23380.86328125,
+              "y": 22564.984375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.026247000001370906,
+              "speed": 126.42489828603878,
+              "centerDistance": 552.1169425578515,
+              "surfaceGap": 494.61694255785153
+            },
+            {
+              "tick": 972392,
+              "sequence": 9789,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33668106.11800061,
+              "x": 23377.80859375,
+              "y": 22568.134765625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.027604000002145766,
+              "speed": 158.96879639884554,
+              "centerDistance": 547.8956723552802,
+              "surfaceGap": 490.3956723552802
+            },
+            {
+              "tick": 972393,
+              "sequence": 9827,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33668132.23600061,
+              "x": 23374.7265625,
+              "y": 22571.8125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.026118000000715257,
+              "speed": 183.72005656687776,
+              "centerDistance": 543.1989257404396,
+              "surfaceGap": 485.69892574043956
+            },
+            {
+              "tick": 972396,
+              "sequence": 9808,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668210.483000614,
+              "x": 23364.611328125,
+              "y": 22585.90625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.026239000000059604,
+              "speed": 237.28493993693883,
+              "centerDistance": 526.0071199827261,
+              "surfaceGap": 468.50711998272607
+            },
+            {
+              "tick": 972401,
+              "sequence": 9866,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668347.829000615,
+              "x": 23345.095703125,
+              "y": 22616.88671875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.0283940000012517,
+              "speed": 280.4285147021577,
+              "centerDistance": 489.50610198911977,
+              "surfaceGap": 432.00610198911977
+            },
+            {
+              "tick": 972406,
+              "sequence": 9886,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668488.56200062,
+              "x": 23324.255859375,
+              "y": 22651.87890625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.028346000000834464,
+              "speed": 293.7738571147967,
+              "centerDistance": 448.84991411325353,
+              "surfaceGap": 391.34991411325353
+            },
+            {
+              "tick": 972411,
+              "sequence": 9933,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668627.31900062,
+              "x": 23303.505859375,
+              "y": 22687.36328125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.028108999997377395,
+              "speed": 298.17340270743955,
+              "centerDistance": 407.8096913535497,
+              "surfaceGap": 350.3096913535497
+            },
+            {
+              "tick": 972416,
+              "sequence": 9959,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668767.281000614,
+              "x": 23282.486328125,
+              "y": 22723.5390625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02802099999785423,
+              "speed": 299.3914732192488,
+              "centerDistance": 366.04522151592295,
+              "surfaceGap": 308.54522151592295
+            },
+            {
+              "tick": 972421,
+              "sequence": 9975,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33668907.288000606,
+              "x": 23261.44140625,
+              "y": 22759.8359375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.027902999997138977,
+              "speed": 299.7360282446239,
+              "centerDistance": 324.18005925603194,
+              "surfaceGap": 266.68005925603194
+            },
+            {
+              "tick": 972426,
+              "sequence": 9999,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669049.37300061,
+              "x": 23240.06640625,
+              "y": 22796.736328125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02820099999755621,
+              "speed": 299.88416299206386,
+              "centerDistance": 281.65521210923964,
+              "surfaceGap": 224.15521210923964
+            },
+            {
+              "tick": 972431,
+              "sequence": 10076,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669189.4080006,
+              "x": 23219.021484375,
+              "y": 22833.076171875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02825,
+              "speed": 300.0757076918264,
+              "centerDistance": 239.82003220377968,
+              "surfaceGap": 182.32003220377968
+            },
+            {
+              "tick": 972436,
+              "sequence": 10120,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669326.1530006,
+              "x": 23198.505859375,
+              "y": 22868.50390625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02568299999833107,
+              "speed": 297.6290065391162,
+              "centerDistance": 199.09959620267654,
+              "surfaceGap": 141.59959620267654
+            },
+            {
+              "tick": 972441,
+              "sequence": 10138,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669461.4270006,
+              "x": 23178.1953125,
+              "y": 22903.580078125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.026347999997437,
+              "speed": 298.9532575646834,
+              "centerDistance": 158.8945829146301,
+              "surfaceGap": 101.39458291463009
+            },
+            {
+              "tick": 972446,
+              "sequence": 10155,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669595.8470006,
+              "x": 23158.013671875,
+              "y": 22938.431640625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02520000000298023,
+              "speed": 298.05583284535464,
+              "centerDistance": 119.16636928885819,
+              "surfaceGap": 61.66636928885819
+            },
+            {
+              "tick": 972451,
+              "sequence": 10180,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669725.563000605,
+              "x": 23138.544921875,
+              "y": 22972.0546875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02704800000041723,
+              "speed": 300.8894869215374,
+              "centerDistance": 81.3484794657476,
+              "surfaceGap": 23.8484794657476
+            },
+            {
+              "tick": 972456,
+              "sequence": 10192,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669855.12800061,
+              "x": 23119.08984375,
+              "y": 23005.6484375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.02558900000154972,
+              "speed": 299.4419880333011,
+              "centerDistance": 45.34612374694546,
+              "surfaceGap": -12.153876253054541
+            },
+            {
+              "tick": 972461,
+              "sequence": 10205,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33669993.171000615,
+              "x": 23098.267578125,
+              "y": 23041.611328125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.026782999999821186,
+              "speed": 299.71458892530825,
+              "centerDistance": 22.660722972383372,
+              "surfaceGap": -34.83927702761663
+            },
+            {
+              "tick": 972466,
+              "sequence": 10248,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33670132.800000615,
+              "x": 23086.8046875,
+              "y": 23061.41015625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.025468000002205372,
+              "speed": 101.36293199344709,
+              "centerDistance": 33.7379823551981,
+              "surfaceGap": -23.7620176448019
+            },
+            {
+              "tick": 972470,
+              "sequence": 10282,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33670242.42000061,
+              "x": 23083.181640625,
+              "y": 23067.66796875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 160,
+              "deltaSeconds": 0.026925999999046327,
+              "speed": 50.699256943098675,
+              "centerDistance": 39.4135395661853,
+              "surfaceGap": -18.0864604338147
+            }
+          ]
+        },
+        {
+          "case": "isolated_new_baby",
+          "handle": 12915764,
+          "holeHandle": 12197980,
+          "units": "world units/second; native field85 milliseconds",
+          "trace": [
+            {
+              "tick": 972039,
+              "sequence": 8488,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33658288.4520006,
+              "x": 23195.578125,
+              "y": 22117.19921875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "centerDistance": 0.0,
+              "surfaceGap": -69.0
+            },
+            {
+              "tick": 972041,
+              "sequence": 8459,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33658347.5660006,
+              "x": 23185.830078125,
+              "y": 22111.72265625,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02979999999701977,
+              "speed": 163.27379096444398,
+              "centerDistance": 11.18110704239985,
+              "surfaceGap": -57.81889295760015
+            },
+            {
+              "tick": 972046,
+              "sequence": 8491,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33658492.9250006,
+              "x": 23178.373046875,
+              "y": 22103.43359375,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026331000000238417,
+              "speed": 44.944582944174854,
+              "centerDistance": 22.034226669615126,
+              "surfaceGap": -46.96577333038488
+            },
+            {
+              "tick": 972051,
+              "sequence": 8509,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33658634.4010006,
+              "x": 23179.064453125,
+              "y": 22099.1640625,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.028034999996423723,
+              "speed": 26.078036794114606,
+              "centerDistance": 24.453388717253077,
+              "surfaceGap": -44.54661128274692
+            },
+            {
+              "tick": 972056,
+              "sequence": 8512,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33658781.673000604,
+              "x": 23180.947265625,
+              "y": 22096.80859375,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.029516000002622604,
+              "speed": 16.797848998337937,
+              "centerDistance": 25.096606024354177,
+              "surfaceGap": -43.90339397564583
+            },
+            {
+              "tick": 972061,
+              "sequence": 8530,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33658923.9230006,
+              "x": 23182.19921875,
+              "y": 22095.701171875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.029570000000298025,
+              "speed": 8.778807689514247,
+              "centerDistance": 25.32116016074276,
+              "surfaceGap": -43.678839839257236
+            },
+            {
+              "tick": 972066,
+              "sequence": 8535,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33659059.53500059,
+              "x": 23182.794921875,
+              "y": 22095.236328125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.028195000000298023,
+              "speed": 3.851923760393827,
+              "centerDistance": 25.412179102562664,
+              "surfaceGap": -43.58782089743734
+            },
+            {
+              "tick": 972071,
+              "sequence": 8547,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33659197.52100059,
+              "x": 23183.0390625,
+              "y": 22095.056640625,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02692400000244379,
+              "speed": 1.3493620959147976,
+              "centerDistance": 25.44645072305045,
+              "surfaceGap": -43.55354927694955
+            },
+            {
+              "tick": 972076,
+              "sequence": 8606,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33659340.37200058,
+              "x": 23183.123046875,
+              "y": 22094.9921875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02902300000190735,
+              "speed": 0.43090314665658785,
+              "centerDistance": 25.46136697112569,
+              "surfaceGap": -43.538633028874315
+            },
+            {
+              "tick": 972081,
+              "sequence": 8609,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33659485.785000585,
+              "x": 23183.150390625,
+              "y": 22094.970703125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02840100000053644,
+              "speed": 0.15377346813393142,
+              "centerDistance": 25.466752611717613,
+              "surfaceGap": -43.53324738828239
+            },
+            {
+              "tick": 972086,
+              "sequence": 8618,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33659633.35200058,
+              "x": 23183.18359375,
+              "y": 22094.94921875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.03038799999654293,
+              "speed": 0.46347850044042005,
+              "centerDistance": 25.46933263568613,
+              "surfaceGap": -43.53066736431387
+            },
+            {
+              "tick": 972091,
+              "sequence": 8633,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33659778.45000058,
+              "x": 23183.35546875,
+              "y": 22094.84765625,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02906199999898672,
+              "speed": 2.317370466880047,
+              "centerDistance": 25.475197192506094,
+              "surfaceGap": -43.524802807493906
+            },
+            {
+              "tick": 972096,
+              "sequence": 8663,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33659917.35300058,
+              "x": 23183.939453125,
+              "y": 22094.51171875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02688000000268221,
+              "speed": 7.029730876372471,
+              "centerDistance": 25.498653675516206,
+              "surfaceGap": -43.50134632448379
+            },
+            {
+              "tick": 972101,
+              "sequence": 8707,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33660050.69500058,
+              "x": 23185.306640625,
+              "y": 22093.720703125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02735700000077486,
+              "speed": 15.674189306751865,
+              "centerDistance": 25.627018695494765,
+              "surfaceGap": -43.37298130450523
+            },
+            {
+              "tick": 972106,
+              "sequence": 8710,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33660187.53900058,
+              "x": 23188.08984375,
+              "y": 22092.107421875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026204000003635885,
+              "speed": 29.224141485257917,
+              "centerDistance": 26.18535137238684,
+              "surfaceGap": -42.81464862761316
+            },
+            {
+              "tick": 972111,
+              "sequence": 8716,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33660325.828000575,
+              "x": 23192.89453125,
+              "y": 22089.322265625,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02943400000035763,
+              "speed": 48.07488039942793,
+              "centerDistance": 28.005824232621443,
+              "surfaceGap": -40.99417576737856
+            },
+            {
+              "tick": 972116,
+              "sequence": 8734,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33660461.80500057,
+              "x": 23199.958984375,
+              "y": 22085.23046875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026447999998927118,
+              "speed": 68.3599149934839,
+              "centerDistance": 32.26752090610658,
+              "surfaceGap": -36.73247909389342
+            },
+            {
+              "tick": 972121,
+              "sequence": 8737,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33660596.349000566,
+              "x": 23209.46484375,
+              "y": 22080.009765625,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02783100000023842,
+              "speed": 87.9445916060517,
+              "centerDistance": 39.6975614034184,
+              "surfaceGap": -29.302438596581602
+            },
+            {
+              "tick": 972126,
+              "sequence": 8740,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33660735.54400057,
+              "x": 23222.72265625,
+              "y": 22076.60546875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02863400000333786,
+              "speed": 105.86325285803409,
+              "centerDistance": 48.83316614601931,
+              "surfaceGap": -20.16683385398069
+            },
+            {
+              "tick": 972131,
+              "sequence": 8743,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33660870.413000576,
+              "x": 23237.841796875,
+              "y": 22074.470703125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02680300000309944,
+              "speed": 117.31831229404347,
+              "centerDistance": 60.099450978137355,
+              "surfaceGap": -8.900549021862645
+            },
+            {
+              "tick": 972136,
+              "sequence": 8763,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33661005.401000574,
+              "x": 23240.42578125,
+              "y": 22077.0234375,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02608500000089407,
+              "speed": 24.608050661210154,
+              "centerDistance": 60.21134170707389,
+              "surfaceGap": -8.788658292926108
+            },
+            {
+              "tick": 972141,
+              "sequence": 8766,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33661143.47500057,
+              "x": 23244.33203125,
+              "y": 22079.70703125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.029670999996364116,
+              "speed": 37.45820890594658,
+              "centerDistance": 61.50290642050134,
+              "surfaceGap": -7.49709357949866
+            },
+            {
+              "tick": 972146,
+              "sequence": 8772,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33661284.440000564,
+              "x": 23247.359375,
+              "y": 22083.17578125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.03002799999713898,
+              "speed": 33.54836719542644,
+              "centerDistance": 61.958793975342246,
+              "surfaceGap": -7.041206024657754
+            },
+            {
+              "tick": 972151,
+              "sequence": 8784,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33661432.88600056,
+              "x": 23250.076171875,
+              "y": 22087.064453125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02954999999701977,
+              "speed": 31.105828422808226,
+              "centerDistance": 62.274723704432276,
+              "surfaceGap": -6.725276295567724
+            },
+            {
+              "tick": 972156,
+              "sequence": 8796,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33661580.44700056,
+              "x": 23252.67578125,
+              "y": 22090.333984375,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.03005300000309944,
+              "speed": 25.97826909535742,
+              "centerDistance": 63.10216452124955,
+              "surfaceGap": -5.897835478750451
+            },
+            {
+              "tick": 972161,
+              "sequence": 8814,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33661727.61400056,
+              "x": 23254.78515625,
+              "y": 22092.7109375,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02814699999988079,
+              "speed": 18.4145603186116,
+              "centerDistance": 64.07143254226159,
+              "surfaceGap": -4.92856745773841
+            },
+            {
+              "tick": 972166,
+              "sequence": 8844,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33661868.59000056,
+              "x": 23256.1640625,
+              "y": 22094.150390625,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.02704399999976158,
+              "speed": 11.286944718723397,
+              "centerDistance": 64.82209731788765,
+              "surfaceGap": -4.177902682112347
+            },
+            {
+              "tick": 972171,
+              "sequence": 8875,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33662001.319000565,
+              "x": 23256.91796875,
+              "y": 22094.90234375,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.025997000001370906,
+              "speed": 6.056150488143432,
+              "centerDistance": 65.2665846052943,
+              "surfaceGap": -3.733415394705702
+            },
+            {
+              "tick": 972176,
+              "sequence": 8921,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33662134.46100057,
+              "x": 23257.291015625,
+              "y": 22095.267578125,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.026534000001847743,
+              "speed": 2.706547541239833,
+              "centerDistance": 65.49410454229726,
+              "surfaceGap": -3.505895457702735
+            },
+            {
+              "tick": 972181,
+              "sequence": 8924,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33662271.49600057,
+              "x": 23257.44921875,
+              "y": 22095.419921875,
+              "radius": 21.0,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.028184000000357628,
+              "speed": 1.0302047445975742,
+              "centerDistance": 65.59245394243665,
+              "surfaceGap": -3.4075460575633514
+            }
+          ]
+        },
+        {
+          "case": "crowded_new_baby",
+          "handle": 8563266,
+          "holeHandle": 12197980,
+          "units": "world units/second; native field85 milliseconds",
+          "trace": [
+            {
+              "tick": 972190,
+              "sequence": 8956,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33662509.30100058,
+              "x": 23195.578125,
+              "y": 22117.19921875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 255,
+              "centerDistance": 0.0,
+              "surfaceGap": -65.5
+            },
+            {
+              "tick": 972191,
+              "sequence": 8938,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33662536.43300058,
+              "x": 23201.435546875,
+              "y": 22159.35546875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 255,
+              "deltaSeconds": 0.027131999999284746,
+              "speed": 1568.6730040233613,
+              "centerDistance": 42.56123594403984,
+              "surfaceGap": -22.938764055960164
+            },
+            {
+              "tick": 972196,
+              "sequence": 8964,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33662669.59100058,
+              "x": 23265.86328125,
+              "y": 22141.880859375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.02823799999803305,
+              "speed": 221.3364679431018,
+              "centerDistance": 74.49286256433273,
+              "surfaceGap": 8.992862564332725
+            },
+            {
+              "tick": 972201,
+              "sequence": 8986,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33662801.300000586,
+              "x": 23281.88671875,
+              "y": 22141.46875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.026891000002622605,
+              "speed": 76.4331602688076,
+              "centerDistance": 89.65591727374867,
+              "surfaceGap": 24.15591727374867
+            },
+            {
+              "tick": 972206,
+              "sequence": 9027,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33662939.98100059,
+              "x": 23287.611328125,
+              "y": 22141.3203125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.028542000003159047,
+              "speed": 25.258126985733504,
+              "centerDistance": 95.14167142290385,
+              "surfaceGap": 29.641671422903855
+            },
+            {
+              "tick": 972211,
+              "sequence": 9030,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33663080.33700059,
+              "x": 23289.501953125,
+              "y": 22141.26953125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.027844999998807907,
+              "speed": 8.139280126588421,
+              "centerDistance": 96.95909154639496,
+              "surfaceGap": 31.45909154639496
+            },
+            {
+              "tick": 972216,
+              "sequence": 9045,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33663224.3310006,
+              "x": 23290.123046875,
+              "y": 22141.25390625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.028662000000476837,
+              "speed": 2.590344168731684,
+              "centerDistance": 97.55701022003754,
+              "surfaceGap": 32.05701022003754
+            },
+            {
+              "tick": 972221,
+              "sequence": 9060,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33663364.746000595,
+              "x": 23290.31640625,
+              "y": 22141.248046875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.026115000002086164,
+              "speed": 0.822683323694572,
+              "centerDistance": 97.74296940644832,
+              "surfaceGap": 32.242969406448324
+            },
+            {
+              "tick": 972226,
+              "sequence": 9071,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33663501.4470006,
+              "x": 23290.37890625,
+              "y": 22141.248046875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.028079000003635883,
+              "speed": 0.27823284301393847,
+              "centerDistance": 97.80354932105554,
+              "surfaceGap": 32.30354932105554
+            }
+          ]
+        },
+        {
+          "case": "dead_new_baby_drift",
+          "handle": 11835733,
+          "holeHandle": 11241916,
+          "units": "world units/second; native field85 milliseconds",
+          "trace": [
+            {
+              "tick": 972495,
+              "sequence": 10430,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33670944.34800063,
+              "x": 23118.89453125,
+              "y": 23050.994140625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 255,
+              "centerDistance": 0.0,
+              "surfaceGap": -57.5
+            },
+            {
+              "tick": 972496,
+              "sequence": 10385,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33670972.24200063,
+              "x": 23131.115234375,
+              "y": 23077.58984375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.0278940000012517,
+              "speed": 1049.2953769332557,
+              "centerDistance": 29.269045245489636,
+              "surfaceGap": -28.230954754510364
+            },
+            {
+              "tick": 972501,
+              "sequence": 10405,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671104.18200064,
+              "x": 23148.685546875,
+              "y": 23093.0234375,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.02516499999910593,
+              "speed": 110.4307607942147,
+              "centerDistance": 51.51666145797764,
+              "surfaceGap": -5.983338542022359
+            },
+            {
+              "tick": 972506,
+              "sequence": 10443,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671245.61200064,
+              "x": 23155.009765625,
+              "y": 23098.580078125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.026065999999642372,
+              "speed": 35.575412479811504,
+              "centerDistance": 59.738861737692055,
+              "surfaceGap": 2.238861737692055
+            },
+            {
+              "tick": 972511,
+              "sequence": 10446,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671384.25200063,
+              "x": 23157.01953125,
+              "y": 23100.345703125,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.027649999998509884,
+              "speed": 11.761715787638492,
+              "centerDistance": 62.36258771243706,
+              "surfaceGap": 4.862587712437062
+            },
+            {
+              "tick": 972516,
+              "sequence": 10470,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671525.10100063,
+              "x": 23157.68359375,
+              "y": 23100.9296875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.02790600000321865,
+              "speed": 3.8187556171081214,
+              "centerDistance": 63.23092764885099,
+              "surfaceGap": 5.730927648850987
+            },
+            {
+              "tick": 972521,
+              "sequence": 10490,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671669.562000625,
+              "x": 23157.900390625,
+              "y": 23101.119140625,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.025719999998807908,
+              "speed": 1.1861892611945728,
+              "centerDistance": 63.513563044300035,
+              "surfaceGap": 6.013563044300035
+            },
+            {
+              "tick": 972526,
+              "sequence": 10531,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671807.39200062,
+              "x": 23157.966796875,
+              "y": 23101.1796875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.027899999998509884,
+              "speed": 0.3960051418146917,
+              "centerDistance": 63.602130909375816,
+              "surfaceGap": 6.102130909375816
+            },
+            {
+              "tick": 972531,
+              "sequence": 10614,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671946.720000625,
+              "x": 23157.98828125,
+              "y": 23101.19921875,
+              "radius": 17.5,
+              "mobState": 0,
+              "healthByte": 0,
+              "deltaSeconds": 0.028600000001490117,
+              "speed": 0.0965781770582531,
+              "centerDistance": 63.630740673041466,
+              "surfaceGap": 6.1307406730414655
+            }
+          ]
+        }
+      ],
+      "queen": {
+        "handle": 9256822,
+        "layingIntervalsSeconds": [
+          1.5308070000112057,
+          1.4021469999998808,
+          1.485717000000179,
+          1.492012999996543
+        ],
+        "layingWindows": [
+          {
+            "start": {
+              "tick": 972460,
+              "sequence": 10198,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33669966.388000615,
+              "x": 23191.63671875,
+              "y": 22227.744140625,
+              "radius": 48.0,
+              "mobState": 3,
+              "healthByte": 255,
+              "deltaSeconds": 0.027390000000596045,
+              "speed": 217.4612763346436
+            },
+            "end": {
+              "tick": 972471,
+              "sequence": 10253,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33670270.22100061,
+              "x": 23200.0625,
+              "y": 22252.923828125,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.027800999999046325,
+              "speed": 31.278710073726252
+            },
+            "pauseSeconds": 0.30383299999684094,
+            "eggFirstFull": {
+              "sequence": 10253,
+              "connection": "page:89064.78",
+              "relativeMs": 114794,
+              "wallTimeMs": 1796383473920.8848,
+              "epoch": 1,
+              "tick": 972471,
+              "handle": 13541531,
+              "offset": 776,
+              "endOffset": 822,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21610,
+              "x": 23161.009765625,
+              "y": 22224.056640625,
+              "radius": 30.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 40,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "soldierFirstFull": {
+              "sequence": 10424,
+              "connection": "page:89064.82",
+              "relativeMs": 115758,
+              "wallTimeMs": 1796383474884.696,
+              "epoch": 1,
+              "tick": 972507,
+              "handle": 12001269,
+              "offset": 896,
+              "endOffset": 943,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21866,
+              "x": 23161.009765625,
+              "y": 22224.056640625,
+              "radius": 20.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 7,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "hatchSeconds": 1.0031420000270008
+          },
+          {
+            "start": {
+              "tick": 972515,
+              "sequence": 10473,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33671497.195000626,
+              "x": 23386.58203125,
+              "y": 22447.89453125,
+              "radius": 48.0,
+              "mobState": 3,
+              "healthByte": 255,
+              "deltaSeconds": 0.02896000000089407,
+              "speed": 232.43493610816003
+            },
+            "end": {
+              "tick": 972526,
+              "sequence": 10531,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33671807.39200062,
+              "x": 23405.123046875,
+              "y": 22462.455078125,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.027899999998509884,
+              "speed": 19.14414558870904
+            },
+            "pauseSeconds": 0.31019699999690054,
+            "eggFirstFull": {
+              "sequence": 10531,
+              "connection": "page:89064.78",
+              "relativeMs": 116475,
+              "wallTimeMs": 1796383475602.246,
+              "epoch": 1,
+              "tick": 972526,
+              "handle": 12847489,
+              "offset": 336,
+              "endOffset": 382,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21610,
+              "x": 23365.1875,
+              "y": 22434.875,
+              "radius": 30.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 40,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "soldierFirstFull": {
+              "sequence": 10709,
+              "connection": "page:89064.83",
+              "relativeMs": 117569,
+              "wallTimeMs": 1796383476696.558,
+              "epoch": 1,
+              "tick": 972563,
+              "handle": 11864499,
+              "offset": 381,
+              "endOffset": 428,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21866,
+              "x": 23365.1875,
+              "y": 22434.875,
+              "radius": 20.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 7,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "hatchSeconds": 1.006722000002861
+          },
+          {
+            "start": {
+              "tick": 972566,
+              "sequence": 11147,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33672899.342000626,
+              "x": 23643.447265625,
+              "y": 22509.486328125,
+              "radius": 48.0,
+              "mobState": 3,
+              "healthByte": 255,
+              "deltaSeconds": 0.029155000001192092,
+              "speed": 237.69402651051547
+            },
+            "end": {
+              "tick": 972577,
+              "sequence": 10764,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33673212.312000625,
+              "x": 23667.583984375,
+              "y": 22509.69921875,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.028174999997019768,
+              "speed": 19.133155384239284
+            },
+            "pauseSeconds": 0.3129699999988079,
+            "eggFirstFull": {
+              "sequence": 10764,
+              "connection": "page:89064.82",
+              "relativeMs": 117854,
+              "wallTimeMs": 1796383476980.999,
+              "epoch": 1,
+              "tick": 972577,
+              "handle": 9908287,
+              "offset": 999,
+              "endOffset": 1045,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21610,
+              "x": 23619.140625,
+              "y": 22512.73828125,
+              "radius": 30.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 40,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "soldierFirstFull": {
+              "sequence": 10882,
+              "connection": "page:89064.82",
+              "relativeMs": 118608,
+              "wallTimeMs": 1796383477734.746,
+              "epoch": 1,
+              "tick": 972612,
+              "handle": 11378980,
+              "offset": 726,
+              "endOffset": 773,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21866,
+              "x": 23619.140625,
+              "y": 22512.73828125,
+              "radius": 20.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 7,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "hatchSeconds": 1.0100740000009536
+          },
+          {
+            "start": {
+              "tick": 972618,
+              "sequence": 10965,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33674385.059000626,
+              "x": 23862.8984375,
+              "y": 22336.68359375,
+              "radius": 48.0,
+              "mobState": 3,
+              "healthByte": 255,
+              "deltaSeconds": 0.02685800000280142,
+              "speed": 239.60958560020865
+            },
+            "end": {
+              "tick": 972630,
+              "sequence": 10968,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33674709.13200062,
+              "x": 23874.5625,
+              "y": 22314.861328125,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.026769000001251698,
+              "speed": 17.725609321045017
+            },
+            "pauseSeconds": 0.32407299999147654,
+            "eggFirstFull": {
+              "sequence": 10968,
+              "connection": "page:89064.85",
+              "relativeMs": 119283,
+              "wallTimeMs": 1796383478409.8538,
+              "epoch": 1,
+              "tick": 972630,
+              "handle": 8040354,
+              "offset": 879,
+              "endOffset": 925,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21610,
+              "x": 23856.60546875,
+              "y": 22359.884765625,
+              "radius": 30.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 40,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "soldierFirstFull": {
+              "sequence": 11404,
+              "connection": "page:89064.78",
+              "relativeMs": 121815,
+              "wallTimeMs": 1796383480942.614,
+              "epoch": 1,
+              "tick": 972666,
+              "handle": 14584905,
+              "offset": 213,
+              "endOffset": 260,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21866,
+              "x": 23856.60546875,
+              "y": 22359.884765625,
+              "radius": 20.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 7,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "hatchSeconds": 1.0071490000039338
+          },
+          {
+            "start": {
+              "tick": 972672,
+              "sequence": 11174,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33675877.07200062,
+              "x": 23742.083984375,
+              "y": 22096.54296875,
+              "radius": 48.0,
+              "mobState": 3,
+              "healthByte": 255,
+              "deltaSeconds": 0.025552000001072883,
+              "speed": 234.8729602897031
+            },
+            "end": {
+              "tick": 972683,
+              "sequence": 11243,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33676194.03300062,
+              "x": 23722.3125,
+              "y": 22085.228515625,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 252,
+              "deltaSeconds": 0.029707000002264977,
+              "speed": 14.704257060443663
+            },
+            "pauseSeconds": 0.31696099999547006,
+            "eggFirstFull": {
+              "sequence": 11243,
+              "connection": "page:89064.83",
+              "relativeMs": 121000,
+              "wallTimeMs": 1796383480127.034,
+              "epoch": 1,
+              "tick": 972683,
+              "handle": 9712148,
+              "offset": 749,
+              "endOffset": 795,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21610,
+              "x": 23767.69140625,
+              "y": 22102.16015625,
+              "radius": 30.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 40,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "soldierFirstFull": {
+              "sequence": 11418,
+              "connection": "page:89064.84",
+              "relativeMs": 121838,
+              "wallTimeMs": 1796383480965.019,
+              "epoch": 1,
+              "tick": 972719,
+              "handle": 12001366,
+              "offset": 561,
+              "endOffset": 608,
+              "header": 7,
+              "flags": 67,
+              "componentMask": 21866,
+              "x": 23767.69140625,
+              "y": 22102.16015625,
+              "radius": 20.0,
+              "healthBytes": [
+                255,
+                0,
+                2
+              ],
+              "mob": {
+                "type": 7,
+                "rarity": 0,
+                "flags": 0
+              }
+            },
+            "hatchSeconds": 1.0334309999868274
+          }
+        ],
+        "chasePlateau": {
+          "fromTick": 972550,
+          "toTick": 972565,
+          "samples": [
+            {
+              "tick": 972550,
+              "sequence": 10638,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33672453.11200062,
+              "x": 23512.953125,
+              "y": 22496.08203125,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.025387000001966954,
+              "speed": 292.19131890632394
+            },
+            {
+              "tick": 972551,
+              "sequence": 10655,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33672480.49700062,
+              "x": 23520.884765625,
+              "y": 22497.693359375,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.02738499999791384,
+              "speed": 295.55077940021613
+            },
+            {
+              "tick": 972552,
+              "sequence": 10605,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33672505.99800062,
+              "x": 23528.259765625,
+              "y": 22499.08984375,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.02550100000202656,
+              "speed": 294.3433773643478
+            },
+            {
+              "tick": 972553,
+              "sequence": 10686,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33672533.08500062,
+              "x": 23536.181640625,
+              "y": 22500.48046875,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.027086999997496607,
+              "speed": 296.9323197569
+            },
+            {
+              "tick": 972554,
+              "sequence": 10626,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33672561.90600062,
+              "x": 23544.693359375,
+              "y": 22501.853515625,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.02882100000232458,
+              "speed": 299.14827250239506
+            },
+            {
+              "tick": 972555,
+              "sequence": 10641,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33672588.73300062,
+              "x": 23552.58203125,
+              "y": 22503.0234375,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.026826999999582768,
+              "speed": 297.27334809653894
+            },
+            {
+              "tick": 972556,
+              "sequence": 10658,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33672616.28000062,
+              "x": 23560.728515625,
+              "y": 22504.125,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.027546999998390675,
+              "speed": 298.4217269032542
+            },
+            {
+              "tick": 972557,
+              "sequence": 10633,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33672644.17000062,
+              "x": 23569.005859375,
+              "y": 22505.138671875,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.027890000000596046,
+              "speed": 299.0025682282244
+            },
+            {
+              "tick": 972558,
+              "sequence": 10689,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33672672.35500062,
+              "x": 23577.392578125,
+              "y": 22506.060546875,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.028185000002384185,
+              "speed": 299.3518981313189
+            },
+            {
+              "tick": 972559,
+              "sequence": 10644,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33672700.124000624,
+              "x": 23585.65625,
+              "y": 22506.8671875,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.0277690000012517,
+              "speed": 299.0006045137115
+            },
+            {
+              "tick": 972560,
+              "sequence": 10722,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33672728.13100062,
+              "x": 23594.009765625,
+              "y": 22507.58203125,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.028006999999284743,
+              "speed": 299.35537024089996
+            },
+            {
+              "tick": 972561,
+              "sequence": 11131,
+              "connection": "page:89064.78",
+              "monotonicMilliseconds": 33672756.220000625,
+              "x": 23602.3984375,
+              "y": 22508.19921875,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.02808900000154972,
+              "speed": 299.45336910441637
+            },
+            {
+              "tick": 972562,
+              "sequence": 10674,
+              "connection": "page:89064.82",
+              "monotonicMilliseconds": 33672785.422000624,
+              "x": 23611.16015625,
+              "y": 22508.734375,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.029201999999582767,
+              "speed": 300.5974562186397
+            },
+            {
+              "tick": 972563,
+              "sequence": 10709,
+              "connection": "page:89064.83",
+              "monotonicMilliseconds": 33672814.114000626,
+              "x": 23619.75390625,
+              "y": 22509.12109375,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.02869200000166893,
+              "speed": 299.820394913591
+            },
+            {
+              "tick": 972564,
+              "sequence": 10683,
+              "connection": "page:89064.84",
+              "monotonicMilliseconds": 33672842.154000625,
+              "x": 23628.134765625,
+              "y": 22509.349609375,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.02803999999910593,
+              "speed": 299.0005061484612
+            },
+            {
+              "tick": 972565,
+              "sequence": 10725,
+              "connection": "page:89064.85",
+              "monotonicMilliseconds": 33672870.187000625,
+              "x": 23636.517578125,
+              "y": 22509.423828125,
+              "radius": 48.0,
+              "mobState": 1,
+              "healthByte": 255,
+              "deltaSeconds": 0.028032999999821187,
+              "speed": 299.0454481572915
+            }
+          ],
+          "minimum": 292.19131890632394,
+          "median": 299.00158637096797,
+          "maximum": 300.5974562186397
+        },
+        "limitation": "One Unusual hole-spawned Queen; exact egg interval randomization and other rarities are not isolated."
+      },
+      "canvasSegments": [
+        {
+          "file": "canvas/1b7f23cc-0c8f-408e-959a-f53a96bbb1b1.webm",
+          "fromMs": 31486.39990234375,
+          "toMs": 37727.5
+        },
+        {
+          "file": "canvas/4d4a2cab-9946-4681-8ca2-c328896098b9.webm",
+          "fromMs": 37951,
+          "toMs": 68374
+        },
+        {
+          "file": "canvas/df5571b1-0071-421d-b51d-d9eb0065d2a5.webm",
+          "fromMs": 68679.60009765625,
+          "toMs": 98876.10009765625
+        },
+        {
+          "file": "canvas/ee66d64a-a17b-4f46-91fe-4eb8546fbd03.webm",
+          "fromMs": 99204.19995117188,
+          "toMs": 125312.39990234375
+        }
+      ]
+    }
+  ]
+}

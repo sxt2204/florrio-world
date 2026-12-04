@@ -1,5 +1,9 @@
 # Garden / Ant-Hell：录制 Mob 行为覆盖
 
+2026-12-04 更新：Garden-2 / Garden-AntHole 的原生时钟调查见
+[本次校准总报告](garden2-calibration.md)及其三份专项报告。下表已同步新的已实现行为；
+后文明确标注旧构建的协议取证仍只适用于对应构建，当前字段映射见新报告。
+
 范围为两份录制中可确认的 17 种 Mob；Garden 单独录制没有增加新物种。
 录制清单见 [Garden / Ant-Hell inventory](evidence/garden-recording-audit.json)，
 原有半径、移动和警戒取证见 [Ant-Hell 校准](ant-hell-calibration.md)。
@@ -15,20 +19,20 @@
 | --- | --- | --- | --- |
 | 1 Rock | Common 随机半径约 25–50；静止 | 所有稀有度保持被动；Super 受伤弹出 Mythic/Ultra Rock，Unique 弹出 Ultra；子 Rock 是有碰撞/伤害的真实 mob | Common 随机分布形状、每击数量/节奏、弹出速度 400 和 Super 两种稀有度等概率仍为 LOCAL |
 | 3 Ladybug | Common 30；巡游约 120 | Common/Unusual 普通受伤仍被动；Rare+ 受伤反击；Uranium/Light Bulb 可激怒；当前英文页没有 Rare/Epic 随机逃跑的依据 | 未测定独立追击上限、脱战迟滞；不新增 wiki 未确认的逃跑状态 |
-| 4 Bee | Common 25；巡游约 125 | Common/Unusual 被动、Rare+ 中立；保留曲线巡游、正弦接近和接触攻击 | 正弦频率/振幅、追击上限为已有本地配置 |
-| 5 Baby Ant | Common 17.5；巡游约 125 | 普通受击不主动反击；被自然 Ant Egg 孵出的个体依 wiki 带受击者目标；当前英文 Uranium 页确认 Uranium 不再使其追击玩家 | 转向/停顿节奏为 LOCAL；自然蛋的概率是 wiki 值 |
-| 6 Worker Ant | Common 20；巡游约 125、追击约 300 | 中立受伤反击；Ant Hole 受伤只唤醒属于该 Hole 的 Worker；不主动追附近花 | 脱战计时、转向响应为 LOCAL |
+| 4 Bee | Common25；巡游约125，存活追击最大观测482，驱动500为LOCAL | Common/U普通受击被动、Rare+中立；慢曲线和停顿，激怒后正弦追击直至目标死亡 | 精确振幅、频率及加速度未唯一恢复；见[专项](garden-hornet-bee-evidence.md) |
+| 5 Baby Ant | Common17.5；巡游约125；洞生回巢约300 | 普通受击不反击；洞生个体边缘距洞超过500后保持state0回巢；当前英文Uranium页确认不再使其追玩家 | 回巢停止点、转向/停顿节奏为LOCAL；不把300当永久闲逛速度 |
+| 6 Worker Ant | Common20；巡游约125、追击/回巢约300 | 中立受伤反击直到目标死亡；洞受伤只唤醒自己的Worker；洞生个体另有表面距离500回巢 | 精确回巢停止点和响应为LOCAL |
 | 7 Soldier Ant | Common 20；巡游约 125、追击约 300 | 主动索敌；警戒拟合 `300 + 8×自身半径 + 目标半径`；Queen 孵出的 Soldier 绑定该母体，过远先返回；母体受伤唤醒自己的 Soldier | 警戒公式是录制拟合，Ultra+ 未实测；母体跟随距离 220 为 LOCAL |
-| 8 Queen Ant | Common 40；巡游 90 为 LOCAL | 接近并攻击；产蛋时短暂停下；蛋低一级、Common 钳制 Common；蛋自动孵化成同级 Soldier；每母体最多 20 个蛋/存活 Soldier，不与其他 Queen 共用上限；Hole 生成 Queen 有回巢范围 | 孵化 2.5s、产蛋停顿 0.5s、Hole 回巢 1100、野生追击上限未恢复 |
-| 9 Ant Hole | Common 40；静止 | 每个 Hole 独立：初始 Baby/Worker/Soldier=3/2/1，终生总量 5/8/26、Queen=1；Queen 在低于 40% HP 后出现；死亡结算剩余；回血不重置预算 | 中间各蚁种的 HP 分布为 LOCAL；按英文总数，不混用中文旧数值 |
+| 8 Queen Ant | Common40；追击约300；巡游90为LOCAL | 约1.5s开始产蛋，先停约0.3s，停顿结束时在尾部出蛋；蛋低一级，约1s后同坐标孵成Soldier；每母体上限20 | 产蛋抖动、洞生Queen回巢1100和未覆盖稀有度公式仍未独立恢复；原接收时间350拟合被原生时钟替代 |
+| 9 Ant Hole | Common40；静止、洞体无重叠分离/碰撞冲量 | 初始3/2/1，终生5/8/26及Queen1独立预算；同中心重叠出生，非Queen可低一级；洞生Baby/Worker回巢；死亡可出Digger | 本片兵蚁合计可确认25，与英文26冲突，暂保留26；HP线性曲线、降级50%为LOCAL，Digger2%仅中文wiki概率 |
 | 10 Beetle | 仅直接观察 Ultra 友军半径 80、速度约 350；野生 Common 40 是间接推断 | 友军选敌对 mob、忽略主人/NPC；无目标跟随当前 life 的主人；接触伤害归属主人；宠物半径缩放仅用于已证实的 Egg/Soldier Egg 路径 | 不将宠物速度 350 外推到所有野生 Beetle；跟随距离 220 为 LOCAL |
-| 11 Hornet | Common 30；巡游约 90、追击约 300 | 保持距离；射击反向转身并后坐；Epic+ 预测移动目标；Legendary+ 更快；导弹使用 catalog HP/damage，可被摧毁；Super 每母体独立最多 5 个低级 Hornet，特殊旋转发射 3 轮低一级导弹；悬停带上界钳制在发射中心距范围内，避免 Super 自行退到警戒外 | 中心距射程 620、后坐 140、普通 1.6s/Legendary×0.65、悬停 ±15% 与中心距上界、旋转时间/每轮 24 发/半径 120/间隔 8s 都是 LOCAL，非录像直接恢复 |
+| 11 Hornet | Common30；巡游90、追击300；导弹巡航600 | 真实原生type2尾弹，同handle脱离、约0.55s重装；约0.3s锁定前摇、Epic+预测；完整周期拟合E/L/M/U=1.75/1.55/1.25/1.25s | 预测速度800、发射2200/响应8、警戒500+12r+目标r、边缘射程1200均为LOCAL拟合；悬停/后坐/Super参数未恢复 |
 | 12 Centipede | Common 35；巡游约 25 | 10 节；Rare+ 中立；受伤后头部追击，身体跟随真实前节；切断后后半段成为新头 | 头部追击上限未测定；跟随追赶余量 10 为 LOCAL |
 | 13 Centipede Body | 与头同尺寸、HP、接触伤害和 armour | 无独立目标时仍跟随；跟随速度能跟上实际前节，不再把独立 body 的 35 当完整链速度；切断晋升为新头 | 节间路径插值/转弯速度尚未完整恢复 |
-| 21 Spider | Common 17；追击约 300；警戒约 1200 为起动样本的 LOCAL 拟合 | 接触毒伤；免疫 Web/Electric Web；Legendary+ 移动时铺网，普通网半径为身体×0.7（Legendary 35.7、Ultra 95.2），约每 0.6s 铺网；Super 停下转 3 圈后放巨网；毒参数读客户端 catalog | wiki 的 Legendary+ 速度提升未被独立样本标定，不猜新上限；铺网 0.6s 是录制拟合；巨网 500 半径/10s/旋转 1.5s/间隔 8s 为 LOCAL |
+| 21 Spider | Common17；追击Epic及以下288、Legendary起360；闲逛120 | Legendary+警戒当tick首网，随后约0.6s，闲逛不织；网半径本体×0.7、寿命10s；免疫网、接触中毒 | 警戒900×1.3^rarityId为LOCAL外推；完全被阻挡是否生网及Super巨网参数未隔离 |
 | 27 Bumble Bee | Common 30；飞行约 400；Pollen Common 7，按上述倍率增长 | 持续产生有 HP 的真实 Pollen；HP/damage 读 catalog；Pollen 继承源 mob 阵营；不会被 Honey/Light Bulb 吸引；Uranium 的激怒规则保留；同 Legendary owner 48 颗 Pollen 支持约 0.32s 间隔 | 0.32s 是录制拟合；Pollen 存在 5s 沿用 Pollen petal wiki，未直接测定 mob TTL；Uranium 后的具体追法仍未测定 |
-| 36 Dandelion | Common 30；静止；10 枚附着种子，种子半径为主体×0.36、环绕距离为主体×1.8 | 受击后有限螺旋发射，不再无限再生；死亡立即发射全部剩余；每颗 HP/damage 读 catalog，命中附加可叠加的 20% 治疗削减 30s；附着和发射使用同一原生 Dandelion projectile 实体，field 84 控制旋转跟随 | 10 槽和附着几何由录制确认；首发角槽选择、2.5s 发射间隔、弹速、减疗逐次独立到期为 LOCAL；field 85 后续的 32802 值语义未知 |
-| 40 Ant Egg | Common 30；静止 | 自然蛋击破按 wiki 概率产出 Baby；Queen 产蛋单独归属母体，自动或击破产 Soldier，不再产生 Baby/普通蛋掉落 | Queen 产蛋时序同上；自然蛋与母体蛋的原生外观区分位尚未完整确认 |
+| 36 Dandelion | Common30；静止；10枚独立种子，半径本体×0.36，环距×1.8，巡航600 | 本体受伤后下tick从local slot0开始，约0.2s一发，自动有限螺旋；跳过被毁槽，死亡齐射；同handle脱离，当前attachment字段44 | 初速300/响应8及减疗逐次独立到期为LOCAL；旧构建84/85字段见下文，不能套到当前构建 |
+| 40 Ant Egg | Common30；静止 | 自然蛋击破概率产Baby；Queen蛋在产卵停顿结束时创建，约1s后同坐标孵成低一级Soldier | 自然蛋与Queen蛋路径分开，不从本片Queen蛋外推自然蛋概率 |
 | 68 Worm | Common 30；地下追击约 750；闲逛 100 为 LOCAL | 地下快速接近目标，到位后固定位置等待，再出土约 1.5s；钻回地下后重复。地下与地面实体不推挤、不接触伤害、不吸引 petal，地下 Worm 仍互相分离；Super 吞噬机制保留 | Ant-Hell-2 拟合地下最短 2s、到位等待约 1s；12 单位触发距离是 LOCAL。Worm Guts 独立区域未由录像恢复 |
 
 ## 原生弹体与地面效果
@@ -47,7 +51,8 @@ Pollen 和 Web 都由 owner link 与原 mob descriptor 关联，不能把两者�
 不再错误地给主人加嘲讽。Hornet、Bumble Bee、Sandstorm、Bubble、静止障碍及友军/NPC 不受影响。
 Honey 按每个 mob 的累计受吸引时间建立免疫；达到 6s 后该生命内不再接受 Honey 目标。
 6s 是命名的 LOCAL 常数，wiki 只确认逐渐免疫，没有给出阈值或恢复规则。
-目标离开各自警戒范围后经过 6s 记忆窗才脱战；该迟滞时间同样是 LOCAL，机制依据 wiki 的失去视野。
+未设置retainTargetUntilDeath的mob离开警戒范围后经过6s记忆窗才脱战；该迟滞时间是LOCAL。
+Bee/Worker等wiki明确追至原目标死亡的物种保持目标，不使用这项超时。
 
 ## Dandelion 附着种子与脱离协议（2026-12-03）
 

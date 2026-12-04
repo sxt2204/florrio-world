@@ -422,12 +422,14 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
   std::vector<Bytes> records{wire::full_transform_entity(projected, parent, arriving)};
   if (appearance) {
     using Kind = world::EntityKind;
-    const auto layer = entity.native_web ? 2 : entity.native_projectile_type
+    const auto layer = entity.native_web ? 2
+                       : entity.native_projectile_type
                            ? entity.native_projectile_type == 5 ? 11 : 14
-                           : entity.kind == Kind::petal ? petal_layer
-                           : entity.kind == Kind::mob ? 12
-                           : entity.kind == Kind::drop ? 10
-                           : entity.kind == Kind::projectile ? 14 : 0;
+                       : entity.kind == Kind::petal ? petal_layer
+                       : entity.kind == Kind::mob   ? entity.mob == world::Mob::ant_hole ? 4 : 12
+                       : entity.kind == Kind::drop  ? 10
+                       : entity.kind == Kind::projectile ? 14
+                                                         : 0;
     records.push_back(entity.kind == Kind::player
                           ? wire::basic_appearance_delta(projected, entity.alive ? flower_layer : 6)
                           : wire::entity_style_delta(handle, entity.name,

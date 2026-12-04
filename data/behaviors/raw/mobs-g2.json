@@ -264,22 +264,30 @@
       "provokedByUranium": true,
       "idleSpeed": 400,
       "chaseSpeed": 400,
-      "movementResponse": 10
+      "movementResponse": 10,
+      "faceMovementDrive": true,
+      "idleSineAmplitude": 0.6,
+      "idleSineFrequency": 3,
+      "wanderPauseChance": 0,
+      "wanderMinSeconds": 5,
+      "wanderMaxSeconds": 8
     },
     "segments": null,
     "family": "bee",
     "summary": "Fast, erratic passive flyer that continuously drops damaging pollen behind itself.",
-    "notes": "It moves quickly in an erratic pattern and lays damaging pieces of Pollen in its tracks for as long as it is alive; the pollen's size scales with the Bumble Bee's rarity, and pollen health/damage live in the catalog. It is passive unless provoked by Uranium, and unlike most passive mobs it is immune to the effects of Light Bulb and Honey.",
+    "notes": "It moves quickly in an erratic pattern and lays damaging pieces of Pollen in its tracks for as long as it is alive; the pollen's size scales with the Bumble Bee's rarity, and pollen health/damage live in the catalog. It is passive unless provoked by Uranium, and unlike most passive mobs it is immune to the effects of Light Bulb and Honey. Garden-SuperHornet: continuous idle drive400 with heading base+0.6*sin(3*t+phase), facing the drive before velocity catches up. Continuous windows fit the heading within about0.007-0.014rad. Occasional base-heading changes remain;5-8s between changes is a local approximation of clean4-8s stretches. No generic35% random stopping is observed. Ordinary damage does not initiate pursuit; the Uranium exception remains uncalibrated.",
     "rarityGates": [],
     "unknowns": [
       "pollen drop interval",
       "pollen lifetime",
       "chase behaviour once provoked by Uranium",
-      "Garden measures Common Pollen radius 7 times the rarity multiplier and about 0.32s between 48 puffs from one Legendary bee. The 5s lifetime follows the Pollen petal wiki, not a direct mob TTL measurement."
+      "Garden measures Common Pollen radius 7 times the rarity multiplier and about 0.32s between 48 puffs from one Legendary bee. The 5s lifetime follows the Pollen petal wiki, not a direct mob TTL measurement.",
+      "Exact stochastic base-heading-change timing is not recovered; the5-8s interval is local. The speed400 and0.6rad/3rad/s heading oscillation are supported by continuous recording windows."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Bumble_Bee.md",
-      "docs/protocol/evidence/ant-hell-ai.json"
+      "docs/protocol/evidence/ant-hell-ai.json",
+      "docs/protocol/garden-superhornet-calibration.md"
     ]
   },
   {
@@ -667,20 +675,25 @@
       "missilesFiredInSpiral": true,
       "remainingMissilesFireAtOnceOnDeath": true,
       "missilesAreOneTimeUse": true,
-      "missileCount": 10
+      "missileCount": 10,
+      "dandelion_missileIntervalSeconds": 0.2,
+      "dandelion_missileSpeed": 600,
+      "missileLaunchSpeed": 300,
+      "missileSpeedResponse": 8
     },
     "segments": null,
     "family": "dandelion",
-    "summary": "Stationary neutral Garden mob that answers damage by slowly firing all of its dandelion missiles in a spiral, each cutting the target's healing by 20% for 30 seconds.",
-    "notes": "It never moves and only attacks when damaged, at which point it slowly shoots out all of its dandelion missiles in a spiral formation; if it dies before the volley finishes, every remaining missile is fired at once immediately. On contact a missile reduces the flower's healing by 20% for 30 seconds, the same debuff as the Dandelion petal. The missiles on its body are one-time use, and missile health/damage scale by rarity in the catalog.",
+    "summary": "Stationary neutral Garden mob that answers damage by firing all of its dandelion missiles in a spiral, each cutting the target's healing by 20% for 30 seconds.",
+    "notes": "It never moves and only attacks when damaged, at which point it slowly shoots out all of its dandelion missiles in a spiral formation; if it dies before the volley finishes, every remaining missile is fired at once immediately. On contact a missile reduces the flower's healing by 20% for 30 seconds, the same debuff as the Dandelion petal. The missiles on its body are one-time use, and missile health/damage scale by rarity in the catalog. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-AntHole records a damage-triggered autonomous spiral starting next tick at local slot0, then one surviving seed every about.2s, independent of target range or survival. Destroyed slots are skipped without a new interval and never regrow. Death releases every remaining attached handle immediately. Cruise600 is measured; launch300 and exponential response8/s are LOCAL fits to the initial acceleration.",
     "rarityGates": [],
     "unknowns": [
-      "delay between spiral shots",
-      "missile travel speed"
+      "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Dandelion_(Mob).md",
-      "docs/protocol/evidence/native-visual-recording-audit.json"
+      "docs/protocol/evidence/native-visual-recording-audit.json",
+      "docs/protocol/garden2-calibration.md",
+      "docs/protocol/garden-spider-dandelion-evidence.md"
     ]
   },
   {
