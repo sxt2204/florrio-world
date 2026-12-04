@@ -147,7 +147,15 @@ MOB_RADIUS = {"default": 30.0, "rock": 37.5, "bee": 25.0, "ant_baby": 17.5,
               "ant_worker": 20.0, "ant_soldier": 20.0, "ant_queen": 40.0,
               "ant_hole": 40.0, "beetle": 40.0, "centipede": 35.0,
               "centipede_body": 35.0, "spider": 17.0, "ant_egg": 30.0,
-              "fire_ant_egg": 18.0, "termite_egg": 18.0}
+              "fire_ant_egg": 18.0, "termite_egg": 18.0,
+              # Ocean / Ocean-2 / Jungle boundary-checked full records.
+              "shell": 40.0, "starfish": 32.0, "crab": 35.0, "jellyfish": 50.0,
+              "leech": 10.0, "leech_body": 10.0, "bubble": 62.5, "sponge": 62.5,
+              "mantis": 40.0, "leafbug": 50.0, "leafbug_shiny": 50.0,
+              "firefly": 25.0, "firefly_magic": 25.0,
+              "termite_baby": 17.5, "termite_worker": 20.0, "termite_soldier": 20.0,
+              "termite_overmind": 90.0, "termite_mound": 40.0, "oracle": 70.0,
+              "bush": 60.0}
 STATIONARY_MOBS = {
     "rock", "cactus", "ant_hole", "fire_ant_burrow", "termite_mound", "tomb", "barrel",
     "sponge", "assembler", "dummy",
@@ -348,6 +356,14 @@ def mob_simulation(sid: str) -> dict[str, Any]:
         # The sample proves variable radii. These rounded bounds and uniform
         # sampling are a local fit, not measured official distribution endpoints.
         result.update(radiusMin=25.0, radiusMax=50.0)
+    if sid in ("bubble", "sponge"):
+        # Both recordings show instance-dependent radii. Rounded endpoints and
+        # uniform sampling are a local fit, not the recovered distribution.
+        result.update(radiusMin=50.0, radiusMax=75.0)
+    if sid == "bush":
+        # Jungle Common full records span 41.07..79.61; endpoints/distribution
+        # remain local. The recording does not establish an HP/size formula.
+        result.update(radiusMin=40.0, radiusMax=80.0)
     return result
 
 

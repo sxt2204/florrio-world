@@ -53,7 +53,7 @@
     "move": "Moderate.",
     "attack": "Body Damage",
     "summary": "Neutral Jungle mob with the highest Armor in the game, aggressive only once damaged or provoked.",
-    "notes": "In its passive state it walks in random straight lines for a few tiles, stops, then picks a new direction; once damaged or provoked with Light Bulb, Honey or Uranium it chases the player or friendly unit directly at a moderate speed until one of them dies, then reverts to passive. Its Armor is higher than any other mob's, so Poison, Lightning and Laser damage, which ignore Armor, are the only kinds that are not reduced against it.",
+    "notes": "In its passive state it walks in random straight lines for a few tiles, stops, then picks a new direction; once damaged or provoked with Light Bulb, Honey or Uranium it chases the player or friendly unit directly at a moderate speed until one of them dies, then reverts to passive. Its Armor is higher than any other mob's, so Poison, Lightning and Laser damage, which ignore Armor, are the only kinds that are not reduced against it. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [],
     "unknowns": [
       "aggro-loss radius after the provoker dies",
@@ -61,7 +61,8 @@
       "any attack other than body contact"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Leafbug.md"
+      "reference/wiki/en/mobs/Leafbug.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ],
     "aggro": "neutral",
     "aggroMinRarity": null,
@@ -83,7 +84,9 @@
       ],
       "armorReducedBy": [
         "bur"
-      ]
+      ],
+      "chaseSpeed": 300,
+      "retainTargetUntilDeath": true
     },
     "segments": null,
     "family": "leafbug"
@@ -95,16 +98,17 @@
     "move": "Moderate.",
     "attack": "Body Damage, shoots out peas.",
     "summary": "Aggressive Jungle mob that fires a three-pea burst which applies a stacking Armor Debuff on hit.",
-    "notes": "It fires its peas in a burst of three: the first aimed at the target's current position, the second where the target is moving, and the third in the direction the target would have gone had it moved the opposite way; if the target is standing still all three are fired straight at it. Each pea that hits a flower or friendly unit applies an Armor Debuff of -4 at Common, multiplied by three for every rarity, lasting 10 seconds, and debuffs from several Mantises stack additively. Like a Crab or Hornet it tries to hold a set distance from its target and only begins firing once it is close enough.",
+    "notes": "It fires its peas in a burst of three: the first aimed at the target's current position, the second where the target is moving, and the third in the direction the target would have gone had it moved the opposite way; if the target is standing still all three are fired straight at it. Each pea that hits a flower or friendly unit applies an Armor Debuff of -4 at Common, multiplied by three for every rarity, lasting 10 seconds, and debuffs from several Mantises stack additively. Like a Crab or Hornet it tries to hold a set distance from its target and only begins firing once it is close enough. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [],
     "unknowns": [
-      "pea firing interval",
-      "pea travel speed",
+      "exact pea burst tick constants (Jungle supports ~3.33s cycle and ~0.3–0.4s spacing)",
+      "exact prediction lead time for the second and third shots",
       "the standoff distance it tries to keep",
       "range at which firing starts"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Mantis.md"
+      "reference/wiki/en/mobs/Mantis.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -139,7 +143,12 @@
       "peaStatScalingPerRarity": {
         "healthMultiplier": 5,
         "damageMultiplier": 3
-      }
+      },
+      "chaseSpeed": 300,
+      "peaSpeed": 600,
+      "peaRadius": 7,
+      "peaIntervalSeconds": 3.3333333333333335,
+      "peaBurstSpacingSeconds": 0.3333333333333333
     },
     "segments": null,
     "family": "mantis"
@@ -597,7 +606,7 @@
     "move": "Moderate, in a random curvy movement.",
     "attack": "Body Damage + **Lightning** Discharge",
     "summary": "Jungle mob whose body contact discharges chain lightning that bounces through nearby flowers.",
-    "notes": "When its body touches a flower or friendly unit it discharges chain lightning, like a Battery, which bounces to further flowers; the bounce count grows by one per rarity, from 5 at Common to 12 at Super, and the lightning damage is listed separately from its body damage. Passive Fireflies drift in slow random curves and, once aggressive, chase along a sinusoidal path at a moderate speed. Only Rare+ Fireflies become aggressive from being damaged or provoked, while Common and Unusual Fireflies stay passive unless damaged by Uranium or provoked with a Light Bulb.",
+    "notes": "When its body touches a flower or friendly unit it discharges chain lightning, like a Battery, which bounces to further flowers; the bounce count grows by one per rarity, from 5 at Common to 12 at Super, and the lightning damage is listed separately from its body damage. Passive Fireflies drift in slow random curves and, once aggressive, chase along a sinusoidal path at a moderate speed. Only Rare+ Fireflies become aggressive from being damaged or provoked, while Common and Unusual Fireflies stay passive unless damaged by Uranium or provoked with a Light Bulb. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Path-speed362.5 is fitted to a short Magic Firefly trace and provisionally shared by the regular variant; axis speed and sine shape are unresolved.",
     "rarityGates": [
       {
         "minRarity": "rare",
@@ -610,7 +619,8 @@
       "cooldown between discharges on repeated contact"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Firefly.md"
+      "reference/wiki/en/mobs/Firefly.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ],
     "aggro": "neutral",
     "aggroMinRarity": "rare",
@@ -649,7 +659,9 @@
         "unique": 85293
       },
       "passiveSpeedClass": "slow",
-      "aggressiveSpeedClass": "moderate"
+      "aggressiveSpeedClass": "moderate",
+      "chaseSpeed": 362.5,
+      "retainTargetUntilDeath": true
     },
     "segments": null,
     "family": "firefly"
@@ -698,7 +710,7 @@
     "move": "Moderate.",
     "attack": "Body Damage, and shoots missiles in a curved path.",
     "summary": "Aggressive Jungle mob that keeps its distance and fires a single sine-curving missile, with extra abilities from Epic and Super.",
-    "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. A Super Wasp adds two telegraphed special attacks: vibrating its antennae to summon up to five Ultra Wasps bound to it (only while fewer than five of them are alive), and vibrating its missile before circling clockwise while spraying Ultra Wasp missiles for several seconds.",
+    "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. A Super Wasp adds two telegraphed special attacks: vibrating its antennae to summon up to five Ultra Wasps bound to it (only while fewer than five of them are alive), and vibrating its missile before circling clockwise while spraying Ultra Wasp missiles for several seconds. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [
       {
         "minRarity": "epic",
@@ -714,12 +726,14 @@
       }
     ],
     "unknowns": [
-      "missile firing interval per rarity",
+      "C/U/R missile firing interval; exact tick constants behind E~1.4s/L~1.2s/M~1.0s fits",
+      "sinusoidal missile amplitude/frequency, exact recoil and pre-fire timing",
       "the summon and missile-spin cooldowns",
       "the standoff distance it tries to keep"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Wasp.md"
+      "reference/wiki/en/mobs/Wasp.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -755,7 +769,13 @@
       "superSummonRarity": "ultra",
       "superSummonTelegraph": "stops moving and vibrates antennae for a split second",
       "superSpinAttack": "moves in a large clockwise circle while firing large amounts of Ultra Wasp missiles for several seconds",
-      "superSpinTelegraph": "stops moving and vibrates its missile for a split second"
+      "superSpinTelegraph": "stops moving and vibrates its missile for a split second",
+      "chaseSpeed": 300,
+      "curved_missileSpeed": 600,
+      "curved_missileRadius": 11,
+      "missileIntervalRarity3": 1.4,
+      "missileIntervalRarity4": 1.2,
+      "missileIntervalRarity5": 1
     },
     "segments": null,
     "family": "wasp"

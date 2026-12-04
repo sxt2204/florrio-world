@@ -77,6 +77,9 @@
     "mechanics": {
       "invulnerable": true,
       "driftSpeedClass": "slow",
+      "immuneMobEffects": true,
+      "immovable": true,
+      "noContactDamage": true,
       "repositionSpeedClass": "fast",
       "repositionIntervalSeconds": null,
       "craftCooldownMinutesPerPetal": 28,
@@ -94,7 +97,7 @@
     "move": "Moderate.",
     "attack": "Body Damage, lightning",
     "summary": "Firefly variant that discharges chaining lightning on contact and only becomes aggressive at Rare and above.",
-    "notes": "Passive at Common and Unusual and neutral at Rare and above; Rare+ turn aggressive when damaged or provoked and chase until the target dies. It wanders in slow random curved lines when passive (slow speed) and approaches in a sinusoidal curve at moderate speed when aggressive. On contact it discharges lightning identical to the regular Firefly, and the chain bounce count rises with rarity, from 5 at Common to 14 at Unique. Spawns only during a Magic Firefly Wave in Jungle, which lasts 3 minutes and replaces all new Firefly spawns.",
+    "notes": "Passive at Common and Unusual and neutral at Rare and above; Rare+ turn aggressive when damaged or provoked and chase until the target dies. It wanders in slow random curved lines when passive (slow speed) and approaches in a sinusoidal curve at moderate speed when aggressive. On contact it discharges lightning identical to the regular Firefly, and the chain bounce count rises with rarity, from 5 at Common to 14 at Unique. Spawns only during a Magic Firefly Wave in Jungle, which lasts 3 minutes and replaces all new Firefly spawns. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Path-speed362.5 is fitted to a short Magic Firefly trace and provisionally shared by the regular variant; axis speed and sine shape are unresolved.",
     "rarityGates": [
       {
         "minRarity": "rare",
@@ -106,7 +109,8 @@
       "chain range of the lightning discharge"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Magic_Firefly.md"
+      "reference/wiki/en/mobs/Magic_Firefly.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ],
     "aggro": "neutral",
     "aggroMinRarity": "rare",
@@ -136,7 +140,9 @@
       },
       "waveDurationSeconds": 180,
       "waveIntervalMinutesLegacy": 79,
-      "waveIntervalMaxHours": 3
+      "waveIntervalMaxHours": 3,
+      "chaseSpeed": 362.5,
+      "retainTargetUntilDeath": true
     },
     "segments": null,
     "family": "firefly"

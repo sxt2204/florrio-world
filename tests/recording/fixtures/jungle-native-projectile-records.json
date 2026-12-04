@@ -1,0 +1,120 @@
+{
+  "schema": "recording.entity-fragments/1",
+  "source": "data/local/recording/Jungle",
+  "eventsSha256": "91ea7d2fc9331c308a36a9f97aeff7ba6cf332d0de710afd0bd57a5f9c2a942c",
+  "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "scope": "Exact decoded entity records plus only the following header. Entity bytes only; excludes authentication, reliable commands, URLs, world footer and surrounding WebSocket bytes.",
+  "samples": [
+    {
+      "name": "mantis-pea-native-type-6",
+      "sequence": 3436,
+      "connection": "page:36285.36",
+      "epoch": 1,
+      "relativeMs": 38912,
+      "tick": 544673,
+      "logicalOffset": 350,
+      "recordBytes": 43,
+      "followingHeaderBytes": 6,
+      "recordAndFollowingHex": "371b500007ea040000000000e040ff00000e008bebae460b8000005c71e8465c6700064b00900000000000cb9c83004c1c",
+      "expected": {
+        "handle": 5249847,
+        "header": 7,
+        "flags": 67,
+        "componentMask": 1258,
+        "radius": 7.0,
+        "radiusByte": 0,
+        "healthBytes": [
+          255,
+          0,
+          0
+        ],
+        "styleBytes": [
+          14,
+          0
+        ],
+        "x": 22389.771484375,
+        "parent": 32779,
+        "y": 29752.6796875,
+        "angle": 26460,
+        "petalOwner": 9437259,
+        "attachedSource": 0,
+        "projectile": {
+          "flags": 0,
+          "type": 6
+        }
+      },
+      "expectedFollowing": {
+        "handle": 8625355,
+        "header": 76,
+        "flags": 8
+      }
+    },
+    {
+      "name": "wasp-attached-missile-native-type-7",
+      "sequence": 3213,
+      "connection": "page:36285.36",
+      "epoch": 1,
+      "relativeMs": 37194,
+      "tick": 544628,
+      "logicalOffset": 1032,
+      "recordBytes": 43,
+      "followingHeaderBytes": 6,
+      "recordAndFollowingHex": "49af4b0005ea0400000034335341ff00000e009a9961c20b80000000000000ff7f00079b3534009b353400683049004c1c",
+      "expected": {
+        "handle": 4960073,
+        "header": 5,
+        "flags": 65,
+        "componentMask": 1258,
+        "radius": 13.200000762939453,
+        "radiusByte": 0,
+        "healthBytes": [
+          255,
+          0,
+          0
+        ],
+        "styleBytes": [
+          14,
+          0
+        ],
+        "x": -56.400001525878906,
+        "parent": 32779,
+        "y": 0.0,
+        "angle": 32767,
+        "petalOwner": 3421595,
+        "attachedSource": 3421595,
+        "projectile": {
+          "flags": 0,
+          "type": 7
+        }
+      },
+      "expectedFollowing": {
+        "handle": 4796520,
+        "header": 76,
+        "flags": 8
+      }
+    }
+  ],
+  "sparseSamples": [
+    {
+      "name": "wasp-same-handle-detaches-into-world-coordinates",
+      "sequence": 3436,
+      "connection": "page:36285.36",
+      "epoch": 1,
+      "relativeMs": 38912,
+      "tick": 544673,
+      "logicalOffset": 795,
+      "recordHex": "49af4b004c1cfadbae46037169e94600d2dd0d0000000001",
+      "expected": {
+        "handle": 4960073,
+        "header": 76,
+        "flags": 8,
+        "fields": {
+          "29": 22381.98828125,
+          "31": 29876.720703125,
+          "32": 56786,
+          "44": 0
+        }
+      }
+    }
+  ]
+}

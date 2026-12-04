@@ -266,12 +266,51 @@ class CurrentEntityTests(unittest.TestCase):
 
     def test_unknown_full_schemas_are_rejected(self):
         for data in (full(bitmask=True, components=struct.pack('<I', 0x43)),
-                     full(bitmask=True, components=struct.pack('<I', 0x80556a)),
+                     full(bitmask=True, components=struct.pack('<I', 0x1000556a)),
                      full(components=tags((2, 4))),
                      struct.pack('<IB', 32769, CURRENT.header_xor ^ (
                          CURRENT.full_flag | CURRENT.skip_components_flag)) + b'\0' * 30):
             with self.assertRaises(DecodeError):
                 full_record(data, 0, build=CURRENT)
+
+    def test_recorded_native_projectiles_and_segment_links(self):
+        for name in ('jungle-native-projectile-records.json',
+                     'ocean2-native-projectile-segment-records.json'):
+            fixture = json.loads((ROOT / 'tests/recording/fixtures' / name).read_text())
+            self.assertEqual(fixture['clientBuild'], CURRENT_BUILD)
+            for sample in fixture['samples']:
+                with self.subTest(sample=sample['name']):
+                    data = bytes.fromhex(sample['recordAndFollowingHex'])
+                    record = full_record(data, 0, build=CURRENT)
+                    for key, expected in sample['expected'].items():
+                        self.assertEqual(record[key], expected, key)
+                    self.assertEqual(record['endOffset'], sample['recordBytes'])
+                    self.assertEqual(record['following']['offset'], sample['recordBytes'])
+                    for key, expected in sample['expectedFollowing'].items():
+                        self.assertEqual(record['following'][key], expected, key)
+                    self.assertTrue(record['followingBoundaryChecked'])
+                    # Without the native projectile discriminator or final segment
+                    # handle, the following real entity is no longer a boundary.
+                    with self.assertRaises(DecodeError):
+                        full_record(data[:sample['recordBytes']], 0, build=CURRENT)
+                    terminal = data[:sample['recordBytes']] + b'\0' * 4
+                    self.assertEqual(full_record(terminal, 0, build=CURRENT)
+                                     ['following']['handle'], 0)
+
+    def test_recorded_wasp_projectile_detaches_without_changing_identity(self):
+        fixture = json.loads((ROOT / 'tests/recording/fixtures/'
+                              'jungle-native-projectile-records.json').read_text())
+        attached = full_record(bytes.fromhex(fixture['samples'][1]['recordAndFollowingHex']),
+                               0, build=CURRENT)
+        sample = fixture['sparseSamples'][0]
+        data = bytes.fromhex(sample['recordHex'])
+        detached = sparse_record(data, 0, build=CURRENT)
+        self.assertEqual(attached['petalOwner'], attached['attachedSource'])
+        self.assertEqual(detached['handle'], attached['handle'])
+        for key, expected in sample['expected'].items():
+            self.assertEqual(detached[key], expected, key)
+        self.assertEqual(detached['endOffset'], len(data))
+        self.assertNotIn('43', detached['fields'])  # The source owner is retained.
 
     def test_arrival_reads_component_list_and_skip_bit_omits_it(self):
         fields = [(field('radius'), struct.pack('<f', 25)), (field('flower_flags'), vu(0x1234))]

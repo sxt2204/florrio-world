@@ -97,6 +97,7 @@ inline constexpr std::uint32_t map_resource = 70U;
 inline constexpr std::uint32_t attached_source = 44U;
 inline constexpr std::uint32_t petal_owner = 43U;
 inline constexpr std::uint32_t mob_state = 35U;
+inline constexpr std::uint32_t segment_leader = 87U;
 inline constexpr std::uint32_t death_source = 65U;
 inline constexpr std::uint32_t view_flags = 63U;
 inline constexpr std::uint32_t view_zoom = 61U;

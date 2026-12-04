@@ -173,6 +173,7 @@ void WorldInstance::enqueue_fixture(std::string name) {
   if (name != "default" && name != "empty" && name != "arena" && name != "target" &&
       name != "orbit" && name != "death" && name != "drop" && name != "wall" &&
       name != "flower-mobs" && name != "recorded-native" && name != "recorded-dandelion" &&
+      name != "recorded-ocean-jungle" &&
       name != "recorded-dandelion-death" && name != "recorded-poison-contact" &&
       name != "recorded-worm" && name != "disabled-petals") {
     throw std::invalid_argument("Unknown world fixture");
@@ -1033,6 +1034,10 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
     default:
       break;
   }
+  if (slot.kind == Petal::bur) {
+    value.armor_debuff_on_hit = std::abs(attribute("armor_debuff", 0));
+    value.armor_debuff_seconds = attribute("duration", 3);
+  }
   if (behavior_value.param("slowFactor", 1.0) < 1.0 &&
       behavior_value.ability == PetalAbility::contact) {
     value.slow_on_hit = behavior_value.param("slowFactor", 1.0);
@@ -1116,7 +1121,9 @@ void WorldInstance::update_knockback(double dt) {
     if (value.status.burrow_until > elapsed_ ||
         (value.kind == EntityKind::player && map_->shortcut(body->position)) ||
         (brain != mob_brains_.end() &&
-         (brain->second.underground || value.mob == Mob::worm))) {
+         (brain->second.underground || value.mob == Mob::worm)) || value.mob == Mob::sponge ||
+        (value.kind == EntityKind::mob && catalog_ &&
+         behavior(value.mob).mechanic("immovable", 0) != 0)) {
       value.knockback = {};
       continue;
     }
@@ -1393,7 +1400,9 @@ void WorldInstance::step(double dt) {
             slot.reload_duration = std::max(effects.swap_reload_seconds, slot.reload_duration);
           slot.reload_remaining = slot.reload_duration * remaining;
         }
-        if (slot.attack_timer > elapsed_)
+        // Root uses this clock for fixed two-second armor growth, independently
+        // of its sprite reload and Reload talent.
+        if (slot.kind != Petal::root && slot.attack_timer > elapsed_)
           slot.attack_timer = elapsed_ + (slot.attack_timer - elapsed_) * effects.reload / previous_effects.reload;
         if (auto* petal = profile(slot.entity)) {
           const double fraction = petal->max_health > 0 ? petal->health / petal->max_health : 0;
@@ -1550,11 +1559,13 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   const auto* player = value->kind == EntityKind::player ? players_.find_life(body->life) : nullptr;
   const bool attached = value->projectile_attached && store_.find(value->projectile_source);
   std::uint8_t mob_state{};
+  core::EntityId segment_leader;
   bool underground = value->status.burrow_until > elapsed_ ||
                      (player && map_->shortcut(body->position)) || mob_underground(id);
   if (const auto brain = mob_brains_.find(id); brain != mob_brains_.end()) {
+    segment_leader = brain->second.leader;
     mob_state = static_cast<std::uint8_t>((brain->second.aggro ? 1 : 0) |
-        (brain->second.lay_pause_until > elapsed_ ? 2 : 0));
+        (brain->second.lay_pause_until > elapsed_ || brain->second.defensive ? 2 : 0));
   }
   return WorldEntityView{body->id,
                          body->life,
@@ -1587,7 +1598,11 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                                                    (underground ? 8 : 0)),
                          attached,
                          value->projectile_offset,
-                         mob_state};
+                         mob_state,
+                         segment_leader,
+                         value->kind == EntityKind::mob &&
+                             (value->segment || (catalog_ &&
+                              catalog_->mob_behavior(value->mob).segment_body != Mob::none))};
 }
 std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;
@@ -1646,6 +1661,18 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
       return;
     }
     selected.insert(body.id);
+    // A visible tail can cross the view boundary while its previous segment
+    // is outside it. Retain the whole reference path for the native renderer.
+    if (value->segment) {
+      auto segment = body.id;
+      std::set<core::EntityId> chain;
+      while (chain.insert(segment).second) {
+        const auto brain = mob_brains_.find(segment);
+        if (brain == mob_brains_.end() || !store_.find(brain->second.leader)) break;
+        segment = brain->second.leader;
+        selected.insert(segment);
+      }
+    }
     if (value->projectile_attached && store_.find(value->projectile_source)) {
       selected.insert(value->projectile_source);
     }
@@ -1723,6 +1750,9 @@ core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double ra
   auto& value = profiles_.at(entity);
   value.mob = definition.kind;
   value.damage = first && first->damage ? *first->damage : 0.0;
+  if (first && first->attributes.contains("damage_lightning")) {
+    value.damage = first->attributes.at("damage_lightning");
+  }
   value.armor = first && first->armor ? *first->armor : 0.0;
   value.speed = definition.ai == MobAI::stationary ? 0.0 : combat_rules_.mob_speed;
   value.aggro_radius = combat_rules_.mob_aggro_radius;
@@ -1760,9 +1790,16 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
   value.damage = rules.damage.value_or(0.0);
+  if (rules.attributes.contains("damage_lightning")) {
+    value.damage = rules.attributes.at("damage_lightning");
+  }
   value.armor = rules.armor.value_or(0.0);
+  if (kind == Mob::shell) {
+    value.status.shield = value.status.shield_max = health;
+  }
   const auto& behavior_value = catalog_->mob_behavior(kind);
   if (behavior_value.defined) {
+    if (behavior_value.mechanic("noContactDamage", 0) != 0) value.damage = 0;
     if (behavior_value.defends(MobDefenseKind::evasion)) {
       value.evasion = std::clamp(behavior_value.mechanic("evasion", 0.9), 0.0, 1.0);
     }
@@ -1812,6 +1849,7 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
           segment_profile.armor = value.armor;
           segment_profile.invisible = value.invisible;
           segment_profile.segment = true;
+          if (kind == Mob::leech) segment_profile.health_owner = entity;
         }
         auto& brain = mob_brains_[segment];
         brain.behavior = &catalog_->mob_behavior(behavior_value.segment_body);
@@ -1899,6 +1937,10 @@ core::EntityId WorldInstance::spawn_petal_from_catalog(core::LifeId owner_life, 
       const auto found = effective_rules->attributes.find(std::string(key));
       return found == effective_rules->attributes.end() ? fallback : found->second;
     };
+    if (kind == Petal::bur) {
+      value.armor_debuff_on_hit = std::abs(attribute("armor_debuff", -4));
+      value.armor_debuff_seconds = attribute("duration", 3);
+    }
     if (behavior_value.ability == PetalAbility::poison) {
       value.poison_on_hit =
           attribute("poison_per_second", attribute("poison", value.poison_on_hit)) *
@@ -2032,6 +2074,7 @@ void WorldInstance::apply_fixture(std::string_view name) {
     value->health = value->max_health;
     value->knockback = {};
     if (name != "death" && name != "wall" && name != "recorded-native" &&
+        name != "recorded-ocean-jungle" &&
         name != "recorded-dandelion" && name != "recorded-dandelion-death" &&
         name != "recorded-poison-contact" && name != "recorded-worm") {
       equip_initial_petals(player.life);
@@ -2092,6 +2135,32 @@ void WorldInstance::apply_fixture(std::string_view name) {
       if (player.phase != sim::PlayerPhase::alive) continue;
       auto& flower = profiles_.at(player.body);
       flower.health = flower.max_health = 10000;
+    }
+  } else if (name == "recorded-ocean-jungle") {
+    const Mob kinds[]{Mob::mantis, Mob::wasp, Mob::shell};
+    const Petal visuals[]{Petal::peas, Petal::missile, Petal::pearl};
+    const std::uint8_t native_types[]{6, 7, 8};
+    const double radii[]{10.5, 16.5, 16.5};
+    for (std::size_t index = 0; index < std::size(kinds); ++index) {
+      const auto source = spawn_mob_from_catalog(kinds[index], Rarity::rare,
+          spawn + core::Vec2{-220.0 + 220.0 * index, -170});
+      profiles_.at(source).damage = 0;
+      profiles_.at(source).status.shock_until = elapsed_ + 60;
+      const auto effect = spawn_effect_petal(visuals[index], Rarity::rare,
+          "Recorded Ocean/Jungle projectile", spawn + core::Vec2{-220.0 + 220.0 * index, 100},
+          radii[index], {}, 60, {}, {});
+      auto& value = profiles_.at(effect);
+      value.native_projectile_type = native_types[index];
+      value.projectile_source = source;
+      value.hostile = false;
+      // Wasp's normal initializer supplies its fourth, mounted native type7.
+    }
+    const auto head = spawn_mob_from_catalog(Mob::leech, Rarity::common,
+                                             spawn + core::Vec2{120, 230});
+    for (auto& [entity, value] : profiles_) {
+      if (entity != head && value.health_owner != head) continue;
+      value.damage = 0;
+      value.status.shock_until = elapsed_ + 60;
     }
   } else if (name == "recorded-native") {
     // A development scene for the frozen client's recorded native effects.

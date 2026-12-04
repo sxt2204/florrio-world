@@ -406,7 +406,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
                                         bool appearance = true) {
   const auto handle = handle_for(state, entity.id);
   // Simulation positions are absolute for every kind, including orbiting petals.
-  // Attached native Dandelion seeds use field84 and coordinates local to the mob.
+  // Attached native Dandelion seeds / Wasp missiles use field44 and local coordinates.
   const auto position = entity.projectile_attached ? entity.projectile_offset : entity.position;
   const auto parent = region_handle;
   const wire::BasicEntity projected{handle,
@@ -459,6 +459,11 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
           wire::mob_appearance_delta(handle, type, content::client_rarity(entity.rarity),
                                     entity.owner.valid() ? 1 : 0));
       if (entity.mob_state) records.push_back(wire::mob_state_delta(handle, entity.mob_state));
+      if (entity.segmented) {
+        const auto leader = state.wire_handles.find(entity.segment_leader);
+        records.push_back(wire::segment_leader_delta(
+            handle, leader == state.wire_handles.end() ? 0 : leader->second));
+      }
     } else if (entity.kind == Kind::drop) {
       records.push_back(wire::drop_appearance_delta(handle, content::client_petal(entity.petal),
                                                     content::client_rarity(entity.rarity)));
@@ -564,6 +569,14 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       continue;
     }
     const auto last = state.last_entities.find(entity.id);
+    if (entity.segmented &&
+        (last == state.last_entities.end() ||
+         last->second.segment_leader != entity.segment_leader ||
+         newly_visible.contains(entity.segment_leader))) {
+      const auto leader = state.wire_handles.find(entity.segment_leader);
+      records.push_back(wire::segment_leader_delta(
+          known->second, leader == state.wire_handles.end() ? 0 : leader->second));
+    }
     if ((entity.native_web || entity.native_projectile_type) &&
         (newly_visible.contains(entity.projectile_source) ||
          (last != state.last_entities.end() &&

@@ -86,6 +86,7 @@ export const entity_field = Object.freeze({
   "attached_source": 44,
   "petal_owner": 43,
   "mob_state": 35,
+  "segment_leader": 87,
   "death_source": 65,
   "view_flags": 63,
   "view_zoom": 61,

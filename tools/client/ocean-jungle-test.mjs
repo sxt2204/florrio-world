@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { launchBrowser, observedPage } from './browser.mjs';
+import { startWorldHost } from './serve.mjs';
+import { readCombatScene, installNativeCanvasProbe, readNativeCanvasProbe } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
+
+// Frozen 367f7f58 f1450 constructor stores. Only read these addresses; all
+// entities and links enter the unmodified client through ordinary socket data.
+const expectedProjectiles = [
+  { type: 6, source: 44, radius: 10.5, vtable: 4489608 },
+  { type: 7, source: 56, radius: 16.5, vtable: 4456012 },
+  { type: 8, source: 28, radius: 16.5, vtable: 4489628 },
+];
+const output = path.resolve(process.env.WORLD_OCEAN_JUNGLE_OUTPUT || 'reports/local/ocean-jungle');
+await mkdir(output, { recursive: true });
+const temporary = await mkdtemp(path.join(tmpdir(), 'world-ocean-jungle-'));
+const report = { build: runtimeLayout.buildHash, status: 'failed', expectedProjectiles, phases: [] };
+let host, browser, observed;
+
+async function until(read, predicate, description, timeout = 12000) {
+  const deadline = Date.now() + timeout;
+  let value;
+  do {
+    value = await read();
+    if (predicate(value)) return value;
+    await new Promise(resolve => setTimeout(resolve, 40));
+  } while (Date.now() < deadline);
+  throw new Error(`${description}: ${JSON.stringify(value)}`);
+}
+
+// f1429 installs entity+104; f1434 field87 and full bit23 resolve the leader
+// into component+12. f1971 registers these predecessors for Leech drawing.
+async function readSegments(page, entities) {
+  return page.evaluate(({ entities, layout }) => {
+    const u32 = offset => Module.HEAPU32[offset >>> 2];
+    const handle = entity => entity ? u32(entity + layout.entity.handle) : 0;
+    return entities.filter(entity => entity.mob && [34, 35].includes(entity.mob.type)).map(entity => {
+      const component = u32(entity.entity + 104);
+      const leader = component ? u32(component + 12) : 0;
+      const linked = Module.HEAPU8[entity.entity + layout.entity.linkedFlags] & layout.entity.linkedMask;
+      return { ...entity, segment: { component, leader: handle(leader), leaderPointer: leader },
+        owner: linked ? handle(u32(entity.entity + layout.entity.petalOwner)) : 0,
+        rendererVtable: entity.mob.renderer ? u32(entity.mob.renderer) : 0 };
+    });
+  }, { entities, layout: runtimeLayout });
+}
+
+function assertNativeDraws(scene, segments, canvas) {
+  const flower = scene.entities.find(entity => entity.player);
+  const flowerDisc = canvas.discs.findLast(draw => draw.style === '#ffe763' && draw.alpha > 0.99);
+  assert.ok(flower && flowerDisc, 'Original flower establishes the current camera transform');
+  const screen = entity => ({
+    x: flowerDisc.screenX + (entity.worldTransform.x - flower.worldTransform.x) * flowerDisc.matrix[0],
+    y: flowerDisc.screenY + (entity.worldTransform.y - flower.worldTransform.y) * flowerDisc.matrix[3],
+  });
+  const evidence = [];
+  for (const entity of scene.entities.filter(entity => entity.nativeProjectile)) {
+    const position = screen(entity), type = entity.nativeProjectile.type;
+    if (type === 7) {
+      const draw = canvas.draws.findLast(draw => draw.method === 'fill' && draw.path &&
+        draw.style === '#333333' && draw.count === 4 && draw.alpha > 0.99 &&
+        Math.hypot(draw.matrix[4] - position.x, draw.matrix[5] - position.y) < 1.5 &&
+        draw.bounds?.minX === -11 && draw.bounds?.maxX === 11 &&
+        draw.bounds?.minY === -10 && draw.bounds?.maxY === 10);
+      assert.ok(draw, `Original native7 triangle is drawn at ${entity.transformFollow ? 'mounted' : 'free'} position`);
+      evidence.push({ handle: entity.handle, type, mounted: Boolean(entity.transformFollow), position, draw });
+    } else {
+      const style = type === 6 ? '#9acc46' : '#fffcd1';
+      const color = type === 6 ? [154, 204, 70, 255] : [255, 252, 209, 255];
+      const radius = type === 6 ? 9 : 15;
+      const draw = canvas.discs.findLast(draw => draw.style === style && draw.radius === radius &&
+        draw.alpha > 0.99 && Math.hypot(draw.screenX - position.x, draw.screenY - position.y) < 1.5 &&
+        draw.pixel.every((value, index) => value === color[index]));
+      assert.ok(draw, `Original native${type} disc reaches the canvas with its native color and radius`);
+      evidence.push({ handle: entity.handle, type, position, draw });
+    }
+  }
+  const xs = segments.map(entity => entity.worldTransform.x);
+  const ys = segments.map(entity => entity.worldTransform.y);
+  const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  const leech = canvas.draws.filter(draw => draw.method === 'stroke' &&
+    ['#292929', '#333333'].includes(draw.style) && draw.count === segments.length &&
+    draw.bounds && Object.entries(bounds).every(([key, value]) => Math.abs(draw.bounds[key] - value) < 0.01));
+  assert.ok(leech.some(draw => draw.style === '#292929') && leech.some(draw => draw.style === '#333333'),
+    'Original Leech renderer draws inner and outer paths through all eleven linked entities');
+  return { projectiles: evidence, leech: leech.slice(-2) };
+}
+
+try {
+  host = await startWorldHost({ nativeBinary: path.resolve('build/world/native/world_host_dev'),
+    database: path.join(temporary, 'guests.sqlite') });
+  browser = await launchBrowser();
+  report.browser = browser.version();
+  observed = await observedPage(browser, host.url);
+  const { page } = observed;
+  const scene = () => readCombatScene(page);
+  const post = async route => {
+    const response = await fetch(host.url + `world/test/${route}`, { method: 'POST',
+      headers: { Connection: 'close' } });
+    const body = await response.text();
+    assert.equal(response.status, 200, `${route}: ${body}`);
+    const value = JSON.parse(body);
+    assert.ok(!value.error, value.error);
+    return value;
+  };
+  const step = async count => {
+    await post(`clock?mode=step&steps=${count}`);
+    await page.waitForTimeout(180);
+  };
+  await page.mouse.click(640, 397);
+  await until(scene, value => Boolean(value.labels.Ready), 'original Ready page');
+  for (let attempt = 0; attempt < 6; ++attempt) {
+    await page.mouse.click(709, 464);
+    if ((await scene()).entities.some(entity => entity.player)) break;
+    await page.waitForTimeout(250);
+  }
+  await until(scene, value => value.entities.some(entity => entity.player), 'original flower');
+  await page.mouse.move(640, 450);
+  await page.waitForTimeout(1200);
+  await post('clock?mode=manual');
+  await post('fixture?name=empty');
+  await step(12);
+  await until(scene, value => !value.entities.some(entity => entity.mob), 'retired initial ecology');
+  await installNativeCanvasProbe(page);
+  await post('fixture?name=recorded-ocean-jungle');
+  await step(2);
+  const early = await until(scene, value => expectedProjectiles.every(expected =>
+    value.entities.some(entity => entity.nativeProjectile?.type === expected.type &&
+      entity.nativeProjectile.renderer)) && value.entities.some(entity => entity.mob?.type === 34),
+  'native Mantis/Wasp/Shell and Leech factories');
+  report.phases.push({ name: 'native-factories', scene: early,
+    segments: await readSegments(page, early.entities) });
+  for (const expected of expectedProjectiles) {
+    const projectiles = early.entities.filter(entity => entity.nativeProjectile?.type === expected.type);
+    assert.equal(projectiles.length, expected.type === 7 ? 2 : 1,
+      `Fixture has the intended native${expected.type} instances`);
+    for (const entity of projectiles) {
+      assert.equal(entity.petal, null, 'Native mob projectile uses its own component');
+      assert.equal(entity.nativeProjectile.flags, 0);
+      assert.equal(entity.nativeProjectile.vtable, expected.vtable,
+        `Original f1450 selects native${expected.type} renderer`);
+      assert.ok(Math.abs(entity.radius - expected.radius) < 0.0001);
+      assert.equal(early.entities.find(source => source.handle === entity.nativeProjectile.source)?.mob?.type,
+        expected.source, 'Original source link reaches the correct mob');
+    }
+  }
+  const missiles = early.entities.filter(entity => entity.nativeProjectile?.type === 7);
+  const mounted = missiles.find(entity => entity.transformFollow);
+  const free = missiles.find(entity => !entity.transformFollow);
+  assert.ok(mounted && free, 'Both mounted and free Wasp missile states reach the original consumer');
+  const wasp = early.entities.find(entity => entity.handle === mounted.nativeProjectile.source);
+  assert.equal(mounted.transformFollow, wasp.handle);
+  assert.ok(Math.abs(mounted.x + 70.5) < 0.001 && Math.abs(mounted.y) < 0.001,
+    'Mounted missile retains its measured local transform');
+  const settled = await until(scene, value => {
+    const entity = value.entities.find(entity => entity.handle === mounted.handle);
+    return entity?.worldTransform.valid && Math.abs(Math.hypot(entity.worldTransform.x - wasp.worldTransform.x,
+      entity.worldTransform.y - wasp.worldTransform.y) - 70.5) < 0.1;
+  }, 'original parent transform places mounted Wasp missile');
+  assert.ok(settled.now - settled.lastDraw < 500, 'Original renderer continues drawing');
+  await page.waitForTimeout(350);
+  const visible = await scene();
+  const segments = await readSegments(page, visible.entities);
+  const canvas = await readNativeCanvasProbe(page);
+  report.phases.push({ name: 'settled-native-scene', scene: visible, segments, canvas });
+  const head = segments.find(entity => entity.mob.type === 34);
+  assert.ok(head?.segment.component, 'Native Leech head receives segment component');
+  assert.equal(head.segment.leader, 0, 'Native head terminates the predecessor chain');
+  const bodies = segments.filter(entity => entity.mob.type === 35);
+  assert.equal(bodies.length, 10, 'Common Leech retains ten native body entities');
+  assert.ok(segments.every(entity => entity.mob.renderer && entity.segment.component),
+    'Original client installs renderers and predecessor components for the entire Leech');
+  assert.ok(segments.every(entity => entity.rendererVtable === 4456780),
+    'Original mob34/35 factories install the native Leech renderer');
+  assert.ok(segments.every(entity => entity.owner === 0),
+    'Fixture verifies native Leech drawing using field87 without an owner link');
+  const byHandle = new Map(segments.map(entity => [entity.handle, entity]));
+  const successors = new Map();
+  for (const entity of bodies) {
+    assert.ok(byHandle.has(entity.segment.leader), 'Native segment predecessor is visible');
+    assert.notEqual(entity.segment.leader, entity.handle);
+    assert.ok(!successors.has(entity.segment.leader), 'Fixture retains one linear Leech chain');
+    successors.set(entity.segment.leader, entity.handle);
+  }
+  const chain = [head.handle];
+  while (successors.has(chain.at(-1))) {
+    const next = successors.get(chain.at(-1));
+    assert.ok(!chain.includes(next), 'Native predecessor graph must be acyclic');
+    chain.push(next);
+  }
+  assert.equal(chain.length, 11, 'Native field87 reaches all ten Leech body links');
+  report.chain = chain;
+  report.drawEvidence = assertNativeDraws(visible, segments, canvas);
+  await page.screenshot({ path: path.join(output, 'original-ocean-jungle.png') });
+  await step(8);
+  const later = await scene();
+  report.phases.push({ name: 'later-native-scene', scene: later,
+    segments: await readSegments(page, later.entities), canvas: await readNativeCanvasProbe(page) });
+  assert.ok(later.now - later.lastDraw < 500, 'Original scene remains active after more snapshots');
+  assert.deepEqual(observed.errors, [], 'Original client runs without errors');
+  assert.deepEqual(observed.external, [], 'Native rendering stays on the local test host');
+  const events = await page.evaluate(() => window.__worldProbe.events.filter(event =>
+    event.event === 'error' || event.event === 'rejection'));
+  assert.deepEqual(events, [], 'Original runtime has no uncaught errors or rejections');
+  report.status = 'passed';
+} catch (error) {
+  report.failure = { message: error.message, stack: error.stack };
+  if (observed) {
+    report.failure.scene = await readCombatScene(observed.page).catch(() => null);
+    report.failure.segments = report.failure.scene
+      ? await readSegments(observed.page, report.failure.scene.entities).catch(() => null) : null;
+    await observed.page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
+  }
+  process.exitCode = 1;
+} finally {
+  report.errors = observed?.errors;
+  report.external = observed?.external;
+  report.nativeLog = host?.nativeLog;
+  await writeFile(path.join(output, 'summary.json'), JSON.stringify(report, null, 2) + '\n');
+  await observed?.context.close();
+  await browser?.close();
+  await host?.close();
+  await rm(temporary, { recursive: true, force: true });
+  console.log(JSON.stringify({ status: report.status, output, failure: report.failure?.message }));
+}

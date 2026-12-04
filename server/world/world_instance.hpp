@@ -122,6 +122,7 @@ struct EntityProfile {
   double poison_seconds{};
   double armor_debuff_on_hit{};
   double armor_debuff_seconds{};
+  bool armor_debuff_stacks{};
   double heal_reduction_on_hit{};
   double heal_reduction_seconds{};
   double slow_on_hit{1};
@@ -144,6 +145,12 @@ struct EntityProfile {
   bool native_web{};
   bool projectile_attached{};
   core::Vec2 projectile_offset;
+  // Leech segments keep their own collision bodies while sharing head health/status.
+  core::EntityId health_owner;
+  core::Vec2 projectile_heading;
+  double projectile_age{};
+  double projectile_curve_amplitude{};
+  double projectile_curve_frequency{};
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -204,6 +211,13 @@ struct MobBrain {
   bool dandelion_seeded{};
   std::vector<core::EntityId> dandelion_seeds;
   double honey_exposure_seconds{};
+  int burst_shots{};
+  double burst_timer{};
+  double drain_timer{};
+  bool defensive{};
+  core::EntityId mounted_projectile;
+  double mounted_projectile_ready{};
+  double strafe_direction{1};
 };
 
 [[nodiscard]] inline bool is_friendly_body(const EntityProfile& profile) {
@@ -249,6 +263,8 @@ struct WorldEntityView {
   bool projectile_attached{};
   core::Vec2 projectile_offset;
   std::uint8_t mob_state{};
+  core::EntityId segment_leader;
+  bool segmented{};
 };
 
 struct PetalStateView {
@@ -318,6 +334,7 @@ struct DamageEvent {
   double interval_seconds{};
   double interval_start{};
   Mob poison_mob{Mob::none};
+  bool armor_debuff_stacks{};
 };
 
 struct JoinQueueEntry {
@@ -571,11 +588,12 @@ class WorldInstance {
                          MobPlacementIndex& placement);
   void mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                   MobPlacementIndex* placement = nullptr);
-  void spawn_mob_projectile(core::EntityId source, EntityProfile& mob, const MobAbility& ability,
-                            core::Vec2 direction);
+  core::EntityId spawn_mob_projectile(core::EntityId source, EntityProfile& mob,
+                                      const MobAbility& ability, core::Vec2 direction,
+                                      core::EntityId reuse = {});
   void spawn_lightning(core::EntityId source, core::AccountId owner, core::LifeId life,
                        core::Vec2 position, double damage, int bounces, double radius,
-                       double shock_seconds);
+                       double shock_seconds, core::EntityId first_target = {});
   void apply_damage(const DamageEvent& event);
   void apply_contact_damage(core::EntityId attacker, core::EntityId target, EntityProfile& source,
                             EntityProfile& victim, std::string cause);
@@ -602,6 +620,7 @@ class WorldInstance {
   [[nodiscard]] double mob_speed_for(const MobBrain& brain, const EntityProfile& mob) const;
   bool hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placement = nullptr);
   void initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
+  void initialize_wasp_missile(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
   void release_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                                  bool all);
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,

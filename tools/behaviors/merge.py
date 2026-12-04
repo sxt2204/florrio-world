@@ -127,12 +127,16 @@ SEGMENTS = {
     "centipede_evil": ("centipede_evil_body", 10),
     "centipede_desert": ("centipede_desert_body", 10),
     "centipede_hel": ("centipede_hel_body", 10),
-    "leech": ("leech_body", 10),
+    "leech": ("leech_body", 11),  # Ocean-2: head + ten bodies, 30 complete groups
 }
 
 # Mechanics numeric fields copied into the runtime `mechanics` map. Keys are
 # raw mechanic names, values are runtime names.
 MOB_MECHANIC_COPY = {
+    "invulnerable": "invulnerable",
+    "immuneMobEffects": "immuneMobEffects",
+    "immovable": "immovable",
+    "noContactDamage": "noContactDamage",
     "chaseSpeed": "chaseSpeed",
     "summonChaseSpeed": "summonChaseSpeed",
     "idleSpeed": "idleSpeed",
@@ -189,6 +193,29 @@ MOB_MECHANIC_COPY = {
     "pollenIntervalSeconds": "pollenIntervalSeconds",
     "missileCount": "missileCount",
     "superSpinMissileVolleys": "superSpinMissileVolleys",
+    "retainTargetUntilDeath": "retainTargetUntilDeath",
+    "neverLeavesPassive": "neverLeavesPassive",
+    "defensiveHealthFraction": "defensiveHealthFraction",
+    "regenPercentMaxHealthPerSecond": "regenPercentMaxHealthPerSecond",
+    "fleeSpeed": "fleeSpeed",
+    "shieldRegenDelay": "shieldRegenDelay",
+    "shieldRegenPerSecond": "shieldRegenPerSecond",
+    "dashImpulseSpeed": "dashImpulseSpeed",
+    "dashDrag": "dashDrag",
+    "dashSpeed": "dashSpeed",
+    "strafeSpeedScale": "strafeSpeedScale",
+    "peaBurstSpacingSeconds": "peaBurstSpacingSeconds",
+    "missileCurveAmplitude": "missileCurveAmplitude",
+    "missileCurveFrequency": "missileCurveFrequency",
+    "missileReloadDelay": "missileReloadDelay",
+    "lifestealTickIntervalSeconds": "lifestealTickIntervalSeconds",
+    "lightningChainRadius": "lightningChainRadius",
+    "lightningContactInterval": "lightningContactInterval",
+    "aggroRadiusRarity1": "aggroRadiusRarity1",
+    "aggroRadiusRarity2": "aggroRadiusRarity2",
+    "missileIntervalRarity3": "missileIntervalRarity3",
+    "missileIntervalRarity4": "missileIntervalRarity4",
+    "missileIntervalRarity5": "missileIntervalRarity5",
 }
 
 # Petal engine parameters. `count`, `speed`, `lifetime`, `bounces` etc. are
@@ -298,6 +325,10 @@ def mob_abilities(record: dict, sid: str) -> list[dict]:
             interval = ABILITY_INTERVAL.get(kind)
         if interval:
             ability["interval"] = interval
+        for field in ("speed", "radius", "range", "duration"):
+            value = mechanic_number(record, f"{kind}{field[0].upper()}{field[1:]}")
+            if value is not None:
+                ability[field] = value
         gate_key, alternate = ABILITY_GATE_KEYS.get(kind, (None, None))
         for key in (gate_key, alternate):
             if key and mechanics.get(key):
@@ -334,7 +365,7 @@ def mob_abilities(record: dict, sid: str) -> list[dict]:
         if kind == "pollen":
             ability["interval"] = 4.0
         if kind == "pearl":
-            ability["interval"] = 4.0
+            ability.setdefault("interval", 4.0)
         if kind == "laser":
             ability["interval"] = 2.4
         abilities.append(ability)
@@ -386,7 +417,7 @@ def mob_record(record: dict, sid: str) -> dict:
     for key, target in MOB_MECHANIC_COPY.items():
         value = mechanics.get(key)
         if isinstance(value, (int, float)):
-            runtime_mechanics[target] = value
+            runtime_mechanics[target] = int(value) if isinstance(value, bool) else value
     # Family-specific numbers the engine reads directly.
     for source, target in (
         ("missilesPerVolley", "volley"),
@@ -479,7 +510,7 @@ def build() -> dict:
     petals = {sid: petal_record(petal_raw[sid], sid) for sid in petal_sids}
     return {
         "schema": "world.behaviors/1",
-        "version": "2026-12-03-recording",
+        "version": "2026-12-04-ocean-jungle-recording",
         "sources": {
             "catalog": "data/catalog/catalog.json",
             "raw": "data/behaviors/raw/",

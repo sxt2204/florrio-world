@@ -1,0 +1,2586 @@
+{
+  "schema": "recording.jungle-behavior-evidence/1",
+  "recording": "data/local/recording/Jungle",
+  "eventsSha256": "91ea7d2fc9331c308a36a9f97aeff7ba6cf332d0de710afd0bd57a5f9c2a942c",
+  "metadataSha256": "8c4a5c3afa8d68e864b0b5e24247b70cb20567d669010fb62099014b63e1e2e2",
+  "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "durationMs": 296518,
+  "mainConnection": "page:36285.36",
+  "mainFlowerHandle": 6621125,
+  "coverage": {
+    "worldSnapshots": 1934,
+    "recordsAtKnownBoundaries": 87183,
+    "fullRecords": 6656,
+    "sparseRecords": 80527,
+    "clockBearingSnapshots": 1934,
+    "uniqueMobEpochHandles": 1341,
+    "uniqueNativeProjectileEpochHandles": 767,
+    "unknownFullMasksObserved": [
+      "0x20147a",
+      "0x4000062",
+      "0x846a"
+    ]
+  },
+  "measurementMethod": {
+    "time": "sparse field 85, server monotonic milliseconds, same snapshot",
+    "distance": "decoded world coordinate centre displacements",
+    "pairDtSecondsInclusive": [
+      0.06,
+      0.3
+    ],
+    "motionPairSpeedFilter": ".1 < speed < 3000, removes exact stationary pairs and large outliers; mixed distributions retain collisions, recoil, wandering and partial-update effects",
+    "entityIdentity": "(epoch, handle); first full native projectile per identity; later re-arrivals do not count as shots",
+    "projectileAttachedPairsExcluded": true,
+    "speedPercentiles": "nearest lower empirical quantile, not a fitted gameplay constant"
+  },
+  "limitations": [
+    "Known full layouts and known sparse field sizes only. Unknown layouts terminate that path; full scan candidates provide new validated starts. This is partial coverage, not an exhaustive entity stream.",
+    "Snapshot first-seen is not an exact spawn/fire time. Frame batching and a long client-receipt gap make CDP wall time unsuitable for simulation velocity.",
+    "Poo Ultra (type52/rarity6), Powder Mythic (type47/rarity5), knockback, body collisions, Web and other players confound naked aggression-radius or idle-speed estimates.",
+    "mobState byte/field35 is retained as a wire value, not assumed to be an aggression or attack enum.",
+    "Displayed or decoded foreign player petals do not establish the main player equipped them. Wearables and auras can lack orbital full records.",
+    "No full WebSocket message, login frame, account value, URL or authentication bytes are included."
+  ],
+  "mobInventory": [
+    {
+      "type": 14,
+      "sid": "centipede_jungle_head",
+      "uniqueEpochHandles": 24,
+      "byRarity": {
+        "0": {
+          "entities": 11,
+          "radiusMin": 35.0,
+          "radiusMax": 35.0
+        },
+        "2": {
+          "entities": 2,
+          "radiusMin": 52.5,
+          "radiusMax": 52.5
+        },
+        "3": {
+          "entities": 1,
+          "radiusMin": 66.5,
+          "radiusMax": 66.5
+        },
+        "4": {
+          "entities": 7,
+          "radiusMin": 105.0,
+          "radiusMax": 105.0
+        },
+        "5": {
+          "entities": 2,
+          "radiusMin": 175.0,
+          "radiusMax": 175.0
+        },
+        "6": {
+          "entities": 1,
+          "radiusMin": 280.0,
+          "radiusMax": 280.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 558,
+        "p05": 6.211384,
+        "p25": 24.444338,
+        "p50": 24.99236,
+        "p75": 35.635479,
+        "p95": 298.541556
+      }
+    },
+    {
+      "type": 15,
+      "sid": "centipede_jungle_body",
+      "uniqueEpochHandles": 218,
+      "byRarity": {
+        "0": {
+          "entities": 105,
+          "radiusMin": 35.0,
+          "radiusMax": 35.0
+        },
+        "2": {
+          "entities": 17,
+          "radiusMin": 52.5,
+          "radiusMax": 52.5
+        },
+        "3": {
+          "entities": 9,
+          "radiusMin": 66.5,
+          "radiusMax": 66.5
+        },
+        "4": {
+          "entities": 62,
+          "radiusMin": 105.0,
+          "radiusMax": 105.0
+        },
+        "5": {
+          "entities": 16,
+          "radiusMin": 175.0,
+          "radiusMax": 175.0
+        },
+        "6": {
+          "entities": 9,
+          "radiusMin": 280.0,
+          "radiusMax": 280.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 4650,
+        "p05": 2.212527,
+        "p25": 13.69978,
+        "p50": 21.643012,
+        "p75": 25.074357,
+        "p95": 247.542467
+      }
+    },
+    {
+      "type": 19,
+      "sid": "ladybug_dark",
+      "uniqueEpochHandles": 132,
+      "byRarity": {
+        "0": {
+          "entities": 49,
+          "radiusMin": 30.0,
+          "radiusMax": 30.0
+        },
+        "1": {
+          "entities": 11,
+          "radiusMin": 36.0,
+          "radiusMax": 36.0
+        },
+        "2": {
+          "entities": 8,
+          "radiusMin": 45.0,
+          "radiusMax": 45.0
+        },
+        "3": {
+          "entities": 12,
+          "radiusMin": 57.0,
+          "radiusMax": 57.0
+        },
+        "4": {
+          "entities": 23,
+          "radiusMin": 90.0,
+          "radiusMax": 90.0
+        },
+        "5": {
+          "entities": 27,
+          "radiusMin": 150.0,
+          "radiusMax": 150.0
+        },
+        "6": {
+          "entities": 2,
+          "radiusMin": 240.0,
+          "radiusMax": 240.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 2381,
+        "p05": 0.301848,
+        "p25": 7.025217,
+        "p50": 36.26091,
+        "p75": 82.304283,
+        "p95": 118.558467
+      }
+    },
+    {
+      "type": 43,
+      "sid": "leafbug",
+      "uniqueEpochHandles": 173,
+      "byRarity": {
+        "0": {
+          "entities": 15,
+          "radiusMin": 50.0,
+          "radiusMax": 50.0
+        },
+        "1": {
+          "entities": 29,
+          "radiusMin": 60.000003814697266,
+          "radiusMax": 60.000003814697266
+        },
+        "2": {
+          "entities": 17,
+          "radiusMin": 75.0,
+          "radiusMax": 75.0
+        },
+        "3": {
+          "entities": 20,
+          "radiusMin": 95.0,
+          "radiusMax": 95.0
+        },
+        "4": {
+          "entities": 37,
+          "radiusMin": 150.0,
+          "radiusMax": 150.0
+        },
+        "5": {
+          "entities": 49,
+          "radiusMin": 250.0,
+          "radiusMax": 250.0
+        },
+        "6": {
+          "entities": 6,
+          "radiusMin": 400.0,
+          "radiusMax": 400.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 3300,
+        "p05": 0.3912,
+        "p25": 8.087867,
+        "p50": 38.761076,
+        "p75": 89.186397,
+        "p95": 124.334301
+      }
+    },
+    {
+      "type": 44,
+      "sid": "mantis",
+      "uniqueEpochHandles": 245,
+      "byRarity": {
+        "0": {
+          "entities": 5,
+          "radiusMin": 40.0,
+          "radiusMax": 40.0
+        },
+        "1": {
+          "entities": 18,
+          "radiusMin": 48.0,
+          "radiusMax": 48.0
+        },
+        "2": {
+          "entities": 29,
+          "radiusMin": 60.0,
+          "radiusMax": 60.0
+        },
+        "3": {
+          "entities": 62,
+          "radiusMin": 76.0,
+          "radiusMax": 76.0
+        },
+        "4": {
+          "entities": 45,
+          "radiusMin": 120.0,
+          "radiusMax": 120.0
+        },
+        "5": {
+          "entities": 82,
+          "radiusMin": 200.0,
+          "radiusMax": 200.0
+        },
+        "6": {
+          "entities": 4,
+          "radiusMin": 320.0,
+          "radiusMax": 320.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 5329,
+        "p05": 11.533202,
+        "p25": 32.398362,
+        "p50": 63.117406,
+        "p75": 85.429158,
+        "p95": 299.211071
+      }
+    },
+    {
+      "type": 45,
+      "sid": "termite_baby",
+      "uniqueEpochHandles": 9,
+      "byRarity": {
+        "3": {
+          "entities": 6,
+          "radiusMin": 33.25,
+          "radiusMax": 33.25
+        },
+        "4": {
+          "entities": 3,
+          "radiusMin": 52.5,
+          "radiusMax": 52.5
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 72,
+        "p05": 0.180541,
+        "p25": 1.528346,
+        "p50": 10.30762,
+        "p75": 45.609915,
+        "p95": 104.9213
+      }
+    },
+    {
+      "type": 46,
+      "sid": "termite_worker",
+      "uniqueEpochHandles": 17,
+      "byRarity": {
+        "2": {
+          "entities": 3,
+          "radiusMin": 30.0,
+          "radiusMax": 30.0
+        },
+        "3": {
+          "entities": 9,
+          "radiusMin": 38.0,
+          "radiusMax": 38.0
+        },
+        "4": {
+          "entities": 5,
+          "radiusMin": 60.0,
+          "radiusMax": 60.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 210,
+        "p05": 0.240289,
+        "p25": 2.224869,
+        "p50": 26.926288,
+        "p75": 87.498962,
+        "p95": 288.252598
+      }
+    },
+    {
+      "type": 47,
+      "sid": "termite_soldier",
+      "uniqueEpochHandles": 24,
+      "byRarity": {
+        "1": {
+          "entities": 2,
+          "radiusMin": 24.0,
+          "radiusMax": 24.0
+        },
+        "2": {
+          "entities": 2,
+          "radiusMin": 30.0,
+          "radiusMax": 30.0
+        },
+        "3": {
+          "entities": 13,
+          "radiusMin": 38.0,
+          "radiusMax": 38.0
+        },
+        "4": {
+          "entities": 7,
+          "radiusMin": 60.0,
+          "radiusMax": 60.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 299,
+        "p05": 0.228091,
+        "p25": 2.934599,
+        "p50": 29.649387,
+        "p75": 104.132107,
+        "p95": 297.22228
+      }
+    },
+    {
+      "type": 48,
+      "sid": "termite_overmind",
+      "uniqueEpochHandles": 1,
+      "byRarity": {
+        "4": {
+          "entities": 1,
+          "radiusMin": 270.0,
+          "radiusMax": 270.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 15,
+        "p05": 0.187645,
+        "p25": 3.351405,
+        "p50": 18.17488,
+        "p75": 34.701514,
+        "p95": 47.040203
+      }
+    },
+    {
+      "type": 49,
+      "sid": "termite_mound",
+      "uniqueEpochHandles": 13,
+      "byRarity": {
+        "1": {
+          "entities": 1,
+          "radiusMin": 48.0,
+          "radiusMax": 48.0
+        },
+        "3": {
+          "entities": 2,
+          "radiusMin": 76.0,
+          "radiusMax": 76.0
+        },
+        "4": {
+          "entities": 6,
+          "radiusMin": 120.0,
+          "radiusMax": 120.0
+        },
+        "5": {
+          "entities": 4,
+          "radiusMin": 200.0,
+          "radiusMax": 200.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 0
+      }
+    },
+    {
+      "type": 51,
+      "sid": "bush",
+      "uniqueEpochHandles": 135,
+      "byRarity": {
+        "0": {
+          "entities": 42,
+          "radiusMin": 41.06684875488281,
+          "radiusMax": 79.61273193359375
+        },
+        "1": {
+          "entities": 19,
+          "radiusMin": 48.614646911621094,
+          "radiusMax": 92.99068450927734
+        },
+        "2": {
+          "entities": 12,
+          "radiusMin": 64.66046142578125,
+          "radiusMax": 119.94632720947266
+        },
+        "3": {
+          "entities": 17,
+          "radiusMin": 78.5498275756836,
+          "radiusMax": 146.66090393066406
+        },
+        "4": {
+          "entities": 23,
+          "radiusMin": 131.44796752929688,
+          "radiusMax": 237.6295623779297
+        },
+        "5": {
+          "entities": 21,
+          "radiusMin": 211.63644409179688,
+          "radiusMax": 397.9201965332031
+        },
+        "6": {
+          "entities": 1,
+          "radiusMin": 619.9374389648438,
+          "radiusMax": 619.9374389648438
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 403,
+        "p05": 0.155575,
+        "p25": 0.566735,
+        "p50": 1.664026,
+        "p75": 4.004207,
+        "p95": 8.676544
+      }
+    },
+    {
+      "type": 54,
+      "sid": "firefly",
+      "uniqueEpochHandles": 97,
+      "byRarity": {
+        "0": {
+          "entities": 25,
+          "radiusMin": 25.0,
+          "radiusMax": 25.0
+        },
+        "1": {
+          "entities": 6,
+          "radiusMin": 30.000001907348633,
+          "radiusMax": 30.000001907348633
+        },
+        "2": {
+          "entities": 15,
+          "radiusMin": 37.5,
+          "radiusMax": 37.5
+        },
+        "3": {
+          "entities": 17,
+          "radiusMin": 47.5,
+          "radiusMax": 47.5
+        },
+        "4": {
+          "entities": 12,
+          "radiusMin": 75.0,
+          "radiusMax": 75.0
+        },
+        "5": {
+          "entities": 20,
+          "radiusMin": 125.0,
+          "radiusMax": 125.0
+        },
+        "6": {
+          "entities": 2,
+          "radiusMin": 200.0,
+          "radiusMax": 200.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 2087,
+        "p05": 31.912165,
+        "p25": 87.482094,
+        "p50": 189.48098,
+        "p75": 301.071989,
+        "p95": 363.409429
+      }
+    },
+    {
+      "type": 56,
+      "sid": "wasp",
+      "uniqueEpochHandles": 226,
+      "byRarity": {
+        "0": {
+          "entities": 6,
+          "radiusMin": 30.0,
+          "radiusMax": 30.0
+        },
+        "1": {
+          "entities": 26,
+          "radiusMin": 36.0,
+          "radiusMax": 36.0
+        },
+        "2": {
+          "entities": 22,
+          "radiusMin": 45.0,
+          "radiusMax": 45.0
+        },
+        "3": {
+          "entities": 43,
+          "radiusMin": 57.0,
+          "radiusMax": 57.0
+        },
+        "4": {
+          "entities": 49,
+          "radiusMin": 90.0,
+          "radiusMax": 90.0
+        },
+        "5": {
+          "entities": 71,
+          "radiusMin": 150.0,
+          "radiusMax": 150.0
+        },
+        "6": {
+          "entities": 9,
+          "radiusMin": 240.0,
+          "radiusMax": 240.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 5466,
+        "p05": 11.95195,
+        "p25": 39.030872,
+        "p50": 73.717035,
+        "p75": 184.768874,
+        "p95": 299.769082
+      }
+    },
+    {
+      "type": 57,
+      "sid": "target_dummy",
+      "uniqueEpochHandles": 2,
+      "byRarity": {
+        "4": {
+          "entities": 1,
+          "radiusMin": 75.0,
+          "radiusMax": 75.0
+        },
+        "5": {
+          "entities": 1,
+          "radiusMin": 125.0,
+          "radiusMax": 125.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 0
+      }
+    },
+    {
+      "type": 65,
+      "sid": "firefly_magic",
+      "uniqueEpochHandles": 22,
+      "byRarity": {
+        "0": {
+          "entities": 12,
+          "radiusMin": 25.0,
+          "radiusMax": 25.0
+        },
+        "1": {
+          "entities": 4,
+          "radiusMin": 30.000001907348633,
+          "radiusMax": 30.000001907348633
+        },
+        "5": {
+          "entities": 6,
+          "radiusMin": 125.0,
+          "radiusMax": 125.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 403,
+        "p05": 35.919195,
+        "p25": 100.288959,
+        "p50": 214.310818,
+        "p75": 317.927011,
+        "p95": 364.051995
+      }
+    },
+    {
+      "type": 73,
+      "sid": "leafbug_shiny",
+      "uniqueEpochHandles": 3,
+      "byRarity": {
+        "2": {
+          "entities": 1,
+          "radiusMin": 75.0,
+          "radiusMax": 75.0
+        },
+        "4": {
+          "entities": 1,
+          "radiusMin": 150.0,
+          "radiusMax": 150.0
+        },
+        "5": {
+          "entities": 1,
+          "radiusMin": 250.0,
+          "radiusMax": 250.0
+        }
+      },
+      "mixedMotionSpeedUnitsPerSecond": {
+        "samples": 9,
+        "p05": 1.043163,
+        "p25": 6.506221,
+        "p50": 7.319752,
+        "p75": 11.115194,
+        "p95": 23.496805
+      }
+    }
+  ],
+  "nativeProjectiles": [
+    {
+      "nativeType": 6,
+      "uniqueEpochHandles": 241,
+      "ownerJoinCounts": [
+        {
+          "mobType": 44,
+          "rarity": 0,
+          "count": 1
+        },
+        {
+          "mobType": 44,
+          "rarity": 1,
+          "count": 1
+        },
+        {
+          "mobType": 44,
+          "rarity": 2,
+          "count": 2
+        },
+        {
+          "mobType": 44,
+          "rarity": 3,
+          "count": 19
+        },
+        {
+          "mobType": 44,
+          "rarity": 4,
+          "count": 59
+        },
+        {
+          "mobType": 44,
+          "rarity": 5,
+          "count": 113
+        },
+        {
+          "mobType": null,
+          "rarity": null,
+          "count": 22
+        },
+        {
+          "mobType": 44,
+          "rarity": 6,
+          "count": 24
+        }
+      ],
+      "radiusMin": 7.0,
+      "radiusMax": 56.0,
+      "freeMotionSpeedUnitsPerSecond": {
+        "samples": 2414,
+        "p05": 592.509689,
+        "p25": 599.994191,
+        "p50": 600.012714,
+        "p75": 602.433764,
+        "p95": 837.448559
+      }
+    },
+    {
+      "nativeType": 7,
+      "uniqueEpochHandles": 526,
+      "ownerJoinCounts": [
+        {
+          "mobType": 56,
+          "rarity": 1,
+          "count": 30
+        },
+        {
+          "mobType": 56,
+          "rarity": 0,
+          "count": 6
+        },
+        {
+          "mobType": 56,
+          "rarity": 2,
+          "count": 23
+        },
+        {
+          "mobType": 56,
+          "rarity": 3,
+          "count": 67
+        },
+        {
+          "mobType": 56,
+          "rarity": 4,
+          "count": 98
+        },
+        {
+          "mobType": 56,
+          "rarity": 6,
+          "count": 39
+        },
+        {
+          "mobType": 56,
+          "rarity": 5,
+          "count": 246
+        },
+        {
+          "mobType": null,
+          "rarity": null,
+          "count": 17
+        }
+      ],
+      "radiusMin": 11.0,
+      "radiusMax": 88.0,
+      "freeMotionSpeedUnitsPerSecond": {
+        "samples": 2507,
+        "p05": 581.976138,
+        "p25": 597.789334,
+        "p50": 599.338006,
+        "p75": 600.444355,
+        "p95": 813.499371
+      }
+    }
+  ],
+  "cleanMotionWindows": [
+    {
+      "epoch": 1,
+      "handle": 9110411,
+      "sid": "wasp",
+      "rarity": 5,
+      "sequenceRange": [
+        31667,
+        32025
+      ],
+      "speedUnitsPerSecond": {
+        "samples": 11,
+        "p05": 293.985909,
+        "p25": 298.78807,
+        "p50": 299.296661,
+        "p75": 299.421919,
+        "p95": 299.960761
+      },
+      "samples": [
+        {
+          "sequence": 31667,
+          "tick": 550498,
+          "relativeMs": 220661,
+          "serverMonotonicMs": 21660917.467999842,
+          "dtSeconds": 0.15937499999627472,
+          "speed": 293.985909280189,
+          "position": [
+            47755.82421875,
+            26627.623046875
+          ]
+        },
+        {
+          "sequence": 31697,
+          "tick": 550503,
+          "relativeMs": 220842,
+          "serverMonotonicMs": 21661081.37399984,
+          "dtSeconds": 0.16390599999949337,
+          "speed": 298.92078502352746,
+          "position": [
+            47787.05859375,
+            26589.875
+          ]
+        },
+        {
+          "sequence": 31711,
+          "tick": 550508,
+          "relativeMs": 220948,
+          "serverMonotonicMs": 21661249.404999837,
+          "dtSeconds": 0.16803099999576807,
+          "speed": 299.9607609387771,
+          "position": [
+            47818.17578125,
+            26550.224609375
+          ]
+        },
+        {
+          "sequence": 31814,
+          "tick": 550528,
+          "relativeMs": 221592,
+          "serverMonotonicMs": 21661883.501999833,
+          "dtSeconds": 0.15174599999934435,
+          "speed": 299.0515468957587,
+          "position": [
+            47924.69921875,
+            26393.20703125
+          ]
+        },
+        {
+          "sequence": 31837,
+          "tick": 550533,
+          "relativeMs": 221761,
+          "serverMonotonicMs": 21662043.28799983,
+          "dtSeconds": 0.15978599999845028,
+          "speed": 300.72452517792476,
+          "position": [
+            47948.72265625,
+            26351.591796875
+          ]
+        },
+        {
+          "sequence": 31866,
+          "tick": 550538,
+          "relativeMs": 221924,
+          "serverMonotonicMs": 21662196.63199983,
+          "dtSeconds": 0.15334400000050663,
+          "speed": 299.40797572367836,
+          "position": [
+            47970.4765625,
+            26311.16015625
+          ]
+        },
+        {
+          "sequence": 31890,
+          "tick": 550543,
+          "relativeMs": 222166,
+          "serverMonotonicMs": 21662347.716999833,
+          "dtSeconds": 0.15108500000089406,
+          "speed": 299.29666054502223,
+          "position": [
+            47990.7109375,
+            26270.720703125
+          ]
+        },
+        {
+          "sequence": 31965,
+          "tick": 550558,
+          "relativeMs": 222597,
+          "serverMonotonicMs": 21662784.156999834,
+          "dtSeconds": 0.12822100000455974,
+          "speed": 296.91064866687907,
+          "position": [
+            48042.13671875,
+            26150.896484375
+          ]
+        },
+        {
+          "sequence": 31991,
+          "tick": 550563,
+          "relativeMs": 222731,
+          "serverMonotonicMs": 21662911.941999834,
+          "dtSeconds": 0.127785000000149,
+          "speed": 298.78807001535586,
+          "position": [
+            48055.14453125,
+            26115.0
+          ]
+        },
+        {
+          "sequence": 31994,
+          "tick": 550568,
+          "relativeMs": 222732,
+          "serverMonotonicMs": 21663039.02799983,
+          "dtSeconds": 0.12708599999547004,
+          "speed": 299.42191850403873,
+          "position": [
+            48067.16015625,
+            26078.89453125
+          ]
+        },
+        {
+          "sequence": 32025,
+          "tick": 550573,
+          "relativeMs": 222938,
+          "serverMonotonicMs": 21663166.71499983,
+          "dtSeconds": 0.12768699999898672,
+          "speed": 299.6954590095265,
+          "position": [
+            48078.26953125,
+            26042.275390625
+          ]
+        }
+      ]
+    },
+    {
+      "epoch": 1,
+      "handle": 6498861,
+      "sid": "mantis",
+      "rarity": 5,
+      "sequenceRange": [
+        34657,
+        34976
+      ],
+      "speedUnitsPerSecond": {
+        "samples": 16,
+        "p05": 296.955736,
+        "p25": 298.821461,
+        "p50": 299.266296,
+        "p75": 299.813599,
+        "p95": 299.873542
+      },
+      "samples": [
+        {
+          "sequence": 34657,
+          "tick": 551108,
+          "relativeMs": 239326,
+          "serverMonotonicMs": 21678725.74099981,
+          "dtSeconds": 0.1284889999963343,
+          "speed": 297.3142261556895,
+          "position": [
+            46231.05859375,
+            19355.8046875
+          ]
+        },
+        {
+          "sequence": 34660,
+          "tick": 551113,
+          "relativeMs": 239326,
+          "serverMonotonicMs": 21678860.801999815,
+          "dtSeconds": 0.13506100000441074,
+          "speed": 299.03313563087363,
+          "position": [
+            46270.625,
+            19363.908203125
+          ]
+        },
+        {
+          "sequence": 34666,
+          "tick": 551123,
+          "relativeMs": 239330,
+          "serverMonotonicMs": 21679148.379999813,
+          "dtSeconds": 0.287577999997884,
+          "speed": 299.2359650091372,
+          "position": [
+            46356.625,
+            19366.947265625
+          ]
+        },
+        {
+          "sequence": 34697,
+          "tick": 551128,
+          "relativeMs": 239436,
+          "serverMonotonicMs": 21679302.141999807,
+          "dtSeconds": 0.15376199999451637,
+          "speed": 299.39072358633223,
+          "position": [
+            46402.31640625,
+            19361.333984375
+          ]
+        },
+        {
+          "sequence": 34700,
+          "tick": 551133,
+          "relativeMs": 239437,
+          "serverMonotonicMs": 21679463.005999807,
+          "dtSeconds": 0.1608640000000596,
+          "speed": 299.79748025738996,
+          "position": [
+            46449.359375,
+            19350.71484375
+          ]
+        },
+        {
+          "sequence": 34705,
+          "tick": 551138,
+          "relativeMs": 239478,
+          "serverMonotonicMs": 21679618.72599981,
+          "dtSeconds": 0.1557200000025332,
+          "speed": 298.8214609589668,
+          "position": [
+            46493.6875,
+            19336.5625
+          ]
+        },
+        {
+          "sequence": 34712,
+          "tick": 551143,
+          "relativeMs": 239520,
+          "serverMonotonicMs": 21679770.791999813,
+          "dtSeconds": 0.15206600000336767,
+          "speed": 298.33331717531394,
+          "position": [
+            46535.46875,
+            19318.88671875
+          ]
+        },
+        {
+          "sequence": 34742,
+          "tick": 551148,
+          "relativeMs": 239720,
+          "serverMonotonicMs": 21679904.954999812,
+          "dtSeconds": 0.1341629999987781,
+          "speed": 296.95573627016046,
+          "position": [
+            46571.125,
+            19301.11328125
+          ]
+        },
+        {
+          "sequence": 34838,
+          "tick": 551158,
+          "relativeMs": 240148,
+          "serverMonotonicMs": 21680175.832999818,
+          "dtSeconds": 0.2708780000060797,
+          "speed": 299.2578196419213,
+          "position": [
+            46641.8359375,
+            19261.4765625
+          ]
+        },
+        {
+          "sequence": 34841,
+          "tick": 551163,
+          "relativeMs": 240148,
+          "serverMonotonicMs": 21680310.65199982,
+          "dtSeconds": 0.13481900000199676,
+          "speed": 299.8422426900084,
+          "position": [
+            46676.8125,
+            19241.208984375
+          ]
+        },
+        {
+          "sequence": 34864,
+          "tick": 551168,
+          "relativeMs": 240249,
+          "serverMonotonicMs": 21680446.74999982,
+          "dtSeconds": 0.1360980000011623,
+          "speed": 300.04255099547845,
+          "position": [
+            46711.73046875,
+            19220.037109375
+          ]
+        },
+        {
+          "sequence": 34875,
+          "tick": 551173,
+          "relativeMs": 240335,
+          "serverMonotonicMs": 21680581.602999825,
+          "dtSeconds": 0.1348530000038445,
+          "speed": 299.8135993066507,
+          "position": [
+            46745.48046875,
+            19197.775390625
+          ]
+        },
+        {
+          "sequence": 34899,
+          "tick": 551178,
+          "relativeMs": 240428,
+          "serverMonotonicMs": 21680716.506999824,
+          "dtSeconds": 0.13490399999916552,
+          "speed": 299.85587897548436,
+          "position": [
+            46778.3515625,
+            19174.19921875
+          ]
+        },
+        {
+          "sequence": 34917,
+          "tick": 551183,
+          "relativeMs": 240629,
+          "serverMonotonicMs": 21680853.737999823,
+          "dtSeconds": 0.1372309999987483,
+          "speed": 299.8735422643919,
+          "position": [
+            46810.4140625,
+            19148.40234375
+          ]
+        },
+        {
+          "sequence": 34947,
+          "tick": 551188,
+          "relativeMs": 240767,
+          "serverMonotonicMs": 21680988.568999823,
+          "dtSeconds": 0.13483100000023843,
+          "speed": 299.2662964471288,
+          "position": [
+            46840.5625,
+            19121.583984375
+          ]
+        },
+        {
+          "sequence": 34976,
+          "tick": 551193,
+          "relativeMs": 240877,
+          "serverMonotonicMs": 21681123.368999828,
+          "dtSeconds": 0.13480000000447034,
+          "speed": 299.40713256005404,
+          "position": [
+            46868.88671875,
+            19092.83203125
+          ]
+        }
+      ]
+    },
+    {
+      "epoch": 1,
+      "handle": 5613399,
+      "sid": "leafbug",
+      "rarity": 5,
+      "sequenceRange": [
+        34992,
+        35921
+      ],
+      "speedUnitsPerSecond": {
+        "samples": 14,
+        "p05": 292.25894,
+        "p25": 296.756403,
+        "p50": 298.690887,
+        "p75": 299.16988,
+        "p95": 301.101469
+      },
+      "samples": [
+        {
+          "sequence": 34992,
+          "tick": 551198,
+          "relativeMs": 240971,
+          "serverMonotonicMs": 21681260.66899983,
+          "dtSeconds": 0.13730000000074505,
+          "speed": 292.2589404560257,
+          "position": [
+            49508.68359375,
+            21052.373046875
+          ]
+        },
+        {
+          "sequence": 35020,
+          "tick": 551203,
+          "relativeMs": 241138,
+          "serverMonotonicMs": 21681402.03199983,
+          "dtSeconds": 0.14136300000175833,
+          "speed": 293.8890719237695,
+          "position": [
+            49484.91796875,
+            21018.296875
+          ]
+        },
+        {
+          "sequence": 35051,
+          "tick": 551208,
+          "relativeMs": 241368,
+          "serverMonotonicMs": 21681551.23699983,
+          "dtSeconds": 0.14920499999821185,
+          "speed": 294.95187693480557,
+          "position": [
+            49461.21875,
+            20981.21484375
+          ]
+        },
+        {
+          "sequence": 35222,
+          "tick": 551233,
+          "relativeMs": 242423,
+          "serverMonotonicMs": 21682269.897999823,
+          "dtSeconds": 0.14137699999660253,
+          "speed": 296.756403349405,
+          "position": [
+            49360.25390625,
+            20794.25390625
+          ]
+        },
+        {
+          "sequence": 35225,
+          "tick": 551238,
+          "relativeMs": 242423,
+          "serverMonotonicMs": 21682413.64999982,
+          "dtSeconds": 0.14375199999660254,
+          "speed": 297.30890626298924,
+          "position": [
+            49342.24609375,
+            20755.494140625
+          ]
+        },
+        {
+          "sequence": 35228,
+          "tick": 551243,
+          "relativeMs": 242423,
+          "serverMonotonicMs": 21682569.800999824,
+          "dtSeconds": 0.15615100000426174,
+          "speed": 299.58481130234094,
+          "position": [
+            49323.57421875,
+            20712.6015625
+          ]
+        },
+        {
+          "sequence": 35234,
+          "tick": 551248,
+          "relativeMs": 242465,
+          "serverMonotonicMs": 21682736.261999823,
+          "dtSeconds": 0.16646099999919534,
+          "speed": 299.98576920500994,
+          "position": [
+            49305.546875,
+            20666.033203125
+          ]
+        },
+        {
+          "sequence": 35417,
+          "tick": 551283,
+          "relativeMs": 243628,
+          "serverMonotonicMs": 21683809.415999807,
+          "dtSeconds": 0.15085700000077487,
+          "speed": 298.77282868531313,
+          "position": [
+            49197.640625,
+            20364.23828125
+          ]
+        },
+        {
+          "sequence": 35481,
+          "tick": 551298,
+          "relativeMs": 244025,
+          "serverMonotonicMs": 21684269.468999803,
+          "dtSeconds": 0.1548019999973476,
+          "speed": 298.32141480205684,
+          "position": [
+            49145.9609375,
+            20237.0
+          ]
+        },
+        {
+          "sequence": 35508,
+          "tick": 551303,
+          "relativeMs": 244218,
+          "serverMonotonicMs": 21684423.5909998,
+          "dtSeconds": 0.15412199999764561,
+          "speed": 299.16987994226895,
+          "position": [
+            49128.8359375,
+            20194.189453125
+          ]
+        },
+        {
+          "sequence": 35581,
+          "tick": 551308,
+          "relativeMs": 244714,
+          "serverMonotonicMs": 21684571.7069998,
+          "dtSeconds": 0.14811600000038744,
+          "speed": 298.6908865454451,
+          "position": [
+            49112.8203125,
+            20152.94921875
+          ]
+        },
+        {
+          "sequence": 35584,
+          "tick": 551313,
+          "relativeMs": 244714,
+          "serverMonotonicMs": 21684722.4939998,
+          "dtSeconds": 0.15078700000047685,
+          "speed": 301.1014685392019,
+          "position": [
+            49097.12109375,
+            20110.34765625
+          ]
+        },
+        {
+          "sequence": 35587,
+          "tick": 551318,
+          "relativeMs": 244714,
+          "serverMonotonicMs": 21684869.0189998,
+          "dtSeconds": 0.14652499999850987,
+          "speed": 306.2645623859207,
+          "position": [
+            49083.328125,
+            20067.64453125
+          ]
+        },
+        {
+          "sequence": 35921,
+          "tick": 551388,
+          "relativeMs": 246811,
+          "serverMonotonicMs": 21686985.059999794,
+          "dtSeconds": 0.15074599999561905,
+          "speed": 298.71780468425766,
+          "position": [
+            49021.70703125,
+            19439.794921875
+          ]
+        }
+      ]
+    },
+    {
+      "epoch": 1,
+      "handle": 2963950,
+      "sid": "firefly_magic",
+      "rarity": 5,
+      "sequenceRange": [
+        32782,
+        33232
+      ],
+      "speedUnitsPerSecond": {
+        "samples": 16,
+        "p05": 352.254897,
+        "p25": 356.048953,
+        "p50": 361.049361,
+        "p75": 367.441407,
+        "p95": 369.227132
+      },
+      "samples": [
+        {
+          "sequence": 32782,
+          "tick": 550733,
+          "relativeMs": 227466,
+          "serverMonotonicMs": 21667694.510999836,
+          "dtSeconds": 0.13872499999776483,
+          "speed": 369.7380806700463,
+          "position": [
+            46876.86328125,
+            24002.15625
+          ]
+        },
+        {
+          "sequence": 32808,
+          "tick": 550738,
+          "relativeMs": 227659,
+          "serverMonotonicMs": 21667841.21799984,
+          "dtSeconds": 0.14670700000226497,
+          "speed": 368.40482231752685,
+          "position": [
+            46897.4609375,
+            23952.1875
+          ]
+        },
+        {
+          "sequence": 32848,
+          "tick": 550748,
+          "relativeMs": 227846,
+          "serverMonotonicMs": 21668124.42599984,
+          "dtSeconds": 0.28320800000056623,
+          "speed": 366.2259127282389,
+          "position": [
+            46902.578125,
+            23848.595703125
+          ]
+        },
+        {
+          "sequence": 32866,
+          "tick": 550753,
+          "relativeMs": 227985,
+          "serverMonotonicMs": 21668258.30499984,
+          "dtSeconds": 0.13387900000065564,
+          "speed": 369.22713166011346,
+          "position": [
+            46895.21875,
+            23799.71484375
+          ]
+        },
+        {
+          "sequence": 32898,
+          "tick": 550758,
+          "relativeMs": 228181,
+          "serverMonotonicMs": 21668392.74699984,
+          "dtSeconds": 0.13444200000166892,
+          "speed": 362.72969118926807,
+          "position": [
+            46874.60546875,
+            23755.51953125
+          ]
+        },
+        {
+          "sequence": 32917,
+          "tick": 550763,
+          "relativeMs": 228253,
+          "serverMonotonicMs": 21668527.626999836,
+          "dtSeconds": 0.13487999999523162,
+          "speed": 361.0493613845156,
+          "position": [
+            46841.62890625,
+            23719.685546875
+          ]
+        },
+        {
+          "sequence": 32941,
+          "tick": 550768,
+          "relativeMs": 228376,
+          "serverMonotonicMs": 21668656.318999834,
+          "dtSeconds": 0.12869199999794365,
+          "speed": 367.41889082714783,
+          "position": [
+            46805.56640625,
+            23689.103515625
+          ]
+        },
+        {
+          "sequence": 32969,
+          "tick": 550773,
+          "relativeMs": 228566,
+          "serverMonotonicMs": 21668788.81299983,
+          "dtSeconds": 0.13249399999529124,
+          "speed": 367.4414072185507,
+          "position": [
+            46773.48828125,
+            23652.482421875
+          ]
+        },
+        {
+          "sequence": 33012,
+          "tick": 550778,
+          "relativeMs": 228841,
+          "serverMonotonicMs": 21668928.15499983,
+          "dtSeconds": 0.13934200000017882,
+          "speed": 356.0489533261481,
+          "position": [
+            46756.7265625,
+            23605.787109375
+          ]
+        },
+        {
+          "sequence": 33015,
+          "tick": 550783,
+          "relativeMs": 228841,
+          "serverMonotonicMs": 21669063.157999832,
+          "dtSeconds": 0.13500300000235438,
+          "speed": 355.3035005090931,
+          "position": [
+            46758.66796875,
+            23557.859375
+          ]
+        },
+        {
+          "sequence": 33062,
+          "tick": 550793,
+          "relativeMs": 229110,
+          "serverMonotonicMs": 21669355.643999834,
+          "dtSeconds": 0.2924860000014305,
+          "speed": 359.8935403148425,
+          "position": [
+            46801.00390625,
+            23461.484375
+          ]
+        },
+        {
+          "sequence": 33108,
+          "tick": 550803,
+          "relativeMs": 229404,
+          "serverMonotonicMs": 21669643.427999835,
+          "dtSeconds": 0.28778400000184773,
+          "speed": 352.96301511732787,
+          "position": [
+            46892.28515625,
+            23416.923828125
+          ]
+        },
+        {
+          "sequence": 33129,
+          "tick": 550808,
+          "relativeMs": 229516,
+          "serverMonotonicMs": 21669783.952999834,
+          "dtSeconds": 0.1405249999985099,
+          "speed": 367.5741638247365,
+          "position": [
+            46941.609375,
+            23401.587890625
+          ]
+        },
+        {
+          "sequence": 33160,
+          "tick": 550813,
+          "relativeMs": 229665,
+          "serverMonotonicMs": 21669922.43699983,
+          "dtSeconds": 0.1384839999973774,
+          "speed": 359.26930420401766,
+          "position": [
+            46982.58984375,
+            23373.375
+          ]
+        },
+        {
+          "sequence": 33183,
+          "tick": 550818,
+          "relativeMs": 229776,
+          "serverMonotonicMs": 21670066.02799983,
+          "dtSeconds": 0.14359099999815225,
+          "speed": 352.2548969262205,
+          "position": [
+            47007.85546875,
+            23329.556640625
+          ]
+        },
+        {
+          "sequence": 33232,
+          "tick": 550823,
+          "relativeMs": 230132,
+          "serverMonotonicMs": 21670203.67099983,
+          "dtSeconds": 0.13764299999922514,
+          "speed": 359.0721117219408,
+          "position": [
+            47018.83203125,
+            23281.3671875
+          ]
+        }
+      ]
+    }
+  ],
+  "mantisUltraThreeShotExample": {
+    "owner": 5608457,
+    "mob": {
+      "type": 44,
+      "rarity": 6,
+      "flags": 0
+    },
+    "shots": [
+      {
+        "handle": 6979711,
+        "sequence": 34841,
+        "tick": 551163,
+        "relativeMs": 240148,
+        "serverMonotonicMs": 21680310.65199982
+      },
+      {
+        "handle": 5113501,
+        "sequence": 34875,
+        "tick": 551173,
+        "relativeMs": 240335,
+        "serverMonotonicMs": 21680581.602999825
+      },
+      {
+        "handle": 4296485,
+        "sequence": 34947,
+        "tick": 551188,
+        "relativeMs": 240767,
+        "serverMonotonicMs": 21680988.568999823
+      },
+      {
+        "handle": 6753490,
+        "sequence": 35402,
+        "tick": 551278,
+        "relativeMs": 243531,
+        "serverMonotonicMs": 21683658.558999807
+      },
+      {
+        "handle": 7279095,
+        "sequence": 35443,
+        "tick": 551288,
+        "relativeMs": 243783,
+        "serverMonotonicMs": 21683963.961999808
+      },
+      {
+        "handle": 7774051,
+        "sequence": 35481,
+        "tick": 551298,
+        "relativeMs": 244025,
+        "serverMonotonicMs": 21684269.468999803
+      },
+      {
+        "handle": 4827597,
+        "sequence": 35921,
+        "tick": 551388,
+        "relativeMs": 246811,
+        "serverMonotonicMs": 21686985.059999794
+      },
+      {
+        "handle": 5937635,
+        "sequence": 35953,
+        "tick": 551398,
+        "relativeMs": 247057,
+        "serverMonotonicMs": 21687277.9309998
+      },
+      {
+        "handle": 6918530,
+        "sequence": 37587,
+        "tick": 551413,
+        "relativeMs": 268188,
+        "serverMonotonicMs": 21687700.4519998
+      },
+      {
+        "handle": 7183601,
+        "sequence": 38450,
+        "tick": 551503,
+        "relativeMs": 269391,
+        "serverMonotonicMs": 21690297.714999784
+      },
+      {
+        "handle": 5800706,
+        "sequence": 38484,
+        "tick": 551513,
+        "relativeMs": 269471,
+        "serverMonotonicMs": 21690587.07399978
+      },
+      {
+        "handle": 6006967,
+        "sequence": 38535,
+        "tick": 551528,
+        "relativeMs": 269784,
+        "serverMonotonicMs": 21691013.12499978
+      }
+    ],
+    "adjacentFirstSeenIntervalsSeconds": [
+      0.27095100000500677,
+      0.40696599999815225,
+      2.6699899999834598,
+      0.3054030000008643,
+      0.30550699999555947,
+      2.7155909999907015,
+      0.29287100000679495,
+      0.42252099999785425,
+      2.597262999985367,
+      0.2893589999973774,
+      0.42605099999904633
+    ]
+  },
+  "waspCadenceExamples": [
+    {
+      "owner": 6136562,
+      "mob": {
+        "type": 56,
+        "rarity": 5,
+        "flags": 0
+      },
+      "detachSamples": [
+        {
+          "handle": 5833711,
+          "sequence": 24329,
+          "tick": 548933,
+          "relativeMs": 176896,
+          "serverMonotonicMs": 21617078.22499982
+        },
+        {
+          "handle": 4698384,
+          "sequence": 24480,
+          "tick": 548968,
+          "relativeMs": 177851,
+          "serverMonotonicMs": 21618088.35799982
+        },
+        {
+          "handle": 3947252,
+          "sequence": 24853,
+          "tick": 549043,
+          "relativeMs": 179947,
+          "serverMonotonicMs": 21620162.30099982
+        },
+        {
+          "handle": 6887458,
+          "sequence": 24977,
+          "tick": 549073,
+          "relativeMs": 180750,
+          "serverMonotonicMs": 21621043.171999823
+        },
+        {
+          "handle": 3422623,
+          "sequence": 25145,
+          "tick": 549108,
+          "relativeMs": 181818,
+          "serverMonotonicMs": 21622120.198999844
+        },
+        {
+          "handle": 6003010,
+          "sequence": 25327,
+          "tick": 549143,
+          "relativeMs": 182964,
+          "serverMonotonicMs": 21623151.281999845
+        },
+        {
+          "handle": 4789448,
+          "sequence": 25647,
+          "tick": 549213,
+          "relativeMs": 184803,
+          "serverMonotonicMs": 21625106.073999844
+        },
+        {
+          "handle": 6853337,
+          "sequence": 25814,
+          "tick": 549248,
+          "relativeMs": 185860,
+          "serverMonotonicMs": 21626115.67299983
+        },
+        {
+          "handle": 4862293,
+          "sequence": 25979,
+          "tick": 549283,
+          "relativeMs": 186807,
+          "serverMonotonicMs": 21627108.937999837
+        },
+        {
+          "handle": 3835590,
+          "sequence": 26306,
+          "tick": 549353,
+          "relativeMs": 188726,
+          "serverMonotonicMs": 21629025.322999828
+        },
+        {
+          "handle": 7503991,
+          "sequence": 26978,
+          "tick": 549498,
+          "relativeMs": 192729,
+          "serverMonotonicMs": 21633015.454999838
+        },
+        {
+          "handle": 4522962,
+          "sequence": 27162,
+          "tick": 549538,
+          "relativeMs": 193750,
+          "serverMonotonicMs": 21634052.520999838
+        },
+        {
+          "handle": 2569451,
+          "sequence": 27508,
+          "tick": 549613,
+          "relativeMs": 195720,
+          "serverMonotonicMs": 21636024.419999834
+        }
+      ],
+      "adjacentObservedIntervalsSeconds": [
+        1.0101330000013113,
+        2.07394299999997,
+        0.8808710000030696,
+        1.0770270000211895,
+        1.0310830000005662,
+        1.9547919999994336,
+        1.0095989999845625,
+        0.9932650000080466,
+        1.9163849999904632,
+        3.9901320000104605,
+        1.0370659999996423,
+        1.9718989999964833
+      ]
+    },
+    {
+      "owner": 5906886,
+      "mob": {
+        "type": 56,
+        "rarity": 5,
+        "flags": 0
+      },
+      "detachSamples": [
+        {
+          "handle": 5776107,
+          "sequence": 41605,
+          "tick": 552703,
+          "relativeMs": 283477,
+          "serverMonotonicMs": 21723757.20999981
+        },
+        {
+          "handle": 6554205,
+          "sequence": 41778,
+          "tick": 552738,
+          "relativeMs": 284445,
+          "serverMonotonicMs": 21724723.021999814
+        },
+        {
+          "handle": 3387502,
+          "sequence": 42343,
+          "tick": 552848,
+          "relativeMs": 287738,
+          "serverMonotonicMs": 21727742.796999797
+        },
+        {
+          "handle": 6956123,
+          "sequence": 42852,
+          "tick": 552963,
+          "relativeMs": 290660,
+          "serverMonotonicMs": 21730963.423999798
+        },
+        {
+          "handle": 5544761,
+          "sequence": 43289,
+          "tick": 553068,
+          "relativeMs": 293717,
+          "serverMonotonicMs": 21733897.889999803
+        },
+        {
+          "handle": 4892598,
+          "sequence": 43398,
+          "tick": 553103,
+          "relativeMs": 294552,
+          "serverMonotonicMs": 21734839.8909998
+        },
+        {
+          "handle": 6565154,
+          "sequence": 43526,
+          "tick": 553143,
+          "relativeMs": 295576,
+          "serverMonotonicMs": 21735881.366999805
+        }
+      ],
+      "adjacentObservedIntervalsSeconds": [
+        0.9658120000027121,
+        3.0197749999836088,
+        3.2206270000003276,
+        2.9344660000056026,
+        0.9420009999983012,
+        1.0414760000035166
+      ]
+    },
+    {
+      "owner": 5638170,
+      "mob": {
+        "type": 56,
+        "rarity": 3,
+        "flags": 0
+      },
+      "detachSamples": [
+        {
+          "handle": 5254864,
+          "sequence": 11441,
+          "tick": 546258,
+          "relativeMs": 96369,
+          "serverMonotonicMs": 21536639.853999916
+        },
+        {
+          "handle": 6952214,
+          "sequence": 11862,
+          "tick": 546338,
+          "relativeMs": 99261,
+          "serverMonotonicMs": 21539578.8729999
+        },
+        {
+          "handle": 3815945,
+          "sequence": 12072,
+          "tick": 546378,
+          "relativeMs": 100778,
+          "serverMonotonicMs": 21541041.1139999
+        },
+        {
+          "handle": 6594795,
+          "sequence": 12276,
+          "tick": 546418,
+          "relativeMs": 102163,
+          "serverMonotonicMs": 21542480.301999904
+        },
+        {
+          "handle": 3453557,
+          "sequence": 12450,
+          "tick": 546453,
+          "relativeMs": 103474,
+          "serverMonotonicMs": 21543773.809999906
+        }
+      ],
+      "adjacentObservedIntervalsSeconds": [
+        2.939018999982625,
+        1.4622410000003874,
+        1.4391880000047386,
+        1.2935080000013113
+      ]
+    },
+    {
+      "owner": 4567772,
+      "mob": {
+        "type": 56,
+        "rarity": 4,
+        "flags": 0
+      },
+      "detachSamples": [
+        {
+          "handle": 4303172,
+          "sequence": 25044,
+          "tick": 549088,
+          "relativeMs": 181231,
+          "serverMonotonicMs": 21621525.987999827
+        },
+        {
+          "handle": 6195716,
+          "sequence": 25243,
+          "tick": 549128,
+          "relativeMs": 182447,
+          "serverMonotonicMs": 21622729.59399984
+        },
+        {
+          "handle": 2340583,
+          "sequence": 25464,
+          "tick": 549173,
+          "relativeMs": 183746,
+          "serverMonotonicMs": 21624018.072999846
+        },
+        {
+          "handle": 6558672,
+          "sequence": 25672,
+          "tick": 549218,
+          "relativeMs": 184972,
+          "serverMonotonicMs": 21625250.852999844
+        },
+        {
+          "handle": 6103010,
+          "sequence": 25888,
+          "tick": 549263,
+          "relativeMs": 186318,
+          "serverMonotonicMs": 21626548.709999833
+        },
+        {
+          "handle": 2994073,
+          "sequence": 26085,
+          "tick": 549308,
+          "relativeMs": 187552,
+          "serverMonotonicMs": 21627760.88599983
+        },
+        {
+          "handle": 3650169,
+          "sequence": 26306,
+          "tick": 549353,
+          "relativeMs": 188726,
+          "serverMonotonicMs": 21629025.322999828
+        },
+        {
+          "handle": 2406648,
+          "sequence": 26473,
+          "tick": 549393,
+          "relativeMs": 189909,
+          "serverMonotonicMs": 21630185.81199983
+        }
+      ],
+      "adjacentObservedIntervalsSeconds": [
+        1.2036060000136495,
+        1.288479000005871,
+        1.232779999997467,
+        1.297856999989599,
+        1.212175999995321,
+        1.2644369999989866,
+        1.1604890000037849
+      ]
+    }
+  ],
+  "centipedeCompleteChain": {
+    "sequence": 2221,
+    "epoch": 1,
+    "tick": 544443,
+    "relativeMs": 30001,
+    "segments": [
+      {
+        "handle": 5866797,
+        "mob": {
+          "type": 14,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21926.59375,
+          21973.2734375
+        ],
+        "petalOwner": 32798,
+        "segmentLeader": 0,
+        "logicalOffset": 140,
+        "distanceToPreceding": null
+      },
+      {
+        "handle": 2569484,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21926.572265625,
+          21903.2734375
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 5866797,
+        "logicalOffset": 1675,
+        "distanceToPreceding": 70.00000329698827
+      },
+      {
+        "handle": 4402754,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21916.775390625,
+          21833.962890625
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 2569484,
+        "logicalOffset": 1338,
+        "distanceToPreceding": 69.9995047687996
+      },
+      {
+        "handle": 4592714,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21896.958984375,
+          21766.826171875
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 4402754,
+        "logicalOffset": 693,
+        "distanceToPreceding": 70.00020686527748
+      },
+      {
+        "handle": 3289669,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21867.939453125,
+          21703.125
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 4592714,
+        "logicalOffset": 1561,
+        "distanceToPreceding": 69.99980351556722
+      },
+      {
+        "handle": 4726880,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21826.232421875,
+          21646.90625
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 3289669,
+        "logicalOffset": 990,
+        "distanceToPreceding": 70.00017362300594
+      },
+      {
+        "handle": 4884124,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21757.24609375,
+          21635.037109375
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 4726880,
+        "logicalOffset": 258,
+        "distanceToPreceding": 69.9999283381504
+      },
+      {
+        "handle": 5052978,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21700.00390625,
+          21675.328125
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 4884124,
+        "logicalOffset": 824,
+        "distanceToPreceding": 70.0002426415734
+      },
+      {
+        "handle": 7768769,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21655.634765625,
+          21729.470703125
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 5052978,
+        "logicalOffset": 427,
+        "distanceToPreceding": 70.00028146959663
+      },
+      {
+        "handle": 7963397,
+        "mob": {
+          "type": 15,
+          "rarity": 0,
+          "flags": 0
+        },
+        "radius": 35.0,
+        "position": [
+          21605.5859375,
+          21778.41015625
+        ],
+        "petalOwner": 5866797,
+        "segmentLeader": 7768769,
+        "logicalOffset": 57,
+        "distanceToPreceding": 69.99968049112698
+      }
+    ]
+  },
+  "mainPlayerObservedOrbitalPetals": [
+    {
+      "type": 31,
+      "sid": "starfish",
+      "rarity": 6,
+      "fullObservations": 9,
+      "firstSeenMs": 21126,
+      "lastSeenMs": 195198
+    },
+    {
+      "type": 22,
+      "sid": "leaf",
+      "rarity": 6,
+      "fullObservations": 39,
+      "firstSeenMs": 21295,
+      "lastSeenMs": 199173
+    },
+    {
+      "type": 8,
+      "sid": "wing",
+      "rarity": 6,
+      "fullObservations": 16,
+      "firstSeenMs": 21380,
+      "lastSeenMs": 200919
+    },
+    {
+      "type": 20,
+      "sid": "web",
+      "rarity": 6,
+      "fullObservations": 14,
+      "firstSeenMs": 21380,
+      "lastSeenMs": 202007
+    },
+    {
+      "type": 65,
+      "sid": "root",
+      "rarity": 5,
+      "fullObservations": 5,
+      "firstSeenMs": 22281,
+      "lastSeenMs": 233428
+    },
+    {
+      "type": 13,
+      "sid": "bubble",
+      "rarity": 5,
+      "fullObservations": 887,
+      "firstSeenMs": 25572,
+      "lastSeenMs": 286636
+    },
+    {
+      "type": 98,
+      "sid": "cog",
+      "rarity": 6,
+      "fullObservations": 10,
+      "firstSeenMs": 26328,
+      "lastSeenMs": 285498
+    },
+    {
+      "type": 52,
+      "sid": "poo",
+      "rarity": 6,
+      "fullObservations": 9,
+      "firstSeenMs": 26328,
+      "lastSeenMs": 286807
+    },
+    {
+      "type": 47,
+      "sid": "powder",
+      "rarity": 5,
+      "fullObservations": 67,
+      "firstSeenMs": 26859,
+      "lastSeenMs": 287063
+    },
+    {
+      "type": 106,
+      "sid": "triangle",
+      "rarity": 6,
+      "fullObservations": 47,
+      "firstSeenMs": 98684,
+      "lastSeenMs": 288648
+    },
+    {
+      "type": 12,
+      "sid": "faster",
+      "rarity": 5,
+      "fullObservations": 6,
+      "firstSeenMs": 98714,
+      "lastSeenMs": 288739
+    },
+    {
+      "type": 24,
+      "sid": "rice",
+      "rarity": 6,
+      "fullObservations": 2,
+      "firstSeenMs": 176504,
+      "lastSeenMs": 176504
+    },
+    {
+      "type": 2,
+      "sid": "light",
+      "rarity": 6,
+      "fullObservations": 5,
+      "firstSeenMs": 176896,
+      "lastSeenMs": 176896
+    },
+    {
+      "type": 111,
+      "sid": "dust",
+      "rarity": 6,
+      "fullObservations": 3,
+      "firstSeenMs": 176896,
+      "lastSeenMs": 176896
+    },
+    {
+      "type": 26,
+      "sid": "sand",
+      "rarity": 6,
+      "fullObservations": 4,
+      "firstSeenMs": 177691,
+      "lastSeenMs": 177691
+    },
+    {
+      "type": 64,
+      "sid": "bur",
+      "rarity": 5,
+      "fullObservations": 1,
+      "firstSeenMs": 177691,
+      "lastSeenMs": 177691
+    },
+    {
+      "type": 113,
+      "sid": "lentil",
+      "rarity": 5,
+      "fullObservations": 3,
+      "firstSeenMs": 177691,
+      "lastSeenMs": 177691
+    },
+    {
+      "type": 28,
+      "sid": "yucca",
+      "rarity": 6,
+      "fullObservations": 1,
+      "firstSeenMs": 177692,
+      "lastSeenMs": 177692
+    }
+  ],
+  "allObservedOrbitalPetalTypes": [
+    {
+      "type": 1,
+      "sid": "basic"
+    },
+    {
+      "type": 2,
+      "sid": "light"
+    },
+    {
+      "type": 3,
+      "sid": "rock"
+    },
+    {
+      "type": 5,
+      "sid": "rose"
+    },
+    {
+      "type": 8,
+      "sid": "wing"
+    },
+    {
+      "type": 11,
+      "sid": "cactus"
+    },
+    {
+      "type": 12,
+      "sid": "faster"
+    },
+    {
+      "type": 13,
+      "sid": "bubble"
+    },
+    {
+      "type": 18,
+      "sid": "heavy"
+    },
+    {
+      "type": 19,
+      "sid": "yin_yang"
+    },
+    {
+      "type": 20,
+      "sid": "web"
+    },
+    {
+      "type": 22,
+      "sid": "leaf"
+    },
+    {
+      "type": 24,
+      "sid": "rice"
+    },
+    {
+      "type": 25,
+      "sid": "corn"
+    },
+    {
+      "type": 26,
+      "sid": "sand"
+    },
+    {
+      "type": 27,
+      "sid": "pincer"
+    },
+    {
+      "type": 28,
+      "sid": "yucca"
+    },
+    {
+      "type": 29,
+      "sid": "magnet"
+    },
+    {
+      "type": 31,
+      "sid": "starfish"
+    },
+    {
+      "type": 32,
+      "sid": "pearl"
+    },
+    {
+      "type": 33,
+      "sid": "lightning"
+    },
+    {
+      "type": 34,
+      "sid": "jelly"
+    },
+    {
+      "type": 35,
+      "sid": "claw"
+    },
+    {
+      "type": 36,
+      "sid": "shell"
+    },
+    {
+      "type": 38,
+      "sid": "dahlia"
+    },
+    {
+      "type": 39,
+      "sid": "uranium"
+    },
+    {
+      "type": 40,
+      "sid": "sponge"
+    },
+    {
+      "type": 41,
+      "sid": "soil"
+    },
+    {
+      "type": 42,
+      "sid": "fang"
+    },
+    {
+      "type": 47,
+      "sid": "powder"
+    },
+    {
+      "type": 49,
+      "sid": "basil"
+    },
+    {
+      "type": 52,
+      "sid": "poo"
+    },
+    {
+      "type": 56,
+      "sid": "cotton"
+    },
+    {
+      "type": 58,
+      "sid": "bone"
+    },
+    {
+      "type": 59,
+      "sid": "plank"
+    },
+    {
+      "type": 60,
+      "sid": "tomato"
+    },
+    {
+      "type": 62,
+      "sid": "rubber"
+    },
+    {
+      "type": 63,
+      "sid": "blood_stinger"
+    },
+    {
+      "type": 64,
+      "sid": "bur"
+    },
+    {
+      "type": 65,
+      "sid": "root"
+    },
+    {
+      "type": 71,
+      "sid": "compass"
+    },
+    {
+      "type": 73,
+      "sid": "shovel"
+    },
+    {
+      "type": 74,
+      "sid": "coin"
+    },
+    {
+      "type": 79,
+      "sid": "glass"
+    },
+    {
+      "type": 85,
+      "sid": "magic_leaf"
+    },
+    {
+      "type": 91,
+      "sid": "magic_bubble"
+    },
+    {
+      "type": 92,
+      "sid": "nazar"
+    },
+    {
+      "type": 95,
+      "sid": "mecha_missile"
+    },
+    {
+      "type": 97,
+      "sid": "golden_leaf"
+    },
+    {
+      "type": 98,
+      "sid": "cog"
+    },
+    {
+      "type": 105,
+      "sid": "totem"
+    },
+    {
+      "type": 106,
+      "sid": "triangle"
+    },
+    {
+      "type": 109,
+      "sid": "sawblade"
+    },
+    {
+      "type": 110,
+      "sid": "clay"
+    },
+    {
+      "type": 111,
+      "sid": "dust"
+    },
+    {
+      "type": 113,
+      "sid": "lentil"
+    }
+  ],
+  "nativeClientRegression": {
+    "command": "node tools/client/ocean-jungle-test.mjs",
+    "status": "passed",
+    "build": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+    "nativeProjectiles": [
+      {
+        "type": 6,
+        "mobType": 44,
+        "radius": 10.5,
+        "rendererVtable": 4489608,
+        "canvasDiscRadius": 9,
+        "canvasFill": "#9acc46",
+        "centerPixel": [
+          154,
+          204,
+          70,
+          255
+        ]
+      },
+      {
+        "type": 7,
+        "mobType": 56,
+        "radius": 16.5,
+        "rendererVtable": 4456012,
+        "states": [
+          "free",
+          "mounted"
+        ],
+        "canvasPathPoints": 4,
+        "canvasFill": "#333333",
+        "mountedLocalPosition": [
+          -70.5,
+          0
+        ]
+      },
+      {
+        "type": 8,
+        "mobType": 28,
+        "radius": 16.5,
+        "rendererVtable": 4489628,
+        "canvasDiscRadius": 15,
+        "canvasFill": "#fffcd1",
+        "centerPixel": [
+          255,
+          252,
+          209,
+          255
+        ]
+      }
+    ],
+    "leech": {
+      "mobTypes": [
+        34,
+        35
+      ],
+      "entityCount": 11,
+      "bodyCount": 10,
+      "rendererVtable": 4456780,
+      "segmentEntityOffset": 104,
+      "predecessorComponentOffset": 12,
+      "sparseField": 87,
+      "sparseType": "u32le",
+      "ownerField43Sent": false,
+      "headPredecessor": 0,
+      "acyclic": true,
+      "canvasStrokePoints": 11,
+      "canvasStrokeColors": [
+        "#292929",
+        "#333333"
+      ],
+      "nativeDrawFunction": "f6380",
+      "nativeDrawReads": [
+        "function-local lines649-652: entity+104 component+12",
+        "function-local lines2070-2074: predecessor traversal"
+      ]
+    },
+    "method": "Original guest/Ready UI, regular WebSocket entity projection, read-only heap and pass-through Canvas observation; no Wasm memory writes or added drawing.",
+    "scope": "Native wire/component/renderer integration only; stationary fixture does not measure AI timing or combat damage.",
+    "outputs": [
+      "reports/local/ocean-jungle/summary.json",
+      "reports/local/ocean-jungle/original-ocean-jungle.png"
+    ]
+  }
+}

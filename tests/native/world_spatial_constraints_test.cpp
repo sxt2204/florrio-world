@@ -273,10 +273,13 @@ void segments_and_summons() {
   instance->enqueue_loadout(core::AccountId(1), {});
   for (const auto& entity : instance->visible_entities()) {
     if (entity.kind == w::EntityKind::mob) {
-      instance->profile(entity.id)->status.shock_until = instance->elapsed() + 2;
+      instance->profile(entity.id)->status.shock_until = instance->elapsed() + 3;
     }
   }
-  for (int tick = 0; tick < 20; ++tick) {
+  // A split head now correctly chases its killer, changing this crowd's final
+  // packing. Allow two seconds for the single-pair-pass relaxation to settle;
+  // the same strict overlap tolerance still applies to the resting result.
+  for (int tick = 0; tick < 40; ++tick) {
     instance->step(0.05);
   }
   check_geometry(*instance);

@@ -182,6 +182,32 @@ void yucca_stance_and_cooldown() {
   check(near(world->profile(body)->health, healed), "Yucca stops healing outside defense");
 }
 
+void starfish_threshold_and_recharge() {
+  auto world = make_world();
+  const auto flower = player(*world).body;
+  const auto starfish = spawn(*world, w::Petal::starfish, w::Rarity::unusual);
+  auto* owner = world->profile(flower);
+  owner->health = owner->max_health * 0.75;
+  const double threshold = owner->health;
+  steps(*world, 5);
+  check(near(owner->health, threshold), "Starfish does not heal at or above 75% HP");
+  owner->health = 10;
+  steps(*world, 10);
+  const double rate = attribute(w::Petal::starfish, w::Rarity::unusual, "heal_per_second");
+  check(near(owner->health, 10 + .5 * rate),
+        "a living Starfish heals once at the exported per-second rate below 75%");
+  owner->health = 10;
+  world->profile(starfish)->health = 0;
+  steps(*world, 10);
+  check(!world->bodies().find(starfish), "the destroyed Starfish is recharging");
+  check(near(owner->health, 10 + .5 * rate),
+        "Starfish continues healing below 75% throughout recharge");
+  owner->health = owner->max_health * .8;
+  const double above = owner->health;
+  steps(*world, 2);
+  check(near(owner->health, above), "recharging Starfish also respects the 75% threshold");
+}
+
 void fang_waits_for_a_hit() {
   auto world = make_world();
   const auto fang = spawn(*world, w::Petal::fang, w::Rarity::ultra);
@@ -452,6 +478,18 @@ void root_accumulation_and_cog_steps() {
   steps(*world, 21, 1.0);
   check(near(world->player_stats(player(*world).life).armor, 25),
         "Root accumulation caps at ten layers in neutral stance");
+
+  w::Loadout root_loadout{};
+  root_loadout[0] = {w::Petal::root, w::Rarity::common};
+  auto reload_world = make_world(root_loadout);
+  steps(*reload_world, 19);
+  reload_world->enqueue_talents(core::AccountId(1), {32});
+  steps(*reload_world, 19);
+  check(near(reload_world->player_stats(player(*reload_world).life).armor, 0),
+        "changing Reload talent does not advance Root's first two-second layer");
+  reload_world->step(.05);
+  check(near(reload_world->player_stats(player(*reload_world).life).armor, 2.5),
+        "Root's armor clock remains two seconds across a Reload talent change");
 
   auto cog_world = make_world();
   const auto basic = spawn(*cog_world, w::Petal::basic);
@@ -885,6 +923,7 @@ int main() {
   basil_passive_healing_recipients();
   disc_collision_damage_resistance();
   yucca_stance_and_cooldown();
+  starfish_threshold_and_recharge();
   fang_waits_for_a_hit();
   unstackable_selection_and_recharge();
   disabling_resets_petals_without_break_effects();

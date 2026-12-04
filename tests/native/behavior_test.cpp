@@ -9,6 +9,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace core = florr::core;
 namespace sim = florr::sim;
@@ -1081,6 +1082,137 @@ void recorded_ant_hell_motion() {
         "wild soldiers can acquire friendly summoned mobs inside their sight range");
 }
 
+void oracle_combat_immunity_and_drift() {
+  auto instance = calibration_world();
+  auto control = calibration_world();
+  for (auto* world : {instance.get(), control.get()}) {
+    world->enqueue_loadout(core::AccountId(1), {});
+    world->step(.05);
+  }
+  const core::Vec2 position{4000, 3000};
+  // Special entities have no combat-stat rarity row in the original export.
+  const auto oracle = instance->spawn_mob(w::Mob::oracle, position, 70, 1);
+  const auto baseline = control->spawn_mob(w::Mob::oracle, position, 70, 1);
+  const double health = instance->profile(oracle)->health;
+  const auto flower = player(*instance).body;
+  const auto projectile = [&](core::Vec2 point, bool chain = false) {
+    const auto hit = instance->spawn_entity(w::EntityKind::projectile, "Oracle immunity probe",
+        point, 2, 1000, player(*instance).account, player(*instance).life);
+    auto* value = instance->profile(hit);
+    value->damage = chain ? 1 : 1e6;
+    value->lifetime = 1;
+    value->poison_on_hit = 100;
+    value->poison_seconds = 10;
+    value->slow_on_hit = .4;
+    value->slow_seconds = 10;
+    value->armor_debuff_on_hit = 100;
+    value->armor_debuff_seconds = 10;
+    value->heal_reduction_on_hit = 1;
+    value->heal_reduction_seconds = 10;
+    value->chain_bounces = chain ? 3 : 0;
+    value->chain_damage = 10;
+    return hit;
+  };
+  const auto hit = projectile(position);
+  instance->profile(oracle)->knockback = {1000, 0};
+  instance->bodies().find(flower)->position = position + core::Vec2{60, 0};
+  instance->profile(flower)->status.invulnerable_until = 0;
+  const double flower_health = instance->profile(flower)->health;
+  instance->step(.05);
+  control->step(.05);
+  check(instance->profile(oracle) && instance->profile(oracle)->health == health &&
+            events(*instance, "damage-blocked") > 0,
+        "Oracle blocks a real lethal physical hit on its first tick");
+  instance->erase_entity(hit);
+  check((instance->bodies().find(oracle)->position -
+         control->bodies().find(baseline)->position).length() < 1e-8 &&
+            instance->profile(oracle)->knockback == core::Vec2{},
+        "Oracle ignores external impulses and flower contact while retaining its own drift");
+  check(instance->profile(flower)->health == flower_health && instance->profile(oracle)->damage == 0,
+        "Oracle contact cannot hurt a flower");
+  instance->bodies().find(flower)->position = {3000, 3000};
+  for (const auto kind : {w::Petal::web, w::Petal::electric_web, w::Petal::pollen}) {
+    const auto patch = instance->spawn_entity(w::EntityKind::petal, "Oracle ground effect probe",
+        position, 150, 1000, player(*instance).account, player(*instance).life);
+    auto* value = instance->profile(patch);
+    value->petal = kind;
+    value->effect_radius = 150;
+    value->damage = 50;
+    value->lifetime = instance->elapsed() + 10;
+  }
+  const auto rock = instance->spawn_mob_from_catalog(w::Mob::rock, w::Rarity::common,
+                                                     position + core::Vec2{170, 0});
+  instance->profile(rock)->armor = 0;
+  const auto chain = projectile(instance->bodies().find(rock)->position, true);
+  for (int tick = 0; tick < 12; ++tick) {
+    instance->step(.05);
+    control->step(.05);
+  }
+  instance->erase_entity(chain);
+  const auto* value = instance->profile(oracle);
+  check(value && value->health == health && value->status.poison_effects.empty() &&
+            value->status.poison_dps == 0 && value->status.slow_until == 0 &&
+            value->status.shock_until == 0 && value->status.armor_debuffs.empty() &&
+            value->status.heal_reduction == 0,
+        "Oracle rejects poison, Web, Electric Web, armor/heal debuffs and Lightning shock");
+  check(events(*instance, "lightning-arc") > 0 &&
+            std::ranges::none_of(instance->events(), [&](const auto& event) {
+              return event.type == "lightning-arc" && event.entity == oracle;
+            }), "real Lightning arcs skip Oracle instead of consuming a chain bounce");
+  check((instance->bodies().find(oracle)->position -
+         control->bodies().find(baseline)->position).length() < 1e-8 &&
+            (instance->bodies().find(oracle)->position - position).length() > 1,
+        "Oracle autonomous drift continues unchanged during nearby combat and ground effects");
+}
+
+void centipede_split_targets_killer() {
+  auto instance = calibration_world();
+  instance->enqueue_loadout(core::AccountId(1), {});
+  instance->enqueue_loadout(core::AccountId(2), {});
+  instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  instance->step(.05);
+  const auto a = player(*instance).body;
+  const auto& b_player = *instance->players().find_account(core::AccountId(2));
+  const auto b = b_player.body;
+  instance->bodies().find(a)->position = {5000, 3000};
+  instance->bodies().find(b)->position = {2000, 2000};
+  const auto head = instance->spawn_mob_from_catalog(w::Mob::centipede_evil, w::Rarity::rare,
+                                                     {4700, 3000});
+  instance->step(.05);
+  std::vector<core::EntityId> chain{head};
+  while (chain.size() < 10) {
+    const auto previous = chain.back();
+    const auto entities = instance->visible_entities();
+    const auto next = std::ranges::find_if(entities, [&](const auto& entity) {
+      return entity.segmented && entity.segment_leader == previous;
+    });
+    if (next == entities.end()) break;
+    chain.push_back(next->id);
+  }
+  check(chain.size() == 10, "Jungle Centipede exposes its ten linked native segments");
+  if (chain.size() != 10) return;
+  const auto cut = chain[4];
+  const auto successor = chain[5];
+  const auto hit = instance->spawn_entity(w::EntityKind::projectile, "Remote chain cutter",
+      instance->bodies().find(cut)->position, 1, 1000, b_player.account, b_player.life);
+  instance->profile(hit)->damage = 1e9;
+  instance->profile(hit)->lifetime = 1;
+  instance->step(.05);
+  instance->erase_entity(hit);
+  check(!instance->profile(cut) && instance->profile(successor) &&
+            !instance->view(successor)->segment_leader.valid() &&
+            instance->view(chain[6])->segment_leader == successor,
+        "destroying a middle segment promotes only its direct successor and preserves its tail");
+  if (!instance->profile(successor)) return;
+  const auto before = instance->bodies().find(successor)->position;
+  const auto toward_b = core::normalized_or(instance->bodies().find(b)->position - before, {}, 1e-9);
+  const auto toward_a = core::normalized_or(instance->bodies().find(a)->position - before, {}, 1e-9);
+  step(*instance, 6);
+  const auto movement = instance->bodies().find(successor)->position - before;
+  check(movement.dot(toward_b) > 1 && movement.dot(toward_a) < 0,
+        "the promoted head pursues the remote killer beyond ordinary aggro range, not the old target");
+}
+
 }  // namespace
 
 int main() {
@@ -1117,6 +1249,8 @@ int main() {
     underground_target_selection();
     honey_target_rules();
     target_sight_memory();
+    oracle_combat_immunity_and_drift();
+    centipede_split_targets_killer();
   } catch (const std::exception& error) {
     std::cerr << "behaviour test threw: " << error.what() << '\n';
     return 1;

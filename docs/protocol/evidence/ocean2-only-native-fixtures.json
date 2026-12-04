@@ -1,0 +1,121 @@
+{
+  "schema": "ocean2.native-fixtures/1",
+  "recording": "data/local/recording/Ocean-2",
+  "eventsSha256": "8549b4988ba5cdb41d48b5c709812fcfcbfe7e3915bbc065c25857e80ed56188",
+  "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "limitations": [
+    "Following header only, not whole snapshot; entity bytes only, no authentication messages."
+  ],
+  "samples": [
+    {
+      "source": {
+        "sequence": 6524,
+        "connection": "page:36285.65",
+        "epoch": 1,
+        "tick": 520960,
+        "ms": 66328,
+        "offset": 246
+      },
+      "recordAndFollowingHex": "e2056e00056a5580000000007041ff00020c00351a5e460b8000004897484760c4001e80000000000000000022020000000000310676004c1c3d19894603d954404700",
+      "expected": {
+        "handle": 7210466,
+        "mask": "0x80556a",
+        "radius": 15.0,
+        "health": [
+          255,
+          0,
+          2
+        ],
+        "style": [
+          12,
+          0
+        ],
+        "x": 14214.5517578125,
+        "y": 51351.28125,
+        "parent": 32779,
+        "angle": 50272,
+        "mobState": 0,
+        "owner": 32798,
+        "source": 0,
+        "effect": 0,
+        "mob": {
+          "type": 34,
+          "rarity": 2,
+          "flags": 0
+        },
+        "link": 0
+      }
+    },
+    {
+      "source": {
+        "sequence": 6524,
+        "connection": "page:36285.65",
+        "epoch": 1,
+        "tick": 520960,
+        "ms": 66328,
+        "offset": 381
+      },
+      "recordAndFollowingHex": "bd875b00056a5480000000007041ff00040c000a285e460b800000c1894847c363e2056e0000000000000023020087a15d00e5075400056a5480000000007041ff00",
+      "expected": {
+        "handle": 5998525,
+        "mask": "0x80546a",
+        "radius": 15.0,
+        "health": [
+          255,
+          0,
+          4
+        ],
+        "style": [
+          12,
+          0
+        ],
+        "x": 14218.009765625,
+        "y": 51337.75390625,
+        "parent": 32779,
+        "angle": 25539,
+        "owner": 7210466,
+        "source": 0,
+        "effect": 0,
+        "mob": {
+          "type": 35,
+          "rarity": 2,
+          "flags": 0
+        },
+        "link": 6136199
+      }
+    },
+    {
+      "source": {
+        "sequence": 55524,
+        "connection": "page:36285.65",
+        "epoch": 1,
+        "tick": 530010,
+        "ms": 432656,
+        "offset": 470
+      },
+      "recordAndFollowingHex": "a8164c0005ea0400000000005c42ff00000b00659131470b8000004be63d4700000008aa815b0000000000c4965f004c1c8b0d2b47036f993e4700",
+      "expected": {
+        "handle": 4986536,
+        "mask": "0x4ea",
+        "radius": 55.0,
+        "health": [
+          255,
+          0,
+          0
+        ],
+        "style": [
+          11,
+          0
+        ],
+        "x": 45457.39453125,
+        "y": 48614.29296875,
+        "parent": 32779,
+        "angle": 0,
+        "projFlags": 0,
+        "projType": 8,
+        "owner": 5996970,
+        "attached": 0
+      }
+    }
+  ]
+}

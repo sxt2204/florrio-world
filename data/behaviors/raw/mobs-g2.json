@@ -216,12 +216,13 @@
       "deathKnockbackDamage": null,
       "sizeVaries": true,
       "neverLeavesPassive": true,
-      "onlyPassiveMobWithPoisonAndLightningImmunity": true
+      "onlyPassiveMobWithPoisonAndLightningImmunity": true,
+      "idleSpeed": 12.5
     },
     "segments": null,
     "family": "bubble",
     "summary": "Very slow passive drifter with negligible health but heavy armor, poison/lightning immunity, and a knockback burst when destroyed.",
-    "notes": "It drifts in random directions with occasional spins and never leaves its passive state, even under Light Bulb, Honey or Uranium. It is immune to poison and lightning (physical damage only) and its armor is far above other mobs of its rarity, which is why low single-hit petals can deal zero damage. When destroyed it applies a force launching nearby flowers and mobs away from its death point, and a damaged Super Bubble rapidly summons Mythic and Ultra Bubbles from itself.",
+    "notes": "It drifts in random directions with occasional spins and never leaves its passive state, even under Light Bulb, Honey or Uranium. It is immune to poison and lightning (physical damage only) and its armor is far above other mobs of its rarity, which is why low single-hit petals can deal zero damage. When destroyed it applies a force launching nearby flowers and mobs away from its death point, and a damaged Super Bubble rapidly summons Mythic and Ultra Bubbles from itself. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [
       {
         "minRarity": "super",
@@ -234,7 +235,8 @@
       "Super summon interval and count"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Bubble_(Mob).md"
+      "reference/wiki/en/mobs/Bubble_(Mob).md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {
@@ -304,13 +306,20 @@
       "dashIsSplitSecondBurst": true,
       "dashSpeedClass": "extreme",
       "shieldEqualsMaxHealth": true,
-      "shieldRegeneratesAtFullHealth": true,
-      "returnsToPassiveWhenAggressorDies": true
+      "shieldRegeneratesAtFullHealth": false,
+      "returnsToPassiveWhenAggressorDies": true,
+      "retainTargetUntilDeath": true,
+      "dashImpulseSpeed": 3000,
+      "dashDrag": 8.212601674300902,
+      "dashInterval": 1.8,
+      "shieldRegenDelay": 5,
+      "shieldRegenPerSecond": 0.05,
+      "pearlRadius": 11
     },
     "segments": null,
     "family": "shell",
     "summary": "Neutral ocean mob that sits still until provoked, then chases in repeated split-second dashes while laying pearls, and carries a shield equal to its own health.",
-    "notes": "Passive it is stationary; once damaged or provoked by Light Bulb/Uranium it moves toward its target in periodic dash movements, staying still between extremely fast split-second bursts, and periodically lays pearls on the ground. It chases until the flower is dead or it is killed, and returns to passive if the flower (or friendly unit) that provoked it dies. Its shield equals its starting health and absorbs all incoming damage first, regenerating when it is at full health and undamaged.",
+    "notes": "Passive it is stationary; once damaged or provoked by Light Bulb/Uranium it moves toward its target in periodic dash movements, staying still between extremely fast split-second bursts, and periodically lays pearls on the ground. It chases until the flower is dead or it is killed, and returns to passive if the flower (or friendly unit) that provoked it dies. Its shield equals its starting health and absorbs all incoming damage first, regenerating after a damage-free interval. The current wiki additionally requires full health, but current Ocean-2 tick526145..526165 directly shows health82/255 while shield2→13; the reconstruction follows that captured regeneration at partial health. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Regeneration delay5s remains local; rate0.05/s is an approximate fit. Pearl cadence4s/lifetime12s remain unmeasured local fallbacks. Dash1.8s is a legacy Ocean fit; Ocean-2 also contains ~2.23s.",
     "rarityGates": [
       {
         "minRarity": "super",
@@ -318,12 +327,14 @@
       }
     ],
     "unknowns": [
-      "dash interval and dash duration",
-      "pearl-laying interval and count",
-      "shield regeneration delay"
+      "whether Shell dash cadence changed between historical Ocean (~1.8s) and current Ocean-2 (~2.23s observed cycle)",
+      "pearl-laying interval/count and natural lifetime (4s/12s are local fallbacks)",
+      "exact shield regeneration delay (5s remains local)",
+      "Super pearl shooting/recall timing; unseen in these recordings"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Shell_(Mob).md"
+      "reference/wiki/en/mobs/Shell_(Mob).md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {
@@ -334,7 +345,7 @@
     "attack": "Body Damage",
     "aggro": "aggressive",
     "aggroMinRarity": null,
-    "idle": "wander",
+    "idle": "stationary",
     "pursuit": "direct",
     "speedClass": "moderate",
     "attackKinds": [
@@ -349,12 +360,14 @@
       "defensiveHealthFraction": 0.5,
       "regenPercentMaxHealthPerSecond": 40,
       "dandelionStacksToNullifyHealing": 5,
-      "limbsRetractWithHealthLost": true
+      "limbsRetractWithHealthLost": true,
+      "chaseSpeed": 312.5,
+      "fleeSpeed": 125
     },
     "segments": null,
     "family": "starfish",
     "summary": "Aggressive ocean mob that switches to a fleeing, rapidly regenerating defensive state below 50% health until Dandelion debuffs shut the healing off.",
-    "notes": "It turns aggressive when a flower or friendly unit enters its aggression radius, or when damaged by Uranium or provoked by Light Bulb/Honey. Below 50% health it enters its defensive position, moving away from its target while healing at 40% of maximum health per second. If enough Dandelion debuffs are stacked (about five for non-Super rarities) the healing is nullified and it stays aggressive instead of fleeing. Its limbs retract as it loses health.",
+    "notes": "It turns aggressive when a flower or friendly unit enters its aggression radius, or when damaged by Uranium or provoked by Light Bulb/Honey. Below 50% health it enters its defensive position, moving away from its target while healing at 40% of maximum health per second. If enough Dandelion debuffs are stacked (about five for non-Super rarities) the healing is nullified and it stays aggressive instead of fleeing. The defensive state persists through healing above 50% until full health, unless healing is fully suppressed. Its limbs retract as it loses health. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [
       {
         "minRarity": "super",
@@ -362,12 +375,13 @@
       }
     ],
     "unknowns": [
-      "exact healing-reduction value per Dandelion hit",
-      "distance fled while defensive",
-      "how long the defensive state lasts"
+      "recorded healing-bar rate ~0.31–0.35 maxHP/s versus current wiki 0.4/s (possible unresolved effects/timing)",
+      "exact Dandelion hit count needed for full suppression, especially Super+",
+      "defensive flee distance/target standoff"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Starfish_(Mob).md"
+      "reference/wiki/en/mobs/Starfish_(Mob).md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {
@@ -392,12 +406,19 @@
       "dashSpeedClass": "very_fast",
       "strafeReversesDirection": true,
       "keepsSetDistance": true,
-      "dashDurationSeconds": null
+      "dashDurationSeconds": null,
+      "chaseSpeed": 350,
+      "idleSpeed": 87.5,
+      "strafeSpeedScale": 1,
+      "dashSpeed": 837.5,
+      "dashSeconds": 1.4,
+      "aggroRadiusRarity1": 780,
+      "aggroRadiusRarity2": 975
     },
     "segments": null,
     "family": "crab",
     "summary": "Aggressive ocean/jungle mob that circles its target at a set distance, then dashes in at very fast speed before resuming the strafe.",
-    "notes": "It becomes aggressive when a flower or friendly unit enters its aggression radius, or when Uranium or Light Bulb is used near it. In combat it circles its target at moderate speed keeping a set distance, may flip between counterclockwise and clockwise, and after a period of time dashes in the direction it faces at very fast speed for a few seconds before repeating the cycle. Its hitbox is larger than its sprite, so contact damage can land without visual overlap.",
+    "notes": "It becomes aggressive when a flower or friendly unit enters its aggression radius, or when Uranium or Light Bulb is used near it. In combat it circles its target at moderate speed keeping a set distance, may flip between counterclockwise and clockwise, and after a period of time dashes in the direction it faces at very fast speed for a few seconds before repeating the cycle. Its hitbox is larger than its sprite, so contact damage can land without visual overlap. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Dash1.4s is a local duration within a captured >=1.2s fixed-heading run; full cycle/standoff remain unresolved.",
     "rarityGates": [],
     "unknowns": [
       "strafe time before a dash",
@@ -405,7 +426,8 @@
       "distance kept while strafing"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Crab.md"
+      "reference/wiki/en/mobs/Crab.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {
@@ -417,7 +439,7 @@
     "aggro": "aggressive",
     "aggroMinRarity": null,
     "idle": "curve_wander",
-    "pursuit": "direct",
+    "pursuit": "strafe",
     "speedClass": "slow",
     "attackKinds": [
       "lightning_contact",
@@ -432,12 +454,16 @@
       "armorAndEvasionIgnoredByBodyDamage": true,
       "shockwaveDisablesPetals": true,
       "shockwaveDamage": 0,
-      "telegraphsShockwaveByTentacleShake": true
+      "telegraphsShockwaveByTentacleShake": true,
+      "chaseSpeed": 125,
+      "idleSpeed": 87.5,
+      "aggroRadiusRarity1": 800,
+      "aggroRadiusRarity2": 1000
     },
     "segments": null,
     "family": "jellyfish",
     "summary": "Slow aggressive ocean mob whose contact damage is lightning and which periodically discharges never-missing chain lightning, plus a petal-disabling shockwave at Super.",
-    "notes": "Its body deals lightning damage on contact, so armor (Bone, Root) and evasion (Poker Chip, Talisman of Evasion) are ineffective against it. It periodically discharges chain lightning at nearby players and friendly units, chaining onward as long as bounces remain (bounce count comes from the catalog), and the attack is instant and never misses. Passively it drifts in slow random circles; aggressively it approaches at slow speed and tries to hold a set distance like the Hornet. At Super+ it periodically fires a circular shockwave that temporarily disables the petals of affected flowers and deals no damage itself, preceded by erratic tentacle shaking.",
+    "notes": "Its body deals lightning damage on contact, so armor (Bone, Root) and evasion (Poker Chip, Talisman of Evasion) are ineffective against it. It periodically discharges chain lightning at nearby players and friendly units, chaining onward as long as bounces remain (bounce count comes from the catalog), and the attack is instant and never misses. Passively it drifts in slow random circles; aggressively it approaches at slow speed and tries to hold a set distance like the Hornet. At Super+ it periodically fires a circular shockwave that temporarily disables the petals of affected flowers and deals no damage itself, preceded by erratic tentacle shaking. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [
       {
         "minRarity": "super",
@@ -451,7 +477,8 @@
       "stand-off distance kept from target"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Jellyfish.md"
+      "reference/wiki/en/mobs/Jellyfish.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {
@@ -520,13 +547,14 @@
     "segments": null,
     "family": "sponge",
     "summary": "Truly stationary passive ocean mob with no special abilities beyond body contact damage.",
-    "notes": "It is the only truly stationary mob in the Ocean and never leaves its passive state, even when Honey, Light Bulb or Uranium is used on it. It has no special characteristic besides contact damage, and its colour and size vary even within one rarity.",
+    "notes": "It is the only truly stationary mob in the Ocean and never leaves its passive state, even when Honey, Light Bulb or Uranium is used on it. It has no special characteristic besides contact damage, and its colour and size vary even within one rarity. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [],
     "unknowns": [
       "none beyond catalog stats; the wiki states no mechanic numbers"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Sponge_(Mob).md"
+      "reference/wiki/en/mobs/Sponge_(Mob).md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {
@@ -548,28 +576,31 @@
     "spawns": [],
     "mechanics": {
       "sharedHealthPoolWithBody": true,
-      "lifestealTickIntervalSeconds": null,
+      "lifestealTickIntervalSeconds": 1,
       "bodySegmentsTakeReducedKnockback": true,
       "statusEffectsAppliedToAnySegmentHitHead": true,
       "secondFastestMobInGame": true,
-      "oneOfTheFarthestAggroRanges": true
+      "oneOfTheFarthestAggroRanges": true,
+      "chaseSpeed": 625,
+      "idleSpeed": 250,
+      "aggroRadiusRarity1": 1200
     },
     "segments": {
       "bodySid": "leech_body",
-      "count": null
+      "count": 10
     },
     "family": "leech",
     "summary": "Very fast aggressive ocean mob that attaches to its target and drains health with lifesteal every second across a shared-health segmented body.",
-    "notes": "Passively it moves in slow random curved lines; aggressively it approaches at very fast speed (second only to the Roach) and attaches to the target once close, then deals steady lifesteal at set intervals until the victim dies. Head and body segments have separate mob IDs but share one health pool, unlike the Centipede. Body segments take reduced knockback from flower collisions, and any status effect (e.g. Pincer slow) applied to any segment is applied to the head.",
+    "notes": "Passively it moves in slow random curved lines; aggressively it approaches at very fast speed (second only to the Roach) and attaches to the target once close, then deals steady lifesteal at set intervals until the victim dies. Head and body segments have separate mob IDs but share one health pool, unlike the Centipede. Body segments take reduced knockback from flower collisions, and any status effect (e.g. Pincer slow) applied to any segment is applied to the head. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [],
     "unknowns": [
-      "lifesteal tick interval in seconds",
-      "number of body segments",
       "attachment break condition",
-      "aggression radius"
+      "aggression radius",
+      "first lifesteal tick phase relative to attachment is not observed; 1s initial delay is local"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Leech.md"
+      "reference/wiki/en/mobs/Leech.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {
@@ -594,22 +625,24 @@
       "sharedHealthPoolWithHead": true,
       "reducedKnockbackOnCollision": true,
       "statusEffectsRedirectToHead": true,
-      "dropsNothingSeparately": true
+      "dropsNothingSeparately": true,
+      "chaseSpeed": 625,
+      "idleSpeed": 250
     },
     "segments": {
       "bodySid": "leech",
-      "count": null
+      "count": 10
     },
     "family": "leech",
     "summary": "Leech body segment that follows the head or the segment it is attached to and contributes contact damage and lifesteal from the shared pool.",
-    "notes": "Body segments follow the head, or the body segment they are attached to, and never act independently. They take reduced knockback when colliding with flowers, pass any status effect applied to them on to the head segment, and share the single health pool of the whole Leech. Only the Leech as a whole drops loot, so the segment has no separate drops or XP.",
+    "notes": "Body segments follow the head, or the body segment they are attached to, and never act independently. They take reduced knockback when colliding with flowers, pass any status effect applied to them on to the head segment, and share the single health pool of the whole Leech. Only the Leech as a whole drops loot, so the segment has no separate drops or XP. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
     "rarityGates": [],
     "unknowns": [
-      "number of body segments per Leech",
       "segment spacing"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Leech.md"
+      "reference/wiki/en/mobs/Leech.md",
+      "docs/protocol/ocean-jungle-calibration.md"
     ]
   },
   {

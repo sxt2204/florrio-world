@@ -78,6 +78,25 @@ struct StatusEffects {
 
   double armor_debuff{};
   double armor_debuff_until{};
+  struct ArmorDebuff {
+    double amount{};  // positive reduction; effective armor may become negative
+    double until{};
+    bool stacks{};
+  };
+  std::vector<ArmorDebuff> armor_debuffs;
+
+  void refresh_armor_debuffs(double now) {
+    std::erase_if(armor_debuffs, [now](const auto& effect) { return effect.until <= now; });
+    double strongest = 0;
+    armor_debuff = 0;
+    armor_debuff_until = 0;
+    for (const auto& effect : armor_debuffs) {
+      if (effect.stacks) armor_debuff += effect.amount;
+      else strongest = std::max(strongest, effect.amount);
+      armor_debuff_until = std::max(armor_debuff_until, effect.until);
+    }
+    armor_debuff += strongest;
+  }
 
   double heal_reduction{};
   double heal_reduction_until{};
@@ -116,6 +135,7 @@ struct StatusEffects {
       slow_until = 0;
       slow_electric = false;
     }
+    if (!armor_debuffs.empty()) refresh_armor_debuffs(now);
     if (armor_debuff_until <= now) {
       armor_debuff = 0;
       armor_debuff_until = 0;

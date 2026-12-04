@@ -84,6 +84,7 @@ struct Client {
     double world_time{};
     double monotonic_time{};
     std::uint32_t mob_type{}, projectile_source{}, projectile_attachment{}, drop_count{};
+    std::uint32_t segment_leader{};
     std::uint8_t mob_flags{}, projectile_type{}, shield{}, native_web_flags{};
     std::uint8_t gaze{}, render_layer{}, style_flags{}, health{}, health_flags{}, collected{}, mob_state{};
     std::uint8_t petal_slot{}, petal_health{}, petal_flags{};
@@ -183,6 +184,9 @@ struct Client {
           break;
         case entity_field::mob_flags:
           entity.mob_flags = reader.u8();
+          break;
+        case entity_field::segment_leader:
+          entity.segment_leader = reader.u32();
           break;
         case entity_field::slot_health:
           entity.petal_health = reader.u8();

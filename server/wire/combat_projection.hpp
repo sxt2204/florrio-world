@@ -203,6 +203,17 @@ inline std::vector<std::uint8_t> mob_state_delta(std::uint32_t handle, std::uint
       .u8(state).varuint(protocol::tags::end).bytes;
 }
 
+// f1434 full component bit23 and sparse field87 both populate entity+104.
+// Leech/Centipede heads link to zero; each body links to the preceding segment.
+inline std::vector<std::uint8_t> segment_leader_delta(std::uint32_t handle,
+                                                    std::uint32_t leader_handle = 0) {
+  if (!handle || handle == leader_handle)
+    throw std::runtime_error("Invalid segment leader projection");
+  return Writer{}.u32(handle).u8(protocol::entity_header::xor_mask).varuint(protocol::tags::end)
+      .varuint(protocol::entity_field::segment_leader ^ protocol::tags::xor_mask)
+      .u32(leader_handle).varuint(protocol::tags::end).bytes;
+}
+
 // effect_flags is u16le. Its bit8 selects the original underground dot; bit1
 // selects the poison tint, independently of ordinary flower face flags.
 inline std::vector<std::uint8_t> entity_effect_flags_delta(std::uint32_t handle,
@@ -286,11 +297,13 @@ inline std::vector<std::uint8_t> petal_appearance_delta(std::uint32_t handle, st
 }
 
 // projectile_type selects the native projectile renderer:
-// 1 Dandelion, 2 Hornet missile, 5 Bumble Bee pollen.
+// 1 Dandelion, 2 Hornet missile, 5 Bumble Bee pollen,
+// 6 Mantis pea, 7 Wasp missile, 8 Shell pearl (Jungle/Ocean-2 0x4ea).
 inline std::vector<std::uint8_t> mob_projectile_appearance_delta(
     std::uint32_t handle, std::uint8_t type, std::uint32_t source_handle = 0,
     bool attached = false) {
-  if (!handle || (type != 1 && type != 2 && type != 5) || (attached && !source_handle)) {
+  if (!handle || (type != 1 && type != 2 && (type < 5 || type > 8)) ||
+      (attached && !source_handle)) {
     throw std::runtime_error("Invalid mob projectile appearance");
   }
   return Writer{}.u32(handle).u8(protocol::entity_header::xor_mask).varuint(protocol::tags::end)

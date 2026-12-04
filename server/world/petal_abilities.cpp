@@ -207,9 +207,12 @@ void WorldInstance::update_petals(double dt) {
     }
     const auto& life_stats = stats(player->life);
     const auto talents = talent_stats(player->account);
-    // Yucca's stance healing survives the destruction/recharge of its sprite.
+    // Yucca and Starfish keep healing during destruction/recharge of their sprite.
     // Apply it before the missing-body path, once per equipped slot.
-    if (slot.kind == Petal::yucca && player->defend && slot.copy_index == 0 &&
+    const bool equipped_healing = (slot.kind == Petal::yucca && player->defend) ||
+        (slot.kind == Petal::starfish &&
+         owner_profile->health < owner_profile->max_health * 0.75);
+    if (equipped_healing && slot.copy_index == 0 &&
         owner_profile->status.burrow_until <= elapsed_ &&
         owner_profile->health < owner_profile->max_health) {
       const auto* rules = definition_for_rarity(slot.kind, slot.rarity);
@@ -806,7 +809,7 @@ void WorldInstance::update_petals(double dt) {
       case PetalAbility::heal_aura: {
         body->position =
             advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
-        if (slot.kind == Petal::yucca) {
+        if (slot.kind == Petal::yucca || slot.kind == Petal::starfish) {
           break;
         }
         // Tooltip healing is a per-second rate, including the non-linear

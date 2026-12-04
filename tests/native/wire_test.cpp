@@ -431,6 +431,40 @@ void updated_projection_layout() {
           "Mob animation state must use its own component instead of Web");
 }
 
+void ocean_jungle_native_fields() {
+  // Original f1434 field87 calls f1429, reads a u32le entity handle, then
+  // resolves it with f614. It is independent of the field43 owner link.
+  require(protocol::entity_field::segment_leader == 87,
+          "Segment link must retain the original sparse field ID");
+  require(wire::segment_leader_delta(32769, 0x12345678) ==
+              unhex("018000004401567856341201"),
+          "Segment leader must use a fixed four-byte little-endian handle");
+  require(wire::segment_leader_delta(32769) == unhex("018000004401560000000001"),
+          "Segment heads must expose the native component with a null leader");
+  rejects([&] { (void)wire::segment_leader_delta(0, 32769); },
+          "Segment link accepted a null entity");
+  rejects([&] { (void)wire::segment_leader_delta(32769, 32769); },
+          "Segment link accepted a self cycle");
+
+  // Jungle native6/7 and Ocean-2 native8 were observed in full mask0x4ea.
+  // Sparse projection must select the same native factories and preserve the
+  // Wasp missile's source after its separate transform attachment is cleared.
+  require(wire::mob_projectile_appearance_delta(32769, 6, 32772) ==
+              unhex("018000004401200000060804800000000000000001"),
+          "Mantis pea must select native projectile type6");
+  require(wire::mob_projectile_appearance_delta(32769, 7, 32772, true) ==
+              unhex("018000004401200000070804800000000480000001"),
+          "Mounted Wasp missile must retain both source and attachment");
+  require(wire::mob_projectile_appearance_delta(32769, 7, 32772) ==
+              unhex("018000004401200000070804800000000000000001"),
+          "Fired Wasp missile must retain its source while detaching");
+  require(wire::mob_projectile_appearance_delta(32769, 8, 32772) ==
+              unhex("018000004401200000080804800000000000000001"),
+          "Shell pearl must select native projectile type8");
+  rejects([&] { (void)wire::mob_projectile_appearance_delta(32769, 7, 0, true); },
+          "Mounted missile accepted a null attachment source");
+}
+
 void updated_identity_layout() {
   wire::GuestProfile profile;
   profile.token = "test";
@@ -471,6 +505,7 @@ int main() {
     combat_feedback_bytes();
     saved_loadout_settings();
     updated_projection_layout();
+    ocean_jungle_native_fields();
     updated_identity_layout();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

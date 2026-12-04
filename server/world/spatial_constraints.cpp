@@ -158,7 +158,9 @@ void WorldInstance::resolve_body_collisions(double dt) {
     // Legacy's Rock/Boulder, Cactus and Ant Hole have no mass participation.
     const bool fixed = body_solid &&
         (value.map_object != MapObjectKind::none || value.mob == Mob::rock ||
-         value.mob == Mob::cactus || value.mob == Mob::ant_hole ||
+         value.mob == Mob::cactus || value.mob == Mob::ant_hole || value.mob == Mob::sponge ||
+         (value.kind == EntityKind::mob && catalog_ &&
+          behavior(value.mob).mechanic("immovable", 0) != 0) ||
          (value.mob == Mob::worm && !underground));
     const auto velocity = body_solid
         ? (body->position - value.previous_position - value.knockback_displacement) / dt +
@@ -208,6 +210,25 @@ void WorldInstance::resolve_body_collisions(double dt) {
     else if (value.kind == EntityKind::petal) value.orbit_velocity += delta / 1000;
     else value.velocity += delta;
   };
+  const auto received_knockback = [&](const ContactBody& flower, const ContactBody& other) {
+    // Reduced Leech-body response is stated by the wiki; 0.25 remains local.
+    if (flower.profile->health_owner.valid() && other.profile->kind == EntityKind::player)
+      return 0.25;
+    if (flower.profile->kind != EntityKind::player ||
+        other.profile->kind == EntityKind::player ||
+        flower.profile->status.undead(elapsed_) || petals_disabled(flower.body->life)) return 1.0;
+    double multiplier = 1;
+    for (const auto& slot : petal_slots_) {
+      // Rubber's collision bonus remains active during its reload.
+      if (slot.owner_life != flower.body->life || slot.kind != Petal::rubber ||
+          !petal_enabled(slot)) continue;
+      if (const auto* rules = definition_for_rarity(slot.kind, slot.rarity)) {
+        if (const auto attr = rules->attributes.find("flower_knockback");
+            attr != rules->attributes.end()) multiplier += attr->second;
+      }
+    }
+    return multiplier;
+  };
   for (std::size_t first = 0; first < bodies.size(); ++first) {
     auto& left = bodies[first];
     for (std::size_t cursor = offsets[first]; cursor < offsets[first + 1]; ++cursor) {
@@ -216,6 +237,9 @@ void WorldInstance::resolve_body_collisions(double dt) {
       auto& b = *right.profile;
       if (left.underground != right.underground || (!left.dynamic && !right.dynamic)) continue;
       if (a.owner.valid() && a.owner == b.owner) continue;
+      const auto family_a = a.health_owner.valid() ? a.health_owner : left.body->id;
+      const auto family_b = b.health_owner.valid() ? b.health_owner : right.body->id;
+      if (family_a == family_b) continue;
       // Effects use the same PvE target gates as the damage pass. Friendly
       // petals must not push another flower or interfere with healing flights.
       const auto hits = [](const EntityProfile& effect, const EntityProfile& target) {
@@ -259,6 +283,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
           ? (mass_path ? dot * effective_b * -2 / (squared * total) : dot * -2 / squared) : 0;
       const double response_b = squared > 0
           ? (mass_path ? dot * effective_a * -2 / (squared * total) : dot * -2 / squared) : 0;
+      const double received_a = received_knockback(left, right);
+      const double received_b = received_knockback(right, left);
       // Both impulses use the pair's velocities before either has been updated.
       // Current-client training targets project petals out without reflecting
       // their spring velocity (petal-attraction-motion recording). These map
@@ -267,8 +293,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
           (a.map_object == MapObjectKind::target_dummy && b.kind == EntityKind::petal) ||
           (b.map_object == MapObjectKind::target_dummy && a.kind == EntityKind::petal);
       if (!training_petal) {
-        impulse(left, delta * -response_a);
-        impulse(right, delta * response_b);
+        impulse(left, delta * (-response_a * received_a));
+        impulse(right, delta * (response_b * received_b));
       }
       const auto before_a = left.body->position;
       const auto before_b = right.body->position;
@@ -285,8 +311,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
       }
       // Legacy adds 0.2 units/ms along each flower's pre-correction normal.
       if (distance > 0) {
-        if (a.kind == EntityKind::player) impulse(left, delta * (-200 / distance));
-        if (b.kind == EntityKind::player) impulse(right, delta * (200 / distance));
+        if (a.kind == EntityKind::player) impulse(left, delta * (-200 * received_a / distance));
+        if (b.kind == EntityKind::player) impulse(right, delta * (200 * received_b / distance));
       }
       if ((a.kind == EntityKind::player && b.kind == EntityKind::mob) ||
           (b.kind == EntityKind::player && a.kind == EntityKind::mob)) {

@@ -17,8 +17,10 @@ RARITIES = ('common', 'unusual', 'rare', 'epic', 'legendary', 'mythic', 'ultra',
             'super', 'eternal', 'unique')
 
 # Complete current-build layouts recovered from f1434/f1968. Components above
-# these exact masks are not assumed to have an empty suffix (notably 0x80556a).
-CURRENT_FULL_MASKS = frozenset((0x42, 0x46e, 0x546a, 0x556a, 0x0800546a))
+# these exact masks are not assumed to have an empty suffix.
+CURRENT_FULL_MASKS = frozenset((
+    0x42, 0x46e, 0x4ea, 0x546a, 0x556a, 0x80546a, 0x80556a, 0x0800546a,
+))
 # f1434 uses this only inside selected full components (flower/effects). It is
 # present on petal full and sparse records too, without extra bytes for them.
 CURRENT_EXTENDED_HEADER_FLAG = 128
@@ -244,6 +246,10 @@ def full_record(data, offset, build=LEGACY_BUILD):
                   radiusHex=data[radius_offset:radius_offset + 4].hex(),
                   radiusByte=radius_byte, parent=parent, x=x, y=y, angle=angle)
     if current:
+        if mask & 0x80:
+            # f1968 installs f1218 at entity+88; f1434 reads its flags byte
+            # and varuint discriminator after the transform, before owner links.
+            result['projectile'] = {'flags': reader.number('B'), 'type': reader.varuint()}
         if mask & 0x100:
             result['mobState'] = reader.number('B')
         if mask & 0x400:
@@ -257,6 +263,10 @@ def full_record(data, offset, build=LEGACY_BUILD):
             if result['mob']['type'] and not (
                     1 <= result['mob']['type'] <= 84 and result['mob']['rarity'] < 10):
                 raise DecodeError('invalid mob descriptor')
+        if mask & 0x800000:
+            # f1429 installs entity+104. f1434 reads one handle after the mob
+            # descriptor; observed segmented bodies link to the preceding part.
+            result['segmentLeader'] = reader.number('I')
         result.update(prefixEndOffset=reader.offset, endOffset=reader.offset)
         if mask != spec.full_geometry_mask:
             result['following'] = _current_following_header(data, reader.offset, spec)
