@@ -203,10 +203,25 @@ does not change the component stream or body bytes. A browser regression on
 settled frame after the arrival animation.
 
 Command 86 carries `handle, normalized_flash_intensity`. Command 17 carries
-`handle, kind=0, absolute_damage_f32`; the original client resolves the current
-transform and merges repeated damage text. The server publishes those reliable
-commands before the corresponding snapshot so a killing hit still has an
+`handle, kind, absolute_amount_f32`: kind 0 is damage, and kind 1 is healing
+in the original pink RGB (206, 118, 219). The original client resolves the current
+transform and merges repeated text of the same kind within 200 ms. The server
+publishes those reliable commands before the corresponding snapshot so a killing hit still has an
 existing target when its popup is created.
+
+Rose/Dahlia bursts and Fang/lifesteal hits publish only the actual health restored
+after healing reduction and the maximum-health clamp. Continuous healing,
+Shell shield grants and overhealing converted to Amulet shield do not produce
+healing numbers or hit flashes. The kind/color dispatch and 200 ms grouping
+come from frozen f2108 in retained REA evidence
+`ev_7cdca82da8d39cfa73a784310de902ab7bdbca57393426fcebce69cea0fe8ffd`
+(`reference/2026-11-30/evidence/rea-evidence.json.gz`), whose artifact and decoded
+WAT digests match the identities above. These are static consumer observations;
+the server chooses which authoritative healing events to publish.
+The 2026-12-04 local browser check exercised an actual Rose heal of 7.5 through
+the normal socket and observed the original canvas drawing `8` with `#ce76db`.
+The read-only canvas observation, event report and screenshot are retained in
+`reports/local/healing-feedback/`.
 
 Damage numbers are emitted only for flower and mob targets, using their actual
 health loss after mitigation. Petals and petal projectiles retain command 86's

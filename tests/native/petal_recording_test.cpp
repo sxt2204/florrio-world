@@ -215,14 +215,18 @@ void nonextending_attack_petals() {
   const auto poo = spawn(*world, w::Petal::poo);
   const auto plank = spawn(*world, w::Petal::plank);
   const auto missile = spawn(*world, w::Petal::missile);
+  const auto root = spawn(*world, w::Petal::root);
+  const auto bubble = spawn(*world, w::Petal::bubble);
   const auto sawblade = spawn(*world, w::Petal::sawblade);
   const auto clover = spawn(*world, w::Petal::clover);
   action(*world, 1, sim::input_attack_bit);
   world->step(.05);
   check(near(world->profile(poo)->orbit_radius, world->combat_rules().neutral_radius) &&
             near(world->profile(plank)->orbit_radius, world->combat_rules().neutral_radius) &&
-            near(world->profile(missile)->orbit_radius, world->combat_rules().neutral_radius),
-        "Poo, Plank and unlaunched Missile remain at neutral radius while attacking");
+            near(world->profile(missile)->orbit_radius, world->combat_rules().neutral_radius) &&
+            near(world->profile(root)->orbit_radius, world->combat_rules().neutral_radius) &&
+            near(world->profile(bubble)->orbit_radius, world->combat_rules().neutral_radius),
+        "Poo, Plank, Root, Bubble and unlaunched Missile remain at neutral radius while attacking");
   check(world->talent_stats(core::AccountId(1)).reach > 0 &&
             near(world->profile(sawblade)->orbit_radius, world->combat_rules().attack_radius) &&
             near(world->profile(clover)->orbit_radius,
@@ -233,7 +237,9 @@ void nonextending_attack_petals() {
   world->step(.05);
   check(near(world->profile(poo)->orbit_radius, world->combat_rules().defend_radius) &&
             near(world->profile(plank)->orbit_radius, world->combat_rules().defend_radius) &&
-            near(world->profile(missile)->orbit_radius, world->combat_rules().defend_radius),
+            near(world->profile(missile)->orbit_radius, world->combat_rules().defend_radius) &&
+            near(world->profile(root)->orbit_radius, world->combat_rules().defend_radius) &&
+            near(world->profile(bubble)->orbit_radius, world->combat_rules().defend_radius),
         "petals that cannot extend still retract in the defensive stance");
 }
 
@@ -662,6 +668,29 @@ void petal_attraction_stops_at_contact() {
         "an attracted petal stays at contact and still deals normal collision damage");
 }
 
+void fang_petal_attraction() {
+  for (const bool lentil : {false, true}) {
+    for (const double gap : {9.0, 15.0}) {
+      auto world = make_attraction_world();
+      const auto fang = spawn(*world, w::Petal::fang);
+      if (lentil) {
+        const auto support = spawn(*world, w::Petal::lentil);
+        world->profile(support)->damage = 0;
+      }
+      const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
+      world->bodies().find(fang)->position = position;
+      const auto rock = world->spawn_mob(w::Mob::rock,
+          position + core::Vec2{0, -100 - gap}, 100, 100000);
+      world->profile(rock)->damage = 0;
+      steps(*world, 20);
+      check((world->profile(rock)->health < 100000) == (gap < 10 || lentil),
+            "Fang uses natural petal attraction and Lentil's added attraction range");
+      check(world->bodies().find(fang) != nullptr,
+            "attracted Fang stays in orbit after dealing contact damage");
+    }
+  }
+}
+
 void petal_attraction_hits_small_mobs() {
   for (const double radius : {.25, 1.0, 5.0}) {
     for (const double sideways_speed : {-.2, .2}) {
@@ -815,6 +844,7 @@ int main() {
   uranium_deploys_before_shovel();
   natural_petal_attraction();
   petal_attraction_stops_at_contact();
+  fang_petal_attraction();
   petal_attraction_hits_small_mobs();
   petal_attraction_projects_orbit_point();
   petal_attraction_releases_and_switches();

@@ -96,6 +96,7 @@ struct Client {
   std::vector<std::array<float, 4>> lightning_arcs;
   std::vector<std::uint32_t> hit_flashes;
   std::map<std::uint32_t, double> damage_numbers;
+  std::map<std::uint32_t, double> healing_numbers;
   std::map<std::uint32_t, EntityRecord> entities;
   bool closed{};
   explicit Client(app::Sessions& sessions) : session(sessions) {}
@@ -443,11 +444,12 @@ struct Client {
               hit_flashes.push_back(handle);
             } else if (command == 17) {
               const auto handle = commands.u32();
-              require(handle != 0 && commands.u8() == 0,
-                      "Invalid native damage number");
+              const auto kind = commands.u8();
+              require(handle != 0 && kind <= 1,
+                      "Invalid native combat number");
               const auto amount = commands.f32();
-              require(amount > 0, "Invalid native damage amount");
-              damage_numbers[handle] += amount;
+              require(amount > 0, "Invalid native combat amount");
+              (kind == 0 ? damage_numbers : healing_numbers)[handle] += amount;
             } else {
               throw std::runtime_error("Unexpected reliable command in world integration: " +
                                        std::to_string(command));
@@ -753,6 +755,71 @@ void petal_damage_feedback(const std::filesystem::path& path) {
   client.publish();
   require(client.hit_flashes.empty() && client.damage_numbers.empty(),
           "Publishing the same combat state must not replay damage feedback");
+}
+
+void petal_healing_feedback(const std::filesystem::path& path) {
+  for (const auto kind : {w::Petal::rose, w::Petal::dahlia, w::Petal::fang,
+                          w::Petal::shell, w::Petal::leaf, w::Petal::yucca}) {
+    florr::store::Guests guests(path.string() + "-" + std::string(w::petal_sid(kind)));
+    w::WorldInstance world(core::WorldInstanceId(25), garden(), 37, content_catalog());
+    world.enqueue_fixture("empty");
+    world.step(.05);
+    app::Sessions sessions(guests, &world);
+    Client client(sessions);
+    client.identify();
+    client.receipt(client.tick);
+    client.send(requests({{1, 25, {1}}}));
+    advance(world, client);
+    const auto& player = sole_player(world);
+    world.enqueue_loadout(player.account, {});
+    advance(world, client);
+    auto rules = world.combat_rules();
+    rules.orbit_speed = .001;
+    rules.neutral_radius = 200;
+    world.set_combat_rules(rules);
+    const auto center = world.bodies().find(player.body)->position;
+    auto* flower = world.profile(player.body);
+    flower->health = flower->max_health - 1.25;
+    flower->status.healing_debuffs.emplace_back(.5, world.elapsed() + 10);
+    world.spawn_petal_from_catalog(player.life, w::Petal::amulet, w::Rarity::rare,
+                                   center, 200, 3.14);
+    const auto petal = world.spawn_petal_from_catalog(player.life, kind, w::Rarity::rare,
+                                                     center, 200, 0);
+    if (kind == w::Petal::fang) {
+      const auto point = center + core::Vec2{200, 0};
+      world.bodies().find(petal)->position = point;
+      const auto mob = world.spawn_mob(w::Mob::rock, point + core::Vec2{0, -25}, 20, 100000);
+      world.profile(mob)->damage = 0;
+      world.profile(mob)->armor = 0;
+    } else if (kind == w::Petal::yucca) {
+      world.enqueue_input(player.controller, player.life,
+          {1, static_cast<std::uint8_t>(sim::input_baseline_bit | sim::input_defend_bit),
+           0.0, 0, 0, 1});
+    }
+    client.publish();
+    client.hit_flashes.clear();
+    client.healing_numbers.clear();
+    for (unsigned step = 0; step < 80; ++step) advance(world, client);
+
+    const bool instant = kind == w::Petal::rose || kind == w::Petal::dahlia || kind == w::Petal::fang;
+    if (instant) {
+      require(client.healing_numbers.size() == 1 && client.healing_numbers.contains(32769) &&
+                  std::abs(client.healing_numbers.at(32769) - 1.25) < 1e-6,
+              "Rose, Dahlia and Fang must publish actual healing as native pink numbers");
+      require(std::abs(flower->health - flower->max_health) < 1e-6 && flower->status.shield > 0,
+              "Overhealing converted to Amulet shield must stay out of the healing amount");
+      require(std::ranges::find(client.hit_flashes, 32769) == client.hit_flashes.end(),
+              "Healing must not produce a damage hit flash on its recipient");
+    } else {
+      require(client.healing_numbers.empty(), "Shield and continuous healing must not publish healing numbers");
+      require(kind == w::Petal::shell ? flower->status.shield > 0
+                                     : std::abs(flower->health - flower->max_health) < 1e-6,
+              "Shield and continuous healing must still apply their normal effects");
+    }
+    client.healing_numbers.clear();
+    client.publish();
+    require(client.healing_numbers.empty(), "Publishing the same state must not replay healing feedback");
+  }
 }
 
 void recorded_native_projection(const std::filesystem::path& path) {
@@ -1697,6 +1764,7 @@ int main() {
     replacement_pickup_resume(database, identity);
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
     petal_damage_feedback(temporary.path / "petal-damage-feedback.sqlite");
+    petal_healing_feedback(temporary.path / "petal-healing-feedback.sqlite");
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
     shovel_effect_projection(temporary.path / "shovel.sqlite");

@@ -1,0 +1,1429 @@
+{
+  "schemaVersion": 1,
+  "observedDate": "2026-12-04",
+  "timezone": "Asia/Shanghai",
+  "releaseDate": "unknown",
+  "scope": "Compatibility audit only; no application migration or updated-client end-to-end validation performed.",
+  "builds": {
+    "old": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+    "new": "367f7f58cf1d58cdab9c5375804f83d84adb471f"
+  },
+  "assets": [
+    {
+      "name": "client.js",
+      "oldBytes": 126021,
+      "newBytes": 129015,
+      "oldSha256": "6c48dd11aeedd5747fc9b90fb3927e2e43c92fb5b5f8eafb021e58274d541415",
+      "newSha256": "06712fc2a2932173f2da075dd9d3e1a7a4c6ee3ced158b39973a08672d8886bf",
+      "identical": false
+    },
+    {
+      "name": "client.wasm",
+      "oldBytes": 9409820,
+      "newBytes": 9835691,
+      "oldSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+      "newSha256": "0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10",
+      "identical": false
+    },
+    {
+      "name": "Ubuntu-B.ttf",
+      "oldBytes": 270136,
+      "newBytes": 270136,
+      "oldSha256": "17ec2713124fd7195b30624749a9190556d3a255a28216de5b47eb93a8783af2",
+      "newSha256": "17ec2713124fd7195b30624749a9190556d3a255a28216de5b47eb93a8783af2",
+      "identical": true
+    },
+    {
+      "name": "favicon-32x32.png",
+      "oldBytes": 2569,
+      "newBytes": 2569,
+      "oldSha256": "37b6cffe57c0b706779dba27a4223e7bc432ba48858177f924005ead29e8e701",
+      "newSha256": "37b6cffe57c0b706779dba27a4223e7bc432ba48858177f924005ead29e8e701",
+      "identical": true
+    },
+    {
+      "name": "favicon-16x16.png",
+      "oldBytes": 1982,
+      "newBytes": 1982,
+      "oldSha256": "bb657736dafa8726ed5b17463f014344ce48b483ca4885efec0a045ac8b81b84",
+      "newSha256": "bb657736dafa8726ed5b17463f014344ce48b483ca4885efec0a045ac8b81b84",
+      "identical": true
+    },
+    {
+      "name": "apple-touch-icon.png",
+      "oldBytes": 14678,
+      "newBytes": 14678,
+      "oldSha256": "6122748be37d268eba0dbeb08c8846a9fd71a670916e5e1f83dab1486c691fc6",
+      "newSha256": "6122748be37d268eba0dbeb08c8846a9fd71a670916e5e1f83dab1486c691fc6",
+      "identical": true
+    },
+    {
+      "name": "android-chrome-192x192.png",
+      "oldBytes": 15597,
+      "newBytes": 15597,
+      "oldSha256": "036e41b47021b1643241a31ace8c83745c96761137b0724ca42b3d4a4c01a111",
+      "newSha256": "036e41b47021b1643241a31ace8c83745c96761137b0724ca42b3d4a4c01a111",
+      "identical": true
+    },
+    {
+      "name": "android-chrome-512x512.png",
+      "oldBytes": 41365,
+      "newBytes": 41365,
+      "oldSha256": "9480122a119f896e41cbd871722868c25a065e4281b32c3001c6ad4374c78d39",
+      "newSha256": "9480122a119f896e41cbd871722868c25a065e4281b32c3001c6ad4374c78d39",
+      "identical": true
+    },
+    {
+      "name": "manifest.json",
+      "oldBytes": 428,
+      "newBytes": 428,
+      "oldSha256": "aec728aa5b40dcfc573ebc17eb1ba3ceb967aa98005055593de8847e9af56041",
+      "newSha256": "aec728aa5b40dcfc573ebc17eb1ba3ceb967aa98005055593de8847e9af56041",
+      "identical": true
+    }
+  ],
+  "embeddedResources": {
+    "oldEmbeddedResources": 252,
+    "newEmbeddedResources": 266,
+    "added": [
+      "i18n/zh_TW/achievements.txt",
+      "i18n/zh_TW/attributes.txt",
+      "i18n/zh_TW/changelog.txt",
+      "i18n/zh_TW/chat.txt",
+      "i18n/zh_TW/commands.txt",
+      "i18n/zh_TW/drops.txt",
+      "i18n/zh_TW/format.txt",
+      "i18n/zh_TW/maps.txt",
+      "i18n/zh_TW/mobs.txt",
+      "i18n/zh_TW/petals.txt",
+      "i18n/zh_TW/rarities.txt",
+      "i18n/zh_TW/talents.txt",
+      "i18n/zh_TW/tutorial.txt",
+      "i18n/zh_TW/ui.txt"
+    ],
+    "removed": [],
+    "byteChanged": [
+      "i18n/en_US/ui.txt",
+      "i18n/ja_JP/changelog.txt",
+      "i18n/ja_JP/mobs.txt",
+      "i18n/ja_JP/petals.txt",
+      "i18n/ja_JP/rarities.txt",
+      "i18n/ja_JP/ui.txt",
+      "i18n/pt_BR/ui.txt",
+      "i18n/ru_RU/ui.txt",
+      "i18n/vi_VN/achievements.txt",
+      "i18n/vi_VN/attributes.txt",
+      "i18n/vi_VN/chat.txt",
+      "i18n/vi_VN/petals.txt",
+      "i18n/vi_VN/rarities.txt",
+      "i18n/vi_VN/talents.txt",
+      "i18n/vi_VN/ui.txt",
+      "i18n/zh_CN/ui.txt",
+      "maps/br/hel.tmj",
+      "maps/hel.tmj"
+    ],
+    "semanticallyChangedMaps": [],
+    "excludes": [
+      ".DS_Store"
+    ]
+  },
+  "originalCatalogExports": {
+    "petals": {
+      "oldSha256": "c00ebef87e78dcfec2b5125ac72930915e905c768fe5abde1f8abc53d43139ba",
+      "newSha256": "c00ebef87e78dcfec2b5125ac72930915e905c768fe5abde1f8abc53d43139ba",
+      "identical": true,
+      "records": 118
+    },
+    "mobs": {
+      "oldSha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+      "newSha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+      "identical": true,
+      "records": 73
+    },
+    "talents": {
+      "oldSha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+      "newSha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+      "identical": true,
+      "records": 96
+    }
+  },
+  "mapCompile": {
+    "maps": 29,
+    "directedWarps": 41,
+    "enabledW3Maps": 8,
+    "status": "passed"
+  },
+  "codec": {
+    "verification": {
+      "old": {
+        "verified": 476,
+        "outputAndStateMatch": true,
+        "configuration": {
+          "mul": 100129,
+          "add": 854,
+          "mod": 2147483529,
+          "seeds": [
+            3314471798,
+            3636922487
+          ],
+          "iterations": [
+            18,
+            3
+          ],
+          "keyBytes": 4
+        }
+      },
+      "new": {
+        "verified": 476,
+        "outputAndStateMatch": true,
+        "configuration": {
+          "mul": 128380,
+          "add": 1365,
+          "mod": 2147483456,
+          "seeds": [
+            2108451519,
+            2430902208
+          ],
+          "iterations": [
+            11,
+            1
+          ],
+          "keyBytes": 5
+        }
+      }
+    },
+    "legalCasesPerVersion": 476,
+    "newOutputDiffersFromOldCases": 440,
+    "observationOnlyInvalidCases": 24,
+    "reservedTransportOpcodes": {
+      "client": [
+        3,
+        48,
+        64,
+        65,
+        66,
+        67
+      ],
+      "server": [
+        0,
+        4,
+        64
+      ]
+    },
+    "bodyKeyIndex": "Whole-frame index i starting at 1 for first body byte; i % keyBytes.",
+    "originalWasmFunctions": {
+      "oldClient": 3993,
+      "newClient": 4212,
+      "oldServer": 5647,
+      "newServer": 5957
+    }
+  },
+  "reliablePayloadKey": {
+    "oldMemoryAddress": 4264064,
+    "newMemoryAddress": 442688,
+    "bytes": 256,
+    "newSha256": "9ad57ca5846c83a63096d9b4f33df6a23435e71a00a7f252c0060539bdde9ff4",
+    "newHex": "30fc7d6bc40d1bafa83f52ca3f5b2d9d98447d1f9dbdf9ea9e2e640b6e786054d77c07fb1fc1762e44110c7ed05d5df48f53094e6719aa8ed02fa141e2cf237b74b4314dfcc990ef303fd54cd45c6afe3876b9baed46352085e2850528977fac97fd41eb2db00119e36fd1c4a3f3143805fcacaa11d339a0d4d9c5bea3d39f71e9b0cbb543dba4d6387bbe15c00e17ec2bc6885a58fda5bb86d778fefcba96b6ef5b7807b918143b2bc641aff94d44545df4be18dcf21aff318e19879b257f4e9ced1baeb5079d1349640a696dc989103e73810360e5f027d6b372d4a24b2faf8f17be2177eca77b2d000c8a42f2aac873011ef1463da067cd6a089dc391a749",
+    "index": "Payload offset 0; i & 255",
+    "consumers": [
+      "C2S reliable body",
+      "S2C reliable body",
+      "world command XOR restoration"
+    ]
+  },
+  "guestHello": {
+    "transportOpcode": 48,
+    "layout": [
+      "build cstring",
+      "persisted guest token cstring",
+      "resource build cstring"
+    ],
+    "changed": "Build validation only; no observed field-layout change"
+  },
+  "reliableCommands": {
+    "serverToClient": [
+      {
+        "old": 8,
+        "new": 92,
+        "meaning": "identity"
+      },
+      {
+        "old": 59,
+        "new": 24,
+        "meaning": "full profile"
+      },
+      {
+        "old": 52,
+        "new": 46,
+        "meaning": "notice"
+      },
+      {
+        "old": 24,
+        "new": 79,
+        "meaning": "collected petal"
+      },
+      {
+        "old": 62,
+        "new": 22,
+        "meaning": "settings"
+      },
+      {
+        "old": 72,
+        "new": 70,
+        "meaning": "initialization"
+      },
+      {
+        "old": 34,
+        "new": 95,
+        "meaning": "craft result"
+      },
+      {
+        "old": 89,
+        "new": 96,
+        "meaning": "warp start"
+      },
+      {
+        "old": 67,
+        "new": 14,
+        "meaning": "warp end"
+      },
+      {
+        "old": 73,
+        "new": 75,
+        "meaning": "lightning arc"
+      },
+      {
+        "old": 86,
+        "new": 58,
+        "meaning": "hit flash"
+      },
+      {
+        "old": 17,
+        "new": 99,
+        "meaning": "combat number"
+      }
+    ],
+    "clientToServer": [
+      {
+        "old": 1,
+        "new": 9,
+        "payloadAndMeaning": "u32 + u8 renderer/client state",
+        "newWriter": "f1971",
+        "newWatOpcodeLine": 796978
+      },
+      {
+        "old": 2,
+        "new": 42,
+        "payloadAndMeaning": "two slot bytes, each with descriptor; swap equipment",
+        "newWriter": "f2034, also f2389",
+        "newWatOpcodeLine": 849012
+      },
+      {
+        "old": 7,
+        "new": 44,
+        "payloadAndMeaning": "selected count varuint, observed owned count varuint, descriptor; craft",
+        "newWriter": "f6099",
+        "newWatOpcodeLine": 2101408
+      },
+      {
+        "old": 10,
+        "new": 53,
+        "payloadAndMeaning": "u8 loadout index + 20 descriptors",
+        "newWriter": "f2389 / helper f1463",
+        "newWatOpcodeLine": 1078609
+      },
+      {
+        "old": 12,
+        "new": 32,
+        "payloadAndMeaning": "u8 slot + descriptor; inventory to equipment",
+        "newWriter": "f2389",
+        "newWatOpcodeLine": 1085283
+      },
+      {
+        "old": 14,
+        "new": 27,
+        "payloadAndMeaning": "u8 slot + descriptor; secondary assignment path",
+        "newWriter": "f2389",
+        "newWatOpcodeLine": 1084723
+      },
+      {
+        "old": 23,
+        "new": 88,
+        "payloadAndMeaning": "u8 slot + descriptor; equipment to inventory",
+        "newWriter": "f2389",
+        "newWatOpcodeLine": 1084465
+      },
+      {
+        "old": 16,
+        "new": 43,
+        "payloadAndMeaning": "empty; leave active run",
+        "newWriter": "f1492",
+        "newWatOpcodeLine": 540308
+      },
+      {
+        "old": 91,
+        "new": 57,
+        "payloadAndMeaning": "empty; death-screen Continue",
+        "newWriter": "f2379",
+        "newWatOpcodeLine": 1032347
+      },
+      {
+        "old": 25,
+        "new": 45,
+        "payloadAndMeaning": "one u8; Ready/start state",
+        "newWriter": "f1574",
+        "newWatOpcodeLine": 570843
+      },
+      {
+        "old": 26,
+        "new": 17,
+        "payloadAndMeaning": "empty; guest initialization",
+        "newWriter": "f1421",
+        "newWatOpcodeLine": 434458
+      },
+      {
+        "old": 44,
+        "new": 8,
+        "payloadAndMeaning": "varuint talent ID; purchase",
+        "newWriter": "f2225",
+        "newWatOpcodeLine": 947286
+      },
+      {
+        "old": 56,
+        "new": 39,
+        "payloadAndMeaning": "varuint talent ID; refund",
+        "newWriter": "f2224",
+        "newWatOpcodeLine": 946958
+      },
+      {
+        "old": 95,
+        "new": 13,
+        "payloadAndMeaning": "empty; reset all talents",
+        "newWriter": "f4945",
+        "newWatOpcodeLine": 1844810
+      },
+      {
+        "old": 51,
+        "new": 28,
+        "payloadAndMeaning": "u8 flags + user agent / referrer / language C strings",
+        "newWriter": "f1421",
+        "newWatOpcodeLine": 435533
+      },
+      {
+        "old": 53,
+        "new": 37,
+        "payloadAndMeaning": "one f32; renderer scale telemetry",
+        "newWriter": "f1971",
+        "newWatOpcodeLine": 796411
+      },
+      {
+        "old": 54,
+        "new": 25,
+        "payloadAndMeaning": "varuint main map ID",
+        "newWriter": "f4587",
+        "newWatOpcodeLine": 1539150
+      },
+      {
+        "old": 62,
+        "new": 22,
+        "payloadAndMeaning": "length-prefixed tagged settings blob",
+        "newWriter": "f1971",
+        "newWatOpcodeLine": 791619
+      },
+      {
+        "old": 65,
+        "new": 2,
+        "payloadAndMeaning": "u8, f32, f32, u8, f32; movement/input, still 14 bytes",
+        "newWriter": "f1976",
+        "newWatOpcodeLine": 814447
+      },
+      {
+        "old": 68,
+        "new": 6,
+        "payloadAndMeaning": "C string; permanent nickname",
+        "newWriter": "f4578",
+        "newWatOpcodeLine": 1533255
+      },
+      {
+        "old": 74,
+        "new": 41,
+        "payloadAndMeaning": "one u8; exit/ad-status telemetry",
+        "newWriter": "f2101",
+        "newWatOpcodeLine": 879298
+      },
+      {
+        "old": 87,
+        "new": 100,
+        "payloadAndMeaning": "length blob, packed bool byte, signed16 varint, f64; fingerprint",
+        "newWriter": "f1421",
+        "newWatOpcodeLine": 436582
+      },
+      {
+        "old": 93,
+        "new": 74,
+        "payloadAndMeaning": "C string message, varuint selector, C string target; chat",
+        "newWriter": "f2028",
+        "newWatOpcodeLine": 845555
+      }
+    ],
+    "additionalAutomaticClientCommand": {
+      "old": 61,
+      "new": 72,
+      "status": "Outside existing parser coverage; payload/handling not fully recovered in this audit"
+    },
+    "warning": "Command IDs occupy different namespaces from transport opcodes, world fields, and profile extension tags."
+  },
+  "world": {
+    "note": "Static matched branches for all 44 tags currently used by the three server projection headers. Line numbers are function-local in agent-wire-old-world-f1412.wat and agent-wire-new-world-f1434.wat. Slot health/index semantics verified independently against original renderer old f2074→new f2385; flower flags/gaze against old f874→new f879; clock fields against singleton branch read/store layout. Sparse streams require ascending NEW tags and recomputed XOR-1 deltas. These are protocol mappings, not changes to the application.",
+    "tags": [
+      {
+        "old": 1,
+        "new": 15,
+        "meaning": "flower appearance flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          28619,
+          29012
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29949,
+          30342
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 5,
+        "new": 14,
+        "meaning": "gaze",
+        "oldFunction": 1412,
+        "oldLines": [
+          29672,
+          29718
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29902,
+          29948
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 11,
+        "new": 25,
+        "meaning": "talent bits",
+        "oldFunction": 1412,
+        "oldLines": [
+          30387,
+          30477
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32093,
+          32183
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 13,
+        "new": 22,
+        "meaning": "equipment descriptors",
+        "oldFunction": 1412,
+        "oldLines": [
+          30525,
+          30947
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          31229,
+          31651
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 15,
+        "new": 8,
+        "meaning": "radius",
+        "oldFunction": 1412,
+        "oldLines": [
+          30995,
+          31108
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29586,
+          29699
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 16,
+        "new": 1,
+        "meaning": "petal slot counter",
+        "oldFunction": 1412,
+        "oldLines": [
+          31109,
+          31502
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          28026,
+          28419
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 17,
+        "new": 2,
+        "meaning": "petal slot disabled flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          31503,
+          31556
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          28420,
+          28473
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 18,
+        "new": 4,
+        "meaning": "petal slot health",
+        "oldFunction": 1412,
+        "oldLines": [
+          31557,
+          31603
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          28802,
+          28848
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 19,
+        "new": 3,
+        "meaning": "petal slot recharge",
+        "oldFunction": 1412,
+        "oldLines": [
+          31604,
+          31931
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          28474,
+          28801
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 21,
+        "new": 5,
+        "meaning": "petal slot index",
+        "oldFunction": 1412,
+        "oldLines": [
+          32575,
+          32621
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          28849,
+          28895
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 23,
+        "new": 31,
+        "meaning": "transform y",
+        "oldFunction": 1412,
+        "oldLines": [
+          32889,
+          32970
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32674,
+          32755
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 24,
+        "new": 29,
+        "meaning": "transform x",
+        "oldFunction": 1412,
+        "oldLines": [
+          32971,
+          33052
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32325,
+          32406
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 25,
+        "new": 32,
+        "meaning": "angle",
+        "oldFunction": 1412,
+        "oldLines": [
+          33053,
+          33133
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32756,
+          32836
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 26,
+        "new": 9,
+        "meaning": "petal descriptor",
+        "oldFunction": 1412,
+        "oldLines": [
+          33134,
+          33147
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29700,
+          29713
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 27,
+        "new": 10,
+        "meaning": "petal flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          33148,
+          33194
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29714,
+          29760
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 28,
+        "new": 11,
+        "meaning": "health",
+        "oldFunction": 1412,
+        "oldLines": [
+          33195,
+          33241
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29761,
+          29807
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 29,
+        "new": 12,
+        "meaning": "shield",
+        "oldFunction": 1412,
+        "oldLines": [
+          33242,
+          33288
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29808,
+          29854
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 30,
+        "new": 13,
+        "meaning": "health flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          33289,
+          33335
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          29855,
+          29901
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 31,
+        "new": 27,
+        "meaning": "render flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          33336,
+          33382
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32231,
+          32277
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 32,
+        "new": 28,
+        "meaning": "render layer",
+        "oldFunction": 1412,
+        "oldLines": [
+          33383,
+          33429
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32278,
+          32324
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 35,
+        "new": 33,
+        "meaning": "projectile flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          33772,
+          33818
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32837,
+          32883
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 36,
+        "new": 34,
+        "meaning": "projectile type",
+        "oldFunction": 1412,
+        "oldLines": [
+          33819,
+          34102
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          32884,
+          33167
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 37,
+        "new": 80,
+        "meaning": "name",
+        "oldFunction": 1412,
+        "oldLines": [
+          34103,
+          34331
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          44901,
+          45129
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 38,
+        "new": 81,
+        "meaning": "name metadata string",
+        "oldFunction": 1412,
+        "oldLines": [
+          34332,
+          34560
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          45130,
+          45358
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 46,
+        "new": 85,
+        "meaning": "monotonic milliseconds",
+        "oldFunction": 1412,
+        "oldLines": [
+          36700,
+          36923
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          46344,
+          46567
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 47,
+        "new": 83,
+        "meaning": "Unix seconds",
+        "oldFunction": 1412,
+        "oldLines": [
+          36924,
+          37144
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          45727,
+          45947
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 52,
+        "new": 57,
+        "meaning": "mob descriptor",
+        "oldFunction": 1412,
+        "oldLines": [
+          38499,
+          38512
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          39945,
+          39958
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 53,
+        "new": 58,
+        "meaning": "mob flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          38513,
+          38566
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          39959,
+          40012
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 59,
+        "new": 100,
+        "meaning": "loot petal descriptor variant",
+        "oldFunction": 1412,
+        "oldLines": [
+          41458,
+          41859
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          52108,
+          52509
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 60,
+        "new": 101,
+        "meaning": "loot flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          41860,
+          41906
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          52510,
+          52556
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 61,
+        "new": 102,
+        "meaning": "loot count",
+        "oldFunction": 1412,
+        "oldLines": [
+          41907,
+          42300
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          52557,
+          52950
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 73,
+        "new": 99,
+        "meaning": "portal RGB",
+        "oldFunction": 1412,
+        "oldLines": [
+          47149,
+          47257
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          51999,
+          52107
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 81,
+        "new": 70,
+        "meaning": "map resource descriptor",
+        "oldFunction": 1412,
+        "oldLines": [
+          50350,
+          50417
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          41198,
+          41265
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 84,
+        "new": 43,
+        "meaning": "projectile attached source",
+        "oldFunction": 1412,
+        "oldLines": [
+          50663,
+          50970
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          36307,
+          36614
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 85,
+        "new": 44,
+        "meaning": "petal owner",
+        "oldFunction": 1412,
+        "oldLines": [
+          50971,
+          51278
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          36615,
+          36922
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 86,
+        "new": 59,
+        "meaning": "mob state",
+        "oldFunction": 1412,
+        "oldLines": [
+          51279,
+          51325
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          40013,
+          40059
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 88,
+        "new": 65,
+        "meaning": "death source variant",
+        "oldFunction": 1412,
+        "oldLines": [
+          51334,
+          51341
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          40823,
+          40830
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 89,
+        "new": 63,
+        "meaning": "view flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          51342,
+          51388
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          40250,
+          40296
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 90,
+        "new": 61,
+        "meaning": "view zoom",
+        "oldFunction": 1412,
+        "oldLines": [
+          51389,
+          51454
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          40068,
+          40133
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 91,
+        "new": 67,
+        "meaning": "view followed handle",
+        "oldFunction": 1412,
+        "oldLines": [
+          51455,
+          51645
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          40839,
+          41029
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 94,
+        "new": 62,
+        "meaning": "camera y",
+        "oldFunction": 1412,
+        "oldLines": [
+          52180,
+          52293
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          40134,
+          40249
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 95,
+        "new": 68,
+        "meaning": "camera x",
+        "oldFunction": 1412,
+        "oldLines": [
+          52294,
+          52407
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          41030,
+          41143
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 96,
+        "new": 50,
+        "meaning": "entity effect flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          52408,
+          52499
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          38790,
+          38881
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      },
+      {
+        "old": 102,
+        "new": 35,
+        "meaning": "native extra render state flags",
+        "oldFunction": 1412,
+        "oldLines": [
+          53411,
+          53457
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          33168,
+          33214
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered"
+      }
+    ],
+    "entityHeader": {
+      "xor": {
+        "old": 24,
+        "new": 68
+      },
+      "bits": {
+        "full": {
+          "old": 1,
+          "new": 1
+        },
+        "arriving": {
+          "old": 32,
+          "new": 2
+        },
+        "skipComponentList": {
+          "old": 2,
+          "new": 8
+        },
+        "componentU32BitmaskMode": {
+          "old": 64,
+          "new": 64
+        }
+      },
+      "usedWireValues": {
+        "sparse": {
+          "old": 24,
+          "new": 68
+        },
+        "full": {
+          "old": 25,
+          "new": 69
+        },
+        "fullArriving": {
+          "old": 57,
+          "new": 71
+        }
+      }
+    },
+    "fullTransform": {
+      "components": {
+        "old": [
+          2,
+          4
+        ],
+        "new": [
+          2,
+          7
+        ]
+      },
+      "oldPayload": [
+        "u8 flags",
+        "f32 radius",
+        "u32 parent handle",
+        "f32 y",
+        "f32 x",
+        "u16 angle"
+      ],
+      "newPayload": [
+        "u8 flags",
+        "f32 radius",
+        "f32 x",
+        "u32 parent handle",
+        "f32 y",
+        "u16 angle"
+      ],
+      "evidence": {
+        "oldRadius": [
+          4794,
+          4962
+        ],
+        "newRadius": [
+          4061,
+          4229
+        ],
+        "oldTransform": [
+          6169,
+          6642
+        ],
+        "newTransform": [
+          6508,
+          6982
+        ]
+      }
+    },
+    "snapshotFraming": {
+      "prefix": "No wire-layout changes found after normalized static comparison; deletion count, deletion header, independent deleted handle list, tick, input ACK, and projection byte count retain their readers.",
+      "embeddedCommandAndTail": "Old f1412 lines 62850–63374 and new f1434 lines 62343–62867 match after normalizing local indexes, mapped function indexes and absolute key addresses; tick+1 command gating, command terminator, skip2, final varuint, and restoration boundary retained.",
+      "innerKeyAddress": {
+        "old": 4264064,
+        "new": 442688
+      },
+      "innerKeyContentChanged": true
+    }
+  },
+  "worldFullTransform": {
+    "oldComponents": [
+      2,
+      4
+    ],
+    "newComponents": [
+      2,
+      7
+    ],
+    "oldPayload": [
+      "u8 flags",
+      "f32 radius",
+      "u32 parent",
+      "f32 y",
+      "f32 x",
+      "u16 angle"
+    ],
+    "newPayload": [
+      "u8 flags",
+      "f32 radius",
+      "f32 x",
+      "u32 parent",
+      "f32 y",
+      "u16 angle"
+    ]
+  },
+  "profile": {
+    "oldVersion": 11,
+    "newVersion": 12,
+    "oldPostProgressFlagBits": 3,
+    "newPostProgressFlagBits": 4,
+    "newFourthFlag": "hasPasskey",
+    "inventoryCounts": 1190,
+    "progressBytes": 142,
+    "zeroFlagsByteStillOneByte": true,
+    "unchangedExtensionTags": {
+      "talents": 1,
+      "gallery": 2,
+      "visitedMaps": 6
+    }
+  },
+  "passkey": {
+    "nativeGuestGate": {
+      "minimumLevelInclusive": 50,
+      "requiresWebAuthnSupport": true,
+      "hasPasskey": false,
+      "nativeSkipDelayMs": 10000
+    },
+    "recoveredCommands": {
+      "clientChallengeRequest": 3,
+      "serverChallenge": 11,
+      "serverUnknownCredential": 34,
+      "serverSuccessProfile": 24
+    },
+    "credentialResponseCommandAndPayload": "Not fully recovered; this is not a complete authentication specification."
+  },
+  "levelVerification": {
+    "xp": {
+      "oldFunction": 1705,
+      "newFunction": 1713,
+      "tests": 400,
+      "identicalThresholds": true,
+      "newAddresses": {
+        "total": 5149312,
+        "level": 5160892,
+        "remainder": 5160896
+      }
+    },
+    "math": {
+      "oldFunctions": [
+        376,
+        481
+      ],
+      "newFunctions": [
+        377,
+        483
+      ],
+      "formulaSamples": 56,
+      "matchesArchivedSamples": true
+    },
+    "method": "Diagnostic exports added to a copy in memory only. Every import throws; no constructors/main/UI/network.",
+    "limits": "Math sample equality does not independently prove every new UI call site continues to use the same formula."
+  },
+  "adapterAnchors": [
+    {
+      "purpose": "http",
+      "old": "var n=z(h),q=a+112,u=z(q);",
+      "new": "var n=x(h),q=a+112,u=x(q);",
+      "newByteOffset": 26380,
+      "oldMatchesInNew": 0,
+      "newMatchesInNew": 1
+    },
+    {
+      "purpose": "websocket",
+      "old": "4401942:a=>{a=z(a);var b=new WebSocket(a);",
+      "new": "4553018:a=>{a=x(a);var b=new WebSocket(a);",
+      "newByteOffset": 44142,
+      "oldMatchesInNew": 0,
+      "newMatchesInNew": 1
+    }
+  ],
+  "diagnosticExports": {
+    "old": {
+      "memory": "Mf",
+      "table": "ug",
+      "clientSlot": 1523,
+      "serverSlot": 1524
+    },
+    "new": {
+      "memory": "Nf",
+      "constructors": "Of",
+      "malloc": "Qf",
+      "free": "Pf",
+      "table": "xg",
+      "clientSlot": 1524,
+      "serverSlot": 1525
+    }
+  },
+  "evidence": {
+    "directory": "data/local/client-update-2026-12-04",
+    "gitIgnored": true,
+    "originalOldWasm": "reference/2026-11-30/client.wasm",
+    "originalNewWasm": "data/local/client-update-2026-12-04/new/client.wasm",
+    "reaNewEvidenceId": "ev_9202cbadd9bab99ac8509cdd79842c5b403e615a2a47906b5efcecc3abd613c3",
+    "reaValidation": "valid",
+    "newWatSha256": "df14f91b1937086128667bbadd429515517a94d669e0c34226c1a8708b130b8a",
+    "oldWatSha256": "054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9",
+    "primaryReports": [
+      "agent-wire-report.md",
+      "agent-auth-report.md",
+      "agent-auth-c2s-report.md"
+    ],
+    "verificationScripts": [
+      "probe-codec.mjs",
+      "verify-codec.mjs",
+      "export-catalog.mjs",
+      "verify-level.mjs"
+    ],
+    "excludedProvisionalEvidence": [
+      "agent-wire-loading-f701-f708.diff",
+      "agent-wire-world-field-matches.json",
+      "rea-new.json",
+      "rea-new-authorized.json"
+    ]
+  },
+  "limitations": [
+    "No updated-client local-server end-to-end gameplay test.",
+    "Not a complete mapping of unused world fields or unused reliable commands.",
+    "Catalog equality does not establish all gameplay or rendering implementations are unchanged.",
+    "Full Passkey credential submission and server validation protocol not recovered."
+  ]
+}

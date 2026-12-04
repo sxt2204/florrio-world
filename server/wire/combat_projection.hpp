@@ -213,14 +213,25 @@ inline std::vector<std::uint8_t> hit_flash_command(std::uint32_t handle,
 
 // Command 17 reads a handle, text kind, and absolute f32 amount. The original
 // client resolves the handle's transform when creating its floating text and
-// merges repeated damage of the same kind within 200 ms. Kind 0 is damage.
+// merges repeated text of the same kind within 200 ms. Kind 0 is damage;
+// kind 1 uses f2108's native pink RGB (206, 118, 219).
+inline std::vector<std::uint8_t> combat_number_command(std::uint32_t handle,
+                                                       double amount, std::uint8_t kind) {
+  if (!handle || kind > 1 || !std::isfinite(amount) || amount <= 0 ||
+      amount > std::numeric_limits<float>::max()) {
+    throw std::runtime_error("Invalid combat number projection");
+  }
+  return Writer{}.varuint(17).u32(handle).u8(kind).f32(static_cast<float>(amount)).bytes;
+}
+
 inline std::vector<std::uint8_t> damage_number_command(std::uint32_t handle,
                                                        double amount) {
-  if (!handle || !std::isfinite(amount) || amount <= 0 ||
-      amount > std::numeric_limits<float>::max()) {
-    throw std::runtime_error("Invalid damage number projection");
-  }
-  return Writer{}.varuint(17).u32(handle).u8(0).f32(static_cast<float>(amount)).bytes;
+  return combat_number_command(handle, amount, 0);
+}
+
+inline std::vector<std::uint8_t> healing_number_command(std::uint32_t handle,
+                                                        double amount) {
+  return combat_number_command(handle, amount, 1);
 }
 
 // Position is deliberately resolved by the frozen client, from the retained

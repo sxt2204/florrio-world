@@ -264,6 +264,9 @@ void combat_feedback_bytes() {
   require(wire::damage_number_command(32769, 10) ==
               unhex("11018000000000002041"),
           "Damage number command changed wire layout");
+  require(wire::healing_number_command(32769, 10) ==
+              unhex("11018000000100002041"),
+          "Healing numbers must select the frozen client's pink text kind");
   require(wire::drop_state_delta(32772, true, 3) ==
               unhex("0480000018013d01000301"),
           "Collected drop count changed wire layout");
@@ -276,6 +279,8 @@ void combat_feedback_bytes() {
           "Collected drop accepted an empty stack");
   rejects([&] { (void)wire::hit_flash_command(32769, 0, 100); },
           "Hit flash accepted nonpositive damage");
+  rejects([&] { (void)wire::healing_number_command(32769, 0); },
+          "Healing number accepted nonpositive healing");
 }
 
 void saved_loadout_settings() {

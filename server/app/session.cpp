@@ -1837,12 +1837,14 @@ Result Session::tick_world() {
     world::WorldEvent event;
     std::uint32_t handle{};
     double max_health{};
-    bool show_damage_number{};
+    bool show_number{};
   };
   std::vector<FeedbackEvent> feedback_events;
   for (auto next = world->events_after(state_->event_cursor); next != world->events().end(); ++next) {
     const auto& event = *next;
-    if (event.type != "health-change" || event.value >= 0) {
+    const bool instant_heal = event.value > 0 &&
+        (event.cause == "petal-heal" || event.cause == "fang-heal" || event.cause == "lifesteal");
+    if (event.type != "health-change" || (event.value >= 0 && !instant_heal)) {
       continue;
     }
     FeedbackEvent feedback{event};
@@ -1853,8 +1855,8 @@ Result Session::tick_world() {
     if (const auto cached = state_->last_entities.find(event.entity);
         cached != state_->last_entities.end()) {
       feedback.max_health = cached->second.max_health;
-      feedback.show_damage_number = cached->second.kind == world::EntityKind::player ||
-                                    cached->second.kind == world::EntityKind::mob;
+      feedback.show_number = cached->second.kind == world::EntityKind::player ||
+                             cached->second.kind == world::EntityKind::mob;
     }
     feedback_events.push_back(std::move(feedback));
   }
@@ -1917,21 +1919,26 @@ Result Session::tick_world() {
       if (const auto cached = state_->last_entities.find(pending.event.entity);
           cached != state_->last_entities.end()) {
         pending.max_health = cached->second.max_health;
-        pending.show_damage_number = cached->second.kind == world::EntityKind::player ||
-                                     cached->second.kind == world::EntityKind::mob;
+        pending.show_number = cached->second.kind == world::EntityKind::player ||
+                              cached->second.kind == world::EntityKind::mob;
       }
     }
     if (!pending.handle || pending.max_health <= 0) {
       continue;
     }
-    const auto damage = -pending.event.value;
-    feedback.push_back({++state_->reliable_sequence,
-                        wire::hit_flash_command(pending.handle, damage, pending.max_health)});
-    if (pending.show_damage_number) {
+    if (pending.event.value < 0) {
+      const auto damage = -pending.event.value;
       feedback.push_back({++state_->reliable_sequence,
-                          wire::damage_number_command(pending.handle, damage,
-                                                      static_cast<float>(pending.event.position.x),
-                                                      static_cast<float>(pending.event.position.y))});
+                          wire::hit_flash_command(pending.handle, damage, pending.max_health)});
+      if (pending.show_number) {
+        feedback.push_back({++state_->reliable_sequence,
+                            wire::damage_number_command(pending.handle, damage,
+                                                        static_cast<float>(pending.event.position.x),
+                                                        static_cast<float>(pending.event.position.y))});
+      }
+    } else if (pending.show_number) {
+      feedback.push_back({++state_->reliable_sequence,
+                          wire::healing_number_command(pending.handle, pending.event.value)});
     }
   }
   if (!records.empty() || !deleted.empty() || !commands.empty()) {

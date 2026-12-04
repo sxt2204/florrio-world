@@ -306,7 +306,8 @@ void WorldInstance::update_petals(double dt) {
     // when attacking; they still retract normally in the defensive stance.
     if ((slot.kind == Petal::magnet || slot.kind == Petal::rose ||
          slot.kind == Petal::dahlia || slot.kind == Petal::poo ||
-         slot.kind == Petal::plank || behavior_value.ability == PetalAbility::projectile ||
+         slot.kind == Petal::plank || slot.kind == Petal::root ||
+         slot.kind == Petal::bubble || behavior_value.ability == PetalAbility::projectile ||
          behavior_value.ability == PetalAbility::multi_projectile ||
          behavior_value.ability == PetalAbility::bouncing_projectile) && !player->defend) {
       value->orbit_radius = combat_rules_.neutral_radius;
@@ -423,7 +424,7 @@ void WorldInstance::update_petals(double dt) {
         behavior_value.ability != PetalAbility::bouncing_projectile &&
         behavior_value.ability != PetalAbility::web &&
         behavior_value.ability != PetalAbility::radiation &&
-        behavior_value.ability != PetalAbility::heal_burst &&
+        (behavior_value.ability != PetalAbility::heal_burst || slot.kind == Petal::fang) &&
         behavior_value.ability != PetalAbility::knockback &&
         behavior_value.ability != PetalAbility::debuff_aura;
     core::Vec2 attraction_normal;
