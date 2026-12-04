@@ -1364,6 +1364,68 @@ void antennae_slow_consumer(const std::filesystem::path& path) {
           "Resuming a throttled small stream must not lose changes made while waiting");
 }
 
+void antennae_repeated_switches(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"garden","source":{"sha256":"test"},
+    "grid":{"width":100,"height":100,"tileWidth":512},
+    "bounds":{"minX":0,"minY":0,"maxX":51200,"maxY":51200},
+    "playableRegion":{"minX":0,"minY":0,"maxX":51200,"maxY":51200},
+    "spawn":[20736,24320],"collision":[],"spawnAreas":[],"checkpoints":[],
+    "warps":[],"respawnAreas":[]
+  })");
+  w::WorldInstance world(core::WorldInstanceId(19), std::move(map), 71, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  require(guests.pickup(client.identity, "switching-antennae", 17, 8).committed,
+          "Cannot seed switching Antennae");
+  client.send(requests({{1, 25, {1}}}));
+  advance(world, client);
+  const auto center = world.bodies().find(sole_player(world).body)->position;
+  constexpr unsigned mob_count = 4200;
+  for (unsigned index = 0; index < mob_count; ++index) {
+    world.spawn_mob(w::Mob::rock,
+        center + core::Vec2{6500.0 + (index % 70) * 100, (index / 70) * 100.0}, 30, 75);
+  }
+  std::uint32_t sequence = 1;
+  std::map<std::uint32_t, std::uint32_t> previous_generations;
+  bool reused_slot{};
+  for (unsigned cycle = 0; cycle < 12; ++cycle) {
+    client.send(requests({{++sequence, 12, {0, 17, 8}}}));
+    advance(world, client);
+    const auto visible_mobs = std::ranges::count_if(client.entities, [](const auto& entry) {
+      return entry.second.mob_type != 0;
+    });
+    require(visible_mobs == mob_count,
+            ("Antennae cycle " + std::to_string(cycle) + ": expected " +
+             std::to_string(mob_count) + " mobs, got " + std::to_string(visible_mobs) +
+             "; zoom=" + std::to_string(client.entities.at(32770).zoom)).c_str());
+    std::set<std::uint32_t> slots;
+    for (const auto& [handle, entity] : client.entities) {
+      require(slots.insert(handle & 32767).second,
+              "Each live native entity must own a different wire slot");
+      if (!entity.mob_type) continue;
+      const auto slot = handle & 32767;
+      const auto old = previous_generations.find(slot);
+      if (old != previous_generations.end()) {
+        require(handle > old->second, "Reusing a wire slot must advance its generation");
+        reused_slot = true;
+      }
+      previous_generations[slot] = handle;
+    }
+    client.send(requests({{++sequence, 23, {0, 17, 8}}}));
+    advance(world, client);
+    require(std::ranges::none_of(client.entities, [](const auto& entry) {
+              return entry.second.mob_type != 0;
+            }), "Unequipping Antennae must remove the distant entities");
+  }
+  require(reused_slot && !client.closed,
+          "Repeated Antennae switches must recycle native slots without closing the session");
+}
+
 void root_counter_projection(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(17), garden(), 61, content_catalog());
@@ -1386,14 +1448,30 @@ void root_counter_projection(const std::filesystem::path& path) {
               active->second.counter == 1,
           "The native slot must display zero Root layers immediately on Ready");
   require(std::ranges::any_of(client.entities, [](const auto& entry) {
-            return entry.second.petal_slot == 1 && (entry.second.petal_flags & 2);
-          }), "The duplicate Root must use the original disabled-slot flag");
+            return entry.second.petal_slot == 1 && entry.second.petal_flags == 0 &&
+                entry.second.recharge_progress == 0;
+          }), "The duplicate Root must stay fully dark without the special-attack cross");
   const auto handle = active->first;
   for (int step = 0; step < 45; ++step) advance(world, client);
   require(client.entities.at(handle).counter == 2 &&
               std::count_if(client.entities.begin(), client.entities.end(),
                             [](const auto& entry) { return entry.second.counter != 0; }) == 1,
           "Root growth must update the sole active native slot label without duplicating counters");
+  const auto flower = sole_player(world).body;
+  world.profile(flower)->status.burrow_until = world.elapsed() + 10;
+  for (int step = 0; step < 45; ++step) advance(world, client);
+  require(client.entities.at(handle).recharge_progress == 0 &&
+              client.entities.at(handle).petal_flags == 0,
+          "Ordinary suppression must stay fully dark without the native red cross");
+  require(std::ranges::any_of(client.entities, [](const auto& entry) {
+            return entry.second.petal_slot == 1 && entry.second.petal_flags == 0 &&
+                entry.second.recharge_progress == 0;
+          }), "Ordinary suppression must keep the duplicate Unstackable copy fully dark");
+  world.profile(flower)->status.burrow_until = 0;
+  advance(world, client);
+  require(client.entities.at(handle).recharge_progress == 0 &&
+              client.entities.at(handle).petal_flags == 0,
+          "Re-enabling starts an uncrossed recharge at zero");
   client.send(requests({{4, 23, equip(0)}, {5, 23, equip(1)}}));
   advance(world, client);
   require(client.entities.at(handle).counter == 0,
@@ -1562,6 +1640,7 @@ int main() {
     saved_loadout_switches(temporary.path / "saved-loadouts.sqlite");
     antennae_visibility(temporary.path / "antennae.sqlite");
     antennae_slow_consumer(temporary.path / "antennae-slow-consumer.sqlite");
+    antennae_repeated_switches(temporary.path / "antennae-switches.sqlite");
     root_counter_projection(temporary.path / "root-counter.sqlite");
     equipment_visibility(temporary.path / "equipment-visibility.sqlite");
     mob_gallery_and_progression(temporary.path / "gallery.sqlite");

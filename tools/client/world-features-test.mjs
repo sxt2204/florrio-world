@@ -13,9 +13,11 @@ import { readCombatScene } from './w2-observation.mjs';
 // seeds only this test's disposable profile; Wasm inspection is read-only.
 const temporary = await mkdtemp(path.join(tmpdir(), 'world-features-'));
 const database = path.join(temporary, 'guests.sqlite');
-const realtimeOnly = process.argv.includes('--antennae-realtime');
+const switchesOnly = process.argv.includes('--antennae-switches');
+const realtimeOnly = switchesOnly || process.argv.includes('--antennae-realtime');
 const mapsOnly = process.argv.includes('--homepage-maps');
-const output = path.resolve('reports/local/world-features', realtimeOnly ? 'antennae-realtime' : mapsOnly ? 'homepage-maps' : '.');
+const output = path.resolve('reports/local/world-features', switchesOnly ? 'antennae-switches' :
+  realtimeOnly ? 'antennae-realtime' : mapsOnly ? 'homepage-maps' : '.');
 await mkdir(output, { recursive: true });
 let host, browser, observed, identity;
 const samples = [];
@@ -243,6 +245,10 @@ const run = async () => {
     const labels = await until(() => readUiLabels(page), values => values.some(label => label.text === text),
       `visible native label ${text}`);
     const label = labels.find(label => label.text === text);
+    // Canvas buttons update their hover hit test during the original draw loop.
+    await page.mouse.move(label.x, label.y);
+    await page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await page.mouse.click(label.x, label.y, { delay: 60 });
   };
   const swap = async (key, primary, expected) => {
@@ -298,12 +304,32 @@ const run = async () => {
       'native high resolution clock advances during realtime snapshots');
     assert.ok(samples.at(-1).clock.monotonicMs > samples.at(-2).clock.monotonicMs,
       'native high resolution clock keeps advancing through the final realtime sample');
+    if (switchesOnly) {
+      for (let cycle = 1; cycle <= 16; ++cycle) {
+        for (const equipped of [false, true]) {
+          await page.keyboard.press('3');
+          await until(equipment, rows => (rows.find(row => row[0] === 2)?.[1] ?? 0) ===
+            (equipped ? 17 : 0), `Antennae switch ${cycle}: saved equipment`);
+          await until(hud, value => Math.abs(value.view?.zoom - (equipped ? 0.1 : 1)) < 0.00001,
+            `Antennae switch ${cycle}: native camera`);
+          const state = await diagnostic();
+          const connected = state.connections.map(c => c.session).find(session =>
+            session?.currentController && session.group === controller.group && session.playing);
+          samples.push({ phase: 'antennae-switch', cycle, equipped,
+            controller: sessionSummary(connected), transport: state.transport,
+            nativeMobs: (await scene()).entities.filter(entity => entity.mob).length });
+          assert.ok(connected, `Antennae switch ${cycle}: original controller stays connected`);
+          assert.equal(pageErrors[0] ?? null, null, `Antennae switch ${cycle}: original runtime`);
+        }
+      }
+    }
     assert.equal(pageErrors[0] ?? null, null, 'native runtime reports no first error');
     assert.deepEqual(observed.errors, []);
     assert.ok(!nativeProtocol().some(item => item.close), 'realtime host reports no protocol closure');
     await page.screenshot({ path: path.join(output, 'antennae-realtime.png') });
     await writeFile(path.join(output, 'report.json'), JSON.stringify({ result: 'pass', samples,
       hud: await hud(), nativeProtocol: nativeProtocol() }, null, 2));
+    await Promise.all(['failure.png', 'failure.json'].map(name => rm(path.join(output, name), { force: true })));
     console.log(JSON.stringify({ result: 'pass', output }));
     return;
   }
@@ -390,6 +416,10 @@ const run = async () => {
     return value;
   };
   await checkRoot('root-zero', 0, 0);
+  const duplicateRoots = (await scene()).recharge.filter(slot => [1, 3].includes(slot.slot));
+  assert.equal(duplicateRoots.length, 2, 'both redundant Root slots have native recharge records');
+  assert.ok(duplicateRoots.every(slot => slot.progress === 0 && slot.flags === 0),
+    'redundant Root slots stay fully dark without the special-attack cross');
   await page.screenshot({ path: path.join(output, 'root-zero.png') });
   await step(40);
   await checkRoot('root-one', 0, 1);
@@ -403,9 +433,9 @@ const run = async () => {
   await checkRoot('root-stays-capped', 0, 10);
   await page.screenshot({ path: path.join(output, 'root-cap.png') });
   await swap('1', 0, 0);
-  await checkRoot('root-next-equal-rarity', 1, 10);
+  await checkRoot('root-next-equal-rarity', 1, 0);
   await swap('2', 1, 0);
-  await checkRoot('root-next-lower-rarity', 3, 10);
+  await checkRoot('root-next-lower-rarity', 3, 0);
   await swap('4', 3, 0);
   await checkRoot('root-unequipped', null, 0);
   await page.screenshot({ path: path.join(output, 'root-unequipped.png') });

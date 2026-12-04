@@ -124,9 +124,11 @@ void unstackable_selection_and_recharge() {
   const auto life = player(*world).life;
   const auto states = world->petal_states();
   auto status = world->petal_slot_status(life);
-  check(status[0].disabled && !status[1].disabled && status[2].disabled &&
-            status[3].disabled && !status[4].disabled,
-        "only the first highest-rarity copy of each Unstackable petal is enabled");
+  check(near(status[0].recharge_progress, 0) && near(status[1].recharge_progress, 1) &&
+            near(status[2].recharge_progress, 0) && near(status[3].recharge_progress, 0) &&
+            near(status[4].recharge_progress, 1) &&
+            std::none_of(status.begin(), status.end(), [](const auto& slot) { return slot.disabled; }),
+        "only the first highest-rarity copy is ready; redundant copies are dark without crosses");
   check(!world->view(states[0].entity) && world->view(states[1].entity) &&
             !world->view(states[2].entity),
         "disabled copies have no native world sprite or contact body");
@@ -139,7 +141,7 @@ void unstackable_selection_and_recharge() {
   world->profile(states[1].entity)->health = 0;
   world->step(.05);
   status = world->petal_slot_status(life);
-  check(!status[1].disabled && status[0].disabled && status[2].disabled &&
+  check(near(status[0].recharge_progress, 0) && near(status[2].recharge_progress, 0) &&
             status[1].recharge_progress < 1 &&
             near(world->player_stats(life).pickup_bonus, 0),
         "a recharging winner does not enable another equipped Unstackable copy");
@@ -177,8 +179,8 @@ void disabling_resets_petals_without_break_effects() {
   steps(*world, 60);
   const auto status = world->petal_slot_status(life);
   check(std::all_of(status.begin(), status.begin() + 5,
-                    [](const auto& slot) { return slot.disabled; }),
-        "burrowing disables every equipped petal including passive Air and Root");
+                    [](const auto& slot) { return !slot.disabled && near(slot.recharge_progress, 0); }),
+        "burrowing darkens every equipped petal without the special-attack cross");
   check(near(world->player_stats(life).size_delta, 0) &&
             near(world->player_stats(life).pickup_bonus, 0) &&
             near(world->player_stats(life).armor, 0),

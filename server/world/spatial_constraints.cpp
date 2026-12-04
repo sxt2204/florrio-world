@@ -13,6 +13,13 @@ bool solid(const EntityProfile& value) {
 }
 }  // namespace
 
+bool WorldInstance::mob_underground(core::EntityId entity) const {
+  const auto brain = mob_brains_.find(entity);
+  if (brain != mob_brains_.end()) return brain->second.underground;
+  const auto* value = profile(entity);
+  return value && value->mob == Mob::worm;
+}
+
 core::QuadTree* WorldInstance::prepare_mob_placement(MobPlacementIndex* placement) {
   if (!placement) {
     return nullptr;
@@ -30,7 +37,7 @@ core::QuadTree* WorldInstance::prepare_mob_placement(MobPlacementIndex* placemen
 }
 
 bool WorldInstance::position_available(core::Vec2 position, double radius, core::EntityId ignore,
-                                       const core::QuadTree* index) const {
+                                       const core::QuadTree* index, bool underground_worm) const {
   if (!map_->reachable(position, radius) || map_->mob_blocked(position, radius)) {
     return false;
   }
@@ -39,7 +46,8 @@ bool WorldInstance::position_available(core::Vec2 position, double radius, core:
       return false;
     }
     const auto* other = profile(body.id);
-    return other && solid(*other) &&
+    return other && solid(*other) && mob_underground(body.id) == underground_worm &&
+           (!underground_worm || other->mob == Mob::worm) &&
            core::overlaps(position, radius + 0.01, body.position, other->radius);
   };
   if (index) {
@@ -55,11 +63,12 @@ bool WorldInstance::position_available(core::Vec2 position, double radius, core:
 
 std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double radius,
                                                    core::EntityId ignore,
-                                                   const core::QuadTree* index) const {
+                                                   const core::QuadTree* index,
+                                                   bool underground_worm) const {
   if (!position.finite() || !(radius > 0) || !std::isfinite(radius)) {
     return {};
   }
-  if (position_available(position, radius, ignore, index)) {
+  if (position_available(position, radius, ignore, index, underground_worm)) {
     return position;
   }
   const auto& bounds = map_->bounds();
@@ -75,7 +84,7 @@ std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double r
       const double angle = tau * sample / count;
       const auto candidate =
           position + core::Vec2{std::cos(angle), std::sin(angle)} * (clearance * ring);
-      if (position_available(candidate, radius, ignore, index)) {
+      if (position_available(candidate, radius, ignore, index, underground_worm)) {
         return candidate;
       }
     }
@@ -92,7 +101,7 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
   // Sample once: the collision clearance and the resulting body's radius must
   // describe the same Rock or summoned unit.
   const double radius = sample_mob_radius(kind, rarity, radius_scale);
-  const auto point = free_near(position, radius, {}, index);
+  const auto point = free_near(position, radius, {}, index, kind == Mob::worm);
   return point ? spawn_mob_with_radius(kind, rarity, *point, radius, index) : core::EntityId{};
 }
 
@@ -102,6 +111,7 @@ void WorldInstance::separate_bodies(double dt) {
     double radius;
     bool fixed;
     bool is_mob;
+    bool underground;
     bool needs_query{true};
     double remaining_push{};
   };
@@ -123,16 +133,17 @@ void WorldInstance::separate_bodies(double dt) {
         brain->second.hatch_time == elapsed_) {
       continue;
     }
-    // Buried bodies still occupy space for placement and recovery.
+    // Keep both layers indexed; buried Worms only separate from other buried Worms.
     entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
-    if (value.status.burrow_until <= elapsed_ &&
-        (brain == mob_brains_.end() || !brain->second.underground)) {
+    const bool underground = mob_underground(id);
+    if (value.status.burrow_until <= elapsed_ && (!underground || value.mob == Mob::worm)) {
       body_by_slot.resize(static_cast<std::size_t>(id.slot) + 1);
       body_by_slot[id.slot] = bodies.size() + 1;
       const bool is_mob = value.kind == EntityKind::mob;
       // A Worm is anchored while surfaced; only its underground AI moves it.
-      const bool fixed = value.map_object == MapObjectKind::target_dummy || value.mob == Mob::worm;
-      bodies.push_back({body, value.radius, fixed, is_mob,
+      const bool fixed = value.map_object == MapObjectKind::target_dummy ||
+                         (value.mob == Mob::worm && !underground);
+      bodies.push_back({body, value.radius, fixed, is_mob, underground,
                         true, std::min(value.radius * 0.25, 160.0 * dt)});
     }
   }
@@ -153,7 +164,8 @@ void WorldInstance::separate_bodies(double dt) {
   for (auto& entry : bodies) {
     auto& body = *entry.body;
     if (!map_->reachable(body.position, entry.radius)) {
-      if (const auto point = free_near(body.position, entry.radius, body.id, &entity_index_)) {
+      if (const auto point = free_near(body.position, entry.radius, body.id, &entity_index_,
+                                       entry.underground)) {
         body.position = *point;
         entity_index_.update(body.id.slot, core::aabb_around(*point, entry.radius));
       } else if (entry.is_mob) {
@@ -225,6 +237,7 @@ void WorldInstance::separate_bodies(double dt) {
       for (const auto index : candidates) {
         auto& right = bodies[index];
         auto& second = *right.body;
+        if (left.underground != right.underground) continue;
         if (left.fixed && right.fixed) {
           continue;
         }

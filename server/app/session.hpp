@@ -99,6 +99,8 @@ struct LogicalSession {
   std::optional<sim::PlayerInput> pending_input;
   world::WorldInstance* world{};
   std::uint32_t next_handle{32772};
+  std::vector<std::uint32_t> reusable_handles;
+  std::set<std::uint32_t> allocated_handles;
   std::vector<std::uint32_t> pending_deletions;
   std::uint32_t entity_handle{32769};
   // Projections committed to this world but not yet acknowledged by a client

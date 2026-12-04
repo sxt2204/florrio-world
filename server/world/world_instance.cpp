@@ -173,7 +173,8 @@ void WorldInstance::enqueue_fixture(std::string name) {
   if (name != "default" && name != "empty" && name != "arena" && name != "target" &&
       name != "orbit" && name != "death" && name != "drop" && name != "wall" &&
       name != "flower-mobs" && name != "recorded-native" && name != "recorded-dandelion" &&
-      name != "recorded-dandelion-death" && name != "recorded-poison-contact") {
+      name != "recorded-dandelion-death" && name != "recorded-poison-contact" &&
+      name != "recorded-worm" && name != "disabled-petals") {
     throw std::invalid_argument("Unknown world fixture");
   }
   fixture_requested_ = std::move(name);
@@ -1272,7 +1273,8 @@ void WorldInstance::update_spawn_areas() {
         }
         const double radius = definition ? sample_mob_radius(choice->kind, *rarity)
                                          : map_object_radius_for_rarity(choice->map_object, *rarity);
-        if (!area.contains(position) || !position_available(position, radius, {}, &entity_index_)) {
+        if (!area.contains(position) ||
+            !position_available(position, radius, {}, &entity_index_, choice->kind == Mob::worm)) {
           continue;
         }
         core::EntityId entity;
@@ -1548,11 +1550,10 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   const bool attached = value->projectile_attached && store_.find(value->projectile_source);
   std::uint8_t mob_state{};
   bool underground = value->status.burrow_until > elapsed_ ||
-                     (player && map_->shortcut(body->position));
+                     (player && map_->shortcut(body->position)) || mob_underground(id);
   if (const auto brain = mob_brains_.find(id); brain != mob_brains_.end()) {
     mob_state = static_cast<std::uint8_t>((brain->second.aggro ? 1 : 0) |
         (brain->second.lay_pause_until > elapsed_ ? 2 : 0));
-    underground = underground || brain->second.underground;
   }
   return WorldEntityView{body->id,
                          body->life,
@@ -1599,12 +1600,12 @@ std::array<PetalSlotStatus, active_loadout_slots>
 WorldInstance::petal_slot_status(core::LifeId life) const {
   std::array<PetalSlotStatus, active_loadout_slots> status{};
   const auto* root = active_root(life);
+  const bool suppressed = petals_disabled(life);
   for (const auto& slot : petal_slots_) {
     if (slot.owner_life != life || slot.loadout_slot >= status.size()) {
       continue;
     }
     auto& current = status[slot.loadout_slot];
-    current.disabled = !petal_enabled(slot) || petals_disabled(life);
     if (&slot == root) {
       current.counter = static_cast<std::uint32_t>(std::max(0, slot.charges));
     }
@@ -1613,6 +1614,9 @@ WorldInstance::petal_slot_status(core::LifeId life) const {
     } else if (slot.reload_duration > 0) {
       current.recharge_progress = 1 - slot.reload_remaining / slot.reload_duration;
     }
+    // Both redundant Unstackable copies and ordinary suppression stay fully
+    // dark. The native cross is reserved for Super+ mob special attacks.
+    if (!petal_enabled(slot) || suppressed) current.recharge_progress = 0;
   }
   return status;
 }
@@ -1997,7 +2001,7 @@ void WorldInstance::apply_fixture(std::string_view name) {
     value->knockback = {};
     if (name != "death" && name != "wall" && name != "recorded-native" &&
         name != "recorded-dandelion" && name != "recorded-dandelion-death" &&
-        name != "recorded-poison-contact") {
+        name != "recorded-poison-contact" && name != "recorded-worm") {
       equip_initial_petals(player.life);
     }
   }
@@ -2027,6 +2031,22 @@ void WorldInstance::apply_fixture(std::string_view name) {
       flower.health = flower.max_health = 10000;
       spawn_petal_from_catalog(player.life, Petal::basic, Rarity::common,
                                store_.find(player.body)->position, 58, 0);
+    }
+  } else if (name == "disabled-petals") {
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      if (player.phase == sim::PlayerPhase::alive) {
+        profiles_.at(player.body).status.burrow_until = elapsed_ + 3;
+      }
+    }
+  } else if (name == "recorded-worm") {
+    const auto worm = spawn_mob_from_catalog(Mob::worm, Rarity::rare,
+                                             spawn + core::Vec2{220, 0});
+    profiles_.at(worm).damage = 0;
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      if (player.phase != sim::PlayerPhase::alive) continue;
+      profiles_.at(player.body).health = profiles_.at(player.body).max_health = 10000;
     }
   } else if (name == "recorded-poison-contact") {
     // The fixture supplies a real Spider and the original player input makes

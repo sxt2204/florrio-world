@@ -1,0 +1,3873 @@
+{
+  "schema": "world.worm-recording-audit/1",
+  "build": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "recording": "Ant-Hell-2",
+  "eventsSha256": "ae6752a064b11deecaf3bc406e23d3ec06f944a409e1e8448c00ef3710866219",
+  "method": {
+    "state": "Sparse 96 is u16; bit 8 is underground. Field 86 is independent aggro.",
+    "boundaries": "Known full layout plus following boundary; complete sparse records for confirmed Worm handles plus following boundary.",
+    "ordering": "Epoch/tick order; deduplicate repeated socket states; reset at full records; both timed endpoints must be observed changes.",
+    "clock": "Local linear fit to median frame arrival wall time per epoch/tick within +/-150 ticks; network arrival is not the simulation clock.",
+    "limits": "Partial field schemas and view coverage; approximate durations, not recovered official constants. Motion tails include position smoothing."
+  },
+  "counts": {
+    "worldSnapshots": 7739,
+    "wormHandles": 13,
+    "fullObservations": 70,
+    "checkedSparseRecords": 2602
+  },
+  "timing": {
+    "surface": {
+      "samples": 13,
+      "minSeconds": 1.3837,
+      "medianSeconds": 1.5544,
+      "maxSeconds": 1.6965
+    },
+    "underground": {
+      "samples": 20,
+      "minSeconds": 1.8826,
+      "medianSeconds": 2.1176,
+      "maxSeconds": 3.9018
+    }
+  },
+  "implementationFit": {
+    "surfaceSeconds": 1.5,
+    "minimumBurrowSeconds": 2.0,
+    "arrivalWindupSeconds": 1.0,
+    "surfaceRangeLocalUnits": 12,
+    "status": "Recording fit. The minimum underground period and roughly one-second committed windup explain short and long pursuit cycles; exact trigger distance remains a local choice."
+  },
+  "nativeRenderer": {
+    "factory": "f6313, Worm ID 68, vtable 4293276",
+    "body": "f1430 skips the body when entity+108 effect bit 8 is set; otherwise vtable+32 calls f6133.",
+    "trail": "f1967 calls vtable+36/f6132, which resets the body timer and mouth while buried and retains up to nine position samples.",
+    "animation": "f6133 uses time since the last buried draw and a 1050ms mouth-animation threshold; the server must cycle field 96."
+  },
+  "fullExamples": [
+    {
+      "sequence": 3564,
+      "connection": "page:62344.96",
+      "wallTimeMs": 1796299804909.289,
+      "relativeMs": 55659,
+      "epoch": 1,
+      "tick": 45674630,
+      "handle": 487643602,
+      "header": 89,
+      "componentMask": "0x02c0806a",
+      "radius": 57.0,
+      "radiusOffset": 1539,
+      "radiusHex": "00006442",
+      "parent": 32779,
+      "x": 19633.38671875,
+      "y": 19490.458984375,
+      "angle": 51658,
+      "offset": 1529,
+      "healthBytes": [
+        167,
+        0,
+        2
+      ],
+      "styleBytes": [
+        0,
+        12
+      ],
+      "kind": "mob",
+      "type": 68,
+      "rarity": 3,
+      "flags": 0,
+      "endOffset": 1576,
+      "recordHex": "d2d9101d596a80c00200000064420b800000eb449846c6629946cac9a70002000c440300000000001d800000010800"
+    },
+    {
+      "sequence": 3572,
+      "connection": "page:62344.92",
+      "wallTimeMs": 1796299804965.715,
+      "relativeMs": 55714,
+      "epoch": 1,
+      "tick": 45674631,
+      "handle": 487643602,
+      "header": 89,
+      "componentMask": "0x02c0806a",
+      "radius": 57.0,
+      "radiusOffset": 1560,
+      "radiusHex": "00006442",
+      "parent": 32779,
+      "x": 19636.26171875,
+      "y": 19466.03515625,
+      "angle": 52026,
+      "offset": 1550,
+      "healthBytes": [
+        167,
+        0,
+        2
+      ],
+      "styleBytes": [
+        0,
+        12
+      ],
+      "kind": "mob",
+      "type": 68,
+      "rarity": 3,
+      "flags": 0,
+      "endOffset": 1597,
+      "recordHex": "d2d9101d596a80c00200000064420b80000012149846866899463acba70002000c440300000000001d800000010800"
+    }
+  ],
+  "intervals": [
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "underground",
+      "ticks": 46,
+      "localMsPerTick": 49.234,
+      "estimatedSeconds": 2.2648,
+      "begin": {
+        "sequence": 4050,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299808921.507,
+        "relativeMs": 59670,
+        "epoch": 1,
+        "tick": 45674715,
+        "offset": 1076,
+        "handle": 487643602,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1085,
+        "recordHex": "d2d9101d1a61080001"
+      },
+      "end": {
+        "sequence": 4320,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299811126.9312,
+        "relativeMs": 61876,
+        "epoch": 1,
+        "tick": 45674761,
+        "offset": 1066,
+        "handle": 487643602,
+        "fields": {
+          "24": 19296.701171875,
+          "25": 44357,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1083,
+        "recordHex": "d2d9101d1a1967c196460045ad46000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "surface",
+      "ticks": 28,
+      "localMsPerTick": 49.4193,
+      "estimatedSeconds": 1.3837,
+      "begin": {
+        "sequence": 4320,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299811126.9312,
+        "relativeMs": 61876,
+        "epoch": 1,
+        "tick": 45674761,
+        "offset": 1066,
+        "handle": 487643602,
+        "fields": {
+          "24": 19296.701171875,
+          "25": 44357,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1083,
+        "recordHex": "d2d9101d1a1967c196460045ad46000001"
+      },
+      "end": {
+        "sequence": 4507,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299812722.983,
+        "relativeMs": 63472,
+        "epoch": 1,
+        "tick": 45674789,
+        "offset": 1197,
+        "handle": 487643602,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1206,
+        "recordHex": "d2d9101d1a61080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "underground",
+      "ticks": 51,
+      "localMsPerTick": 48.1411,
+      "estimatedSeconds": 2.4552,
+      "begin": {
+        "sequence": 4507,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299812722.983,
+        "relativeMs": 63472,
+        "epoch": 1,
+        "tick": 45674789,
+        "offset": 1197,
+        "handle": 487643602,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1206,
+        "recordHex": "d2d9101d1a61080001"
+      },
+      "end": {
+        "sequence": 4807,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299815225.7131,
+        "relativeMs": 65974,
+        "epoch": 1,
+        "tick": 45674840,
+        "offset": 452,
+        "handle": 487643602,
+        "fields": {
+          "24": 19678.048828125,
+          "25": 64960,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 469,
+        "recordHex": "d2d9101d1a1919bc994600c0fd46000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "surface",
+      "ticks": 33,
+      "localMsPerTick": 47.1021,
+      "estimatedSeconds": 1.5544,
+      "begin": {
+        "sequence": 4807,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299815225.7131,
+        "relativeMs": 65974,
+        "epoch": 1,
+        "tick": 45674840,
+        "offset": 452,
+        "handle": 487643602,
+        "fields": {
+          "24": 19678.048828125,
+          "25": 64960,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 469,
+        "recordHex": "d2d9101d1a1919bc994600c0fd46000001"
+      },
+      "end": {
+        "sequence": 4986,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299816814.0059,
+        "relativeMs": 67563,
+        "epoch": 1,
+        "tick": 45674873,
+        "offset": 419,
+        "handle": 487643602,
+        "fields": {
+          "23": 18507.0625,
+          "24": 19687.49609375,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 438,
+        "recordHex": "d2d9101d1a162096904600fece994649080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "underground",
+      "ticks": 47,
+      "localMsPerTick": 46.3161,
+      "estimatedSeconds": 2.1769,
+      "begin": {
+        "sequence": 4986,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299816814.0059,
+        "relativeMs": 67563,
+        "epoch": 1,
+        "tick": 45674873,
+        "offset": 419,
+        "handle": 487643602,
+        "fields": {
+          "23": 18507.0625,
+          "24": 19687.49609375,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 438,
+        "recordHex": "d2d9101d1a162096904600fece994649080001"
+      },
+      "end": {
+        "sequence": 5258,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299818826.9092,
+        "relativeMs": 69575,
+        "epoch": 1,
+        "tick": 45674920,
+        "offset": 550,
+        "handle": 487643602,
+        "fields": {
+          "23": 18485.294921875,
+          "24": 20167.66796875,
+          "25": 16318,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 572,
+        "recordHex": "d2d9101d1a16976a904600568f9d4600be3f46000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "surface",
+      "ticks": 36,
+      "localMsPerTick": 44.7637,
+      "estimatedSeconds": 1.6115,
+      "begin": {
+        "sequence": 5258,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299818826.9092,
+        "relativeMs": 69575,
+        "epoch": 1,
+        "tick": 45674920,
+        "offset": 550,
+        "handle": 487643602,
+        "fields": {
+          "23": 18485.294921875,
+          "24": 20167.66796875,
+          "25": 16318,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 572,
+        "recordHex": "d2d9101d1a16976a904600568f9d4600be3f46000001"
+      },
+      "end": {
+        "sequence": 5456,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299820387.886,
+        "relativeMs": 71137,
+        "epoch": 1,
+        "tick": 45674956,
+        "offset": 550,
+        "handle": 487643602,
+        "fields": {
+          "23": 18486.130859375,
+          "24": 20166.876953125,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 569,
+        "recordHex": "d2d9101d1a16436c904600c18d9d4649080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "underground",
+      "ticks": 43,
+      "localMsPerTick": 44.8593,
+      "estimatedSeconds": 1.929,
+      "begin": {
+        "sequence": 5456,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299820387.886,
+        "relativeMs": 71137,
+        "epoch": 1,
+        "tick": 45674956,
+        "offset": 550,
+        "handle": 487643602,
+        "fields": {
+          "23": 18486.130859375,
+          "24": 20166.876953125,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 569,
+        "recordHex": "d2d9101d1a16436c904600c18d9d4649080001"
+      },
+      "end": {
+        "sequence": 5746,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299822680.9868,
+        "relativeMs": 73430,
+        "epoch": 1,
+        "tick": 45674999,
+        "offset": 562,
+        "handle": 487643602,
+        "fields": {
+          "23": 18847.41796875,
+          "24": 20036.216796875,
+          "25": 46698,
+          "28": 140,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 586,
+        "recordHex": "d2d9101d1a16d63e9346006f889c46006ab6028c45000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 487643602,
+      "state": "surface",
+      "ticks": 37,
+      "localMsPerTick": 45.8511,
+      "estimatedSeconds": 1.6965,
+      "begin": {
+        "sequence": 5746,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299822680.9868,
+        "relativeMs": 73430,
+        "epoch": 1,
+        "tick": 45674999,
+        "offset": 562,
+        "handle": 487643602,
+        "fields": {
+          "23": 18847.41796875,
+          "24": 20036.216796875,
+          "25": 46698,
+          "28": 140,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 586,
+        "recordHex": "d2d9101d1a16d63e9346006f889c46006ab6028c45000001"
+      },
+      "end": {
+        "sequence": 5972,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299824649.084,
+        "relativeMs": 75398,
+        "epoch": 1,
+        "tick": 45675036,
+        "offset": 438,
+        "handle": 487643602,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 447,
+        "recordHex": "d2d9101d1a61080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 953635905,
+      "state": "underground",
+      "ticks": 82,
+      "localMsPerTick": 47.5832,
+      "estimatedSeconds": 3.9018,
+      "begin": {
+        "sequence": 36161,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796300070576.028,
+        "relativeMs": 321330,
+        "epoch": 1,
+        "tick": 45680341,
+        "offset": 502,
+        "handle": 953635905,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 511,
+        "recordHex": "4154d7381a61080001"
+      },
+      "end": {
+        "sequence": 36629,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796300074541.2559,
+        "relativeMs": 325295,
+        "epoch": 1,
+        "tick": 45680423,
+        "offset": 748,
+        "handle": 953635905,
+        "fields": {
+          "23": 11243.41796875,
+          "24": 22897.853515625,
+          "25": 39544,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 770,
+        "recordHex": "4154d7381a16acad2f4600b5e3b24600789a46000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 953635905,
+      "state": "surface",
+      "ticks": 33,
+      "localMsPerTick": 46.559,
+      "estimatedSeconds": 1.5364,
+      "begin": {
+        "sequence": 36629,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796300074541.2559,
+        "relativeMs": 325295,
+        "epoch": 1,
+        "tick": 45680423,
+        "offset": 748,
+        "handle": 953635905,
+        "fields": {
+          "23": 11243.41796875,
+          "24": 22897.853515625,
+          "25": 39544,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 770,
+        "recordHex": "4154d7381a16acad2f4600b5e3b24600789a46000001"
+      },
+      "end": {
+        "sequence": 36827,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796300076115.4802,
+        "relativeMs": 326869,
+        "epoch": 1,
+        "tick": 45680456,
+        "offset": 729,
+        "handle": 953635905,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 738,
+        "recordHex": "4154d7381a61080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 953635905,
+      "state": "underground",
+      "ticks": 80,
+      "localMsPerTick": 46.1803,
+      "estimatedSeconds": 3.6944,
+      "begin": {
+        "sequence": 36827,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796300076115.4802,
+        "relativeMs": 326869,
+        "epoch": 1,
+        "tick": 45680456,
+        "offset": 729,
+        "handle": 953635905,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 738,
+        "recordHex": "4154d7381a61080001"
+      },
+      "end": {
+        "sequence": 37298,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796300079867.397,
+        "relativeMs": 330621,
+        "epoch": 1,
+        "tick": 45680536,
+        "offset": 1087,
+        "handle": 953635905,
+        "fields": {
+          "23": 10076.2841796875,
+          "24": 22535.951171875,
+          "25": 43094,
+          "28": 0,
+          "31": 1,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1113,
+        "recordHex": "4154d7381a1623711d4600e70fb0460056a80200020140000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 990629445,
+      "state": "underground",
+      "ticks": 44,
+      "localMsPerTick": 45.7139,
+      "estimatedSeconds": 2.0114,
+      "begin": {
+        "sequence": 28480,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796300009178.2488,
+        "relativeMs": 259930,
+        "epoch": 1,
+        "tick": 45678963,
+        "offset": 2413,
+        "handle": 990629445,
+        "fields": {
+          "23": 18773.017578125,
+          "24": 6733.74365234375,
+          "28": 64,
+          "96": 13
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 2434,
+        "recordHex": "45ce0b3b1a1609aa924600f36dd2450540450d0001"
+      },
+      "end": {
+        "sequence": 28762,
+        "connection": "page:62344.93",
+        "wallTimeMs": 1796300011518.9368,
+        "relativeMs": 262275,
+        "epoch": 1,
+        "tick": 45679007,
+        "offset": 1693,
+        "handle": 990629445,
+        "fields": {
+          "23": 19118.30859375,
+          "24": 6729.59130859375,
+          "25": 51253,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1715,
+        "recordHex": "45ce0b3b1a169e5c954600bb4cd2450035c846000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1034859556,
+      "state": "underground",
+      "ticks": 41,
+      "localMsPerTick": 50.3374,
+      "estimatedSeconds": 2.0638,
+      "begin": {
+        "sequence": 13782,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299889034.9768,
+        "relativeMs": 139785,
+        "epoch": 1,
+        "tick": 45676429,
+        "offset": 320,
+        "handle": 1034859556,
+        "fields": {
+          "23": 20994.029296875,
+          "24": 11317.2841796875,
+          "28": 129,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 341,
+        "recordHex": "24b4ae3d1a160f04a4460023d53046058145080001"
+      },
+      "end": {
+        "sequence": 14059,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299891291.543,
+        "relativeMs": 142041,
+        "epoch": 1,
+        "tick": 45676470,
+        "offset": 250,
+        "handle": 1034859556,
+        "fields": {
+          "25": 28778,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 262,
+        "recordHex": "24b4ae3d1a186a7046000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1034859556,
+      "state": "surface",
+      "ticks": 33,
+      "localMsPerTick": 50.7998,
+      "estimatedSeconds": 1.6764,
+      "begin": {
+        "sequence": 14059,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299891291.543,
+        "relativeMs": 142041,
+        "epoch": 1,
+        "tick": 45676470,
+        "offset": 250,
+        "handle": 1034859556,
+        "fields": {
+          "25": 28778,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 262,
+        "recordHex": "24b4ae3d1a186a7046000001"
+      },
+      "end": {
+        "sequence": 14197,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299892434.4229,
+        "relativeMs": 143184,
+        "epoch": 1,
+        "tick": 45676503,
+        "offset": 158,
+        "handle": 1034859556,
+        "fields": {
+          "24": 11488.9970703125,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 172,
+        "recordHex": "24b4ae3d1a19fd83334649080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1034859556,
+      "state": "underground",
+      "ticks": 42,
+      "localMsPerTick": 50.1377,
+      "estimatedSeconds": 2.1058,
+      "begin": {
+        "sequence": 14197,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299892434.4229,
+        "relativeMs": 143184,
+        "epoch": 1,
+        "tick": 45676503,
+        "offset": 158,
+        "handle": 1034859556,
+        "fields": {
+          "24": 11488.9970703125,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 172,
+        "recordHex": "24b4ae3d1a19fd83334649080001"
+      },
+      "end": {
+        "sequence": 14502,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299895053.266,
+        "relativeMs": 145803,
+        "epoch": 1,
+        "tick": 45676545,
+        "offset": 623,
+        "handle": 1034859556,
+        "fields": {
+          "23": 20928.90234375,
+          "24": 12174.29296875,
+          "25": 62499,
+          "28": 111,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 647,
+        "recordHex": "24b4ae3d1a16ce81a346002c393e460023f4026f45000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1034859556,
+      "state": "surface",
+      "ticks": 30,
+      "localMsPerTick": 49.1587,
+      "estimatedSeconds": 1.4748,
+      "begin": {
+        "sequence": 14502,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299895053.266,
+        "relativeMs": 145803,
+        "epoch": 1,
+        "tick": 45676545,
+        "offset": 623,
+        "handle": 1034859556,
+        "fields": {
+          "23": 20928.90234375,
+          "24": 12174.29296875,
+          "25": 62499,
+          "28": 111,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 647,
+        "recordHex": "24b4ae3d1a16ce81a346002c393e460023f4026f45000001"
+      },
+      "end": {
+        "sequence": 14650,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299896284.7021,
+        "relativeMs": 147039,
+        "epoch": 1,
+        "tick": 45676575,
+        "offset": 442,
+        "handle": 1034859556,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 451,
+        "recordHex": "24b4ae3d1a61080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1034859556,
+      "state": "underground",
+      "ticks": 42,
+      "localMsPerTick": 48.1586,
+      "estimatedSeconds": 2.0227,
+      "begin": {
+        "sequence": 14650,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299896284.7021,
+        "relativeMs": 147039,
+        "epoch": 1,
+        "tick": 45676575,
+        "offset": 442,
+        "handle": 1034859556,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 451,
+        "recordHex": "24b4ae3d1a61080001"
+      },
+      "end": {
+        "sequence": 15191,
+        "connection": "page:62344.93",
+        "wallTimeMs": 1796299900813.958,
+        "relativeMs": 151565,
+        "epoch": 1,
+        "tick": 45676617,
+        "offset": 428,
+        "handle": 1034859556,
+        "fields": {
+          "23": 20899.232421875,
+          "24": 12674.4091796875,
+          "25": 60016,
+          "28": 44,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 452,
+        "recordHex": "24b4ae3d1a167746a34600a30946460070ea022c45000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1036032704,
+      "state": "underground",
+      "ticks": 50,
+      "localMsPerTick": 43.0755,
+      "estimatedSeconds": 2.1538,
+      "begin": {
+        "sequence": 28859,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796300012311.5947,
+        "relativeMs": 263065,
+        "epoch": 1,
+        "tick": 45679029,
+        "offset": 1086,
+        "handle": 1036032704,
+        "fields": {
+          "23": 18393.5,
+          "24": 7767.45263671875,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1105,
+        "recordHex": "c09ac03d1a1600b38f46009fbbf24549080001"
+      },
+      "end": {
+        "sequence": 29182,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796300014772.4797,
+        "relativeMs": 265525,
+        "epoch": 1,
+        "tick": 45679079,
+        "offset": 602,
+        "handle": 1036032704,
+        "fields": {
+          "23": 18224.0078125,
+          "24": 8529.6806640625,
+          "25": 53543,
+          "28": 0,
+          "31": 1,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 628,
+        "recordHex": "c09ac03d1a1604608e4600b94605460027d10200020140000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1045599994,
+      "state": "underground",
+      "ticks": 43,
+      "localMsPerTick": 49.2751,
+      "estimatedSeconds": 2.1188,
+      "begin": {
+        "sequence": 4069,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299809074.304,
+        "relativeMs": 59823,
+        "epoch": 1,
+        "tick": 45674718,
+        "offset": 289,
+        "handle": 1045599994,
+        "fields": {
+          "23": 19328.97265625,
+          "24": 19223.154296875,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 308,
+        "recordHex": "fa96523e1a16f2019746004f2e964649080001"
+      },
+      "end": {
+        "sequence": 4320,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299811126.9312,
+        "relativeMs": 61876,
+        "epoch": 1,
+        "tick": 45674761,
+        "offset": 301,
+        "handle": 1045599994,
+        "fields": {
+          "23": 18914.060546875,
+          "24": 19257.87109375,
+          "25": 50754,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 323,
+        "recordHex": "fa96523e1a161fc4934600be7396460042c646000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1045599994,
+      "state": "surface",
+      "ticks": 28,
+      "localMsPerTick": 49.4193,
+      "estimatedSeconds": 1.3837,
+      "begin": {
+        "sequence": 4320,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299811126.9312,
+        "relativeMs": 61876,
+        "epoch": 1,
+        "tick": 45674761,
+        "offset": 301,
+        "handle": 1045599994,
+        "fields": {
+          "23": 18914.060546875,
+          "24": 19257.87109375,
+          "25": 50754,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 323,
+        "recordHex": "fa96523e1a161fc4934600be7396460042c646000001"
+      },
+      "end": {
+        "sequence": 4507,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299812722.983,
+        "relativeMs": 63472,
+        "epoch": 1,
+        "tick": 45674789,
+        "offset": 280,
+        "handle": 1045599994,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 289,
+        "recordHex": "fa96523e1a61080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1045599994,
+      "state": "underground",
+      "ticks": 41,
+      "localMsPerTick": 48.3498,
+      "estimatedSeconds": 1.9823,
+      "begin": {
+        "sequence": 4507,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299812722.983,
+        "relativeMs": 63472,
+        "epoch": 1,
+        "tick": 45674789,
+        "offset": 280,
+        "handle": 1045599994,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 289,
+        "recordHex": "fa96523e1a61080001"
+      },
+      "end": {
+        "sequence": 4751,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299814799.942,
+        "relativeMs": 65548,
+        "epoch": 1,
+        "tick": 45674830,
+        "offset": 76,
+        "handle": 1045599994,
+        "fields": {
+          "23": 18380.6484375,
+          "24": 19494.4296875,
+          "25": 13880,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 98,
+        "recordHex": "fa96523e1a164c998f4600dc4c984600383646000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1045599994,
+      "state": "surface",
+      "ticks": 33,
+      "localMsPerTick": 47.2627,
+      "estimatedSeconds": 1.5597,
+      "begin": {
+        "sequence": 4751,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299814799.942,
+        "relativeMs": 65548,
+        "epoch": 1,
+        "tick": 45674830,
+        "offset": 76,
+        "handle": 1045599994,
+        "fields": {
+          "23": 18380.6484375,
+          "24": 19494.4296875,
+          "25": 13880,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 98,
+        "recordHex": "fa96523e1a164c998f4600dc4c984600383646000001"
+      },
+      "end": {
+        "sequence": 4937,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299816327.069,
+        "relativeMs": 67076,
+        "epoch": 1,
+        "tick": 45674863,
+        "offset": 76,
+        "handle": 1045599994,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 85,
+        "recordHex": "fa96523e1a61080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1045599994,
+      "state": "underground",
+      "ticks": 53,
+      "localMsPerTick": 46.5179,
+      "estimatedSeconds": 2.4655,
+      "begin": {
+        "sequence": 4937,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299816327.069,
+        "relativeMs": 67076,
+        "epoch": 1,
+        "tick": 45674863,
+        "offset": 76,
+        "handle": 1045599994,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 85,
+        "recordHex": "fa96523e1a61080001"
+      },
+      "end": {
+        "sequence": 5251,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299818771.2021,
+        "relativeMs": 69520,
+        "epoch": 1,
+        "tick": 45674916,
+        "offset": 142,
+        "handle": 1045599994,
+        "fields": {
+          "23": 18364.333984375,
+          "24": 20193.744140625,
+          "25": 13585,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 164,
+        "recordHex": "fa96523e1a16ab788f46007dc39d4600113546000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1045599994,
+      "state": "surface",
+      "ticks": 37,
+      "localMsPerTick": 44.8683,
+      "estimatedSeconds": 1.6601,
+      "begin": {
+        "sequence": 5251,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299818771.2021,
+        "relativeMs": 69520,
+        "epoch": 1,
+        "tick": 45674916,
+        "offset": 142,
+        "handle": 1045599994,
+        "fields": {
+          "23": 18364.333984375,
+          "24": 20193.744140625,
+          "25": 13585,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 164,
+        "recordHex": "fa96523e1a16ab788f46007dc39d4600113546000001"
+      },
+      "end": {
+        "sequence": 5443,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299820264.691,
+        "relativeMs": 71025,
+        "epoch": 1,
+        "tick": 45674953,
+        "offset": 151,
+        "handle": 1045599994,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 160,
+        "recordHex": "fa96523e1a61080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1045599994,
+      "state": "underground",
+      "ticks": 42,
+      "localMsPerTick": 44.8237,
+      "estimatedSeconds": 1.8826,
+      "begin": {
+        "sequence": 5443,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796299820264.691,
+        "relativeMs": 71025,
+        "epoch": 1,
+        "tick": 45674953,
+        "offset": 151,
+        "handle": 1045599994,
+        "fields": {
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 160,
+        "recordHex": "fa96523e1a61080001"
+      },
+      "end": {
+        "sequence": 5682,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299822234.304,
+        "relativeMs": 72983,
+        "epoch": 1,
+        "tick": 45674995,
+        "offset": 151,
+        "handle": 1045599994,
+        "fields": {
+          "23": 18697.091796875,
+          "24": 19990.4296875,
+          "25": 37599,
+          "28": 0,
+          "31": 1,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 177,
+        "recordHex": "fa96523e1a162f12924600dc2c9c4600df920200020140000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058222331,
+      "state": "underground",
+      "ticks": 45,
+      "localMsPerTick": 47.0337,
+      "estimatedSeconds": 2.1165,
+      "begin": {
+        "sequence": 28180,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796300007005.1511,
+        "relativeMs": 257759,
+        "epoch": 1,
+        "tick": 45678913,
+        "offset": 1342,
+        "handle": 1058222331,
+        "fields": {
+          "23": 18535.880859375,
+          "24": 6685.9638671875,
+          "28": 173,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1363,
+        "recordHex": "fb30133f1a16c3cf904600b6efd04505ad45080001"
+      },
+      "end": {
+        "sequence": 28449,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796300008912.096,
+        "relativeMs": 259664,
+        "epoch": 1,
+        "tick": 45678958,
+        "offset": 1071,
+        "handle": 1058222331,
+        "fields": {
+          "23": 18721.078125,
+          "24": 7303.23779296875,
+          "25": 57442,
+          "28": 171,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1095,
+        "recordHex": "fb30133f1a162842924600e739e4450062e002ab45000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058222331,
+      "state": "surface",
+      "ticks": 31,
+      "localMsPerTick": 46.1646,
+      "estimatedSeconds": 1.4311,
+      "begin": {
+        "sequence": 28449,
+        "connection": "page:62344.94",
+        "wallTimeMs": 1796300008912.096,
+        "relativeMs": 259664,
+        "epoch": 1,
+        "tick": 45678958,
+        "offset": 1071,
+        "handle": 1058222331,
+        "fields": {
+          "23": 18721.078125,
+          "24": 7303.23779296875,
+          "25": 57442,
+          "28": 171,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1095,
+        "recordHex": "fb30133f1a162842924600e739e4450062e002ab45000001"
+      },
+      "end": {
+        "sequence": 28648,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796300010578.6848,
+        "relativeMs": 261331,
+        "epoch": 1,
+        "tick": 45678989,
+        "offset": 740,
+        "handle": 1058222331,
+        "fields": {
+          "23": 18727.841796875,
+          "24": 7322.91748046875,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 759,
+        "recordHex": "fb30133f1a16af4f92460057d7e44549080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058222331,
+      "state": "underground",
+      "ticks": 62,
+      "localMsPerTick": 44.1078,
+      "estimatedSeconds": 2.7347,
+      "begin": {
+        "sequence": 28648,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796300010578.6848,
+        "relativeMs": 261331,
+        "epoch": 1,
+        "tick": 45678989,
+        "offset": 740,
+        "handle": 1058222331,
+        "fields": {
+          "23": 18727.841796875,
+          "24": 7322.91748046875,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 759,
+        "recordHex": "fb30133f1a16af4f92460057d7e44549080001"
+      },
+      "end": {
+        "sequence": 28984,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796300013216.0452,
+        "relativeMs": 263968,
+        "epoch": 1,
+        "tick": 45679051,
+        "offset": 1821,
+        "handle": 1058222331,
+        "fields": {
+          "23": 19126.599609375,
+          "24": 6803.76953125,
+          "25": 33296,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 1843,
+        "recordHex": "fb30133f1a16336d954600289ed44500108246000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058603258,
+      "state": "underground",
+      "ticks": 46,
+      "localMsPerTick": 47.5398,
+      "estimatedSeconds": 2.1868,
+      "begin": {
+        "sequence": 25152,
+        "connection": "page:62344.95",
+        "wallTimeMs": 1796299982270.1797,
+        "relativeMs": 233022,
+        "epoch": 1,
+        "tick": 45678384,
+        "offset": 57,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19549.146484375,
+          "24": 7806.81884765625,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 76,
+        "recordHex": "fa00193f1a164bba9846008df6f34549080001"
+      },
+      "end": {
+        "sequence": 25435,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299984585.361,
+        "relativeMs": 235337,
+        "epoch": 1,
+        "tick": 45678430,
+        "offset": 44,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19147.8203125,
+          "24": 8009.7216796875,
+          "25": 52590,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 66,
+        "recordHex": "fa00193f1a16a497954600c64dfa45006ecd46000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058603258,
+      "state": "surface",
+      "ticks": 35,
+      "localMsPerTick": 47.5311,
+      "estimatedSeconds": 1.6636,
+      "begin": {
+        "sequence": 25435,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299984585.361,
+        "relativeMs": 235337,
+        "epoch": 1,
+        "tick": 45678430,
+        "offset": 44,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19147.8203125,
+          "24": 8009.7216796875,
+          "25": 52590,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 66,
+        "recordHex": "fa00193f1a16a497954600c64dfa45006ecd46000001"
+      },
+      "end": {
+        "sequence": 25599,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299985841.0898,
+        "relativeMs": 236598,
+        "epoch": 1,
+        "tick": 45678465,
+        "offset": 63,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19147.478515625,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 77,
+        "recordHex": "fa00193f1a16f596954648080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058603258,
+      "state": "underground",
+      "ticks": 40,
+      "localMsPerTick": 47.2938,
+      "estimatedSeconds": 1.8918,
+      "begin": {
+        "sequence": 25599,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299985841.0898,
+        "relativeMs": 236598,
+        "epoch": 1,
+        "tick": 45678465,
+        "offset": 63,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19147.478515625,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 77,
+        "recordHex": "fa00193f1a16f596954648080001"
+      },
+      "end": {
+        "sequence": 25849,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299987912.633,
+        "relativeMs": 238665,
+        "epoch": 1,
+        "tick": 45678505,
+        "offset": 92,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19215.3046875,
+          "24": 8456.5751953125,
+          "25": 5111,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 114,
+        "recordHex": "fa00193f1a169c1e9646004d22044600f71346000001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058603258,
+      "state": "surface",
+      "ticks": 31,
+      "localMsPerTick": 46.4376,
+      "estimatedSeconds": 1.4396,
+      "begin": {
+        "sequence": 25849,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299987912.633,
+        "relativeMs": 238665,
+        "epoch": 1,
+        "tick": 45678505,
+        "offset": 92,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19215.3046875,
+          "24": 8456.5751953125,
+          "25": 5111,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 114,
+        "recordHex": "fa00193f1a169c1e9646004d22044600f71346000001"
+      },
+      "end": {
+        "sequence": 26034,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299989441.718,
+        "relativeMs": 240194,
+        "epoch": 1,
+        "tick": 45678536,
+        "offset": 88,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19215.32421875,
+          "24": 8455.6279296875,
+          "28": 222,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 109,
+        "recordHex": "fa00193f1a16a61e964600831e044605de45080001"
+      }
+    },
+    {
+      "epoch": 1,
+      "handle": 1058603258,
+      "state": "underground",
+      "ticks": 44,
+      "localMsPerTick": 46.2157,
+      "estimatedSeconds": 2.0335,
+      "begin": {
+        "sequence": 26034,
+        "connection": "page:62344.92",
+        "wallTimeMs": 1796299989441.718,
+        "relativeMs": 240194,
+        "epoch": 1,
+        "tick": 45678536,
+        "offset": 88,
+        "handle": 1058603258,
+        "fields": {
+          "23": 19215.32421875,
+          "24": 8455.6279296875,
+          "28": 222,
+          "96": 8
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 109,
+        "recordHex": "fa00193f1a16a61e964600831e044605de45080001"
+      },
+      "end": {
+        "sequence": 26274,
+        "connection": "page:62344.96",
+        "wallTimeMs": 1796299991445.0881,
+        "relativeMs": 242197,
+        "epoch": 1,
+        "tick": 45678580,
+        "offset": 76,
+        "handle": 1058603258,
+        "fields": {
+          "23": 18964.4765625,
+          "24": 8935.90234375,
+          "25": 57090,
+          "28": 177,
+          "96": 0
+        },
+        "boundary": "following-record-checked",
+        "endOffset": 100,
+        "recordHex": "fa00193f1a16f4289446009c9f0b460002df02b145000001"
+      }
+    }
+  ],
+  "motionWindows": [
+    {
+      "handle": 487643602,
+      "beginTick": 45674715,
+      "endTick": 45674761,
+      "positions": [
+        {
+          "sequence": 4060,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299808982.2822,
+          "relativeMs": 59731,
+          "epoch": 1,
+          "tick": 45674716,
+          "offset": 1070,
+          "handle": 487643602,
+          "fields": {
+            "23": 19467.5546875,
+            "24": 19257.0,
+            "25": 44122,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1092,
+          "recordHex": "d2d9101d1a161c1798460000729646005aac46080001"
+        },
+        {
+          "sequence": 4142,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299809685.2368,
+          "relativeMs": 60434,
+          "epoch": 1,
+          "tick": 45674717,
+          "offset": 1088,
+          "handle": 487643602,
+          "fields": {
+            "23": 19453.845703125,
+            "24": 19254.4140625,
+            "25": 45905,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1110,
+          "recordHex": "d2d9101d1a16b1fb974600d46c96460051b346080001"
+        },
+        {
+          "sequence": 4069,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299809074.304,
+          "relativeMs": 59823,
+          "epoch": 1,
+          "tick": 45674718,
+          "offset": 1095,
+          "handle": 487643602,
+          "fields": {
+            "23": 19438.978515625,
+            "24": 19254.87109375,
+            "25": 47663,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1117,
+          "recordHex": "d2d9101d1a16f5dd974600be6d9646002fba46080001"
+        },
+        {
+          "sequence": 4077,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299809136.418,
+          "relativeMs": 59890,
+          "epoch": 1,
+          "tick": 45674719,
+          "offset": 1024,
+          "handle": 487643602,
+          "fields": {
+            "23": 19423.578125,
+            "24": 19258.220703125,
+            "25": 49085,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1046,
+          "recordHex": "d2d9101d1a1628bf9746007174964600bdbf46080001"
+        },
+        {
+          "sequence": 4109,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299809495.2131,
+          "relativeMs": 60244,
+          "epoch": 1,
+          "tick": 45674720,
+          "offset": 1026,
+          "handle": 487643602,
+          "fields": {
+            "23": 19411.3046875,
+            "24": 19265.470703125,
+            "25": 49695
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1045,
+          "recordHex": "d2d9101d1a169ca6974600f1829646001fc201"
+        },
+        {
+          "sequence": 4086,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299809250.956,
+          "relativeMs": 60000,
+          "epoch": 1,
+          "tick": 45674721,
+          "offset": 1032,
+          "handle": 487643602,
+          "fields": {
+            "23": 19399.802734375,
+            "24": 19273.068359375,
+            "25": 49828
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1051,
+          "recordHex": "d2d9101d1a169b8f9746002392964600a4c201"
+        },
+        {
+          "sequence": 4145,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299809685.4568,
+          "relativeMs": 60435,
+          "epoch": 1,
+          "tick": 45674722,
+          "offset": 1032,
+          "handle": 487643602,
+          "fields": {
+            "23": 19391.23828125,
+            "24": 19280.07421875,
+            "25": 50248
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1051,
+          "recordHex": "d2d9101d1a167a7e97460026a096460048c401"
+        },
+        {
+          "sequence": 4093,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299809300.823,
+          "relativeMs": 60050,
+          "epoch": 1,
+          "tick": 45674723,
+          "offset": 1025,
+          "handle": 487643602,
+          "fields": {
+            "23": 19379.646484375,
+            "24": 19287.541015625,
+            "25": 50946
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1044,
+          "recordHex": "d2d9101d1a164b6797460015af96460002c701"
+        },
+        {
+          "sequence": 4098,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299809351.6716,
+          "relativeMs": 60101,
+          "epoch": 1,
+          "tick": 45674724,
+          "offset": 1014,
+          "handle": 487643602,
+          "fields": {
+            "23": 19362.919921875,
+            "24": 19296.27734375,
+            "25": 51862
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1033,
+          "recordHex": "d2d9101d1a16d7459746008ec096460096ca01"
+        },
+        {
+          "sequence": 4114,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299809497.2542,
+          "relativeMs": 60245,
+          "epoch": 1,
+          "tick": 45674725,
+          "offset": 1012,
+          "handle": 487643602,
+          "fields": {
+            "23": 19337.142578125,
+            "24": 19310.408203125,
+            "25": 53032
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1031,
+          "recordHex": "d2d9101d1a164912974600d1dc96460028cf01"
+        },
+        {
+          "sequence": 4158,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299809777.197,
+          "relativeMs": 60526,
+          "epoch": 1,
+          "tick": 45674726,
+          "offset": 1012,
+          "handle": 487643602,
+          "fields": {
+            "23": 19307.568359375,
+            "24": 19329.42578125,
+            "25": 54645
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1031,
+          "recordHex": "d2d9101d1a1623d7964600da0297460075d501"
+        },
+        {
+          "sequence": 4148,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299809685.7966,
+          "relativeMs": 60435,
+          "epoch": 1,
+          "tick": 45674727,
+          "offset": 1007,
+          "handle": 487643602,
+          "fields": {
+            "23": 19282.150390625,
+            "24": 19347.958984375,
+            "25": 56131
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1026,
+          "recordHex": "d2d9101d1a164da4964600eb2797460043db01"
+        },
+        {
+          "sequence": 4125,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299809541.484,
+          "relativeMs": 60290,
+          "epoch": 1,
+          "tick": 45674728,
+          "offset": 1005,
+          "handle": 487643602,
+          "fields": {
+            "23": 19257.439453125,
+            "24": 19356.3046875,
+            "25": 56804
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1024,
+          "recordHex": "d2d9101d1a16e1729646009c38974600e4dd01"
+        },
+        {
+          "sequence": 4173,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299809873.6008,
+          "relativeMs": 60622,
+          "epoch": 1,
+          "tick": 45674729,
+          "offset": 1003,
+          "handle": 487643602,
+          "fields": {
+            "23": 19232.4609375,
+            "24": 19358.404296875,
+            "25": 45490
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1022,
+          "recordHex": "d2d9101d1a16ec40964600cf3c974600b2b101"
+        },
+        {
+          "sequence": 4132,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299809626.686,
+          "relativeMs": 60375,
+          "epoch": 1,
+          "tick": 45674730,
+          "offset": 1003,
+          "handle": 487643602,
+          "fields": {
+            "23": 19206.87890625,
+            "24": 19355.8359375,
+            "25": 44710
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1022,
+          "recordHex": "d2d9101d1a16c20d964600ac37974600a6ae01"
+        },
+        {
+          "sequence": 4161,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299809777.413,
+          "relativeMs": 60526,
+          "epoch": 1,
+          "tick": 45674731,
+          "offset": 999,
+          "handle": 487643602,
+          "fields": {
+            "23": 19180.482421875,
+            "24": 19349.375,
+            "25": 44096
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1018,
+          "recordHex": "d2d9101d1a16f7d8954600c02a97460040ac01"
+        },
+        {
+          "sequence": 4155,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299809776.7837,
+          "relativeMs": 60526,
+          "epoch": 1,
+          "tick": 45674732,
+          "offset": 1003,
+          "handle": 487643602,
+          "fields": {
+            "23": 19154.853515625,
+            "24": 19340.17578125,
+            "25": 43582
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1022,
+          "recordHex": "d2d9101d1a16b5a59546005a189746003eaa01"
+        },
+        {
+          "sequence": 4212,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299810299.061,
+          "relativeMs": 61047,
+          "epoch": 1,
+          "tick": 45674733,
+          "offset": 1001,
+          "handle": 487643602,
+          "fields": {
+            "23": 19130.103515625,
+            "24": 19328.970703125,
+            "25": 43132
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1020,
+          "recordHex": "d2d9101d1a163574954600f1019746007ca801"
+        },
+        {
+          "sequence": 4176,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299809874.0627,
+          "relativeMs": 60622,
+          "epoch": 1,
+          "tick": 45674734,
+          "offset": 1004,
+          "handle": 487643602,
+          "fields": {
+            "23": 19112.453125,
+            "24": 19318.771484375,
+            "25": 42740
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1023,
+          "recordHex": "d2d9101d1a16e8509546008bed964600f4a601"
+        },
+        {
+          "sequence": 4168,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299809850.83,
+          "relativeMs": 60599,
+          "epoch": 1,
+          "tick": 45674735,
+          "offset": 1008,
+          "handle": 487643602,
+          "fields": {
+            "23": 19102.1171875,
+            "24": 19310.076171875,
+            "25": 42381
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1027,
+          "recordHex": "d2d9101d1a163c3c95460027dc9646008da501"
+        },
+        {
+          "sequence": 4181,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299809894.917,
+          "relativeMs": 60644,
+          "epoch": 1,
+          "tick": 45674736,
+          "offset": 1015,
+          "handle": 487643602,
+          "fields": {
+            "23": 19083.28515625,
+            "24": 19295.904296875,
+            "25": 42351
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1034,
+          "recordHex": "d2d9101d1a169216954600cfbf9646006fa501"
+        },
+        {
+          "sequence": 4206,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299810298.212,
+          "relativeMs": 61047,
+          "epoch": 1,
+          "tick": 45674737,
+          "offset": 1010,
+          "handle": 487643602,
+          "fields": {
+            "23": 19067.677734375,
+            "24": 19282.810546875,
+            "25": 42859
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1029,
+          "recordHex": "d2d9101d1a165bf79446009fa59646006ba701"
+        },
+        {
+          "sequence": 4215,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299810299.253,
+          "relativeMs": 61048,
+          "epoch": 1,
+          "tick": 45674738,
+          "offset": 1010,
+          "handle": 487643602,
+          "fields": {
+            "23": 19051.912109375,
+            "24": 19273.826171875,
+            "25": 43741
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1029,
+          "recordHex": "d2d9101d1a16d3d7944600a793964600ddaa01"
+        },
+        {
+          "sequence": 4244,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299810527.5918,
+          "relativeMs": 61276,
+          "epoch": 1,
+          "tick": 45674739,
+          "offset": 1007,
+          "handle": 487643602,
+          "fields": {
+            "23": 19036.876953125,
+            "24": 19278.318359375,
+            "25": 45823
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1026,
+          "recordHex": "d2d9101d1a16c1b9944600a39c964600ffb201"
+        },
+        {
+          "sequence": 4193,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299810085.8618,
+          "relativeMs": 60834,
+          "epoch": 1,
+          "tick": 45674740,
+          "offset": 1020,
+          "handle": 487643602,
+          "fields": {
+            "23": 19032.38671875,
+            "24": 19282.744140625,
+            "25": 48841
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1039,
+          "recordHex": "d2d9101d1a16c6b09446007da5964600c9be01"
+        },
+        {
+          "sequence": 4230,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299810407.937,
+          "relativeMs": 61157,
+          "epoch": 1,
+          "tick": 45674741,
+          "offset": 1013,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.0703125,
+            "24": 19286.162109375,
+            "25": 44094
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1032,
+          "recordHex": "d2d9101d1a1624ac94460053ac9646003eac01"
+        },
+        {
+          "sequence": 4209,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299810298.6606,
+          "relativeMs": 61047,
+          "epoch": 1,
+          "tick": 45674742,
+          "offset": 1007,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.15625,
+            "24": 19289.1171875,
+            "25": 41728
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1026,
+          "recordHex": "d2d9101d1a1650ac9446003cb296460000a301"
+        },
+        {
+          "sequence": 4218,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299810299.409,
+          "relativeMs": 61048,
+          "epoch": 1,
+          "tick": 45674743,
+          "offset": 1007,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.21484375,
+            "24": 19291.17578125,
+            "25": 41818
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1026,
+          "recordHex": "d2d9101d1a166eac9446005ab69646005aa301"
+        },
+        {
+          "sequence": 4247,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299810527.9048,
+          "relativeMs": 61276,
+          "epoch": 1,
+          "tick": 45674744,
+          "offset": 1086,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.259765625,
+            "24": 19292.74609375,
+            "25": 42848
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1105,
+          "recordHex": "d2d9101d1a1685ac9446007eb996460060a701"
+        },
+        {
+          "sequence": 4258,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299810582.194,
+          "relativeMs": 61331,
+          "epoch": 1,
+          "tick": 45674745,
+          "offset": 1075,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.294921875,
+            "24": 19293.974609375,
+            "25": 43723
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1094,
+          "recordHex": "d2d9101d1a1697ac944600f3bb964600cbaa01"
+        },
+        {
+          "sequence": 4233,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299810408.37,
+          "relativeMs": 61157,
+          "epoch": 1,
+          "tick": 45674746,
+          "offset": 1075,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.31640625,
+            "24": 19294.72265625,
+            "25": 44491
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1094,
+          "recordHex": "d2d9101d1a16a2ac94460072bd964600cbad01"
+        },
+        {
+          "sequence": 4227,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299810387.9497,
+          "relativeMs": 61137,
+          "epoch": 1,
+          "tick": 45674747,
+          "offset": 1079,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.33203125,
+            "24": 19295.265625,
+            "25": 45195
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1098,
+          "recordHex": "d2d9101d1a16aaac94460088be9646008bb001"
+        },
+        {
+          "sequence": 4253,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299810549.1519,
+          "relativeMs": 61298,
+          "epoch": 1,
+          "tick": 45674748,
+          "offset": 1079,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.34375,
+            "24": 19295.66015625,
+            "25": 45684
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1098,
+          "recordHex": "d2d9101d1a16b0ac94460052bf96460074b201"
+        },
+        {
+          "sequence": 4250,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299810528.0537,
+          "relativeMs": 61276,
+          "epoch": 1,
+          "tick": 45674749,
+          "offset": 1021,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.3515625,
+            "24": 19295.94921875,
+            "25": 46097
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1040,
+          "recordHex": "d2d9101d1a16b4ac944600e6bf96460011b401"
+        },
+        {
+          "sequence": 4261,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299810582.632,
+          "relativeMs": 61331,
+          "epoch": 1,
+          "tick": 45674750,
+          "offset": 1017,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.357421875,
+            "24": 19296.1640625,
+            "25": 46453
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1036,
+          "recordHex": "d2d9101d1a16b7ac94460054c096460075b501"
+        },
+        {
+          "sequence": 4293,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299810923.439,
+          "relativeMs": 61672,
+          "epoch": 1,
+          "tick": 45674751,
+          "offset": 1017,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.36328125,
+            "24": 19296.337890625,
+            "25": 46763
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1036,
+          "recordHex": "d2d9101d1a16baac944600adc0964600abb601"
+        },
+        {
+          "sequence": 4339,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299811347.7488,
+          "relativeMs": 62096,
+          "epoch": 1,
+          "tick": 45674752,
+          "offset": 1022,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.3671875,
+            "24": 19296.466796875,
+            "25": 47039
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1041,
+          "recordHex": "d2d9101d1a16bcac944600efc0964600bfb701"
+        },
+        {
+          "sequence": 4270,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299810674.895,
+          "relativeMs": 61423,
+          "epoch": 1,
+          "tick": 45674753,
+          "offset": 1024,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.369140625,
+            "24": 19296.552734375,
+            "25": 47313
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1043,
+          "recordHex": "d2d9101d1a16bdac9446001bc1964600d1b801"
+        },
+        {
+          "sequence": 4275,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299810732.9438,
+          "relativeMs": 61481,
+          "epoch": 1,
+          "tick": 45674754,
+          "offset": 1024,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.37109375,
+            "24": 19296.607421875,
+            "25": 47566
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1043,
+          "recordHex": "d2d9101d1a16beac94460037c1964600ceb901"
+        },
+        {
+          "sequence": 4284,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796299810825.958,
+          "relativeMs": 61574,
+          "epoch": 1,
+          "tick": 45674755,
+          "offset": 1015,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.373046875,
+            "24": 19296.642578125,
+            "25": 47778
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1034,
+          "recordHex": "d2d9101d1a16bfac94460049c1964600a2ba01"
+        },
+        {
+          "sequence": 4296,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796299810923.854,
+          "relativeMs": 61672,
+          "epoch": 1,
+          "tick": 45674756,
+          "offset": 1075,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.373046875,
+            "24": 19296.666015625,
+            "25": 47957
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1094,
+          "recordHex": "d2d9101d1a16bfac94460055c196460055bb01"
+        },
+        {
+          "sequence": 4342,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796299811348.086,
+          "relativeMs": 62097,
+          "epoch": 1,
+          "tick": 45674757,
+          "offset": 1113,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.373046875,
+            "24": 19296.6796875,
+            "25": 48109
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1132,
+          "recordHex": "d2d9101d1a16bfac9446005cc1964600edbb01"
+        },
+        {
+          "sequence": 4299,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796299810952.96,
+          "relativeMs": 61702,
+          "epoch": 1,
+          "tick": 45674758,
+          "offset": 1109,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.373046875,
+            "24": 19296.689453125,
+            "25": 48242
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1128,
+          "recordHex": "d2d9101d1a16bfac94460061c196460072bc01"
+        },
+        {
+          "sequence": 4306,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796299811021.7346,
+          "relativeMs": 61771,
+          "epoch": 1,
+          "tick": 45674759,
+          "offset": 1109,
+          "handle": 487643602,
+          "fields": {
+            "23": 19030.373046875,
+            "24": 19296.6953125,
+            "25": 39912
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 1128,
+          "recordHex": "d2d9101d1a16bfac94460064c1964600e89b01"
+        }
+      ]
+    },
+    {
+      "handle": 953635905,
+      "beginTick": 45680341,
+      "endTick": 45680423,
+      "positions": [
+        {
+          "sequence": 36185,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300070765.7388,
+          "relativeMs": 321519,
+          "epoch": 1,
+          "tick": 45680342,
+          "offset": 503,
+          "handle": 953635905,
+          "fields": {
+            "23": 12808.6962890625,
+            "24": 22970.376953125,
+            "25": 45697,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 525,
+          "recordHex": "4154d7381a16c922484600c174b3460081b246080001"
+        },
+        {
+          "sequence": 36170,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300070666.509,
+          "relativeMs": 321420,
+          "epoch": 1,
+          "tick": 45680343,
+          "offset": 569,
+          "handle": 953635905,
+          "fields": {
+            "23": 12794.830078125,
+            "24": 22960.919921875,
+            "25": 43775,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 591,
+          "recordHex": "4154d7381a1652eb474600d761b34600ffaa46080001"
+        },
+        {
+          "sequence": 36203,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300070873.171,
+          "relativeMs": 321627,
+          "epoch": 1,
+          "tick": 45680344,
+          "offset": 564,
+          "handle": 953635905,
+          "fields": {
+            "23": 12777.92578125,
+            "24": 22947.203125,
+            "25": 42255,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 586,
+          "recordHex": "4154d7381a16b4a74746006846b346000fa546080001"
+        },
+        {
+          "sequence": 36179,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300070764.048,
+          "relativeMs": 321517,
+          "epoch": 1,
+          "tick": 45680345,
+          "offset": 564,
+          "handle": 953635905,
+          "fields": {
+            "23": 12758.1298828125,
+            "24": 22928.36328125,
+            "25": 40987,
+            "96": 8
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 586,
+          "recordHex": "4154d7381a168558474600ba20b346001ba046080001"
+        },
+        {
+          "sequence": 36194,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300070872.3071,
+          "relativeMs": 321626,
+          "epoch": 1,
+          "tick": 45680346,
+          "offset": 564,
+          "handle": 953635905,
+          "fields": {
+            "23": 12739.66796875,
+            "24": 22908.796875,
+            "25": 40028
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 583,
+          "recordHex": "4154d7381a16ac0e47460098f9b246005c9c01"
+        },
+        {
+          "sequence": 36200,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300070872.8108,
+          "relativeMs": 321627,
+          "epoch": 1,
+          "tick": 45680347,
+          "offset": 560,
+          "handle": 953635905,
+          "fields": {
+            "23": 12721.6015625,
+            "24": 22888.44140625,
+            "25": 39638
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 579,
+          "recordHex": "4154d7381a1668c6464600e2d0b24600d69a01"
+        },
+        {
+          "sequence": 36206,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300070885.604,
+          "relativeMs": 321639,
+          "epoch": 1,
+          "tick": 45680348,
+          "offset": 504,
+          "handle": 953635905,
+          "fields": {
+            "23": 12702.05859375,
+            "24": 22866.17578125,
+            "25": 39683
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 523,
+          "recordHex": "4154d7381a163c784646005aa4b24600039b01"
+        },
+        {
+          "sequence": 36213,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300070951.3506,
+          "relativeMs": 321705,
+          "epoch": 1,
+          "tick": 45680349,
+          "offset": 497,
+          "handle": 953635905,
+          "fields": {
+            "23": 12687.216796875,
+            "24": 22863.9296875,
+            "25": 40158
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 516,
+          "recordHex": "4154d7381a16de3c464600dc9fb24600de9c01"
+        },
+        {
+          "sequence": 36218,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300070985.485,
+          "relativeMs": 321739,
+          "epoch": 1,
+          "tick": 45680350,
+          "offset": 541,
+          "handle": 953635905,
+          "fields": {
+            "23": 12672.490234375,
+            "24": 22865.89453125,
+            "25": 41110
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 560,
+          "recordHex": "4154d7381a16f601464600caa3b2460096a001"
+        },
+        {
+          "sequence": 36223,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300071018.033,
+          "relativeMs": 321771,
+          "epoch": 1,
+          "tick": 45680351,
+          "offset": 544,
+          "handle": 953635905,
+          "fields": {
+            "23": 12652.078125,
+            "24": 22861.822265625,
+            "25": 42149
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 563,
+          "recordHex": "4154d7381a1650b0454600a59bb24600a5a401"
+        },
+        {
+          "sequence": 36228,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300071059.9277,
+          "relativeMs": 321813,
+          "epoch": 1,
+          "tick": 45680352,
+          "offset": 544,
+          "handle": 953635905,
+          "fields": {
+            "23": 12632.44921875,
+            "24": 22857.6640625,
+            "25": 43567
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 563,
+          "recordHex": "4154d7381a16cc614546005493b246002faa01"
+        },
+        {
+          "sequence": 36233,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300071102.3818,
+          "relativeMs": 321855,
+          "epoch": 1,
+          "tick": 45680353,
+          "offset": 553,
+          "handle": 953635905,
+          "fields": {
+            "23": 12615.3427734375,
+            "24": 22857.88671875,
+            "25": 45220
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 572,
+          "recordHex": "4154d7381a165f1d454600c693b24600a4b001"
+        },
+        {
+          "sequence": 36240,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300071166.7358,
+          "relativeMs": 321920,
+          "epoch": 1,
+          "tick": 45680354,
+          "offset": 556,
+          "handle": 953635905,
+          "fields": {
+            "23": 12593.6201171875,
+            "24": 22857.6640625,
+            "25": 47005
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 575,
+          "recordHex": "4154d7381a167bc64446005493b246009db701"
+        },
+        {
+          "sequence": 36247,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300071230.594,
+          "relativeMs": 321984,
+          "epoch": 1,
+          "tick": 45680355,
+          "offset": 537,
+          "handle": 953635905,
+          "fields": {
+            "23": 12560.4912109375,
+            "24": 22859.78125,
+            "25": 48737
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 556,
+          "recordHex": "4154d7381a16f7414446009097b2460061be01"
+        },
+        {
+          "sequence": 36253,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300071267.431,
+          "relativeMs": 322021,
+          "epoch": 1,
+          "tick": 45680356,
+          "offset": 531,
+          "handle": 953635905,
+          "fields": {
+            "23": 12525.2080078125,
+            "24": 22865.76953125,
+            "25": 50791
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 550,
+          "recordHex": "4154d7381a16d5b44346008aa3b2460067c601"
+        },
+        {
+          "sequence": 36264,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300071396.2966,
+          "relativeMs": 322156,
+          "epoch": 1,
+          "tick": 45680357,
+          "offset": 533,
+          "handle": 953635905,
+          "fields": {
+            "23": 12489.2255859375,
+            "24": 22875.66015625,
+            "25": 52484
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 552,
+          "recordHex": "4154d7381a16e72443460052b7b2460004cd01"
+        },
+        {
+          "sequence": 36267,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300071396.773,
+          "relativeMs": 322156,
+          "epoch": 1,
+          "tick": 45680358,
+          "offset": 524,
+          "handle": 953635905,
+          "fields": {
+            "23": 12459.7978515625,
+            "24": 22885.8359375,
+            "25": 53588
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 543,
+          "recordHex": "4154d7381a1631af424600accbb2460054d101"
+        },
+        {
+          "sequence": 36272,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300071406.1257,
+          "relativeMs": 322159,
+          "epoch": 1,
+          "tick": 45680359,
+          "offset": 519,
+          "handle": 953635905,
+          "fields": {
+            "23": 12431.28515625,
+            "24": 22897.111328125,
+            "25": 53952
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 538,
+          "recordHex": "4154d7381a16243d42460039e2b24600c0d201"
+        },
+        {
+          "sequence": 36277,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300071455.334,
+          "relativeMs": 322214,
+          "epoch": 1,
+          "tick": 45680360,
+          "offset": 516,
+          "handle": 953635905,
+          "fields": {
+            "23": 12399.9921875,
+            "24": 22911.26171875,
+            "25": 54047
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 535,
+          "recordHex": "4154d7381a16f8bf41460086feb246001fd301"
+        },
+        {
+          "sequence": 36282,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300071492.661,
+          "relativeMs": 322246,
+          "epoch": 1,
+          "tick": 45680361,
+          "offset": 516,
+          "handle": 953635905,
+          "fields": {
+            "23": 12372.556640625,
+            "24": 22925.517578125,
+            "25": 54593
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 535,
+          "recordHex": "4154d7381a163a52414600091bb3460041d501"
+        },
+        {
+          "sequence": 36287,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300071536.8428,
+          "relativeMs": 322290,
+          "epoch": 1,
+          "tick": 45680362,
+          "offset": 510,
+          "handle": 953635905,
+          "fields": {
+            "23": 12344.8984375,
+            "24": 22942.603515625,
+            "25": 55444
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 529,
+          "recordHex": "4154d7381a1698e3404600353db3460094d801"
+        },
+        {
+          "sequence": 36327,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300071921.354,
+          "relativeMs": 322675,
+          "epoch": 1,
+          "tick": 45680363,
+          "offset": 508,
+          "handle": 953635905,
+          "fields": {
+            "23": 12319.9609375,
+            "24": 22961.203125,
+            "25": 56645
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 527,
+          "recordHex": "4154d7381a16d87f4046006862b3460045dd01"
+        },
+        {
+          "sequence": 36296,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300071630.8557,
+          "relativeMs": 322384,
+          "epoch": 1,
+          "tick": 45680364,
+          "offset": 516,
+          "handle": 953635905,
+          "fields": {
+            "23": 12297.505859375,
+            "24": 22981.685546875,
+            "25": 57967
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 535,
+          "recordHex": "4154d7381a1606264046005f8bb346006fe201"
+        },
+        {
+          "sequence": 36301,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300071673.935,
+          "relativeMs": 322427,
+          "epoch": 1,
+          "tick": 45680365,
+          "offset": 516,
+          "handle": 953635905,
+          "fields": {
+            "23": 12277.1943359375,
+            "24": 23004.6796875,
+            "25": 59328
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 535,
+          "recordHex": "4154d7381a16c7d43f46005cb9b34600c0e701"
+        },
+        {
+          "sequence": 36308,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300071721.049,
+          "relativeMs": 322474,
+          "epoch": 1,
+          "tick": 45680366,
+          "offset": 518,
+          "handle": 953635905,
+          "fields": {
+            "23": 12258.1640625,
+            "24": 23032.212890625,
+            "25": 60658
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 537,
+          "recordHex": "4154d7381a16a8883f46006df0b34600f2ec01"
+        },
+        {
+          "sequence": 36313,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300071760.3389,
+          "relativeMs": 322514,
+          "epoch": 1,
+          "tick": 45680367,
+          "offset": 518,
+          "handle": 953635905,
+          "fields": {
+            "23": 12241.642578125,
+            "24": 23063.203125,
+            "25": 61939
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 537,
+          "recordHex": "4154d7381a1692463f4600682eb44600f3f101"
+        },
+        {
+          "sequence": 36333,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300071921.6409,
+          "relativeMs": 322675,
+          "epoch": 1,
+          "tick": 45680368,
+          "offset": 565,
+          "handle": 953635905,
+          "fields": {
+            "23": 12228.8134765625,
+            "24": 23093.330078125,
+            "25": 62913
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 584,
+          "recordHex": "4154d7381a1641133f4600a96ab44600c1f501"
+        },
+        {
+          "sequence": 36324,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300071921.0818,
+          "relativeMs": 322674,
+          "epoch": 1,
+          "tick": 45680369,
+          "offset": 563,
+          "handle": 953635905,
+          "fields": {
+            "23": 12217.1513671875,
+            "24": 23126.26171875,
+            "25": 63329
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 582,
+          "recordHex": "4154d7381a169be43e460086acb4460061f701"
+        },
+        {
+          "sequence": 36330,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300071921.739,
+          "relativeMs": 322675,
+          "epoch": 1,
+          "tick": 45680370,
+          "offset": 616,
+          "handle": 953635905,
+          "fields": {
+            "23": 12206.3544921875,
+            "24": 23159.171875,
+            "25": 63340
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 635,
+          "recordHex": "4154d7381a166bb93e460058eeb446006cf701"
+        },
+        {
+          "sequence": 36338,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300071945.662,
+          "relativeMs": 322699,
+          "epoch": 1,
+          "tick": 45680371,
+          "offset": 663,
+          "handle": 953635905,
+          "fields": {
+            "23": 12195.7080078125,
+            "24": 23189.888671875,
+            "25": 62745
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 682,
+          "recordHex": "4154d7381a16d58e3e4600c72bb5460019f501"
+        },
+        {
+          "sequence": 36377,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300072291.8057,
+          "relativeMs": 323056,
+          "epoch": 1,
+          "tick": 45680372,
+          "offset": 663,
+          "handle": 953635905,
+          "fields": {
+            "23": 12182.8427734375,
+            "24": 23221.19140625,
+            "25": 61660
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 682,
+          "recordHex": "4154d7381a165f5b3e4600626ab54600dcf001"
+        },
+        {
+          "sequence": 36347,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300072037.4192,
+          "relativeMs": 322791,
+          "epoch": 1,
+          "tick": 45680373,
+          "offset": 632,
+          "handle": 953635905,
+          "fields": {
+            "23": 12173.8740234375,
+            "24": 23208.046875,
+            "25": 60161
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 651,
+          "recordHex": "4154d7381a167f373e46001850b5460001eb01"
+        },
+        {
+          "sequence": 36352,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300072084.9988,
+          "relativeMs": 322838,
+          "epoch": 1,
+          "tick": 45680374,
+          "offset": 679,
+          "handle": 953635905,
+          "fields": {
+            "23": 12159.994140625,
+            "24": 23205.0,
+            "25": 58160
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 698,
+          "recordHex": "4154d7381a16faff3d4600004ab5460030e301"
+        },
+        {
+          "sequence": 36357,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300072133.53,
+          "relativeMs": 322887,
+          "epoch": 1,
+          "tick": 45680375,
+          "offset": 645,
+          "handle": 953635905,
+          "fields": {
+            "23": 12143.330078125,
+            "24": 23208.134765625,
+            "25": 56773
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 664,
+          "recordHex": "4154d7381a1652bd3d46004550b54600c5dd01"
+        },
+        {
+          "sequence": 36364,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300072169.635,
+          "relativeMs": 322923,
+          "epoch": 1,
+          "tick": 45680376,
+          "offset": 614,
+          "handle": 953635905,
+          "fields": {
+            "23": 12124.447265625,
+            "24": 23213.525390625,
+            "25": 55119
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 633,
+          "recordHex": "4154d7381a16ca713d46000d5bb546004fd701"
+        },
+        {
+          "sequence": 36380,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300072292.1306,
+          "relativeMs": 323056,
+          "epoch": 1,
+          "tick": 45680377,
+          "offset": 614,
+          "handle": 953635905,
+          "fields": {
+            "23": 12101.8076171875,
+            "24": 23219.54296875,
+            "25": 53367
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 633,
+          "recordHex": "4154d7381a163b173d46001667b5460077d001"
+        },
+        {
+          "sequence": 36371,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300072254.073,
+          "relativeMs": 323007,
+          "epoch": 1,
+          "tick": 45680378,
+          "offset": 614,
+          "handle": 953635905,
+          "fields": {
+            "23": 12076.8388671875,
+            "24": 23224.408203125,
+            "25": 51545
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 633,
+          "recordHex": "4154d7381a165bb33c4600d170b5460059c901"
+        },
+        {
+          "sequence": 36383,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300072298.1157,
+          "relativeMs": 323056,
+          "epoch": 1,
+          "tick": 45680379,
+          "offset": 577,
+          "handle": 953635905,
+          "fields": {
+            "23": 12046.310546875,
+            "24": 23227.244140625,
+            "25": 49820
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 596,
+          "recordHex": "4154d7381a163e393c46007d76b546009cc201"
+        },
+        {
+          "sequence": 36390,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300072348.9832,
+          "relativeMs": 323102,
+          "epoch": 1,
+          "tick": 45680380,
+          "offset": 574,
+          "handle": 953635905,
+          "fields": {
+            "23": 12014.8505859375,
+            "24": 23226.91796875,
+            "25": 48187
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 593,
+          "recordHex": "4154d7381a1667bb3b4600d675b546003bbc01"
+        },
+        {
+          "sequence": 36401,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300072444.08,
+          "relativeMs": 323197,
+          "epoch": 1,
+          "tick": 45680381,
+          "offset": 574,
+          "handle": 953635905,
+          "fields": {
+            "23": 11986.916015625,
+            "24": 23224.318359375,
+            "25": 46936
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 593,
+          "recordHex": "4154d7381a16aa4b3b4600a370b5460058b701"
+        },
+        {
+          "sequence": 36398,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300072443.72,
+          "relativeMs": 323197,
+          "epoch": 1,
+          "tick": 45680382,
+          "offset": 578,
+          "handle": 953635905,
+          "fields": {
+            "23": 11957.0283203125,
+            "24": 23219.509765625,
+            "25": 46222
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 597,
+          "recordHex": "4154d7381a161dd43a46000567b546008eb401"
+        },
+        {
+          "sequence": 36406,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300072482.0308,
+          "relativeMs": 323236,
+          "epoch": 1,
+          "tick": 45680383,
+          "offset": 578,
+          "handle": 953635905,
+          "fields": {
+            "23": 11925.1259765625,
+            "24": 23212.3125,
+            "25": 45933
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 597,
+          "recordHex": "4154d7381a1681543a4600a058b546006db301"
+        },
+        {
+          "sequence": 36414,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300072521.5828,
+          "relativeMs": 323275,
+          "epoch": 1,
+          "tick": 45680384,
+          "offset": 625,
+          "handle": 953635905,
+          "fields": {
+            "23": 11893.1083984375,
+            "24": 23202.654296875,
+            "25": 45434
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 644,
+          "recordHex": "4154d7381a166fd43946004f45b546007ab101"
+        },
+        {
+          "sequence": 36419,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300072576.201,
+          "relativeMs": 323329,
+          "epoch": 1,
+          "tick": 45680385,
+          "offset": 630,
+          "handle": 953635905,
+          "fields": {
+            "23": 11862.6591796875,
+            "24": 23190.55078125,
+            "25": 44495
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 649,
+          "recordHex": "4154d7381a16a35a3946001a2db54600cfad01"
+        },
+        {
+          "sequence": 36424,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300072612.925,
+          "relativeMs": 323367,
+          "epoch": 1,
+          "tick": 45680386,
+          "offset": 630,
+          "handle": 953635905,
+          "fields": {
+            "23": 11833.890625,
+            "24": 23175.560546875,
+            "25": 43230
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 649,
+          "recordHex": "4154d7381a1690e73846001f0fb54600dea801"
+        },
+        {
+          "sequence": 36429,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300072648.137,
+          "relativeMs": 323402,
+          "epoch": 1,
+          "tick": 45680387,
+          "offset": 630,
+          "handle": 953635905,
+          "fields": {
+            "23": 11806.8291015625,
+            "24": 23163.03125,
+            "25": 41752
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 649,
+          "recordHex": "4154d7381a16517b38460010f6b4460018a301"
+        },
+        {
+          "sequence": 36434,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300072687.144,
+          "relativeMs": 323441,
+          "epoch": 1,
+          "tick": 45680388,
+          "offset": 679,
+          "handle": 953635905,
+          "fields": {
+            "23": 11779.8515625,
+            "24": 23151.654296875,
+            "25": 45808
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 698,
+          "recordHex": "4154d7381a16680f3846004fdfb44600f0b201"
+        },
+        {
+          "sequence": 36484,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300073136.4058,
+          "relativeMs": 323890,
+          "epoch": 1,
+          "tick": 45680389,
+          "offset": 738,
+          "handle": 953635905,
+          "fields": {
+            "23": 11752.021484375,
+            "24": 23140.767578125,
+            "25": 45891
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 757,
+          "recordHex": "4154d7381a1616a037460089c9b4460043b301"
+        },
+        {
+          "sequence": 36443,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300072777.361,
+          "relativeMs": 323531,
+          "epoch": 1,
+          "tick": 45680390,
+          "offset": 731,
+          "handle": 953635905,
+          "fields": {
+            "23": 11723.8466796875,
+            "24": 23130.37890625,
+            "25": 45947
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 750,
+          "recordHex": "4154d7381a16632f374600c2b4b446007bb301"
+        },
+        {
+          "sequence": 36448,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300072813.1863,
+          "relativeMs": 323567,
+          "epoch": 1,
+          "tick": 45680391,
+          "offset": 734,
+          "handle": 953635905,
+          "fields": {
+            "23": 11694.8447265625,
+            "24": 23120.166015625,
+            "25": 45983
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 753,
+          "recordHex": "4154d7381a1661bb36460055a0b446009fb301"
+        },
+        {
+          "sequence": 36453,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300072857.2598,
+          "relativeMs": 323611,
+          "epoch": 1,
+          "tick": 45680392,
+          "offset": 739,
+          "handle": 953635905,
+          "fields": {
+            "23": 11665.50390625,
+            "24": 23110.1796875,
+            "25": 46001
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 758,
+          "recordHex": "4154d7381a1604463646005c8cb44600b1b301"
+        },
+        {
+          "sequence": 36464,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300072969.506,
+          "relativeMs": 323723,
+          "epoch": 1,
+          "tick": 45680393,
+          "offset": 739,
+          "handle": 953635905,
+          "fields": {
+            "23": 11634.326171875,
+            "24": 23099.8203125,
+            "25": 46003
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 758,
+          "recordHex": "4154d7381a164ec9354600a477b44600b3b301"
+        },
+        {
+          "sequence": 36487,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300073136.764,
+          "relativeMs": 323890,
+          "epoch": 1,
+          "tick": 45680394,
+          "offset": 677,
+          "handle": 953635905,
+          "fields": {
+            "23": 11603.490234375,
+            "24": 23089.69140625,
+            "25": 45985
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 696,
+          "recordHex": "4154d7381a16f64d3546006263b44600a1b301"
+        },
+        {
+          "sequence": 36467,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300073000.0952,
+          "relativeMs": 323753,
+          "epoch": 1,
+          "tick": 45680395,
+          "offset": 677,
+          "handle": 953635905,
+          "fields": {
+            "23": 11573.03125,
+            "24": 23079.666015625,
+            "25": 45925
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 696,
+          "recordHex": "4154d7381a1620d4344600554fb4460065b301"
+        },
+        {
+          "sequence": 36619,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300074395.8672,
+          "relativeMs": 325149,
+          "epoch": 1,
+          "tick": 45680396,
+          "offset": 725,
+          "handle": 953635905,
+          "fields": {
+            "23": 11542.0947265625,
+            "24": 23069.3203125,
+            "25": 45819
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 744,
+          "recordHex": "4154d7381a166158344600a43ab44600fbb201"
+        },
+        {
+          "sequence": 36474,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300073074.1558,
+          "relativeMs": 323828,
+          "epoch": 1,
+          "tick": 45680397,
+          "offset": 734,
+          "handle": 953635905,
+          "fields": {
+            "23": 11510.212890625,
+            "24": 23058.3203125,
+            "25": 45665
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 753,
+          "recordHex": "4154d7381a16dad8334600a424b4460061b201"
+        },
+        {
+          "sequence": 36481,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300073126.935,
+          "relativeMs": 323880,
+          "epoch": 1,
+          "tick": 45680398,
+          "offset": 709,
+          "handle": 953635905,
+          "fields": {
+            "23": 11480.310546875,
+            "24": 23047.513671875,
+            "25": 45455
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 728,
+          "recordHex": "4154d7381a163e61334600070fb446008fb101"
+        },
+        {
+          "sequence": 36496,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300073224.3108,
+          "relativeMs": 323977,
+          "epoch": 1,
+          "tick": 45680399,
+          "offset": 756,
+          "handle": 953635905,
+          "fields": {
+            "23": 11450.3310546875,
+            "24": 23035.98046875,
+            "25": 45164
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 775,
+          "recordHex": "4154d7381a1653e9324600f6f7b346006cb001"
+        },
+        {
+          "sequence": 36530,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300073590.016,
+          "relativeMs": 324343,
+          "epoch": 1,
+          "tick": 45680400,
+          "offset": 756,
+          "handle": 953635905,
+          "fields": {
+            "23": 11421.6318359375,
+            "24": 23024.017578125,
+            "25": 44802
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 775,
+          "recordHex": "4154d7381a16877632460009e0b3460002af01"
+        },
+        {
+          "sequence": 36622,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300074396.218,
+          "relativeMs": 325150,
+          "epoch": 1,
+          "tick": 45680401,
+          "offset": 724,
+          "handle": 953635905,
+          "fields": {
+            "23": 11391.3173828125,
+            "24": 23009.98046875,
+            "25": 44312
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 743,
+          "recordHex": "4154d7381a1645fd314600f6c3b3460018ad01"
+        },
+        {
+          "sequence": 36565,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300074017.9807,
+          "relativeMs": 324778,
+          "epoch": 1,
+          "tick": 45680402,
+          "offset": 706,
+          "handle": 953635905,
+          "fields": {
+            "23": 11357.640625,
+            "24": 22991.93359375,
+            "25": 43680
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 725,
+          "recordHex": "4154d7381a169076314600de9fb34600a0aa01"
+        },
+        {
+          "sequence": 36507,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300073369.501,
+          "relativeMs": 324135,
+          "epoch": 1,
+          "tick": 45680403,
+          "offset": 787,
+          "handle": 953635905,
+          "fields": {
+            "23": 11324.51953125,
+            "24": 22970.091796875,
+            "25": 42760
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 806,
+          "recordHex": "4154d7381a1614f23046002f74b3460008a701"
+        },
+        {
+          "sequence": 36521,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300073491.3396,
+          "relativeMs": 324247,
+          "epoch": 1,
+          "tick": 45680404,
+          "offset": 762,
+          "handle": 953635905,
+          "fields": {
+            "23": 11298.876953125,
+            "24": 22947.251953125,
+            "25": 41207
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 781,
+          "recordHex": "4154d7381a16828b3046008146b34600f7a001"
+        },
+        {
+          "sequence": 36533,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300073590.355,
+          "relativeMs": 324343,
+          "epoch": 1,
+          "tick": 45680405,
+          "offset": 762,
+          "handle": 953635905,
+          "fields": {
+            "23": 11281.9248046875,
+            "24": 22932.15234375,
+            "25": 38303
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 781,
+          "recordHex": "4154d7381a16b3473046004e28b346009f9501"
+        },
+        {
+          "sequence": 36632,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300074541.58,
+          "relativeMs": 325295,
+          "epoch": 1,
+          "tick": 45680406,
+          "offset": 800,
+          "handle": 953635905,
+          "fields": {
+            "23": 11268.1689453125,
+            "24": 22919.900390625,
+            "25": 31662
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 819,
+          "recordHex": "4154d7381a16ad10304600cd0fb34600ae7b01"
+        },
+        {
+          "sequence": 36574,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300074018.609,
+          "relativeMs": 324779,
+          "epoch": 1,
+          "tick": 45680407,
+          "offset": 795,
+          "handle": 953635905,
+          "fields": {
+            "23": 11259.3251953125,
+            "24": 22912.0234375,
+            "25": 23758
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 814,
+          "recordHex": "4154d7381a164ded2f46000c00b34600ce5c01"
+        },
+        {
+          "sequence": 36538,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300073650.712,
+          "relativeMs": 324404,
+          "epoch": 1,
+          "tick": 45680408,
+          "offset": 709,
+          "handle": 953635905,
+          "fields": {
+            "23": 11253.6396484375,
+            "24": 22906.958984375,
+            "25": 23209
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 728,
+          "recordHex": "4154d7381a168fd62f4600ebf5b24600a95a01"
+        },
+        {
+          "sequence": 36545,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300073701.095,
+          "relativeMs": 324454,
+          "epoch": 1,
+          "tick": 45680409,
+          "offset": 745,
+          "handle": 953635905,
+          "fields": {
+            "23": 11249.984375,
+            "24": 22903.703125,
+            "25": 27189
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 764,
+          "recordHex": "4154d7381a16f0c72f460068efb24600356a01"
+        },
+        {
+          "sequence": 36552,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300073765.818,
+          "relativeMs": 324519,
+          "epoch": 1,
+          "tick": 45680410,
+          "offset": 748,
+          "handle": 953635905,
+          "fields": {
+            "23": 11247.634765625,
+            "24": 22901.609375,
+            "25": 31797
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 767,
+          "recordHex": "4154d7381a168abe2f460038ebb24600357c01"
+        },
+        {
+          "sequence": 36635,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300074541.867,
+          "relativeMs": 325296,
+          "epoch": 1,
+          "tick": 45680411,
+          "offset": 710,
+          "handle": 953635905,
+          "fields": {
+            "23": 11246.1240234375,
+            "24": 22900.263671875,
+            "25": 34738
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 729,
+          "recordHex": "4154d7381a167fb82f460087e8b24600b28701"
+        },
+        {
+          "sequence": 36586,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300074097.0688,
+          "relativeMs": 324850,
+          "epoch": 1,
+          "tick": 45680412,
+          "offset": 704,
+          "handle": 953635905,
+          "fields": {
+            "23": 11245.15234375,
+            "24": 22899.3984375,
+            "25": 36381
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 723,
+          "recordHex": "4154d7381a169cb42f4600cce6b246001d8e01"
+        },
+        {
+          "sequence": 36571,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300074018.606,
+          "relativeMs": 324779,
+          "epoch": 1,
+          "tick": 45680413,
+          "offset": 704,
+          "handle": 953635905,
+          "fields": {
+            "23": 11244.5283203125,
+            "24": 22898.841796875,
+            "25": 37347
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 723,
+          "recordHex": "4154d7381a161db22f4600afe5b24600e39101"
+        },
+        {
+          "sequence": 36568,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300074018.5637,
+          "relativeMs": 324779,
+          "epoch": 1,
+          "tick": 45680414,
+          "offset": 661,
+          "handle": 953635905,
+          "fields": {
+            "23": 11244.126953125,
+            "24": 22898.484375,
+            "25": 37961
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 680,
+          "recordHex": "4154d7381a1682b02f4600f8e4b24600499401"
+        },
+        {
+          "sequence": 36579,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300074055.849,
+          "relativeMs": 324809,
+          "epoch": 1,
+          "tick": 45680415,
+          "offset": 664,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.869140625,
+            "24": 22898.25390625,
+            "25": 38377
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 683,
+          "recordHex": "4154d7381a167aaf2f460082e4b24600e99501"
+        },
+        {
+          "sequence": 36638,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300074542.0662,
+          "relativeMs": 325296,
+          "epoch": 1,
+          "tick": 45680416,
+          "offset": 673,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.703125,
+            "24": 22898.10546875,
+            "25": 38675
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 692,
+          "recordHex": "4154d7381a16d0ae2f460036e4b24600139701"
+        },
+        {
+          "sequence": 36594,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300074169.681,
+          "relativeMs": 324923,
+          "epoch": 1,
+          "tick": 45680417,
+          "offset": 720,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.5966796875,
+            "24": 22898.009765625,
+            "25": 38897
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 739,
+          "recordHex": "4154d7381a1663ae2f460005e4b24600f19701"
+        },
+        {
+          "sequence": 36600,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300074237.0278,
+          "relativeMs": 324990,
+          "epoch": 1,
+          "tick": 45680418,
+          "offset": 767,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.5283203125,
+            "24": 22897.94921875,
+            "25": 39068
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 786,
+          "recordHex": "4154d7381a161dae2f4600e6e3b246009c9801"
+        },
+        {
+          "sequence": 36607,
+          "connection": "page:62344.95",
+          "wallTimeMs": 1796300074297.0708,
+          "relativeMs": 325050,
+          "epoch": 1,
+          "tick": 45680419,
+          "offset": 780,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.484375,
+            "24": 22897.91015625,
+            "25": 39204
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 799,
+          "recordHex": "4154d7381a16f0ad2f4600d2e3b24600249901"
+        },
+        {
+          "sequence": 36614,
+          "connection": "page:62344.96",
+          "wallTimeMs": 1796300074358.5068,
+          "relativeMs": 325112,
+          "epoch": 1,
+          "tick": 45680420,
+          "offset": 774,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.4560546875,
+            "24": 22897.884765625,
+            "25": 39313
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 793,
+          "recordHex": "4154d7381a16d3ad2f4600c5e3b24600919901"
+        },
+        {
+          "sequence": 36651,
+          "connection": "page:62344.92",
+          "wallTimeMs": 1796300074606.4421,
+          "relativeMs": 325360,
+          "epoch": 1,
+          "tick": 45680421,
+          "offset": 765,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.4375,
+            "24": 22897.869140625,
+            "25": 39404
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 784,
+          "recordHex": "4154d7381a16c0ad2f4600bde3b24600ec9901"
+        },
+        {
+          "sequence": 36641,
+          "connection": "page:62344.93",
+          "wallTimeMs": 1796300074542.2178,
+          "relativeMs": 325296,
+          "epoch": 1,
+          "tick": 45680422,
+          "offset": 791,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.42578125,
+            "24": 22897.859375,
+            "25": 39480
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 810,
+          "recordHex": "4154d7381a16b4ad2f4600b8e3b24600389a01"
+        },
+        {
+          "sequence": 36629,
+          "connection": "page:62344.94",
+          "wallTimeMs": 1796300074541.2559,
+          "relativeMs": 325295,
+          "epoch": 1,
+          "tick": 45680423,
+          "offset": 748,
+          "handle": 953635905,
+          "fields": {
+            "23": 11243.41796875,
+            "24": 22897.853515625,
+            "25": 39544,
+            "96": 0
+          },
+          "boundary": "following-record-checked",
+          "endOffset": 770,
+          "recordHex": "4154d7381a16acad2f4600b5e3b24600789a46000001"
+        }
+      ]
+    }
+  ]
+}

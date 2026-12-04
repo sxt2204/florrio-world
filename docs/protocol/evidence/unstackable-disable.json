@@ -52,7 +52,7 @@
     "selection": "For each owner and Unstackable petal kind, enable the highest rarity; equal rarity chooses the first equipped slot. The winner remains selected while recharging.",
     "disabledState": "Erase the equipped contact body without invoking break, summon, explosion or death behavior. Suspend ability and recharge updates; passive bonuses do not apply.",
     "reenabling": "The user requirement added on 2026-12-03 is authoritative: re-enabling starts the complete reload from zero progress. It does not resume the old body, old health or partially completed reload. Root starts accumulating new layers only after its fresh reload.",
-    "projection": "Session projects disabled=true as field17=2 through the frozen client's native slot overlay. Health, recharge and Root counter retain their separate native fields."
+    "projection": "Ordinary suppression and redundant Unstackable copies both send field19=0 with field17 bit1 clear, using the frozen native recharge mask for fully dark slots. Field17 bit1 (the red cross) is reserved for Super+ mob special attacks, per the user clarification on 2026-12-04. Health and Root counter retain their separate native fields."
   },
   "limits": [
     "The audited sparse recording candidates contained field17 values 0 and 1. Value 2 is established by the frozen native renderer, not directly observed in these candidate samples.",
@@ -64,7 +64,10 @@
     "tests/native/petal_recording_test.cpp: unstackable_selection_and_recharge",
     "tests/native/petal_recording_test.cpp: disabling_resets_petals_without_break_effects",
     "tests/native/petal_recording_test.cpp: nonextending_attack_petals",
-    "tests/native/petal_recording_test.cpp: shell_shield_and_shovel_burrow"
+    "tests/native/petal_recording_test.cpp: shell_shield_and_shovel_burrow",
+    "tests/native/world_session_test.cpp: root_counter_projection",
+    "tools/client/world-features-test.mjs: duplicate Root native recharge records",
+    "tools/client/worm-test.mjs: ordinary suppression native recharge mask"
   ],
   "watTool": "WABT wasm2wat"
 }

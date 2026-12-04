@@ -181,6 +181,18 @@ class RecordingTests(unittest.TestCase):
 
 
 class EntityTests(unittest.TestCase):
+    def test_worm_effect_flags_from_recorded_transition(self):
+        evidence = json.loads((ROOT / 'docs/protocol/evidence/worm-cycle.json').read_text())
+        for tick, expected in ((45676429, 8), (45676470, 0)):
+            sample = next(endpoint for interval in evidence['intervals']
+                          for endpoint in (interval['begin'], interval['end'])
+                          if endpoint['handle'] == 0x3daeb424 and endpoint['tick'] == tick)
+            data = bytes.fromhex(sample['recordHex'])
+            record = sparse_record(data, 0)
+            self.assertNotIn('error', record)
+            self.assertEqual(record['fields']['96'], expected)
+            self.assertEqual(record['endOffset'], len(data))
+
     def test_eight_radii_from_real_recording_bytes(self):
         fixture = json.loads((ROOT / 'tests/fixtures/target-dummy-records.json').read_text())
         self.assertEqual(len(fixture['samples']), 8)

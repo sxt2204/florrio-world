@@ -897,6 +897,9 @@ void WorldInstance::update_mobs(double dt) {
       const auto& behavior = catalog_->mob_behavior(mob.mob);
       brain.behavior = behavior.defined ? &behavior : &fallback_behavior(definition.ai);
       brain.underground = mob.mob == Mob::worm;
+      if (brain.underground) {
+        brain.burrow_until = elapsed_ + brain.behavior->mechanic("burrowSeconds", 2.0);
+      }
       brain.home = body->position;
       brain.wander_direction = {1, 0};
       brain.wander_until = elapsed_ + 1.0;
@@ -1231,8 +1234,20 @@ void WorldInstance::update_mobs(double dt) {
       }
     }
 
-    // A surfaced Worm stays fixed for its attack window, even if its target
-    // leaves or hides. Only after that window does it resume underground motion.
+    // Once underneath the target, commit to that spot for the windup and strike.
+    // Field 96 stays buried during the windup; field 86 is independent aggro state.
+    if (mob.mob == Mob::worm && brain.underground && brain.surface_at > 0) {
+      brain.movement_velocity = {};
+      if (elapsed_ >= brain.surface_at) {
+        brain.underground = false;
+        brain.surface_at = 0;
+        brain.burrow_until = elapsed_ + value.mechanic("surfaceSeconds", 1.5);
+        record("mob-surface", entity, body->life, body->position, 0, "burrow");
+      }
+      update_mob_attack(entity, mob, brain, placement);
+      continue;
+    }
+    // A surfaced Worm stays fixed even if its target leaves or hides.
     if (mob.mob == Mob::worm && !brain.underground) {
       brain.movement_velocity = {};
       if (elapsed_ < brain.burrow_until) {
@@ -1240,7 +1255,7 @@ void WorldInstance::update_mobs(double dt) {
         continue;
       }
       brain.underground = true;
-      brain.burrow_until = elapsed_ + value.mechanic("burrowSeconds", 1.4);
+      brain.burrow_until = elapsed_ + value.mechanic("burrowSeconds", 2.0);
       record("mob-burrow", entity, body->life, body->position, 0, "burrow");
     }
 
@@ -1402,18 +1417,12 @@ void WorldInstance::update_mobs(double dt) {
           // target entirely between samples. Do not overshoot a stationary flower.
           advance_motion(direction * std::min(speed, distance / dt));
           const double remaining = (target_body->position - body->position).length();
-          if (remaining <= surface_range && elapsed_ >= brain.burrow_until) {
-            brain.underground = false;
+          if (remaining <= surface_range) {
             brain.movement_velocity = {};
-            brain.burrow_until = elapsed_ + value.mechanic("surfaceSeconds", 1.0);
-            record("mob-surface", entity, body->life, body->position, 0, "burrow");
-          }
-        } else {
-          brain.movement_velocity = {};
-          if (elapsed_ >= brain.burrow_until) {
-            brain.underground = true;
-            brain.burrow_until = elapsed_ + value.mechanic("burrowSeconds", 1.4);
-            record("mob-burrow", entity, body->life, body->position, 0, "burrow");
+            brain.surface_at = std::max(brain.burrow_until,
+                elapsed_ + value.mechanic("surfaceWindupSeconds", 1.0));
+            record("mob-burrow-wait", entity, body->life, body->position,
+                   brain.surface_at - elapsed_, "burrow");
           }
         }
         break;

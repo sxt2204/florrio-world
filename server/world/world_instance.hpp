@@ -162,6 +162,7 @@ struct MobBrain {
   core::Vec2 dash_direction{1, 0};
   bool underground{};
   double burrow_until{};
+  double surface_at{};
   double trail_timer{};
   double summon_timer{};
   double lightning_timer{};
@@ -349,6 +350,7 @@ struct PetalSlotStatus {
   double recharge_progress{1};
   // A missing counter hides the native slot label; zero is a visible value.
   std::optional<std::uint32_t> counter;
+  // Native cross reserved for Super+ mob special attacks; normal disable uses recharge 0.
   bool disabled{};
 };
 
@@ -612,13 +614,16 @@ class WorldInstance {
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600);
   void separate_bodies(double dt);
+  [[nodiscard]] bool mob_underground(core::EntityId entity) const;
   // An optional index must reflect all currently live solid bodies.
   [[nodiscard]] bool position_available(core::Vec2 position, double radius,
                                         core::EntityId ignore = {},
-                                        const core::QuadTree* index = nullptr) const;
+                                        const core::QuadTree* index = nullptr,
+                                        bool underground_worm = false) const;
   [[nodiscard]] std::optional<core::Vec2> free_near(core::Vec2 position, double radius,
                                                     core::EntityId ignore = {},
-                                                    const core::QuadTree* index = nullptr) const;
+                                                    const core::QuadTree* index = nullptr,
+                                                    bool underground_worm = false) const;
   [[nodiscard]] double sample_mob_radius(Mob kind, Rarity rarity, double scale = 1.0);
   core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position, double radius,
                                        core::QuadTree* index = nullptr);

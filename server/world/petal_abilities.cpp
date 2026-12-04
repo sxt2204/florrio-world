@@ -119,7 +119,7 @@ void WorldInstance::update_petals(double dt) {
   core::QuadTree attraction_index(map_->bounds(), 16, 8);
   if (!petal_slots_.empty()) {
     for (const auto& [id, candidate] : profiles_) {
-      if (!is_hostile_mob_body(candidate)) {
+      if (!is_hostile_mob_body(candidate) || mob_underground(id)) {
         continue;
       }
       if (const auto* body = store_.find(id); body && body->alive) {

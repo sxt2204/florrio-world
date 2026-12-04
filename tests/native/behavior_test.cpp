@@ -557,38 +557,94 @@ void worm_surface_cycle() {
   const auto worm = instance->spawn_mob_from_catalog(w::Mob::worm, w::Rarity::common,
                                                      {3400, 3000});
   instance->profile(worm)->damage = 0;
-  step(*instance, 1);
+  const auto started = instance->elapsed();
   check((instance->view(worm)->effect_flags & 8) != 0,
-        "a Worm starts below ground and projects the native burrow flag");
+        "a Worm's initial baseline is buried before its first AI update");
+  double waiting_at = 0;
+  core::Vec2 committed_position;
+  for (int index = 0; index < 40 && !waiting_at; ++index) {
+    step(*instance, 1);
+    if (events(*instance, "mob-burrow-wait")) {
+      waiting_at = instance->elapsed();
+      committed_position = instance->bodies().find(worm)->position;
+    }
+  }
+  check(waiting_at > 0 && (committed_position - instance->bodies().find(flower)->position).length() <= 12,
+        "the underground Worm reaches the flower before beginning its windup");
+  if (!waiting_at) return;
+  instance->bodies().find(flower)->position += core::Vec2{0, 400};
+  instance->profile(flower)->status.burrow_until = instance->elapsed() + 3;
   bool surfaced = false;
-  core::Vec2 target_at_surface;
   core::Vec2 surface_position;
-  for (int index = 0; index < 40 && !surfaced; ++index) {
-    const auto target_before_step = instance->bodies().find(flower)->position;
+  for (int index = 0; index < 60 && !surfaced; ++index) {
     step(*instance, 1);
     for (const auto& event : instance->events()) {
       if (event.type != "mob-surface") continue;
-      target_at_surface = target_before_step;
       surface_position = event.position;
       surfaced = true;
     }
+    check((instance->bodies().find(worm)->position - committed_position).length() < 1e-7,
+          "the Worm holds its committed position even when the target moves and hides");
   }
-  check(surfaced, "a Worm surfaces when it reaches its target");
+  check(surfaced, "a Worm surfaces after its underground windup");
   if (!surfaced) return;
+  check(instance->elapsed() - started >= 2 && instance->elapsed() - waiting_at >= 1 - 1e-7,
+        "the Worm stays buried at least two seconds and winds up at least one second after arrival");
   check((instance->view(worm)->effect_flags & 8) == 0,
         "surfacing clears the native underground flag");
   const auto position = instance->bodies().find(worm)->position;
-  check((surface_position - target_at_surface).length() <= 12,
-        "a Worm surfaces directly beneath the flower");
+  check((surface_position - committed_position).length() < 1e-7,
+        "a Worm surfaces at the committed target position");
   instance->profile(flower)->status.burrow_until = instance->elapsed() + 3;
   step(*instance, 8);
   check((instance->bodies().find(worm)->position - position).length() < 1e-7 &&
             (instance->view(worm)->effect_flags & 8) == 0,
         "a surfaced Worm remains still when its target hides");
-  step(*instance, 14);
+  step(*instance, 21);
+  check((instance->view(worm)->effect_flags & 8) == 0,
+        "the Worm remains above ground for the recorded 1.5 second window");
+  step(*instance, 2);
   check((instance->view(worm)->effect_flags & 8) != 0 &&
             events(*instance, "mob-burrow") > 0,
         "the Worm burrows again after its surface window");
+  instance->profile(flower)->status.burrow_until = 0;
+  bool repeated = false;
+  for (int index = 0; index < 80 && !repeated; ++index) {
+    step(*instance, 1);
+    repeated = events(*instance, "mob-surface") != 0;
+  }
+  check(repeated, "the Worm repeats its move, wait, surface and burrow cycle");
+}
+
+void buried_worm_does_not_attract_petals() {
+  auto empty = calibration_world();
+  auto buried = calibration_world();
+  auto surface = calibration_world();
+  for (auto* instance : {empty.get(), buried.get(), surface.get()}) {
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::basic, w::Rarity::common};
+    instance->enqueue_loadout(core::AccountId(1), loadout);
+    step(*instance, 1);
+  }
+  const auto prepare = [](w::WorldInstance& instance, w::Mob kind) {
+    const auto center = instance.bodies().find(player(instance).body)->position;
+    const auto mob = instance.spawn_mob(kind, center + core::Vec2{100, 0}, 30, 1e9);
+    instance.profile(mob)->damage = 0;
+    instance.profile(mob)->status.shock_until = instance.elapsed() + 100;
+  };
+  prepare(*buried, w::Mob::worm);
+  prepare(*surface, w::Mob::rock);
+  bool attracted = false;
+  for (int tick = 0; tick < 10; ++tick) {
+    for (auto* instance : {empty.get(), buried.get(), surface.get()}) step(*instance, 1);
+    const auto position = [](const w::WorldInstance& instance) {
+      return instance.bodies().find(instance.petal_states().front().entity)->position;
+    };
+    check((position(*empty) - position(*buried)).length() < 1e-7,
+          "a buried Worm must not change a petal's orbit, including its first AI tick");
+    attracted |= (position(*empty) - position(*surface)).length() > 1;
+  }
+  check(attracted, "the same petal is attracted to a ground-level mob as a positive control");
 }
 
 void hornet_prediction_and_recoil() {
@@ -1042,6 +1098,7 @@ int main() {
     queen_eggs_and_hornet_parent_caps();
     queen_laying_and_hatch_positions();
     worm_surface_cycle();
+    buried_worm_does_not_attract_petals();
     hornet_prediction_and_recoil();
     dandelion_finite_spiral_and_death_burst();
     super_mob_spin_attacks();

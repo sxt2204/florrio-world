@@ -29,7 +29,7 @@
 | 27 Bumble Bee | Common 30；飞行约 400；Pollen Common 7，按上述倍率增长 | 持续产生有 HP 的真实 Pollen；HP/damage 读 catalog；Pollen 继承源 mob 阵营；不会被 Honey/Light Bulb 吸引；Uranium 的激怒规则保留；同 Legendary owner 48 颗 Pollen 支持约 0.32s 间隔 | 0.32s 是录制拟合；Pollen 存在 5s 沿用 Pollen petal wiki，未直接测定 mob TTL；Uranium 后的具体追法仍未测定 |
 | 36 Dandelion | Common 30；静止；10 枚附着种子，种子半径为主体×0.36、环绕距离为主体×1.8 | 受击后有限螺旋发射，不再无限再生；死亡立即发射全部剩余；每颗 HP/damage 读 catalog，命中附加可叠加的 20% 治疗削减 30s；附着和发射使用同一原生 Dandelion projectile 实体，field 84 控制旋转跟随 | 10 槽和附着几何由录制确认；首发角槽选择、2.5s 发射间隔、弹速、减疗逐次独立到期为 LOCAL；field 85 后续的 32802 值语义未知 |
 | 40 Ant Egg | Common 30；静止 | 自然蛋击破按 wiki 概率产出 Baby；Queen 产蛋单独归属母体，自动或击破产 Soldier，不再产生 Baby/普通蛋掉落 | Queen 产蛋时序同上；自然蛋与母体蛋的原生外观区分位尚未完整确认 |
-| 68 Worm | Common 30；地下追击约 750；闲逛 100 为 LOCAL | 无目标保持地下慢游；只有地下移动，出土地面立即清空速度；地面对 Shovel 地下目标无效，地下时可选地下花；Super 吞噬机制保留 | 1.4s 地下/1s 地面/46 触发距离仍为 LOCAL；Worm Guts 独立区域未出现在这两份录制，不能声称已由录像还原 |
+| 68 Worm | Common 30；地下追击约 750；闲逛 100 为 LOCAL | 地下快速接近目标，到位后固定位置等待，再出土约 1.5s；钻回地下后重复。地下与地面实体不推挤、不接触伤害、不吸引 petal，地下 Worm 仍互相分离；Super 吞噬机制保留 | Ant-Hell-2 拟合地下最短 2s、到位等待约 1s；12 单位触发距离是 LOCAL。Worm Guts 独立区域未由录像恢复 |
 
 ## 原生弹体与地面效果
 
@@ -95,24 +95,48 @@ field 25 为 `54848`，field 84 为 `0`。Garden 共确认 37 个不同已附着
 python3 tools/recording/native_visual_audit.py data/local/recording/Ant-Hell data/local/recording/Garden --output docs/protocol/evidence/native-visual-recording-audit.json
 ```
 
-## Worm 原生显示取证边界（2026-12-03）
+## Worm 循环与原生显示（2026-12-03）
 
 以下函数号与偏移只适用于冻结客户端 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。
-这次静态 WAT 审计区分了通用 mob 状态、生命值和渲染描述，不把相同的组件内偏移视为同一字段。
+静态 WAT 与 Ant-Hell-2 WebSocket 帧共同确认了独立的地下状态字段；
+通用 mob 状态、生命值和渲染描述中的同名偏移不能互换。
 
 | 可证实的路径 | 结论 |
 | --- | --- |
 | `f1412` 的累计 sparse ID 分发表（WAT 28611–28617）；sparse 86 分支（51279–51324）调用 `f1477` 并写组件 `+12` 的 u8 | field 86 是 component 24 的通用 mob 状态字节。`f1477` 从 `world+1028/1032/1040` 的哈希表取得该组件，不能与 `entity+80` 混同 |
 | sparse 28 分支（`f1412` 33195–33240）调用 `f1068` 并写 `+12`；sparse 29/30 分别写 `+13/+14` | `f1068` 分配的是 344 字节生命值组件，并在该函数 284–289 行缓存到 `entity+80`；sparse 28 是 HP 字节，不是地下状态 |
 | `f487` 11472–11485 将 mob ID 68 注册到间接表 470，即 `f6313`；其 vtable 地址为 4293276，`+32/+36` 分别指向 `f6133/f6132` | Worm 主体和轨迹使用两个原生绘制入口 |
-| 主体入口 `f1430` 2228–2305 取得 `entity+96` 的 mob renderer，调用 vtable `+32` → `f6133`；其直接实体读取为 `+68` 半径及 `+84` 渲染描述 | 在已核对的 Worm 主体、轨迹及其绘制入口中，未找到从 field 86 / component 24 到身体透明度或地下显隐的可证明路径。通用淡出 `f2585` 读取的是渲染描述 `+12`，不能把这个描述标志或生命值字段改作钻地开关 |
-| `f6132` 49–145 读取 `*(entity+80)+12`，平滑后乘入 canvas alpha；192–280 每约 100ms 从原生插值位置保存历史，最多保留 9 个位置；462–485 再乘 0.2 透明度并绘制路径 | HP 非零时轨迹渐显，HP 为零时渐隐；轨迹由客户端按位置与时间生成。服务端提供正常生命值、位置和 Worm descriptor，原生客户端即可产生轨迹，不需要另发轨迹实体或伪造状态字段 |
+| `f1430` 在普通主体绘制前检查 `entity+108` 的 effect 组件 `+12` bit 8；未埋地时取得 `entity+96` 的 mob renderer，调用 vtable `+32` → `f6133` | sparse **96** 是 u16 effect flags，bit 8 控制地下状态。field 86 仅保持警戒语义，不能代替该字段 |
+| `f1967` 对 Worm 调用 vtable `+36` → `f6132`；`f6132` 开头读取 effect bit 8 或 layer 5，每帧重置 renderer `+16` 的时间与 `+24` 的 mouth 状态 | 地下阶段维护原生身体动画的起点；`f6133` 使用距最后地下绘制的时间和 **1050ms** 阈值平滑嘴部。必须投影完整的地下/地面转换，不能只提供 HP 和 descriptor 后期待永久张嘴 |
+| `f6132` 读取 HP、每约 100ms 保存插值位置，最多保留 9 个位置；随后绘制原生地下轨迹 | 轨迹由客户端按位置与时间生成；服务端不创建替代身体或轨迹实体 |
 
-录制对照见同目录 evidence 清单：Ant-Hell sequence 16466 的 Common Worm 生命值字节为 `[255,0,2]`，
-sequence 30075 的受伤 Ultra Worm 为 `[20,0,2]`，sequence 46515 的受伤 Legendary 为 `[118,0,2]`；
-40 个已接受 Worm full record 的渲染描述字节均为 `[0,12]`。这些样本支持生命值解释，不能证明钻地显隐编码。
-field 86 的 `1/0/1` 可与移动/停顿观测对照，但其到 Worm 身体显示的路径仍为 **unknown**；
-当前服务端的地下/地面 AI 状态不因此被宣称已在原生客户端实现完整显隐还原。
+[Worm 原始审计](evidence/worm-cycle.json) 覆盖 Ant-Hell-2 的 7739 个 world snapshots、
+13 个 Worm handle、70 个 full observations 和 2602 个完整 sparse records。
+记录保留 sequence、epoch/tick、socket、offset、完整 record hex，并校验后继记录边界。
+跨 socket 的同状态重复帧按 epoch/tick 合并；遇到 full 重现就重置观察，避免把离开视野算作长周期。
+时长以附近 ±150 tick 的帧到达时间局部拟合；网络抖动和位置平滑使其只能作为近似值。
+
+| 有效区间 | 样本数 | 最短 / 中位 / 最长 |
+| --- | --- | --- |
+| 地面 | 13 | 1.384 / 1.554 / 1.697s |
+| 地下 | 20 | 1.883 / 2.118 / 3.902s |
+
+实现采用地面 **1.5s**、地下最短 **2s**、到位后固定位置等待至少 **1s**；
+这是一组录像拟合值，并非直接提取的官方计时常量。地下时间包含追击与等待，不能将 2s
+全部当作到位后的额外等待。motionWindows 中 `0x1d10d9d2` 的 tick 45674715–45674761
+及 `0x38d75441` 的 45680341–45680423，保留快速追击后逐渐停下、继续埋地再出土的坐标样本。
+12 单位到位阈值仍为 LOCAL；等待期间目标离开或隐藏不会改变已锁定的出土点。
+
+出生 baseline 即投影地下 bit 8；每个后续循环清除并重新设置该位，使原生身体与轨迹动画
+持续工作。`tools/client/worm-test.mjs` 用原始客户端验证两次出土的 mouth 状态、钻回地下、
+正常身体截图及普通 disable 的零 recharge / 无红叉状态，观察器只读取内存和画布。
+
+再生方式：
+
+```sh
+python3 tools/recording/worm_audit.py data/local/recording/Ant-Hell-2 --output docs/protocol/evidence/worm-cycle.json
+node tools/client/worm-test.mjs
+```
 
 ## 回归验证范围
 

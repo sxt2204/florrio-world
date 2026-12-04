@@ -218,6 +218,28 @@ void occupied_transfer_landing() {
         "adjacent landing is blocked");
 }
 
+void underground_worm_collision_layer() {
+  auto instance = world();
+  const core::Vec2 position{300, 300};
+  const auto worm = instance->spawn_mob(w::Mob::worm, position, 30, 1000000);
+  instance->profile(worm)->status.shock_until = instance->elapsed() + 100;
+  check(instance->can_receive_transfer(core::AccountId(2), position),
+        "a buried Worm blocks a ground-level transfer before its first AI tick");
+  const auto rock = instance->spawn_mob(w::Mob::rock, position, 30, 1000000);
+  for (int tick = 0; tick < 5; ++tick) instance->step(0.05);
+  check(instance->bodies().find(worm)->position == position &&
+            instance->bodies().find(rock)->position == position,
+        "buried Worms must overlap ground bodies without pushing either body");
+  const auto second = instance->spawn_mob(w::Mob::worm, position + core::Vec2{10, 0}, 30, 1000000);
+  instance->profile(second)->status.shock_until = instance->elapsed() + 100;
+  for (int tick = 0; tick < 30; ++tick) instance->step(0.05);
+  check((instance->bodies().find(worm)->position - instance->bodies().find(second)->position).length()
+            >= 60 - 1e-5,
+        "two underground Worms must separate from one another");
+  check(instance->bodies().find(rock)->position == position,
+        "underground separation must not move overlapping ground bodies");
+}
+
 void petals_cross_walls_and_boundaries() {
   for (const bool boundary : {false, true}) {
     auto instance = world();
@@ -350,6 +372,7 @@ int main() {
     segments_and_summons();
     growth_near_walls();
     occupied_transfer_landing();
+    underground_worm_collision_layer();
     petals_cross_walls_and_boundaries();
     projectiles_cross_walls_and_boundaries();
     wearables();

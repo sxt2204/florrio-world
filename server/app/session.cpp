@@ -266,10 +266,28 @@ std::vector<Bytes> world_region_records(const LogicalSession& state) {
   };
 }
 std::uint32_t allocate_wire_handle(LogicalSession& state) {
-  if (state.next_handle > 65535) {
-    throw std::runtime_error("Projection entity slots exhausted");
+  std::uint32_t handle;
+  if (!state.reusable_handles.empty()) {
+    handle = state.reusable_handles.back();
+    state.reusable_handles.pop_back();
+  } else {
+    if (state.next_handle > 65535) {
+      throw std::runtime_error("Projection entity slots exhausted");
+    }
+    handle = state.next_handle++;
   }
-  return state.next_handle++;
+  state.allocated_handles.insert(handle);
+  return handle;
+}
+void recycle_wire_handles(LogicalSession& state, std::span<const std::uint32_t> deleted) {
+  for (const auto handle : deleted) {
+    // Only dynamically allocated slots belong to this pool. A repeated or old
+    // generation deletion must never release the current occupant twice.
+    if (!state.allocated_handles.erase(handle)) continue;
+    if (handle <= std::numeric_limits<std::uint32_t>::max() - 32768) {
+      state.reusable_handles.push_back(handle + 32768);
+    }
+  }
 }
 void append_map_portals(LogicalSession& state, std::vector<Bytes>& records) {
   if (!state.portal_handles.empty()) {
@@ -1058,6 +1076,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             state_->last_equipment.clear();
             state_->last_talents.clear();
             state_->retiring_entities.clear();
+            recycle_wire_handles(*state_, rebuild_deleted);
             auto rebuilt = current_world_records(*state_);
             if (auto* world = state_->world;
                 world != nullptr && state_->playing && !state_->fixture_mode) {
@@ -1620,7 +1639,6 @@ void Session::sync_world() {
   state_->transfer_pending = true;
   state_->transfer_source_handle = state_->entity_handle;
   state_->transfer_animation = LogicalSession::TransferAnimation::queued;
-  state_->next_handle = 32772;
   state_->world = destination;
   destination->enqueue_talents(state_->account, sessions_.guests_.talents(state_->identity));
   destination->enqueue_level(
@@ -1844,6 +1862,9 @@ Result Session::tick_world() {
   if (!departing) {
     deleted = std::move(state_->pending_deletions);
     state_->pending_deletions.clear();
+    // Deletions precede records in the snapshot. A destination baseline can
+    // therefore use the source slots with newer generations in the same tick.
+    recycle_wire_handles(*state_, deleted);
   }
   const auto* player = world->players().find_life(state_->life);
   // The client follows the zero-health body until the player leaves the run.
@@ -1919,6 +1940,10 @@ Result Session::tick_world() {
   records.push_back(world_clock_record());
   frames.push_back(codec_.encode_server(
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands)));
+  // Retained projections replay in their original tick order. Later full
+  // records use a new generation, so even a delayed old delete cannot remove
+  // a slot's new occupant in the original client.
+  recycle_wire_handles(*state_, deleted);
   sent_ += frames.size();
   return {std::move(frames), false, {}};
 }
@@ -1994,6 +2019,7 @@ Result Session::tick() {
     append_profile_update(frames, tick);
     frames.push_back(codec_.encode_server(wire::snapshot_frame(
         state_->epoch, tick, state_->request_ack, deleted, records, commands)));
+    recycle_wire_handles(*state_, deleted);
     sent_ += frames.size();
     return {std::move(frames), false, {}};
   }

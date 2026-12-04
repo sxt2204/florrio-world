@@ -113,6 +113,8 @@ handle 的低 15 bit 为槽位，高位为代际。当前本地示例的 player 
 
 删除消费者忽略 `<32768` 的 handle；已记录 handle 与收到 handle 的 XOR 大于 32767 时，也不删除当前槽中的新代实体。writer 发送完整 handle，内部地址从不进入 wire。浏览器验收必须观察 full、delta、delete、复用后旧删除和 reconnect 后新 baseline，不能以 C++ 编解码自洽替代。
 
+动态实体、传送门和花瓣 HUD 共用槽位池。删除快照提交后将动态槽位归还，下一次分配将完整 handle 增加 32768；保留的未确认快照仍按原 tick 顺序重放。地图切换沿用同一池，不能重置分配游标而与已复用的槽位冲突。原先只递增、不回收的分配器在反复切换 Antennae 后会耗尽槽位；原客户端实时回归可用 `node tools/client/world-features-test.mjs --antennae-switches` 复现并验证。
+
 ## 验证与剩余范围
 
 静态身份：Wasm SHA-256 `5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633`；WAT SHA-256 `054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9`，WABT 1.0.42；REA `ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080`。

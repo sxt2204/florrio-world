@@ -942,10 +942,7 @@ void WorldInstance::resolve_contacts(double dt) {
         continue;
       if (player && (first_profile->status.burrow_until > elapsed_ ||
                      map_->shortcut(first->position))) continue;
-      const auto first_brain = mob_brains_.find(body.id);
-      const auto second_brain = mob_brains_.find(target);
-      if ((first_brain != mob_brains_.end() && first_brain->second.underground) ||
-          (second_brain != mob_brains_.end() && second_brain->second.underground)) continue;
+      if (mob_underground(body.id) || mob_underground(target)) continue;
 
       bool valid_target{};
       if (ground_pollen || ground_honey || ground_uranium) {
