@@ -821,7 +821,8 @@ void WorldInstance::update_petals(double dt) {
             if (other.phase != sim::PlayerPhase::alive) {
               continue;
             }
-            if (slot.kind == Petal::leaf && other.life != slot.owner_life) {
+            // Only Monstera shares this passive healing with nearby flowers.
+            if (slot.kind != Petal::monstera && other.life != slot.owner_life) {
               continue;
             }
             const auto* other_body = store_.find(other.body);
@@ -835,8 +836,11 @@ void WorldInstance::update_petals(double dt) {
             if (other_profile->health >= other_profile->max_health) {
               continue;
             }
+            // Basil boosts its owner's healing; Medic also applies to allies.
+            const double heal_multiplier = other.life == slot.owner_life
+                ? life_stats.heal_multiplier : talents.medic;
             pending_health_.push_back({other.body, slot.entity, player->account, slot.owner_life,
-                                       heal * life_stats.heal_multiplier, DamageKind::true_damage,
+                                       heal * heal_multiplier, DamageKind::true_damage,
                                        "petal-heal-aura"});
           }
         }

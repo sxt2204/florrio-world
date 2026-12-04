@@ -1309,7 +1309,7 @@ void WorldInstance::apply_health_changes() {
     if (value->kind == EntityKind::player && change.amount < 0) {
       const auto& life_stats = stats_.find(target->life);
       if (life_stats != stats_.end() && life_stats->second.collision_resistance > 0 &&
-          (change.cause == "body-contact" || change.cause == "petal-contact")) {
+          (change.cause == "body-contact" || change.cause == "mob-contact")) {
         const double reduced = amount * (1.0 - life_stats->second.collision_resistance);
         record("damage-mitigated", target->id, target->life, target->position, amount - reduced,
                "disc", change.attacker, change.owner, change.attacker_life);

@@ -95,6 +95,75 @@ void leaf_rate_and_owner() {
   }
 }
 
+void basil_passive_healing_recipients() {
+  for (const auto kind : {w::Petal::leaf, w::Petal::starfish, w::Petal::monstera}) {
+    std::vector<double> owner_heals, ally_heals;
+    for (const bool basil : {false, true}) {
+      w::Loadout loadout{};
+      loadout[0] = {kind, w::Rarity::unusual};
+      if (basil) {
+        loadout[1] = {w::Petal::basil, w::Rarity::mythic};
+        loadout[2] = {w::Petal::basil, w::Rarity::mythic};
+      }
+      auto world = make_world(loadout);
+      world->enqueue_talents(core::AccountId(1), {22});  // Medic I: +15%.
+      world->enqueue_loadout(core::AccountId(2), {});
+      world->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+      world->step(.05);
+      const auto flower = player(*world).body;
+      const auto ally = world->players().find_account(core::AccountId(2))->body;
+      world->bodies().find(ally)->position =
+          world->bodies().find(flower)->position + core::Vec2{150, 0};
+      world->profile(flower)->health = 10;
+      world->profile(ally)->health = 10;
+      steps(*world, 20);
+      owner_heals.push_back(world->profile(flower)->health - 10);
+      ally_heals.push_back(world->profile(ally)->health - 10);
+    }
+    check(owner_heals[0] > 0 && near(owner_heals[1], owner_heals[0] * 2.05 / 1.15),
+          "passive self-healing adds two Mythic Basil bonuses to Medic I");
+    check(near(ally_heals[1], ally_heals[0]) &&
+              (kind == w::Petal::monstera ? ally_heals[0] > 0 : near(ally_heals[0], 0)),
+          kind == w::Petal::monstera
+              ? "Monstera heals allies with Medic but without the owner's Basil bonuses"
+              : "Leaf and Starfish never pass passive healing or Basil bonuses to allies");
+  }
+}
+
+void disc_collision_damage_resistance() {
+  for (const auto rarity : {w::Rarity::common, w::Rarity::ultra}) {
+    for (const auto kind : {w::EntityKind::mob, w::EntityKind::petal,
+                            w::EntityKind::projectile}) {
+      w::Loadout loadout{};
+      loadout[0] = {w::Petal::disc, rarity};
+      loadout[1] = {w::Petal::disc, w::Rarity::common};
+      auto world = make_world(loadout);
+      const auto flower = player(*world).body;
+      const auto position = world->bodies().find(flower)->position;
+      world->profile(flower)->status.invulnerable_until = 0;
+      const auto attacker = kind == w::EntityKind::mob
+          ? world->spawn_mob(w::Mob::rock, position + core::Vec2{30, 0}, 20, 100000)
+          : world->spawn_entity(kind, "Hostile attack", position, 10, 100);
+      auto* source = world->profile(attacker);
+      source->damage = 100;
+      source->hostile = true;
+      if (kind != w::EntityKind::mob) {
+        source->petal = kind == w::EntityKind::petal ? w::Petal::pollen : w::Petal::missile;
+        source->lifetime = world->elapsed() + 10;
+      }
+      const double before = world->profile(flower)->health;
+      world->step(.05);
+      const double expected = kind == w::EntityKind::mob
+          ? 100 * (1 - attribute(w::Petal::disc, rarity, "collision_damage_resistance"))
+          : 100;
+      check(near(before - world->profile(flower)->health, expected),
+            kind == w::EntityKind::mob
+                ? "Disc reduces mob body collisions once at the highest equipped rarity"
+                : "Disc does not reduce enemy petal or projectile damage");
+    }
+  }
+}
+
 void yucca_stance_and_cooldown() {
   auto world = make_world();
   const auto body = player(*world).body;
@@ -813,6 +882,8 @@ void honey_ground_lure() {
 
 int main() {
   leaf_rate_and_owner();
+  basil_passive_healing_recipients();
+  disc_collision_damage_resistance();
   yucca_stance_and_cooldown();
   fang_waits_for_a_hit();
   unstackable_selection_and_recharge();
