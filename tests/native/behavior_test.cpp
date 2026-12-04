@@ -625,10 +625,20 @@ void buried_worm_does_not_attract_petals() {
     loadout[0] = {w::Petal::basic, w::Rarity::common};
     instance->enqueue_loadout(core::AccountId(1), loadout);
     step(*instance, 1);
+    // Start on the normal orbit so the ground-level control is in range of
+    // both the actual petal and its orbit point from the first comparison tick.
+    const auto state = instance->petal_states().front();
+    const auto center = instance->bodies().find(player(*instance).body)->position;
+    instance->bodies().find(state.entity)->position = center +
+        core::Vec2{std::cos(state.phase), std::sin(state.phase)} * instance->combat_rules().neutral_radius;
+    instance->profile(state.entity)->orbit_velocity = {};
   }
   const auto prepare = [](w::WorldInstance& instance, w::Mob kind) {
     const auto center = instance.bodies().find(player(instance).body)->position;
-    const auto mob = instance.spawn_mob(kind, center + core::Vec2{100, 0}, 30, 1e9);
+    const auto phase = instance.petal_states().front().phase;
+    const auto mob = instance.spawn_mob(kind, center +
+        core::Vec2{std::cos(phase), std::sin(phase)} * (instance.combat_rules().neutral_radius + 35),
+        30, 1e9);
     instance.profile(mob)->damage = 0;
     instance.profile(mob)->status.shock_until = instance.elapsed() + 100;
   };

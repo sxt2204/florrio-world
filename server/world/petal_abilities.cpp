@@ -426,13 +426,17 @@ void WorldInstance::update_petals(double dt) {
         behavior_value.ability != PetalAbility::heal_burst &&
         behavior_value.ability != PetalAbility::knockback &&
         behavior_value.ability != PetalAbility::debuff_aura;
+    core::Vec2 attraction_normal;
+    bool attraction_contact = false;
+    bool attraction_touching = false;
     if (attracted) {
       // LOCAL-CHOICE: base attraction distance is not stated in the wiki.
-      double best = behavior_value.param("baseAttractionRange", 90.0) +
-                    life_stats.petal_attraction;
+      const double range = behavior_value.param("baseAttractionRange", 10.0) +
+                           life_stats.petal_attraction;
+      double best = range;
       core::Vec2 best_point{};
       bool found = false;
-      attraction_index.query(core::aabb_around(body->position, best), nearby_mobs);
+      attraction_index.query(core::aabb_around(body->position, range), nearby_mobs);
       for (const auto entity_slot : nearby_mobs) {
         const auto* other = store_.find_slot(entity_slot);
         if (!other || !other->alive) {
@@ -442,16 +446,29 @@ void WorldInstance::update_petals(double dt) {
         if (!other_profile || !is_hostile_mob_body(*other_profile)) {
           continue;
         }
-        const double distance = (other->position - body->position).length();
-        if (distance >= best) {
+        const auto offset = body->position - other->position;
+        const auto orbit_offset = orbit_target - other->position;
+        const double distance = std::max(0.0, offset.length() - other_profile->radius);
+        // Re-select every tick, and bound pursuit to the unmodified orbit too:
+        // staying next to a moving mob must not drag a petal away indefinitely.
+        if (distance >= best || orbit_offset.length() - other_profile->radius >= range) {
           continue;
         }
         best = distance;
-        best_point = other->position;
+        // Project the normal orbit point, so moving mobs cannot accumulate
+        // tangential drift from the petal's previous contact position.
+        attraction_normal = core::normalized_or(orbit_offset,
+            {std::cos(slot.phase), std::sin(slot.phase)}, 1e-9);
+        // The collision predicate uses strict overlap; retain only a numerical
+        // overlap so touching petals still deal their normal contact damage.
+        best_point = other->position + attraction_normal *
+            (other_profile->radius + value->radius - 1e-6);
         found = true;
       }
       if (found) {
         orbit_target = best_point;
+        attraction_contact = true;
+        attraction_touching = best <= value->radius;
       }
     }
     auto spend_mana = [&]() -> bool {
@@ -1089,6 +1106,20 @@ void WorldInstance::update_petals(double dt) {
         }
         body->facing = {std::cos(slot.phase), std::sin(slot.phase)};
         break;
+    }
+    if (attraction_contact) {
+      auto* current = store_.find(slot.entity);
+      auto* current_value = profile(slot.entity);
+      if (current && current_value && current_value->orbit) {
+        // Stop at the circle contact point: a tangent-plane projection can
+        // miss small mobs when the spring has sideways inertia. Keep existing
+        // contacts still even if the spring would move them away again.
+        const double penetration = (orbit_target - current->position).dot(attraction_normal);
+        if (attraction_touching || penetration >= 0) {
+          current->position = orbit_target;
+          current_value->orbit_velocity = {};
+        }
+      }
     }
     // Only wearables attach to the flower. Other petals can cross map geometry.
     if (wearable) {

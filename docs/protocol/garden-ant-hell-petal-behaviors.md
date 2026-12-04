@@ -266,7 +266,7 @@ an official recovered constant.
 
 | Mechanic | Current local choice or unresolved detail |
 | --- | --- |
-| Normal orbit and attraction | Orbit radii/spring and base attraction distance are not fully identified by these recordings. The current attraction base is 90 world units; Lentil's exported bonus is added directly. |
+| Normal orbit and attraction | Orbit radii/spring and base attraction distance are not fully identified by these recordings. The current attraction base is 10 world units, measured from the petal center to the mob edge; the nearest edge wins, and Lentil's exported bonus is added directly. The contact point is the normal orbit point projected onto the circle defined by the sum of the mob and petal radii, so moving mobs cannot accumulate tangential drift. Attraction stops there and clears residual velocity so even small mobs take contact damage. Targets are re-selected every tick and must remain in range of both the current petal and its normal orbit point. |
 | Rock | Attack extension beyond neutral is multiplied by 0.75; the wiki proves only that it is shorter. |
 | Faster | Bounded 4-unit random target offset, refreshed every 0.25 s and smoothed by the existing orbit spring. Amplitude/cadence are not measured. |
 | Wing | 400-unit additional excursion and 5 rad/s oscillation target; empirical approximation described above. |
