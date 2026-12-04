@@ -48,8 +48,7 @@ std::unique_ptr<w::WorldInstance> world() {
   return result;
 }
 
-void check_geometry(const w::WorldInstance& instance, bool check_overlaps = true,
-                    double moving_centipede_compression = 0) {
+void check_geometry(const w::WorldInstance& instance, bool check_overlaps = true) {
   const auto bodies = instance.visible_entities();
   for (std::size_t i = 0; i < bodies.size(); ++i) {
     const auto& first = bodies[i];
@@ -66,13 +65,10 @@ void check_geometry(const w::WorldInstance& instance, bool check_overlaps = true
         continue;
       }
       const double distance = (first.position - second.position).length();
-      const auto centipede = [](w::Mob kind) {
-        return kind == w::Mob::centipede || kind == w::Mob::centipede_body;
-      };
       const double radii = first.collision_radius + second.collision_radius;
-      const double tolerance = centipede(first.mob) && centipede(second.mob)
-                                   ? std::max(1e-5, radii * moving_centipede_compression)
-                                   : 1e-5;
+      // Binary32 contact admission can leave residuals below 0.001 units after
+      // relaxing a long row, even though positions are stored as binary64.
+      constexpr double tolerance = 1e-3;
       if (distance + tolerance < radii) {
         throw std::runtime_error("solid bodies overlap at tick " + std::to_string(instance.tick()) +
                                  ": " + first.name + " slot " + std::to_string(first.id.slot) +
@@ -94,27 +90,120 @@ void navigation() {
 
 void crowds_and_walls() {
   auto instance = world();
+  const auto* owner = instance->players().find_account(core::AccountId(1));
+  instance->enqueue_loadout(owner->account, {});
+  instance->step(0.05);
+  instance->bodies().find(owner->body)->position = {500, 700};
   std::vector<core::EntityId> crowd;
   for (int i = 0; i < 18; ++i) {
-    const auto id = instance->spawn_mob(w::Mob::rock, {35, 35}, 25, 1000000);
+    const auto id = instance->spawn_mob(w::Mob::ant_soldier, {35, 35}, 25, 1000000);
     instance->profile(id)->damage = 0;
+    instance->profile(id)->status.shock_until = instance->elapsed() + 100;
     crowd.push_back(id);
   }
   instance->spawn_mob(w::Mob::rock, {-50, 200}, 25, 1000000);
   instance->spawn_mob(w::Mob::rock, {710, 500}, 25, 1000000);
   instance->spawn_mob(w::Mob::rock, {800, 500}, 25, 1000000);
-  for (int tick = 0; tick < 400; ++tick) {
-    std::vector<core::Vec2> before;
-    for (const auto id : crowd) before.push_back(instance->bodies().find(id)->position);
+  // One legacy pair pass relaxes a packed row over successive ticks.
+  for (int tick = 0; tick < 1600; ++tick) {
     instance->step(0.05);
-    for (std::size_t i = 0; i < crowd.size(); ++i) {
-      const auto* body = instance->bodies().find(crowd[i]);
-      check(body && (body->position - before[i]).length() <= 6.25 + 1e-6,
-            "crowd separation teleports or removes a living mob");
-    }
+    for (const auto id : crowd)
+      check(instance->bodies().find(id), "contact response removes a living mob");
     check_geometry(*instance, false);
   }
   check_geometry(*instance);
+}
+
+void legacy_contact_response() {
+  for (const auto kind : {w::Mob::rock, w::Mob::cactus, w::Mob::ant_hole}) {
+    auto instance = world();
+    const auto fixed = instance->spawn_mob(kind, {300, 300}, 30, 1000000);
+    const auto moving = instance->spawn_mob(w::Mob::ant_soldier, {340, 300}, 30, 1000000);
+    instance->profile(fixed)->status.shock_until = instance->elapsed() + 100;
+    instance->profile(moving)->status.shock_until = instance->elapsed() + 100;
+    instance->step(0.05);
+    check(instance->bodies().find(fixed)->position == core::Vec2{300, 300} &&
+              instance->profile(fixed)->knockback == core::Vec2{},
+          "legacy static body receives collision response");
+    check(instance->bodies().find(moving)->position == core::Vec2{360, 300} &&
+              instance->profile(moving)->knockback == core::Vec2{},
+          "resting overlap must be fully corrected without adding a velocity impulse");
+  }
+  for (const double speed : {100.0, -100.0}) {
+    auto instance = world();
+    const auto first = instance->spawn_mob(w::Mob::ant_soldier, {300, 300}, 10, 1000000);
+    const auto second = instance->spawn_mob(w::Mob::ant_soldier, {325, 300}, 20, 1000000);
+    instance->profile(first)->status.shock_until = instance->elapsed() + 100;
+    instance->profile(second)->status.shock_until = instance->elapsed() + 100;
+    instance->profile(first)->knockback = {speed, 0};
+    instance->step(0.05);
+    const double before = speed * std::pow(0.992, 50);
+    const auto after_a = instance->profile(first)->knockback;
+    const auto after_b = instance->profile(second)->knockback;
+    check(after_a.x * speed < 0 && after_b.x * speed > 0 && after_a.y == 0 && after_b.y == 0,
+          "contact must exchange normal velocity even for a separating overlap");
+    check(std::abs(100 * after_a.x + 400 * after_b.x - 100 * before) < 1e-8,
+          "collision does not conserve radius-squared weighted momentum");
+    check(std::abs(100 * after_a.squared_length() + 400 * after_b.squared_length() -
+                   100 * before * before) < 1e-6,
+          "collision adds or removes kinetic energy");
+    check(std::abs((instance->bodies().find(second)->position -
+                    instance->bodies().find(first)->position).length() - 30) < 1e-8,
+          "single legacy contact does not remove the complete overlap");
+  }
+  auto instance = world();
+  const auto* owner = instance->players().find_account(core::AccountId(1));
+  instance->enqueue_loadout(owner->account, {});
+  instance->step(0.05);
+  const auto fixed = instance->spawn_mob(w::Mob::rock, {140, 100}, 25, 1000000);
+  instance->profile(fixed)->damage = 0;
+  instance->step(0.05);
+  check(instance->bodies().find(owner->body)->position == core::Vec2{90, 100} &&
+            instance->profile(owner->body)->knockback == core::Vec2{-200, 0},
+        "flower does not receive legacy's fixed 0.2 units/ms normal impulse");
+  const auto at_contact = instance->bodies().find(owner->body)->position;
+  instance->step(0.05);
+  check(instance->bodies().find(owner->body)->position.x < at_contact.x &&
+            instance->bodies().find(fixed)->position == core::Vec2{140, 100},
+        "legacy impulse does not continue through the movement integrator");
+}
+
+void legacy_petal_contact_units() {
+  const auto launch = [](w::WorldInstance& instance) {
+    const auto* owner = instance.players().find_account(core::AccountId(1));
+    instance.enqueue_loadout(owner->account, {});
+    instance.step(0.05);
+    const auto petal = instance.spawn_petal(owner->life, w::Petal::basic, {350, 300},
+                                           10, 1000000, 65, 0);
+    instance.bodies().find(petal)->position = {350, 300};
+    instance.profile(petal)->orbit_velocity = {2, 0.5};
+    return petal;
+  };
+  auto control = world();
+  const auto control_petal = launch(*control);
+  control->step(0.04);
+  const auto endpoint = control->bodies().find(control_petal)->position;
+  const auto velocity = control->profile(control_petal)->orbit_velocity;
+  for (const auto kind : {w::Mob::rock, w::Mob::ant_soldier}) {
+    auto instance = world();
+    const auto petal = launch(*instance);
+    const auto mob = instance->spawn_mob(kind, endpoint - core::Vec2{10, 0}, 30, 1000000);
+    instance->profile(mob)->damage = 0;
+    instance->profile(mob)->status.shock_until = instance->elapsed() + 100;
+    instance->step(0.04);
+    const auto after = instance->profile(petal)->orbit_velocity;
+    if (kind == w::Mob::rock) {
+      check(std::abs(after.x + velocity.x) < 1e-8 &&
+                std::abs(after.y - velocity.y) < 1e-8 &&
+                instance->profile(mob)->knockback == core::Vec2{},
+            "legacy static contact does not reflect only the petal's normal velocity");
+    } else {
+      const auto momentum_before = velocity * (100 * 1000);
+      const auto momentum_after = after * (100 * 1000) + instance->profile(mob)->knockback * 900;
+      check((momentum_after - momentum_before).length() < 1e-6,
+            "petal/mob contact mixes milliseconds and seconds in momentum transfer");
+    }
+  }
 }
 
 void shortcuts_are_flower_only() {
@@ -177,9 +266,9 @@ void segments_and_summons() {
   instance->enqueue_loadout(core::AccountId(1), equipment);
   for (int tick = 0; tick < 100; ++tick) {
     instance->step(0.05);
-    // The moving chain can compress briefly while bending against itself.
-    // Bound that contact to 1% of the diameter; all other pairs stay strict.
-    check_geometry(*instance, true, 0.01);
+    // A single pair pass can leave crowd overlaps while the chain is moving.
+    // Wall constraints hold immediately; resting contacts converge below.
+    check_geometry(*instance, false);
   }
   instance->enqueue_loadout(core::AccountId(1), {});
   for (const auto& entity : instance->visible_entities()) {
@@ -377,6 +466,8 @@ int main() {
     shortcuts_are_flower_only();
     recorded_flower_movement();
     crowds_and_walls();
+    legacy_contact_response();
+    legacy_petal_contact_units();
     segments_and_summons();
     growth_near_walls();
     occupied_transfer_landing();

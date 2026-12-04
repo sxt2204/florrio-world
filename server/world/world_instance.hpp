@@ -67,7 +67,6 @@ struct CombatRules {
   double neutral_radius{65};
   double attack_radius{110};
   double defend_radius{35};
-  double knockback_distance{18};
   double pickup_radius{65};
   double mob_speed{65};
   double mob_aggro_radius{550};
@@ -99,8 +98,12 @@ struct EntityProfile {
   double speed{};
   double aggro_radius{};
   core::Vec2 velocity;
+  // Orbit spring velocity uses legacy's units/millisecond.
   core::Vec2 orbit_velocity;
   core::Vec2 knockback;
+  // Travel already integrated from knockback this tick, excluded from control
+  // velocity when calculating the next contact impulse.
+  core::Vec2 knockback_displacement;
   core::Vec2 previous_position;
   double lifetime{};
   double next_action_time{};
@@ -613,7 +616,7 @@ class WorldInstance {
   void update_checkpoints();
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600);
-  void separate_bodies(double dt);
+  void resolve_body_collisions(double dt);
   [[nodiscard]] bool mob_underground(core::EntityId entity) const;
   // An optional index must reflect all currently live solid bodies.
   [[nodiscard]] bool position_available(core::Vec2 position, double radius,

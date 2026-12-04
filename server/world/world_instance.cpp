@@ -123,10 +123,10 @@ const PetalRarityRules* WorldInstance::definition_for_rarity(Petal kind, Rarity 
 
 void WorldInstance::set_combat_rules(const CombatRules& rules) {
   const double values[]{rules.orbit_speed,         rules.neutral_radius,     rules.attack_radius,
-                        rules.defend_radius,       rules.knockback_distance, rules.pickup_radius,
-                        rules.mob_speed,           rules.mob_aggro_radius,   rules.projectile_speed,
-                        rules.projectile_lifetime, rules.missile_activation, rules.rose_activation,
-                        rules.rose_heal,           rules.respawn_protection};
+                        rules.defend_radius,       rules.pickup_radius,      rules.mob_speed,
+                        rules.mob_aggro_radius,    rules.projectile_speed,   rules.projectile_lifetime,
+                        rules.missile_activation,  rules.rose_activation,    rules.rose_heal,
+                        rules.respawn_protection};
   for (const auto value : values) {
     if (!std::isfinite(value) || !(value > 0) || value > 10000) {
       throw std::invalid_argument("Invalid local combat rule");
@@ -1100,13 +1100,15 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
   erase_entity(entity);
 }
 void WorldInstance::update_knockback(double dt) {
-  // As in wave, rebound is velocity that decays independently of input/AI.
-  // Integrate its exponential decay so changing the step does not change travel.
-  constexpr double drag = 8;
-  const double retention = std::exp(-drag * dt);
+  // Legacy stores velocity per millisecond and integrates 0.992^dt damping.
+  // Profiles use units/second, so convert the integrated travel back to seconds.
+  constexpr double drag_scale = 124.99999999999989;
+  constexpr double velocity_epsilon_seconds = 2.220446049250313e-13;
+  const double retention = std::pow(0.992, dt * 1000);
   for (auto& [entity, value] : profiles_) {
+    value.knockback_displacement = {};
     auto* body = store_.find(entity);
-    if (!body || !body->alive || value.knockback.squared_length() < 1e-6 ||
+    if (!body || !body->alive || value.knockback == core::Vec2{} ||
         (value.kind != EntityKind::player && value.kind != EntityKind::mob)) {
       continue;
     }
@@ -1118,15 +1120,15 @@ void WorldInstance::update_knockback(double dt) {
       value.knockback = {};
       continue;
     }
-    const auto travel = value.knockback * ((1 - retention) / drag);
+    const auto travel = value.knockback * ((drag_scale - retention * drag_scale) / 1000);
     const auto before = body->position;
     body->position = value.kind == EntityKind::mob
                          ? map_->resolve_mob_move(before, travel, value.radius)
                          : map_->resolve_move(before, travel, value.radius);
+    value.knockback_displacement = body->position - before;
     value.knockback = value.knockback * retention;
-    if (value.knockback.length() < 1e-3) {
-      value.knockback = {};
-    }
+    if (std::abs(value.knockback.x) < velocity_epsilon_seconds) value.knockback.x = 0;
+    if (std::abs(value.knockback.y) < velocity_epsilon_seconds) value.knockback.y = 0;
   }
 }
 void WorldInstance::commit_mob_defeats() {
@@ -1528,7 +1530,6 @@ void WorldInstance::step(double dt) {
   resolve_contacts(dt);
   apply_health_changes();
   settle_deaths();
-  separate_bodies(dt);
   commit_mob_defeats();
   collect_drops();
   update_spawn_areas();

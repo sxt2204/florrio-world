@@ -875,8 +875,6 @@ void WorldInstance::explode_petal(core::EntityId entity, EntityProfile& petal,
 void WorldInstance::resolve_contacts(double dt) {
   std::vector<std::size_t> candidates;
   std::vector<core::EntityId> spent_projectiles;
-  std::vector<std::pair<core::EntityId, core::EntityId>> body_contacts;
-  std::vector<std::pair<core::EntityId, core::EntityId>> petal_contacts;
   std::vector<core::EntityId> broken_petals;
   std::vector<core::EntityId> lightning_hits;
   bool indexed = false;
@@ -987,15 +985,6 @@ void WorldInstance::resolve_contacts(double dt) {
         continue;
       }
 
-      if (orbiting_petal && is_hostile_mob_body(*second_profile) &&
-          second_profile->mob != Mob::sandstorm) {
-        // Defer position correction until all sweeps finish: changing an
-        // endpoint here invents paths for later candidates and invalidates the
-        // index used by hostile projectiles. Sandstorm phases through petals
-        // while dealing damage (original client changelog, 2025-02-06).
-        petal_contacts.emplace_back(first->id, second->id);
-      }
-
       const auto cause = projectile       ? "projectile-contact"
                          : orbiting_petal || ground_pollen || ground_honey || ground_uranium
                              ? "petal-contact"
@@ -1091,9 +1080,6 @@ void WorldInstance::resolve_contacts(double dt) {
           apply_damage(retaliation);
         }
       }
-      if (player && second_profile->kind == EntityKind::mob) {
-        body_contacts.emplace_back(first->id, second->id);
-      }
       if (projectile) {
         spent_projectiles.push_back(first->id);
         if (first_profile->chain_bounces > 0) {
@@ -1103,81 +1089,7 @@ void WorldInstance::resolve_contacts(double dt) {
       }
     }
   });
-  for (const auto& [petal_id, mob_id] : petal_contacts) {
-    auto* petal = store_.find(petal_id);
-    const auto* mob = store_.find(mob_id);
-    const auto* petal_profile = profile(petal_id);
-    const auto* mob_profile = profile(mob_id);
-    if (!petal || !mob || !petal_profile || !mob_profile) continue;
-    // The official recording projects an overlapping endpoint radially out of
-    // the mob, even onto its far side, without clearing the spring velocity.
-    // Return-to-orbit collisions do this too. A swept hit whose endpoint is
-    // outside the circle must not snap back to first contact.
-    const auto offset = petal->position - mob->position;
-    const double contact_radius = petal_profile->radius + mob_profile->radius;
-    if (offset.squared_length() < contact_radius * contact_radius) {
-      const auto fallback = core::normalized_or(
-          petal_profile->previous_position - mob_profile->previous_position, {1, 0}, 1e-9);
-      const auto normal = core::normalized_or(offset, fallback, 1e-9);
-      petal->position = mob->position + normal * contact_radius;
-    }
-  }
-  for (const auto& [flower_id, mob_id] : body_contacts) {
-    auto* flower = store_.find(flower_id);
-    auto* mob = store_.find(mob_id);
-    auto* flower_profile = profile(flower_id);
-    auto* mob_profile = profile(mob_id);
-    if (!flower || !mob || !flower_profile || !mob_profile) {
-      continue;
-    }
-    const auto delta = flower->position - mob->position;
-    const auto normal = core::normalized_or(delta, {1, 0}, 1e-9);
-    const double depth =
-        std::max(0., flower_profile->radius + mob_profile->radius - delta.length());
-    if (mob_profile->map_object == MapObjectKind::target_dummy) {
-      flower->position =
-          map_->resolve_move(flower->position, normal * depth, flower_profile->radius);
-      continue;  // Original training targets cannot be pushed by body collisions.
-    }
-    const double flower_mass = flower_profile->radius * flower_profile->radius;
-    const double mob_mass = mob_profile->radius * mob_profile->radius;
-    double flower_share = mob_mass / (flower_mass + mob_mass);
-    const auto flower_before = flower->position;
-    const auto mob_before = mob->position;
-    flower->position = map_->resolve_move(flower->position, normal * (depth * flower_share),
-                                          flower_profile->radius);
-    const double flower_shift = std::max(0., (flower->position - flower_before).dot(normal));
-    mob->position =
-        map_->resolve_move(mob->position, normal * -(depth - flower_shift), mob_profile->radius);
-    const double mob_shift = std::max(0., (mob_before - mob->position).dot(normal));
-    flower->position = map_->resolve_move(flower->position,
-                                          normal * std::max(0., depth - flower_shift - mob_shift),
-                                          flower_profile->radius);
-    const bool flower_free =
-        (map_->resolve_move(flower->position, normal, flower_profile->radius) - flower->position)
-            .dot(normal) > 1e-6;
-    const bool mob_free =
-        (map_->resolve_move(mob->position, normal * -1, mob_profile->radius) - mob->position)
-            .dot(normal * -1) > 1e-6;
-    if (!mob_free) {
-      flower_share = 1;
-    } else if (!flower_free) {
-      flower_share = 0;
-    }
-    const auto flower_velocity = (flower_before - flower_profile->previous_position) * (1 / dt);
-    const auto mob_velocity = (mob_before - mob_profile->previous_position) * (1 / dt);
-    const double closing = (mob_velocity - flower_velocity).dot(normal);
-    const double impulse = flower_free || mob_free
-                               ? std::max(0., closing + std::max(0., closing) * .25 +
-                                                  combat_rules_.knockback_distance * 8)
-                               : 0;
-    flower_profile->knockback += normal * (impulse * flower_share);
-    mob_profile->knockback += normal * (-impulse * (1 - flower_share));
-    record("knockback", flower_id, flower->life, flower->position,
-           (flower->position - flower_before).length(), "mob-contact", mob_id);
-    record("knockback", mob_id, mob->life, mob->position, (mob->position - mob_before).length(),
-           "body-contact", flower_id, flower_profile->owner, flower->life);
-  }
+  resolve_body_collisions(dt);
   for (const auto entity : spent_projectiles) {
     auto* body = store_.find(entity);
     auto* value = profile(entity);

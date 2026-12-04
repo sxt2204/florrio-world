@@ -426,9 +426,6 @@ void sparse_equipment_orbit() {
 void continuous_contacts_knockback_and_death_life() {
   auto instance = make_world();
   instance->enqueue_fixture("wall");
-  auto rules = instance->combat_rules();
-  rules.knockback_distance = 0.0001;
-  instance->set_combat_rules(rules);
   instance->step(0.05);
   const auto body = player(*instance).body;
   const auto mob = entity_named(*instance, w::EntityKind::mob, "Rock");
@@ -442,8 +439,6 @@ void continuous_contacts_knockback_and_death_life() {
   }
   check(instance->profile(body)->health == 160 && events(*instance, "collision", mob) == 4,
         "overlap damages on every simulation step without a contact cooldown");
-  rules.knockback_distance = 18;
-  instance->set_combat_rules(rules);
   step(*instance, 80);
   const auto position = instance->bodies().find(body)->position;
   check(position.finite() && !instance->map().blocked(position, 25),
@@ -453,8 +448,10 @@ void continuous_contacts_knockback_and_death_life() {
   // Use a nonlethal contact with both bodies free to move in the spawn clearing.
   const auto rebound_body = player(*rebound).body;
   const auto center = rebound->bodies().find(rebound_body)->position;
-  const auto pushed = rebound->spawn_mob(w::Mob::rock, center + core::Vec2{45, 0}, 35, 10000);
+  const auto pushed = rebound->spawn_mob(w::Mob::ant_soldier, center + core::Vec2{45, 0}, 35, 10000);
   rebound->profile(pushed)->damage = 0;
+  rebound->profile(pushed)->status.shock_until = rebound->elapsed() + 10;
+  rebound->profile(rebound_body)->knockback = {100, 0};
   rebound->step(0.05);
   const auto flower_at_contact = rebound->bodies().find(rebound_body)->position;
   const auto mob_at_contact = rebound->bodies().find(pushed)->position;
@@ -598,8 +595,6 @@ void summon_body_contacts() {
     wild.push_back(mob);
   }
   for (unsigned tick = 0; tick < 8; ++tick) {
-    std::vector<core::Vec2> before;
-    for (const auto mob : wild) before.push_back(peaceful->bodies().find(mob)->position);
     peaceful->step(0.05);
     for (const auto& [account, record] : peaceful->players().records()) {
       (void)account;
@@ -613,8 +608,8 @@ void summon_body_contacts() {
     for (std::size_t index = 0; index < wild.size(); ++index) {
       check(peaceful->profile(wild[index])->health == 100,
             "wild mobs do not damage one another while their bodies separate");
-      check((peaceful->bodies().find(wild[index])->position - before[index]).length() <= 8,
-            "wild mob contact separation moves smoothly across ticks");
+      check(peaceful->profile(wild[index])->knockback == core::Vec2{},
+            "stationary wild mob overlap adds an artificial rebound velocity");
     }
   }
   check((peaceful->bodies().find(wild[0])->position -
@@ -666,6 +661,8 @@ void retaliation_targets_current_owner() {
       check(instance->profile(mob)->health < 10000,
             "petal/projectile damage reaches the neutral ant");
       instance->erase_entity(source);
+      // Isolate target selection from the source's physical contact impulse.
+      instance->profile(mob)->knockback = {};
       const auto before = instance->bodies().find(mob)->position;
       instance->step(0.05);
       const auto movement = instance->bodies().find(mob)->position - before;

@@ -87,7 +87,6 @@ struct Host {
     combat_rules.neutral_radius = startup.rules.numeric_parameter("combat.neutral_radius");
     combat_rules.attack_radius = startup.rules.numeric_parameter("combat.attack_radius");
     combat_rules.defend_radius = startup.rules.numeric_parameter("combat.defend_radius");
-    combat_rules.knockback_distance = startup.rules.numeric_parameter("combat.knockback_distance");
     combat_rules.pickup_radius = startup.rules.numeric_parameter("combat.pickup_radius");
     combat_rules.mob_speed = startup.rules.numeric_parameter("combat.mob_speed");
     combat_rules.mob_aggro_radius = startup.rules.numeric_parameter("combat.mob_aggro_radius");

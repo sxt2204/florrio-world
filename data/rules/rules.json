@@ -145,12 +145,6 @@
       "status": "LOCAL-CHOICE",
       "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
     },
-    "combat.knockback_distance": {
-      "value": 18,
-      "unit": "simulation-units",
-      "status": "LOCAL-CHOICE",
-      "note": "Baseline total rebound travel, shared by body radius squared after collision separation. Exponential impulse drag is 8/s, following the wave response structure; all travel resolves against the Garden map."
-    },
     "combat.pickup_radius": {
       "value": 65,
       "unit": "simulation-units",

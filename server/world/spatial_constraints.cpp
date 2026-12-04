@@ -105,175 +105,202 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
   return point ? spawn_mob_with_radius(kind, rarity, *point, radius, index) : core::EntityId{};
 }
 
-void WorldInstance::separate_bodies(double dt) {
-  struct SolidBody {
+void WorldInstance::resolve_body_collisions(double dt) {
+  // Repair external attachment/teleport writes independently of contact response.
+  entity_index_.clear();
+  std::vector<core::EntityId> misplaced;
+  for (const auto& [id, value] : profiles_) {
+    const auto* body = store_.find(id);
+    if (!solid(value) || !body || !body->alive) continue;
+    entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
+    if (!map_->reachable(body->position, value.radius)) misplaced.push_back(id);
+  }
+  for (const auto id : misplaced) {
+    auto* body = store_.find(id);
+    auto* value = profile(id);
+    if (!body || !value) continue;
+    if (const auto point = free_near(body->position, value->radius, id, &entity_index_,
+                                     mob_underground(id))) {
+      value->knockback_displacement += *point - body->position;
+      body->position = *point;
+      entity_index_.update(id.slot, core::aabb_around(*point, value->radius));
+    } else if (value->kind == EntityKind::mob) {
+      erase_entity(id);
+      entity_index_.remove(id.slot);
+    }
+  }
+
+  struct ContactBody {
     sim::Body* body;
-    double radius;
-    bool fixed;
-    bool is_mob;
+    EntityProfile* profile;
+    core::Vec2 velocity;
+    bool dynamic;
     bool underground;
-    bool needs_query{true};
-    double remaining_push{};
   };
-  std::vector<SolidBody> bodies;
+  std::vector<ContactBody> bodies;
   std::vector<std::size_t> body_by_slot;
   bodies.reserve(store_.size());
-  body_by_slot.reserve(store_.size() + 1);
   entity_index_.clear();
-  for (const auto& [id, value] : profiles_) {
-    if (!solid(value)) {
-      continue;
-    }
+  for (auto& [id, value] : profiles_) {
     auto* body = store_.find(id);
-    if (!body || !body->alive) {
-      continue;
-    }
+    if (!body || !body->alive || value.health <= 0 || value.radius <= 0) continue;
+    const bool body_solid = solid(value);
+    if (!body_solid && !(value.kind == EntityKind::petal && value.orbit) &&
+        !(value.kind == EntityKind::projectile && value.lifetime > 0 &&
+          !value.native_web && !value.projectile_attached)) continue;
     const auto brain = mob_brains_.find(id);
     if (brain != mob_brains_.end() && brain->second.hatch_time > 0 &&
-        brain->second.hatch_time == elapsed_) {
-      continue;
-    }
-    // Keep both layers indexed; buried Worms only separate from other buried Worms.
-    entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
+        brain->second.hatch_time == elapsed_) continue;
     const bool underground = mob_underground(id);
-    if (value.status.burrow_until <= elapsed_ && (!underground || value.mob == Mob::worm)) {
-      body_by_slot.resize(static_cast<std::size_t>(id.slot) + 1);
-      body_by_slot[id.slot] = bodies.size() + 1;
-      const bool is_mob = value.kind == EntityKind::mob;
-      // A Worm is anchored while surfaced; only its underground AI moves it.
-      const bool fixed = value.map_object == MapObjectKind::target_dummy ||
-                         (value.mob == Mob::worm && !underground);
-      bodies.push_back({body, value.radius, fixed, is_mob, underground,
-                        true, std::min(value.radius * 0.25, 160.0 * dt)});
-    }
+    if (value.status.burrow_until > elapsed_ ||
+        (underground && value.mob != Mob::worm) ||
+        (value.kind == EntityKind::player && map_->shortcut(body->position))) continue;
+    // Legacy's Rock/Boulder, Cactus and Ant Hole have no mass participation.
+    const bool fixed = body_solid &&
+        (value.map_object != MapObjectKind::none || value.mob == Mob::rock ||
+         value.mob == Mob::cactus || value.mob == Mob::ant_hole ||
+         (value.mob == Mob::worm && !underground));
+    const auto velocity = body_solid
+        ? (body->position - value.previous_position - value.knockback_displacement) / dt +
+              value.knockback
+        : value.kind == EntityKind::petal ? value.orbit_velocity * 1000 : value.velocity;
+    body_by_slot.resize(static_cast<std::size_t>(id.slot) + 1);
+    body_by_slot[id.slot] = bodies.size() + 1;
+    bodies.push_back({body, &value, velocity, !fixed, underground});
+    entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
   }
-  if (bodies.empty()) {
-    return;
-  }
-  const auto solid_index = [&](std::size_t slot) {
-    return slot < body_by_slot.size() ? body_by_slot[slot] : 0;
-  };
-  const auto remove = [&](SolidBody& entry) {
-    const auto id = entry.body->id;
-    body_by_slot[id.slot] = 0;
-    entry.body = nullptr;
-    erase_entity(id);
-    entity_index_.remove(id.slot);
-  };
-  // Repair direct attachment/teleport writes before separating overlaps.
-  for (auto& entry : bodies) {
-    auto& body = *entry.body;
-    if (!map_->reachable(body.position, entry.radius)) {
-      if (const auto point = free_near(body.position, entry.radius, body.id, &entity_index_,
-                                       entry.underground)) {
-        body.position = *point;
-        entity_index_.update(body.id.slot, core::aabb_around(*point, entry.radius));
-      } else if (entry.is_mob) {
-        remove(entry);
-      }
-    }
-  }
-  std::vector<std::size_t> candidates;
-  const auto push = [&](SolidBody& entry, core::Vec2 displacement) {
-    if (entry.fixed || entry.remaining_push <= 0) return;
-    auto& body = *entry.body;
-    const auto before = body.position;
-    displacement = core::clamp_length(displacement, entry.remaining_push);
-    body.position = entry.is_mob
-                        ? map_->resolve_mob_move(before, displacement, entry.radius)
-                        : map_->resolve_move(before, displacement, entry.radius);
-    entry.remaining_push = std::max(0.0, entry.remaining_push - (body.position - before).length());
-  };
-  const auto update_position = [&](SolidBody& entry, core::Vec2 before) {
-    const auto& body = *entry.body;
-    if (body.position == before) {
-      return false;
-    }
-    const auto bounds = core::aabb_around(body.position, entry.radius);
-    entity_index_.update(body.id.slot, bounds);
-    entry.needs_query = true;
-    // Pairs are resolved by the lower slot. Leave it queued for the next pass
-    // when it has already been visited or gained a neighbor mid-query.
-    (void)entity_index_.any(bounds, [&](std::size_t slot) {
-      if (const auto index = solid_index(slot)) {
-        auto& neighbor = bodies[index - 1];
-        if (slot < body.id.slot) {
-          neighbor.needs_query = true;
-        }
-      }
-      return false;
-    });
-    return true;
-  };
-  const auto maternal_egg = [&](core::EntityId egg, core::EntityId queen) {
-    const auto brain = mob_brains_.find(egg);
-    const auto* value = profile(egg);
-    return value && value->mob == Mob::ant_egg && brain != mob_brains_.end() &&
-           brain->second.summoner == queen;
-  };
-  // Propagate local corrections through the crowd, with one displacement budget
-  // per body for the entire tick. Residual penetration relaxes over later ticks;
-  // finding a distant empty spawn point here makes crowded mobs visibly jump.
-  for (unsigned pass = 0; pass < 16; ++pass) {
-    bool changed = false;
-    for (auto& left : bodies) {
-      if (!left.body || !left.needs_query) {
-        continue;
-      }
-      auto& first = *left.body;
-      left.needs_query = false;
-      candidates.clear();
-      (void)entity_index_.any(core::aabb_around(first.position, left.radius),
-                              [&](std::size_t slot) {
-                                if (slot > first.id.slot) {
-                                  if (const auto index = solid_index(slot)) {
-                                    candidates.push_back(index - 1);
-                                  }
-                                }
-                                return false;
-                              });
-      // Compact body indices follow slot order, even after removals.
-      std::sort(candidates.begin(), candidates.end());
-      for (const auto index : candidates) {
-        auto& right = bodies[index];
-        auto& second = *right.body;
-        if (left.underground != right.underground) continue;
-        if (left.fixed && right.fixed) {
-          continue;
-        }
-        if (maternal_egg(first.id, second.id) || maternal_egg(second.id, first.id)) continue;
-        const auto delta = first.position - second.position;
-        const double combined_radius = left.radius + right.radius;
-        if (delta.squared_length() > combined_radius * combined_radius) {
-          continue;
-        }
-        const double distance = delta.length();
-        const double depth = combined_radius - distance;
-        if (depth <= 1e-6) {
-          continue;
-        }
 
-        const auto direction = distance > 1e-9 ? delta / distance : core::Vec2{1, 0};
-        const double share = right.fixed ? 1
-                             : left.fixed
-                                 ? 0
-                                 : right.radius * right.radius /
-                                       (left.radius * left.radius + right.radius * right.radius);
-        const auto before = first.position;
-        push(left, direction * ((depth + 0.01) * share));
-        const double moved = std::max(0.0, (first.position - before).dot(direction));
-        const auto other_before = second.position;
-        push(right, direction * -(depth + 0.01 - moved));
-        const double other_moved = std::max(0.0, (other_before - second.position).dot(direction));
-        if (!left.fixed && moved + other_moved < depth) {
-          push(left, direction * (depth + 0.01 - moved - other_moved));
-        }
-        changed |= update_position(left, before);
-        changed |= update_position(right, other_before);
+  // Freeze candidate lists before any correction, as in legacy's contact pass.
+  // Keep quadtree traversal order and visit each pair once, lower slot first.
+  std::vector<std::size_t> candidates, pool, offsets{0};
+  for (std::size_t first = 0; first < bodies.size(); ++first) {
+    const auto& entry = bodies[first];
+    entity_index_.query(core::aabb_around(entry.body->position, entry.profile->radius), candidates);
+    for (const auto slot : candidates) {
+      if (slot < body_by_slot.size() && body_by_slot[slot] > first + 1) {
+        pool.push_back(body_by_slot[slot] - 1);
       }
     }
-    if (!changed) {
-      break;
+    offsets.push_back(pool.size());
+  }
+  const auto maternal_egg = [&](const ContactBody& egg, const ContactBody& queen) {
+    const auto brain = mob_brains_.find(egg.body->id);
+    return egg.profile->mob == Mob::ant_egg && brain != mob_brains_.end() &&
+           brain->second.summoner == queen.body->id;
+  };
+  const auto push = [&](ContactBody& entry, core::Vec2 displacement) {
+    if (!entry.dynamic) return;
+    auto& body = *entry.body;
+    const auto& value = *entry.profile;
+    if (value.kind == EntityKind::mob) {
+      body.position = map_->resolve_mob_move(body.position, displacement, value.radius);
+    } else if (value.kind == EntityKind::player) {
+      body.position = map_->resolve_move(body.position, displacement, value.radius);
+    } else {
+      body.position += displacement;
+    }
+  };
+  const auto impulse = [](ContactBody& entry, core::Vec2 delta) {
+    if (!entry.dynamic) return;
+    entry.velocity += delta;
+    auto& value = *entry.profile;
+    if (solid(value)) value.knockback += delta;
+    else if (value.kind == EntityKind::petal) value.orbit_velocity += delta / 1000;
+    else value.velocity += delta;
+  };
+  for (std::size_t first = 0; first < bodies.size(); ++first) {
+    auto& left = bodies[first];
+    for (std::size_t cursor = offsets[first]; cursor < offsets[first + 1]; ++cursor) {
+      auto& right = bodies[pool[cursor]];
+      auto& a = *left.profile;
+      auto& b = *right.profile;
+      if (left.underground != right.underground || (!left.dynamic && !right.dynamic)) continue;
+      if (a.owner.valid() && a.owner == b.owner) continue;
+      // Effects use the same PvE target gates as the damage pass. Friendly
+      // petals must not push another flower or interfere with healing flights.
+      const auto hits = [](const EntityProfile& effect, const EntityProfile& target) {
+        if (solid(effect)) return false;
+        if (effect.hostile) {
+          return is_friendly_target_body(target) && target.kind != EntityKind::projectile;
+        }
+        return effect.owner.valid() && is_hostile_mob_body(target);
+      };
+      if ((!solid(a) || !solid(b)) && !hits(a, b) && !hits(b, a)) continue;
+      if (a.projectile_source == right.body->id || b.projectile_source == left.body->id ||
+          a.ignore == right.body->id || b.ignore == left.body->id) continue;
+      if ((a.mob == Mob::sandstorm && b.kind == EntityKind::petal) ||
+          (b.mob == Mob::sandstorm && a.kind == EntityKind::petal)) continue;
+      if (maternal_egg(left, right) || maternal_egg(right, left)) continue;
+
+      // Legacy admits contacts with binary32 arithmetic, then responds in f64.
+      const float admission_x = static_cast<float>(right.body->position.x) -
+                                static_cast<float>(left.body->position.x);
+      const float admission_y = static_cast<float>(right.body->position.y) -
+                                static_cast<float>(left.body->position.y);
+      const float admission_reach = static_cast<float>(a.radius) + static_cast<float>(b.radius);
+      if (admission_x * admission_x + admission_y * admission_y >=
+          admission_reach * admission_reach) continue;
+      const auto delta = right.body->position - left.body->position;
+      const double squared = delta.squared_length();
+      const double distance = std::sqrt(squared);
+      const auto normal = distance >= 2.220446049250313e-16
+                              ? delta / distance : core::Vec2{1, 0};
+      const double reach = a.radius + b.radius;
+      const double overlap = squared < reach * reach ? reach - distance : 0;
+      const bool mass_path = left.dynamic && right.dynamic;
+      // Legacy gives every body mass 1, so effective mass is collision radius².
+      const double effective_a = a.radius * a.radius;
+      const double effective_b = b.radius * b.radius;
+      const double total = effective_a + effective_b;
+      const double weight_a = effective_b / total;
+      const double weight_b = effective_a / total;
+      const double dot = (left.velocity - right.velocity).dot(delta * -1);
+      const double response_a = squared > 0
+          ? (mass_path ? dot * effective_b * -2 / (squared * total) : dot * -2 / squared) : 0;
+      const double response_b = squared > 0
+          ? (mass_path ? dot * effective_a * -2 / (squared * total) : dot * -2 / squared) : 0;
+      // Both impulses use the pair's velocities before either has been updated.
+      // Current-client training targets project petals out without reflecting
+      // their spring velocity (petal-attraction-motion recording). These map
+      // objects do not exist in legacy's species set.
+      const bool training_petal =
+          (a.map_object == MapObjectKind::target_dummy && b.kind == EntityKind::petal) ||
+          (b.map_object == MapObjectKind::target_dummy && a.kind == EntityKind::petal);
+      if (!training_petal) {
+        impulse(left, delta * -response_a);
+        impulse(right, delta * response_b);
+      }
+      const auto before_a = left.body->position;
+      const auto before_b = right.body->position;
+      if (mass_path) {
+        push(left, normal * (-overlap * weight_a));
+        push(right, normal * (overlap * weight_b));
+      } else {
+        push(left, normal * -overlap);
+        const auto residual = right.body->position - left.body->position;
+        const double residual_distance = residual.length();
+        if (residual_distance < reach) {
+          push(right, core::normalized_or(residual, normal, 0) * (reach - residual_distance));
+        }
+      }
+      // Legacy adds 0.2 units/ms along each flower's pre-correction normal.
+      if (distance > 0) {
+        if (a.kind == EntityKind::player) impulse(left, delta * (-200 / distance));
+        if (b.kind == EntityKind::player) impulse(right, delta * (200 / distance));
+      }
+      if ((a.kind == EntityKind::player && b.kind == EntityKind::mob) ||
+          (b.kind == EntityKind::player && a.kind == EntityKind::mob)) {
+        const bool first_player = a.kind == EntityKind::player;
+        const auto& flower = first_player ? left : right;
+        const auto& mob = first_player ? right : left;
+        const auto flower_before = first_player ? before_a : before_b;
+        const auto mob_before = first_player ? before_b : before_a;
+        record("knockback", flower.body->id, flower.body->life, flower.body->position,
+               (flower.body->position - flower_before).length(), "mob-contact", mob.body->id);
+        record("knockback", mob.body->id, mob.body->life, mob.body->position,
+               (mob.body->position - mob_before).length(), "body-contact", flower.body->id,
+               flower.profile->owner, flower.body->life);
+      }
     }
   }
 }
