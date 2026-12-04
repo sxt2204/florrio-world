@@ -13,12 +13,12 @@ namespace florr::sim {
 // Ordinary button flags occupy one byte, yielding a 14-byte payload. The wire
 // parser preserves wider values; the session rejects unsupported bits above u8
 // instead of narrowing them into simulation inputs.
-// The field boundaries are original-client evidence; the exact button labels
-// remain a local mapping. Bits 0/1 are the two held action buttons and bit 2 is
-// the baseline flag observed while the client is in the world.
+// Original f1976 maps bit 0 to attack (Space/primary mouse), bit 1 to defend
+// (Shift/secondary mouse), and bit 2 to an unfinished tutorial. Completed
+// accounts legitimately send 0/2; bit 2 is never a simulation readiness gate.
 inline constexpr std::uint8_t input_attack_bit = 0x01;
 inline constexpr std::uint8_t input_defend_bit = 0x02;
-inline constexpr std::uint8_t input_baseline_bit = 0x04;
+inline constexpr std::uint8_t input_baseline_bit = 0x04;  // Historical name for the tutorial bit.
 
 struct PlayerInput {
   std::uint32_t sequence{};

@@ -19,31 +19,37 @@ core::Vec2 advance_orbit_spring(core::Vec2 position, core::Vec2 target, core::Ve
                                 double dt) {
   constexpr double distance_scale = 0.0011111111111111111;
   constexpr double min_factor = 0.009999999776482582;
-  constexpr double max_factor = 2.0;
+  // Petal-Attraction's free flight and return-to-orbit samples both saturate
+  // near .035 units/ms^2 (.007 * 5). See petal-attraction.md for the fit.
+  constexpr double max_factor = 5.0;
   constexpr double acceleration = 0.007;
   constexpr double damping_base = 0.992;
   constexpr double drag_scale = 124.99999999999989;
-  constexpr double catchup_distance = 160;
-  constexpr double catchup_rate = 20;
+  // LOCAL: retain rapid recovery from teleports, outside the recorded flight
+  // envelope. The former 160-unit trigger also altered ordinary attraction
+  // and return paths, which the recording reproduces without a position snap.
   const auto offset = target - position;
   const double gap = offset.length();
-  if (gap > catchup_distance) {
-    // Catch up after any large owner movement without changing the nearby
-    // spring motion or depending on which ability moved the flower.
-    const double correction = (gap - catchup_distance) * -std::expm1(-catchup_rate * dt);
-    position += offset * (correction / gap);
+  if (gap > 400) {
+    position += offset * ((gap - 160) * -std::expm1(-20 * dt) / gap);
   }
-  const auto delta = target - position;
-  const double distance_squared = delta.squared_length();
-  const double distance = std::sqrt(distance_squared);
-  const auto direction = distance >= velocity_epsilon ? delta * (1 / distance) : core::Vec2{1, 0};
-  const double factor = std::clamp(distance_squared * distance_scale, min_factor, max_factor);
-  const double milliseconds = dt * 1000;
-  velocity += direction * (milliseconds * acceleration * factor);
-  const double damping = std::pow(damping_base, milliseconds);
-  const double drag = drag_scale - damping * drag_scale;
-  position += velocity * drag;
-  velocity = velocity * damping;
+  // LOCAL numerical guard for the reconstruction's longer ticks. Recorded
+  // 35-44 ms steps remain single updates; longer intervals use bounded steps
+  // so the stronger nonlinear spring cannot develop an artificial oscillation.
+  const int steps = std::max(1, static_cast<int>(std::ceil(dt / .045)));
+  const double milliseconds = dt * 1000 / steps;
+  for (int step = 0; step < steps; ++step) {
+    const auto delta = target - position;
+    const double distance_squared = delta.squared_length();
+    const double distance = std::sqrt(distance_squared);
+    const auto direction = distance >= velocity_epsilon ? delta * (1 / distance) : core::Vec2{1, 0};
+    const double factor = std::clamp(distance_squared * distance_scale, min_factor, max_factor);
+    velocity += direction * (milliseconds * acceleration * factor);
+    const double damping = std::pow(damping_base, milliseconds);
+    const double drag = drag_scale - damping * drag_scale;
+    position += velocity * drag;
+    velocity = velocity * damping;
+  }
   if (std::abs(velocity.x) < velocity_epsilon) {
     velocity.x = 0;
   }
@@ -427,17 +433,17 @@ void WorldInstance::update_petals(double dt) {
         (behavior_value.ability != PetalAbility::heal_burst || slot.kind == Petal::fang) &&
         behavior_value.ability != PetalAbility::knockback &&
         behavior_value.ability != PetalAbility::debuff_aura;
-    core::Vec2 attraction_normal;
-    bool attraction_contact = false;
-    bool attraction_touching = false;
     if (attracted) {
-      // LOCAL-CHOICE: base attraction distance is not stated in the wiki.
-      const double range = behavior_value.param("baseAttractionRange", 10.0) +
+      // LOCAL-FIT: this recording bounds the orbit-target-to-mob-edge cutoff
+      // near 171 with three Mythic Lentils (3 * 48). Subtracting that exported
+      // bonus gives 27; a separate no-Lentil capture is needed to establish the
+      // base independently. Do not gate pursuit on the displaced petal body.
+      const double range = behavior_value.param("baseAttractionRange", 27.0) +
                            life_stats.petal_attraction;
-      double best = range;
+      double best = std::numeric_limits<double>::max();
       core::Vec2 best_point{};
       bool found = false;
-      attraction_index.query(core::aabb_around(body->position, range), nearby_mobs);
+      attraction_index.query(core::aabb_around(orbit_target, range), nearby_mobs);
       for (const auto entity_slot : nearby_mobs) {
         const auto* other = store_.find_slot(entity_slot);
         if (!other || !other->alive) {
@@ -447,29 +453,22 @@ void WorldInstance::update_petals(double dt) {
         if (!other_profile || !is_hostile_mob_body(*other_profile)) {
           continue;
         }
-        const auto offset = body->position - other->position;
         const auto orbit_offset = orbit_target - other->position;
-        const double distance = std::max(0.0, offset.length() - other_profile->radius);
-        // Re-select every tick, and bound pursuit to the unmodified orbit too:
-        // staying next to a moving mob must not drag a petal away indefinitely.
+        const double distance = std::max(0.0,
+            (body->position - other->position).length() - other_profile->radius);
+        // Retain the local nearest-body-edge tie/ranking policy; this capture
+        // does not isolate official multi-target priorities.
         if (distance >= best || orbit_offset.length() - other_profile->radius >= range) {
           continue;
         }
         best = distance;
-        // Project the normal orbit point, so moving mobs cannot accumulate
-        // tangential drift from the petal's previous contact position.
-        attraction_normal = core::normalized_or(orbit_offset,
-            {std::cos(slot.phase), std::sin(slot.phase)}, 1e-9);
-        // The collision predicate uses strict overlap; retain only a numerical
-        // overlap so touching petals still deal their normal contact damage.
-        best_point = other->position + attraction_normal *
-            (other_profile->radius + value->radius - 1e-6);
+        // The measured acceleration points from the current petal to the mob
+        // centre, not toward a projected contact point. Preserve its inertia.
+        best_point = other->position;
         found = true;
       }
       if (found) {
         orbit_target = best_point;
-        attraction_contact = true;
-        attraction_touching = best <= value->radius;
       }
     }
     auto spend_mana = [&]() -> bool {
@@ -1107,20 +1106,6 @@ void WorldInstance::update_petals(double dt) {
         }
         body->facing = {std::cos(slot.phase), std::sin(slot.phase)};
         break;
-    }
-    if (attraction_contact) {
-      auto* current = store_.find(slot.entity);
-      auto* current_value = profile(slot.entity);
-      if (current && current_value && current_value->orbit) {
-        // Stop at the circle contact point: a tangent-plane projection can
-        // miss small mobs when the spring has sideways inertia. Keep existing
-        // contacts still even if the spring would move them away again.
-        const double penetration = (orbit_target - current->position).dot(attraction_normal);
-        if (attraction_touching || penetration >= 0) {
-          current->position = orbit_target;
-          current_value->orbit_velocity = {};
-        }
-      }
     }
     // Only wearables attach to the flower. Other petals can cross map geometry.
     if (wearable) {

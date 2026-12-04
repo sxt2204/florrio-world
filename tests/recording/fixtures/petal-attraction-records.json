@@ -1,0 +1,234 @@
+{
+  "schema": "recording.entity-fragments/1",
+  "source": "data/local/recording/Petal-Attraction",
+  "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "scope": "Exact decoded full entity records plus only the following record header; the separate sparse sample is one exact entity record. No world footer, reliable commands, URLs, authentication, or surrounding WebSocket frame bytes. Offsets are in the decoded logical frame.",
+  "samples": [
+    {
+      "name": "lentil-alive",
+      "sequence": 6545,
+      "tick": 151789,
+      "logicalOffset": 168,
+      "recordBytes": 44,
+      "followingHeaderBytes": 6,
+      "recordAndFollowingHex": "25a11000876e0400000000002041710500ff00000f00d58e93460b800000b2a28c4600006da10500000000006da10500cc1e",
+      "expected": {
+        "handle": 1089829,
+        "header": 135,
+        "flags": 195,
+        "componentMask": 1134,
+        "radius": 10.0,
+        "x": 18887.416015625,
+        "y": 18001.34765625,
+        "parent": 32779,
+        "angle": 0,
+        "healthBytes": [
+          255,
+          0,
+          0
+        ],
+        "styleBytes": [
+          15,
+          0
+        ],
+        "petal": {
+          "type": 113,
+          "rarity": 5,
+          "flags": 0
+        },
+        "petalOwner": 369005,
+        "attachedSource": 0
+      },
+      "expectedFollowing": {
+        "handle": 369005,
+        "header": 204,
+        "flags": 136
+      }
+    },
+    {
+      "name": "lentil-dying",
+      "sequence": 6548,
+      "tick": 151790,
+      "logicalOffset": 186,
+      "recordBytes": 44,
+      "followingHeaderBytes": 6,
+      "recordAndFollowingHex": "25a11000876e04000000000020417105000000000f01173792460b80000075168d4600006da10500000000006da10500cc1e",
+      "expected": {
+        "handle": 1089829,
+        "header": 135,
+        "flags": 195,
+        "componentMask": 1134,
+        "radius": 10.0,
+        "x": 18715.544921875,
+        "y": 18059.228515625,
+        "parent": 32779,
+        "angle": 0,
+        "healthBytes": [
+          0,
+          0,
+          0
+        ],
+        "styleBytes": [
+          15,
+          1
+        ],
+        "petal": {
+          "type": 113,
+          "rarity": 5,
+          "flags": 0
+        },
+        "petalOwner": 369005,
+        "attachedSource": 0
+      },
+      "expectedFollowing": {
+        "handle": 369005,
+        "header": 204,
+        "flags": 136
+      }
+    },
+    {
+      "name": "simple-mob",
+      "sequence": 2028,
+      "tick": 150870,
+      "logicalOffset": 270,
+      "recordBytes": 46,
+      "followingHeaderBytes": 6,
+      "recordAndFollowingHex": "20830900056a54000000e78e2b42ff000209007e67bc460b80000002424b46ba0a1e800000000000000000330000f20517004c5a",
+      "expected": {
+        "handle": 623392,
+        "header": 5,
+        "flags": 65,
+        "componentMask": 21610,
+        "radius": 42.88955307006836,
+        "x": 24115.74609375,
+        "y": 13008.501953125,
+        "parent": 32779,
+        "angle": 2746,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          9,
+          0
+        ],
+        "mob": {
+          "type": 51,
+          "rarity": 0,
+          "flags": 0
+        },
+        "petalOwner": 32798,
+        "attachedSource": 0,
+        "effectFlags": 0
+      },
+      "expectedFollowing": {
+        "handle": 1508850,
+        "header": 76,
+        "flags": 8
+      }
+    },
+    {
+      "name": "target-dummy",
+      "sequence": 2028,
+      "tick": 150870,
+      "logicalOffset": 333,
+      "recordBytes": 46,
+      "followingHeaderBytes": 9,
+      "recordAndFollowingHex": "fc850000056a540008000080a243ff0002090000c4be460b8000006622664600001e80000000000000000039070009071500056a550000",
+      "expected": {
+        "handle": 34300,
+        "header": 5,
+        "flags": 65,
+        "componentMask": 134239338,
+        "radius": 325.0,
+        "x": 24418.0,
+        "y": 14728.599609375,
+        "parent": 32779,
+        "angle": 0,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          9,
+          0
+        ],
+        "mob": {
+          "type": 57,
+          "rarity": 7,
+          "flags": 0
+        },
+        "petalOwner": 32798,
+        "attachedSource": 0,
+        "effectFlags": 0
+      },
+      "expectedFollowing": {
+        "handle": 1378057,
+        "header": 5,
+        "flags": 65
+      }
+    },
+    {
+      "name": "mob-with-state",
+      "sequence": 2028,
+      "tick": 150870,
+      "logicalOffset": 379,
+      "recordBytes": 47,
+      "followingHeaderBytes": 9,
+      "recordAndFollowingHex": "09071500056a550000000000f041ff00020c005ef6b6460b800000ffdc314602ca001e80000000000000000013000023071100056a558000",
+      "expected": {
+        "handle": 1378057,
+        "header": 5,
+        "flags": 65,
+        "componentMask": 21866,
+        "radius": 30.0,
+        "x": 23419.18359375,
+        "y": 11383.2490234375,
+        "parent": 32779,
+        "angle": 51714,
+        "healthBytes": [
+          255,
+          0,
+          2
+        ],
+        "styleBytes": [
+          12,
+          0
+        ],
+        "mob": {
+          "type": 19,
+          "rarity": 0,
+          "flags": 0
+        },
+        "petalOwner": 32798,
+        "attachedSource": 0,
+        "mobState": 0,
+        "effectFlags": 0
+      },
+      "expectedFollowing": {
+        "handle": 1115939,
+        "header": 5,
+        "flags": 65
+      }
+    }
+  ],
+  "sparseSamples": [
+    {
+      "name": "owner-transform-extended-header",
+      "sequence": 6545,
+      "tick": 151789,
+      "logicalOffset": 212,
+      "recordHex": "6da10500cc1e8a768c4601",
+      "expected": {
+        "handle": 369005,
+        "header": 204,
+        "flags": 136,
+        "fields": {
+          "31": 17979.26953125
+        }
+      }
+    }
+  ]
+}

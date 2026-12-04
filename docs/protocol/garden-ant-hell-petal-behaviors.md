@@ -104,7 +104,7 @@ rarity values. The independent audit contains each row's recorded rarities.
 | 98 | [cog](../../reference/wiki/en/petals/Cogwheel.md) | 13 | Shared orbit advances in one-radian steps rather than continuous rotation; cadence derives from local normal rotation accumulation. |
 | 106 | [triangle](../../reference/wiki/en/mechanics/Triangle.md) | 10 | Exported base/bonus-per-Triangle fields and rarity identity drive damage instead of absent generic `damage`. |
 | 107 | [electric_web](../../reference/wiki/en/petals/Electric_Web.md) | 10 | Fires and becomes native ground Web with flags `3`: yellow base plus the original cyan pulse overlay, as traced below; exported area radius/duration/lightning DPS, per-owner strongest-only damage, rarity slow and species immunity. Travel/unsupported rarity interpolation remain `LOCAL`. |
-| 113 | [lentil](../../reference/wiki/en/petals/Lentil.md) | 10 | Exported additive attraction distance, includes itself, ordinary mob-only petals, excludes fired/projectile/healing/defensive/fixed-layout kinds; removes erroneous ×8 scaling. Base range remains `LOCAL`. |
+| 113 | [lentil](../../reference/wiki/en/petals/Lentil.md) | 10 | Exported additive attraction distance, includes itself and eligible ordinary mob-only petals. [Petal-Attraction](petal-attraction.md) supports orbit-target range checks, a spring toward the mob centre, preserved inertia and radial endpoint collision correction. Three Mythic Lentils give an effective cutoff near 171; the base 27 is `LOCAL-FIT`, with release and multi-target rules still incomplete. |
 
 ## Native ground Web rendering
 
@@ -266,7 +266,7 @@ an official recovered constant.
 
 | Mechanic | Current local choice or unresolved detail |
 | --- | --- |
-| Normal orbit and attraction | Orbit radii/spring and base attraction distance are not fully identified by these recordings. The current attraction base is 10 world units, measured from the petal center to the mob edge; the nearest edge wins, and Lentil's exported bonus is added directly. The contact point is the normal orbit point projected onto the circle defined by the sum of the mob and petal radii, so moving mobs cannot accumulate tangential drift. Attraction stops there and clears residual velocity so even small mobs take contact damage. Targets are re-selected every tick and must remain in range of both the current petal and its normal orbit point. |
+| Normal orbit and attraction | [Petal-Attraction](petal-attraction.md) fits the shared spring cap to 5, attraction toward the mob centre, retained velocity and radial projection of overlapping endpoints, including far-side contacts and return-to-orbit collisions. Eligibility uses the normal orbit point to mob edge; three Mythic Lentils bound the effective cutoff near 171. Base 27 is a `LOCAL-FIT` after subtracting their exported 144, pending a no-Lentil control. Per-tick selection and nearest-current-body-edge ranking remain local; two release samples remain unexplained. Teleport recovery above a 400-unit gap and subdivision above 45 ms are local numerical choices. |
 | Rock | Attack extension beyond neutral is multiplied by 0.75; the wiki proves only that it is shorter. |
 | Faster | Bounded 4-unit random target offset, refreshed every 0.25 s and smoothed by the existing orbit spring. Amplitude/cadence are not measured. |
 | Wing | 400-unit additional excursion and 5 rad/s oscillation target; empirical approximation described above. |

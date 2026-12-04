@@ -1,3 +1,4 @@
+#include "core/json.hpp"
 #include "world/world_catalog.hpp"
 #include "world/world_instance.hpp"
 
@@ -615,185 +616,170 @@ void uranium_deploys_before_shovel() {
 }
 
 void natural_petal_attraction() {
-  struct Case { double radius; double gap; bool attracted; };
-  for (const auto test : {Case{1, 9, true}, Case{1, 10, false}, Case{100, 9, true},
-                          Case{100, 10, false}, Case{100, 11, false}}) {
-    auto world = make_attraction_world();
-    const auto basic = spawn(*world, w::Petal::basic);
-    const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
-    world->bodies().find(basic)->position = position;
-    const auto rock = world->spawn_mob(w::Mob::rock,
-        position + core::Vec2{0, -test.radius - test.gap}, test.radius, 100000);
-    world->profile(rock)->damage = 0;
-    world->step(.05);
-    // An attracted petal already overlapping the Rock moves out to first contact.
-    const double movement = world->bodies().find(basic)->position.y - position.y;
-    check(test.attracted ? movement > .9 : movement < .9,
-          "natural attraction uses a 10-unit mob-edge range: radius=" +
-              std::to_string(test.radius) + ", gap=" + std::to_string(test.gap));
+  // The base is an explicit fit (27), not an independent no-Lentil observation.
+  for (const double radius : {1.0, 100.0}) {
+    for (const double gap : {26.0, 27.0, 28.0}) {
+      auto world = make_attraction_world();
+      const auto basic = spawn(*world, w::Petal::basic);
+      const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
+      world->bodies().find(basic)->position = position;
+      const auto rock = world->spawn_mob(w::Mob::rock,
+          position + core::Vec2{0, -radius - gap}, radius, 100000);
+      world->profile(rock)->damage = 0;
+      world->step(.01);
+      check((world->profile(basic)->orbit_velocity.y < -.01) == (gap < 27),
+            "the fitted base range compares the orbit point to the mob edge");
+    }
   }
-
-  auto world = make_attraction_world();
-  const auto basic = spawn(*world, w::Petal::basic);
-  const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
-  world->bodies().find(basic)->position = position;
-  const auto small = world->spawn_mob(w::Mob::rock, position + core::Vec2{27, 0}, 20, 100000);
-  const auto large = world->spawn_mob(w::Mob::rock, position + core::Vec2{0, -105}, 100, 100000);
-  world->profile(small)->damage = world->profile(large)->damage = 0;
-  world->step(.05);
-  check(world->bodies().find(basic)->position.y > position.y + 4.9,
-        "petals prefer the nearest mob edge even when another mob's center is closer");
-}
-
-void petal_attraction_stops_at_contact() {
-  auto world = make_attraction_world();
-  const auto basic = spawn(*world, w::Petal::basic);
-  spawn(*world, w::Petal::lentil);
-  const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
-  world->bodies().find(basic)->position = position;
-  world->profile(basic)->orbit_velocity = {0, -10};
-  const auto rock = world->spawn_mob(w::Mob::rock, position + core::Vec2{0, -115}, 100, 100000);
-  world->profile(rock)->damage = 0;
-  world->step(.05);
-  const auto offset = world->bodies().find(basic)->position - world->bodies().find(rock)->position;
-  const double contact_radius = world->profile(basic)->radius + world->profile(rock)->radius;
-  check(near(offset.length(), contact_radius, 1e-5) && offset.y > 0,
-        "attraction stops at first circle contact even with enough inertia to cross the mob");
-  check(world->profile(basic)->orbit_velocity.y >= 0,
-        "contact removes inward attraction velocity");
-  steps(*world, 20);
-  const double distance = (world->bodies().find(basic)->position -
-                           world->bodies().find(rock)->position).length();
-  check(near(distance, contact_radius, 1e-4) && world->profile(rock)->health < 100000,
-        "an attracted petal stays at contact and still deals normal collision damage");
 }
 
 void fang_petal_attraction() {
   for (const bool lentil : {false, true}) {
-    for (const double gap : {9.0, 15.0}) {
+    for (const double gap : {26.0, 30.0}) {
       auto world = make_attraction_world();
       const auto fang = spawn(*world, w::Petal::fang);
-      if (lentil) {
-        const auto support = spawn(*world, w::Petal::lentil);
-        world->profile(support)->damage = 0;
-      }
+      if (lentil) spawn(*world, w::Petal::lentil);
       const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
       world->bodies().find(fang)->position = position;
       const auto rock = world->spawn_mob(w::Mob::rock,
           position + core::Vec2{0, -100 - gap}, 100, 100000);
       world->profile(rock)->damage = 0;
       steps(*world, 20);
-      check((world->profile(rock)->health < 100000) == (gap < 10 || lentil),
-            "Fang uses natural petal attraction and Lentil's added attraction range");
+      check((world->profile(rock)->health < 100000) == (gap < 27 || lentil),
+            "Fang receives the fitted base and additive Lentil attraction");
       check(world->bodies().find(fang) != nullptr,
-            "attracted Fang stays in orbit after dealing contact damage");
+            "contact does not consume Fang when the target deals no damage");
     }
   }
 }
 
-void petal_attraction_hits_small_mobs() {
-  for (const double radius : {.25, 1.0, 5.0}) {
-    for (const double sideways_speed : {-.2, .2}) {
-      for (const auto heading : {core::Vec2{0, -1}, core::Vec2{-1, 0}}) {
-        auto world = make_attraction_world();
-        const auto basic = spawn(*world, w::Petal::basic);
-        const auto lentil = spawn(*world, w::Petal::lentil);
-        world->profile(lentil)->damage = 0;
-        const auto position = world->bodies().find(player(*world).body)->position +
-                              core::Vec2{200, 0};
-        world->bodies().find(basic)->position = position;
-        world->profile(basic)->orbit_velocity = heading * .2 +
-            core::Vec2{-heading.y, heading.x} * sideways_speed;
-        const auto rock = world->spawn_mob(w::Mob::rock,
-            position + heading * (radius + 15), radius, 100000);
-        world->profile(rock)->damage = 0;
-
-        world->step(.05);
-        const auto offset = world->bodies().find(basic)->position -
-                            world->bodies().find(rock)->position;
-        const double contact_radius = world->profile(basic)->radius + radius;
-        check(near(offset.length(), contact_radius, 1e-5) && offset.dot(heading) < 0,
-              "sideways inertia still stops at circle contact with a small mob");
-        check(world->profile(rock)->health < 100000,
-              "an attracted petal damages a small mob when it reaches contact");
-        const double health_after_contact = world->profile(rock)->health;
-        world->step(.05);
-        check(world->profile(rock)->health < health_after_contact,
-              "an attracted petal keeps damaging a small mob after reaching contact");
-      }
-    }
-  }
-}
-
-void petal_attraction_projects_orbit_point() {
-  for (const auto movement : {core::Vec2{10, 1}, core::Vec2{-10, 1}}) {
+void petal_attraction_uses_orbit_target() {
+  for (const bool mob_near_orbit : {false, true}) {
     auto world = make_attraction_world();
     const auto basic = spawn(*world, w::Petal::basic);
-    const auto lentil = spawn(*world, w::Petal::lentil);
-    world->profile(lentil)->damage = 0;
-    const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
-    world->bodies().find(basic)->position = position;
-    world->profile(basic)->orbit_velocity = {0, -10};
+    const auto orbit = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
+    const auto displaced = orbit - core::Vec2{1000, 0};
+    world->bodies().find(basic)->position = displaced;
     const auto rock = world->spawn_mob(w::Mob::rock,
-        position + core::Vec2{0, -115}, 100, 100000);
+        (mob_near_orbit ? orbit : displaced) + core::Vec2{0, -126}, 100, 100000);
     world->profile(rock)->damage = 0;
-    world->step(.05);
-
-    // Moving across the petal keeps it touching, but changes the projection
-    // from its normal orbit point independently of its previous contact point.
-    world->bodies().find(rock)->position += movement;
-    const double health_before_move = world->profile(rock)->health;
-    world->step(.05);
-    const auto* value = world->profile(basic);
-    const auto orbit_point = world->bodies().find(player(*world).body)->position +
-        core::Vec2{std::cos(value->orbit_phase), std::sin(value->orbit_phase)} *
-            value->orbit_radius;
-    const auto mob_position = world->bodies().find(rock)->position;
-    const auto normal = core::normalized_or(orbit_point - mob_position, {1, 0}, 1e-9);
-    const auto expected = mob_position + normal *
-        (world->profile(rock)->radius + value->radius - 1e-6);
-    check((world->bodies().find(basic)->position - expected).length() < 1e-5,
-          "a moving mob uses the normal orbit projection instead of sliding the contact point");
-    check(world->profile(rock)->health < health_before_move,
-          "the orbit projection preserves contact damage while the mob moves");
-  }
-}
-
-void petal_attraction_releases_and_switches() {
-  for (const bool follows_mob : {false, true}) {
-    auto world = make_attraction_world();
-    const auto basic = spawn(*world, w::Petal::basic);
-    const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
-    world->bodies().find(basic)->position = position;
-    const auto rock = world->spawn_mob(w::Mob::rock, position + core::Vec2{0, -109}, 100, 100000);
-    world->profile(rock)->damage = 0;
-    world->step(.05);
-    const core::Vec2 movement{200, 0};
-    world->bodies().find(rock)->position += movement;
-    if (follows_mob) world->bodies().find(basic)->position += movement;
-    const auto before = world->bodies().find(basic)->position;
-    world->profile(basic)->orbit_velocity = {};
-    world->step(.05);
-    const auto after = world->bodies().find(basic)->position;
-    check(follows_mob ? after.x < before.x - 1 : after.y < before.y,
-          follows_mob ? "a nearby mob cannot drag a petal away from its normal orbit"
-                      : "a mob leaving the petal's attraction range releases it back to orbit");
+    world->step(.01);
+    check((world->profile(basic)->orbit_velocity.y < -.001) == mob_near_orbit,
+          "acquisition and release follow the normal orbit point despite a displaced body");
   }
 
   auto world = make_attraction_world();
   const auto basic = spawn(*world, w::Petal::basic);
-  const auto position = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
-  world->bodies().find(basic)->position = position;
-  const auto first = world->spawn_mob(w::Mob::rock, position + core::Vec2{0, -109}, 100, 100000);
+  const auto orbit = world->bodies().find(player(*world).body)->position + core::Vec2{200, 0};
+  world->bodies().find(basic)->position = orbit;
+  const auto first = world->spawn_mob(w::Mob::rock, orbit + core::Vec2{0, -126}, 100, 100000);
   world->profile(first)->damage = 0;
-  world->step(.05);
-  const auto before = world->bodies().find(basic)->position;
-  const auto closer = world->spawn_mob(w::Mob::rock, before + core::Vec2{7, 0}, 1, 100000);
+  world->step(.01);
+  const auto closer = world->spawn_mob(w::Mob::rock, orbit + core::Vec2{40, 0}, 20, 100000);
   world->profile(closer)->damage = 0;
   world->profile(basic)->orbit_velocity = {};
-  world->step(.05);
-  check(world->bodies().find(basic)->position.x < before.x - 3.5,
-        "a closer mob replaces an existing attraction target on the next tick");
+  world->step(.01);
+  check(world->profile(basic)->orbit_velocity.x > 0,
+        "the local nearest-edge policy reselects among eligible orbit-point targets");
+}
+
+void recorded_attraction_motion() {
+  const auto fixture = core::load_json(std::string(WORLD_SOURCE_ROOT) +
+      "/tests/recording/fixtures/petal-attraction-motion.json");
+  const auto vector = [](const core::JsonValue& row) {
+    return core::Vec2{row.at(0).as_number(), row.at(1).as_number()};
+  };
+  for (const auto& test : fixture.at("cases").items()) {
+    auto world = make_world();
+    auto rules = world->combat_rules();
+    rules.orbit_speed = 2.5;
+    rules.defend_radius = 40;
+    world->set_combat_rules(rules);
+    const auto life = player(*world).life;
+    const auto& samples = test.at("samples").items();
+    const auto translation = core::Vec2{3000, 3000} - vector(test.at("dummyCenter"));
+    world->bodies().find(player(*world).body)->position =
+        vector(samples.front().at("ownerPoint")) + translation;
+    const auto kind = test.at("petalType").as_integer() == 113 ? w::Petal::lentil : w::Petal::bone;
+    const auto rarity = kind == w::Petal::lentil ? w::Rarity::mythic : w::Rarity::ultra;
+    const auto petal = world->spawn_petal_from_catalog(life, kind, rarity,
+        vector(samples.front().at("position")) + translation, 40,
+        test.at("initialPhase").as_number());
+    world->bodies().find(petal)->position = vector(samples.front().at("position")) + translation;
+    world->profile(petal)->radius = test.at("petalRadius").as_number();
+    world->profile(petal)->orbit_velocity = vector(test.at("initialVelocity"));
+    for (int count = kind == w::Petal::lentil ? 1 : 0; count < 3; ++count) {
+      const auto support = spawn(*world, w::Petal::lentil, w::Rarity::mythic);
+      world->profile(support)->damage = 0;
+    }
+    const auto dummy = world->spawn_mob(w::Mob::rock, {3000, 3000},
+        test.at("dummyRadius").as_number(), 1e9);
+    world->profile(dummy)->map_object = w::MapObjectKind::target_dummy;
+    world->profile(dummy)->damage = 0;  // Isolate recorded motion from health/reload simulation.
+    world->enqueue_input(core::ConnectionId(1), life, {1, 2, 0, 0, 0, 1});
+    for (std::size_t i = 1; i < samples.size(); ++i) {
+      const auto& before = samples[i - 1];
+      const auto& after = samples[i];
+      world->bodies().find(player(*world).body)->position = vector(before.at("ownerPoint")) + translation;
+      const double dt = (after.at("serverTimeMs").as_number() -
+                         before.at("serverTimeMs").as_number()) / 1000;
+      world->step(dt);
+      const auto actual = world->bodies().find(petal)->position;
+      const auto expected = vector(after.at("position")) + translation;
+      const double error = (actual - expected).length();
+      // A near-centre endpoint magnifies the fitted constants' small error
+      // when projected out to the contact circle (Legendary's last sample).
+      check(error < .2, test.at("name").as_string() + " official tick " +
+          std::to_string(after.at("tick").as_integer()) + ", position error=" + std::to_string(error));
+    }
+    check(near(world->player_stats(life).petal_attraction, 144),
+          "the recorded three Mythic Lentils add their exported 48-unit bonuses");
+  }
+}
+
+void petal_projection_preserves_swept_path() {
+  const auto launch = [](w::WorldInstance& world) {
+    const auto petal = spawn(world, w::Petal::basic);
+    world.bodies().find(petal)->position =
+        world.bodies().find(player(world).body)->position + core::Vec2{200, 0};
+    world.profile(petal)->orbit_velocity = {6.2, -3};
+    return petal;
+  };
+  auto control = make_attraction_world();
+  const auto control_petal = launch(*control);
+  const auto previous = control->bodies().find(control_petal)->position;
+  control->step(.04);
+  const auto endpoint = control->bodies().find(control_petal)->position;
+  const auto mob_center = endpoint - core::Vec2{10, 0};
+  const auto projected = mob_center + core::Vec2{85, 0};
+  // This small target lies on the artificial previous->projected line, away
+  // from both the actual flight and the endpoint's radial correction segment.
+  const auto decoy_center = (previous + projected) * .5;
+  for (const bool reversed : {false, true}) {
+    auto world = make_attraction_world();
+    const auto petal = launch(*world);
+    const auto target = [&](core::Vec2 position, double radius) {
+      const auto mob = world->spawn_mob(w::Mob::rock, position, radius, 1000);
+      world->profile(mob)->map_object = w::MapObjectKind::target_dummy;
+      world->profile(mob)->damage = world->profile(mob)->armor = 0;
+      return mob;
+    };
+    core::EntityId large, decoy;
+    if (reversed) {
+      decoy = target(decoy_center, 1);
+      large = target(mob_center, 75);
+    } else {
+      large = target(mob_center, 75);
+      decoy = target(decoy_center, 1);
+    }
+    world->step(.04);
+    check(world->profile(large)->health < 1000 && near(world->profile(decoy)->health, 1000),
+          "radial correction cannot create swept damage to another target in either spawn order");
+    check((world->bodies().find(petal)->position - projected).length() < 1e-6 &&
+              (world->profile(petal)->orbit_velocity -
+               control->profile(control_petal)->orbit_velocity).length() < 1e-6,
+          "a real contact projects the endpoint while preserving free-flight velocity");
+  }
 }
 
 void honey_ground_lure() {
@@ -843,11 +829,10 @@ int main() {
   uranium_owner_groups_and_poison_talent();
   uranium_deploys_before_shovel();
   natural_petal_attraction();
-  petal_attraction_stops_at_contact();
   fang_petal_attraction();
-  petal_attraction_hits_small_mobs();
-  petal_attraction_projects_orbit_point();
-  petal_attraction_releases_and_switches();
+  petal_attraction_uses_orbit_target();
+  recorded_attraction_motion();
+  petal_projection_preserves_swept_path();
   honey_ground_lure();
   if (failures) return 1;
   std::cout << "petal recording behavior tests passed\n";

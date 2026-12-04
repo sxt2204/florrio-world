@@ -1,0 +1,199 @@
+{
+  "schema": "world.petal-attraction-audit/1",
+  "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "recording": "data/local/recording/Petal-Attraction",
+  "eventsSha256": "53d6fd2a7cc38fb94571e0c3fce80125bac9c3f12807fe2d9d2f55d0241c21e0",
+  "snapshots": 4399,
+  "connections": [
+    "page:61425.19",
+    "page:61425.20",
+    "page:61425.21",
+    "page:61425.22",
+    "page:61425.23"
+  ],
+  "counts": {
+    "fullRecords": 2296,
+    "sparseRecords": 44626,
+    "conflictingSameTickStates": 0
+  },
+  "phaseModels": 117,
+  "forceSamples": 3864,
+  "saturatedAccelerationMedian": 0.03499788577066391,
+  "isolatedCutoff": {
+    "maxAttractedOrbitEdge": 170.9566033652492,
+    "minUnattractedOrbitEdge": 171.00102816997708
+  },
+  "cutoff171Exceptions": [
+    {
+      "handle": 892144,
+      "tick": 153749,
+      "type": 113,
+      "dummy": 852058,
+      "dummyRadius": 37.5,
+      "dummyCenter": [
+        15781.2001953125,
+        14310.7001953125
+      ],
+      "acceleration": [
+        -0.03283714966420582,
+        0.012107527836168279
+      ],
+      "dtMs": [
+        39.463999999687076,
+        35.597000000067055
+      ],
+      "ownerPoint": [
+        15581.3779296875,
+        14384.6865234375
+      ],
+      "position": [
+        15867.92578125,
+        14278.7236328125
+      ],
+      "edge": 54.932828613643025,
+      "radial": 0.03499815178480727,
+      "tangent": -1.436425472768621e-07,
+      "collision": false,
+      "orbitEdge": 178.36281723694947,
+      "attracted": true
+    },
+    {
+      "handle": 1249423,
+      "tick": 154140,
+      "type": 113,
+      "dummy": 852058,
+      "dummyRadius": 37.5,
+      "dummyCenter": [
+        15781.2001953125,
+        14310.7001953125
+      ],
+      "acceleration": [
+        -0.0327844893920849,
+        0.012248358865655668
+      ],
+      "dtMs": [
+        41.97499999962747,
+        41.91500000003725
+      ],
+      "ownerPoint": [
+        15581.3779296875,
+        14384.6865234375
+      ],
+      "position": [
+        15878.8720703125,
+        14274.208984375
+      ],
+      "edge": 66.76602342901903,
+      "radial": 0.03499778620915334,
+      "tangent": 2.449676558009123e-07,
+      "collision": false,
+      "orbitEdge": 173.67414373336152,
+      "attracted": true
+    },
+    {
+      "handle": 1181446,
+      "tick": 154235,
+      "type": 113,
+      "dummy": 852058,
+      "dummyRadius": 37.5,
+      "dummyCenter": [
+        15781.2001953125,
+        14310.7001953125
+      ],
+      "acceleration": [
+        0.034777960223743826,
+        0.003920583616120815
+      ],
+      "dtMs": [
+        42.90199999976903,
+        40.56500000040978
+      ],
+      "ownerPoint": [
+        15581.3779296875,
+        14384.6865234375
+      ],
+      "position": [
+        15566.3564453125,
+        14346.541015625
+      ],
+      "edge": 180.31276664772295,
+      "radial": 0.03365877295324777,
+      "tangent": 0.009589812120006272,
+      "collision": false,
+      "orbitEdge": 169.97988927264205,
+      "attracted": false
+    },
+    {
+      "handle": 1181446,
+      "tick": 154236,
+      "type": 113,
+      "dummy": 852058,
+      "dummyRadius": 37.5,
+      "dummyCenter": [
+        15781.2001953125,
+        14310.7001953125
+      ],
+      "acceleration": [
+        0.0274990720882538,
+        0.003910109171327181
+      ],
+      "dtMs": [
+        40.56500000040978,
+        40.98300000000745
+      ],
+      "ownerPoint": [
+        15581.3779296875,
+        14384.6865234375
+      ],
+      "position": [
+        15618.4169921875,
+        14350.3759765625
+      ],
+      "edge": 130.0486163399533,
+      "radial": 0.025791024096422834,
+      "tangent": 0.01031072235609187,
+      "collision": false,
+      "orbitEdge": 165.90291690681707,
+      "attracted": false
+    },
+    {
+      "handle": 1181446,
+      "tick": 154237,
+      "type": 113,
+      "dummy": 852058,
+      "dummyRadius": 37.5,
+      "dummyCenter": [
+        15781.2001953125,
+        14310.7001953125
+      ],
+      "acceleration": [
+        -0.050528197892968134,
+        -0.0086425208602957
+      ],
+      "dtMs": [
+        40.98300000000745,
+        40.61600000038743
+      ],
+      "ownerPoint": [
+        15581.3779296875,
+        14384.6865234375
+      ],
+      "position": [
+        15695.841796875,
+        14358.787109375
+      ],
+      "edge": 60.471462619832636,
+      "radial": -0.039781113662739724,
+      "tangent": -0.03233040279495104,
+      "collision": false,
+      "orbitEdge": 161.92617586325753,
+      "attracted": false
+    }
+  ],
+  "limitations": [
+    "Bounded scan with complete known record layouts and following-header checks; not a full world parser.",
+    "One fixed three-Mythic-Lentil loadout identifies an effective cutoff, not the independent no-Lentil base.",
+    "Rare scene has other moving mobs: three exceptions target another mob, two outgoing samples remain unexplained.",
+    "Nearest-target ranking, mobile-mob response, exact death drift and knockback are not isolated by this audit."
+  ]
+}

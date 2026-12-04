@@ -876,6 +876,7 @@ void WorldInstance::resolve_contacts(double dt) {
   std::vector<std::size_t> candidates;
   std::vector<core::EntityId> spent_projectiles;
   std::vector<std::pair<core::EntityId, core::EntityId>> body_contacts;
+  std::vector<std::pair<core::EntityId, core::EntityId>> petal_contacts;
   std::vector<core::EntityId> broken_petals;
   std::vector<core::EntityId> lightning_hits;
   bool indexed = false;
@@ -986,6 +987,15 @@ void WorldInstance::resolve_contacts(double dt) {
         continue;
       }
 
+      if (orbiting_petal && is_hostile_mob_body(*second_profile) &&
+          second_profile->mob != Mob::sandstorm) {
+        // Defer position correction until all sweeps finish: changing an
+        // endpoint here invents paths for later candidates and invalidates the
+        // index used by hostile projectiles. Sandstorm phases through petals
+        // while dealing damage (original client changelog, 2025-02-06).
+        petal_contacts.emplace_back(first->id, second->id);
+      }
+
       const auto cause = projectile       ? "projectile-contact"
                          : orbiting_petal || ground_pollen || ground_honey || ground_uranium
                              ? "petal-contact"
@@ -1093,6 +1103,25 @@ void WorldInstance::resolve_contacts(double dt) {
       }
     }
   });
+  for (const auto& [petal_id, mob_id] : petal_contacts) {
+    auto* petal = store_.find(petal_id);
+    const auto* mob = store_.find(mob_id);
+    const auto* petal_profile = profile(petal_id);
+    const auto* mob_profile = profile(mob_id);
+    if (!petal || !mob || !petal_profile || !mob_profile) continue;
+    // The official recording projects an overlapping endpoint radially out of
+    // the mob, even onto its far side, without clearing the spring velocity.
+    // Return-to-orbit collisions do this too. A swept hit whose endpoint is
+    // outside the circle must not snap back to first contact.
+    const auto offset = petal->position - mob->position;
+    const double contact_radius = petal_profile->radius + mob_profile->radius;
+    if (offset.squared_length() < contact_radius * contact_radius) {
+      const auto fallback = core::normalized_or(
+          petal_profile->previous_position - mob_profile->previous_position, {1, 0}, 1e-9);
+      const auto normal = core::normalized_or(offset, fallback, 1e-9);
+      petal->position = mob->position + normal * contact_radius;
+    }
+  }
   for (const auto& [flower_id, mob_id] : body_contacts) {
     auto* flower = store_.find(flower_id);
     auto* mob = store_.find(mob_id);

@@ -204,8 +204,69 @@ class CurrentEntityTests(unittest.TestCase):
                     self.assertEqual(record['endOffset'], len(data))
                     self.assertEqual(record['boundary'], 'scan-candidate')
 
+    def test_recorded_full_petals_mobs_and_extended_sparse_header(self):
+        fixture = json.loads((ROOT / 'tests/recording/fixtures/'
+                              'petal-attraction-records.json').read_text())
+        self.assertEqual(fixture['clientBuild'], CURRENT_BUILD)
+        for sample in fixture['samples']:
+            with self.subTest(sample=sample['name']):
+                data = bytes.fromhex(sample['recordAndFollowingHex'])
+                record = full_record(data, 0, build=CURRENT)
+                for key, expected in sample['expected'].items():
+                    self.assertEqual(record[key], expected, key)
+                self.assertEqual(record['endOffset'], sample['recordBytes'])
+                self.assertTrue(record['followingBoundaryChecked'])
+                for key, expected in sample['expectedFollowing'].items():
+                    self.assertEqual(record['following'][key], expected, key)
+                self.assertEqual(record['following']['offset'], sample['recordBytes'])
+                # The fixture is only one entity record and its next header.
+                # Neither a missing next header nor a random byte is a boundary.
+                with self.assertRaises(DecodeError):
+                    full_record(data[:sample['recordBytes']], 0, build=CURRENT)
+                invalid = bytearray(data)
+                invalid[sample['recordBytes'] + 4] = CURRENT.header_xor ^ 4
+                with self.assertRaises(DecodeError):
+                    full_record(invalid, 0, build=CURRENT)
+                terminal = data[:sample['recordBytes']] + b'\0' * 4
+                self.assertEqual(full_record(terminal, 0, build=CURRENT)['following']['handle'], 0)
+                if record['componentMask'] & 0x1000:
+                    # The same extended-header bit has a component-specific
+                    # payload on effects; do not parse it as this basic layout.
+                    extended = bytearray(data)
+                    extended[4] ^= 128
+                    with self.assertRaisesRegex(DecodeError, 'extended full effect-component'):
+                        full_record(extended, 0, build=CURRENT)
+        for sample in fixture['sparseSamples']:
+            with self.subTest(sample=sample['name']):
+                data = bytes.fromhex(sample['recordHex'])
+                record = sparse_record(data, 0, build=CURRENT)
+                self.assertNotIn('error', record)
+                for key, expected in sample['expected'].items():
+                    self.assertEqual(record[key], expected, key)
+                self.assertEqual(record['endOffset'], len(data))
+                _, scanned = scan_records(snapshot(data), handles=(record['handle'],), build=CURRENT)
+                self.assertEqual(len(scanned), 1)
+                self.assertEqual(scanned[0]['fields'], record['fields'])
+
+    def test_recorded_entity_scan_is_bounded_before_the_world_footer(self):
+        fixture = json.loads((ROOT / 'tests/recording/fixtures/'
+                              'petal-attraction-records.json').read_text())
+        sample = fixture['samples'][0]
+        record = bytes.fromhex(sample['recordAndFollowingHex'])[:sample['recordBytes']]
+        # A valid-looking duplicate in the footer must never be scanned, nor
+        # may footer bytes complete a truncated record in the entity block.
+        data = snapshot(record)
+        header, scanned = scan_records(data + record + b'\0' * 4, build=CURRENT)
+        self.assertEqual(len(scanned), 1)
+        self.assertEqual(header['entityEndOffset'], len(data) - 5)
+        self.assertEqual(scanned[0]['petal'], sample['expected']['petal'])
+        _, truncated = scan_records(snapshot(record[:-10]) + record[34:] + b'\0' * 4,
+                                    build=CURRENT)
+        self.assertFalse(any(row['handle'] == sample['expected']['handle'] for row in truncated))
+
     def test_unknown_full_schemas_are_rejected(self):
         for data in (full(bitmask=True, components=struct.pack('<I', 0x43)),
+                     full(bitmask=True, components=struct.pack('<I', 0x80556a)),
                      full(components=tags((2, 4))),
                      struct.pack('<IB', 32769, CURRENT.header_xor ^ (
                          CURRENT.full_flag | CURRENT.skip_components_flag)) + b'\0' * 30):

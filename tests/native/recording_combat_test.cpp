@@ -107,6 +107,9 @@ void petal_health_scaled_contacts() {
     const double first = std::max(0.0, health / 100 * 20 - 3);
     check(near(mob->health, 1000 - first) && near(source->health, health - 5),
           "petals scale outgoing damage by remaining health before each target's flat armor");
+    // This fixture has no orbit slot. Put it back in contact after the radial
+    // correction so the next assertion isolates damage, rather than motion.
+    world->bodies().find(petal)->position = point;
     world->step(.05);
     const double second = std::max(0.0, (health - 5) / 100 * 20 - 3);
     check(near(mob->health, 1000 - first - second) && near(source->health, health - 10) &&
@@ -116,6 +119,7 @@ void petal_health_scaled_contacts() {
     mob->armor = source->armor = 100;
     const double mob_health = mob->health;
     const double petal_health = source->health;
+    world->bodies().find(petal)->position = point;
     world->step(.05);
     check(near(mob->health, mob_health) && near(source->health, petal_health),
           "armor above achieved damage blocks health loss without healing either participant");
@@ -239,6 +243,7 @@ void bone_armor_and_fang_applied_damage() {
   world->step(.05);
   check(near(world->profile(bone)->health, 100) && near(world->profile(bone)->armor, 20),
         "Bone halves armor even when the first physical hit is completely blocked");
+  world->bodies().find(bone)->position = point;
   world->step(.05);
   check(near(world->profile(bone)->health, 90) && near(world->profile(bone)->armor, 10),
         "Bone's next hit uses the already reduced armor");
@@ -448,13 +453,31 @@ void glass_contact_cooldown() {
   const auto target = dummy(*world, point);
   world->profile(target)->damage = 100;
   world->step(.05);
-  for (unsigned i = 0; i < 18; ++i) world->step(.05);
+  for (unsigned i = 0; i < 18; ++i) {
+    world->bodies().find(glass)->position = point;
+    world->step(.05);
+  }
   check(near(world->profile(target)->health, 99990) &&
             near(world->profile(glass)->health, 100),
         "Glass neither takes contact damage nor repeatedly hits the same target inside one second");
+  world->bodies().find(glass)->position = point;
   world->step(.1);
   check(near(world->profile(target)->health, 99980),
         "Glass can hit that target again after its one-second cooldown");
+}
+
+void sandstorm_phases_through_petals() {
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{200, 0};
+  const auto petal = contact_petal(*world, w::Petal::basic, point);
+  world->profile(petal)->damage = 20;
+  const auto target = world->spawn_entity(w::EntityKind::mob, "Sandstorm fixture", point, 50, 1000);
+  world->profile(target)->mob = w::Mob::sandstorm;
+  world->profile(target)->damage = 10;
+  world->step(.04);
+  check(world->bodies().find(petal)->position == point &&
+            near(world->profile(target)->health, 980) && near(world->profile(petal)->health, 90),
+        "Sandstorm phases through petals while retaining damage in both directions");
 }
 
 void triangle_equipment_scaling() {
@@ -560,6 +583,7 @@ int main() {
   live_buffs_and_health_growth();
   root_selects_highest_equipped();
   glass_contact_cooldown();
+  sandstorm_phases_through_petals();
   triangle_equipment_scaling();
   electric_web_damage_rate();
   equipped_web_ground_lifecycle();

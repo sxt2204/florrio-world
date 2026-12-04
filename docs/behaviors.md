@@ -148,10 +148,12 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
 * **Glass**：在场上不掉血（`damage-blocked/glass`），只按回充消失。
 * **Sacrifice**：死亡时消耗花瓣，从当前区域刷怪池按权重召唤一只与花瓣同稀有度的怪（`sacrifice` 事件），
   池缺失时安全跳过；区域难度封禁（≤20）与"排除列表中怪物"未接线。
-* **Disc / Lentil / Wax**：碰撞减伤（`disc`）、花瓣吸附（普通伤害花瓣按自身中心到怪物边缘的距离选择最近目标，
-  范围为 `10 + Lentil 属性之和`，吸附位置取正常轨道点在碰撞圆上的投影，到达后清除残余速度；
-  每 tick 重选目标，目标离花瓣当前位置或正常轨道点
-  超出范围即放弃吸附，有更近目标即切换）、Wax 按 catalog `radius` 放大都已接线；基础吸附距离是 LOCAL-CHOICE。
+* **Disc / Lentil / Wax**：碰撞减伤（`disc`）、花瓣吸附、Wax 按 catalog `radius` 放大均已接线。
+  [Petal-Attraction 录像](protocol/petal-attraction.md)支持按正常轨道目标点到怪物边缘判断吸附范围，
+  朝怪物中心施力，保留惯性，并将重叠端点沿径向推出；花瓣可以翻到远侧。
+  三颗 Mythic Lentil 的有效阈值约 171；当前采用 `27 + Lentil 属性之和`，其中基础值 27 是 LOCAL-FIT，
+  尚无无 Lentil 对照。逐 tick 重选及当前花瓣到怪物边缘最近的排序仍是本地策略；
+  两条离开范围时仍受力的样本、完整锁定释放规则与多目标优先级尚未恢复。
 * **Champion's Crown**：每 60 s 给 320 半径内最多 25 朵花发放 Super Basic；因库存属于 session 层，
   世界层以"地面掉落拾取"实现授予（`champion-grant`），不占用接收者槽位。
 * **Soul Splitter（阻塞项）**：wiki 要求把一朵花拆成 2–3 个**各自独立控制、各自配装与天赋、

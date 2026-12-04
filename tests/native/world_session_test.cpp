@@ -762,6 +762,9 @@ void petal_damage_feedback(const std::filesystem::path& path) {
   for (const double expected : {7.0, 2.0}) {
     client.hit_flashes.clear();
     client.damage_numbers.clear();
+    // The slotless contact fixture is pushed out on each hit. Force a new
+    // overlap so this test continues to isolate native damage feedback.
+    world.bodies().find(petal)->position = point;
     advance(world, client);
     require(client.damage_numbers.size() == 1 && client.damage_numbers.contains(mob_handle) &&
                 std::abs(client.damage_numbers.at(mob_handle) - expected) < 1e-6,
