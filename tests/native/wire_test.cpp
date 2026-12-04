@@ -291,7 +291,7 @@ void combat_feedback_bytes() {
               unhex("63018000000000002041"),
           "Damage number command changed wire layout");
   require(wire::healing_number_command(32769, 10) ==
-              unhex("63018000000100002041"),
+              unhex("63018000000300002041"),
           "Healing numbers must select the frozen client's pink text kind");
   require(wire::drop_state_delta(32772, true, 3) ==
               unhex("0480000044016401000301"),

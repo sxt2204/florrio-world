@@ -231,10 +231,11 @@ inline std::vector<std::uint8_t> hit_flash_command(std::uint32_t handle,
 // combat_number reads a handle, text kind, and absolute f32 amount. The original
 // client resolves the handle's transform when creating its floating text and
 // merges repeated text of the same kind within 200 ms. Kind 0 is damage;
-// kind 1 uses the native pink RGB (206, 118, 219).
+// kind 1 is purple poison RGB (206, 118, 219), kind 2 is cyan, and
+// kind 3 is pink healing RGB (255, 148, 201) in the original f1969 dispatch.
 inline std::vector<std::uint8_t> combat_number_command(std::uint32_t handle,
                                                        double amount, std::uint8_t kind) {
-  if (!handle || kind > 1 || !std::isfinite(amount) || amount <= 0 ||
+  if (!handle || kind > 3 || !std::isfinite(amount) || amount <= 0 ||
       amount > std::numeric_limits<float>::max()) {
     throw std::runtime_error("Invalid combat number projection");
   }
@@ -249,7 +250,7 @@ inline std::vector<std::uint8_t> damage_number_command(std::uint32_t handle,
 
 inline std::vector<std::uint8_t> healing_number_command(std::uint32_t handle,
                                                         double amount) {
-  return combat_number_command(handle, amount, 1);
+  return combat_number_command(handle, amount, 3);
 }
 
 // Position is deliberately resolved by the frozen client, from the retained

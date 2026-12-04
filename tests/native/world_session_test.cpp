@@ -465,8 +465,8 @@ struct Client {
             } else if (command == server_command::combat_number) {
               const auto handle = commands.u32();
               const auto kind = commands.u8();
-              require(handle != 0 && kind <= 1,
-                      "Invalid native combat number");
+              require(handle != 0 && (kind == 0 || kind == 3),
+                      "Damage must use kind 0 and healing must use native pink kind 3");
               const auto amount = commands.f32();
               require(amount > 0, "Invalid native combat amount");
               (kind == 0 ? damage_numbers : healing_numbers)[handle] += amount;
