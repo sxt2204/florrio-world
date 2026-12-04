@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-REFERENCE = ROOT / "reference" / "2026-11-30"
+REFERENCE = ROOT / "reference" / "2026-12-04"
 PETALS_SOURCE = REFERENCE / "exports" / "petals.jsonl"
 MOBS_SOURCE = REFERENCE / "exports" / "mobs.jsonl"
 CANDIDATES_SOURCE = REFERENCE / "analysis" / "catalog-candidates.json"
@@ -478,8 +478,8 @@ def build_catalog() -> dict[str, Any]:
 
     catalog = {
         "schema": "world.content-catalog/1",
-        "version": "2026-11-30-w4.1",
-        "clientBuild": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+        "version": "2026-12-04-w4.1",
+        "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
         "sources": {
             "petals": {
                 "path": str(PETALS_SOURCE.relative_to(ROOT)),

@@ -1,6 +1,11 @@
-"""Offline codecs for the frozen b7216f client. No browser or third-party packages."""
+"""Versioned offline codecs. No browser or third-party packages."""
 
 import struct
+
+if __package__:
+    from .versions import LEGACY, LEGACY_BUILD, get_version
+else:
+    from versions import LEGACY, LEGACY_BUILD, get_version
 
 
 class DecodeError(ValueError):
@@ -49,14 +54,15 @@ class Reader:
             raise DecodeError(str(error)) from error
 
 
-def next_state(state):
-    return (state * 100129 + 854) % 2147483529
+def next_state(state, build=LEGACY_BUILD):
+    spec = get_version(build)
+    return (state * spec.multiplier + spec.increment) % spec.modulus
 
 
-def permutation(state, reserved):
+def permutation(state, reserved, build=LEGACY_BUILD):
     table = list(range(100))
     for index in range(99, 0, -1):
-        state = next_state(state)
+        state = next_state(state, build)
         other = state % (index + 1)
         table[index], table[other] = table[other], table[index]
     for index in reserved:
@@ -65,17 +71,28 @@ def permutation(state, reserved):
     return table
 
 
-CLIENT_RESERVED = (3, 48, 64, 65, 66, 67)
-SERVER_RESERVED = (0, 4, 64)
-CLIENT_TABLE = permutation(3314471798, (3, 66, 64, 65, 67, 48))
-SERVER_TABLE = permutation(3636922487, SERVER_RESERVED)
+CLIENT_RESERVED, SERVER_RESERVED = LEGACY.reserved_opcodes
+CLIENT_TABLE, SERVER_TABLE = (
+    permutation(seed, reserved, LEGACY)
+    for seed, reserved in zip(LEGACY.permutation_seeds, LEGACY.permutation_reserved))
 
 
 class Codec:
     """Create one instance for each physical connection, never each game session."""
 
-    def __init__(self, states=(4281823865, 3959373176)):
-        self.states = list(states)
+    def __init__(self, states=None, build=LEGACY_BUILD):
+        try:
+            self.spec = get_version(build)
+        except ValueError as error:
+            raise DecodeError(str(error)) from error
+        self.states = list(self.spec.initial_states if states is None else states)
+        if len(self.states) != 2:
+            raise DecodeError('codec requires independent client and server states')
+        self.tables = [permutation(seed, reserved, self.spec)
+                       for seed, reserved in zip(self.spec.permutation_seeds,
+                                                 self.spec.permutation_reserved)]
+        self.inverse_tables = [[table.index(index) for index in range(100)]
+                               for table in self.tables]
 
     def transform(self, frame, direction, inverse=True):
         client = direction == 'client-to-server'
@@ -83,24 +100,22 @@ class Codec:
             raise DecodeError(f"unknown direction {direction!r}")
         if not frame or frame[0] >= 100:
             raise DecodeError('empty frame or opcode outside current permutation')
-        table = CLIENT_TABLE if client else SERVER_TABLE
-        reserved = CLIENT_RESERVED if client else SERVER_RESERVED
+        slot = 0 if client else 1
+        table = self.inverse_tables[slot] if inverse else self.tables[slot]
+        reserved = self.spec.reserved_opcodes[slot]
         data = bytearray(frame)
         if data[0] in reserved:
             return bytes(data)
-        slot = 0 if client else 1
-        state = next_state(self.states[slot])
-        count = state % (18 if client else 3) + 1
-        if inverse:
-            table = [table.index(index) for index in range(100)]
+        state = next_state(self.states[slot], self.spec)
+        count = state % self.spec.round_moduli[slot] + 1
         for _ in range(count):
             data[0] = table[data[0]]
         key = []
-        for _ in range(4):
-            state = next_state(state)
+        for _ in range(self.spec.body_key_bytes):
+            state = next_state(state, self.spec)
             key.append(state & 255)
         for index in range(1, len(data)):
-            data[index] ^= key[index & 3]
+            data[index] ^= key[index % len(key)]
         self.states[slot] = state
         return bytes(data)
 

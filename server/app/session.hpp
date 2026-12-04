@@ -49,6 +49,9 @@ struct LogicalSession {
   bool playing{}, spawn_pending{}, start_page_pending{}, start_page_map_pending{};
   core::AccountId account;
   std::uint64_t control_connection{};
+  // The socket that last established the ordered world projection stream.
+  // A replacement publisher must replay/rebuild before committing new ticks.
+  std::uint64_t publisher_connection{};
   core::LifeId life;
   core::EntityId body;
   std::map<core::EntityId, std::uint32_t> wire_handles;
@@ -192,6 +195,7 @@ class Session {
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
   Result tick_world();
+  Result resume_world();
   void append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick);
   void refresh_equipment();
   std::string select_start_map(std::uint32_t selector);

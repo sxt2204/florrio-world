@@ -8,6 +8,7 @@ import { startWorldHost } from './serve.mjs';
 import { readWorld } from './world-observation.mjs';
 import { waitMapScene } from './w3-observation.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
 
 // Exercise the frozen client with its original keyboard/mouse handlers. SQLite
 // seeds only this test's disposable profile; Wasm inspection is read-only.
@@ -122,45 +123,51 @@ const readUiLabels = page => page.evaluate(() => Array.from(window.__featureUiPr
 const readNativeImages = page => page.evaluate(() => ({ now: performance.now(),
   images: window.__featureUiProbe.images.filter(image => performance.now() - image.now < 500) }));
 
-// f1412 field16 feeds component3+12; f2074 turns count+1 into the original
-// hotbar label. See docs/protocol/evidence/root-counter.json for the offsets.
-const readFeatureHud = page => page.evaluate(() => {
-  const root = 5277400;
+// The original world reader stores slot_counter; f2385 turns count+1 into
+// the native hotbar label. The version-bound offsets live in runtimeLayout.
+const readFeatureHud = page => page.evaluate(layout => {
+  const root = layout.globals.world;
   const u32 = p => Module.HEAPU32[p >>> 2];
   const f32 = p => Module.HEAPF32[p >>> 2];
   const f64 = p => new DataView(Module.HEAPU8.buffer).getFloat64(p, true);
-  const view = u32(root + 1104) ? u32(u32(root + 1112)) : 0;
-  const owner = u32(root + 1396);
-  const renderer = owner ? owner + 25520 : 0;
+  const view = u32(root + layout.world.viewCount) ? u32(u32(root + layout.world.views)) : 0;
+  const owner = u32(root + layout.world.rendererOwner);
+  const renderer = owner ? owner + layout.renderer.ownerOffset : 0;
   return {
-    visitedMaps: Module.HEAPU16[5439668 >>> 1],
-    homepage: { worldTimeComponentPresent: Module.HEAPU8[root + 11], connected: Module.HEAPU8[5441048],
-      restricted: Module.HEAPU8[5439800], restrictedUntil: f64(5439792),
-      monotonicMs: owner ? f64(owner + 6968) : null, now: owner ? f64(owner + 6976) : null },
-    settings: { initialized: Boolean(Module.HEAPU8[5448244]),
-      autoSave: Boolean(Module.HEAPU8[5448226]), selected: Module.HEAP32[4391872 >>> 2],
-      loadouts: Array.from({ length: 20 }, (_, index) => ({ index,
-        equipment: Array.from({ length: 20 }, (_, slot) => ({ slot,
-          type: Module.HEAPU8[5447280 + 44 * index + slot * 2],
-          rarity: Module.HEAPU8[5447281 + 44 * index + slot * 2] })).filter(item => item.type),
-        zoom: f32(5447320 + 44 * index),
+    visitedMaps: Module.HEAPU16[layout.globals.visitedMaps >>> 1],
+    homepage: { worldTimeComponentPresent: Module.HEAPU8[root + layout.world.clockPresent],
+      connected: Module.HEAPU8[layout.globals.connected],
+      restricted: Module.HEAPU8[layout.globals.restricted], restrictedUntil: f64(layout.globals.restrictedUntil),
+      monotonicMs: owner ? f64(owner + layout.renderer.monotonicMilliseconds) : null,
+      now: owner ? f64(owner + layout.renderer.unixSeconds) : null },
+    settings: { initialized: Boolean(Module.HEAPU8[layout.globals.settingsInitialized]),
+      autoSave: Boolean(Module.HEAPU8[layout.globals.autoSave]),
+      selected: Module.HEAP32[layout.globals.selectedLoadout >>> 2],
+      loadouts: Array.from({ length: layout.loadout.count }, (_, index) => ({ index,
+        equipment: Array.from({ length: layout.loadout.slots }, (_, slot) => ({ slot,
+          type: Module.HEAPU8[layout.globals.loadouts + layout.loadout.bytes * index + slot * layout.loadout.descriptorBytes],
+          rarity: Module.HEAPU8[layout.globals.loadouts + layout.loadout.bytes * index + slot * layout.loadout.descriptorBytes + 1] })).filter(item => item.type),
+        zoom: f32(layout.globals.loadouts + layout.loadout.bytes * index + layout.loadout.zoom),
       })).filter(item => item.equipment.length) },
-    slots: Array.from({ length: Math.min(u32(root + 160), 32) }, (_, index) => {
-      const slot = u32(u32(root + 168) + index * 4);
-      return { slot: Module.HEAPU8[slot + 148], encoded: u32(slot + 12) };
+    slots: Array.from({ length: Math.min(u32(root + layout.world.rechargeCount), 32) }, (_, index) => {
+      const slot = u32(u32(root + layout.world.recharge) + index * 4);
+      return { slot: Module.HEAPU8[slot + layout.recharge.index], encoded: u32(slot + layout.recharge.counter) };
     }),
-    widgets: Array.from({ length: Math.min(u32(5401672), 32) }, (_, index) => {
-      const widget = u32(5401680) + index * 384;
-      return { slot: Module.HEAP32[(widget + 4) >>> 2],
-        type: Module.HEAPU8[widget], rarity: Module.HEAPU8[widget + 1],
-        visible: Boolean(Module.HEAPU8[widget + 24] & 1), counter: u32(widget + 20),
-        state: Module.HEAPU8[widget + 376] };
+    widgets: Array.from({ length: Math.min(u32(layout.globals.rechargeWidgetCount), 32) }, (_, index) => {
+      const widget = u32(layout.globals.rechargeWidgets) + index * layout.rechargeWidget.bytes;
+      return { slot: Module.HEAP32[(widget + layout.rechargeWidget.index) >>> 2],
+        type: Module.HEAPU8[widget + layout.rechargeWidget.type], rarity: Module.HEAPU8[widget + layout.rechargeWidget.rarity],
+        visible: Boolean(Module.HEAPU8[widget + layout.rechargeWidget.visible] & 1),
+        counter: u32(widget + layout.rechargeWidget.counter),
+        state: Module.HEAPU8[widget + layout.rechargeWidget.state] };
     }),
-    view: view ? { zoom: f32(view + 48), x: f32(view + 144), y: f32(view + 120) } : null,
-    camera: renderer ? { x: f32(renderer + 4), y: f32(renderer + 8),
-      zoom: f32(renderer + 12), width: u32(renderer + 20), height: u32(renderer + 24) } : null,
+    view: view ? { zoom: f32(view + layout.view.zoom), x: f32(view + layout.view.cameraX),
+      y: f32(view + layout.view.cameraY) } : null,
+    camera: renderer ? { x: f32(renderer + layout.renderer.cameraX), y: f32(renderer + layout.renderer.cameraY),
+      zoom: f32(renderer + layout.renderer.cameraZoom), width: u32(renderer + layout.renderer.cameraWidth),
+      height: u32(renderer + layout.renderer.cameraHeight) } : null,
   };
-});
+}, runtimeLayout);
 // Match each distant authoritative mob against the original client ECS.
 const sameMob = (native, entity) => native.mob?.type === entity.type &&
   native.mob.rarity === entity.rarity && Math.hypot(native.x - entity.x, native.y - entity.y) < 20;
@@ -224,7 +231,7 @@ const run = async () => {
   const login = async () => {
     await until(() => page.evaluate(() => window.__worldProbe.labels.includes('Play as guest')),
       Boolean, 'guest login');
-    await page.mouse.click(640, 415);
+    await page.mouse.click(640, 397);
     await until(() => page.evaluate(() => window.__worldProbe.labels.includes('Ready')),
       Boolean, 'Ready page');
   };

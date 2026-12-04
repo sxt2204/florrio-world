@@ -1,50 +1,52 @@
-// Read-only current-build addresses, tied to docs/protocol/projection.md.
+import { runtimeLayout } from './runtime-layout.mjs';
+
+// Read-only original-client memory, tied to the frozen runtime layout.
 export async function readWorld(page) {
-  return page.evaluate(() => {
-    const root = 5277400,
+  return page.evaluate((layout) => {
+    const root = layout.globals.world,
       u32 = (address) => Module.HEAPU32[address >>> 2];
-    const chunk = u32(root + 1512),
-      entity = chunk ? chunk + 408 : 0;
-    const transform = entity ? u32(entity + 72) : 0;
-    const appearance = entity ? u32(entity + 80) : 0;
-    const gateArray = u32(root + 1112),
+    const chunk = u32(root + layout.world.entityChunks),
+      entity = chunk ? chunk + layout.entity.bytes : 0;
+    const transform = entity ? u32(entity + layout.entity.transform) : 0;
+    const appearance = entity ? u32(entity + layout.entity.health) : 0;
+    const gateArray = u32(root + layout.world.views),
       view = gateArray ? u32(gateArray) : 0;
-    const regionArray = u32(root + 988),
+    const regionArray = u32(root + layout.world.regions),
       region = regionArray ? u32(regionArray) : 0;
-    const owner = u32(root + 1396),
-      renderer = owner ? owner + 25520 : 0;
+    const owner = u32(root + layout.world.rendererOwner),
+      renderer = owner ? owner + layout.renderer.ownerOffset : 0;
     return {
-      active: Module.HEAPU8[5277392],
-      viewCount: u32(root + 1104),
-      regionCount: u32(root + 980),
+      active: Module.HEAPU8[layout.globals.active],
+      viewCount: u32(root + layout.world.viewCount),
+      regionCount: u32(root + layout.world.regionCount),
       region,
-      mapType: region ? Module.HEAPU16[(region + 12) >>> 1] : null,
-      mapAsset: region ? u32(region + 20) : 0,
-      mapInitialized: region ? Module.HEAPU8[region + 60] : 0,
-      renderEntityCapacity: renderer ? u32(renderer + 156) : 0,
-      maxTick: u32(root + 1352),
-      latestTick: u32(root + 1356),
-      requestAck: u32(root + 1436),
-      handle: entity ? u32(entity + 28) : 0,
+      mapType: region ? Module.HEAPU16[(region + layout.region.type) >>> 1] : null,
+      mapAsset: region ? u32(region + layout.region.asset) : 0,
+      mapInitialized: region ? Module.HEAPU8[region + layout.region.initialized] : 0,
+      renderEntityCapacity: renderer ? u32(renderer + layout.renderer.entityCapacity) : 0,
+      maxTick: u32(root + layout.world.maxTick),
+      latestTick: u32(root + layout.world.latestTick),
+      requestAck: u32(root + layout.world.requestAck),
+      handle: entity ? u32(entity + layout.entity.handle) : 0,
       transform,
-      parentHandle: transform && u32(transform + 12) ? u32(u32(transform + 12) + 28) : 0,
-      // Component 4 stores the vertical component first (+24) and the horizontal
-      // one second (+28); f1938 pairs the second with camera+144 for screen x.
-      x: transform ? Module.HEAPF32[(transform + 28) >>> 2] : null,
-      y: transform ? Module.HEAPF32[(transform + 24) >>> 2] : null,
+      parentHandle: transform && u32(transform + layout.transform.parent)
+        ? u32(u32(transform + layout.transform.parent) + layout.entity.handle) : 0,
+      x: transform ? Module.HEAPF32[(transform + layout.transform.x) >>> 2] : null,
+      y: transform ? Module.HEAPF32[(transform + layout.transform.y) >>> 2] : null,
       appearance,
-      visibleAmount: appearance ? Module.HEAPU8[appearance + 12] : null,
+      visibleAmount: appearance ? Module.HEAPU8[appearance + layout.health.amount] : null,
       view,
-      viewFlags: view ? Module.HEAPU8[view + 44] : null,
-      followedEntity: view ? u32(view + 52) : 0,
-      followedHandle: view && u32(view + 52) ? u32(u32(view + 52) + 28) : 0,
-      cameraX: view ? Module.HEAPF32[(view + 144) >>> 2] : null,
-      cameraY: view ? Module.HEAPF32[(view + 120) >>> 2] : null,
-      connectingAlpha: Module.HEAPF32[5104680 >>> 2],
+      viewFlags: view ? Module.HEAPU8[view + layout.view.flags] : null,
+      followedEntity: view ? u32(view + layout.view.followedEntity) : 0,
+      followedHandle: view && u32(view + layout.view.followedEntity)
+        ? u32(u32(view + layout.view.followedEntity) + layout.entity.handle) : 0,
+      cameraX: view ? Module.HEAPF32[(view + layout.view.cameraX) >>> 2] : null,
+      cameraY: view ? Module.HEAPF32[(view + layout.view.cameraY) >>> 2] : null,
+      connectingAlpha: Module.HEAPF32[layout.globals.connectingAlpha >>> 2],
       now: performance.now(),
       lastDraw: window.__worldProbe.canvasLastDraw,
     };
-  });
+  }, runtimeLayout);
 }
 
 export async function waitWorld(page, predicate, description, timeout = 10000) {

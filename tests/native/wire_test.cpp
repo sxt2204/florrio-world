@@ -2,6 +2,7 @@
 #include "wire/combat_projection.hpp"
 #include "wire/equipment_projection.hpp"
 #include "wire/player_settings.hpp"
+#include "wire/protocol.hpp"
 #include "wire/reader.hpp"
 #include "wire/requests.hpp"
 #include "wire/writer.hpp"
@@ -15,6 +16,7 @@
 #include <string>
 
 namespace wire = florr::wire;
+namespace protocol = wire::protocol;
 using Bytes = wire::Codec::Bytes;
 
 void require(bool condition, const std::string& message) {
@@ -121,7 +123,7 @@ void field_boundaries() {
   for (const auto& invalid : {Bytes{128}, Bytes{255, 255, 255, 255}, Bytes{255, 255, 255, 255, 16},
                               Bytes{128, 128, 128, 128, 128, 0}}) {
     wire::Reader reader(invalid);
-    rejects([&] { reader.varuint(); }, "Truncated/overflow varuint accepted");
+    rejects([&] { (void)reader.varuint(); }, "Truncated/overflow varuint accepted");
     require(reader.position() == 0, "Failed varuint consumed bytes");
   }
   const std::array<std::pair<std::int64_t, Bytes>, 3> profile_integers{{
@@ -147,11 +149,11 @@ void field_boundaries() {
           "LE integer/float/string fields");
   require(wire::Writer{}.u32(0x12345678).f32(1.0f).cstring("ab").bytes == fields,
           "LE writer fields");
-  rejects([&] { reader.u8(); }, "Read past end accepted");
+  rejects([&] { (void)reader.u8(); }, "Read past end accepted");
   require(reader.position() == fields.size(), "Failed fixed read advanced cursor");
   for (const auto& bad : {Bytes{'a', 'b'}, Bytes{'a', 'b', 'c', 0}}) {
     wire::Reader truncated(bad);
-    rejects([&] { truncated.cstring(2); }, "Invalid bounded C string accepted");
+    rejects([&] { (void)truncated.cstring(2); }, "Invalid bounded C string accepted");
     require(truncated.position() == 0, "Failed C string consumed bytes");
   }
   rejects([] { wire::Writer{}.cstring(std::string_view("a\0b", 3)); },
@@ -163,26 +165,26 @@ void economy_request_boundaries() {
     for (std::size_t i = 0; i < body.size(); ++i) {
       body[i] ^= wire::reliable_payload_key[i & 255];
     }
-    return wire::Writer{}.u8(1).varuint(0).append(body).bytes;
+    return wire::Writer{}.u8(protocol::transport::client_reliable).varuint(0).append(body).bytes;
   };
   // Original writers omit rarity for an empty descriptor; commands share a
   // stream without lengths, so one wrong boundary corrupts every later action.
   auto body = wire::Writer{}
                   .varuint(1)
-                  .varuint(2)
+                  .varuint(protocol::client_command::swap_equipment)
                   .u8(0)
                   .varuint(5)
                   .u8(1)
                   .u8(5)
                   .varuint(0)
                   .varuint(2)
-                  .varuint(7)
+                  .varuint(protocol::client_command::craft)
                   .varuint(5)
                   .varuint(128)
                   .varuint(5)
                   .u8(0)
                   .varuint(3)
-                  .varuint(10)
+                  .varuint(protocol::client_command::select_loadout)
                   .u8(1);
   for (int slot = 0; slot < 20; ++slot) {
     body.varuint(slot < 5 ? 1 : 0);
@@ -191,16 +193,16 @@ void economy_request_boundaries() {
     }
   }
   body.varuint(4)
-      .varuint(12)
+      .varuint(protocol::client_command::equip_from_inventory)
       .u8(5)
       .varuint(5)
       .u8(1)
       .varuint(5)
-      .varuint(14)
+      .varuint(protocol::client_command::assign_secondary)
       .u8(0)
       .varuint(0)
       .varuint(6)
-      .varuint(23)
+      .varuint(protocol::client_command::unequip_to_inventory)
       .u8(5)
       .varuint(5)
       .u8(1);
@@ -210,8 +212,20 @@ void economy_request_boundaries() {
               batch.records[1].payload == Bytes({5, 128, 1, 5, 0}) &&
               batch.records[4].payload == Bytes({0, 0}) && batch.max_complete_sequence() == 6,
           "Economy descriptor boundaries corrupted the following request");
-  for (const auto& truncated : {Bytes{1, 2, 0, 5, 0, 5}, Bytes{1, 7, 5, 5, 5}, Bytes{1, 10, 0, 0},
-                                Bytes{1, 12, 0, 5}, Bytes{1, 14, 0, 5}, Bytes{1, 23, 0, 5}}) {
+  const std::array<Bytes, 6> truncated_requests{
+      wire::Writer{}.varuint(1).varuint(protocol::client_command::swap_equipment)
+          .append(Bytes{0, 5, 0, 5}).bytes,
+      wire::Writer{}.varuint(1).varuint(protocol::client_command::craft)
+          .append(Bytes{5, 5, 5}).bytes,
+      wire::Writer{}.varuint(1).varuint(protocol::client_command::select_loadout)
+          .append(Bytes{0, 0}).bytes,
+      wire::Writer{}.varuint(1).varuint(protocol::client_command::equip_from_inventory)
+          .append(Bytes{0, 5}).bytes,
+      wire::Writer{}.varuint(1).varuint(protocol::client_command::assign_secondary)
+          .append(Bytes{0, 5}).bytes,
+      wire::Writer{}.varuint(1).varuint(protocol::client_command::unequip_to_inventory)
+          .append(Bytes{0, 5}).bytes};
+  for (const auto& truncated : truncated_requests) {
     rejects([&] { (void)wire::parse_client_requests(frame(truncated)); },
             "Truncated economy request was accepted");
   }
@@ -223,52 +237,64 @@ void combat_feedback_bytes() {
   const auto arriving = wire::full_transform_entity(entity, 32771, true);
   require(normal.size() == arriving.size() && normal.size() > 5,
           "Arriving transform changed the full-record schema");
-  require(normal[4] == 25 && arriving[4] == 57,
-          "Full entity header did not expose the f1412 arrival bit");
+  require(normal[4] == (protocol::entity_header::xor_mask ^ protocol::entity_header::full) &&
+              arriving[4] == (protocol::entity_header::xor_mask ^ protocol::entity_header::full ^
+                               protocol::entity_header::arriving),
+          "Full entity header did not expose the native arrival bit");
   require(std::equal(normal.begin() + 5, normal.end(), arriving.begin() + 5),
           "Arrival flag changed transform or component bytes");
   wire::Equipment equipment;
   for (std::size_t slot = 0; slot < 5; ++slot) equipment[slot] = {1, 0};
   require(wire::health_delta(32769, 25, 100, 2) ==
-              unhex("0180000018011d400000000201"),
+              unhex("0180000044010a400000000201"),
           "Mob health bar flags changed wire layout");
   require(wire::entity_render_flags_delta(32769, 1) ==
-              unhex("0180000018011e0101"),
+              unhex("0180000044011d0101"),
           "Native disappearance flags changed wire layout");
-  require(wire::portal_appearance_delta(32780) == unhex("0c800000180148ffffff01"),
+  require(wire::portal_appearance_delta(32780) == unhex("0c800000440162ffffff01"),
           "Recording portal RGB field changed wire layout");
-  require(wire::warp_spin_delta(32769) == unhex("018000001801002001"),
+  require(wire::warp_spin_delta(32769) == unhex("0180000044010e2001"),
           "Recording visible flower spin fields changed wire layout");
-  require(wire::warp_departure_delta(32769) == unhex("01800000180100401a000201000601"),
+  require(wire::warp_departure_delta(32769) == unhex("0180000044010a0005400d06000101"),
           "Recording flower departure fields changed wire layout");
   const std::vector<std::vector<std::uint8_t>> closing{wire::warp_transition_command(true)};
   require(wire::snapshot_frame(1, 10, 0, {}, {}, closing) ==
-              unhex("01010a000700000000000000000b5900000000"),
+              unhex("01010a000700000000000000000b6000000000"),
           "Native transition command must be embedded with its projection tick");
-  require(wire::warp_transition_command(false) == unhex("43"),
+  require(wire::warp_transition_command(false) == unhex("0e"),
           "Native transition reset command changed");
   for (const auto type : {63u, 66u, 70u, 83u}) {
     const auto bytes = wire::mob_appearance_delta(32772, type, 2, 3);
     wire::Reader reader(bytes);
-    require(reader.u32() == 32772 && reader.u8() == 24 && reader.varuint() == 1 &&
-                reader.varuint() == 0 && reader.varuint() == 0 && reader.varuint() == 50 &&
+    require(reader.u32() == 32772 && reader.u8() == protocol::entity_header::xor_mask &&
+                reader.varuint() == protocol::tags::end &&
+                reader.varuint() == (protocol::entity_field::flower_flags ^
+                                      protocol::tags::xor_mask) &&
+                reader.varuint() == 0 &&
+                reader.varuint() == ((protocol::entity_field::mob_state -
+                                       protocol::entity_field::flower_flags) ^
+                                      protocol::tags::xor_mask) &&
+                reader.u8() == 0 &&
+                reader.varuint() == ((protocol::entity_field::mob_descriptor -
+                                       protocol::entity_field::mob_state) ^
+                                      protocol::tags::xor_mask) &&
                 reader.varuint() == type && reader.u8() == 2 && reader.varuint() == 0 &&
-                reader.u8() == 3 && reader.varuint() == 32 && reader.u8() == 0 &&
-                reader.varuint() == 1 && reader.empty(),
-            "Flower-like mob renderer requires field 1 before its mob descriptor");
+                reader.u8() == 3 &&
+                reader.varuint() == protocol::tags::end && reader.empty(),
+            "Flower-like mob renderer requires flower state before its mob descriptor");
   }
-  require(wire::mob_appearance_delta(32772, 1) == unhex("0480000018013501000000200001"),
+  require(wire::mob_appearance_delta(32772, 1) == unhex("0480000044012200170100000001"),
           "Ordinary mobs must retain their component layout");
-  require(wire::hit_flash_command(32769, 10, 100) == unhex("56018000001a"),
+  require(wire::hit_flash_command(32769, 10, 100) == unhex("3a018000001a"),
           "Hit flash command changed wire layout");
   require(wire::damage_number_command(32769, 10) ==
-              unhex("11018000000000002041"),
+              unhex("63018000000000002041"),
           "Damage number command changed wire layout");
   require(wire::healing_number_command(32769, 10) ==
-              unhex("11018000000100002041"),
+              unhex("63018000000100002041"),
           "Healing numbers must select the frozen client's pink text kind");
   require(wire::drop_state_delta(32772, true, 3) ==
-              unhex("0480000018013d01000301"),
+              unhex("0480000044016401000301"),
           "Collected drop count changed wire layout");
   const auto equipped = wire::equipment_delta(32769, equipment);
   require(equipped.size() == 54 && equipped[8] == 1 && equipped[20] == 1 &&
@@ -296,7 +322,8 @@ void saved_loadout_settings() {
               settings.loadouts.front().equipment[19].type == 17,
           "Recorded preset did not match the original twenty-descriptor settings layout");
   auto encoded = wire::player_settings_command(settings);
-  require(encoded.front() == 62 && Bytes(encoded.begin() + 1, encoded.end()) == recorded,
+  require(encoded.front() == protocol::server_command::settings &&
+              Bytes(encoded.begin() + 1, encoded.end()) == recorded,
           "Saved-loadout restoration must preserve recorded native bytes");
   auto merged = settings;
   merged.auto_save = false;
@@ -318,6 +345,124 @@ void saved_loadout_settings() {
           "Nonboolean loadout auto-save accepted");
 }
 
+void updated_projection_layout() {
+  // The new reader reordered both IDs and values. Distinct coordinates, clocks,
+  // health/recharge bytes and links expose a type-compatible semantic swap.
+  const wire::BasicEntity entity{32769, 1.25f, -2.5f, 25, 0x1234, "A", 2};
+  const auto full_bytes = wire::full_transform_entity(entity, 32771);
+  wire::Reader full(full_bytes);
+  require(full.u32() == entity.handle && full.u8() ==
+              (protocol::entity_header::xor_mask ^ protocol::entity_header::full) &&
+              full.varuint() == (protocol::entity_component::radius ^ protocol::tags::xor_mask) &&
+              full.varuint() == ((protocol::entity_component::transform -
+                                  protocol::entity_component::radius) ^ protocol::tags::xor_mask) &&
+              full.varuint() == protocol::tags::end && full.u8() == 0 &&
+              full.f32() == entity.radius && full.f32() == entity.x && full.u32() == 32771 &&
+              full.f32() == entity.y && full.u16() == entity.angle && full.empty(),
+          "New full transform must read radius, x, parent, y, angle");
+
+  const auto begin_sparse = [&](wire::Reader& reader) {
+    require(reader.u32() == entity.handle && reader.u8() == protocol::entity_header::xor_mask &&
+                reader.varuint() == protocol::tags::end,
+            "Sparse projection prefix changed");
+  };
+  const auto position_bytes = wire::position_delta(entity);
+  wire::Reader position(position_bytes);
+  begin_sparse(position);
+  require(position.varuint() == (protocol::entity_field::position_x ^ protocol::tags::xor_mask) &&
+              position.f32() == entity.x &&
+              position.varuint() == ((protocol::entity_field::position_y -
+                                       protocol::entity_field::position_x) ^
+                                      protocol::tags::xor_mask) &&
+              position.f32() == entity.y && position.varuint() == 0 &&
+              position.u16() == entity.angle && position.varuint() == protocol::tags::end &&
+              position.empty(),
+          "New sparse position must keep x and y on their renderer axes");
+
+  const auto clock_bytes = wire::world_time_delta(entity.handle, 1500.5, 1700000000.25);
+  wire::Reader clock(clock_bytes);
+  begin_sparse(clock);
+  require(clock.varuint() == (protocol::entity_field::unix_seconds ^ protocol::tags::xor_mask) &&
+              clock.f64() == 1700000000.25 &&
+              clock.varuint() == ((protocol::entity_field::monotonic_milliseconds -
+                                    protocol::entity_field::unix_seconds) ^
+                                   protocol::tags::xor_mask) &&
+              clock.f64() == 1500.5 && clock.varuint() == protocol::tags::end && clock.empty(),
+          "New clock IDs must transmit Unix time before monotonic time");
+
+  const auto view_bytes = wire::view_delta(entity.handle, 32772, 4, 1.5f);
+  wire::Reader view(view_bytes);
+  begin_sparse(view);
+  require(view.varuint() == (protocol::entity_field::view_zoom ^ protocol::tags::xor_mask) &&
+              view.f32() == 1.5f &&
+              view.varuint() == ((protocol::entity_field::view_flags -
+                                   protocol::entity_field::view_zoom) ^ protocol::tags::xor_mask) &&
+              view.u8() == 4 &&
+              view.varuint() == ((protocol::entity_field::view_follow -
+                                   protocol::entity_field::view_flags) ^ protocol::tags::xor_mask) &&
+              view.u32() == 32772 && view.varuint() == protocol::tags::end && view.empty(),
+          "New view must retain zoom, title flags, and followed handle boundaries");
+  const auto camera_bytes = wire::camera_delta(entity.handle, entity.x, entity.y);
+  wire::Reader camera(camera_bytes);
+  begin_sparse(camera);
+  require(camera.varuint() == (protocol::entity_field::camera_x ^ protocol::tags::xor_mask) &&
+              camera.f32() == entity.x &&
+              camera.varuint() == ((protocol::entity_field::camera_y -
+                                     protocol::entity_field::camera_x) ^ protocol::tags::xor_mask) &&
+              camera.f32() == entity.y && camera.varuint() == protocol::tags::end && camera.empty(),
+          "New camera fields must send horizontal before vertical coordinates");
+
+  require(wire::entity_style_delta(entity.handle, "A", 6) ==
+              unhex("0180000044011a060000354100000001"),
+          "Renderer layer and flags must follow their original consumer semantics");
+  require(wire::petal_slot_delta(entity.handle, 2, 64, 128, true) ==
+              unhex("01800000440103020080010040000201"),
+          "Recharge must precede health after the slot IDs changed");
+  require(wire::petal_owner_delta(entity.handle, 32772) ==
+              unhex("0180000044012a0480000001"),
+          "Petal sorting must use the owner field instead of transform attachment");
+  require(wire::mob_web_appearance_delta(entity.handle, 32772, 3) ==
+              unhex("0180000044012a0480000000000000000e0301"),
+          "Web component and owner must use the verified native renderer fields");
+  require(wire::mob_projectile_appearance_delta(entity.handle, 5, 32772) ==
+              unhex("018000004401200000050804800000000000000001"),
+          "Projectile owner and attachment fields must retain separate meanings");
+  require(wire::mob_state_delta(entity.handle, 1) == unhex("018000004401220101"),
+          "Mob animation state must use its own component instead of Web");
+}
+
+void updated_identity_layout() {
+  wire::GuestProfile profile;
+  profile.token = "test";
+  const auto bytes = wire::profile_command(profile);
+  wire::Reader command(bytes);
+  require(command.varuint() == protocol::server_command::profile,
+          "Profile used the old reliable command ID");
+  const auto body_length = command.varuint();
+  wire::Reader body(command.take(body_length));
+  require(command.empty() && body.varuint() == protocol::profile::version &&
+              body.cstring() == "test" && body.cstring().empty() && body.cstring().empty() &&
+              body.u8() == 0 && body.varint64() == 0 && body.varint64() == 0,
+          "Version-12 profile prefix changed");
+  for (std::size_t index = 0; index < profile.inventory.size(); ++index) {
+    require(body.varuint() == 0, "Profile inventory boundary changed");
+  }
+  (void)body.take(profile.progress.size());
+  require(body.u8() == 0 && body.varint64() == 0 && body.varuint() == 0 &&
+              body.varuint() == (protocol::profile::talents ^ protocol::tags::xor_mask) &&
+              body.varuint() == profile.talents.size(),
+          "hasPasskey=false must share the existing packed flags byte");
+  (void)body.take(profile.talents.size());
+  require(body.varuint() == ((protocol::profile::visited_maps - protocol::profile::talents) ^
+                              protocol::tags::xor_mask) &&
+              body.varuint() == 2 && body.u16() == 0 &&
+              body.varuint() == protocol::tags::end && body.empty(),
+          "Profile extensions moved after the Passkey flag");
+  const std::array<wire::ReliableCommand, 1> commands{{{1, wire::identity_command("guest")}}};
+  require(wire::reliable_frame(0, commands) == unhex("050031a01a1ea17e6faf"),
+          "Reliable payload must use the updated original-client static key");
+}
+
 int main() {
   try {
     original_codec_fixtures();
@@ -325,6 +470,8 @@ int main() {
     economy_request_boundaries();
     combat_feedback_bytes();
     saved_loadout_settings();
+    updated_projection_layout();
+    updated_identity_layout();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;

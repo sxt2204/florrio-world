@@ -1,6 +1,7 @@
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { runtimeLayout } from './runtime-layout.mjs';
 const output = 'reports/local/render-probe';
 await mkdir(output, { recursive: true });
 const host = await startWorldHost({
@@ -11,16 +12,6 @@ try {
   const observed = await observedPage(browser, host.url);
   const { page } = observed;
   const debug = await page.context().newCDPSession(page);
-  debug.on('Debugger.scriptParsed', async (script) => {
-    if (script.scriptLanguage === 'WebAssembly')
-      console.log(
-        'arc-breakpoint',
-        await debug.send('Debugger.setBreakpoint', {
-          location: { scriptId: script.scriptId, lineNumber: 0, columnNumber: 0xdd8c },
-          condition: '$var3.value < 0',
-        }),
-      );
-  });
   debug.on('Debugger.paused', async (event) => {
     console.log(
       'arc-paused',
@@ -56,7 +47,15 @@ try {
       JSON.stringify(
         (
           await debug.send('Runtime.evaluate', {
-            expression: `(()=>{const u=a=>Module.HEAPU32[a>>>2],f=a=>Module.HEAPF32[a>>>2],e=u(5277400+1512)+408,r=u(5277400+1396)+25520;return {entity:e,radius:u(e+68),radiusFloats:Array.from(Module.HEAPF32.slice(u(e+68)>>>2,(u(e+68)+40)>>>2)),renderer:r,rendererFloats:Array.from(Module.HEAPF32.slice(r>>>2,(r+32)>>>2))}})()`,
+            expression: `(${(layout => {
+              const u32 = address => Module.HEAPU32[address >>> 2];
+              const entity = u32(layout.globals.world + layout.world.entityChunks) + layout.entity.bytes;
+              const radius = u32(entity + layout.entity.radius);
+              const renderer = u32(layout.globals.world + layout.world.rendererOwner) + layout.renderer.ownerOffset;
+              return { entity, radius, renderer,
+                radiusFloats: Array.from(Module.HEAPF32.slice(radius >>> 2, (radius + 40) >>> 2)),
+                rendererFloats: Array.from(Module.HEAPF32.slice(renderer >>> 2, (renderer + 32) >>> 2)) };
+            }).toString()})(${JSON.stringify(runtimeLayout)})`,
             returnByValue: true,
           })
         ).result.value,
@@ -65,18 +64,16 @@ try {
     await debug.send('Debugger.resume');
   });
   await debug.send('Debugger.enable');
-  await page.evaluate(() => {
+  await page.evaluate(layout => {
     const arc = CanvasRenderingContext2D.prototype.arc;
     CanvasRenderingContext2D.prototype.arc = function (...args) {
       if (args[2] < 0 && !window.__negativeArc) {
-        const u32 = (a) => Module.HEAPU32[a >>> 2],
-          f32 = (a) => Module.HEAPF32[a >>> 2],
-          ecs = 5277408;
-        const region = u32(ecs + 980) ? u32(u32(ecs + 980)) : 0,
-          asset = region ? u32(region + 20) : 0;
-        const player = u32(5277400 + 1512) + 408,
-          appearance = u32(player + 68),
-          view = u32(ecs + 1104) ? u32(u32(ecs + 1104)) : 0;
+        const u32 = (a) => Module.HEAPU32[a >>> 2], root = layout.globals.world;
+        const region = u32(root + layout.world.regions) ? u32(u32(root + layout.world.regions)) : 0,
+          asset = region ? u32(region + layout.region.asset) : 0;
+        const player = u32(root + layout.world.entityChunks) + layout.entity.bytes,
+          radius = u32(player + layout.entity.radius),
+          view = u32(root + layout.world.views) ? u32(u32(root + layout.world.views)) : 0;
         window.__negativeArc = {
           args,
           alpha: this.globalAlpha,
@@ -88,19 +85,20 @@ try {
             ? Array.from(Module.HEAPU32.slice((asset + 112) >>> 2, (asset + 160) >>> 2))
             : [],
           player,
-          appearance,
-          appearanceBytes: Array.from(Module.HEAPU8.slice(appearance, appearance + 36)),
+          radius,
+          radiusBytes: Array.from(Module.HEAPU8.slice(radius, radius + 36)),
           view,
           viewFloats: view
             ? Array.from(Module.HEAPF32.slice((view + 44) >>> 2, (view + 152) >>> 2))
             : [],
         };
+        debugger;
       }
       return arc.apply(this, args);
     };
-  });
+  }, runtimeLayout);
   await page.waitForTimeout(800);
-  await page.mouse.click(640, 415);
+  await page.mouse.click(640, 397);
   await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Profiler.enable');
@@ -140,16 +138,15 @@ try {
     runtime: await readRuntime(page),
     negativeArc: await page.evaluate(() => window.__negativeArc),
     calls: await page.evaluate(() => window.__renderCalls),
-    world: await page.evaluate(() => {
-      const ecs = 5277408,
-        u32 = (a) => Module.HEAPU32[a >>> 2];
+    world: await page.evaluate(layout => {
+      const root = layout.globals.world, u32 = (a) => Module.HEAPU32[a >>> 2];
       return {
-        regionCount: u32(ecs + 972),
-        regionArray: u32(ecs + 980),
-        viewCount: u32(ecs + 1096),
-        viewArray: u32(ecs + 1104),
+        regionCount: u32(root + layout.world.regionCount),
+        regionArray: u32(root + layout.world.regions),
+        viewCount: u32(root + layout.world.viewCount),
+        viewArray: u32(root + layout.world.views),
       };
-    }),
+    }, runtimeLayout),
   };
   await writeFile(output + '/cpu.cpuprofile', JSON.stringify(profile));
   await writeFile(output + '/report.json', JSON.stringify(report, null, 2));

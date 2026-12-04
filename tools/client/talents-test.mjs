@@ -6,6 +6,8 @@ import path from 'node:path';
 import { launchBrowser, observedPage } from './browser.mjs';
 import { startWorldHost } from './serve.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
+import { observeNativeUi, readNativeUi, skipNativePasskey } from './native-ui.mjs';
 
 // All talent operations use the frozen client's controls. SQLite only seeds
 // experience in the isolated fixture and observes committed account state.
@@ -28,6 +30,7 @@ const browser = await launchBrowser();
 try {
   const observed = await observedPage(browser, host.url);
   const { page } = observed;
+  await observeNativeUi(page);
   const until = async (read, predicate, description) => {
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
@@ -57,21 +60,25 @@ try {
   };
   const enter = async () => {
     await until(labels, values => values.includes('Play as guest'), 'guest login');
-    await click(640, 415);
+    await click(640, 397);
+    await skipNativePasskey(page);
     const title = await until(labels, values => values.includes('Ready') ||
       values.includes('This pretty little flower is called...'), 'Ready or nickname view');
     if (title.includes('This pretty little flower is called...')) {
       await page.keyboard.type('Talent_Test');
       await click(798, 440);
-      // Submitting the original permanent-name dialog also queues Ready.
-      await until(state, values => values.some(s => s.playing && s.life), 'named guest spawn');
-      await page.waitForTimeout(1500);
-      return;
+      await skipNativePasskey(page, { expectPrompt: true });
     }
     for (let attempt = 0; attempt < 5; ++attempt) {
-      await click(709, 464);
-      await page.waitForTimeout(400);
       if ((await state()).some(s => s.playing && s.life)) break;
+      const ready = (await readNativeUi(page)).find(label => label.text === 'Ready');
+      if (ready) {
+        await page.mouse.move(ready.x, ready.y);
+        await page.evaluate(() => new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await click(ready.x, ready.y);
+      }
+      await page.waitForTimeout(400);
     }
     await until(state, values => values.some(s => s.playing && s.life), 'Ready spawn');
     await page.waitForTimeout(1500);
@@ -87,20 +94,26 @@ try {
   await click(33, 742);
   await page.waitForTimeout(500);
   const talents = () => sql('SELECT id FROM talents WHERE account=? ORDER BY id', [token]).flat();
-  const bits = () => page.evaluate(() => Array.from({ length: 112 }, (_, id) => id)
-    .filter(id => Module.HEAPU8[5434088 + (id >>> 3)] & (1 << (id & 7))));
+  const bits = () => page.evaluate(layout => Array.from({ length: layout.talents.count }, (_, id) => id)
+    .filter(id => Module.HEAPU8[layout.globals.talents + (id >>> 3)] & (1 << (id & 7))), runtimeLayout);
   const playerBits = async () => {
     const scene = await readCombatScene(page);
     const pointer = scene.entities.find(entity => entity.player)?.player;
     if (!pointer) return null;
-    return page.evaluate(pointer => Array.from({ length: 112 }, (_, id) => id)
-      .filter(id => Module.HEAPU8[pointer + 65 + (id >>> 3)] & (1 << (id & 7))), pointer);
+    return page.evaluate(({ pointer, layout }) => Array.from({ length: layout.talents.count }, (_, id) => id)
+      .filter(id => Module.HEAPU8[pointer + layout.player.talents + (id >>> 3)] & (1 << (id & 7))),
+    { pointer, layout: runtimeLayout });
   };
   const expectTalents = async (expected, description) => {
     await until(talents, value => JSON.stringify(value) === JSON.stringify(expected), description);
     await until(bits, value => JSON.stringify(value) === JSON.stringify(expected), description + ' native bitset');
     await until(playerBits, value => JSON.stringify(value) === JSON.stringify(expected), description + ' in-world bitset');
   };
+  // Keep unrelated Garden kills from adding XP during the exact Reset check.
+  const fixture = await fetch(host.url + 'world/test/fixture?name=empty', { method: 'POST' });
+  assert.equal(fixture.status, 200);
+  await until(() => readCombatScene(page), value => !value.entities.some(entity => entity.mob),
+    'empty talent fixture');
   sql('UPDATE profiles SET experience=1000000000000,version=version+1 WHERE account=?', [token]);
   // A normal login initializes authoritative level stats from persisted XP.
   await page.reload();
@@ -142,13 +155,13 @@ try {
   await page.mouse.move(550, 550, {steps:20});
   await page.mouse.up();
   await page.waitForTimeout(500);
-  const loadoutPoint = await page.evaluate(() => {
-    const x = Module.HEAPF32[(4730028 + 56 * 11) >>> 2];
-    const y = Module.HEAPF32[(4730032 + 56 * 11) >>> 2];
-    const delta = x - Module.HEAPF32[4425164 >>> 2];
+  const loadoutPoint = await page.evaluate(layout => {
+    const x = Module.HEAPF32[(layout.globals.talentTreeX + layout.talents.treeStride * 11) >>> 2];
+    const y = Module.HEAPF32[(layout.globals.talentTreeY + layout.talents.treeStride * 11) >>> 2];
+    const delta = x - Module.HEAPF32[layout.globals.talentTreePan >>> 2];
     return [350 + delta * 65 * (1 + y / 4) * 5 / 6,
       423.5 + (delta * 65 * Math.tanh(delta * 0.325) + (5.5 - y) * 65) * 5 / 6];
-  });
+  }, runtimeLayout);
   await hold(...loadoutPoint);
   await expectTalents([7, 8, 9, 10, 11], 'all Loadout slots');
   await until(labels, values => values.includes('277'), 'Loadout TP cost');

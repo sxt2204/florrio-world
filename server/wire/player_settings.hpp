@@ -21,7 +21,7 @@ struct PlayerSettings {
   std::optional<bool> auto_save;
 };
 
-// f1938/f2108 command 62 uses length-prefixed fields with cumulative XOR-1
+// Frozen original settings command uses length-prefixed fields with cumulative XOR-1
 // tags. Loadout tags are index+1; every definition has twenty descriptors and
 // the original saved zoom-slider value (including zero). Unknown outer fields
 // retain their boundary.
@@ -32,7 +32,7 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
   PlayerSettings result;
   std::uint32_t tag{};
   for (;;) {
-    const auto delta = fields.varuint() xor 1u;
+    const auto delta = fields.varuint() xor protocol::tags::xor_mask;
     if (!delta) break;
     if (delta > std::numeric_limits<std::uint32_t>::max() - tag) {
       throw std::runtime_error("Player settings tag overflow");
@@ -42,7 +42,7 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
     if (tag == 2) {
       std::uint32_t loadout_tag{};
       for (;;) {
-        const auto step = value.varuint() xor 1u;
+        const auto step = value.varuint() xor protocol::tags::xor_mask;
         if (!step) break;
         if (step > 20 - loadout_tag) throw std::runtime_error("Invalid saved loadout index");
         loadout_tag += step;
@@ -80,7 +80,7 @@ inline std::vector<std::uint8_t> player_settings_command(const PlayerSettings& s
       if (next <= previous || next > 20 || !std::isfinite(loadout.zoom) || loadout.zoom < 0) {
         throw std::runtime_error("Invalid saved loadout");
       }
-      loadouts.varuint((next - previous) xor 1u);
+      loadouts.varuint((next - previous) xor protocol::tags::xor_mask);
       for (const auto& item : loadout.equipment) {
         loadouts.varuint(item.type);
         if (item.type) loadouts.u8(item.rarity);
@@ -88,16 +88,16 @@ inline std::vector<std::uint8_t> player_settings_command(const PlayerSettings& s
       loadouts.f32(loadout.zoom);
       previous = next;
     }
-    loadouts.varuint(1);
-    fields.varuint(2u xor 1u).varuint(static_cast<std::uint32_t>(loadouts.bytes.size()))
+    loadouts.varuint(protocol::tags::end);
+    fields.varuint(2u xor protocol::tags::xor_mask).varuint(static_cast<std::uint32_t>(loadouts.bytes.size()))
         .append(loadouts.bytes);
     tag = 2;
   }
   if (settings.auto_save) {
-    fields.varuint((18u - tag) xor 1u).varuint(1).u8(*settings.auto_save ? 1 : 0);
+    fields.varuint((18u - tag) xor protocol::tags::xor_mask).varuint(1).u8(*settings.auto_save ? 1 : 0);
   }
-  fields.varuint(1);
-  return Writer{}.varuint(62).varuint(static_cast<std::uint32_t>(fields.bytes.size()))
+  fields.varuint(protocol::tags::end);
+  return Writer{}.varuint(protocol::server_command::settings).varuint(static_cast<std::uint32_t>(fields.bytes.size()))
       .append(fields.bytes).bytes;
 }
 

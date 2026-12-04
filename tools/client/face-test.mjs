@@ -33,7 +33,7 @@ try {
   const { page } = observed;
   const scene = () => readCombatScene(page);
   const player = async () => (await scene()).entities.find(e => e.player);
-  await page.mouse.click(640, 415);
+  await page.mouse.click(640, 397);
   await until(scene, s => Boolean(s.labels.Ready), 'original Ready');
   for (let attempt = 0; attempt < 6; ++attempt) {
     await page.mouse.click(709, 464);

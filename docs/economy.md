@@ -16,20 +16,22 @@ World 本地启动壳会在原客户端初始化前将 `localStorage.florrio_tut
 
 ## 冻结协议依据
 
-基线为 2026-11-30 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`，Wasm SHA-256 `5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633`。静态依据为 `f2077`、`f1988`、`f1989`、`f5791` 的写入路径与 `f2108 → f2524` 的读取路径，另以本地权威服务端驱动原版浏览器验证。Craft-All 录像补充了五次官方批量请求及结果，去除账号与登录内容的证据见 [craft-all.json](protocol/evidence/craft-all.json)。
+当前基线为 2026-12-04 build `367f7f58cf1d58cdab9c5375804f83d84adb471f`，WASM SHA-256 `0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10`。以下旧版录制的请求语义保留；编号迁移已与新版 writer／reader 对照，见 [迁移报告](../reports/client-update-2026-12-04.md)。历史静态依据为 `f2077`、`f1988`、`f1989`、`f5791` 的写入路径与 `f2108 → f2524` 的读取路径，另以本地权威服务端驱动原版浏览器验证。Craft-All 录像补充了五次官方批量请求及结果，去除账号与登录内容的证据见 [craft-all.json](protocol/evidence/craft-all.json)。
 
-录像中 Air 的选择数量依次为 25、56、36、23、14，产物数量为 4、8、2、0、0，损耗为 24、52、35、21、11。相邻画面和协议共同支持“选中材料持续尝试至不足五件”的实现；中间逐次随机结果不可见，概率、损耗分布与保底仍沿用上述本地规则。出站命令从可靠批次的真实边界顺序解析；结果命令 34 位于世界快照的实体块之后，非独立 opcode 5 帧。
+录像中 Air 的选择数量依次为 25、56、36、23、14，产物数量为 4、8、2、0、0，损耗为 24、52、35、21、11。相邻画面和协议共同支持“选中材料持续尝试至不足五件”的实现；中间逐次随机结果不可见，概率、损耗分布与保底仍沿用上述本地规则。出站命令从可靠批次的真实边界顺序解析；旧录制中的结果命令 34（当前为 95）位于世界快照的实体块之后，非独立 opcode 5 帧。
 
 | 方向／命令 | 字段 | 本地用途 |
 | --- | --- | --- |
-| C→S 2 | 两组 `slot:u8, type:varuint, [rarity:u8]` | 验证旧描述符后交换槽位 |
-| C→S 12、14 | `slot:u8, type:varuint, [rarity:u8]` | 槽位赋值；12 已由真实库存拖放验证，14 是兼容赋值路径 |
-| C→S 23 | `slot:u8, type:varuint, [rarity:u8]` | 验证旧描述符后卸下 |
-| C→S 10 | `flag:u8, 20 × (type:varuint, [rarity:u8])` | 保存完整配装；flag 暂不区分预设语义 |
-| C→S 7 | `selected:varuint, observedOwned:varuint, type:varuint, [rarity:u8]` | 请求单次／批量／全部合成；持有量由服务端核账 |
-| S→C 34 | `success:bool, sourceType:varuint, [sourceRarity:u8], produced:varuint, consumed:varuint` | 是否有产物、产物总数和损耗总数，驱动原版结果与动画 |
-| S→C 59 | 完整档案 | 提交后同步绝对库存数量 |
-| 玩家字段 13 | 20 个嵌套装备描述符 | 同步自己与其他玩家的配装 |
+| C→S 42 | 两组 `slot:u8, type:varuint, [rarity:u8]` | 验证旧描述符后交换槽位 |
+| C→S 32、27 | `slot:u8, type:varuint, [rarity:u8]` | 槽位赋值；32 已由真实库存拖放验证，27 是兼容赋值路径 |
+| C→S 88 | `slot:u8, type:varuint, [rarity:u8]` | 验证旧描述符后卸下 |
+| C→S 53 | `flag:u8, 20 × (type:varuint, [rarity:u8])` | 保存完整配装；flag 暂不区分预设语义 |
+| C→S 44 | `selected:varuint, observedOwned:varuint, type:varuint, [rarity:u8]` | 请求单次／批量／全部合成；持有量由服务端核账 |
+| S→C 95 | `success:bool, sourceType:varuint, [sourceRarity:u8], produced:varuint, consumed:varuint` | 是否有产物、产物总数和损耗总数，驱动原版结果与动画 |
+| S→C 24 | 完整档案 | 提交后同步绝对库存数量 |
+| 玩家字段 22 | 20 个嵌套装备描述符 | 同步自己与其他玩家的配装 |
+
+这些编号由 `wire::protocol::{client_command,server_command,entity_field}` 常量定义。数据库中的装备操作使用独立的内部 ID，并保留历史 equipment/1 幂等指纹。
 
 类型为 0 时不携带 rarity；这些可靠命令之间没有通用长度字段，解析器必须保留精确边界。
 

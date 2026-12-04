@@ -1,3 +1,5 @@
+import { buildHash, codec, transport } from './protocol.mjs';
+import { codecLayout } from './runtime-layout.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -11,6 +13,7 @@ import { runReconnectCase, decodeObservedFrames } from './reconnect-test.mjs';
 import { w2Cases } from './w2-cases.mjs';
 import { w3Cases } from './w3-cases.mjs';
 import { readWorld, readWorldScene, waitWorld, waitVisibleWorld } from './world-observation.mjs';
+import { readNativeUi } from './native-ui.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -64,11 +67,11 @@ async function guest(observed) {
       (event) => event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0'),
     ),
   );
-  if (!connected) await observed.page.mouse.click(640, 415);
+  if (!connected) await observed.page.mouse.click(640, 397);
   return connected;
 }
-// The original client shows its start page after identification; the Ready
-// button is drawn at this position in the observed 1280x900 viewport.
+// The original title layout moves Ready when its map selector or nickname hint
+// changes. Click the current label drawn by the native canvas.
 async function ready(observed, handle = 32769) {
   await waitFor(
     observed.page,
@@ -79,10 +82,14 @@ async function ready(observed, handle = 32769) {
     'original start page Ready',
   );
   // The original start page and the Ready hit target race the canvas resize on
-  // a fresh context. Retry the real button click instead of masking a missing
-  // transition; each attempt still goes through the original UI and request 25.
+  // a fresh context. Retry the real button click through the original UI.
   for (let attempt = 0; attempt < 5; ++attempt) {
-    await observed.page.mouse.click(709, 464);
+    const target = (await readNativeUi(observed.page)).find((label) => label.text === 'Ready');
+    assert.ok(target, 'Original canvas did not draw a Ready target');
+    await observed.page.mouse.move(target.x, target.y);
+    await observed.page.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await observed.page.mouse.click(target.x, target.y, { delay: 60 });
     try {
       await waitWorld(
         observed.page,
@@ -101,6 +108,26 @@ async function nativeSession() {
     (item) => item.kind === 'game' && item.session.identified,
   );
   return { state, session: connection?.session ?? null };
+}
+async function pauseProjectionFixtures(name) {
+  // These W1 cases commit individual controlled projections. Drain the normal
+  // world's pending delta before entering that fixture so its larger entity
+  // backlog cannot consume the small fixture replay budget.
+  const response = await fetch(host.url + 'world/test/clock?mode=manual', { method: 'POST' });
+  assert.equal(response.status, 200, 'Pause the natural world for controlled projections');
+  const deadline = Date.now() + 5000;
+  let current;
+  do {
+    current = await nativeSession();
+    if (current.session?.pendingProjections === 0 &&
+        current.session.confirmedTick >= current.session.lastProjectionTick) {
+      await writeFile(path.join(output, `${name}-fixture-preparation.json`),
+        JSON.stringify(current, null, 2) + '\n');
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  } while (Date.now() < deadline);
+  assert.fail(`Natural projection did not drain before W1 fixture: ${JSON.stringify(current?.session)}`);
 }
 async function capture(observed, name) {
   const runtime = await readRuntime(observed.page);
@@ -283,8 +310,8 @@ const cases = {
         'Ordinary chat displayed the unsupported-action notice',
       );
 
-      // Chat used to stop the cumulative reliable ACK at command 93. Real
-      // movement after closing the chat box proves later command-65 records
+      // Chat used to stop the cumulative reliable ACK at chat command. Real
+      // movement after closing the chat box proves later input records
       // continue through the same queue.
       await observed.page.mouse.move(1120, 450);
       const moveDeadline = Date.now() + 10000;
@@ -498,6 +525,7 @@ const cases = {
         'visible original world full',
       );
       const scene = await waitVisibleWorld(observed.page);
+      await pauseProjectionFixtures('W1-world');
       stages.push({
         step: 'full',
         scene,
@@ -540,6 +568,12 @@ const cases = {
           evidence: await capture(observed, `W1-world-${step}`),
         });
       }
+      // Controlled projection steps are complete. Restore the publisher clock
+      // before checking that a resumed connection continues advancing ticks.
+      const resumedClock = await fetch(host.url + 'world/test/clock?mode=realtime', {
+        method: 'POST',
+      });
+      assert.equal(resumedClock.status, 200, 'Resume the clock after controlled projections');
       const beforeReconnect = await readWorld(observed.page);
       const identity = await observed.page.evaluate(() => localStorage.getItem('cp6_player_id'));
       const marker = await observed.page.evaluate(() => window.__worldProbe.events.length);
@@ -572,7 +606,7 @@ const cases = {
           (frame) =>
             frame.sequence > marker &&
             frame.direction === 'client-to-server' &&
-            frame.opcode === 49,
+            frame.opcode === transport.resume_hello,
         ),
         'World recovery did not use the original resume handshake',
       );
@@ -581,7 +615,7 @@ const cases = {
           (frame) =>
             frame.sequence > marker &&
             frame.direction === 'client-to-server' &&
-            frame.opcode === 48,
+            frame.opcode === transport.guest_hello,
         ),
         'World recovery restarted identification',
       );
@@ -634,6 +668,7 @@ const cases = {
       await guest(observed);
       await ready(observed);
       await waitVisibleWorld(observed.page);
+      await pauseProjectionFixtures('W1-unconfirmed');
       const identity = await observed.page.evaluate(() => localStorage.getItem('cp6_player_id'));
       for (const step of ['delta', 'delete', 'reuse']) {
         const before = await readNative();
@@ -685,7 +720,7 @@ const cases = {
             (frame) =>
               frame.sequence > marker &&
               frame.direction === 'client-to-server' &&
-              frame.opcode === 49,
+              frame.opcode === transport.resume_hello,
           ),
           'Unconfirmed recovery did not use the original resume writer',
         );
@@ -694,7 +729,7 @@ const cases = {
             (frame) =>
               frame.sequence > marker &&
               frame.direction === 'client-to-server' &&
-              frame.opcode === 48,
+              frame.opcode === transport.guest_hello,
           ),
           'Unconfirmed recovery restarted identity',
         );
@@ -752,6 +787,7 @@ const cases = {
       await guest(observed);
       await ready(observed);
       const initial = await waitVisibleWorld(observed.page);
+      await pauseProjectionFixtures('W1-rebuild');
       const before = await readNative();
       const marker = await observed.page.evaluate(() => window.__worldProbe.events.length);
       const response = await fetch(
@@ -789,7 +825,7 @@ const cases = {
           (frame) =>
             frame.sequence > marker &&
             frame.direction === 'client-to-server' &&
-            frame.opcode === 49,
+            frame.opcode === transport.resume_hello,
         ),
         'Full rebuild recovery did not use the original resume writer',
       );
@@ -798,7 +834,7 @@ const cases = {
           (frame) =>
             frame.sequence > marker &&
             frame.direction === 'client-to-server' &&
-            frame.opcode === 48,
+            frame.opcode === transport.guest_hello,
         ),
         'Full rebuild recovery restarted identity',
       );
@@ -839,23 +875,23 @@ const cases = {
     try {
       // A controlled peer uses the original codec on owned scratch memory.
       // The frozen client's hello/build and live game state are never changed.
-      const result = await observed.page.evaluate(async () => {
+      const result = await observed.page.evaluate(async ({ buildHash, codec, codecLayout, transport }) => {
         const encoder = new TextEncoder(),
           bytes = Uint8Array.from([
-            48,
+            transport.guest_hello,
             ...encoder.encode(
-              '0'.repeat(40) + '\0\0' + 'b7216fcfdce20df7d438dec9bec4a7284e66f6f3' + '\0',
+              '0'.repeat(40) + '\0\0' + buildHash + '\0',
             ),
           ]);
         const states = Module._malloc(8),
           argument = Module._malloc(16);
-        Module.HEAPU32.set([4281823865, 3959373176], states >>> 2);
+        Module.HEAPU32.set([codec.client_tx_initial, codec.client_rx_initial], states >>> 2);
         const transform = (input, slot, flag) => {
           const payload = Module._malloc(Math.max(1, input.length));
           try {
             Module.HEAPU8.set(input, payload);
             Module.HEAPU32.set([payload, input.length, states, flag], argument >>> 2);
-            Module.asm.ug.get(slot)(argument);
+            Module.asm[codecLayout.tableExport].get(slot)(argument);
             return Module.HEAPU8.slice(payload, payload + input.length);
           } finally {
             Module._free(payload);
@@ -872,9 +908,9 @@ const cases = {
               socket.close();
               reject(new Error('Wrong-build fixture timed out'));
             }, 5000);
-            socket.onopen = () => socket.send(transform(bytes, 1523, 0));
+            socket.onopen = () => socket.send(transform(bytes, codecLayout.clientCodecSlot, 0));
             socket.onmessage = (event) =>
-              frames.push(Array.from(transform(new Uint8Array(event.data), 1524, 1)));
+              frames.push(Array.from(transform(new Uint8Array(event.data), codecLayout.serverCodecSlot, 1)));
             socket.onerror = () => {
               clearTimeout(timeout);
               reject(new Error('Wrong-build peer socket failed'));
@@ -888,8 +924,8 @@ const cases = {
           Module._free(argument);
           Module._free(states);
         }
-      });
-      assert.deepEqual(result.frames, [[0, 4]]);
+      }, { buildHash, codec, codecLayout, transport });
+      assert.deepEqual(result.frames, [[transport.disconnect, 4]]);
       assert.equal(result.code, 1002);
       assert.match(host.nativeLog, /Unsupported client build/);
       const evidence = await capture(observed, 'W1-wrong-build');
@@ -964,36 +1000,57 @@ const cases = {
       database: path.join(temporary, 'g3.sqlite'),
     });
     const observed = await observedPage(browser, host.url);
+    const stages = [];
     try {
       await guest(observed);
       await ready(observed);
       await waitVisibleWorld(observed.page);
       const start = (await nativeSession()).session;
+      stages.push({ step: 'start', session: start });
       assert.ok(start && start.life, 'Player life is active before input');
       const move = async (x, y, ms = 900) => {
+        const previous = (await nativeSession()).session;
         await observed.page.mouse.move(x, y, { steps: 8 });
+        const expectedAngle = Math.atan2(y - 450, x - 640);
+        const deadline = Date.now() + 10000;
+        let before, registered = false;
+        do {
+          before = (await nativeSession()).session;
+          const angleError = Math.atan2(
+            Math.sin(before.aimAngle - expectedAngle),
+            Math.cos(before.aimAngle - expectedAngle),
+          );
+          registered = before.inputRequests > previous.inputRequests &&
+            before.aimDistance > 1 && Math.abs(angleError) < 0.05;
+          if (registered) break;
+          await observed.page.waitForTimeout(50);
+        } while (Date.now() < deadline);
+        assert.ok(registered, 'Original client did not deliver the requested input direction');
+        stages.push({ step: 'direction-accepted', pointer: { x, y }, session: before });
         await observed.page.waitForTimeout(ms);
-        return (await nativeSession()).session;
+        const current = (await nativeSession()).session;
+        stages.push({ step: 'move', pointer: { x, y }, session: current });
+        return { before, after: current };
       };
-      const right = await move(1120, 450);
+      const rightInput = await move(1120, 450), right = rightInput.after;
       assert.ok(
-        right.bodyX > start.bodyX + 5,
-        `Right target did not move east: ${start.bodyX} -> ${right.bodyX}`,
+        right.bodyX > rightInput.before.bodyX + 5,
+        `Right target did not move east: ${rightInput.before.bodyX} -> ${right.bodyX}`,
       );
-      const left = await move(160, 450);
+      const leftInput = await move(160, 450), left = leftInput.after;
       assert.ok(
-        left.bodyX < right.bodyX - 5,
-        `Left target did not move west: ${right.bodyX} -> ${left.bodyX}`,
+        left.bodyX < leftInput.before.bodyX - 5,
+        `Left target did not move west: ${leftInput.before.bodyX} -> ${left.bodyX}`,
       );
-      const up = await move(640, 140);
+      const upInput = await move(640, 140), up = upInput.after;
       assert.ok(
-        up.bodyY < left.bodyY - 5,
-        `Up target did not move north: ${left.bodyY} -> ${up.bodyY}`,
+        up.bodyY < upInput.before.bodyY - 5,
+        `Up target did not move north: ${upInput.before.bodyY} -> ${up.bodyY}`,
       );
-      const down = await move(640, 780);
+      const downInput = await move(640, 780), down = downInput.after;
       assert.ok(
-        down.bodyY > up.bodyY + 5,
-        `Down target did not move south: ${up.bodyY} -> ${down.bodyY}`,
+        down.bodyY > downInput.before.bodyY + 5,
+        `Down target did not move south: ${downInput.before.bodyY} -> ${down.bodyY}`,
       );
       await observed.page.mouse.down({ button: 'left' });
       await observed.page.waitForTimeout(350);
@@ -1058,6 +1115,12 @@ const cases = {
         ) + '\n',
       );
     } finally {
+      await writeFile(path.join(output, 'W2-G3-diagnostics.json'), JSON.stringify({
+        stages,
+        native: (await nativeSession()).state,
+        world: await readWorld(observed.page),
+        frames: await decodeObservedFrames(observed.page),
+      }, null, 2) + '\n');
       await observed.context.close();
     }
   },

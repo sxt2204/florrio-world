@@ -10,6 +10,8 @@
 #include <stdexcept>
 #include <thread>
 
+namespace equipment_operation = florr::store::equipment_operation;
+
 namespace {
 void require(bool condition, const char* message) {
   if (!condition) {
@@ -292,29 +294,43 @@ void equipment_and_crafting(const std::filesystem::path& path) {
   {
     florr::store::Guests guests(path);
     token = guests.identify("").token;
-    const auto unequip = guests.change_equipment(token, "unequip", 23, {{0, 1, 0}});
+    const auto unequip = guests.change_equipment(
+        token, "unequip", equipment_operation::unequip_to_inventory, {{0, 1, 0}});
     require(unequip.committed && guests.equipment(token).size() == 4 &&
                 item_count(guests, token, 1, 0) == 5,
             "Unequipping releases a copy without changing total ownership");
-    require(guests.change_equipment(token, "unequip", 23, {{0, 1, 0}}).replayed &&
-                guests.change_equipment(token, "unequip", 23, {{1, 1, 0}}).error ==
-                    "operation-conflict",
+    require(guests.change_equipment(token, "unequip", equipment_operation::unequip_to_inventory,
+                                    {{0, 1, 0}})
+                    .replayed &&
+                guests.change_equipment(token, "unequip", equipment_operation::unequip_to_inventory,
+                                        {{1, 1, 0}})
+                        .error == "operation-conflict",
             "Equipment retries must be idempotent and bind their original arguments");
-    require(guests.change_equipment(token, "equip", 12, {{0, 5, 0}}).committed &&
-                guests.change_equipment(token, "duplicate", 12, {{5, 5, 0}}).error ==
-                    "item-not-available" &&
-                guests.change_equipment(token, "locked", 12, {{10, 1, 0}}).error ==
-                    "invalid-equipment",
+    require(guests.change_equipment(token, "equip", equipment_operation::equip_from_inventory,
+                                    {{0, 5, 0}})
+                    .committed &&
+                guests.change_equipment(token, "duplicate",
+                                        equipment_operation::equip_from_inventory, {{5, 5, 0}})
+                        .error == "item-not-available" &&
+                guests.change_equipment(token, "locked", equipment_operation::equip_from_inventory,
+                                        {{10, 1, 0}})
+                        .error == "invalid-equipment",
             "Only owned free copies and unlocked equipment slots may be assigned");
-    require(guests.change_equipment(token, "reserve", 14, {{5, 1, 0}}).committed &&
-                guests.change_equipment(token, "swap", 2, {{0, 5, 0}, {5, 1, 0}}).committed &&
-                guests.equipment(token).back() == florr::store::EquipmentEntry{5, 5, 0},
-            "Main and reserve slots swap their descriptors atomically");
+    require(
+        guests.change_equipment(token, "reserve", equipment_operation::assign_secondary,
+                                {{5, 1, 0}})
+                .committed &&
+            guests
+                .change_equipment(token, "swap", equipment_operation::swap, {{0, 5, 0}, {5, 1, 0}})
+                .committed &&
+            guests.equipment(token).back() == florr::store::EquipmentEntry{5, 5, 0},
+        "Main and reserve slots swap their descriptors atomically");
     const auto before = guests.profile_version(token);
-    require(guests.change_equipment(token, "stale", 2, {{0, 5, 0}, {5, 1, 0}}).error ==
-                    "stale-equipment" &&
-                guests.profile_version(token) == before,
-            "Stale equipment actions cannot alter the loadout or profile version");
+    require(
+        guests.change_equipment(token, "stale", equipment_operation::swap, {{0, 5, 0}, {5, 1, 0}})
+                    .error == "stale-equipment" &&
+            guests.profile_version(token) == before,
+        "Stale equipment actions cannot alter the loadout or profile version");
     require(guests.pickup(token, "craft-materials", 5, 0, 9).committed,
             "Craft material fixture failed");
     const auto success = guests.craft(token, "success", 5, 0, 5, 10, fixed_craft_roll(0.0, 1));
@@ -329,7 +345,10 @@ void equipment_and_crafting(const std::filesystem::path& path) {
     require(guests.craft(token, "protected", 5, 0, 5, 5, fixed_craft_roll(0.0, 1)).error ==
                 "insufficient-materials",
             "Reserve equipment is protected from crafting just like active equipment");
-    require(guests.change_equipment(token, "release", 23, {{5, 5, 0}}).committed,
+    require(guests
+                .change_equipment(token, "release", equipment_operation::unequip_to_inventory,
+                                  {{5, 5, 0}})
+                .committed,
             "Cannot release reserve craft material");
     const auto failure = guests.craft(token, "failure", 5, 0, 5, 5, fixed_craft_roll(0.99, 3));
     require(failure.committed && !failure.success && failure.consumed == 3 &&
@@ -347,7 +366,8 @@ void equipment_and_crafting(const std::filesystem::path& path) {
                     "BEGIN SELECT RAISE(ABORT,'injected economy failure'); END;");
     bool failed{};
     try {
-      (void)guests.change_equipment(token, "rollback", 23, {{0, 1, 0}});
+      (void)guests.change_equipment(token, "rollback", equipment_operation::unequip_to_inventory,
+                                    {{0, 1, 0}});
     } catch (const std::runtime_error&) {
       failed = true;
     }
@@ -371,8 +391,14 @@ void batch_crafting(const std::filesystem::path& path) {
     florr::store::Guests guests(path);
     token = guests.identify("").token;
     require(guests.pickup(token, "materials", 5, 0, 24).committed &&
-                guests.change_equipment(token, "active", 12, {{0, 5, 0}}).committed &&
-                guests.change_equipment(token, "reserve", 12, {{5, 5, 0}}).committed,
+                guests
+                    .change_equipment(token, "active", equipment_operation::equip_from_inventory,
+                                      {{0, 5, 0}})
+                    .committed &&
+                guests
+                    .change_equipment(token, "reserve", equipment_operation::equip_from_inventory,
+                                      {{5, 5, 0}})
+                    .committed,
             "Cannot seed protected batch materials");
     unsigned draws{};
     const auto success = [&] {
@@ -664,25 +690,35 @@ void saved_loadouts(const std::filesystem::path& path) {
     padded.equipment[5] = desired.equipment[1];
     require(guests.save_settings(token, "save", {padded, missing}, false).replayed,
             "Native twenty-descriptor presets normalize empty slots without conflicting with sparse saves");
-    require(guests.change_equipment(token, "load", 10, {{0, 5, 0}}, 1).committed &&
-                guests.settings(token).selected_loadout == 1 &&
-                guests.settings(token).loadouts[0] == desired &&
-                !guests.settings(token).auto_save,
-            "Loading actual equipment selects the slot without replacing the desired preset");
-    require(guests.change_equipment(token, "missing", 10, missing.equipment, 19).error ==
-                    "invalid-equipment" &&
-                guests.change_equipment(token, "unowned", 10, {{0, 118, 9}}, 19).error ==
-                    "item-not-available" &&
-                guests.change_equipment(token, "invalid-index", 10, {{0, 1, 0}}, 20).error ==
-                    "invalid-equipment" &&
+    require(
+        guests.change_equipment(token, "load", equipment_operation::select_loadout, {{0, 5, 0}}, 1)
+                .committed &&
+            guests.settings(token).selected_loadout == 1 &&
+            guests.settings(token).loadouts[0] == desired && !guests.settings(token).auto_save,
+        "Loading actual equipment selects the slot without replacing the desired preset");
+    require(guests.change_equipment(token, "missing", equipment_operation::select_loadout,
+                                    missing.equipment, 19)
+                        .error == "invalid-equipment" &&
+                guests.change_equipment(token, "unowned", equipment_operation::select_loadout,
+                                        {{0, 118, 9}}, 19)
+                        .error == "item-not-available" &&
+                guests.change_equipment(token, "invalid-index", equipment_operation::select_loadout,
+                                        {{0, 1, 0}}, 20)
+                        .error == "invalid-equipment" &&
                 guests.settings(token).selected_loadout == 1,
             "Unavailable items and invalid preset indexes cannot change the active selection");
-    require(guests.change_equipment(token, "other", 10, {{0, 1, 0}}, 0).committed &&
-                guests.change_equipment(token, "load", 10, {{0, 5, 0}}, 1).replayed &&
-                guests.change_equipment(token, "load", 10, {{0, 5, 0}}, 2).error ==
-                    "operation-conflict" &&
-                guests.settings(token).selected_loadout == 0,
-            "A replayed load cannot restore an old selection or acquire a different target");
+    require(
+        guests.change_equipment(token, "other", equipment_operation::select_loadout, {{0, 1, 0}}, 0)
+                .committed &&
+            guests
+                .change_equipment(token, "load", equipment_operation::select_loadout, {{0, 5, 0}},
+                                  1)
+                .replayed &&
+            guests.change_equipment(token, "load", equipment_operation::select_loadout, {{0, 5, 0}},
+                                    2)
+                    .error == "operation-conflict" &&
+            guests.settings(token).selected_loadout == 0,
+        "A replayed load cannot restore an old selection or acquire a different target");
     require(guests.save_settings(token, "empty", {{0, {}, 1}}).committed &&
                 guests.save_settings(token, "auto", {}, true).committed &&
                 guests.settings(token).loadouts.size() == 3 && guests.settings(token).auto_save,
@@ -706,7 +742,8 @@ void saved_loadouts(const std::filesystem::path& path) {
       settings_failed = true;
     }
     try {
-      (void)guests.change_equipment(token, "rollback-selection", 10, {{0, 5, 0}}, 19);
+      (void)guests.change_equipment(token, "rollback-selection",
+                                    equipment_operation::select_loadout, {{0, 5, 0}}, 19);
     } catch (const std::runtime_error&) {
       selection_failed = true;
     }
@@ -764,7 +801,10 @@ void talent_transactions(const std::filesystem::path& path) {
             "Talent purchases validate points, current IDs and prerequisites");
     Database control(path);
     control.execute("UPDATE profiles SET experience=9007199254740991");
-    require(guests.change_equipment(token, "reserve", 12, {{5, 5, 0}}).committed,
+    require(guests
+                .change_equipment(token, "reserve", equipment_operation::equip_from_inventory,
+                                  {{5, 5, 0}})
+                .committed,
             "Reserve fixture failed");
     require(guests.change_talents(token, "loadout6", 7).committed &&
                 guests.equipment(token).back() == florr::store::EquipmentEntry{6, 5, 0} &&
@@ -776,8 +816,9 @@ void talent_transactions(const std::filesystem::path& path) {
               "All Loadout ranks can be purchased");
     }
     require(guests.equipment(token).back() == florr::store::EquipmentEntry{10, 5, 0} &&
-                guests.change_equipment(token, "unlocked-slot", 12, {{19, 1, 0}}).error ==
-                    "item-not-available",
+                guests.change_equipment(token, "unlocked-slot",
+                                        equipment_operation::equip_from_inventory, {{19, 1, 0}})
+                        .error == "item-not-available",
             "Ten active and ten reserve slots use their real unlocked indexes");
     require(guests.change_talents(token, "antennae", 86).committed &&
                 guests.change_talents(token, "refund-loadout", 7, false).committed &&

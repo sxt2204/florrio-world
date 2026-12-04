@@ -196,6 +196,9 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
     const bool rebuild_recovery = query_value(request.target, "recovery").value_or("") == "rebuild";
     std::size_t published = 0;
     access.each_game_session([&](DevSession& target) {
+      if (!target.session.publishes()) {
+        return true;
+      }
       try {
         auto projection = target.session.project(*step);
         if (rebuild_recovery) {

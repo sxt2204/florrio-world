@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core';
+import { observeNativeUi } from './native-ui.mjs';
 
 export const defaultBrowser =
   process.env.WORLD_BROWSER || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -120,6 +121,7 @@ export async function observedPage(browser, origin, { storageState } = {}) {
   });
   await context.addInitScript(installObserver);
   const page = await context.newPage();
+  await observeNativeUi(page);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(origin, { waitUntil: 'load', timeout: 20000 });
   const deadline = Date.now() + 20000;

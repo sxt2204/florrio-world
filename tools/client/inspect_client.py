@@ -12,7 +12,7 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--snapshot', type=Path, default=ROOT / 'reference/2026-11-30')
+parser.add_argument('--snapshot', type=Path, default=ROOT / 'reference/2026-12-04')
 args = parser.parse_args()
 snapshot = args.snapshot.resolve()
 wasm = (snapshot / 'client.wasm').read_bytes()
@@ -97,17 +97,9 @@ js_bytes = (snapshot / 'client.js').read_bytes()
 js = js_bytes.decode('utf-8')
 bridges = []
 for label, needle in {
-    'wasm-location': 'function Ch(',
+    'wasm-location': 'function Fh(',
     'http-xhr-construction': 'new XMLHttpRequest',
-    'storage-write': '4393168:',
-    'storage-read': '4393280:',
-    'force-version-reload': '4401684:',
-    'websocket-construction': '4401942:',
-    'websocket-close': '4402695:',
-    'websocket-ready': '4402921:',
-    'websocket-send': '4402965:',
-    'websocket-event-poll': '4403102:',
-    'custom-language-upload': '4403973:',
+    'websocket-construction': '4553018:',
 }.items():
     offset = js.index(needle)
     bridges.append(dict(label=label, needle=needle, utf8Offset=len(js[:offset].encode()),

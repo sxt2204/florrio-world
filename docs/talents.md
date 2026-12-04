@@ -1,18 +1,23 @@
 # Talents
 
-本实现以冻结客户端 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3` 的 96 个有效天赋节点为准。
+本实现以冻结客户端 `367f7f58cf1d58cdab9c5375804f83d84adb471f` 的 96 个有效天赋节点为准。
 节点 ID、前置、单节点 TP 和 tooltip 原值来自
-`reference/2026-11-30/exports/talents.jsonl`，完整证据和录像事件定位保存在
-[`talent-operations.json`](protocol/evidence/talent-operations.json)。
+`reference/2026-12-04/exports/talents.jsonl`，本次导出与旧版逐字节一致。
+旧版录像事件定位保存在 [`talent-operations.json`](protocol/evidence/talent-operations.json)；
+新版原生 UI 的购买、退款、重置及存档验证见
+[`browser-talents.json`](../reference/2026-12-04/evidence/client-update/browser-talents.json)。
 
 ## 操作和协议
 
-原客户端长按未激活图标时，`f2300` 递归补购前置，逐节点发送可靠请求
-`44, varuint(talentId)`。长按已激活图标时，`f2299` 递归移除依赖它的节点，
-逐节点发送 `56, varuint(talentId)`。服务端仍须独立校验有效 ID、前置、余额和重复操作。
-Reset 按钮发送 `95`，无正文，不收费，归还所有已花费 TP。
+原客户端长按未激活图标时递归补购前置，逐节点发送可靠请求
+`client_command::buy_talent`（8），正文为 `varuint(talentId)`。
+长按已激活图标时递归移除依赖它的节点，逐节点发送
+`client_command::refund_talent`（39）及相同正文。
+服务端仍须独立校验有效 ID、前置、余额和重复操作。
+Reset 按钮发送 `client_command::reset_talents`（13），无正文，不收费，归还所有已花费 TP。
+编号统一维护于 `server/wire/protocol.hpp`，JS 工具使用 `tools/client/protocol.mjs`。
 
-`Talent-Operations` 实测：事件 2256，23246 ms，购买 Reload 的全部九级
+旧 build 的 `Talent-Operations` 录像实测：事件 2256，23246 ms，购买 Reload 的全部九级
 （32–38、72、93），一次长按共发九个请求；事件 2603，26143 ms，Reset；
 事件 3319，31070 ms，补购 Health2/3 后购买 Second Chance1/2；
 事件 3535，32591 ms，购买 Health4–9；事件 4127，36688 ms，购买 Petal Rotation1–5；
@@ -20,14 +25,14 @@ Reset 按钮发送 `95`，无正文，不收费，归还所有已花费 TP。
 录像未实际提交退款请求；退款命令和顺序由 WASM 静态指令确认。
 
 Profile 的 142 字节 `progress` 是另一份状态，不能拿来装天赋。
-原生 `f1711` 读取 version11 账号后，在带标签 settings 中以 tag1 读取长度前缀的
+当前账号结构使用 `profile::version`（12），在 profile 扩展中以 `profile::talents`（tag1）读取长度前缀的
 14 字节天赋位图。`bits[id >> 3] & (1 << (id & 7))` 表示节点是否激活。
-settings 标签是增量编码：`wire = (tag - previousTag) xor 1`，初始 `previousTag=0`；
+扩展标签是增量编码：`wire = (tag - previousTag) xor 1`，初始 `previousTag=0`；
 终止值恒为1。例如天赋 tag1：`0,14,<14bytes>`；紧接 Gallery tag2：
 `0,<length>,<gallery>`；最后 `1`。通过原生投影更新原界面，不能新增画面。
 
-游戏内玩家还需要单独投影component1的稀疏field11：14字节原始位图，不带长度前缀，
-写入玩家组件+65到+78。原生花瓣栏f2077读取其中Loadout位7–11决定5–10组栏位；
+游戏内玩家还需要单独投影 `entity_field::talents`（25）：14字节原始位图，不带长度前缀。
+原生花瓣栏读取其中 Loadout 位7–11决定5–10组栏位；
 仅更新账号profile会刷新菜单，却不会增加游戏内栏位。
 
 ## 当前效果
@@ -72,7 +77,7 @@ WASM采用等价式`level + 9*floor(level/10) + floor((level+5)/10) - 1`。
 等级1为200血量/25身体伤害，55级达到11634血量/1454.236565422356身体伤害，
 之后基础属性保持不变。Health先对天赋的100点系数取整，再乘等级成长并最终取整，
 不能直接对已经取整的基础血量相乘。
-提取证据见[`player-level-stats.json`](protocol/evidence/player-level-stats.json)，
+提取证据见[`player-level-stats.json`](../reference/2026-12-04/evidence/player-level-stats.json)，
 可用`node tools/client/extract-level-stats.mjs --check`核对生成物与当前冻结WASM一致。
 
 Luck运行效果按当前英文wiki的[`Luck (attribute)`](../reference/wiki/en/petals/Luck_(attribute).md)

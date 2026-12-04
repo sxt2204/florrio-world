@@ -6,6 +6,7 @@ import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 import { waitWorld } from './world-observation.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
 
 // Original-consumer probe: ordinary guest/Ready clicks and socket records only.
 // The addresses below are observations of the frozen build, never write targets.
@@ -44,7 +45,7 @@ try {
         const state = number('$var0'), entity = number('$var1');
         if (state && entity) {
           console.log('original-component', JSON.stringify(await debuggerSession.send('Runtime.evaluate', {
-            expression: `JSON.stringify({rendererType:Module.HEAPU8[${state}+4],handle:Module.HEAPU32[(${entity}+28)>>>2],world:Module.HEAPU32[${entity}>>>2],mob:Module.HEAPU32[(${entity}+96)>>>2]})`, returnByValue: true,
+            expression: `JSON.stringify({rendererType:Module.HEAPU8[${state}+4],handle:Module.HEAPU32[(${entity}+${runtimeLayout.entity.handle})>>>2],world:Module.HEAPU32[${entity}>>>2],mob:Module.HEAPU32[(${entity}+${runtimeLayout.entity.mob})>>>2]})`, returnByValue: true,
           })));
         }
       }
@@ -54,7 +55,7 @@ try {
   }
   await page.waitForTimeout(800);
   if (!(await page.evaluate(() => window.__worldProbe.events.some((e) => e.event === 'socket-create' && e.url.endsWith('/world/socket/world-map-0'))))) {
-    await page.mouse.click(640, 415);
+    await page.mouse.click(640, 397);
   }
   const readyDeadline = Date.now() + 10000;
   while (!(await page.evaluate(() => {

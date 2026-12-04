@@ -15,6 +15,15 @@
 
 namespace florr::store {
 
+// Stored in equipment/1 operation fingerprints; independent of client wire IDs.
+namespace equipment_operation {
+inline constexpr std::uint32_t swap = 2;
+inline constexpr std::uint32_t select_loadout = 10;
+inline constexpr std::uint32_t equip_from_inventory = 12;
+inline constexpr std::uint32_t assign_secondary = 14;
+inline constexpr std::uint32_t unequip_to_inventory = 23;
+}  // namespace equipment_operation
+
 struct Guest {
   std::string token;
   bool restored;
@@ -107,7 +116,7 @@ class Guests {
   [[nodiscard]] std::vector<EquipmentEntry> equipment(const std::string& token) const;
   // Counts include equipped copies; all mutations serialize with pickup transactions.
   EconomyResult change_equipment(const std::string& token, const std::string& key,
-                                 std::uint32_t command, const std::vector<EquipmentEntry>& items,
+                                 std::uint32_t operation, const std::vector<EquipmentEntry>& items,
                                  std::optional<std::uint32_t> loadout_index = std::nullopt);
   [[nodiscard]] PlayerSettings settings(const std::string& token) const;
   // Settings merge the supplied saved slots without consuming or equipping items.

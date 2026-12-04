@@ -1,48 +1,50 @@
 import assert from 'node:assert/strict';
 import { readWorld, readWorldScene } from './world-observation.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
 
-// f1478 registers portal components in the ECS owner's +892/+900. f1430 renders them;
-// the flower draw state passed to f633 starts at player component+272.
+// Original f1428 registers portal components; f1450 renders them using f636.
+// This reads their original state and canvas without calling any client handler.
 export async function readPortalScene(page) {
-  return page.evaluate(() => {
-    const root = 5277400;
+  return page.evaluate((layout) => {
+    const root = layout.globals.world;
     const u32 = (p) => Module.HEAPU32[p >>> 2];
-    const chunk = u32(root + 1512);
-    const entity = chunk + 408;
+    const chunk = u32(root + layout.world.entityChunks);
+    const entity = chunk + layout.entity.bytes;
     const ecs = u32(entity);
-    const portals = Array.from({ length: u32(ecs + 892) }, (_, index) => {
-      const component = u32(u32(ecs + 900) + index * 4);
+    const portals = Array.from({ length: u32(ecs + layout.ecs.portalCount) }, (_, index) => {
+      const component = u32(u32(ecs + layout.ecs.portals) + index * 4);
       const entity = u32(component);
-      const transform = u32(entity + 72);
-      const style = u32(entity + 84);
+      const transform = u32(entity + layout.entity.transform);
+      const style = u32(entity + layout.entity.style);
       return {
-        handle: u32(entity + 28),
-        rgb: Array.from(Module.HEAPU8.subarray(component + 12, component + 15)),
-        x: Module.HEAPF32[(transform + 28) >>> 2],
-        y: Module.HEAPF32[(transform + 24) >>> 2],
-        layer: Module.HEAPU8[style + 13],
-        phase: Module.HEAPF64[(component + 24) >>> 3],
+        handle: u32(entity + layout.entity.handle),
+        rgb: Array.from(Module.HEAPU8.subarray(component + layout.portal.rgb,
+          component + layout.portal.rgb + layout.portal.colorBytes)),
+        x: Module.HEAPF32[(transform + layout.transform.x) >>> 2],
+        y: Module.HEAPF32[(transform + layout.transform.y) >>> 2],
+        layer: Module.HEAPU8[style + layout.style.layer],
+        phase: Module.HEAPF64[(component + layout.portal.phase) >>> 3],
       };
     });
-    const player = u32(entity + 64);
-    const transform = u32(entity + 72);
-    const playerHandle = u32(entity + 28);
+    const player = u32(entity + layout.entity.player);
+    const transform = u32(entity + layout.entity.transform);
+    const playerHandle = u32(entity + layout.entity.handle);
     const petals = [];
-    for (let group = 0; group < 64; ++group) {
-      const chunk = u32(root + 1512 + group * 4);
+    for (let group = 0; group < layout.entity.chunkCount; ++group) {
+      const chunk = u32(root + layout.world.entityChunks + group * 4);
       if (!chunk) continue;
-      for (let index = 0; index < 512; ++index) {
-        const candidate = chunk + index * 408;
-        const handle = u32(candidate + 28);
-        if (handle <= 32767 || (handle & 32767) !== group * 512 + index ||
-            !u32(candidate + 76) || !(Module.HEAPU8[candidate + 59] & 64)) continue;
-        const owner = u32(candidate + 148);
-        const position = u32(candidate + 72);
-        if (!owner || u32(owner + 28) !== playerHandle || !position) continue;
+      for (let index = 0; index < layout.entity.chunkSize; ++index) {
+        const candidate = chunk + index * layout.entity.bytes;
+        const handle = u32(candidate + layout.entity.handle);
+        if (handle <= layout.entity.indexMask || (handle & layout.entity.indexMask) !== group * layout.entity.chunkSize + index ||
+            !u32(candidate + layout.entity.petal) || !(Module.HEAPU8[candidate + layout.entity.linkedFlags] & layout.entity.linkedMask)) continue;
+        const owner = u32(candidate + layout.entity.petalOwner);
+        const position = u32(candidate + layout.entity.transform);
+        if (!owner || u32(owner + layout.entity.handle) !== playerHandle || !position) continue;
         petals.push({ handle,
-          x: Module.HEAPF32[(position + 28) >>> 2],
-          y: Module.HEAPF32[(position + 24) >>> 2],
+          x: Module.HEAPF32[(position + layout.transform.x) >>> 2],
+          y: Module.HEAPF32[(position + layout.transform.y) >>> 2],
         });
       }
     }
@@ -65,39 +67,39 @@ export async function readPortalScene(page) {
       // does not prove the flower is visible on the map.
       flowerPixels,
       curtainSamples,
-      transition: Module.HEAPU8[5104120],
-      iris: Module.HEAPF32[5443912 >>> 2],
+      transition: Module.HEAPU8[layout.globals.transition],
+      iris: Module.HEAPF32[layout.globals.iris >>> 2],
       player: player
         ? {
-            handle: u32(entity + 28),
-            x: Module.HEAPF32[(transform + 28) >>> 2],
-            y: Module.HEAPF32[(transform + 24) >>> 2],
-            flags: u32(player + 12),
-            rotation: Module.HEAPF32[(player + 308) >>> 2],
-            spin: Module.HEAPF32[(player + 312) >>> 2],
-            health: Module.HEAPU8[u32(entity + 80) + 12],
-            renderFlags: Module.HEAPU8[u32(entity + 84) + 12],
+            handle: u32(entity + layout.entity.handle),
+            x: Module.HEAPF32[(transform + layout.transform.x) >>> 2],
+            y: Module.HEAPF32[(transform + layout.transform.y) >>> 2],
+            flags: u32(player + layout.player.flags),
+            rotation: Module.HEAPF32[(player + layout.player.rotation) >>> 2],
+            spin: Module.HEAPF32[(player + layout.player.spin) >>> 2],
+            health: Module.HEAPU8[u32(entity + layout.entity.health) + layout.health.amount],
+            renderFlags: Module.HEAPU8[u32(entity + layout.entity.style) + layout.style.flags],
           }
         : null,
     };
-  });
+  }, runtimeLayout);
 }
 
 // Sample independently of screenshot latency: at ~10.6 rad/s, a gap above
 // 300 ms aliases a complete orbit into the opposite direction.
 export async function samplePortalMotion(page, scene, durationMs = 800) {
-  return page.evaluate(async ({ handles, durationMs }) => {
+  return page.evaluate(async ({ layout, handles, durationMs }) => {
     const u32 = (p) => Module.HEAPU32[p >>> 2];
-    const root = 5277400;
+    const root = layout.globals.world;
     const position = (handle) => {
-      const slot = handle & 32767;
-      const chunk = u32(root + 1512 + (slot >>> 9) * 4);
-      const entity = chunk + (slot & 511) * 408;
-      if (!chunk || u32(entity + 28) !== handle) return null;
-      const transform = u32(entity + 72);
+      const slot = handle & layout.entity.indexMask;
+      const chunk = u32(root + layout.world.entityChunks + (slot >>> layout.entity.chunkShift) * 4);
+      const entity = chunk + (slot & (layout.entity.chunkSize - 1)) * layout.entity.bytes;
+      if (!chunk || u32(entity + layout.entity.handle) !== handle) return null;
+      const transform = u32(entity + layout.entity.transform);
       return { handle,
-        x: Module.HEAPF32[(transform + 28) >>> 2],
-        y: Module.HEAPF32[(transform + 24) >>> 2] };
+        x: Module.HEAPF32[(transform + layout.transform.x) >>> 2],
+        y: Module.HEAPF32[(transform + layout.transform.y) >>> 2] };
     };
     const samples = [];
     const started = performance.now();
@@ -107,7 +109,7 @@ export async function samplePortalMotion(page, scene, durationMs = 800) {
       await new Promise((resolve) => setTimeout(resolve, 30));
     } while (performance.now() - started < durationMs);
     return samples;
-  }, { handles: [scene.player.handle, ...scene.petals.map((petal) => petal.handle)], durationMs });
+  }, { layout: runtimeLayout, handles: [scene.player.handle, ...scene.petals.map((petal) => petal.handle)], durationMs });
 }
 
 // The existing observers only read the frozen client. This wrapper removes the

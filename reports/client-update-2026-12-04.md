@@ -2,22 +2,22 @@
 
 本次检查以当前项目冻结的原始客户端，与 2026 年 12 月 4 日在线页面实际引用的客户端为比较对象。结论是：**不能只替换 JS/WASM；需要同步迁移传输编码、消息编号、实体投影和 profile schema。** 已核验的目录导出、地图语义和经验等级阈值没有变化，尚无证据要求为本次更新重做玩法数值。
 
-本次只做检查并生成报告，没有切换应用所用客户端，也没有修改服务端实现。观察日期不等于官方发布日期；新版的正式发布日期未知。
+应用已切换到新版原件，并完成服务端协议、原生 UI 对接及诊断工具迁移。本地兼容性验收已通过；Passkey 认证暂不支持。观察日期不等于官方发布日期；新版的正式发布日期未知。
 
 ## 1. 版本与证据
 
-| 项目 | 当前应用 | 在线观察版本 |
+| 项目 | 迁移前应用 | 当前应用／在线观察版本 |
 |---|---|---|
 | Build | `b7216fcfdce20df7d438dec9bec4a7284e66f6f3` | `367f7f58cf1d58cdab9c5375804f83d84adb471f` |
-| 快照 | `reference/2026-11-30` | `data/local/client-update-2026-12-04/new` |
+| 快照 | `reference/2026-11-30` | `reference/2026-12-04` |
 | JS 大小 | 126,021 bytes | 129,015 bytes |
 | WASM 大小 | 9,409,820 bytes | 9,835,691 bytes |
 | JS SHA-256 | `6c48dd11aeedd5747fc9b90fb3927e2e43c92fb5b5f8eafb021e58274d541415` | `06712fc2a2932173f2da075dd9d3e1a7a4c6ee3ced158b39973a08672d8886bf` |
 | WASM SHA-256 | `5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633` | `0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10` |
 
-线上 build 由浏览器页面中的 `versionHash`、`baseHref` 和实际 script URL 交叉确认，再直接取得该 build 的公开静态资源。新版原始文件与提取结果保存在本地分析目录，原有 reference 保持不变。
+线上 build 由浏览器页面中的 `versionHash`、`baseHref` 和实际 script URL 交叉确认，再直接取得该 build 的公开静态资源。新版原始文件与提取结果已归档至 `reference/2026-12-04`，旧快照 `reference/2026-11-30` 保持不变。
 
-证据方法：原始 WASM 反汇编、原始导出执行、原始 codec 函数表调用、内嵌资源逐项比较。没有用兄弟项目或维基推测新版协议。机器可读摘要见 [client-update-2026-12-04.json](/Users/xcx0902/Documents/Github/florrio-world/reports/client-update-2026-12-04.json)。完整临时证据位于 `data/local/client-update-2026-12-04/`，该目录被 Git 忽略。
+证据方法：原始 WASM 反汇编、原始导出执行、原始 codec 函数表调用、内嵌资源逐项比较。没有用兄弟项目或维基推测新版协议。机器可读摘要见 [client-update-2026-12-04.json](/Users/xcx0902/Documents/Github/florrio-world/reports/client-update-2026-12-04.json)。完整证据位于 `reference/2026-12-04/evidence/client-update/`；原调查中的 `new/` 提升到快照根目录，其余目录结构保持。大体积 WAT/JSON 无损 gzip，原路径和文件身份见 `evidence/archive-inventory.json`。
 
 ## 2. 必须先改：传输 codec 和可靠层密钥
 
@@ -100,7 +100,7 @@
 
 这里新 input command 2 是可靠体内部编号，不能交给 transport opcode 2 的物理 receipt parser。新 fingerprint command 100 也不受外层 opcode permutation 的 `<100` 限制。需根据可靠封装所在层分派。
 
-这次没有发现上述常用请求 payload 边界变化；周期输入的序列化尾部 522 条指令归一化完全一致，仍为 14 bytes。逐项 writer 位置和 payload 核验范围见证据 JSON。另有客户端自动请求 `61→72`，当前 parser 尚未识别，应在迁移回归时检查未知尾段与 ACK 行为；未知命令没有通用 length，不能通过扫描猜测下一条命令边界。
+这次没有发现上述常用请求 payload 边界变化；周期输入 writer `f1937→f1976` 的序列化尾部 522 条指令归一化完全一致。buttons 实为 varuint；常见值时 payload 为 14 bytes，宽值需按 varuint 完整定界，不能直接读取 u8。当前模拟对超出 8 位的 flags 显式拒绝。逐项 writer 位置和 payload 核验范围见证据 JSON。另有客户端自动请求 `61→72`，已按原件单个 C string 边界接入 `world_loaded` 并正常 ACK；未知命令没有通用 length，不能通过扫描猜测下一条命令边界。
 
 ## 4. 实体投影
 
@@ -139,7 +139,7 @@
 | position y / x / angle | 23 / 24 / 25 | 31 / 29 / 32 |
 | petal descriptor / flags | 26 / 27 | 9 / 10 |
 | health / shield / health flags | 28 / 29 / 30 | 11 / 12 / 13 |
-| render flags / layer | 31 / 32 | 27 / 28 |
+| render flags / layer | 31 / 32 | 28 / 27 |
 | projectile flags / type | 35 / 36 | 33 / 34 |
 | name / metadata string | 37 / 38 | 80 / 81 |
 | monotonic milliseconds / Unix seconds | 46 / 47 | 85 / 83 |
@@ -147,19 +147,19 @@
 | loot descriptor / flags / count | 59 / 60 / 61 | 100 / 101 / 102 |
 | portal RGB | 73 | 99 |
 | map resource descriptor | 81 | 70 |
-| projectile attached source / petal owner | 84 / 85 | 43 / 44 |
-| mob state | 86 | 59 |
+| projectile attached source / petal owner | 84 / 85 | 44 / 43 |
+| mob state | 86 | 35 |
 | death source | 88 | 65 |
 | view flags / zoom / followed handle | 89 / 90 / 91 | 63 / 61 / 67 |
-| camera y / x | 94 / 95 | 62 / 68 |
+| camera y / x | 94 / 95 | 68 / 62 |
 | effect flags | 96 | 50 |
-| web render flags | 102 | 35 |
+| web render flags | 102 | 59 |
 
 主要修改点是 [projection.hpp:64](/Users/xcx0902/Documents/Github/florrio-world/server/wire/projection.hpp:64)、[combat_projection.hpp](/Users/xcx0902/Documents/Github/florrio-world/server/wire/combat_projection.hpp)、[equipment_projection.hpp](/Users/xcx0902/Documents/Github/florrio-world/server/wire/equipment_projection.hpp)。每个 sparse writer 必须根据新 field ID 重新排序并重算 XOR-1 delta，不能保留旧字段顺序仅替换 ID。
 
 例如 `position_delta` 应先写新 29/x、再写新 31/y、最后新 32/angle；`petal_slot_delta` 应先 disabled(2)、再 recharge(3)、health(4)、index(5)；`world_time_delta` 应先 Unix(83)、再 monotonic(85)。health、equipment 等基本字段的 wire 类型保留，不能因为内存结构偏移变了而擅自改变类型。
 
-删除列表、entity handle、tick/input ACK、entity terminator 与 embedded command 的已核验 framing 未发现变化；embedded command 本身仍需使用本报告第 3 节的新命令 ID。新客户端的内部 component 和字段内存布局也重排，因此旧观察器不能靠统一加减一个地址偏移继续使用。完整逐字段函数内行号见证据 JSON 和 `agent-wire-world-used-tags.json`。
+删除列表、entity handle、tick/input ACK、entity terminator 与 embedded command 的已核验 framing 未发现变化；embedded command 本身仍需使用本报告第 3 节的新命令 ID。新客户端的内部 component 和字段内存布局也重排，因此旧观察器不能靠统一加减一个地址偏移继续使用。完整逐字段函数内行号见证据 JSON。初始同构匹配中八个字段的最终纠正见 `semantic-field-corrections.json`，其优先于原候选 `agent-wire-world-used-tags.json`。
 
 decoded header 的 bit 64 仍表示 component list 使用 raw u32 bitmask（低 30 位为 component 1..30），并非删除/击杀标志；未设时仍使用递增 XOR-1 tags。删除实体继续通过单独的 handle list 表达。
 
@@ -177,7 +177,7 @@ decoded header 的 bit 64 仍表示 component list 使用 raw u32 bitmask（低 
 
 若还要支持真正的 Passkey 登录/关联，则需要服务端挑战、浏览器返回结果验证和凭据持久化。已确认的新路径是 C→S challenge request 3、S→C challenge command 11、unknown credential command 34，以及成功 profile command 24。本次尚未完整恢复创建/登录后凭据回传的 C→S 编号与 payload，因此这些编号不足以直接实现完整认证。只更新 schema 不等于实现了 Passkey。已比较的 WASM 静态 HTTP(S) URL 集合没有增加，观察到的 challenge 走可靠消息。
 
-原始代码证据：`new.wat` 中 profile 检查 633802 起、第四 flag 635867、门槛 `f674` 162809 起、Start 检查 `f4578` 1533420 起、Skip `f4536` 1525206 起；完整分析为 `agent-auth-report.md`。
+原始代码证据：`evidence/client-update/new.wat.gz` 中 profile 检查 633802 起、第四 flag 635867、门槛 `f674` 162809 起、Start 检查 `f4578` 1533420 起、Skip `f4536` 1525206 起；完整分析为 `agent-auth-report.md`。
 
 ## 6. 已核验可以保留的数据
 
@@ -231,7 +231,7 @@ new: 4553018:a=>{a=x(a);var b=new WebSocket(a);
 
 新 codec 原函数表为 `xg`，C→S slot 1524、S→C slot 1525；旧版为 `ug` 的 1523/1524。新版 memory export `Nf`、ctors `Of`、malloc `Qf`、free `Pf`。XP reader `f1705→f1713`，总经验地址 `5429312→5149312`、显示等级 `5440888→5160892`、剩余经验 `5440896→5160896`。这些仅用于诊断工具，不能照搬到服务端协议字段。
 
-## 8. 建议适配与验收顺序
+## 8. 已完成的适配与验收
 
 1. 固定新原始快照并更新 manifest/adapter，确保仍只做网络桥改写。
 2. 更新 codec、可靠密钥和 guest build 检查，先用原 WASM 验证 golden fixtures。
@@ -251,4 +251,14 @@ npm run test:wire
 npm run test:browser
 ```
 
-本次已完成原始 codec 对照、目录导出对照、地图资源编译与经验阈值测试；上述迁移后的整体验收尚未进行，不能把本报告视为新版已可连接当前服务端的证明。
+已通过：原始 codec 的 500 个样本（476 个合法样本输出与状态精确一致）、19 项原生测试、21 项 JavaScript 测试、289 个冻结文件校验、地图和目录生成校验，以及 42 个原客户端浏览器场景。独立导出、重新配置编译、19 项测试和生产宿主启动也全部通过，生产二进制未包含开发测试路由。
+
+浏览器结果由一次全量运行的 39 个通过场景，加上修正验证夹具后 Factory、W1-world、W2-G3 的三个独立通过复测组成，未改写原始失败报告。最终索引见 [browser-acceptance.json](/Users/xcx0902/Documents/Github/florrio-world/reference/2026-12-04/evidence/client-update/browser-acceptance.json)，夹具与观察契约说明见 [fixture-validation-audit.md](/Users/xcx0902/Documents/Github/florrio-world/reference/2026-12-04/evidence/client-update/fixture-validation-audit.md)。经济、昵称、天赋、表情、穿戴、反馈、Worm、世界功能及高等级 Passkey Skip 另有专门的原客户端验证记录，路径列在机器报告中。
+
+迁移同时修正了连接池接入和发布者交接的投影顺序：普通池成员通过 tick0 接入，投影由单一有序连接发布；交接先重放或重建未确认投影，再发送新 tick。对应原生回归和 WASM 消费证据见 [pooled-resume-order-audit.md](/Users/xcx0902/Documents/Github/florrio-world/reference/2026-12-04/evidence/client-update/pooled-resume-order-audit.md)。原件 WASM 与绘制逻辑未修改。
+
+本次已把变动的 transport、双向 reliable command、entity field/component/header、profile tag/version 和 codec 参数分入 `server/wire/protocol.hpp` 的具名命名空间；JS 诊断工具使用对应 `tools/client/protocol.mjs`，运行时偏移使用 `runtime-layout.mjs`。数据库装备操作 ID 作为独立内部常量保留原值，以维护历史 `equipment/1` 幂等指纹，wire ID 在应用边界映射。
+
+Passkey 暂不实现：profile 如实发送 hasPasskey=false；空 challenge 请求正常定界、ACK，并通过原生 notice 告知暂不支持，不阻塞同批后续记录。高等级账户沿原客户端自带倒计时和 Skip 继续；已通过实际原生按钮点击验证。
+
+原始调查、后续探针、浏览器报告、截图和测试日志均已归档到 `reference/2026-12-04`，保留原相对目录结构；大文本无损 gzip。两个 archive inventory 记录原始身份，快照的 `evidence/integrity-manifest.json` 记录归档文件身份。旧快照和既有录像保持各自版本归属。

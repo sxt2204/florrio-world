@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { codec } from './protocol.mjs';
+import { codecLayout } from './runtime-layout.mjs';
 import { root, verifyReference } from './verify.mjs';
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage } from './browser.mjs';
@@ -9,12 +11,12 @@ import { launchBrowser, observedPage } from './browser.mjs';
 // Invoke only the frozen codec functions, using owned scratch buffers. These
 // calls never touch a live socket's state or supply state to the game/UI.
 const manifest = await verifyReference();
-const initial = [4281823865, 3959373176];
+const initial = [codec.client_tx_initial, codec.client_rx_initial];
 const operations = [
-  { name: 'encode_client', slot: 1523, flag: 0, liveBridge: true },
-  { name: 'decode_client', slot: 1523, flag: 1, liveBridge: false },
-  { name: 'decode_server', slot: 1524, flag: 1, liveBridge: true },
-  { name: 'encode_server', slot: 1524, flag: 0, liveBridge: false },
+  { name: 'encode_client', slot: codecLayout.clientCodecSlot, flag: 0, liveBridge: true },
+  { name: 'decode_client', slot: codecLayout.clientCodecSlot, flag: 1, liveBridge: false },
+  { name: 'decode_server', slot: codecLayout.serverCodecSlot, flag: 1, liveBridge: true },
+  { name: 'encode_server', slot: codecLayout.serverCodecSlot, flag: 0, liveBridge: false },
 ];
 const makeBytes = (opcode, length) =>
   Array.from({ length }, (_, i) => (i ? (i * 73 + length * 19) & 255 : opcode));
@@ -69,8 +71,8 @@ const report = {
   source: {
     struct: { payload: 0, length: 4, states: 8, inverse: 12 },
     states: { clientTx: 0, clientRx: 4 },
-    functions: [3993, 5647, 3446, 3595, 5310, 5470],
-    evidence: 'ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080',
+    functions: [4212, 5957, 3571, 3765, 5526, 5735],
+    evidence: 'ev_9202cbadd9bab99ac8509cdd79842c5b403e615a2a47906b5efcecc3abd613c3',
   },
   limitations: [
     'Original functions are called through their existing exported table; no live socket or UI state is changed.',
@@ -85,12 +87,12 @@ try {
   report.browserVersion = browser.version();
   const observed = await observedPage(browser, host.url);
   report.samples = await observed.page.evaluate(
-    ({ operations, cases, initial }) => {
+    ({ operations, cases, initial, codecLayout }) => {
       const stateByChain = new Map();
       const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
-      const table = Module.asm.ug;
+      const table = Module.asm[codecLayout.tableExport];
       if (!(table instanceof WebAssembly.Table))
-        throw new Error('Missing original exported function table ug');
+        throw new Error(`Missing original exported function table ${codecLayout.tableExport}`);
       return cases.map((test) => {
         const op = operations.find((x) => x.name === test.operation);
         const key = `${test.operation}/${test.chain}`;
@@ -121,7 +123,7 @@ try {
         }
       });
     },
-    { operations, cases, initial },
+    { operations, cases, initial, codecLayout },
   );
   assert.equal(report.samples.length, cases.length);
   assert.deepEqual(observed.external, []);

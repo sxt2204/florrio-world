@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
-import { adaptClient } from '../tools/client/adapt.mjs';
+import { adaptClient, bridgeIds } from '../tools/client/adapt.mjs';
 import { discoveryResponse, routes } from '../tools/client/discovery.mjs';
 
 const localSource = readFileSync(new URL('../web/local.js', import.meta.url), 'utf8');
@@ -26,7 +26,7 @@ test('only the frozen JS can produce an auditable network adaptation', () => {
   const { source, audit } = adaptClient();
   assert.equal(audit.changes.length, 2);
   assert.match(source, /new URL\(a\)\)\.hostname!=\(new URL\(b.url\)\)\.hostname/);
-  const original = readFileSync(new URL('../reference/2026-11-30/client.js', import.meta.url));
+  const original = readFileSync(new URL('../reference/2026-12-04/client.js', import.meta.url));
   original[0] ^= 1;
   assert.throws(() => adaptClient({ source: original }), /Unsupported client build/);
 });
@@ -84,8 +84,8 @@ test('HTTP IP transport and region probes reach the same configured local servic
 test('the actual adapted socket bridge retains hostname validation and message queue semantics', () => {
   const { window } = environment();
   const original = adaptClient().source;
-  const begin = original.indexOf('4401942:');
-  const end = original.indexOf(',4402695:', begin);
+  const begin = original.indexOf(`${bridgeIds.websocketConstruct}:`);
+  const end = original.indexOf(`,${bridgeIds.websocketClose}:`, begin);
   const bridge = original.slice(begin, end);
   const buffers = new Uint8Array(64);
   const sockets = [];
@@ -107,13 +107,13 @@ test('the actual adapted socket bridge retains hostname validation and message q
     WebSocket: Socket,
     document,
     na: [],
-    z: (v) => v,
-    ba: () => 8,
-    Z: buffers,
+    x: (v) => v,
+    aa: () => 8,
+    W: buffers,
     Sa: () => signals++,
   };
   const methods = vm.runInNewContext('({' + bridge + '})', context);
-  assert.equal(methods[4401942]('ws://127.0.0.1:443'), 0);
+  assert.equal(methods[bridgeIds.websocketConstruct]('ws://127.0.0.1:443'), 0);
   const socket = sockets[0];
   assert.equal(socket.url, 'ws://localhost:8490/world/socket/world-map-0');
   assert.equal(socket.binaryType, 'arraybuffer');
@@ -123,7 +123,7 @@ test('the actual adapted socket bridge retains hostname validation and message q
   input.fill(0);
   assert.deepEqual([...buffers.subarray(8, 11)], [1, 128, 255]);
   assert.deepEqual(
-    Array.from(socket.vh, (row) => Array.from(row)),
+    Array.from(socket.yh, (row) => Array.from(row)),
     [
       [2, 0, 0],
       [1, 8, 3],

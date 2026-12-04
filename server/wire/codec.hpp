@@ -1,5 +1,7 @@
 #pragma once
 
+#include "protocol.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -9,15 +11,16 @@
 
 namespace florr::wire {
 
-// Recovered from the frozen build, not the Wave codec. See transport.md.
+// Recovered from the 2026-12-04 frozen client. See transport.md.
 class Codec {
  public:
   using Bytes = std::vector<std::uint8_t>;
-  static constexpr std::uint32_t modulus = 2147483529u;
-  static constexpr std::uint32_t client_tx_initial = 4281823865u;
-  static constexpr std::uint32_t client_rx_initial = 3959373176u;
+  static constexpr std::uint32_t modulus = protocol::codec::modulus;
+  static constexpr std::uint32_t client_tx_initial = protocol::codec::client_tx_initial;
+  static constexpr std::uint32_t client_rx_initial = protocol::codec::client_rx_initial;
   static constexpr std::uint32_t next(std::uint32_t& state) {
-    state = static_cast<std::uint32_t>((std::uint64_t(state) * 100129u + 854u) % modulus);
+    state = static_cast<std::uint32_t>((std::uint64_t(state) * protocol::codec::multiplier +
+                                       protocol::codec::increment) % modulus);
     return state;
   }
 
@@ -27,17 +30,21 @@ class Codec {
     client_rx_ = client_rx_initial;
   }
   Bytes decode_client(std::span<const std::uint8_t> frame) {
-    return transform(frame, client_tx_, client_table(), true, 18, {3, 48, 64, 65, 66, 67});
+    return transform(frame, client_tx_, client_table(), true,
+                     protocol::codec::client_rounds_modulus, protocol::codec::client_reserved);
   }
   Bytes encode_server(std::span<const std::uint8_t> frame) {
-    return transform(frame, client_rx_, server_table(), false, 3, {0, 4, 64});
+    return transform(frame, client_rx_, server_table(), false,
+                     protocol::codec::server_rounds_modulus, protocol::codec::server_reserved);
   }
   // Useful for fixture producers: same algorithm as the real client's receive.
   Bytes decode_server(std::span<const std::uint8_t> frame) {
-    return transform(frame, client_rx_, server_table(), true, 3, {0, 4, 64});
+    return transform(frame, client_rx_, server_table(), true,
+                     protocol::codec::server_rounds_modulus, protocol::codec::server_reserved);
   }
   Bytes encode_client(std::span<const std::uint8_t> frame) {
-    return transform(frame, client_tx_, client_table(), false, 18, {3, 48, 64, 65, 66, 67});
+    return transform(frame, client_tx_, client_table(), false,
+                     protocol::codec::client_rounds_modulus, protocol::codec::client_reserved);
   }
   std::uint32_t client_tx_state() const { return client_tx_; }
   std::uint32_t client_rx_state() const { return client_rx_; }
@@ -47,7 +54,7 @@ class Codec {
   std::uint32_t client_tx_ = client_tx_initial;
   std::uint32_t client_rx_ = client_rx_initial;
 
-  static Table permutation(std::uint32_t state, std::initializer_list<unsigned> reserved) {
+  static Table permutation(std::uint32_t state, std::span<const unsigned> reserved) {
     Table table{};
     for (unsigned i = 0; i < table.size(); ++i) {
       table[i] = static_cast<std::uint8_t>(i);
@@ -62,16 +69,20 @@ class Codec {
     return table;
   }
   static const Table& client_table() {
-    static const Table table = permutation(3314471798u, {3, 66, 64, 65, 67, 48});
+    static const Table table =
+        permutation(protocol::codec::client_permutation_seed,
+                    protocol::codec::client_reserved_permutation_order);
     return table;
   }
   static const Table& server_table() {
-    static const Table table = permutation(3636922487u, {0, 64, 4});
+    static const Table table =
+        permutation(protocol::codec::server_permutation_seed,
+                    protocol::codec::server_reserved_permutation_order);
     return table;
   }
   static Bytes transform(std::span<const std::uint8_t> frame, std::uint32_t& state,
                          const Table& permutation, bool inverse, unsigned count_modulus,
-                         std::initializer_list<unsigned> reserved) {
+                         std::span<const unsigned> reserved) {
     if (frame.empty()) {
       throw std::runtime_error("Empty protocol frame");
     }
@@ -93,12 +104,12 @@ class Codec {
     for (unsigned i = 0; i < count; ++i) {
       bytes[0] = table[bytes[0]];
     }
-    std::array<std::uint8_t, 4> key{};
+    std::array<std::uint8_t, protocol::codec::body_key_bytes> key{};
     for (auto& byte : key) {
       byte = static_cast<std::uint8_t>(next(candidate));
     }
     for (std::size_t i = 1; i < bytes.size(); ++i) {
-      bytes[i] ^= key[i & 3];
+      bytes[i] ^= key[i % key.size()];
     }
     state = candidate;
     return bytes;

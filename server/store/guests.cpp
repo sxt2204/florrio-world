@@ -585,14 +585,15 @@ EconomyResult Guests::change_talents(const std::string& token, const std::string
 }
 
 EconomyResult Guests::change_equipment(const std::string& token, const std::string& key,
-                                       std::uint32_t command,
+                                       std::uint32_t operation,
                                        const std::vector<EquipmentEntry>& items,
                                        std::optional<std::uint32_t> loadout_index) {
   if (!bounded_text(key, 256) || items.empty() || items.size() > 20 ||
-      (loadout_index && (command != 10 || *loadout_index >= 20))) {
+      (loadout_index &&
+       (operation != equipment_operation::select_loadout || *loadout_index >= 20))) {
     return {false, false, false, 0, 0, 0, "invalid-equipment"};
   }
-  std::string fingerprint = "equipment/1:" + std::to_string(command);
+  std::string fingerprint = "equipment/1:" + std::to_string(operation);
   if (loadout_index) {
     fingerprint += ":loadout=" + std::to_string(*loadout_index);
   }
@@ -630,15 +631,18 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
       after.erase(item.slot);
     }
   };
-  if ((command == 12 || command == 14) && items.size() == 1) {
+  if ((operation == equipment_operation::equip_from_inventory ||
+       operation == equipment_operation::assign_secondary) &&
+      items.size() == 1) {
     set(items[0]);
-  } else if (command == 23 && items.size() == 1 && matches(items[0])) {
+  } else if (operation == equipment_operation::unequip_to_inventory && items.size() == 1 &&
+             matches(items[0])) {
     after.erase(items[0].slot);
-  } else if (command == 2 && items.size() == 2 && items[0].slot != items[1].slot &&
-             matches(items[0]) && matches(items[1])) {
+  } else if (operation == equipment_operation::swap && items.size() == 2 &&
+             items[0].slot != items[1].slot && matches(items[0]) && matches(items[1])) {
     set({items[0].slot, items[1].type, items[1].rarity});
     set({items[1].slot, items[0].type, items[0].rarity});
-  } else if (command == 10) {
+  } else if (operation == equipment_operation::select_loadout) {
     after.clear();
     for (const auto& item : items) {
       set(item);

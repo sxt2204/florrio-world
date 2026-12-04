@@ -6,3 +6,5 @@ __pycache__/
 .DS_Store
 .vscode/
 .codegraph/
+reference/*/evidence/client-update/
+reference/*/evidence/validation/

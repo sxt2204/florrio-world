@@ -6,6 +6,8 @@ import { readCombatScene, installNativeCanvasProbe, readNativeCanvasProbe } from
 import { readWorld, waitWorld, waitVisibleWorld } from './world-observation.mjs';
 import { observedPage } from './browser.mjs';
 import { decodeObservedFrames, runReconnectCase } from './reconnect-test.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
+import { transport } from './protocol.mjs';
 
 export function w2Cases({ browser, output, temporary, devBinary, startHost, setHost, capture, guest, ready }) {
   let host;
@@ -73,7 +75,7 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
     await o.page.mouse.move(x, y, { steps: 4 });
     if (!centered) {
       // Wait until the original client has actually encoded this pointer move
-      // into command 65; a fixed sleep alone races the first display frame.
+      // into an input command; a fixed sleep alone races the first display frame.
       const deadline = Date.now() + 1200;
       let registered = false;
       while (Date.now() < deadline) {
@@ -89,7 +91,7 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
       if (!registered) {
         // A stored-token document occasionally drops the first CDP pointer
         // delta. Re-issue the same real mouse move; the server still receives
-        // every command through the ordinary command-65 path.
+        // every command through the ordinary input path.
         await o.page.mouse.move(1, 1);
         await o.page.waitForTimeout(30);
         await o.page.mouse.move(x, y, { steps: 4 });
@@ -346,10 +348,17 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         await post('clock?mode=step&steps=44');
         const underground = await until(() => liveScene(observed), scene =>
           scene.entities.some(entity => entity.player && (entity.effectFlags & 8)),
-        'Shovel native field96 underground flag');
+        'Shovel native underground flag');
         assert.ok(underground.recharge.filter(slot => slot.slot < 5).length === 5 &&
-          underground.recharge.filter(slot => slot.slot < 5).every(slot => slot.flags & 2),
-        'Every equipped petal uses the original disabled-slot flag underground');
+          underground.recharge.filter(slot => slot.slot < 5)
+            .every(slot => slot.flags === 0 && slot.progress === 0),
+        'Every equipped petal uses the native dark slot without a cross underground');
+        const darkWidgets = underground.rechargeWidgets.filter(widget => widget.slot >= 0 && widget.slot < 5);
+        assert.equal(darkWidgets.length, 5, 'Original renderer installed five petal slot widgets');
+        await until(() => liveScene(observed), scene =>
+          scene.rechargeWidgets.filter(widget => widget.slot >= 0 && widget.slot < 5)
+            .every(widget => widget.progress < 0.01),
+        'Original slot widgets finish fading to dark underground');
         const dotProbe = await until(() => readNativeCanvasProbe(observed.page), probe =>
           probe.dots.some(dot => Math.abs(dot.x - 640) < 2 && Math.abs(dot.y - 450) < 2 &&
             Math.abs(dot.radius - 25) < 0.01), 'Original layer5 underground black dot');
@@ -407,9 +416,9 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
           scene.entities.some(entity => entity.player && entity.secondaryHealth > 0),
         'Recorded native renderers, Spider Web and Shell shield');
         const descriptors = [
-          { type: 1, source: 36, radius: 16.2, layer: 14, vtable: 4335152 },
-          { type: 2, source: 11, radius: 16.5, layer: 14, vtable: 4286252 },
-          { type: 5, source: 27, radius: 10.5, layer: 11, vtable: 4335172 },
+          { type: 1, source: 36, radius: 16.2, layer: 14, vtable: runtimeLayout.projectile.vtables.dandelion },
+          { type: 2, source: 11, radius: 16.5, layer: 14, vtable: runtimeLayout.projectile.vtables.hornet },
+          { type: 5, source: 27, radius: 10.5, layer: 11, vtable: runtimeLayout.projectile.vtables.bumble },
         ];
         for (const expected of descriptors) {
           const entity = early.entities.find(entity => entity.nativeProjectile?.type === expected.type);
@@ -671,7 +680,8 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         assert.ok(Math.hypot(still.bodyX - first.bodyX, still.bodyY - first.bodyY) < 2);
         // Poll for the first authoritative movement after each real pointer
         // move instead of sampling at a fixed delay; the frozen client can take
-        // several display frames to encode and publish the first command 65.
+        // several display frames to encode and publish the first input command.
+        const directions = [];
         const shuttle = async (x, y) => {
           const before = await session(o.group);
           await o.page.mouse.move(x, y, { steps: 4 });
@@ -684,16 +694,22 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
                 Math.hypot(current.bodyX - before.bodyX, current.bodyY - before.bodyY) > 5) break;
           }
           await o.page.mouse.move(640, 450);
-          await o.page.waitForTimeout(300);
+          // Movement continues until the native client sends its centered
+          // input. Sample each direction after that stop has reached authority;
+          // sampling before it lets the previous leg's tail cancel the next leg.
+          const stopped = await until(() => session(o.group), value =>
+            value.inputRequests > current.inputRequests && value.aimDistance < 1,
+          'Centered native input stopped the directional movement');
+          directions.push({ pointer: { x, y }, before, moving: current, stopped });
           const player = (await liveScene(o)).entities.find(e => e.player);
           assert.equal(player?.angle, 0, 'Movement rotated the player flower');
           assert.equal(player.secondaryHealth, 0, 'Movement granted a shield');
-          return current;
+          return stopped;
         };
         const right = await shuttle(1120, 450), left = await shuttle(160, 450);
         const up = await shuttle(640, 140), down = await shuttle(640, 780);
         const nativeAfter=await state();
-        await save('W2-01-after-directions',{still,right,left,up,down,native:nativeAfter});
+        await save('W2-01-after-directions',{still,right,left,up,down,directions,native:nativeAfter});
         assert.ok(right.bodyX > still.bodyX + 5 && left.bodyX < right.bodyX - 5,
           `two-direction movement failed: ${JSON.stringify({still:{x:still.bodyX,y:still.bodyY,aim:still.aimAngle,dist:still.aimDistance},right:{x:right.bodyX,y:right.bodyY,aim:right.aimAngle,dist:right.aimDistance},left:{x:left.bodyX,y:left.bodyY,aim:left.aimAngle,dist:left.aimDistance}})}`);
         assert.ok(up.bodyY < left.bodyY - 5 && down.bodyY > up.bodyY + 5);
@@ -709,7 +725,7 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         assert.ok(scene.entities.some(e => e.petal?.type === 1));
         assert.ok(scene.entities.filter(e => e.petal).every(e => e.petal.type === 1));
         assert.ok(scene.entities.some(e => e.mob?.renderer));
-        await save('W2-01', { first, still, right, left, up, down, attack, defend, scene, native: await state() });
+        await save('W2-01', { first, still, right, left, up, down, directions, attack, defend, scene, native: await state() });
         await capture(o, 'W2-01');
       } finally { await o.context.close(); }
     },
@@ -1025,6 +1041,20 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
       let navigations=0;
       o.page.on('framenavigated', f=>{if(f===o.page.mainFrame())++navigations;});
       try {
+        await o.page.evaluate(layout => {
+          window.__worldNetworkTickSampling = true;
+          window.__worldNetworkTickSamples = [];
+          const sample = () => {
+            if (!window.__worldNetworkTickSampling) return;
+            const u32 = offset => Module.HEAPU32[offset >>> 2];
+            const root = layout.globals.world;
+            window.__worldNetworkTickSamples.push({ at: performance.now(),
+              maxTick: u32(root + layout.world.maxTick),
+              latestTick: u32(root + layout.world.latestTick) });
+            requestAnimationFrame(sample);
+          };
+          sample();
+        }, runtimeLayout);
         await post('fixture?name=empty');
         const before=await stop(o);
         host.transport.set({latencyMs:60,jitterMs:35,bytesPerSecond:24000,fragmentBytes:512,maxQueuedBytes:262144});
@@ -1048,15 +1078,34 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
         await until(()=>session(o.group),s=>s?.confirmedTick>recovered.confirmedTick,'recovery after saturation',20000);
         await waitVisibleWorld(o.page);
         const decoded=await decodeObservedFrames(o.page);
-        const ticks=decoded.filter(f=>f.direction==='server-to-client'&&f.opcode===1).map(f=>{
+        const ticks=decoded.filter(f=>f.direction==='server-to-client'&&f.opcode===transport.world_snapshot).map(f=>{
           const b=Buffer.from(f.logicalHex,'hex');let cursor=1;
           const read=()=>{let value=0,shift=0;while(true){const x=b[cursor++];value+=(x&127)*2**shift;if(!(x&128))return value;shift+=7;}};
           read();return read();
         });
-        for(let i=1;i<ticks.length;++i)assert.ok(ticks[i]>=ticks[i-1],'network recovery rolled back projection tick');
+        // The original reader receipts old replay ticks and tick-zero pooled
+        // handshakes while skipping their projections. Check its accepted world
+        // clock directly, rather than requiring raw arrivals across sockets to
+        // be monotonic (f1434, pooled-resume-order-audit.md).
+        const nativeAfter = await session(o.group);
+        const finalWorld = await waitWorld(o.page, world =>
+          world.maxTick >= recovered.tick && world.followedHandle === nativeAfter.entityHandle &&
+          Math.hypot(world.x - nativeAfter.bodyX, world.y - nativeAfter.bodyY) < 1,
+        'Recovered original projection converged to its authoritative body');
+        const clientTicks = await o.page.evaluate(() => {
+          window.__worldNetworkTickSampling = false;
+          return window.__worldNetworkTickSamples;
+        });
+        assert.ok(clientTicks.length > 2, 'Original world clock was sampled throughout transport recovery');
+        for (let i = 1; i < clientTicks.length; ++i)
+          assert.ok(clientTicks[i].maxTick >= clientTicks[i - 1].maxTick,
+            'Network recovery rolled back the original accepted projection tick');
+        assert.ok(clientTicks.at(-1).maxTick > clientTicks[0].maxTick,
+          'Original accepted projection clock did not advance during recovery');
+        assert.equal(nativeAfter.life, before.life, 'Transport recovery changed the live body');
         assert.equal(navigations,0);
         await capture(o,'W2-07');
-        await save('W2-07',{before,delayed,recovered,slow,transport:host.transport.snapshot(),bounded,ticks,navigations,native:await state()});
+        await save('W2-07',{before,delayed,recovered,slow,transport:host.transport.snapshot(),bounded,ticks,clientTicks,finalWorld,navigations,native:await state()});
       } finally {await o.context.close();}
     },
     async 'W2-08'() {

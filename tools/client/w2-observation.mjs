@@ -1,138 +1,148 @@
-// Read-only observations tied to docs/protocol/combat-projection.md's frozen
-// artifact. No network/UI handler is called and no Wasm memory is written.
+import { runtimeLayout } from './runtime-layout.mjs';
+
+// Read-only observations of the frozen original runtime and its own render state.
 export async function readCombatScene(page) {
-  return page.evaluate(() => {
-    const root = 5277400;
-    const u32 = (p) => Module.HEAPU32[p >>> 2];
-    const componentRoot = u32(u32(root + 1512));
+  return page.evaluate((layout) => {
+    const root = layout.globals.world;
+    const u32 = (pointer) => Module.HEAPU32[pointer >>> 2];
+    const handleOf = (pointer) => pointer ? u32(pointer + layout.entity.handle) : 0;
+    const componentRoot = u32(u32(root + layout.world.entityChunks));
     const webs = new Map();
-    // Component 28/f1476 is stored in a handle hash table, not entity+160.
-    for (let index = 0; index < Math.min(u32(componentRoot + 1220), 32768); ++index) {
-      const pointer = u32(u32(componentRoot + 1228) + index * 4);
+    // The original f1430 registers webs in the ECS owner's component array.
+    for (let index = 0; index < Math.min(u32(componentRoot + layout.ecs.webCount), 32768); ++index) {
+      const pointer = u32(u32(componentRoot + layout.ecs.webs) + index * 4);
       if (!pointer) continue;
       const owner = u32(pointer);
-      webs.set(owner, { pointer, flags: Module.HEAPU8[pointer + 12],
-        opacity: Module.HEAPF32[(pointer + 20) >>> 2] });
+      webs.set(owner, { pointer, flags: Module.HEAPU8[pointer + layout.web.flags],
+        opacity: Module.HEAPF32[(pointer + layout.web.opacity) >>> 2] });
     }
     const result = [];
-    for (let group = 0; group < 64; ++group) {
-      const chunk = u32(root + 1512 + group * 4);
-      if (!chunk || chunk + 512 * 408 > Module.HEAPU8.length) continue;
-      for (let index = 0; index < 512; ++index) {
+    for (let group = 0; group < layout.entity.chunkCount; ++group) {
+      const chunk = u32(root + layout.world.entityChunks + group * 4);
+      if (!chunk || chunk + layout.entity.chunkSize * layout.entity.bytes > Module.HEAPU8.length) continue;
+      for (let index = 0; index < layout.entity.chunkSize; ++index) {
         // Slot zero is the original client's fallback entity. The local host
         // reserves it, and stale sentinel components are not world entities.
         if (group === 0 && index === 0) continue;
-        const entity = chunk + index * 408;
-        const handle = u32(entity + 28);
-        if (handle <= 32767 || (handle & 32767) !== group * 512 + index) continue;
-        const transform = u32(entity + 72);
+        const entity = chunk + index * layout.entity.bytes;
+        const handle = handleOf(entity);
+        if (handle <= layout.entity.indexMask ||
+            (handle & layout.entity.indexMask) !== group * layout.entity.chunkSize + index) continue;
+        const transform = u32(entity + layout.entity.transform);
         if (!transform) continue;
-        const petal = u32(entity + 76), health = u32(entity + 80);
-        const radius = u32(entity + 68), projectile = u32(entity + 88);
-        const style = u32(entity + 84), mob = u32(entity + 96), drop = u32(entity + 100);
-        const effects = u32(entity + 108);
-        const petalOwner = (Module.HEAPU8[entity + 59] & 64) ? u32(entity + 148) : 0;
-        const transformFollow = (Module.HEAPU8[entity + 59] & 64) ? u32(entity + 136) : 0;
+        const player = u32(entity + layout.entity.player);
+        const petal = u32(entity + layout.entity.petal), health = u32(entity + layout.entity.health);
+        const radius = u32(entity + layout.entity.radius), projectile = u32(entity + layout.entity.projectile);
+        const style = u32(entity + layout.entity.style), mob = u32(entity + layout.entity.mob);
+        const drop = u32(entity + layout.entity.drop), effects = u32(entity + layout.entity.effects);
+        const linked = Module.HEAPU8[entity + layout.entity.linkedFlags] & layout.entity.linkedMask;
+        const petalOwner = linked ? u32(entity + layout.entity.petalOwner) : 0;
+        const transformFollow = linked ? u32(entity + layout.entity.transformFollow) : 0;
         result.push({
-          handle, entity, player: u32(entity + 64), transform,
-          radius: radius ? Module.HEAPF32[(radius + 16) >>> 2] : null,
-          effectFlags: effects ? Module.HEAPU16[(effects + 12) >>> 1] : 0,
-          gaze: u32(entity + 64) ? Module.HEAPU8[u32(entity + 64) + 20] : null,
-          actions: u32(entity + 64) ? u32(u32(entity + 64) + 12) & 3 : null,
-          faceRender: u32(entity + 64) ? {
-            mouth: Module.HEAPF32[(u32(entity + 64) + 296) >>> 2],
-            expression: Module.HEAPF32[(u32(entity + 64) + 300) >>> 2],
-            poison: Module.HEAPF32[(u32(entity + 64) + 316) >>> 2],
-            dandelion: Module.HEAPF32[(u32(entity + 64) + 320) >>> 2],
-            otherTint: Module.HEAPF32[(u32(entity + 64) + 324) >>> 2],
+          handle, entity, player, transform,
+          radius: radius ? Module.HEAPF32[(radius + layout.radius.value) >>> 2] : null,
+          effectFlags: effects ? Module.HEAPU16[(effects + layout.effects.flags) >>> 1] : 0,
+          gaze: player ? Module.HEAPU8[player + layout.player.gaze] : null,
+          actions: player ? u32(player + layout.player.flags) & 3 : null,
+          faceRender: player ? {
+            mouth: Module.HEAPF32[(player + layout.player.mouth) >>> 2],
+            expression: Module.HEAPF32[(player + layout.player.expression) >>> 2],
+            poison: Module.HEAPF32[(player + layout.player.poison) >>> 2],
+            dandelion: Module.HEAPF32[(player + layout.player.dandelion) >>> 2],
+            otherTint: Module.HEAPF32[(player + layout.player.otherTint) >>> 2],
           } : null,
-          equipment: u32(entity + 64) ? Array.from({ length: 20 }, (_, slot) => ({
-            type: Module.HEAPU8[u32(entity + 64) + 80 + slot * 2],
-            rarity: Module.HEAPU8[u32(entity + 64) + 81 + slot * 2],
+          equipment: player ? Array.from({ length: layout.player.equipmentSlots }, (_, slot) => ({
+            type: Module.HEAPU8[player + layout.player.equipment + slot * layout.player.descriptorBytes],
+            rarity: Module.HEAPU8[player + layout.player.equipment + slot * layout.player.descriptorBytes + 1],
           })) : null,
           style: style ? {
-            pointer: style, flags: Module.HEAPU8[style + 12],
-            type: Module.HEAPU8[style + 13], visible: Module.HEAPU8[style + 24],
+            pointer: style, flags: Module.HEAPU8[style + layout.style.flags],
+            type: Module.HEAPU8[style + layout.style.layer],
+            visible: Module.HEAPU8[style + layout.style.visible],
           } : null,
-          x: Module.HEAPF32[(transform + 28) >>> 2],
-          y: Module.HEAPF32[(transform + 24) >>> 2],
-          angle: Module.HEAPF64[(transform + 32) >>> 3],
-          transformFollow: transformFollow ? u32(transformFollow + 28) : 0,
+          x: Module.HEAPF32[(transform + layout.transform.x) >>> 2],
+          y: Module.HEAPF32[(transform + layout.transform.y) >>> 2],
+          angle: Module.HEAPF64[(transform + layout.transform.angle) >>> 3],
+          transformFollow: handleOf(transformFollow),
           worldTransform: {
-            valid: Boolean(Module.HEAPU8[transform + 352]),
-            x: Module.HEAPF64[(transform + 360) >>> 3],
-            y: Module.HEAPF64[(transform + 368) >>> 3],
-            angle: Module.HEAPF64[(transform + 376) >>> 3],
+            valid: Boolean(Module.HEAPU8[transform + layout.transform.worldValid]),
+            x: Module.HEAPF64[(transform + layout.transform.worldX) >>> 3],
+            y: Module.HEAPF64[(transform + layout.transform.worldY) >>> 3],
+            angle: Module.HEAPF64[(transform + layout.transform.worldAngle) >>> 3],
           },
-          health: health ? Module.HEAPU8[health + 12] : null,
-          secondaryHealth: health ? Module.HEAPU8[health + 13] : null,
-          healthFlags: health ? Module.HEAPU8[health + 14] : null,
+          health: health ? Module.HEAPU8[health + layout.health.amount] : null,
+          secondaryHealth: health ? Module.HEAPU8[health + layout.health.shield] : null,
+          healthFlags: health ? Module.HEAPU8[health + layout.health.flags] : null,
           petal: petal ? {
-            pointer: petal, type: Module.HEAPU8[petal + 12],
-            rarity: Module.HEAPU8[petal + 13], renderer: u32(petal + 24),
-            owner: petalOwner ? u32(petalOwner + 28) : 0,
+            pointer: petal, type: Module.HEAPU8[petal + layout.petal.type],
+            rarity: Module.HEAPU8[petal + layout.petal.rarity], renderer: u32(petal + layout.petal.renderer),
+            owner: handleOf(petalOwner),
           } : null,
           nativeProjectile: projectile ? {
-            pointer: projectile, flags: Module.HEAPU8[projectile + 12],
-            type: Module.HEAPU8[projectile + 13], renderer: u32(projectile + 24),
-            vtable: u32(projectile + 24) ? u32(u32(projectile + 24)) : 0,
-            source: petalOwner ? u32(petalOwner + 28) : 0,
+            pointer: projectile, flags: Module.HEAPU8[projectile + layout.projectile.flags],
+            type: Module.HEAPU8[projectile + layout.projectile.type],
+            renderer: u32(projectile + layout.projectile.renderer),
+            vtable: u32(projectile + layout.projectile.renderer)
+              ? u32(u32(projectile + layout.projectile.renderer)) : 0,
+            source: handleOf(petalOwner),
           } : null,
-          nativeWeb: webs.has(entity) ? { ...webs.get(entity),
-            source: petalOwner ? u32(petalOwner + 28) : 0 } : null,
+          nativeWeb: webs.has(entity) ? { ...webs.get(entity), source: handleOf(petalOwner) } : null,
           mob: mob ? {
-            pointer: mob, type: Module.HEAPU8[mob + 12],
-            rarity: Module.HEAPU8[mob + 13], renderer: u32(mob + 32),
+            pointer: mob, type: Module.HEAPU8[mob + layout.mob.type],
+            rarity: Module.HEAPU8[mob + layout.mob.rarity], renderer: u32(mob + layout.mob.renderer),
           } : null,
           drop: drop ? {
-            pointer: drop, type: Module.HEAPU8[drop + 12],
-            rarity: Module.HEAPU8[drop + 13], variant: Module.HEAPU8[drop + 14],
-            collected: Module.HEAPU8[drop + 15], count: u32(drop + 16),
-            renderer: u32(drop + 32),
+            pointer: drop, type: Module.HEAPU8[drop + layout.drop.type],
+            rarity: Module.HEAPU8[drop + layout.drop.rarity], variant: Module.HEAPU8[drop + layout.drop.variant],
+            collected: Module.HEAPU8[drop + layout.drop.collected], count: u32(drop + layout.drop.count),
+            renderer: u32(drop + layout.drop.renderer),
           } : null,
         });
       }
     }
-    const recharge = Array.from({ length: u32(root + 160) }, (_, index) => {
-      const slot = u32(u32(root + 168) + index * 4);
+    const recharge = Array.from({ length: u32(root + layout.world.rechargeCount) }, (_, index) => {
+      const slot = u32(u32(root + layout.world.recharge) + index * 4);
       return {
-        slot: Module.HEAPU8[slot + 148],
-        flags: Module.HEAPU8[slot + 16],
-        health: Module.HEAPU8[slot + 17],
-        progress: Module.HEAPU16[(slot + 18) >>> 1],
+        slot: Module.HEAPU8[slot + layout.recharge.index],
+        flags: Module.HEAPU8[slot + layout.recharge.flags],
+        health: Module.HEAPU8[slot + layout.recharge.health],
+        progress: Module.HEAPU16[(slot + layout.recharge.progress) >>> 1],
       };
     });
-    const rechargeWidgets = Array.from({ length: u32(5401672) }, (_, index) => {
-      const widget = u32(5401680) + index * 384;
+    const rechargeWidgets = Array.from({ length: u32(layout.globals.rechargeWidgetCount) }, (_, index) => {
+      const widget = u32(layout.globals.rechargeWidgets) + index * layout.rechargeWidget.bytes;
       return {
-        slot: Module.HEAP32[(widget + 4) >>> 2],
-        health: Module.HEAPF32[(widget + 300) >>> 2],
-        progress: Module.HEAPF32[(widget + 304) >>> 2],
+        slot: Module.HEAP32[(widget + layout.rechargeWidget.index) >>> 2],
+        health: Module.HEAPF32[(widget + layout.rechargeWidget.health) >>> 2],
+        progress: Module.HEAPF32[(widget + layout.rechargeWidget.progress) >>> 2],
       };
     });
-    const inventory = Array.from(Module.HEAPU32.subarray(5429328 >>> 2, (5429328 >>> 2) + 1190));
-    const rendererOwner = u32(root + 1396);
-    const renderer = rendererOwner ? rendererOwner + 25520 : 0;
+    const inventory = Array.from(Module.HEAPU32.subarray(layout.globals.inventory >>> 2,
+      (layout.globals.inventory >>> 2) + layout.inventory.types * layout.inventory.rarities));
+    const rendererOwner = u32(root + layout.world.rendererOwner);
+    const renderer = rendererOwner ? rendererOwner + layout.renderer.ownerOffset : 0;
     const lightningEffects = renderer ? Array.from(
-      { length: Math.min(u32(renderer + 164), 4096) }, (_, index) => {
-        const effect = u32(renderer + 172) + index * 32;
-        return { pointer: effect, created: Module.HEAPF64[effect >>> 3] };
+      { length: Math.min(u32(renderer + layout.renderer.lightningCount), 4096) }, (_, index) => {
+        const effect = u32(renderer + layout.renderer.lightningEffects) + index * layout.renderer.lightningBytes;
+        return { pointer: effect, created: Module.HEAPF64[(effect + layout.renderer.lightningCreated) >>> 3] };
       }) : [];
     return {
       entities: result,
-      memoryRoots: { root, componentRoot, webCount: u32(componentRoot + 1220),
+      memoryRoots: { root, componentRoot, webCount: u32(componentRoot + layout.ecs.webCount),
         rendererOwner, renderer },
-      nativeWebPathReady: Boolean(Module.HEAPU8[4422616]),
+      nativeWebPathReady: Boolean(Module.HEAPU8[layout.globals.nativeWebPathReady]),
       lightningEffects,
       recharge,
       rechargeWidgets,
       inventory,
-      nonzeroInventory: inventory.flatMap((count, index) => count ? [{ type: Math.floor(index / 10), rarity: index % 10, count }] : []),
+      nonzeroInventory: inventory.flatMap((count, index) => count ? [{
+        type: Math.floor(index / layout.inventory.rarities), rarity: index % layout.inventory.rarities, count,
+      }] : []),
       now: performance.now(),
       lastDraw: window.__worldProbe.canvasLastDraw,
       labels: { ...window.__worldProbe.labelLastSeen },
     };
-  });
+  }, runtimeLayout);
 }
 
 // Observe original Canvas calls without issuing a draw or changing arguments.

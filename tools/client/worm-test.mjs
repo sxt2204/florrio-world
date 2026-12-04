@@ -5,6 +5,7 @@ import path from 'node:path';
 import { launchBrowser, observedPage } from './browser.mjs';
 import { startWorldHost } from './serve.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
 
 const output = path.resolve('reports/local/worm');
 await mkdir(output, { recursive: true });
@@ -28,7 +29,7 @@ try {
   observed = await observedPage(browser, host.url);
   const { page } = observed;
   const scene = () => readCombatScene(page);
-  await page.mouse.click(640, 415);
+  await page.mouse.click(640, 397);
   await until(scene, value => Boolean(value.labels.Ready), 'native Ready page');
   for (let attempt = 0; attempt < 6; ++attempt) {
     await page.mouse.click(709, 464);
@@ -54,13 +55,14 @@ try {
   const worm = async () => {
     const entity = (await scene()).entities.find(entity => entity.mob?.type === 68);
     if (!entity) return null;
-    return page.evaluate(entity => {
+    return page.evaluate(({ entity, layout }) => {
       const heap = Module.HEAPU8;
       const f32 = offset => Module.HEAPF32[offset >>> 2];
       const renderer = entity.mob.renderer;
-      return { ...entity, native: { mouth: f32(renderer + 24),
-        trailPoints: heap[renderer + 40], fade: f32(renderer + 124) } };
-    }, entity);
+      return { ...entity, native: { mouth: f32(renderer + layout.wormRenderer.mouth),
+        trailPoints: heap[renderer + layout.wormRenderer.trailPoints],
+        fade: f32(renderer + layout.wormRenderer.fade) } };
+    }, { entity, layout: runtimeLayout });
   };
   await step(2);
   await until(worm, value => value?.effectFlags === 8, 'buried Worm baseline');

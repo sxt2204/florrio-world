@@ -2,6 +2,7 @@
 #include "app/world_router.hpp"
 #include "core/json.hpp"
 #include "wire/identity.hpp"
+#include "wire/protocol.hpp"
 #include "wire/projection.hpp"
 #include "wire/requests.hpp"
 
@@ -16,6 +17,13 @@
 namespace app = florr::app;
 namespace core = florr::core;
 namespace wire = florr::wire;
+namespace client_command = wire::protocol::client_command;
+namespace server_command = wire::protocol::server_command;
+namespace transport = wire::protocol::transport;
+namespace entity_field = wire::protocol::entity_field;
+namespace entity_component = wire::protocol::entity_component;
+namespace entity_header = wire::protocol::entity_header;
+namespace tags = wire::protocol::tags;
 namespace world = florr::world;
 void check(bool value, const char* message) {
   if (!value) {
@@ -34,7 +42,7 @@ app::Bytes request(std::uint32_t sequence, std::uint32_t command, const app::Byt
   for (std::size_t i = 0; i < body.size(); ++i) {
     body[i] ^= wire::reliable_payload_key[i & 255];
   }
-  return wire::Writer{}.u8(1).varuint(0).append(body).bytes;
+  return wire::Writer{}.u8(transport::client_reliable).varuint(0).append(body).bytes;
 }
 struct Client {
   app::Session session;
@@ -52,18 +60,21 @@ struct Client {
   }
   void hello(const std::string& token) {
     send(wire::Writer{}
-             .u8(48)
+             .u8(transport::guest_hello)
              .cstring(wire::identity_build)
              .cstring(token)
              .cstring(wire::identity_build)
              .bytes);
     check(decoded.size() == 3, "Native hello did not return a resume token");
     wire::Reader connection(decoded.back());
-    check(connection.u8() == 3, "Native hello changed its resume token opcode");
+    check(connection.u8() == transport::connection_token,
+          "Native hello changed its resume token opcode");
     connection_token = connection.cstring(128);
   }
   void tick() { consume(session.tick()); }
-  void receipt(std::uint32_t tick) { send(wire::Writer{}.u8(2).varuint(0).varuint(tick).bytes); }
+  void receipt(std::uint32_t tick) {
+    send(wire::Writer{}.u8(transport::client_world_receipt).varuint(0).varuint(tick).bytes);
+  }
   core::JsonValue state() const { return core::parse_json(session.diagnostic()); }
 };
 int main() {
@@ -94,7 +105,7 @@ int main() {
       app::Sessions sessions(guests, &garden, "w3-route-test", &router);
       Client client(sessions);
       client.hello(token);
-      client.send(request(1, 25, {1}));
+      client.send(request(1, client_command::ready, {1}));
       router.step(0.05);
       // The second tick releases each Ant Hole's initial ant population.
       router.step(0.05);
@@ -125,7 +136,8 @@ int main() {
       const auto before = std::as_const(*destination).bodies().find(body_id)->position;
       // A late source ACK cannot authorize input in the new map.
       client.receipt(static_cast<std::uint32_t>(source.at("tick").as_integer()));
-      client.send(request(2, 65, wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
+      client.send(request(2, client_command::input,
+                          wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
       // A publisher tick must not revive a deferred source input either.
       client.tick();
       router.step(0.05);
@@ -140,7 +152,8 @@ int main() {
       client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
       check(router.operations().at({account, "route-test-1"}).phase == app::TransferPhase::active,
             "Departure animation receipt completed the destination operation");
-      client.send(request(3, 65, wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
+      client.send(request(3, client_command::input,
+                          wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
       router.step(0.05);
       check(std::as_const(*destination).bodies().find(body_id)->position == before,
             "Departure animation receipt authorized destination movement");
@@ -163,7 +176,8 @@ int main() {
       check(router.operations().at({account, "route-test-1"}).phase ==
                 app::TransferPhase::completed,
             "Destination receipt did not complete the transfer operation");
-      client.send(request(4, 65, wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
+      client.send(request(4, client_command::input,
+                          wire::Writer{}.u8(4).f32(0).f32(100).u8(0).f32(1).bytes));
       router.step(0.05);
       check(std::as_const(*destination).bodies().find(body_id)->position != before,
             "Confirmed destination did not accept current input");
@@ -191,14 +205,14 @@ int main() {
             "Destination ownership was not persisted");
       check(guests.visited_maps(token) == std::vector<std::string>({"desert", "garden"}),
             "Transfers must remember each reached map exactly once");
-      replacement.send(request(1, 54, {2}));
+      replacement.send(request(1, client_command::select_map, {2}));
       check(replacement.state().at("mapId").as_string() == "desert" &&
                 guests.visited_maps(token).size() == 2,
             "Home selector unlocked an unvisited Ocean");
-      replacement.send(request(2, 54, {4}));
+      replacement.send(request(2, client_command::select_map, {4}));
       check(replacement.state().at("mapId").as_string() == "desert",
             "Home selector accepted an unavailable Hel");
-      replacement.send(request(3, 54, {0}));
+      replacement.send(request(3, client_command::select_map, {0}));
       check(replacement.state().at("mapId").as_string() == "garden" &&
                 !replacement.state().at("playing").as_bool() &&
                 replacement.state().at("life").as_integer() == 0 &&
@@ -207,10 +221,10 @@ int main() {
             "Home selection must change the durable map and immediately release the old life");
       // Switching twice before a simulation tick must not expire the eventual
       // destination's new Ready or leave a source join queued in another map.
-      replacement.send(request(4, 54, {1}));
-      replacement.send(request(5, 54, {0}));
-      replacement.send(request(6, 54, {0}));
-      replacement.send(request(7, 25, {1}));
+      replacement.send(request(4, client_command::select_map, {1}));
+      replacement.send(request(5, client_command::select_map, {0}));
+      replacement.send(request(6, client_command::select_map, {0}));
+      replacement.send(request(7, client_command::ready, {1}));
       router.step(0.05);
       replacement.tick();
       replacement.tick();
@@ -218,14 +232,14 @@ int main() {
                 garden.loadout(account) && garden.loadout(account)->at(0).kind == world::Petal::basic &&
                 destination->players().find_account(account)->phase == florr::sim::PlayerPhase::departed,
             "Rapid home switches lost Ready/equipment or duplicated an active player");
-      replacement.send(request(8, 54, {1}));
+      replacement.send(request(8, client_command::select_map, {1}));
       check(replacement.state().at("mapId").as_string() == "garden" &&
                 guests.world_progress(token)->map_id == "garden",
             "A live run must not bypass portals with the home-map selector");
-      replacement.send(request(9, 16));
-      replacement.send(request(10, 54, {1}));
-      replacement.send(request(11, 54, {0}));
-      replacement.send(request(12, 25, {1}));
+      replacement.send(request(9, client_command::leave_run));
+      replacement.send(request(10, client_command::select_map, {1}));
+      replacement.send(request(11, client_command::select_map, {0}));
+      replacement.send(request(12, client_command::ready, {1}));
       router.step(0.05);
       replacement.tick();
       replacement.tick();
@@ -234,8 +248,8 @@ int main() {
       const auto leaving = core::parse_json(
           replacement.session.request_transfer("desert", "", "home-during-transfer"));
       check(leaving.at("status").as_string() == "active", "Cannot set up home during transfer");
-      replacement.send(request(13, 16));
-      replacement.send(request(14, 54, {0}));
+      replacement.send(request(13, client_command::leave_run));
+      replacement.send(request(14, client_command::select_map, {0}));
       check(replacement.state().at("mapId").as_string() == "garden" &&
                 router.operations().at({account, "home-during-transfer"}).phase ==
                     app::TransferPhase::completed,
@@ -243,10 +257,11 @@ int main() {
 
       Client pending(sessions);
       pending.hello(token);
-      pending.send(request(1, 54, {1}));
+      pending.send(request(1, client_command::select_map, {1}));
       pending.session.disconnect();
       Client resumed(sessions);
-      resumed.send(wire::Writer{}.u8(49).cstring(pending.connection_token).bytes);
+      resumed.send(
+          wire::Writer{}.u8(transport::resume_hello).cstring(pending.connection_token).bytes);
       check(resumed.state().at("fullResyncs").as_integer() == 1,
             "An unconfirmed home-map switch did not rebuild on resume");
       resumed.tick();
@@ -257,43 +272,43 @@ int main() {
 
       // This account has no queued-join PlayerRecord in Desert yet. Its old
       // leave must still be cancelled when the first Ready is replaced.
-      resumed.send(request(2, 25, {1}));
-      resumed.send(request(3, 16));
-      resumed.send(request(4, 54, {0}));
-      resumed.send(request(5, 54, {1}));
-      resumed.send(request(6, 25, {1}));
+      resumed.send(request(2, client_command::ready, {1}));
+      resumed.send(request(3, client_command::leave_run));
+      resumed.send(request(4, client_command::select_map, {0}));
+      resumed.send(request(5, client_command::select_map, {1}));
+      resumed.send(request(6, client_command::ready, {1}));
       router.step(0.05);
       resumed.tick();
       resumed.tick();
       check(destination->players().find_account(account)->phase == florr::sim::PlayerPhase::alive,
             "A leave queued before the first join deleted the eventual Ready");
-      resumed.send(request(7, 16));
-      resumed.send(request(8, 54, {0}));
+      resumed.send(request(7, client_command::leave_run));
+      resumed.send(request(8, client_command::select_map, {0}));
 
       Client visitor(sessions);
       const auto visiting_token = guests.identify("").token;
       visitor.hello(visiting_token);
-      visitor.send(request(1, 25, {1}));
+      visitor.send(request(1, client_command::ready, {1}));
       router.step(0.05);
       visitor.tick();
       const auto before_visit = guests.profile_version(visiting_token);
       const auto first_visit = core::parse_json(
           visitor.session.request_transfer("desert", "", "first-visit-home"));
       check(first_visit.at("status").as_string() == "active", "Cannot set up first visit");
-      visitor.send(request(2, 16));
+      visitor.send(request(2, client_command::leave_run));
       visitor.tick();
       check(guests.profile_version(visiting_token) == before_visit + 1 &&
                 visitor.decoded.size() == 2,
             "First arrival followed by immediate home did not deliver an updated visited-map profile");
       wire::Reader profile_envelope(visitor.decoded.front());
-      check(profile_envelope.u8() == 5 && profile_envelope.varuint() == 0,
+      check(profile_envelope.u8() == transport::server_reliable && profile_envelope.varuint() == 0,
             "Visited-map update did not use the native reliable profile channel");
       const auto encrypted = profile_envelope.take(profile_envelope.remaining());
       app::Bytes profile_bytes(encrypted.begin(), encrypted.end());
       for (std::size_t i = 0; i < profile_bytes.size(); ++i)
         profile_bytes[i] ^= wire::reliable_payload_key[i & 255];
       wire::Reader profile_update(profile_bytes);
-      check(profile_update.varuint() > 0 && profile_update.varuint() == 59,
+      check(profile_update.varuint() > 0 && profile_update.varuint() == server_command::profile,
             "Native home did not receive the reached maps before showing the selector");
     }
     {

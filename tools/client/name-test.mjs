@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage } from './browser.mjs';
+import { observeNativeUi, readNativeUi, skipNativePasskey } from './native-ui.mjs';
 
 // The original title prompts for a permanent nickname once a guest reaches
 // level 10. The level comes from the client's own XP projection, so this test
@@ -25,7 +26,8 @@ const until = async (read, predicate, description) => {
   } while (Date.now() < deadline);
   throw new Error(`${description}: ${JSON.stringify(value)}`);
 };
-const labels = (observed) => observed.page.evaluate(() => window.__worldProbe.labels);
+const labels = async (observed) => (await readNativeUi(observed.page)).map(label => label.text);
+const drawnLabels = (observed) => observed.page.evaluate(() => window.__worldProbe.labels);
 const assertClean = (observed) => {
   assert.deepEqual(observed.errors, [], 'original runtime errors');
   assert.deepEqual(observed.external, [], 'unexpected external requests');
@@ -46,8 +48,9 @@ const setExperience = (token) => withDatabase((db) =>
 
 async function createAccount() {
   const observed = await observedPage(browser, host.url);
+  await observeNativeUi(observed.page);
   await observed.page.waitForTimeout(900);
-  await observed.page.mouse.click(640, 415);
+  await observed.page.mouse.click(640, 397);
   await observed.page.waitForTimeout(1100);
   const token = await observed.page.evaluate(() => localStorage.getItem('cp6_player_id'));
   assert.match(token, /^[0-9a-f]{64}$/, 'guest token');
@@ -58,8 +61,10 @@ async function createAccount() {
 }
 async function openTitle(account) {
   const observed = await observedPage(browser, host.url, { storageState: account.storageState });
+  await observeNativeUi(observed.page);
   await observed.page.waitForTimeout(900);
-  await observed.page.mouse.click(640, 415);
+  await observed.page.mouse.click(640, 397);
+  await skipNativePasskey(observed.page);
   return observed;
 }
 async function submitName(observed, nickname) {
@@ -79,6 +84,14 @@ try {
   const first = await createAccount();
   let observed = await openTitle(first);
   await submitName(observed, 'Petal_1');
+  await skipNativePasskey(observed.page, { expectPrompt: true });
+  const ready = (await readNativeUi(observed.page)).find(label => label.text === 'Ready');
+  if (ready) {
+    await observed.page.mouse.move(ready.x, ready.y);
+    await observed.page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await observed.page.mouse.click(ready.x, ready.y, { delay: 60 });
+  }
   await until(() => labels(observed), (value) =>
     value.includes('Petal_1') && value.some((label) => label.startsWith('Lvl ')), 'nickname HUD');
   await observed.page.waitForTimeout(2500);
@@ -106,11 +119,15 @@ try {
   const second = await createAccount();
   observed = await openTitle(second);
   await submitName(observed, 'petal_1');
-  const rejected = await until(() => labels(observed), (value) =>
+  // Observe the rejection in the client's own cached text. The visible title
+  // and database checks below prove that it did not enter the world or persist
+  // the name while the original nickname dialog remains open.
+  await until(() => drawnLabels(observed), (value) =>
     value.includes('Nickname already taken.'), 'duplicate nickname notice');
   await observed.page.waitForTimeout(2500);
   assert.equal(storedName(second.token), '');
-  assert.ok(!rejected.includes('petal_1'), 'a rejected nickname must not enter the HUD');
+  assert.ok(!(await labels(observed)).some(label => /^Lvl /.test(label)),
+    'a rejected nickname must not enter the HUD');
   await observed.page.screenshot({ path: path.join(output, 'duplicate-rejected.png') });
   assertClean(observed);
   reports.push({ account: 'second', nickname: 'petal_1', stored: false, reason: 'name-taken' });

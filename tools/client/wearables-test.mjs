@@ -6,6 +6,7 @@ import path from 'node:path';
 import { launchBrowser, observedPage } from './browser.mjs';
 import { startWorldHost } from './serve.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
 
 const temporary = await mkdtemp(path.join(tmpdir(), 'world-wearables-'));
 const database = path.join(temporary, 'guests.sqlite');
@@ -31,7 +32,7 @@ try {
   const scene = () => readCombatScene(page);
   const enter = async () => {
     await until(() => page.evaluate(() => window.__worldProbe.labels.includes('Play as guest')), Boolean, 'guest login');
-    await page.mouse.click(640, 415);
+    await page.mouse.click(640, 397);
     await until(scene, s => Boolean(s.labels.Ready), 'Ready');
     for (let attempt = 0; attempt < 6; ++attempt) {
       await page.mouse.click(709, 464);
@@ -44,7 +45,7 @@ try {
     await page.waitForTimeout(400);
   };
   await until(() => page.evaluate(() => window.__worldProbe.labels.includes('Play as guest')), Boolean, 'guest login');
-  await page.mouse.click(640, 415);
+  await page.mouse.click(640, 397);
   await until(scene, s => Boolean(s.labels.Ready), 'Ready before seeding equipment');
   const identity = await page.evaluate(() => localStorage.cp6_player_id);
   execFileSync('python3', ['-c',
@@ -61,7 +62,9 @@ try {
   const read = async () => {
     const state = await scene();
     const players = state.entities.filter(entity => entity.player);
-    const appearance = await page.evaluate(pointers => pointers.map(pointer => Module.HEAPU32[(pointer + 12) >>> 2]), players.map(entity => entity.player));
+    const appearance = await page.evaluate(({ pointers, flags }) =>
+      pointers.map(pointer => Module.HEAPU32[(pointer + flags) >>> 2]),
+    { pointers: players.map(entity => entity.player), flags: runtimeLayout.player.flags });
     return { appearance, petals: state.entities.filter(entity => entity.petal).map(entity => entity.petal.type) };
   };
   samples.push(await until(read, s => s.appearance.includes(expected) && s.petals.length === 1 && s.petals[0] === 1, 'native decorations with one orbiting Basic'));

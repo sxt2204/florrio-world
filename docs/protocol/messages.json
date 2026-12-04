@@ -1,14 +1,16 @@
 {
   "schemaVersion": 1,
-  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
-  "snapshotDate": "2026-11-30",
-  "wasmSha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
-  "watSha256": "054a6009322a9144f62c7bbd35edc00676ad674c1e7c9e3b782ee3fc3efb61b9",
+  "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "snapshotDate": "2026-12-04",
+  "wasmSha256": "0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10",
+  "watSha256": "df14f91b1937086128667bbadd429515517a94d669e0c34226c1a8708b130b8a",
   "evidence": {
-    "static": "ev_2575faec532ced60518d894d17f8e7546397abf236535f844e0860ec3f81e080",
+    "static": "ev_9202cbadd9bab99ac8509cdd79842c5b403e615a2a47906b5efcecc3abd613c3",
     "codecFixture": "fixtures/codec-original.json",
-    "browserReport": "../../reports/local/w1-all/report.json",
-    "scope": "Frozen original-client static analysis, original function replay and local-server frame consumption; no official-server gameplay capture."
+    "browserReport": "../../reference/2026-12-04/evidence/client-update/browser-acceptance.json",
+    "scope": "Frozen original-client static analysis, original function replay and local-server frame consumption; no official-server gameplay capture.",
+    "comparison": "../../reports/client-update-2026-12-04.json",
+    "semanticCorrections": "../../reference/2026-12-04/evidence/client-update/semantic-field-corrections.json"
   },
   "types": {
     "varuint": "Unsigned base-128, at most five bytes and 32 bits; local parser rejects truncation/overflow without committing its cursor.",
@@ -16,7 +18,7 @@
     "u32le": "Four bytes, little endian.",
     "f32le": "IEEE-754 binary32, little endian. Projection rejects non-finite authoritative values.",
     "f64le": "IEEE-754 binary64, little endian.",
-    "reliableBody": "Repeating 256-byte XOR at linear-memory 4264064, starting after the epoch. Not the outer codec."
+    "reliableBody": "Repeating 256-byte XOR at original linear-memory442688, starting after epoch; recovered key in server/wire/identity.hpp."
   },
   "outerFraming": {
     "transport": "One WebSocket binary message per codec frame; independent codec state for every physical socket.",
@@ -37,7 +39,7 @@
           "name": "protocolBuild",
           "type": "cstring",
           "maxBytes": 40,
-          "value": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3"
+          "value": "367f7f58cf1d58cdab9c5375804f83d84adb471f"
         },
         {
           "name": "playerId",
@@ -49,16 +51,16 @@
           "name": "resourceBuild",
           "type": "cstring",
           "maxBytes": 40,
-          "value": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3"
+          "value": "367f7f58cf1d58cdab9c5375804f83d84adb471f"
         }
       ],
       "trailingBytes": "rejected",
       "source": {
-        "writer": "f3328",
+        "writer": "f3402",
         "localReader": "identity.hpp:parse_guest_hello"
       },
       "evidenceLevel": "static-and-original-browser",
-      "consumer": "SQLite guest identity lookup/create, followed by commands 8 and 59.",
+      "consumer": "Guest lookup/create followed by identity92 and profile24.",
       "verification": [
         "W1-identity-new",
         "W1-identity-restored"
@@ -80,7 +82,7 @@
         }
       ],
       "source": {
-        "reader": "f3319",
+        "reader": "f3393",
         "localWriter": "requests.hpp:connection_token_frame"
       },
       "evidenceLevel": "static-and-original-browser",
@@ -109,9 +111,9 @@
       ],
       "trailingBytes": "rejected by local parser",
       "source": {
-        "writer": "f3328",
+        "writer": "f3402",
         "localReader": "requests.hpp:parse_resume_hello",
-        "tokenCopy": "f3319 group+120 -> f1202 new physical socket+108 -> f3328"
+        "tokenCopy": "f3393 group+120 -> f1210 new physical socket+108 -> f3402"
       },
       "evidenceLevel": "static-and-original-browser",
       "consumer": "Must resolve to the same logical session rather than independently creating a world.",
@@ -139,7 +141,7 @@
         }
       ],
       "source": {
-        "reader": "f4027",
+        "reader": "f4246",
         "localWriter": "identity.hpp:rejection_frame"
       },
       "evidenceLevel": "static",
@@ -172,10 +174,10 @@
         }
       ],
       "source": {
-        "writer": "f1939",
+        "writer": "f1972",
         "localReader": "requests.hpp:parse_client_requests"
       },
-      "evidenceLevel": "static-and-original-browser",
+      "evidenceLevel": "original-Wasm-static-and-runtime-codec; original-UI validation recorded separately",
       "constraints": [
         "No generic command length.",
         "Sequence 0 cannot advance cumulative ACK.",
@@ -183,157 +185,197 @@
       ],
       "variants": [
         {
-          "command": 1,
+          "command": 9,
           "fields": [
             "u32 value",
             "u8 state"
           ],
-          "meaning": "Periodic renderer/client state emitted through f1938. The host retains the complete field boundary and advances the reliable ACK without assigning gameplay or telemetry semantics.",
-          "boundary": "Exactly five payload bytes: one little-endian u32 followed by one u8. Stationary original-browser rendering produced 03 80 00 00 02, immediately followed later by command-53 telemetry.",
-          "writer": "f1938",
-          "unknown": [
-            "u32 field semantics",
-            "u8 state semantics",
-            "whether every value pair occurs in ordinary sessions"
-          ],
+          "meaning": "u32 + u8 renderer/client state",
           "localReader": "requests.hpp:parse_client_requests (boundary only)",
-          "evidenceLevel": "static-and-original-browser-input",
-          "verification": [
-            "world_session:request_boundaries",
-            "world_session:idle_renderer_session",
-            "W1-idle"
-          ]
+          "previousCommand": 1,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1971"
         },
         {
-          "command": 2,
+          "command": 42,
           "fields": [
-            "5 opaque bytes"
+            "u8 firstSlot",
+            "varuint firstType",
+            "u8 firstRarity (when firstType != 0)",
+            "u8 secondSlot",
+            "varuint secondType",
+            "u8 secondRarity (when secondType != 0)"
           ],
-          "meaning": "Observed after hotbar/reserve interaction. Bytes are retained so the request and following records can be cumulatively acknowledged; loadout economy semantics remain pending.",
-          "boundary": "Exactly five bytes. The observed payload was 00 01 00 05 00.",
-          "verification": [
-            "world_session:request_boundaries",
-            "world_session:command_two_session",
-            "W1-local-ui-hotbar-reserve"
-          ]
+          "meaning": "two slot bytes, each with descriptor; swap equipment",
+          "previousCommand": 2,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2034, also f2389"
         },
         {
-          "command": 93,
-          "fields": [
-            "cstring message",
-            "varuint numericField",
-            "cstring target"
-          ],
-          "meaning": "Chat submission emitted through f1985. The local host retains the complete field boundary and advances the reliable ACK; chat delivery semantics remain pending.",
-          "boundary": "One C string, one varuint and one C string. An ordinary local message 'hello' produced 68 65 6c 6c 6f 00 00 00 followed immediately by the next command-65 record.",
-          "writer": "f1985",
-          "unknown": [
-            "numeric field semantics",
-            "channel and whisper routing semantics"
-          ],
-          "localReader": "requests.hpp:parse_client_requests (boundary only)",
-          "evidenceLevel": "static-and-original-browser-input",
-          "verification": [
-            "world_session:request_boundaries",
-            "world_session:chat_session",
-            "W1-chat"
-          ]
+          "command": 44,
+          "previousCommand": 7,
+          "meaning": "selected count varuint, observed owned count varuint, descriptor; craft",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f6099"
         },
         {
-          "command": 25,
+          "command": 53,
+          "previousCommand": 10,
+          "meaning": "u8 loadout index + 20 descriptors",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2389 / helper f1463"
+        },
+        {
+          "command": 32,
+          "previousCommand": 12,
+          "meaning": "u8 slot + descriptor; inventory to equipment",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2389"
+        },
+        {
+          "command": 27,
+          "previousCommand": 14,
+          "meaning": "u8 slot + descriptor; secondary assignment path",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2389"
+        },
+        {
+          "command": 88,
+          "previousCommand": 23,
+          "meaning": "u8 slot + descriptor; equipment to inventory",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2389"
+        },
+        {
+          "command": 43,
+          "fields": [],
+          "meaning": "empty; leave active run",
+          "previousCommand": 16,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1492"
+        },
+        {
+          "command": 57,
+          "fields": [],
+          "meaning": "empty; death-screen Continue",
+          "previousCommand": 91,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2379"
+        },
+        {
+          "command": 45,
           "fields": [
             "u8 requested"
           ],
-          "meaning": "Observed original Ready button request. Value 1 asks the host to enter the world; other values are retained without a W1 transition.",
-          "boundary": "One byte. The original client retries it until a world tick ACK covers its sequence.",
-          "verification": [
-            "W1-start",
-            "world_session:projection_lifecycle"
-          ]
+          "meaning": "one u8; Ready/start state",
+          "previousCommand": 25,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1574"
         },
         {
-          "command": 26,
+          "command": 17,
           "fields": [],
-          "writer": "f1490",
-          "meaning": "Initial guest request; no gameplay semantics added."
+          "meaning": "empty; guest initialization",
+          "previousCommand": 26,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1421"
         },
         {
-          "command": 51,
+          "command": 8,
+          "previousCommand": 44,
+          "meaning": "varuint talent ID; purchase",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2225"
+        },
+        {
+          "command": 39,
+          "previousCommand": 56,
+          "meaning": "varuint talent ID; refund",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2224"
+        },
+        {
+          "command": 13,
+          "previousCommand": 95,
+          "meaning": "empty; reset all talents",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f4945"
+        },
+        {
+          "command": 28,
           "fields": [
             "u8 flags",
             "cstring userAgent",
             "cstring referrer",
             "cstring language"
           ],
-          "writer": "f1490"
+          "previousCommand": 51,
+          "meaning": "u8 flags + user agent / referrer / language C strings",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1421"
         },
         {
-          "command": 53,
+          "command": 37,
           "fields": [
             "f32le rendererScale"
           ],
-          "writer": "f1938",
-          "meaning": "Periodic renderer-scale telemetry, emitted once per 1231 rendered frames. The local host consumes its four-byte payload and advances the reliable ACK without changing gameplay.",
-          "verification": [
-            "world_session:request_boundaries",
-            "world_world_session:abandon_and_reenter",
-            "W2-abandon"
-          ]
+          "meaning": "one f32; renderer scale telemetry",
+          "previousCommand": 53,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1971"
         },
         {
-          "command": 65,
+          "command": 25,
+          "previousCommand": 54,
+          "meaning": "varuint main map ID",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f4587"
+        },
+        {
+          "command": 22,
+          "previousCommand": 62,
+          "meaning": "length-prefixed tagged settings blob",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1971"
+        },
+        {
+          "command": 2,
           "fields": [
-            "u8 buttons",
+            "varuint buttons",
             "f32le angle",
             "f32le distance",
             "u8 field3",
             "f32le zoom"
           ],
-          "meaning": "Periodic player input. Button bit0/bit1 are locally mapped to attack/defend and bit2 is a baseline flag; angle/distance are the cursor direction and distance from the player in simulation units; field3/zoom are retained but do not change the current world.",
-          "boundary": "Exactly 14 bytes; the first byte after the command is the button mask, followed by two f32 values, one u8 and one f32. Consecutive observed records step to the next reliable sequence cleanly.",
-          "unknown": [
-            "field3 business meaning",
-            "the formal left/right button assignment for bit0/bit1",
-            "official movement speed/acceleration and stop threshold"
-          ],
+          "meaning": "varuint buttons, f32 angle, f32 distance, u8 field3, f32 zoom; normally 14 bytes; wide buttons are consumed then rejected by the local 8-bit simulation",
           "localReader": "requests.hpp:parse_client_requests (boundary); app/session.cpp (semantics)",
-          "evidenceLevel": "static-and-original-browser-input",
-          "verification": [
-            "world_world:attack_defend_and_stop",
-            "W2-G3"
-          ]
+          "previousCommand": 65,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1976"
         },
         {
-          "command": 68,
+          "command": 6,
           "fields": [
             "cstring nickname"
           ],
-          "meaning": "Original title name-dialog submission. The host validates the dialog's stated 3~13 char [A-Za-z0-9_-] rule, commits the nickname once and uniquely, then sends command 59 with it in the third profile string. A rejected name is not stored; command 52 carries the reason.",
-          "boundary": "Exactly one C string. An original-browser dialog submission of 'Tester' emitted 54 65 73 74 65 72 00 followed by a Ready record 06 19 01 in the same request batch.",
-          "writer": "f4319 -> f543 (cstring into the reliable request buffer)",
+          "meaning": "C string; permanent nickname",
           "localReader": "requests.hpp:parse_client_requests; app/session.cpp",
-          "evidenceLevel": "static-and-original-browser-input",
-          "verification": [
-            "world_session:request_boundaries",
-            "world_session:nickname_session",
-            "tools/client/name-test.mjs"
-          ]
+          "previousCommand": 68,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f4578"
         },
         {
-          "command": 74,
+          "command": 41,
           "fields": [
             "u8 exitStatus"
           ],
-          "writer": "f1501 -> f2150/f2149",
-          "meaning": "Opaque exit/ad-status telemetry, optionally queued before16. The host consumes and acknowledges its single byte without changing the world.",
-          "verification": [
-            "world_session:request_boundaries",
-            "world_world_session:abandon_and_reenter",
-            "W2-abandon"
-          ]
+          "meaning": "one u8; exit/ad-status telemetry",
+          "previousCommand": 74,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2101"
         },
         {
-          "command": 87,
+          "command": 100,
           "fields": [
             "varuint blobBytes",
             "bytes[blobBytes] fingerprint",
@@ -341,37 +383,40 @@
             "varuint zigzagSigned16",
             "f64le timeSeconds"
           ],
-          "writer": "f1490",
-          "unknown": [
-            "Fingerprint contents and packed boolean semantics."
-          ]
+          "previousCommand": 87,
+          "meaning": "length blob, packed bool byte, signed16 varint, f64; fingerprint",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f1421"
         },
         {
-          "command": 91,
-          "fields": [],
-          "writer": "f2078 -> f2442",
-          "meaning": "Continue on the death overlay leaves the current dead life and returns to Ready. A new life starts when the client sends Ready (command 25).",
-          "verification": [
-            "world_world_session",
-            "W2-04"
-          ]
+          "command": 74,
+          "fields": [
+            "cstring message",
+            "varuint numericField",
+            "cstring target"
+          ],
+          "meaning": "C string message, varuint selector, C string target; chat",
+          "localReader": "requests.hpp:parse_client_requests (boundary only)",
+          "previousCommand": 93,
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-c2s-report.md",
+          "writer": "f2028"
         },
         {
-          "command": 16,
-          "fields": [],
-          "writer": "f1501 (called by f2442)",
-          "meaning": "Abandon game leaves the controlled life and returns to Ready by deleting projected entities, clearing follow and setting view flag 4. The region, view, epoch and reliable sequence are retained. A 16 following Continue's 91 is acknowledged while on the Ready page.",
-          "verification": [
-            "world_world_session:abandon_and_reenter",
-            "W2-abandon",
-            "W2-04"
+          "command": 3,
+          "meaning": "Empty native Passkey challenge request; local server emits native unsupported notice and acknowledges; no authentication implemented",
+          "fields": []
+        },
+        {
+          "command": 72,
+          "meaning": "Automatic original world-loaded resource acknowledgement",
+          "fields": [
+            "cstring resource"
           ]
         }
       ],
-      "fixtureObservation": "Original logical frame of 498 bytes: sequences 1/26, 2/51, 3/87; fingerprint 343 bytes; final field ends exactly at frame boundary. A Ready batch steps 1/26, 2/51, 3/87, 4/65 (14 bytes), 5/25 (1 byte) to the exact frame boundary. The original client retries 65 and 25 every tick until the host ACK covers them.",
       "unknown": [
-        "Most other gameplay request boundaries remain unrecovered.",
-        "Command65 field3 and zoom gameplay policy; command25 values other than1."
+        "Input field3/zoom gameplay meaning and Ready values other than1",
+        "Passkey credential submission beyond the empty challenge request"
       ]
     },
     {
@@ -394,70 +439,108 @@
         }
       ],
       "source": {
-        "reader": "f4027 -> f2108",
+        "reader": "f4246 -> f1969",
         "localWriter": "identity.hpp:reliable_frame"
       },
-      "evidenceLevel": "static-and-original-browser",
+      "evidenceLevel": "original-Wasm-static-and-runtime-codec; original-UI validation recorded separately",
       "consumer": "Older epochs discarded; higher epoch resets world. Repeated reliable sequence can still invoke command consumer.",
       "variants": [
         {
-          "command": 8,
+          "command": 92,
           "fields": [
             "cstring accountToken"
           ],
-          "reader": "f2108 -> f712",
-          "consumer": "localStorage cp6_player_id",
-          "verification": [
-            "W1-identity"
-          ]
+          "previousCommand": 8,
+          "meaning": "identity",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
         },
         {
-          "command": 59,
+          "command": 24,
           "fields": [
             "varuint profileBytes",
             "bytes[profileBytes] profile"
           ],
-          "reader": "f2108 -> f1711",
-          "profileVersion": 11,
-          "consumer": "Original account/profile state. Extension tag 2 is the f1704 Mob Gallery blob with species masks and absolute kill counts.",
-          "verification": [
-            "W1-identity",
-            "world_world_session:mob_gallery",
-            "W3-gallery"
-          ]
+          "profileVersion": 12,
+          "previousCommand": 59,
+          "meaning": "full profile",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md",
+          "packedFlags": "Four bits after progress; fourth is hasPasskey=false. No extra byte is appended."
         },
         {
-          "command": 52,
+          "command": 46,
           "fields": [
             "cstring message",
             "u8 red",
             "u8 green",
             "u8 blue"
           ],
-          "reader": "f2108",
-          "consumer": "Original system notification UI; W1-start uses the development notice fixture on a real reliable frame.",
-          "verification": [
-            "W1-start"
-          ]
+          "previousCommand": 52,
+          "meaning": "notice",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
         },
         {
-          "command": 24,
+          "command": 79,
           "fields": [
             "varuint petalType",
             "u8 rarity (when type != 0)",
             "varuint count"
           ],
-          "reader": "f2108 -> f479; collected UI tree at 5425752",
-          "consumer": "Original Collected UI notification. Does not mutate the actual inventory array 5429328. Sent after SQLite commit; absolute command59 profile remains authoritative.",
-          "verification": [
-            "world_world_session",
-            "W2-05"
-          ]
+          "previousCommand": 24,
+          "meaning": "collected petal",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 22,
+          "previousCommand": 62,
+          "meaning": "settings",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 70,
+          "previousCommand": 72,
+          "meaning": "initialization",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 95,
+          "previousCommand": 34,
+          "meaning": "craft result",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 96,
+          "previousCommand": 89,
+          "meaning": "warp start",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 14,
+          "previousCommand": 67,
+          "meaning": "warp end",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 75,
+          "previousCommand": 73,
+          "meaning": "lightning arc",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 58,
+          "previousCommand": 86,
+          "meaning": "hit flash",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
+        },
+        {
+          "command": 99,
+          "previousCommand": 17,
+          "meaning": "combat number",
+          "source": "reference/2026-12-04/evidence/client-update/agent-auth-report.md"
         }
       ],
       "unknown": [
-        "Reliable ciphertext receipt is not a plain cumulative command ACK.",
-        "Full equipment, crafting, XP, wallet and other economy/profile fields remain outside W2."
+        "Reliable ciphertext receipt is opaque, not a plaintext command ACK",
+        "Passkey credential challenge/return path is not implemented"
       ]
     },
     {
@@ -511,7 +594,7 @@
         }
       ],
       "source": {
-        "reader": "f4027 -> f1412 -> f2095",
+        "reader": "f4246 -> f1434 -> f1968",
         "localWriter": "projection.hpp:snapshot_frame",
         "combatProjection": "combat_projection.hpp; combat-projection.md"
       },
@@ -534,11 +617,11 @@
         {
           "name": "worldTick",
           "type": "varuint",
-          "meaning": "World epoch/tick copied by f1609 before application parsing."
+          "meaning": "World epoch/tick copied by f1615 before application parsing."
         }
       ],
       "source": {
-        "writer": "f1609",
+        "writer": "f1615",
         "localReader": "requests.hpp:parse_client_receipt"
       },
       "evidenceLevel": "static-and-original-browser",
@@ -567,11 +650,10 @@
         }
       ],
       "source": {
-        "writer": "f1609",
+        "writer": "f1615",
         "localReader": "requests.hpp:parse_client_receipt"
       },
       "evidenceLevel": "static-and-original-browser",
-      "fixtureObservation": "04 00 c9 0b -> epoch 0, opaque value 1481 for reliable plaintext beginning sequence 1/command 8.",
       "constraints": [
         "Do not acknowledge or discard reliable commands by comparing their plaintext sequence with this opaque value."
       ]
@@ -592,10 +674,10 @@
         }
       ],
       "source": {
-        "reader": "f1609"
+        "reader": "f1615"
       },
       "evidenceLevel": "static",
-      "consumer": "Decompressed frame recursively enters f1609.",
+      "consumer": "Decompressed frame recursively enters f1615.",
       "localImplementation": "Not emitted; W1 uses uncompressed server frames.",
       "unknown": [
         "Compressed block edge cases and exact decompression limits."
@@ -603,93 +685,11 @@
     }
   ],
   "releaseStatus": {
-    "w1": "local-acceptance-passed",
-    "report": "../verification/w3-acceptance.json",
-    "w2": "local-acceptance-passed",
-    "w2Report": "../verification/w3-acceptance.json",
-    "w2ConfirmedBrowserCases": [
-      "W2-abandon",
-      "W2-01",
-      "W2-02",
-      "W2-03",
-      "W2-04",
-      "W2-05",
-      "W2-06",
-      "W2-07",
-      "W2-08",
-      "W2-G2",
-      "W2-G3"
-    ],
-    "rule": "Update from an actual browser report; parser/helper presence alone does not prove original UI consumption.",
+    "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+    "status": "local-acceptance-passed",
+    "rule": "Only actual reports for this build establish current acceptance.",
+    "previousBuildEvidence": "../../reference/2026-12-04/evidence/client-update/baseline-docs/messages.json",
     "confirmedBrowserCases": [
-      "W1-boot",
-      "W1-start",
-      "W1-chat",
-      "W1-idle",
-      "W1-identity",
-      "W1-discovery-failure",
-      "W1-reconnect",
-      "W1-world",
-      "W1-unconfirmed",
-      "W1-rebuild",
-      "W1-wrong-build"
-    ],
-    "recoveredMessages": [
-      {
-        "id": "guest-identification",
-        "opcode": 48,
-        "evidence": "W1-identity new context creates and persists a 64-hex token"
-      },
-      {
-        "id": "connection-resume",
-        "opcode": 49,
-        "evidence": "W1-identity restore, W1-reconnect, W1-unconfirmed and W1-rebuild resume through the original writer"
-      },
-      {
-        "id": "connection-token",
-        "opcode": 3,
-        "evidence": "W1-identity restore resumed the same logical group after a host restart"
-      },
-      {
-        "id": "reliable-client-requests",
-        "opcode": 1,
-        "evidence": "1 periodic renderer state, 2 hotbar/reserve activation and 93 chat boundary accepted; 26/51/87 accepted once; 25 enters the world after the start page; 65 movement/attack/defend and death/Continue 91+16 verified; duplicate and gap sequences counted, not re-applied; 68 permanent nickname accepted, persisted and projected through profile 59 and world entity names"
-      },
-      {
-        "id": "reliable-server-commands",
-        "opcode": 5,
-        "evidence": "identity 8, profile 59, pickup notice 24 and notice 52 consumed; profile carries absolute inventory after durable pickup commit and the permanent nickname in its third string; system message rendered through the development fixture"
-      },
-      {
-        "id": "world-snapshot",
-        "opcode": 1,
-        "evidence": "W1-start start page and Ready spawn; W1-world full, delta, delete, handle reuse, old-generation delete and stale packet; W2 petal/mob/drop appearance, health, camera/view and respawn generation; petal center-to-orbit interpolation and drop arrival header observed in the frozen browser; W3 verifies eight static map resources and 21 warp edges, source region/view deletion, unique destination control, death/Continue/Ready and Yggdrasil rescue in the frozen renderer"
-      },
-      {
-        "id": "world-physical-receipt",
-        "opcode": 2,
-        "evidence": "confirmedTick advances only to sent ticks; confirmation drops replayed projections; source-map receipts cannot authorize target input or complete a transfer; target baseline confirmation completes only after durable map progress succeeds"
-      },
-      {
-        "id": "reliable-physical-receipt",
-        "opcode": 4,
-        "evidence": "opaque ciphertext header value parsed, never treated as a request sequence"
-      }
-    ],
-    "readOutButUnverified": [
-      "compressed-server-frame (S->C opcode 2): read only; this host never sends it",
-      "world-snapshot deletion-region skip byte, entity terminator skip byte, two pre-tail skip bytes and the trailing varuint: consumed, business meaning unknown",
-      "entity header bit 64: consumed by the original reader, exact effect not established",
-      "component 2 byte +12, component 7 style bytes, and dictionary fields 33-36/39-80/84-117: located or unknown, no writer",
-      "map asset +132 clamp inputs and the resource bytes' business meaning"
-    ],
-    "notWiredToUi": [
-      "chat/enter-message flow and editable hotbar equipment",
-      "level/XP progression, leaderboard and minimap dots beyond the local player"
-    ],
-    "w3": "local-acceptance-passed",
-    "w3Report": "../verification/w3-acceptance.json",
-    "w3ConfirmedBrowserCases": [
       "W3-map-training_grounds",
       "W3-map-garden",
       "W3-map-desert",
@@ -701,8 +701,46 @@
       "W3-rescue",
       "W3-checkpoint",
       "W3-static-edges",
+      "W3-portals",
       "W3-transfer-reconnect",
-      "W3-gallery"
-    ]
+      "W2-recorded-dandelion",
+      "W2-recorded-poison",
+      "W2-recorded-shovel",
+      "W2-recorded-native",
+      "W2-flower-mobs",
+      "W3-gallery",
+      "W2-abandon",
+      "W2-01",
+      "W2-02",
+      "W2-03",
+      "W2-04",
+      "W2-drop-flight",
+      "W2-05",
+      "W2-06",
+      "W2-07",
+      "W2-08",
+      "W1-boot",
+      "W1-start",
+      "W1-chat",
+      "W1-idle",
+      "W1-identity",
+      "W1-discovery-failure",
+      "W1-reconnect",
+      "W1-world",
+      "W1-unconfirmed",
+      "W1-rebuild",
+      "W1-wrong-build",
+      "W2-G2",
+      "W2-G3"
+    ],
+    "notWiredToUi": [
+      "Passkey authentication"
+    ],
+    "readOutButUnverified": [
+      "Official-server behavior is not established by local tests",
+      "Complete full-component schema outside radius2/transform7"
+    ],
+    "report": "../../reference/2026-12-04/evidence/client-update/browser-acceptance.json",
+    "passkeyAuthenticationSupported": false
   }
 }

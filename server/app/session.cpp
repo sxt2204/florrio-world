@@ -4,6 +4,7 @@
 #include "wire/combat_projection.hpp"
 #include "wire/identity.hpp"
 #include "wire/player_settings.hpp"
+#include "wire/protocol.hpp"
 #include "wire/projection.hpp"
 #include "wire/reader.hpp"
 #include "wire/requests.hpp"
@@ -21,9 +22,30 @@
 namespace florr::app {
 
 namespace content = world;
+namespace client_command = wire::protocol::client_command;
+namespace server_command = wire::protocol::server_command;
+namespace transport = wire::protocol::transport;
 namespace {
 // f482's native main-map table; this selector is distinct from resource kind.
 constexpr std::array<std::string_view, 5> main_maps{"garden", "desert", "ocean", "jungle", "hel"};
+
+// Durable operation IDs remain stable across randomized client wire IDs.
+std::uint32_t equipment_operation(std::uint32_t command) {
+  switch (command) {
+    case client_command::swap_equipment:
+      return store::equipment_operation::swap;
+    case client_command::select_loadout:
+      return store::equipment_operation::select_loadout;
+    case client_command::equip_from_inventory:
+      return store::equipment_operation::equip_from_inventory;
+    case client_command::assign_secondary:
+      return store::equipment_operation::assign_secondary;
+    case client_command::unequip_to_inventory:
+      return store::equipment_operation::unequip_to_inventory;
+    default:
+      throw std::logic_error("Unexpected equipment request");
+  }
+}
 
 bool selectable_main_map(const WorldRouter* router, const world::WorldInstance* world,
                          std::string_view map) {
@@ -980,7 +1002,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
     }
     const auto frame = codec_.decode_client(bytes);
     if (!identified_) {
-      const bool resuming = frame[0] == 49;
+      const bool resuming = frame[0] == transport::resume_hello;
       if (resuming) {
         state_ = sessions_.resume(wire::parse_resume_hello(frame));
       } else {
@@ -1006,106 +1028,18 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       }
       identified_ = true;
       if (resuming) {
-        // A closed socket may have queued a projection the client never read.
-        // Empty ticks alone cannot repair a missed delta/delete/generation, so
-        // an unconfirmed projection is replayed or rebuilt below. Reliable
-        // identity/profile commands remain one-time effects.
-        const auto next_tick = [this] {
-          if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
-            throw std::runtime_error("World tick exhausted");
-          }
-          return ++state_->world_tick;
-        };
-        if (state_->last_confirmed_tick < state_->last_projection_tick) {
-          // A consumer that confirmed a tick keeps its retained world, so the
-          // resume replays the unconfirmed projections with their original
-          // ticks and in commit order. The native reader skips an already-read
-          // tick, including when another pooled socket delivered it before its
-          // receipt arrived. A new tick for an old record would apply it twice.
-          std::vector<Bytes> replay;
-          if (state_->last_confirmed_tick >= 1 && !state_->pending.empty()) {
-            for (const auto& entry : state_->pending) {
-              replay.push_back(codec_.encode_server(wire::snapshot_frame(
-                  state_->epoch, entry.tick, state_->request_ack, entry.deleted, entry.records,
-                  entry.commands)));
-            }
-            // A fresh heartbeat acknowledges this physical socket even if all
-            // replayed ticks were already read on the existing publisher.
-            replay.push_back(codec_.encode_server(wire::snapshot_frame(
-                state_->epoch, next_tick(), state_->request_ack, {}, {})));
-            ++state_->resync_count;
-          } else {
-            // Nothing was confirmed, so the consumer may hold no world at all.
-            // Delete every handle this world can own and reinstall the current
-            // state; the original delete path refuses generations the consumer
-            // never held, so the rebuild is safe in both cases.
-            const bool reset_transition = state_->transfer_pending ||
-                std::any_of(state_->pending.begin(), state_->pending.end(),
-                            [](const auto& entry) { return !entry.commands.empty(); });
-            state_->pending.clear();
-            // current_world_records already installs the spawned player when
-            // the session crossed Ready, so a queued spawn must not duplicate
-            // that full record on the next publisher tick.
-            state_->spawn_pending = false;
-            state_->start_page_pending = false;
-            state_->start_page_map_pending = false;
-            ++state_->full_resyncs;
-            ++state_->resync_count;
-            state_->last_projection_tick = next_tick();
-            std::vector<std::uint32_t> rebuild_deleted{32769, 65537, 32770, 32771,
-                                                       state_->entity_handle};
-            rebuild_deleted.insert(rebuild_deleted.end(), state_->pending_deletions.begin(),
-                                   state_->pending_deletions.end());
-            state_->pending_deletions.clear();
-            state_->transfer_pending = false;
-            state_->transfer_animation = LogicalSession::TransferAnimation::none;
-            state_->transfer_source_petals.clear();
-            state_->receipt_floor = state_->world_tick;
-            rebuild_deleted.insert(rebuild_deleted.end(), state_->portal_handles.begin(),
-                                  state_->portal_handles.end());
-            state_->portal_handles.clear();
-            for (const auto& [entity, handle] : state_->wire_handles) {
-              (void)entity;
-              rebuild_deleted.push_back(handle);
-            }
-            clear_petal_slots(*state_, rebuild_deleted);
-            state_->wire_handles.clear();
-            state_->last_positions.clear();
-            state_->last_health.clear();
-            state_->last_entities.clear();
-            state_->last_equipment.clear();
-            state_->last_talents.clear();
-            state_->retiring_entities.clear();
-            recycle_wire_handles(*state_, rebuild_deleted);
-            auto rebuilt = current_world_records(*state_);
-            if (auto* world = state_->world;
-                world != nullptr && state_->playing && !state_->fixture_mode) {
-              rebuilt = world_baseline_records(*state_, true);
-            }
-            replay.push_back(codec_.encode_server(wire::snapshot_frame(
-                state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt,
-                reset_transition ? std::vector<Bytes>{wire::warp_transition_command(false)}
-                                 : std::vector<Bytes>{})));
-          }
-          if (state_->profile_delivery_tick != 0) {
-            const std::array<wire::ReliableCommand, 1> profile{{
-                {++state_->reliable_sequence,
-                 wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
-            }};
-            replay.insert(replay.begin(),
-                          codec_.encode_server(wire::reliable_frame(state_->epoch, profile)));
-            state_->profile_delivery_tick = state_->world_tick;
-          }
-          sent_ += replay.size();
-          return {std::move(replay), false, {}};
+        if (!publishes()) {
+          // This socket only joins the pool. A positive tick here could arrive
+          // before a lower tick baseline on the publisher and make the native
+          // reader skip that entire baseline. Tick zero confirms this physical
+          // handshake without advancing the group's world stream or caches.
+          ++sent_;
+          return {{codec_.encode_server(
+                      wire::snapshot_frame(state_->epoch, 0, state_->request_ack, {}, {}))},
+                  false,
+                  {}};
         }
-        // The consumer confirmed everything sent so far; it only needs the
-        // next ordered tick to continue its retained world.
-        ++sent_;
-        return {{codec_.encode_server(
-                    wire::snapshot_frame(state_->epoch, next_tick(), state_->request_ack, {}, {}))},
-                false,
-                {}};
+        return resume_world();
       }
       state_->profile_version = sessions_.guests_.profile_version(state_->identity);
       state_->sent_profile_version = state_->profile_version;
@@ -1114,7 +1048,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       const std::array<wire::ReliableCommand, 4> commands{{
           {1, wire::identity_command(state_->identity)},
           {2, wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
-          {++state_->reliable_sequence, wire::Writer{}.varuint(72).varuint(0).bytes},
+          {++state_->reliable_sequence,
+           wire::Writer{}.varuint(server_command::initialize).varuint(0).bytes},
           {++state_->reliable_sequence,
            wire::player_settings_command(stored_settings(sessions_.guests_, *state_))},
       }};
@@ -1125,6 +1060,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       }
       state_->world_tick = 1;
       state_->last_projection_tick = 1;
+      state_->publisher_connection = connection_;
       sent_ += 3;
       return {{codec_.encode_server(wire::reliable_frame(state_->epoch, commands)),
                codec_.encode_server(wire::snapshot_frame(state_->epoch, state_->world_tick,
@@ -1143,11 +1079,11 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       return {};
     }
     switch (frame[0]) {
-      case 1: {
+      case transport::client_reliable: {
         // Check the epoch before parsing the potentially large command body.
         // Other baselines cannot advance this connection's cumulative ACK.
         wire::Reader envelope(frame);
-        envelope.u8();
+        (void)envelope.u8();
         if (envelope.varuint() != state_->epoch) {
           ++state_->stale_frames;
           return {};
@@ -1171,39 +1107,47 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             ++state_->gap_requests;
             continue;
           }
-          // 26 initializes the empty account; 51 and 87 are telemetry; 65 is
-          // the original client's periodic input record. Their complete
-          // field boundaries are known, but none mutates the W1 economy.
-          if (request.command == 1) {
+          // Initialization and telemetry only advance the request receipt.
+          // Input is forwarded to the authoritative world after validation.
+          if (request.command == client_command::passkey_challenge) {
+            economy_feedback.push_back(
+                {++state_->reliable_sequence, wire::notice_command("暂不支持 Passkey")});
+          }
+          if (request.command == client_command::renderer_state) {
             ++state_->renderer_state_requests;
           }
-          if (request.command == 53) {
+          if (request.command == client_command::renderer_scale) {
             ++state_->scale_telemetry_requests;
           }
-          if (request.command == 65) {
+          if (request.command == client_command::input) {
             ++state_->input_requests;
-            if (request.payload.size() == 14) {
-              wire::Reader fields(request.payload);
-              const auto buttons = fields.u8();
-              const auto angle = fields.f32();
-              const auto distance = fields.f32();
-              const auto field3 = fields.u8();
-              const auto zoom = fields.f32();
-              const sim::PlayerInput input{request.sequence, buttons, angle,
-                                           distance,         field3,  zoom};
-              const auto control = core::ConnectionId(
-                  state_->control_connection != 0 ? state_->control_connection : connection_);
-              if (auto* world = state_->world;
-                  world != nullptr && state_->life.valid() &&
-                  state_->last_confirmed_tick >= state_->receipt_floor) {
-                world->enqueue_input(control, state_->life, input);
-              } else if (!state_->life.valid() && state_->receipt_floor == 0) {
-                state_->pending_input = input;
-              }
+            wire::Reader fields(request.payload);
+            const auto buttons = fields.varuint();
+            if (buttons > std::numeric_limits<std::uint8_t>::max()) {
+              throw std::runtime_error("Unsupported input button flags");
+            }
+            const auto angle = fields.f32();
+            const auto distance = fields.f32();
+            const auto field3 = fields.u8();
+            const auto zoom = fields.f32();
+            const sim::PlayerInput input{request.sequence,
+                                         static_cast<std::uint8_t>(buttons),
+                                         angle,
+                                         distance,
+                                         field3,
+                                         zoom};
+            const auto control = core::ConnectionId(
+                state_->control_connection != 0 ? state_->control_connection : connection_);
+            if (auto* world = state_->world; world != nullptr && state_->life.valid() &&
+                                             state_->last_confirmed_tick >= state_->receipt_floor) {
+              world->enqueue_input(control, state_->life, input);
+            } else if (!state_->life.valid() && state_->receipt_floor == 0) {
+              state_->pending_input = input;
             }
           }
-          if (request.command == 25 && request.payload == Bytes{1} && !state_->playing) {
-            // The original Ready button queues request 25 with a single 1.
+          if (request.command == client_command::ready && request.payload == Bytes{1} &&
+              !state_->playing) {
+            // The native Ready button queues its request with a single 1.
             // Entering the world is the authoritative session transition; it
             // is never inferred from a client-side gate or written into the
             // browser. The next publisher tick commits the spawn records.
@@ -1216,8 +1160,9 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               world->enqueue_join(state_->account, core::ConnectionId(connection_));
             }
           }
-          if (request.command == 91 && state_->playing && state_->life.valid()) {
-            // Continue sends 91 before the shared exit request 16.
+          if (request.command == client_command::continue_after_death && state_->playing &&
+              state_->life.valid()) {
+            // Continue precedes the shared leave-run request.
             if (auto* world = state_->world; world != nullptr) {
               const auto* player = world->players().find_life(state_->life);
               if (player != nullptr && player->phase == sim::PlayerPhase::dead) {
@@ -1225,10 +1170,10 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               }
             }
           }
-          if (request.command == 16 && state_->playing) {
+          if (request.command == client_command::leave_run && state_->playing) {
             leave_world();
           }
-          if (request.command == 54) {
+          if (request.command == client_command::select_map) {
             const auto error = select_start_map(wire::Reader(request.payload).varuint());
             if (!error.empty()) {
               economy_feedback.push_back(
@@ -1236,7 +1181,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                    wire::notice_command("Action rejected: " + error)});
             }
           }
-          if (request.command == 62) {
+          if (request.command == client_command::settings) {
             const auto settings = wire::parse_player_settings(request.payload);
             std::vector<store::SavedLoadout> loadouts;
             bool valid = true;
@@ -1275,7 +1220,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               settings_changed = true;
             }
           }
-          if (request.command == 68) {
+          if (request.command == client_command::nickname) {
             // The original title dialog submits its permanent nickname as one
             // C string. Accept it once, persist it, and project the accepted
             // name through the profile and world entity names.
@@ -1298,8 +1243,12 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               }
             }
           }
-          if (request.command == 2 || request.command == 7 || request.command == 10 ||
-              request.command == 12 || request.command == 14 || request.command == 23) {
+          if (request.command == client_command::swap_equipment ||
+              request.command == client_command::craft ||
+              request.command == client_command::select_loadout ||
+              request.command == client_command::equip_from_inventory ||
+              request.command == client_command::assign_secondary ||
+              request.command == client_command::unequip_to_inventory) {
             wire::Reader fields(request.payload);
             const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
             const auto descriptor = [&](std::uint32_t slot) {
@@ -1308,7 +1257,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               return store::EquipmentEntry{slot, type, rarity};
             };
             store::EconomyResult outcome;
-            if (request.command == 7) {
+            if (request.command == client_command::craft) {
               const auto selected = fields.varuint();
               const auto observed = fields.varuint();
               const auto item = descriptor(0);
@@ -1331,10 +1280,12 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               } else {
                 outcome.error = "invalid-craft";
               }
-              // f2108 command 34: bool, source descriptor, outputs, consumed.
-              // Command 59 below supplies the authoritative absolute inventory.
-              auto result =
-                  wire::Writer{}.varuint(34).u8(outcome.success ? 1 : 0).varuint(item.type);
+              // Native craft result: bool, source descriptor, outputs, consumed.
+              // The following profile supplies the authoritative absolute inventory.
+              auto result = wire::Writer{}
+                                .varuint(server_command::craft_result)
+                                .u8(outcome.success ? 1 : 0)
+                                .varuint(item.type);
               if (item.type) {
                 result.u8(static_cast<std::uint8_t>(item.rarity));
               }
@@ -1343,7 +1294,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             } else {
               std::vector<store::EquipmentEntry> items;
               std::optional<std::uint32_t> loadout_index;
-              if (request.command == 10) {
+              if (request.command == client_command::select_loadout) {
                 loadout_index = fields.u8();
                 for (std::uint32_t slot = 0; slot < 20; ++slot) {
                   const auto item = descriptor(slot);
@@ -1358,7 +1309,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               } else {
                 const auto slot = fields.u8();
                 items.push_back(descriptor(slot));
-                if (request.command == 2) {
+                if (request.command == client_command::swap_equipment) {
                   const auto other = fields.u8();
                   items.push_back(descriptor(other));
                 }
@@ -1377,7 +1328,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                 }
               }
               if (valid) {
-                outcome = sessions_.guests_.change_equipment(state_->identity, key, request.command,
+                outcome = sessions_.guests_.change_equipment(state_->identity, key,
+                                                             equipment_operation(request.command),
                                                              items, loadout_index);
               } else {
                 outcome.error = "invalid-equipment";
@@ -1391,14 +1343,16 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                    wire::notice_command("Action rejected: " + outcome.error)});
             }
           }
-          if (request.command == 44 || request.command == 56 || request.command == 95) {
+          if (request.command == client_command::buy_talent ||
+              request.command == client_command::refund_talent ||
+              request.command == client_command::reset_talents) {
             std::optional<std::uint32_t> talent;
-            if (request.command != 95) {
+            if (request.command != client_command::reset_talents) {
               talent = wire::Reader(request.payload).varuint();
             }
             const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
-            const auto outcome = sessions_.guests_.change_talents(state_->identity, key, talent,
-                                                                 request.command != 56);
+            const auto outcome = sessions_.guests_.change_talents(
+                state_->identity, key, talent, request.command != client_command::refund_talent);
             if (outcome.committed) {
               if (state_->world) {
                 state_->world->enqueue_talents(state_->account,
@@ -1452,8 +1406,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
         }
         return {};
       }
-      case 2:
-      case 4: {
+      case transport::client_world_receipt:
+      case transport::client_reliable_receipt: {
         const auto receipt = wire::parse_client_receipt(frame);
         if (receipt.epoch != state_->epoch) {
           ++state_->stale_frames;
@@ -1462,7 +1416,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
         // op4 contains an opaque ciphertext header, not a command sequence.
         // op2 confirms a bounded sent tick; neither changes request_ack.
         ++state_->receipts;
-        if (frame[0] == 2) {
+        if (frame[0] == transport::client_world_receipt) {
           if (receipt.value < state_->receipt_floor) {
             ++state_->older_receipts;
           } else if (receipt.value > state_->world_tick) {
@@ -1980,6 +1934,116 @@ void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t ti
   state_->profile_delivery_tick = tick;
 }
 
+Result Session::resume_world() {
+  // Every projection-bearing snapshot belongs to one physical TCP stream.
+  // Taking over an existing pool must establish the same replay/rebuild barrier
+  // as reconnecting after the last socket closed, before emitting new ticks.
+  state_->publisher_connection = connection_;
+  // A closed socket may have queued a projection the client never read.
+  // Empty ticks alone cannot repair a missed delta/delete/generation, so
+  // an unconfirmed projection is replayed or rebuilt below. Reliable
+  // identity/profile commands remain one-time effects.
+  const auto next_tick = [this] {
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("World tick exhausted");
+    }
+    return ++state_->world_tick;
+  };
+  if (state_->last_confirmed_tick < state_->last_projection_tick) {
+    // A consumer that confirmed a tick keeps its retained world, so the
+    // resume replays the unconfirmed projections with their original
+    // ticks and in commit order. The native reader skips an already-read
+    // tick, including when the previous publisher delivered it before its
+    // receipt arrived. A new tick for an old record would apply it twice.
+    std::vector<Bytes> replay;
+    if (state_->last_confirmed_tick >= 1 && !state_->pending.empty()) {
+      for (const auto& entry : state_->pending) {
+        replay.push_back(wire::snapshot_frame(state_->epoch, entry.tick, state_->request_ack,
+                                              entry.deleted, entry.records, entry.commands));
+      }
+      // A fresh heartbeat acknowledges this physical socket after every
+      // retained projection has been queued on its ordered stream.
+      replay.push_back(
+          wire::snapshot_frame(state_->epoch, next_tick(), state_->request_ack, {}, {}));
+      ++state_->resync_count;
+    } else {
+      // Nothing was confirmed, so the consumer may hold no world at all.
+      // Delete every handle this world can own and reinstall the current
+      // state; the original delete path refuses generations the consumer
+      // never held, so the rebuild is safe in both cases.
+      const bool reset_transition = state_->transfer_pending ||
+          std::any_of(state_->pending.begin(), state_->pending.end(),
+                      [](const auto& entry) { return !entry.commands.empty(); });
+      state_->pending.clear();
+      // current_world_records already installs the spawned player when
+      // the session crossed Ready, so a queued spawn must not duplicate
+      // that full record on the next publisher tick.
+      state_->spawn_pending = false;
+      state_->start_page_pending = false;
+      state_->start_page_map_pending = false;
+      ++state_->full_resyncs;
+      ++state_->resync_count;
+      state_->last_projection_tick = next_tick();
+      std::vector<std::uint32_t> rebuild_deleted{32769, 65537, 32770, 32771,
+                                                 state_->entity_handle};
+      rebuild_deleted.insert(rebuild_deleted.end(), state_->pending_deletions.begin(),
+                             state_->pending_deletions.end());
+      state_->pending_deletions.clear();
+      state_->transfer_pending = false;
+      state_->transfer_animation = LogicalSession::TransferAnimation::none;
+      state_->transfer_source_petals.clear();
+      state_->receipt_floor = state_->world_tick;
+      rebuild_deleted.insert(rebuild_deleted.end(), state_->portal_handles.begin(),
+                            state_->portal_handles.end());
+      state_->portal_handles.clear();
+      for (const auto& [entity, handle] : state_->wire_handles) {
+        (void)entity;
+        rebuild_deleted.push_back(handle);
+      }
+      clear_petal_slots(*state_, rebuild_deleted);
+      state_->wire_handles.clear();
+      state_->last_positions.clear();
+      state_->last_health.clear();
+      state_->last_entities.clear();
+      state_->last_equipment.clear();
+      state_->last_talents.clear();
+      state_->retiring_entities.clear();
+      recycle_wire_handles(*state_, rebuild_deleted);
+      auto rebuilt = current_world_records(*state_);
+      if (auto* world = state_->world;
+          world != nullptr && state_->playing && !state_->fixture_mode) {
+        rebuilt = world_baseline_records(*state_, true);
+      }
+      replay.push_back(wire::snapshot_frame(
+          state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt,
+          reset_transition ? std::vector<Bytes>{wire::warp_transition_command(false)}
+                           : std::vector<Bytes>{}));
+    }
+    if (state_->profile_delivery_tick != 0) {
+      const std::array<wire::ReliableCommand, 1> profile{{
+          {++state_->reliable_sequence, wire::profile_command(stored_profile(
+                                            sessions_.guests_, *state_, sessions_.router_))},
+      }};
+      replay.insert(replay.begin(), wire::reliable_frame(state_->epoch, profile));
+      state_->profile_delivery_tick = state_->world_tick;
+    }
+    // The stateful codec must see exactly the order delivered on this
+    // physical socket, including the profile prepended above.
+    for (auto& logical_frame : replay) {
+      logical_frame = codec_.encode_server(logical_frame);
+    }
+    sent_ += replay.size();
+    return {std::move(replay), false, {}};
+  }
+  // The consumer confirmed everything sent so far; it only needs the
+  // next ordered tick to continue its retained world.
+  ++sent_;
+  return {{codec_.encode_server(
+              wire::snapshot_frame(state_->epoch, next_tick(), state_->request_ack, {}, {}))},
+          false,
+          {}};
+}
+
 bool Session::publishes() const {
   return identified_ && !closed_ && !state_->connections.empty() &&
          *state_->connections.begin() == connection_;
@@ -2005,6 +2069,9 @@ Result Session::tick() {
             {}};
   }
   sync_world();
+  if (state_->publisher_connection != connection_) {
+    return resume_world();
+  }
   if (state_->start_page_pending) {
     if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
       throw std::runtime_error("World tick exhausted");

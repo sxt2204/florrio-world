@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / 'tools/recording'))
 from analyze import api_frames, cdp_frames, decoded_frames, entity_rows, radii_report, read_events
 from entities import full_record, scan_records, sparse_record, world_header
 from protocol import Codec, DecodeError, Reader, decompress_lz4, unpack_server
+from versions import CURRENT, LEGACY, LEGACY_BUILD
 
 
 def vu(value):
@@ -46,21 +47,25 @@ def api_part(sequence, ordinal, part, pieces, data, size):
 
 
 class CodecTests(unittest.TestCase):
-    def test_all_476_original_wasm_golden_samples(self):
-        fixture = json.loads((ROOT / 'docs/protocol/fixtures/codec-original.json').read_text())
-        count = 0
-        for sample in fixture['samples']:
-            if not sample['acceptedByLocalPolicy']:
-                continue
-            operation = sample['operation']
-            direction = 'client-to-server' if operation.endswith('_client') else 'server-to-client'
-            codec = Codec(sample['before'])
-            result = codec.transform(bytes.fromhex(sample['inputHex']), direction,
-                                     inverse=operation.startswith('decode'))
-            self.assertEqual(result.hex(), sample['outputHex'], operation)
-            self.assertEqual(codec.states, sample['after'], operation)
-            count += 1
-        self.assertEqual(count, 476)
+    def test_all_952_original_wasm_golden_samples_from_both_builds(self):
+        fixtures = ((LEGACY, 'reference/2026-12-04/evidence/client-update/'
+                             'baseline-fixtures/codec-original.json'),
+                    (CURRENT, 'docs/protocol/fixtures/codec-original.json'))
+        for spec, path in fixtures:
+            fixture = json.loads((ROOT / path).read_text())
+            count = 0
+            for sample in fixture['samples']:
+                if not sample['acceptedByLocalPolicy']:
+                    continue
+                operation = sample['operation']
+                direction = 'client-to-server' if operation.endswith('_client') else 'server-to-client'
+                codec = Codec(sample['before'], build=spec)
+                result = codec.transform(bytes.fromhex(sample['inputHex']), direction,
+                                         inverse=operation.startswith('decode'))
+                self.assertEqual(result.hex(), sample['outputHex'], (spec.build_hash, operation))
+                self.assertEqual(codec.states, sample['after'], (spec.build_hash, operation))
+                count += 1
+            self.assertEqual(count, 476)
 
     def test_invalid_frame_does_not_advance_state(self):
         codec = Codec()
@@ -101,12 +106,12 @@ class RecordingTests(unittest.TestCase):
         events.extend([frame_event(3, 'a', a.transform(logical[0], 'server-to-client', False)),
                        frame_event(4, 'b', b.transform(logical[0], 'server-to-client', False)),
                        frame_event(5, 'a', a.transform(logical[1], 'server-to-client', False))])
-        frames = list(decoded_frames(events))
+        frames = list(decoded_frames(events, build=LEGACY))
         self.assertEqual([frame['logical'] for frame in frames], [logical[0], logical[0], logical[1]])
         self.assertEqual(frames[0]['codecAfter'], frames[1]['codecAfter'])
         text = frame_event(6, 'a', b'hello')
         text['params']['response'].update(opcode=1, payloadData='你好')
-        result = list(decoded_frames([created('a'), text]))[0]
+        result = list(decoded_frames([created('a'), text], build=LEGACY))[0]
         self.assertFalse(result['decoded'])
         self.assertEqual(result['data'], '你好'.encode())
 
@@ -115,7 +120,7 @@ class RecordingTests(unittest.TestCase):
         encoded = codec.transform(b'\x03x\0', 'server-to-client', False)
         events = [created('a'), frame_event(2, 'a', b'', 'client-to-server'),
                   frame_event(3, 'a', b'\x01xx', 'client-to-server'), frame_event(4, 'a', encoded)]
-        frames = list(decoded_frames(events))
+        frames = list(decoded_frames(events, build=LEGACY))
         self.assertIn('empty frame', frames[0]['error'])
         self.assertIn('earlier missing', frames[1]['error'])
         self.assertEqual(frames[2]['logical'], b'\x03x\0')
@@ -151,7 +156,8 @@ class RecordingTests(unittest.TestCase):
             path = Path(directory) / 'events.ndjson'
             path.write_text(''.join(json.dumps(event) + '\n' for event in events))
             result = subprocess.run([sys.executable, str(ROOT / 'tools/recording/analyze.py'),
-                                     'frames', directory, '--from-ms', '30', '--hex'],
+                                     'frames', directory, '--from-ms', '30', '--hex',
+                                     '--build', LEGACY_BUILD],
                                     check=True, capture_output=True, text=True)
             rows = [json.loads(line) for line in result.stdout.splitlines()]
             self.assertEqual(len(rows), 1)

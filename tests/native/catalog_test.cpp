@@ -101,7 +101,7 @@ void petal_reload_contract(const w::WorldCatalog& catalog) {
   check(catalog.petal(w::Petal::rose).rarities[w::Rarity::ultra]->activation_seconds == 1.5,
         "unchanged activationTime survives the client export delta compression");
   const auto source = core::read_text_file(
-      std::string(WORLD_SOURCE_ROOT) + "/reference/2026-11-30/exports/petals.jsonl",
+      std::string(WORLD_SOURCE_ROOT) + "/reference/2026-12-04/exports/petals.jsonl",
       8 * 1024 * 1024);
   std::size_t offset{};
   std::size_t checked{};

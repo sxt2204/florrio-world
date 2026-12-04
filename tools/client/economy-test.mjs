@@ -6,6 +6,7 @@ import path from 'node:path';
 import { launchBrowser, observedPage } from './browser.mjs';
 import { startWorldHost } from './serve.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { observeNativeUi, skipNativePasskey } from './native-ui.mjs';
 
 // Real frozen-client controls; SQLite is used only to seed/read the isolated fixture.
 const temporary = await mkdtemp(path.join(os.tmpdir(), 'world-economy-browser-'));
@@ -37,6 +38,7 @@ const browser = await launchBrowser();
 try {
   const observed = await observedPage(browser, host.url);
   const { page } = observed;
+  await observeNativeUi(page);
   const until = async (read, predicate, description) => {
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
@@ -57,7 +59,8 @@ try {
       Boolean,
       'guest login',
     );
-    await click(640, 415);
+    await click(640, 397);
+    await skipNativePasskey(page);
     await until(
       () => page.evaluate(() => window.__worldProbe.labels.includes('Ready')),
       Boolean,
@@ -97,7 +100,8 @@ try {
   );
   await page.waitForTimeout(400);
   await drag([239, 846], [506, 801]);
-  assert.deepEqual(equipment()[0], [0, 5, 0]);
+  await until(equipment, items => JSON.stringify(items[0]) === JSON.stringify([0, 5, 0]),
+    'inventory drag commits the primary Rose');
   assert.equal(count(0), 1);
   await drag([506, 801], [545, 858]);
   assert.deepEqual(equipment().at(-1), [5, 5, 0]);

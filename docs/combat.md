@@ -1,6 +1,6 @@
 # W2 基础战斗与提交顺序
 
-本章对应 G4/W2.5–6。`server/world/world_instance.*` 处理权威模拟，wire 层只消费视图与有界事件。实体身份与显示数值来自 [当前内容目录](catalog.md)：118 花瓣 / 83 怪物 ID；行为族与 AI 仍按本文的 LOCAL-CHOICE 边界执行。当前 build 仍为冻结的 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。本文所有战斗数字、时序、奖励和竞争规则均为 **LOCAL-CHOICE**；目录 tooltip 只证明显示数字，官方服务端算法仍 UNKNOWN。参数逐项登记在 `data/catalog/catalog.json#localSimulation` 与 `data/rules/rules.json`，不得将本地浏览器通过写成官方战斗校准通过。
+本章对应 G4/W2.5–6。`server/world/world_instance.*` 处理权威模拟，wire 层只消费视图与有界事件。实体身份与显示数值来自 [当前内容目录](catalog.md)：118 花瓣 / 83 怪物 ID；行为族与 AI 仍按本文的 LOCAL-CHOICE 边界执行。当前客户端 build 为 `367f7f58cf1d58cdab9c5375804f83d84adb471f`。本次迁移同步更新协议与原生显示，目录导出与旧版相同。本文所有战斗数字、时序、奖励和竞争规则均为 **LOCAL-CHOICE**；目录 tooltip 只证明显示数字，官方服务端算法仍 UNKNOWN。参数逐项登记在 `data/catalog/catalog.json#localSimulation` 与 `data/rules/rules.json`，不得将本地浏览器通过写成官方战斗校准通过。
 
 ## 暂定 tick 相位
 

@@ -3,7 +3,7 @@
   "observedDate": "2026-12-04",
   "timezone": "Asia/Shanghai",
   "releaseDate": "unknown",
-  "scope": "Compatibility audit only; no application migration or updated-client end-to-end validation performed.",
+  "scope": "Application migrated to the frozen 2026-12-04 client; local compatibility acceptance passed. Passkey authentication remains unsupported.",
   "builds": {
     "old": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
     "new": "367f7f58cf1d58cdab9c5375804f83d84adb471f"
@@ -433,7 +433,7 @@
       {
         "old": 65,
         "new": 2,
-        "payloadAndMeaning": "u8, f32, f32, u8, f32; movement/input, still 14 bytes",
+        "payloadAndMeaning": "varuint buttons, f32 angle, f32 distance, u8 field3, f32 zoom; normally 14 bytes; complete varuint boundary retained",
         "newWriter": "f1976",
         "newWatOpcodeLine": 814447
       },
@@ -469,12 +469,14 @@
     "additionalAutomaticClientCommand": {
       "old": 61,
       "new": 72,
-      "status": "Outside existing parser coverage; payload/handling not fully recovered in this audit"
+      "status": "Recovered single C string boundary; parsed as world_loaded and acknowledged",
+      "payload": "cstring resource",
+      "newWriter": "f1434 -> f547"
     },
     "warning": "Command IDs occupy different namespaces from transport opcodes, world fields, and profile extension tags."
   },
   "world": {
-    "note": "Static matched branches for all 44 tags currently used by the three server projection headers. Line numbers are function-local in agent-wire-old-world-f1412.wat and agent-wire-new-world-f1434.wat. Slot health/index semantics verified independently against original renderer old f2074→new f2385; flower flags/gaze against old f874→new f879; clock fields against singleton branch read/store layout. Sparse streams require ascending NEW tags and recomputed XOR-1 deltas. These are protocol mappings, not changes to the application.",
+    "note": "Static matched branches for all 44 tags currently used by the three server projection headers. Line numbers are function-local in agent-wire-old-world-f1412.wat and agent-wire-new-world-f1434.wat. Slot health/index semantics verified independently against original renderer old f2074→new f2385; flower flags/gaze against old f874→new f879; clock fields against singleton branch read/store layout. Sparse streams require ascending NEW tags and recomputed XOR-1 deltas. These mappings are applied by the version-bound protocol constants and ordered sparse writers.",
     "tags": [
       {
         "old": 1,
@@ -766,7 +768,7 @@
       },
       {
         "old": 31,
-        "new": 27,
+        "new": 28,
         "meaning": "render flags",
         "oldFunction": 1412,
         "oldLines": [
@@ -775,14 +777,15 @@
         ],
         "newFunction": 1434,
         "newLines": [
-          32231,
-          32277
+          32278,
+          32324
         ],
-        "status": "matched; payload primitive type retained; local component storage reordered"
+        "status": "matched; payload primitive type retained; local component storage reordered",
+        "semanticVerification": "Original decoder destination paired with renderer consumer; supersedes near-identical normalized candidate matching"
       },
       {
         "old": 32,
-        "new": 28,
+        "new": 27,
         "meaning": "render layer",
         "oldFunction": 1412,
         "oldLines": [
@@ -791,10 +794,11 @@
         ],
         "newFunction": 1434,
         "newLines": [
-          32278,
-          32324
+          32231,
+          32277
         ],
-        "status": "matched; payload primitive type retained; local component storage reordered"
+        "status": "matched; payload primitive type retained; local component storage reordered",
+        "semanticVerification": "Original decoder destination paired with renderer consumer; supersedes near-identical normalized candidate matching"
       },
       {
         "old": 35,
@@ -1006,28 +1010,12 @@
       },
       {
         "old": 84,
-        "new": 43,
+        "new": 44,
         "meaning": "projectile attached source",
         "oldFunction": 1412,
         "oldLines": [
           50663,
           50970
-        ],
-        "newFunction": 1434,
-        "newLines": [
-          36307,
-          36614
-        ],
-        "status": "matched; payload primitive type retained; local component storage reordered"
-      },
-      {
-        "old": 85,
-        "new": 44,
-        "meaning": "petal owner",
-        "oldFunction": 1412,
-        "oldLines": [
-          50971,
-          51278
         ],
         "newFunction": 1434,
         "newLines": [
@@ -1037,8 +1025,25 @@
         "status": "matched; payload primitive type retained; local component storage reordered"
       },
       {
+        "old": 85,
+        "new": 43,
+        "meaning": "petal owner",
+        "oldFunction": 1412,
+        "oldLines": [
+          50971,
+          51278
+        ],
+        "newFunction": 1434,
+        "newLines": [
+          36307,
+          36614
+        ],
+        "status": "matched; payload primitive type retained; local component storage reordered",
+        "semanticVerification": "Original decoder destination paired with renderer consumer; supersedes near-identical normalized candidate matching"
+      },
+      {
         "old": 86,
-        "new": 59,
+        "new": 35,
         "meaning": "mob state",
         "oldFunction": 1412,
         "oldLines": [
@@ -1047,10 +1052,11 @@
         ],
         "newFunction": 1434,
         "newLines": [
-          40013,
-          40059
+          33168,
+          33214
         ],
-        "status": "matched; payload primitive type retained; local component storage reordered"
+        "status": "matched; payload primitive type retained; local component storage reordered",
+        "semanticVerification": "Original component getter paired with renderer consumer; see semantic-field-corrections.json"
       },
       {
         "old": 88,
@@ -1118,7 +1124,7 @@
       },
       {
         "old": 94,
-        "new": 62,
+        "new": 68,
         "meaning": "camera y",
         "oldFunction": 1412,
         "oldLines": [
@@ -1127,14 +1133,14 @@
         ],
         "newFunction": 1434,
         "newLines": [
-          40134,
-          40249
+          41030,
+          41143
         ],
         "status": "matched; payload primitive type retained; local component storage reordered"
       },
       {
         "old": 95,
-        "new": 68,
+        "new": 62,
         "meaning": "camera x",
         "oldFunction": 1412,
         "oldLines": [
@@ -1143,8 +1149,8 @@
         ],
         "newFunction": 1434,
         "newLines": [
-          41030,
-          41143
+          40134,
+          40249
         ],
         "status": "matched; payload primitive type retained; local component storage reordered"
       },
@@ -1166,7 +1172,7 @@
       },
       {
         "old": 102,
-        "new": 35,
+        "new": 59,
         "meaning": "native extra render state flags",
         "oldFunction": 1412,
         "oldLines": [
@@ -1175,10 +1181,11 @@
         ],
         "newFunction": 1434,
         "newLines": [
-          33168,
-          33214
+          40013,
+          40059
         ],
-        "status": "matched; payload primitive type retained; local component storage reordered"
+        "status": "matched; payload primitive type retained; local component storage reordered",
+        "semanticVerification": "Original component getter paired with renderer consumer; see semantic-field-corrections.json"
       }
     ],
     "entityHeader": {
@@ -1329,7 +1336,8 @@
       "serverUnknownCredential": 34,
       "serverSuccessProfile": 24
     },
-    "credentialResponseCommandAndPayload": "Not fully recovered; this is not a complete authentication specification."
+    "credentialResponseCommandAndPayload": "Not fully recovered; this is not a complete authentication specification.",
+    "supported": false
   },
   "levelVerification": {
     "xp": {
@@ -1394,10 +1402,10 @@
     }
   },
   "evidence": {
-    "directory": "data/local/client-update-2026-12-04",
-    "gitIgnored": true,
+    "directory": "reference/2026-12-04/evidence/client-update",
+    "gitIgnored": false,
     "originalOldWasm": "reference/2026-11-30/client.wasm",
-    "originalNewWasm": "data/local/client-update-2026-12-04/new/client.wasm",
+    "originalNewWasm": "reference/2026-12-04/client.wasm",
     "reaNewEvidenceId": "ev_9202cbadd9bab99ac8509cdd79842c5b403e615a2a47906b5efcecc3abd613c3",
     "reaValidation": "valid",
     "newWatSha256": "df14f91b1937086128667bbadd429515517a94d669e0c34226c1a8708b130b8a",
@@ -1418,12 +1426,125 @@
       "agent-wire-world-field-matches.json",
       "rea-new.json",
       "rea-new-authorized.json"
-    ]
+    ],
+    "archiveInventory": "reference/2026-12-04/evidence/archive-inventory.json",
+    "validationDirectory": "reference/2026-12-04/evidence/validation",
+    "validationArchiveInventory": "reference/2026-12-04/evidence/validation/archive-inventory.json",
+    "snapshotIntegrityManifest": "reference/2026-12-04/evidence/integrity-manifest.json",
+    "archiveVerification": "reference/2026-12-04/evidence/archive-verification.json",
+    "snapshotIntegritySha256": "6267a23ae47d0fa8d85761059f53743f838ef25dae48fc0fc2ad3386cb15c679"
   },
   "limitations": [
-    "No updated-client local-server end-to-end gameplay test.",
     "Not a complete mapping of unused world fields or unused reliable commands.",
     "Catalog equality does not establish all gameplay or rendering implementations are unchanged.",
     "Full Passkey credential submission and server validation protocol not recovered."
-  ]
+  ],
+  "semanticFieldCorrections": {
+    "attached_source": 44,
+    "petal_owner": 43,
+    "render_flags": 28,
+    "render_layer": 27,
+    "web_flags": 59,
+    "mob_state": 35,
+    "camera_x": 62,
+    "camera_y": 68
+  },
+  "validation": {
+    "status": "passed",
+    "nativeTests": {
+      "passed": 19,
+      "total": 19,
+      "evidence": "reference/2026-12-04/evidence/validation/tmp/florrio-update-native-verified.log"
+    },
+    "javascriptTests": {
+      "passed": 21,
+      "total": 21,
+      "evidence": "reference/2026-12-04/evidence/validation/tmp/florrio-update-unit.log"
+    },
+    "browserTests": {
+      "passed": 42,
+      "total": 42,
+      "evidence": "reference/2026-12-04/evidence/client-update/browser-acceptance.json",
+      "method": "39 cases from the full run; three corrected harness cases passed separate reruns, with all raw reports preserved."
+    },
+    "browserPassed": [
+      "W3-map-training_grounds",
+      "W3-map-garden",
+      "W3-map-desert",
+      "W3-map-ocean",
+      "W3-map-jungle",
+      "W3-map-ant_hell",
+      "W3-map-sewers",
+      "W3-map-factory",
+      "W3-rescue",
+      "W3-checkpoint",
+      "W3-static-edges",
+      "W3-portals",
+      "W3-transfer-reconnect",
+      "W2-recorded-dandelion",
+      "W2-recorded-poison",
+      "W2-recorded-shovel",
+      "W2-recorded-native",
+      "W2-flower-mobs",
+      "W3-gallery",
+      "W2-abandon",
+      "W2-01",
+      "W2-02",
+      "W2-03",
+      "W2-04",
+      "W2-drop-flight",
+      "W2-05",
+      "W2-06",
+      "W2-07",
+      "W2-08",
+      "W1-boot",
+      "W1-start",
+      "W1-chat",
+      "W1-idle",
+      "W1-identity",
+      "W1-discovery-failure",
+      "W1-reconnect",
+      "W1-world",
+      "W1-unconfirmed",
+      "W1-rebuild",
+      "W1-wrong-build",
+      "W2-G2",
+      "W2-G3"
+    ],
+    "standalone": {
+      "status": "passed",
+      "nativePassed": 19,
+      "nativeTotal": 19,
+      "productionDevelopmentRoutes": 0,
+      "evidence": "reference/2026-12-04/evidence/validation/reports/local/w2-g0g1/standalone.json"
+    },
+    "reference": {
+      "status": "passed",
+      "files": 289
+    },
+    "additionalOriginalUiEvidence": [
+      "reference/2026-12-04/evidence/client-update/passkey-skip/report.json",
+      "reference/2026-12-04/evidence/validation/reports/local/faces/report.json",
+      "reference/2026-12-04/evidence/validation/reports/local/wearables/report.json",
+      "reference/2026-12-04/evidence/client-update/browser-economy.json",
+      "reference/2026-12-04/evidence/client-update/browser-name.json",
+      "reference/2026-12-04/evidence/client-update/browser-talents.json",
+      "reference/2026-12-04/evidence/client-update/browser-feedback.json",
+      "reference/2026-12-04/evidence/client-update/browser-worm.json",
+      "reference/2026-12-04/evidence/client-update/browser-world-features.json"
+    ],
+    "evidenceArchive": {
+      "status": "passed",
+      "originalFilesVerified": 1909,
+      "snapshotFilesExcludingIntegrityManifest": 1963,
+      "evidence": "reference/2026-12-04/evidence/archive-verification.json"
+    },
+    "legacySnapshotUnchanged": true,
+    "gitDiffCheck": "passed"
+  },
+  "constantSources": {
+    "server": "server/wire/protocol.hpp",
+    "tools": "tools/client/protocol.mjs",
+    "runtime": "tools/client/runtime-layout.mjs"
+  }
 }

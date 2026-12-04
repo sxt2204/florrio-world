@@ -3,6 +3,8 @@ import path from 'node:path';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { codec, transport } from './protocol.mjs';
+import { codecLayout } from './runtime-layout.mjs';
 import { root } from './verify.mjs';
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
@@ -11,8 +13,8 @@ import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 // buffer and independent state per observed physical socket. No live socket,
 // ECS, request queue, Ready flag or application handler is altered.
 export async function decodeObservedFrames(page) {
-  return page.evaluate(() => {
-    const table = Module.asm.ug;
+  return page.evaluate(({ codec, codecLayout }) => {
+    const table = Module.asm[codecLayout.tableExport];
     const statesByConnection = new Map();
     const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
     const result = [];
@@ -27,7 +29,7 @@ export async function decodeObservedFrames(page) {
     for (const event of window.__worldProbe.events) {
       if (event.event !== 'frame' || !gameConnections.has(event.connection)) continue;
       const input = Uint8Array.from(event.hex.match(/../g) ?? [], (byte) => parseInt(byte, 16));
-      const before = statesByConnection.get(event.connection) ?? [4281823865, 3959373176];
+      const before = statesByConnection.get(event.connection) ?? [codec.client_tx_initial, codec.client_rx_initial];
       const payload = Module._malloc(Math.max(1, input.length));
       const states = Module._malloc(8);
       const argument = Module._malloc(16);
@@ -35,7 +37,7 @@ export async function decodeObservedFrames(page) {
         Module.HEAPU8.set(input, payload);
         Module.HEAPU32.set(before, states >>> 2);
         Module.HEAPU32.set([payload, input.length, states, 1], argument >>> 2);
-        table.get(event.direction === 'client-to-server' ? 1523 : 1524)(argument);
+        table.get(event.direction === 'client-to-server' ? codecLayout.clientCodecSlot : codecLayout.serverCodecSlot)(argument);
         const after = Array.from(Module.HEAPU32.slice(states >>> 2, (states >>> 2) + 2));
         statesByConnection.set(event.connection, after);
         const logical = Module.HEAPU8.slice(payload, payload + input.length);
@@ -56,7 +58,7 @@ export async function decodeObservedFrames(page) {
       }
     }
     return result;
-  });
+  }, { codec, codecLayout });
 }
 
 async function waitUntil(read, predicate, description, timeout = 15000) {
@@ -92,7 +94,7 @@ export async function runReconnectCase({ browser, host, output }) {
           event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0'),
       ),
     );
-    if (!connected) await page.mouse.click(640, 415);
+    if (!connected) await page.mouse.click(640, 397);
     await waitUntil(
       () => readRuntime(page),
       (value) => Boolean(value.localPlayerId),
@@ -180,11 +182,11 @@ export async function runReconnectCase({ browser, host, output }) {
     );
     frames = await decodeObservedFrames(page);
     const connectionTokens = frames.filter(
-      (frame) => frame.direction === 'server-to-client' && frame.opcode === 3,
+      (frame) => frame.direction === 'server-to-client' && frame.opcode === transport.connection_token,
     );
     const resumes = frames.filter(
       (frame) =>
-        frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 49,
+        frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === transport.resume_hello,
     );
     assert.ok(connectionTokens.length >= 1, 'Original consumer never received a connection token');
     assert.ok(resumes.length >= 1, 'Original writer did not send op49 after normal physical close');
@@ -195,7 +197,7 @@ export async function runReconnectCase({ browser, host, output }) {
     assert.ok(
       !frames.some(
         (frame) =>
-          frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === 48,
+          frame.sequence > marker && frame.direction === 'client-to-server' && frame.opcode === transport.guest_hello,
       ),
       'Physical reconnect recreated an account session instead of resuming the group',
     );
@@ -218,7 +220,7 @@ export async function runReconnectCase({ browser, host, output }) {
     assert.equal(runtime.observer.dropped, 0, 'Observation buffer overflow');
     assert.equal(runtime.errorDialog, false, 'Original error dialog became visible');
     const resumed = gameSessions(after)[0].session;
-    // Periodic input (65) and renderer telemetry (53) may arrive on either side
+    // Periodic input and renderer telemetry may arrive on either side
     // of reconnect; exclude both when checking one-time startup/Ready effects.
     assert.equal(
       resumed.acceptedRequests - resumed.inputRequests - resumed.scaleTelemetryRequests,

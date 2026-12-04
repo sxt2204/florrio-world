@@ -1,6 +1,7 @@
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { runtimeLayout } from './runtime-layout.mjs';
 const host = await startWorldHost({
   nativeBinary: new URL('../../build/world/native/world_host_dev', import.meta.url).pathname,
 });
@@ -14,7 +15,7 @@ try {
   debuggerSession.on('Debugger.scriptParsed', async (script) => {
     if (script.scriptLanguage !== 'WebAssembly' && !script.url.startsWith('wasm:')) return;
     console.log('wasm-script', JSON.stringify(script));
-    for (const columnNumber of [0xf05a7, 0xfd1e2, 0xfd1f4, 0xff782])
+    for (const columnNumber of Object.values(runtimeLayout.debugger))
       console.log(
         'breakpoint',
         await debuggerSession
@@ -43,20 +44,7 @@ try {
             ownProperties: true,
           });
           const values = {};
-          for (const property of properties.result.filter((p) =>
-            [
-              '$var1',
-              '$var2',
-              '$var3',
-              '$var5',
-              '$var7',
-              '$var9',
-              '$var10',
-              '$var21',
-              '$var25',
-              '$var30',
-            ].includes(p.name),
-          )) {
+          for (const property of properties.result.filter((p) => /^\$var\d+$/.test(p.name) && p.value?.objectId)) {
             const detail = await debuggerSession.send('Runtime.getProperties', {
               objectId: property.value.objectId,
               ownProperties: true,
@@ -70,12 +58,12 @@ try {
             ]),
           );
           console.log('local-values', JSON.stringify(numbers));
-          if (event.callFrames[0].location.columnNumber === 0xf05a7 && numbers.$var9 > 200) {
+          if (event.callFrames[0].location.columnNumber === runtimeLayout.debugger.worldReaderQueue && numbers.$var9 > 200) {
             console.log(
-              'queue-memory',
+              'world-reader-memory',
               JSON.stringify(
                 await debuggerSession.send('Runtime.evaluate', {
-                  expression: `JSON.stringify({at:performance.now(),bytes:Array.from(Module.HEAPU8.slice(${numbers.$var7},${numbers.$var7 + 40})),queue:Array.from(Module.HEAPU32.slice((5277400+1824)>>>2,(5277400+1856)>>>2))})`,
+                  expression: `JSON.stringify({at:performance.now(),maxTick:Module.HEAPU32[(${runtimeLayout.globals.world}+${runtimeLayout.world.maxTick})>>>2],latestTick:Module.HEAPU32[(${runtimeLayout.globals.world}+${runtimeLayout.world.latestTick})>>>2],requestAck:Module.HEAPU32[(${runtimeLayout.globals.world}+${runtimeLayout.world.requestAck})>>>2]})`,
                   returnByValue: true,
                 }),
               ),
@@ -88,23 +76,23 @@ try {
   });
   await debuggerSession.send('Debugger.enable');
   await debuggerSession.send('Debugger.setPauseOnExceptions', { state: 'all' });
-  await page.evaluate(() => {
+  await page.evaluate(layout => {
     window.__gateDraw = {};
     const original = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
       const u32 = (a) => Module.HEAPU32[a >>> 2],
-        root = 5277400;
-      const ptr = u32(root + 1112),
+        root = layout.globals.world;
+      const ptr = u32(root + layout.world.views),
         gate = ptr ? u32(ptr) : 0;
       window.__gateDraw[String(text)] = {
         at: performance.now(),
-        active: Module.HEAPU8[5277392],
-        count: u32(root + 1104),
+        active: Module.HEAPU8[layout.globals.active],
+        count: u32(root + layout.world.viewCount),
         gate,
-        flags: gate ? Module.HEAPU8[gate + 44] : null,
-        profile: Module.HEAPU8[5441058],
-        ready: Module.HEAPU8[5441048],
-        uiAlpha: [5104604, 5104680, 5104752, 5104824].map((a) => Module.HEAPF32[a >>> 2]),
+        flags: gate ? Module.HEAPU8[gate + layout.view.flags] : null,
+        profile: Module.HEAPU8[layout.globals.profileReady],
+        ready: Module.HEAPU8[layout.globals.connected],
+        uiAlpha: layout.loadingUi.alpha.map((a) => Module.HEAPF32[a >>> 2]),
       };
       return original.call(this, text, ...args);
     };
@@ -112,22 +100,22 @@ try {
     CanvasRenderingContext2D.prototype.drawImage = function (...args) {
       if (this.canvas.id === 'canvas') {
         const u32 = (a) => Module.HEAPU32[a >>> 2],
-          ptr = u32(5278512),
+          ptr = u32(layout.globals.world + layout.world.views),
           gate = ptr ? u32(ptr) : 0;
         window.__lastCanvasDraw = {
           at: performance.now(),
           gate,
-          flags: gate ? Module.HEAPU8[gate + 44] : null,
+          flags: gate ? Module.HEAPU8[gate + layout.view.flags] : null,
           alpha: this.globalAlpha,
         };
       }
       return draw.apply(this, args);
     };
-  });
+  }, runtimeLayout);
   await page.waitForTimeout(700);
   await page.screenshot({ path: 'reports/local/w1-debug/before.png' });
   console.log('labels-before', (await readRuntime(page)).observer.labels);
-  await page.mouse.click(640, 415);
+  await page.mouse.click(640, 397);
   await page.waitForTimeout(4000);
   console.log(
     'project-result',
@@ -136,48 +124,51 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'reports/local/w1-debug/after.png' });
   const state = await readRuntime(page);
-  const world = await page.evaluate(() => {
-    const root = 5277400,
+  const world = await page.evaluate(layout => {
+    const root = layout.globals.world,
       u32 = (address) => Module.HEAPU32[address >>> 2];
-    const chunk = u32(root + 1512),
-      entity = chunk ? chunk + 408 : 0;
-    const transform = entity ? u32(entity + 72) : 0;
-    const gate = u32(root + 1112) ? u32(u32(root + 1112)) : 0;
+    const chunk = u32(root + layout.world.entityChunks),
+      entity = chunk ? chunk + layout.entity.bytes : 0;
+    const transform = entity ? u32(entity + layout.entity.transform) : 0;
+    const gate = u32(root + layout.world.views) ? u32(u32(root + layout.world.views)) : 0;
     return {
-      active: Module.HEAPU8[5277392],
+      active: Module.HEAPU8[layout.globals.active],
       root,
-      gateCount: u32(root + 1104),
-      gatePointer: u32(root + 1112),
-      uiGateBytes: [5429224, 5429216, 5298052, 5297993, 5429275, 5440865, 5440866, 5476968].map(
+      gateCount: u32(root + layout.world.viewCount),
+      gatePointer: u32(root + layout.world.views),
+      uiGateBytes: [layout.globals.connected, layout.globals.profileInitialized,
+        layout.globals.profileRequested, layout.globals.profileReady,
+        layout.globals.hasPasskey, layout.globals.passkeySkipped].map(
         (a) => [a, Module.HEAPU8[a]],
       ),
-      uiGateWords: [5429268, 5440888].map((a) => [a, u32(a)]),
-      gateFlags: gate ? Module.HEAPU8[gate + 44] : null,
+      uiGateWords: [layout.globals.displayedLevel, layout.globals.selectedLoadout].map((a) => [a, u32(a)]),
+      gateFlags: gate ? Module.HEAPU8[gate + layout.view.flags] : null,
       gateWords: gate ? Array.from(Module.HEAPU32.subarray(gate >>> 2, (gate + 80) >>> 2)) : [],
-      gateFirst: u32(root + 1112) ? u32(u32(root + 1112)) : 0,
-      profile: [5441048, 5441056, 5441057, 5441058].map((a) => Module.HEAPU8[a]),
-      tick: u32(root + 1352),
-      latestTick: u32(root + 1356),
-      ack: u32(root + 1436),
+      gateFirst: gate,
+      profile: [layout.globals.connected, layout.globals.profileInitialized,
+        layout.globals.profileRequested, layout.globals.profileReady].map((a) => Module.HEAPU8[a]),
+      tick: u32(root + layout.world.maxTick),
+      latestTick: u32(root + layout.world.latestTick),
+      ack: u32(root + layout.world.requestAck),
       chunk,
       entity,
-      handle: entity ? u32(entity + 28) : 0,
+      handle: entity ? u32(entity + layout.entity.handle) : 0,
       transform,
-      x: transform ? Module.HEAPF32[(transform + 24) >>> 2] : null,
-      y: transform ? Module.HEAPF32[(transform + 28) >>> 2] : null,
+      x: transform ? Module.HEAPF32[(transform + layout.transform.x) >>> 2] : null,
+      y: transform ? Module.HEAPF32[(transform + layout.transform.y) >>> 2] : null,
     };
-  });
+  }, runtimeLayout);
   console.log('labels-after', state.observer.labels);
   console.log('world', world);
   console.log(
     'draw',
     JSON.stringify(
-      await page.evaluate(() => ({
+      await page.evaluate(layout => ({
         now: performance.now(),
         draw: window.__gateDraw,
         last: window.__lastCanvasDraw,
-        uiAlpha: [5104604, 5104680, 5104684, 5104752, 5104824].map((a) => Module.HEAPF32[a >>> 2]),
-      })),
+        uiAlpha: [...layout.loadingUi.alpha, layout.loadingUi.connectingAuxiliary].map((a) => Module.HEAPF32[a >>> 2]),
+      }), runtimeLayout),
       null,
       2,
     ),

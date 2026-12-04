@@ -1,6 +1,6 @@
 # 持续生态、检查点与单进程迁移（W3.3–W3.6）
 
-本实现读取冻结 build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3` 的地图语义，普通八图由独立 `WorldInstance` 运行。地图输入与对象覆盖见 [world-maps.md](world-maps.md)，原客户端消费者见 [world-transfers.md](protocol/world-transfers.md)。本地可运行、原件可消费与官方数值一致是不同结论。
+本实现读取冻结 build `367f7f58cf1d58cdab9c5375804f83d84adb471f` 的地图语义，普通八图由独立 `WorldInstance` 运行。地图输入与对象覆盖见 [world-maps.md](world-maps.md)，原客户端消费者见 [world-transfers.md](protocol/world-transfers.md)。本地可运行、原件可消费与官方数值一致是不同结论。
 
 ## 持续生态
 
@@ -31,7 +31,7 @@ Target Dummy 是 map-only 类型，原客户端 kind=57，独立于 83 个正常
 
 进度为 `map_id/checkpoint_id/tier/last_touched/death_count/eligible`。SQLite schema8 的 `world_progress` 同时保存当前地图，更新不改变经济版本。触碰后先提交持久层，再推进内存进度；提交失败保留前一检查点并记录 `checkpoint-pending`。重复停留不重复写入；同级不同点替换、低级不覆盖高级是明确的本地策略。没有证据支持的“两次复活”未写死，当前不限制次数。
 
-普通死亡保留尸体供原死亡界面消费，清理所属花瓣/弹体和控制输入。原 Continue 请求91及随后16回到 Ready；再次 Ready 或普通 respawn 分配新 LifeId/EntityId。复活优先在当前地图、仍存在且 eligible 的检查点真实形状内找无碰撞/无玩家重叠位置；失效、异图或被阻塞时回安全出生候选；全部耗尽则保留可重试状态。新生命和跨图目标的输入都需新投影回执，旧回执和延迟输入不能控制新生命。
+普通死亡保留尸体供原死亡界面消费，清理所属花瓣/弹体和控制输入。原 Continue 请求 `continue_after_death=57` 及随后 `leave_run=43` 回到 Ready；再次 Ready 或普通 respawn 分配新 LifeId/EntityId。复活优先在当前地图、仍存在且 eligible 的检查点真实形状内找无碰撞/无玩家重叠位置；失效、异图或被阻塞时回安全出生候选；全部耗尽则保留可重试状态。新生命和跨图目标的输入都需新投影回执，旧回执和延迟输入不能控制新生命。
 
 同图物理重连重绑原身体。新 document 从服务端持久地图恢复，不信任 URL/hash。跨图携带检查点原所属地图，不把源检查点改写成目的地图中的同名点；在目的地图真正触碰新检查点后再替换。普通世界启动种子与战斗临时状态不写入档案。
 

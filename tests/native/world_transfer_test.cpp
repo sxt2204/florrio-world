@@ -91,6 +91,72 @@ void all_enabled_resources_load_and_spawn() {
   check(enabled == 8, "enabled map denominator changed without updating acceptance");
 }
 
+void developer_fixtures_stay_clear_of_live_return_warps() {
+  for (const std::string name : {"sewers", "factory"}) {
+    Fixture fixture;
+    auto& source = fixture.join(name);
+    const auto before = *source.players().find_account(fixture.account);
+    const auto returning =
+        std::find_if(source.map().warps().begin(), source.map().warps().end(),
+                     [](const auto& warp) { return warp.kind == "warp" && warp.map == "garden"; });
+    check(returning != source.map().warps().end() &&
+              returning->contains(source.map().spawn_point()),
+          name + ": fixture regression requires a spawn inside the return warp");
+    // Leave the arrival trigger so normal gameplay arms this life before the
+    // dev fixture runs. An already armed player must not be reset into it.
+    bool left_arrival{};
+    for (const core::Vec2 delta : {core::Vec2{512, 0}, {0, -512}, {-512, 0}, {0, 512}}) {
+      const auto point = returning->position + delta;
+      if (!source.map().blocked(point, 25) && !returning->contains(point)) {
+        source.bodies().find(before.body)->position = point;
+        left_arrival = true;
+        break;
+      }
+    }
+    check(left_arrival, name + ": no clear point outside arrival for fixture regression");
+    fixture.router.step(0.0001);
+    for (const std::string scene : {"target", "drop", "target"}) {
+      source.enqueue_fixture(scene);
+      fixture.router.step(0.0001);
+      const auto* player = source.players().find_account(fixture.account);
+      check(fixture.router.world_for(fixture.account) == &source && player &&
+                player->life == before.life && player->body == before.body &&
+                player->phase == sim::PlayerPhase::alive && fixture.active_bodies() == 1,
+            name + ": " + scene + " fixture triggered the return portal");
+      const auto position = source.bodies().find(player->body)->position;
+      check(!source.map().blocked(position, 25) &&
+                std::none_of(source.map().warps().begin(), source.map().warps().end(),
+                             [&](const auto& warp) {
+                               return warp.kind == "warp" && !warp.map.empty() &&
+                                      warp.contains(position);
+                             }),
+            name + ": fixture put the player in a wall or warp");
+      const auto entities = source.visible_entities();
+      check(std::any_of(entities.begin(), entities.end(),
+                        [&](const auto& entity) {
+                          if (scene == "target") {
+                            return entity.kind == world::EntityKind::mob &&
+                                   entity.mob == world::Mob::rock &&
+                                   (entity.position - position - core::Vec2{150, 0}).length() < 1 &&
+                                   !source.map().blocked(entity.position, entity.radius);
+                          }
+                          return entity.kind == world::EntityKind::drop &&
+                                 (entity.position - position).length() <= 300.01 &&
+                                 !source.map().blocked(entity.position, 0);
+                        }),
+            name + ": " + scene + " fixture entities did not move with the player scene");
+    }
+    // The same life must still enter the real return portal normally.
+    source.bodies().find(before.body)->position = returning->position;
+    fixture.router.step(0.0001);
+    auto* target = fixture.router.world_for(fixture.account);
+    check(target->map().map_id() == "garden" &&
+              target->players().find_account(fixture.account)->life != before.life &&
+              fixture.active_bodies() == 1,
+          name + ": fixture placement disabled the live return portal");
+  }
+}
+
 // The runtime uses a QuadTree. This exhaustive reference uses winding numbers
 // and every polygon, so a missed spatial-index candidate cannot hide behind
 // the same broad-phase implementation.
@@ -376,6 +442,7 @@ void refused_attachment_restores_the_source() {
 
 int main() {
   try {
+    developer_fixtures_stay_clear_of_live_return_warps();
     all_enabled_resources_load_and_spawn();
     all_enabled_spatial_indices_match_exhaustive_geometry();
     every_static_edge_commits_once_and_changes_life();

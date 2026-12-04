@@ -1,4 +1,10 @@
-# Current-build connection and reliable transport recovery
+# Previous-build connection and reliable transport recovery evidence
+
+This disassembly and its function numbers retain the previous build's identity.
+For the current build, use [transport.md](transport.md), [codec.md](codec.md), and
+the [pooled resume ordering audit](../../reference/2026-12-04/evidence/client-update/pooled-resume-order-audit.md).
+The current server keeps projection-bearing snapshots on one publisher and
+establishes a replay/rebuild barrier before a pooled socket takes over.
 
 This document is pinned to client build
 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`. Wasm SHA-256 is

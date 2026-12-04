@@ -1,6 +1,7 @@
 #include "app/session.hpp"
 #include "core/json.hpp"
 #include "wire/identity.hpp"
+#include "wire/protocol.hpp"
 #include "wire/player_settings.hpp"
 #include "world/garden_map.hpp"
 
@@ -18,6 +19,13 @@ namespace app = florr::app;
 namespace core = florr::core;
 namespace sim = florr::sim;
 namespace wire = florr::wire;
+namespace client_command = wire::protocol::client_command;
+namespace server_command = wire::protocol::server_command;
+namespace transport = wire::protocol::transport;
+namespace entity_field = wire::protocol::entity_field;
+namespace entity_component = wire::protocol::entity_component;
+namespace entity_header = wire::protocol::entity_header;
+namespace tags = wire::protocol::tags;
 namespace w = florr::world;
 using Bytes = app::Bytes;
 
@@ -39,8 +47,12 @@ struct TemporaryDirectory {
   }
 };
 Bytes hello(std::string_view token) {
-  return wire::Writer{}.u8(48).cstring(wire::identity_build).cstring(token)
-      .cstring(wire::identity_build).bytes;
+  return wire::Writer{}
+      .u8(transport::guest_hello)
+      .cstring(wire::identity_build)
+      .cstring(token)
+      .cstring(wire::identity_build)
+      .bytes;
 }
 struct Request {
   std::uint32_t sequence{}, command{};
@@ -54,7 +66,7 @@ Bytes requests(std::initializer_list<Request> records) {
   for (std::size_t i = 0; i < body.bytes.size(); ++i) {
     body.bytes[i] ^= wire::reliable_payload_key[i & 255];
   }
-  return wire::Writer{}.u8(1).varuint(0).append(body.bytes).bytes;
+  return wire::Writer{}.u8(transport::client_reliable).varuint(0).append(body.bytes).bytes;
 }
 Bytes input(float angle, float distance, std::uint8_t buttons = 4) {
   return wire::Writer{}.u8(buttons).f32(angle).f32(distance).u8(0).f32(1).bytes;
@@ -102,31 +114,34 @@ struct Client {
   explicit Client(app::Sessions& sessions) : session(sessions) {}
 
   static void read_sparse_fields(wire::Reader& reader, EntityRecord& entity) {
-    require(reader.varuint() == 1, "Sparse component stream was not empty");
+    require(reader.varuint() == tags::end, "Sparse component stream was not empty");
     std::uint32_t field{};
     for (;;) {
       const auto encoded = reader.varuint();
-      if (encoded == 1) break;
-      field += encoded ^ 1u;
+      if (encoded == tags::end) {
+        break;
+      }
+      field += encoded ^ tags::xor_mask;
       switch (field) {
-        case 1:
+        case entity_field::flower_flags:
           entity.actions = static_cast<std::uint16_t>(reader.varuint());
           break;
-        case 5:
+        case entity_field::gaze:
           entity.gaze = reader.u8();
           break;
-        case 11: {
+        case entity_field::talents: {
           require(entity.full, "Player talents preceded the new entity's full baseline");
           const auto bits = reader.take(entity.talents.size());
           std::copy(bits.begin(), bits.end(), entity.talents.begin());
           break;
         }
-        case 96: {
+        case entity_field::effect_flags: {
           const auto bytes = reader.take(2);
           entity.effect_flags = static_cast<std::uint16_t>(bytes[0] | (bytes[1] << 8u));
           break;
         }
-        case 13:  // Twenty nested equipment descriptors, then their terminator.
+        case entity_field::equipment:  // Twenty nested equipment descriptors, then their
+                                       // terminator.
           entity.player = true;
           for (unsigned slot = 0; slot < 20; ++slot) {
             (void)reader.varuint();
@@ -134,124 +149,122 @@ struct Client {
             const auto rarity = type ? reader.u8() : std::uint8_t{};
             entity.equipment[slot] = {type, rarity};
           }
-          require(reader.varuint() == 1, "Equipment descriptor terminator changed");
+          require(reader.varuint() == tags::end, "Equipment descriptor terminator changed");
           break;
-        case 14:
-        case 27:
-        case 89:
+        case entity_field::petal_flags:
+        case entity_field::view_flags:
           (void)reader.u8();
           break;
-        case 28:
+        case entity_field::health:
           entity.health = reader.u8();
           break;
-        case 30:
+        case entity_field::health_flags:
           entity.health_flags = reader.u8();
           break;
-        case 86:
+        case entity_field::mob_state:
           entity.mob_state = reader.u8();
           break;
-        case 102:
+        case entity_field::web_flags:
           entity.native_web = true;
           entity.native_web_flags = reader.u8();
           break;
-        case 31:
+        case entity_field::render_flags:
           entity.style_flags = reader.u8();
           break;
-        case 29:
+        case entity_field::shield:
           entity.shield = reader.u8();
           break;
-        case 35:
+        case entity_field::projectile_flags:
           require(reader.u8() == 0, "Unexpected native projectile flags");
           break;
-        case 36:
+        case entity_field::projectile_type:
           entity.projectile_type = reader.u8();
           break;
-        case 53:
+        case entity_field::mob_flags:
           entity.mob_flags = reader.u8();
           break;
-        case 18:
+        case entity_field::slot_health:
           entity.petal_health = reader.u8();
           break;
-        case 17:
+        case entity_field::slot_flags:
           entity.petal_flags = reader.u8();
           break;
-        case 16:
+        case entity_field::slot_counter:
           entity.counter = reader.varuint();
           break;
-        case 19:
+        case entity_field::slot_recharge:
           entity.recharge_progress = static_cast<std::uint16_t>(reader.varuint());
           break;
-        case 21:
+        case entity_field::slot_index:
           entity.petal_slot = reader.u8();
           break;
-        case 15:
+        case entity_field::radius:
           entity.radius = reader.f32();
           break;
-        case 90:
+        case entity_field::view_zoom:
           entity.zoom = reader.f32();
           break;
-        case 47:
+        case entity_field::unix_seconds:
           entity.world_time = reader.f64();
           break;
-        case 46:
+        case entity_field::monotonic_milliseconds:
           entity.monotonic_time = reader.f64();
           break;
-        case 22:
-        case 91:
+        case entity_field::view_follow:
           (void)reader.u32();
           break;
-        case 23:
+        case entity_field::position_y:
           entity.y = reader.f32();
           break;
-        case 24:
+        case entity_field::position_x:
           entity.x = reader.f32();
           break;
-        case 25:
+        case entity_field::angle:
           entity.angle = reader.u16();
           break;
-        case 26:
+        case entity_field::petal_descriptor:
           (void)reader.varuint();
           (void)reader.u8();
           entity.petal = true;
           break;
-        case 32:
+        case entity_field::render_layer:
           entity.render_layer = reader.u8();
           break;
-        case 37:
-        case 38:
+        case entity_field::name:
+        case entity_field::name_metadata:
           (void)reader.cstring();
           break;
-        case 52:
+        case entity_field::mob_descriptor:
           entity.mob_type = reader.varuint();
           (void)reader.u8();
           break;
-        case 59:
+        case entity_field::loot_descriptor:
           (void)reader.varuint();
           (void)reader.varuint();
           (void)reader.u8();
           entity.drop = true;
           break;
-        case 60:
+        case entity_field::loot_flags:
           entity.collected = reader.u8();
           break;
-        case 61:
+        case entity_field::loot_count:
           entity.drop_count = reader.varuint();
           break;
-        case 73:
+        case entity_field::portal_color:
           (void)reader.take(3);  // Native portal RGB.
           break;
-        case 81:
+        case entity_field::map_resource:
           (void)reader.varuint();
           (void)reader.varuint();
           break;
-        case 85:
+        case entity_field::petal_owner:
           entity.petal_owner = reader.u32();
           entity.projectile_source = entity.petal_owner;
           break;
-        case 84:
+        case entity_field::attached_source:
           entity.projectile_attachment = reader.u32();
           break;
-        case 88: {
+        case entity_field::death_source: {
           const auto source = reader.varuint();
           if (source == 1) {
             (void)reader.varuint();
@@ -261,8 +274,8 @@ struct Client {
           }
           break;
         }
-        case 94:
-        case 95:
+        case entity_field::camera_y:
+        case entity_field::camera_x:
           (void)reader.f32();
           break;
         default:
@@ -276,32 +289,37 @@ struct Client {
     while (const auto handle = reader.u32()) {
       auto& entity = entities[handle];
       const auto header = reader.u8();
-      if (header == 24) {
+      if (header == entity_header::xor_mask) {
         entity.handle = handle;
         read_sparse_fields(reader, entity);
         continue;
       }
-      require(header == 25 || header == 57, "Unexpected full entity header");
+      require(header == (entity_header::xor_mask ^ entity_header::full) ||
+                  header ==
+                      (entity_header::xor_mask ^ entity_header::full ^ entity_header::arriving),
+              "Unexpected full entity header");
       entity = EntityRecord{};
       entity.handle = handle;
       entity.full = true;
-      entity.arriving = (header & 32u) != 0;
+      entity.arriving = ((header ^ entity_header::xor_mask) & entity_header::arriving) != 0;
       std::vector<std::uint32_t> components;
       std::uint32_t component{};
       for (;;) {
         const auto encoded = reader.varuint();
-        if (encoded == 1) break;
-        component += encoded ^ 1u;
+        if (encoded == tags::end) {
+          break;
+        }
+        component += encoded ^ tags::xor_mask;
         components.push_back(component);
       }
       for (const auto component_id : components) {
-        if (component_id == 2) {
+        if (component_id == entity_component::radius) {
           (void)reader.u8();
           entity.radius = reader.f32();
-        } else if (component_id == 4) {
+        } else if (component_id == entity_component::transform) {
+          entity.x = reader.f32();
           (void)reader.u32();
           entity.y = reader.f32();
-          entity.x = reader.f32();
           entity.angle = reader.u16();
         } else {
           throw std::runtime_error("Unexpected full component " +
@@ -315,7 +333,7 @@ struct Client {
     require(reader.u8() == 0, "World command prefix changed");
     while (const auto tag = reader.varuint()) {
       require(tag == tick + 1, "Embedded command must belong to this projection");
-      require(reader.varuint() == 73, "Unexpected native world command");
+      require(reader.varuint() == server_command::lightning_arc, "Unexpected native world command");
       std::array<float, 4> arc{};
       for (auto& coordinate : arc) coordinate = reader.f32();
       lightning_arcs.push_back(arc);
@@ -327,7 +345,7 @@ struct Client {
 
   void read_profile(std::span<const std::uint8_t> payload) {
     wire::Reader profile(payload);
-    require(profile.varuint() == 11, "Unexpected profile version");
+    require(profile.varuint() == wire::protocol::profile::version, "Unexpected profile version");
     const auto token = profile.cstring(128);
     require(identity.empty() || token == identity, "Profile belongs to another identity");
     identity = token;
@@ -342,16 +360,18 @@ struct Client {
     require(profile.u8() == 0 && profile.u8() == 0 && profile.varuint() == 0,
             "Unexpected profile settings prefix");
     gallery.clear();
-    require(profile.varuint() == 0 && profile.varuint() == 14,
+    require(profile.varuint() ==
+                    (wire::protocol::profile::talents ^ wire::protocol::profile::tag_xor) &&
+                profile.varuint() == 14,
             "Profile must supply the native talent bitset");
     (void)profile.take(14);
-    std::uint32_t tag = 1;
+    std::uint32_t tag = wire::protocol::profile::talents;
     for (;;) {
-      const auto delta = profile.varuint() xor 1u;
+      const auto delta = profile.varuint() ^ wire::protocol::profile::tag_xor;
       if (!delta) break;
       tag += delta;
       wire::Reader extension(profile.take(profile.varuint()));
-      if (tag == 2) {
+      if (tag == wire::protocol::profile::gallery) {
         const auto mask_size = extension.varuint();
         require(mask_size == 85, "Unexpected Mob Gallery masks");
         const auto masks = extension.take(mask_size);
@@ -360,7 +380,7 @@ struct Client {
             if (masks[type] & (1u << rarity)) gallery[type * 8 + rarity] = extension.varuint();
           }
         }
-      } else if (tag == 6) {
+      } else if (tag == wire::protocol::profile::visited_maps) {
         visited_main_maps = extension.u16();
       }
       require(extension.empty(), "Profile extension length mismatch");
@@ -374,10 +394,10 @@ struct Client {
       const auto frame = codec.decode_server(bytes);
       wire::Reader envelope(frame);
       switch (envelope.u8()) {
-        case 0:
+        case transport::disconnect:
           require(result.close, "Unexpected rejection on a live session");
           break;
-        case 1: {
+        case transport::world_snapshot: {
           require(envelope.varuint() == 0, "World epoch changed unexpectedly");
           tick = envelope.varuint();
           request_ack = envelope.varuint();
@@ -394,11 +414,11 @@ struct Client {
           read_entity_records(envelope, projection_end);
           break;
         }
-        case 3:
+        case transport::connection_token:
           connection_token = envelope.cstring(128);
           require(envelope.empty(), "Trailing resume token bytes");
           break;
-        case 5: {
+        case transport::server_reliable: {
           require(envelope.varuint() == 0, "Reliable profile epoch changed");
           const auto encrypted = envelope.take(envelope.remaining());
           Bytes plaintext(encrypted.begin(), encrypted.end());
@@ -409,40 +429,40 @@ struct Client {
           while (!commands.empty()) {
             require(commands.varuint() != 0, "Reliable sequence must be nonzero");
             const auto command = commands.varuint();
-            if (command == 8) {
+            if (command == server_command::identity) {
               identity = commands.cstring(128);
-            } else if (command == 59) {
+            } else if (command == server_command::profile) {
               const auto length = commands.varuint();
               read_profile(commands.take(length));
-            } else if (command == 62) {
+            } else if (command == server_command::settings) {
               const auto length = commands.varuint();
               const auto body = commands.take(length);
               settings = wire::parse_player_settings(
                   wire::Writer{}.varuint(length).append(body).bytes);
-            } else if (command == 72) {
+            } else if (command == server_command::initialize) {
               require(commands.varuint() == 0, "Native settings must initialize before restore");
-            } else if (command == 24) {
+            } else if (command == server_command::pickup_notice) {
               // Original collected-petal notice: type, rarity, count.
               const auto type = commands.varuint();
               const auto rarity = commands.u8();
               const auto count = commands.varuint();
               pickup_notices.push_back({type, rarity, count});
-            } else if (command == 34) {
+            } else if (command == server_command::craft_result) {
               const auto success = commands.u8();
               const auto type = commands.varuint();
               const auto rarity = type ? commands.u8() : std::uint8_t{};
               const auto produced = commands.varuint();
               const auto consumed = commands.varuint();
               craft_results.push_back({success, type, rarity, produced, consumed});
-            } else if (command == 52) {
+            } else if (command == server_command::notice) {
               notices.push_back(commands.cstring());
               (void)commands.take(3);
-            } else if (command == 86) {
+            } else if (command == server_command::hit_flash) {
               const auto handle = commands.u32();
               require(handle != 0 && commands.u8() != 0,
                       "Invalid native hit flash");
               hit_flashes.push_back(handle);
-            } else if (command == 17) {
+            } else if (command == server_command::combat_number) {
               const auto handle = commands.u32();
               const auto kind = commands.u8();
               require(handle != 0 && kind <= 1,
@@ -478,8 +498,10 @@ struct Client {
             "The native home-map selector requires a world-time singleton in Unix seconds");
   }
   void receipt(std::uint32_t value) {
-    require(!send(wire::Writer{}.u8(2).varuint(0).varuint(value).bytes).close,
-            "Valid world receipt closed the connection");
+    require(
+        !send(wire::Writer{}.u8(transport::client_world_receipt).varuint(0).varuint(value).bytes)
+             .close,
+        "Valid world receipt closed the connection");
   }
   void publish(bool acknowledge = true) {
     const auto previous = tick;
@@ -523,7 +545,7 @@ void ready_input_death_continue(w::WorldInstance& world, Client& client) {
           "Initial profile must contain exactly five Common Basic and one Common Rose");
   client.receipt(client.tick);
   require(world.players().records().empty(), "Identification spawned before the original Ready request");
-  require(!client.send(requests({{1, 25, {1}}})).close, "Ready request failed");
+  require(!client.send(requests({{1, client_command::ready, {1}}})).close, "Ready request failed");
   advance(world, client);
   const auto life = sole_player(world).life;
   const auto entity = sole_player(world).body;
@@ -533,7 +555,7 @@ void ready_input_death_continue(w::WorldInstance& world, Client& client) {
               client.diagnostic().at("life").as_integer() == static_cast<std::int64_t>(life.value()),
           "Ready did not join the real world and bind projection to its life");
 
-  client.send(requests({{2, 65, input(0, 100, 5)}}));
+  client.send(requests({{2, client_command::input, input(0, 100, 5)}}));
   advance(world, client);
   require(world.bodies().find(entity)->position.x > before.x && sole_player(world).attack &&
               client.request_ack == 2,
@@ -547,13 +569,13 @@ void ready_input_death_continue(w::WorldInstance& world, Client& client) {
           "Death must retain a zero-health body for the original Continue UI");
   require(client.entities.at(static_cast<std::uint32_t>(handle)).render_layer == 6,
           "A dead flower must move below loot and living mobs");
-  client.send(requests({{3, 65, input(0, 100, 5)}}));
+  client.send(requests({{3, client_command::input, input(0, 100, 5)}}));
   advance(world, client);
   require(world.bodies().find(entity)->position == corpse && !sole_player(world).attack,
           "Dead input moved the corpse or kept attack active");
 
   // Continue queues empty requests 91 and 16, which can reach different ticks.
-  client.send(requests({{4, 91, {}}}));
+  client.send(requests({{4, client_command::continue_after_death, {}}}));
   advance(world, client);
   require(client.request_ack == 4 && !client.diagnostic().at("playing").as_bool() &&
               sole_player(world).phase == sim::PlayerPhase::departed && !world.bodies().find(entity),
@@ -562,13 +584,13 @@ void ready_input_death_continue(w::WorldInstance& world, Client& client) {
               std::find(client.deleted.begin(), client.deleted.end(), static_cast<std::uint32_t>(handle)) !=
                   client.deleted.end(),
           "Continue did not delete the dead wire generation");
-  client.send(requests({{5, 16, {}}}));
+  client.send(requests({{5, client_command::leave_run, {}}}));
   advance(world, client);
   require(client.request_ack == 5 && world.players().live_count() == 0 &&
               client.diagnostic().at("entityHandle").as_integer() == handle + 32768,
           "Continue's follow-up exit request changed the departed life");
 
-  client.send(requests({{6, 25, {1}}}));
+  client.send(requests({{6, client_command::ready, {1}}}));
   advance(world, client);
   const auto reborn = sole_player(world).body;
   const auto new_life = sole_player(world).life;
@@ -577,7 +599,7 @@ void ready_input_death_continue(w::WorldInstance& world, Client& client) {
               client.diagnostic().at("entityHandle").as_integer() == handle + 32768,
           "Ready did not create a new full-health life after Continue");
   const auto reborn_position = world.bodies().find(reborn)->position;
-  client.send(requests({{3, 65, input(0, 100, 5)}}));
+  client.send(requests({{3, client_command::input, input(0, 100, 5)}}));
   advance(world, client);
   require(world.bodies().find(reborn)->position == reborn_position &&
               sole_player(world).life == new_life && client.request_ack == 6,
@@ -598,13 +620,13 @@ void player_face_visibility(const std::filesystem::path& path) {
   Client actor(sessions), observer(sessions);
   actor.identify();
   actor.receipt(actor.tick);
-  actor.send(requests({{1, 25, {1}}}));
+  actor.send(requests({{1, client_command::ready, {1}}}));
   advance(world, actor);
   const auto body = sole_player(world).body;
   const auto handle = static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
   observer.identify();
   observer.receipt(observer.tick);
-  observer.send(requests({{1, 25, {1}}}));
+  observer.send(requests({{1, client_command::ready, {1}}}));
   advance(world, observer);
   actor.publish();
   const auto check_face = [&](std::uint16_t actions, std::uint8_t gaze) {
@@ -617,22 +639,22 @@ void player_face_visibility(const std::filesystem::path& path) {
             }), "Other player did not receive the flower's expression and gaze");
   };
   check_face(0, 0);
-  actor.send(requests({{2, 65, input(1.57079632679f, 100, 5)}}));
+  actor.send(requests({{2, client_command::input, input(1.57079632679f, 100, 5)}}));
   advance(world, actor);
   observer.publish();
   check_face(1, 64);
   const auto stopped = world.bodies().find(body)->position;
-  actor.send(requests({{3, 65, input(1.57079632679f, 0, 6)}}));
+  actor.send(requests({{3, client_command::input, input(1.57079632679f, 0, 6)}}));
   advance(world, actor);
   observer.publish();
   require(world.bodies().find(body)->position == stopped,
           "Stationary expression test unexpectedly moved the player");
   check_face(2, 64);
-  actor.send(requests({{4, 65, input(3.14159265359f, 100, 7)}}));
+  actor.send(requests({{4, client_command::input, input(3.14159265359f, 100, 7)}}));
   advance(world, actor);
   observer.publish();
   check_face(3, 128);
-  actor.send(requests({{5, 65, input(3.14159265359f, 0, 4)}}));
+  actor.send(requests({{5, client_command::input, input(3.14159265359f, 0, 4)}}));
   advance(world, actor);
   observer.publish();
   check_face(0, 128);
@@ -647,7 +669,7 @@ void projection_arrivals(const std::filesystem::path& path) {
   Client client(sessions);
   client.identify();
   client.receipt(client.tick);
-  client.send(requests({{1, 25, {1}}}));
+  client.send(requests({{1, client_command::ready, {1}}}));
   advance(world, client);
 
   const auto player_handle =
@@ -710,7 +732,7 @@ void petal_damage_feedback(const std::filesystem::path& path) {
   Client client(sessions);
   client.identify();
   client.receipt(client.tick);
-  client.send(requests({{1, 25, {1}}}));
+  client.send(requests({{1, client_command::ready, {1}}}));
   advance(world, client);
   const auto& player = sole_player(world);
   world.enqueue_loadout(player.account, {});
@@ -768,7 +790,7 @@ void petal_healing_feedback(const std::filesystem::path& path) {
     Client client(sessions);
     client.identify();
     client.receipt(client.tick);
-    client.send(requests({{1, 25, {1}}}));
+    client.send(requests({{1, client_command::ready, {1}}}));
     advance(world, client);
     const auto& player = sole_player(world);
     world.enqueue_loadout(player.account, {});
@@ -831,7 +853,7 @@ void recorded_native_projection(const std::filesystem::path& path) {
   Client client(sessions);
   client.identify();
   client.receipt(client.tick);
-  client.send(requests({{1, 25, {1}}}));
+  client.send(requests({{1, client_command::ready, {1}}}));
   advance(world, client);
   world.enqueue_fixture("recorded-native");
   advance(world, client);
@@ -918,7 +940,7 @@ void dandelion_attachment_projection(const std::filesystem::path& path) {
   Client actor(sessions);
   actor.identify();
   actor.receipt(actor.tick);
-  actor.send(requests({{1, 25, {1}}}));
+  actor.send(requests({{1, client_command::ready, {1}}}));
   advance(world, actor);
   const auto source = world.spawn_mob_from_catalog(w::Mob::dandelion, w::Rarity::rare,
       world.spawn_point() + core::Vec2{400, 0});
@@ -940,7 +962,7 @@ void dandelion_attachment_projection(const std::filesystem::path& path) {
   Client observer(sessions);
   observer.identify();
   observer.receipt(observer.tick);
-  observer.send(requests({{1, 25, {1}}}));
+  observer.send(requests({{1, client_command::ready, {1}}}));
   for (unsigned tick = 0; tick < 2; ++tick) advance(world, observer);
   require(std::count_if(observer.entities.begin(), observer.entities.end(), [](const auto& entry) {
             const auto& entity = entry.second;
@@ -974,7 +996,7 @@ void shovel_effect_projection(const std::filesystem::path& path) {
   Client actor(sessions);
   actor.identify();
   actor.receipt(actor.tick);
-  actor.send(requests({{1, 25, {1}}}));
+  actor.send(requests({{1, client_command::ready, {1}}}));
   advance(world, actor);
   const auto body = sole_player(world).body;
   const auto account = sole_player(world).account;
@@ -983,13 +1005,13 @@ void shovel_effect_projection(const std::filesystem::path& path) {
   loadout[0] = {w::Petal::shovel, w::Rarity::common};
   world.enqueue_loadout(account, loadout);
   advance(world, actor);
-  actor.send(requests({{2, 65, input(0, 0, 6)}}));
+  actor.send(requests({{2, client_command::input, input(0, 0, 6)}}));
   // A live equip keeps Shovel's 15-second reload before its defend activation.
   for (unsigned tick = 0; tick < 400 && actor.entities.at(handle).effect_flags == 0; ++tick)
     advance(world, actor);
   require(world.view(body)->effect_flags == 8 && actor.entities.at(handle).effect_flags == 8,
           "Shovel did not project its native underground effect when activated");
-  actor.send(requests({{3, 65, input(0, 0, 4)}}));
+  actor.send(requests({{3, client_command::input, input(0, 0, 4)}}));
   world.profile(body)->status.poison_dps = 1;
   world.profile(body)->status.poison_until = world.elapsed() + 3;
   for (unsigned tick = 0; tick < 2; ++tick) advance(world, actor);
@@ -999,7 +1021,7 @@ void shovel_effect_projection(const std::filesystem::path& path) {
   Client observer(sessions);
   observer.identify();
   observer.receipt(observer.tick);
-  observer.send(requests({{1, 25, {1}}}));
+  observer.send(requests({{1, client_command::ready, {1}}}));
   advance(world, observer);
   require(std::any_of(observer.entities.begin(), observer.entities.end(), [](const auto& entry) {
             return entry.second.player && entry.second.effect_flags == 9;
@@ -1038,8 +1060,12 @@ void abandon_and_reenter(const std::filesystem::path& path) {
   world.enqueue_kill(life);
   advance(world, client);
   require(sole_player(world).phase == sim::PlayerPhase::dead, "Abandon fixture was not dead");
-  client.send(requests({{7, 53, scale}, {8, 74, {2}}, {9, 16, {}}}));
-  client.send(requests({{7, 53, scale}, {8, 74, {2}}, {9, 16, {}}}));
+  client.send(requests({{7, client_command::renderer_scale, scale},
+                        {8, client_command::exit_status, {2}},
+                        {9, client_command::leave_run, {}}}));
+  client.send(requests({{7, client_command::renderer_scale, scale},
+                        {8, client_command::exit_status, {2}},
+                        {9, client_command::leave_run, {}}}));
   advance(world, client, false);
   require(client.request_ack == 9 && !client.diagnostic().at("playing").as_bool() &&
               sole_player(world).phase == sim::PlayerPhase::departed && !world.bodies().find(body) &&
@@ -1050,14 +1076,14 @@ void abandon_and_reenter(const std::filesystem::path& path) {
           "Abandon retained its player or owned petals");
   client.session.disconnect();
   Client resumed(sessions);
-  resumed.send(wire::Writer{}.u8(49).cstring(token).bytes);
+  resumed.send(wire::Writer{}.u8(transport::resume_hello).cstring(token).bytes);
   require(std::find(resumed.deleted.begin(), resumed.deleted.end(), handle) != resumed.deleted.end(),
           "Reconnect failed to replay the unconfirmed Abandon projection");
   resumed.receipt(resumed.tick);
   advance(world, resumed);
   require(world.players().live_count() == 0,
           "Physical recovery on the start page silently rejoined the world");
-  resumed.send(requests({{10, 25, {1}}}));
+  resumed.send(requests({{10, client_command::ready, {1}}}));
   advance(world, resumed);
   const auto reborn = sole_player(world).body;
   require(sole_player(world).life != life && reborn != body &&
@@ -1065,7 +1091,7 @@ void abandon_and_reenter(const std::filesystem::path& path) {
               world.profile(reborn)->health == world.profile(reborn)->max_health &&
               resumed.diagnostic().at("entityHandle").as_integer() == handle + 32768,
           "Ready after Abandon did not create a fresh full-health life and wire generation");
-  resumed.send(requests({{9, 16, {}}}));
+  resumed.send(requests({{9, client_command::leave_run, {}}}));
   advance(world, resumed);
   require(sole_player(world).body == reborn && world.players().live_count() == 1,
           "A retransmitted Abandon retired the new life");
@@ -1091,22 +1117,24 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   Client current(sessions);
   current.identify(identity);
   current.receipt(current.tick);
-  current.send(requests({{1, 25, {1}}}));
+  current.send(requests({{1, client_command::ready, {1}}}));
   advance(world, current);
   require(sole_player(world).life == life && sole_player(world).body == body &&
               world.players().live_count() == 1,
           "Duplicate identity spawned a second live body");
   const auto before_stale = world.bodies().find(body)->position;
-  const auto stale = old.send(requests({{7, 65, input(0, 100, 5)}}));
+  const auto stale = old.send(requests({{7, client_command::input, input(0, 100, 5)}}));
   require(!stale.close && stale.frames.empty(),
           "Replaced document input must be ignored without forcing a reconnect");
   Client old_resume(sessions);
-  require(old_resume.send(wire::Writer{}.u8(49).cstring(old_resume_token).bytes).close,
-          "A replaced group's resume token stole account authority");
+  require(
+      old_resume.send(wire::Writer{}.u8(transport::resume_hello).cstring(old_resume_token).bytes)
+          .close,
+      "A replaced group's resume token stole account authority");
   advance(world, current);
   require(world.bodies().find(body)->position == before_stale && sole_player(world).life == life,
           "Old group input or resume changed the current life");
-  current.send(requests({{2, 65, input(0, 100)}}));
+  current.send(requests({{2, client_command::input, input(0, 100)}}));
   advance(world, current);
   require(world.bodies().find(body)->position.x > before_stale.x,
           "New document did not own movement after replacement");
@@ -1159,8 +1187,9 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   const auto resume_token = current.connection_token;
   current.session.disconnect();
   Client resumed(sessions);
-  require(!resumed.send(wire::Writer{}.u8(49).cstring(resume_token).bytes).close,
-          "Current physical session could not resume");
+  require(
+      !resumed.send(wire::Writer{}.u8(transport::resume_hello).cstring(resume_token).bytes).close,
+      "Current physical session could not resume");
   advance(world, resumed);
   require(sole_player(world).life == life && sole_player(world).body == body &&
               world.players().live_count() == 1 && guests.inventory(identity)[1].count == 1 &&
@@ -1177,7 +1206,7 @@ void equipment_lifecycle(const std::filesystem::path& path) {
     Client client(sessions);
     client.identify();
     identity = client.identity;
-    client.send(requests({{1, 25, {1}}}));
+    client.send(requests({{1, client_command::ready, {1}}}));
     advance(world, client);
     const auto account = sole_player(world).account;
     const auto life = sole_player(world).life;
@@ -1185,7 +1214,8 @@ void equipment_lifecycle(const std::filesystem::path& path) {
         static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
     require(client.entities.at(handle).equipment[0].type == 1,
             "Starter equipment was not projected through the original descriptor field");
-    client.send(requests({{2, 23, {0, 1, 0}}, {3, 12, {0, 5, 0}}}));
+    client.send(requests({{2, client_command::unequip_to_inventory, {0, 1, 0}},
+                          {3, client_command::equip_from_inventory, {0, 5, 0}}}));
     advance(world, client);
     require(world.loadout(account)->at(0).kind == w::Petal::rose &&
                 client.entities.at(handle).equipment[0].type == 5 && client.inventory[10] == 5 &&
@@ -1241,11 +1271,12 @@ void equipment_lifecycle(const std::filesystem::path& path) {
     require(client.entities.at(slot_handle).recharge_progress > 0 &&
                 client.entities.at(slot_handle).recharge_progress < 65535,
             "A petal depleted below zero must keep advancing its recharge");
-    client.send(requests({{4, 12, {5, 5, 0}}}));
+    client.send(requests({{4, client_command::equip_from_inventory, {5, 5, 0}}}));
     advance(world, client);
     require(!client.notices.empty() && client.entities.at(handle).equipment[5].type == 0,
             "Unavailable inventory copies must be rejected and the loadout corrected");
-    client.send(requests({{5, 14, {5, 1, 0}}, {6, 2, {0, 5, 0, 5, 1, 0}}}));
+    client.send(requests({{5, client_command::assign_secondary, {5, 1, 0}},
+                          {6, client_command::swap_equipment, {0, 5, 0, 5, 1, 0}}}));
     advance(world, client);
     require(world.loadout(account)->at(0).kind == w::Petal::basic &&
                 world.loadout(account)->at(5).kind == w::Petal::rose &&
@@ -1253,27 +1284,27 @@ void equipment_lifecycle(const std::filesystem::path& path) {
             "Reserve swap must update simulation and both projected equipment rows");
     world.enqueue_kill(life);
     advance(world, client);
-    client.send(requests({{7, 91, {}}}));
+    client.send(requests({{7, client_command::continue_after_death, {}}}));
     advance(world, client);
     require(sole_player(world).life != life && world.loadout(account)->at(5).kind == w::Petal::rose,
             "Continue must preserve the saved loadout across a new life");
     require(guests.pickup(identity, "craft-fixture", 5, 0, 5).committed,
             "Cannot seed free craft materials");
-    client.send(requests({{8, 7, {5, 6, 5, 0}}}));
+    client.send(requests({{8, client_command::craft, {5, 6, 5, 0}}}));
     const auto result = client.craft_results.back();
     require(result[1] == 5 && result[2] == 0 && result[4] >= 1 && result[4] <= 5 &&
                 client.inventory[50] == 6 - result[4] && client.inventory[51] == result[3] &&
                 guests.equipment(identity).back() == florr::store::EquipmentEntry{5, 5, 0},
             "Craft feedback and full profile must agree without consuming reserve equipment");
     const auto version = guests.profile_version(identity);
-    client.send(requests({{8, 7, {5, 6, 5, 0}}}));
+    client.send(requests({{8, client_command::craft, {5, 6, 5, 0}}}));
     require(client.craft_results.size() == 1 && guests.profile_version(identity) == version,
             "Reliable request retries cannot consume or roll craft materials twice");
     require(guests.pickup(identity, "batch-fixture", 48, 2, 200).committed,
             "Cannot seed bulk craft materials");
     const auto selected = wire::Writer{}.varuint(137).varuint(200).varuint(48).u8(2).bytes;
     const auto batch_version = guests.profile_version(identity);
-    client.send(requests({{9, 7, selected}}));
+    client.send(requests({{9, client_command::craft, selected}}));
     const auto partial = client.craft_results.back();
     require(
         client.craft_results.size() == 2 && partial[1] == 48 && partial[2] == 2 &&
@@ -1282,13 +1313,13 @@ void equipment_lifecycle(const std::filesystem::path& path) {
             client.inventory[483] == partial[3] &&
             guests.profile_version(identity) == batch_version + 1,
         "A wide partial batch must publish one aggregate feedback and matching absolute profile");
-    client.send(requests({{9, 7, selected}}));
+    client.send(requests({{9, client_command::craft, selected}}));
     require(client.craft_results.size() == 2 &&
                 guests.profile_version(identity) == batch_version + 1,
             "Retransmitting a batch cannot spend or reroll any part of it");
     const auto remaining = static_cast<std::uint32_t>(client.inventory[482]);
     const auto all = wire::Writer{}.varuint(remaining).varuint(remaining).varuint(48).u8(2).bytes;
-    client.send(requests({{10, 7, all}}));
+    client.send(requests({{10, client_command::craft, all}}));
     const auto complete = client.craft_results.back();
     require(client.craft_results.size() == 3 && client.inventory[482] < 5 &&
                 client.inventory[482] == remaining - complete[4] &&
@@ -1301,7 +1332,7 @@ void equipment_lifecycle(const std::filesystem::path& path) {
   app::Sessions sessions(guests, &world);
   Client restored(sessions);
   restored.identify(identity);
-  restored.send(requests({{1, 25, {1}}}));
+  restored.send(requests({{1, client_command::ready, {1}}}));
   advance(world, restored);
   const auto handle =
       static_cast<std::uint32_t>(restored.diagnostic().at("entityHandle").as_integer());
@@ -1332,7 +1363,8 @@ void saved_loadout_switches(const std::filesystem::path& path) {
   wire::PlayerSettings saved{{basic, desired}, false};
   const auto settings_command = wire::player_settings_command(saved);
   const Bytes settings_payload(settings_command.begin() + 1, settings_command.end());
-  client.send(requests({{1, 62, settings_payload}, {2, 25, {1}}}));
+  client.send(
+      requests({{1, client_command::settings, settings_payload}, {2, client_command::ready, {1}}}));
   advance(world, client);
   const auto account = sole_player(world).account;
   const auto handle =
@@ -1354,7 +1386,7 @@ void saved_loadout_switches(const std::filesystem::path& path) {
   auto actual = desired.equipment;
   actual[0].rarity = 0;  // The native client chooses the owned Rose rarity.
   const auto switch_payload = selection(19, actual);
-  client.send(requests({{3, 10, switch_payload}}));
+  client.send(requests({{3, client_command::select_loadout, switch_payload}}));
   advance(world, client);
   const auto persisted = guests.settings(identity);
   require(world.loadout(account)->at(0).kind == w::Petal::rose &&
@@ -1362,19 +1394,20 @@ void saved_loadout_switches(const std::filesystem::path& path) {
               persisted.selected_loadout == 19 && persisted.loadouts.back().equipment.front().rarity == 2,
           "L/K must equip the owned descriptors while retaining the desired saved rarity");
   const auto version = guests.profile_version(identity);
-  client.send(requests({{3, 10, switch_payload}, {4, 10, selection(0, basic.equipment)}}));
+  client.send(requests({{3, client_command::select_loadout, switch_payload},
+                        {4, client_command::select_loadout, selection(0, basic.equipment)}}));
   advance(world, client);
   require(guests.profile_version(identity) == version + 1 &&
               client.entities.at(handle).equipment == basic.equipment &&
               guests.settings(identity).selected_loadout == 0,
           "A repeated saved-loadout request must not block or repeat the next selection");
-  client.send(requests({{5, 10, selection(20, actual)},
-                        {6, 10, selection(19, desired.equipment)}}));
+  client.send(requests({{5, client_command::select_loadout, selection(20, actual)},
+                        {6, client_command::select_loadout, selection(19, desired.equipment)}}));
   advance(world, client);
   require(client.notices.size() >= 2 && guests.settings(identity).selected_loadout == 0 &&
               client.entities.at(handle).equipment == basic.equipment,
           "Invalid preset indices or unavailable copies changed live equipment");
-  client.send(requests({{7, 10, selection(2, {})}}));
+  client.send(requests({{7, client_command::select_loadout, selection(2, {})}}));
   advance(world, client);
   require(guests.equipment(identity).empty() && guests.settings(identity).selected_loadout == 2 &&
               client.entities.at(handle).equipment == wire::Equipment{},
@@ -1397,7 +1430,7 @@ void antennae_visibility(const std::filesystem::path& path) {
   require(guests.pickup(client.identity, "antennae", 17, 7).committed &&
               guests.pickup(client.identity, "mecha-antennae", 100, 7).committed,
           "Cannot seed vision equipment");
-  client.send(requests({{1, 25, {1}}}));
+  client.send(requests({{1, client_command::ready, {1}}}));
   advance(world, client);
   const auto player = sole_player(world);
   const auto center = world.bodies().find(player.body)->position;
@@ -1414,7 +1447,7 @@ void antennae_visibility(const std::filesystem::path& path) {
   advance(world, client);
   require(!visible_at(far) && visible_at(world.bodies().find(edge)->position),
           "Normal vision must cull distant entities and keep bodies intersecting its edge");
-  client.send(requests({{2, 12, {0, 17, 7}}}));
+  client.send(requests({{2, client_command::equip_from_inventory, {0, 17, 7}}}));
   advance(world, client);
   require(visible_at(far) && client.entities.at(32770).zoom < 1,
           "Equipping Antennae must expand entity selection with the native camera zoom");
@@ -1422,17 +1455,17 @@ void antennae_visibility(const std::filesystem::path& path) {
   advance(world, client);
   require(visible_at(world.bodies().find(drop)->position),
           "Distant visible entities must continue receiving position deltas");
-  client.send(requests({{3, 16, {}}}));
+  client.send(requests({{3, client_command::leave_run, {}}}));
   advance(world, client);
-  client.send(requests({{4, 25, {1}}}));
+  client.send(requests({{4, client_command::ready, {1}}}));
   advance(world, client);
   require(visible_at(world.bodies().find(drop)->position),
           "Ready with saved Antennae must use expanded interest for the full baseline");
-  client.send(requests({{5, 12, {0, 100, 7}}}));
+  client.send(requests({{5, client_command::equip_from_inventory, {0, 100, 7}}}));
   advance(world, client);
   require(visible_at(world.bodies().find(drop)->position),
           "Mecha Antennae must expand interest using the same vision calculation");
-  client.send(requests({{6, 23, {0, 100, 7}}}));
+  client.send(requests({{6, client_command::unequip_to_inventory, {0, 100, 7}}}));
   advance(world, client);
   require(!visible_at(world.bodies().find(drop)->position) && client.entities.at(32770).zoom == 1,
           "Unequipping vision equipment must retire distant entities and restore camera zoom");
@@ -1448,7 +1481,8 @@ void antennae_slow_consumer(const std::filesystem::path& path) {
   client.identify();
   require(guests.pickup(client.identity, "wide-view", 100, 7).committed,
           "Cannot seed slow-consumer vision equipment");
-  client.send(requests({{1, 12, {0, 100, 7}}, {2, 25, {1}}}));
+  client.send(requests(
+      {{1, client_command::equip_from_inventory, {0, 100, 7}}, {2, client_command::ready, {1}}}));
   advance(world, client);
   const auto center = world.bodies().find(sole_player(world).body)->position;
   core::EntityId moving;
@@ -1513,7 +1547,7 @@ void antennae_repeated_switches(const std::filesystem::path& path) {
   client.identify();
   require(guests.pickup(client.identity, "switching-antennae", 17, 8).committed,
           "Cannot seed switching Antennae");
-  client.send(requests({{1, 25, {1}}}));
+  client.send(requests({{1, client_command::ready, {1}}}));
   advance(world, client);
   const auto center = world.bodies().find(sole_player(world).body)->position;
   constexpr unsigned mob_count = 4200;
@@ -1525,7 +1559,7 @@ void antennae_repeated_switches(const std::filesystem::path& path) {
   std::map<std::uint32_t, std::uint32_t> previous_generations;
   bool reused_slot{};
   for (unsigned cycle = 0; cycle < 12; ++cycle) {
-    client.send(requests({{++sequence, 12, {0, 17, 8}}}));
+    client.send(requests({{++sequence, client_command::equip_from_inventory, {0, 17, 8}}}));
     advance(world, client);
     const auto visible_mobs = std::ranges::count_if(client.entities, [](const auto& entry) {
       return entry.second.mob_type != 0;
@@ -1547,7 +1581,7 @@ void antennae_repeated_switches(const std::filesystem::path& path) {
       }
       previous_generations[slot] = handle;
     }
-    client.send(requests({{++sequence, 23, {0, 17, 8}}}));
+    client.send(requests({{++sequence, client_command::unequip_to_inventory, {0, 17, 8}}}));
     advance(world, client);
     require(std::ranges::none_of(client.entities, [](const auto& entry) {
               return entry.second.mob_type != 0;
@@ -1571,7 +1605,9 @@ void root_counter_projection(const std::filesystem::path& path) {
   const auto equip = [&](std::uint8_t slot) {
     return wire::Writer{}.u8(slot).varuint(type).u8(2).bytes;
   };
-  client.send(requests({{1, 12, equip(0)}, {2, 12, equip(1)}, {3, 25, {1}}}));
+  client.send(requests({{1, client_command::equip_from_inventory, equip(0)},
+                        {2, client_command::equip_from_inventory, equip(1)},
+                        {3, client_command::ready, {1}}}));
   advance(world, client);
   const auto active = std::find_if(client.entities.begin(), client.entities.end(),
       [](const auto& entry) { return entry.second.counter != 0; });
@@ -1603,7 +1639,8 @@ void root_counter_projection(const std::filesystem::path& path) {
   require(client.entities.at(handle).recharge_progress == 0 &&
               client.entities.at(handle).petal_flags == 0,
           "Re-enabling starts an uncrossed recharge at zero");
-  client.send(requests({{4, 23, equip(0)}, {5, 23, equip(1)}}));
+  client.send(requests({{4, client_command::unequip_to_inventory, equip(0)},
+                        {5, client_command::unequip_to_inventory, equip(1)}}));
   advance(world, client);
   require(client.entities.at(handle).counter == 0,
           "Removing Root must clear its retained native counter through a delta");
@@ -1618,10 +1655,10 @@ void equipment_visibility(const std::filesystem::path& path) {
   app::Sessions sessions(guests, &world);
   Client owner(sessions), viewer(sessions);
   owner.identify();
-  owner.send(requests({{1, 25, {1}}}));
+  owner.send(requests({{1, client_command::ready, {1}}}));
   advance(world, owner);
   viewer.identify();
-  viewer.send(requests({{1, 25, {1}}}));
+  viewer.send(requests({{1, client_command::ready, {1}}}));
   advance(world, owner);
   viewer.publish();
   const auto viewer_handle = viewer.diagnostic().at("entityHandle").as_integer();
@@ -1635,13 +1672,13 @@ void equipment_visibility(const std::filesystem::path& path) {
                 return petal.petal && petal.render_layer == 15 && petal.petal_owner == viewer_handle;
               }) == 5,
           "The viewer's petals must use the owner's flower for native draw ordering");
-  owner.send(requests({{2, 12, {0, 5, 0}}}));
+  owner.send(requests({{2, client_command::equip_from_inventory, {0, 5, 0}}}));
   advance(world, owner);
   viewer.publish();
   require(other->second.equipment[0].type == 5 && other->second.equipment[1].type == 1,
           "Equipment changes must reach other players through a delta without a full respawn");
   guests.record_mob_defeat(owner.identity, "talent-visibility-xp", 1, 0, 10000);
-  owner.send(requests({{3, 44, {7}}}));
+  owner.send(requests({{3, client_command::buy_talent, {7}}}));
   advance(world, owner);
   viewer.publish();
   const auto owner_handle =
@@ -1649,7 +1686,7 @@ void equipment_visibility(const std::filesystem::path& path) {
   require(owner.entities.at(owner_handle).talents[0] == 128 &&
               other->second.talents == owner.entities.at(owner_handle).talents,
           "Loadout talent bits must reach both the owner and other players' world components");
-  owner.send(requests({{4, 95, {}}}));
+  owner.send(requests({{4, client_command::reset_talents, {}}}));
   advance(world, owner);
   viewer.publish();
   require(owner.entities.at(owner_handle).talents == wire::TalentBits{} &&
@@ -1673,7 +1710,7 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
     Client winner(sessions);
     winner.identify();
     winner.receipt(winner.tick);
-    winner.send(requests({{1, 25, {1}}}));
+    winner.send(requests({{1, client_command::ready, {1}}}));
     advance(world, winner);
     identity = winner.identity;
     const auto player = sole_player(world).body;
@@ -1725,7 +1762,7 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
   Client reconnect(sessions);
   reconnect.identify(identity);
   reconnect.receipt(reconnect.tick);
-  reconnect.send(requests({{1, 25, {1}}}));
+  reconnect.send(requests({{1, client_command::ready, {1}}}));
   advance(world, reconnect);
   require(reconnect.gallery.at(8) == 2,
           "Fresh account profile did not restore Gallery counts after host restart");

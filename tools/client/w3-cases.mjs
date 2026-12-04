@@ -5,6 +5,7 @@ import { observedPage } from './browser.mjs';
 import { readWorld, waitWorld } from './world-observation.mjs';
 import { readCombatScene } from './w2-observation.mjs';
 import { readPortalScene, samplePortalMotion, waitMapScene } from './w3-observation.mjs';
+import { readNativeUi } from './native-ui.mjs';
 
 const MAPS = [
   ['training_grounds', 0],
@@ -64,7 +65,8 @@ export function w3Cases({
       if (predicate(value)) return value;
       await new Promise((resolve) => setTimeout(resolve, 80));
     } while (Date.now() < deadline);
-    throw new Error(`${description}: ${JSON.stringify(value)}`);
+    const diagnostic = JSON.stringify(value);
+    throw new Error(`${description}: ${diagnostic?.slice(0, 2000)}${diagnostic?.length > 2000 ? '… (full state is saved in the failure artifact)' : ''}`);
   };
   const post = async (route) => {
     const response = await fetch(host.url + `world/test/${route}`, { method: 'POST' });
@@ -96,6 +98,21 @@ export function w3Cases({
   };
   const fixture = (observed, name, extra = '') =>
     post(`fixture?name=${name}&group=${observed.group}${extra}`);
+  const toolbarButton = async (observed, tooltip) => {
+    // Optional native toolbar controls move Abandon between columns. Hover the
+    // actual controls and require the native tooltip before choosing a target.
+    const seen = [];
+    for (let x = 27; x < 400; x += 46) {
+      const since = await observed.page.evaluate(() => performance.now());
+      await observed.page.mouse.move(x, 27);
+      await observed.page.waitForTimeout(120);
+      const labels = (await readNativeUi(observed.page)).filter(label => label.at > since);
+      seen.push({ x, labels: labels.filter(label => label.y < 100).map(label => label.text) });
+      const label = labels.find(label => label.text === tooltip);
+      if (label) return { x, y: 27, tooltip: label, seen };
+    }
+    throw new Error(`Original toolbar tooltip ${tooltip} was absent: ${JSON.stringify(seen)}`);
+  };
   const transfer = async (observed, map, mapType, key, prepareDestination) => {
     // Controlled-clock cases must apply any queued reconnect/controller change
     // before requesting an authority transfer.
@@ -169,7 +186,10 @@ export function w3Cases({
           // pickup movement and death buttons below come through the frozen UI.
           await fixture(observed, 'target');
           const beforeCombat = worldFor(await state(), map)?.eventCursor ?? 0;
-          await observed.page.mouse.move(640, 450);
+          // The fixture can relocate the flower out of an arrival portal while
+          // the native camera is still settling. Approach with real input so a
+          // few pixels of settling cannot leave the target beyond the orbit.
+          await observed.page.mouse.move(700, 450);
           await observed.page.mouse.down({ button: 'left' });
           const killed = await until(
             state,
@@ -187,7 +207,7 @@ export function w3Cases({
           stages.push({ stage: 'combat', native: killed });
 
           const inventoryBefore = (await readCombatScene(observed.page)).inventory;
-          const pickupsBefore = (await state()).world.committedPickups;
+          const pickupsBefore = worldFor(await state(), map).committedPickups;
           await fixture(observed, 'drop');
           await until(
             () => readCombatScene(observed.page),
@@ -197,7 +217,7 @@ export function w3Cases({
           await capture(observed, `${name}-drop`);
           for (
             let attempt = 0;
-            attempt < 8 && (await state()).world.committedPickups <= pickupsBefore;
+            attempt < 8 && worldFor(await state(), map).committedPickups <= pickupsBefore;
             ++attempt
           ) {
             await observed.page.mouse.move(1120, 450, { steps: 4 });
@@ -207,7 +227,7 @@ export function w3Cases({
           }
           const picked = await until(
             state,
-            (value) => value.world.committedPickups > pickupsBefore,
+            (value) => worldFor(value, map).committedPickups > pickupsBefore,
             `${map} durable pickup`,
           );
           const inventoryAfter = await until(
@@ -681,19 +701,27 @@ export function w3Cases({
       assert.equal(resumed.portals.length, 1);
       stages.push({ stage: 'reconnect-during-fade', interrupted, resumed });
       await capture(observed, 'W3-portals-reconnected');
+      const abandon = await toolbarButton(observed, 'Abandon game');
+      stages.push({ stage: 'abandon-control', abandon });
+      await observed.page.mouse.move(640, 450);
       await post(`transfer?group=${observed.group}&map=garden&operation=portal-exit`);
       await until(
         () => readPortalScene(observed.page),
         (scene) => Boolean(scene.player?.flags & 32),
         'Departure started before returning to Ready',
       );
-      await observed.page.mouse.click(210, 27);
+      await observed.page.mouse.move(abandon.x, abandon.y);
+      await observed.page.evaluate(() => new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await observed.page.mouse.click(abandon.x, abandon.y, { delay: 60 });
       await waitWorld(
         observed.page,
         (world) => world.viewFlags === 4 && !world.followedEntity && world.mapType === 1,
         'Leave during departure restored the destination Ready page',
       );
       const left = await session(observed.group);
+      assert.equal(left.playing, false, 'Abandon kept the authoritative life playing');
+      assert.equal(left.life, 0, 'Abandon retained the authoritative life');
       await ready(observed, left.entityHandle);
       await waitMapScene(observed.page, 1);
       assert.equal((await readPortalScene(observed.page)).portals.length, 6);

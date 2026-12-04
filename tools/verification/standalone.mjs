@@ -32,6 +32,10 @@ const COPY_ENTRIES = [
   '.prettierrc.json',
 ];
 const SKIP_NAMES = new Set(['build', 'node_modules', '.git', 'reports', 'reference', '.codegraph']);
+// Native catalog tests compare generated recharge rules with the frozen export.
+// Include that input explicitly; the rest of the investigation archive is not a
+// build dependency and can be much larger than the standalone source tree.
+const TEST_REFERENCE_FILES = ['exports/petals.jsonl'];
 const SCAN_DIRECTORIES = ['server', 'cmake', 'data', 'tools', 'tests'];
 // Path-like references only: a provenance comment may name the original
 // repository, but the build must never resolve a path into a sibling checkout.
@@ -205,6 +209,13 @@ async function main() {
       const source = path.join(repoRoot, entry);
       if (!existsSync(source)) continue;
       cpSync(source, path.join(worldRoot, entry), { recursive: true, filter: copyFilter });
+    }
+    const manifest = JSON.parse(readFileSync(path.join(repoRoot, 'reference/client-manifest.json'), 'utf8'));
+    for (const fixture of TEST_REFERENCE_FILES) {
+      const relative = path.join(manifest.snapshotDirectory, fixture);
+      const target = path.join(worldRoot, relative);
+      mkdirSync(path.dirname(target), { recursive: true });
+      cpSync(path.join(repoRoot, relative), target);
     }
     const copiedFiles = shell('find', ['.', '-type', 'f'], { cwd: worldRoot });
     stageResults.copy = { exitCode: copiedFiles.exitCode, files: copiedFiles.stdout.trim().split('\n').filter(Boolean).length };

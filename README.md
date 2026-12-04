@@ -4,14 +4,14 @@
 
 仓库包含固定原版客户端、数据与证据、分步实施计划，以及独立的 C++20 本地宿主。W1 已在本地放行：本地发现、网络适配、帧 codec、SQLite 访客身份与空档案已接通原客户端；登录后显示带 Ready 的开始页，点击后进入 Garden 世界，并覆盖 full/delta/delete/handle 复用与物理恢复。
 
-W2 已完成 G0–G5：`world_core`／`world_server`／`world_host`／`world_host_dev` 四个目标可从干净导出目录构建并启动，`server/core` 与 `server/sim` 不引用 wire 或网络层，正式宿主不含任何开发路由；类型化身份、可注入单调时钟与固定步调度、可分离 RNG 流、坐标空间契约、生命控制票据与确定性重放摘要均已落地。G2 从冻结 Garden TMJ/tileset 编译了 121×121、512 单位 tile、3345 个碰撞多边形的运行地图，并建立带空间索引、实体/刷怪/掉落容器和事件日志的 `WorldInstance`；G3 接入 command 65 输入、碰撞移动与 `alive → dead → alive(new LifeId)` 生命/控制状态机；G4 完成 Basic/Rose/Missile 与低级怪的基础战斗、回充、因果事件链；W4.1 已把全部 118 花瓣 / 83 怪物 ID 落成目录并接入实体生成；G5 通过 `W2-01`..`W2-08` 原浏览器闭环验证双人同图、战斗死亡/Continue、三客户端掉落争抢与重启、断线重连、丢包/延时/饱和、手动/实时时钟与正式宿主隔离。完整内容、经济成长与特殊模式仍属 W4–W7。
+W2 已完成 G0–G5：`world_core`／`world_server`／`world_host`／`world_host_dev` 四个目标可从干净导出目录构建并启动，`server/core` 与 `server/sim` 不引用 wire 或网络层，正式宿主不含任何开发路由；类型化身份、可注入单调时钟与固定步调度、可分离 RNG 流、坐标空间契约、生命控制票据与确定性重放摘要均已落地。G2 从冻结 Garden TMJ/tileset 编译了 121×121、512 单位 tile、3345 个碰撞多边形的运行地图，并建立带空间索引、实体/刷怪/掉落容器和事件日志的 `WorldInstance`；G3 接入原生输入（当前 command 2）、碰撞移动与 `alive → dead → alive(new LifeId)` 生命/控制状态机；G4 完成 Basic/Rose/Missile 与低级怪的基础战斗、回充、因果事件链；W4.1 已把全部 118 花瓣 / 83 怪物 ID 落成目录并接入实体生成；G5 通过 `W2-01`..`W2-08` 原浏览器闭环验证双人同图、战斗死亡/Continue、三客户端掉落争抢与重启、断线重连、丢包/延时/饱和、手动/实时时钟与正式宿主隔离。完整内容、经济成长与特殊模式仍属 W4–W7。
 
 W3.1–W3.6 已接入全量29份原地图资源和八张普通运行地图：Training Grounds、Garden、Desert、Ocean、Jungle、Ant Hell、Sewers、Factory。629个原对象、41条传送引用和21条已启用静态边均有明确状态；持续生态、检查点持久化、原 Continue/Ready 与 Yggdrasil 救援、同 socket 原地图切换和断线恢复已实现。迁移清理源投影与旧控制，目标 baseline 确认后才完成操作。官方生态概率、检查点次数及部分特殊规则仍待 W8 校准；附属实例和完整 AOI 分别留 W3.7/W3.8，详见[实施记录](goals/08-execution-backlog.md)。
 
 - [实施计划入口](goals/README.md)
 - [当前版本与证据边界](goals/00-current-version-and-evidence.md)
 - [客户端文件清单](reference/client-manifest.json)
-- [原版资源及提取结果](reference/2026-11-30/README.md)
+- [原版资源及提取结果](reference/2026-12-04/README.md)
 - [当前协议与证据](docs/protocol/transport.md)
 - [花瓣/怪物内容目录（118 / 83）](docs/catalog.md)
 - [消息登记与未知项](docs/protocol/messages.json)
@@ -30,7 +30,9 @@ W3.1–W3.6 已接入全量29份原地图资源和八张普通运行地图：Tra
 - [编码规范](docs/conventions.md)
 - [录像 WebSocket 分析工具](tools/recording/README.md)
 
-冻结于 2026-11-30，入口实际加载的 build 为 `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`。这是采集日期，不是推定的版本发布日期。
+当前冻结于 2026-12-04，入口实际加载的 build 为 `367f7f58cf1d58cdab9c5375804f83d84adb471f`。这是采集日期，不是推定的版本发布日期。
+
+本次客户端迁移同步更新帧 codec、双向命令、实体字段、profile v12 和诊断工具。变动的 opcode／ID 集中在 `server/wire/protocol.hpp`，浏览器工具对应 `tools/client/protocol.mjs`；运行时地址集中在 `tools/client/runtime-layout.mjs`。旧快照保留，录像按录制 build 选择 decoder。详见[迁移报告](reports/client-update-2026-12-04.md)。Passkey 暂不支持，访客保留原生倒计时后的 Skip 入口。
 
 需要 Node.js 22+、CMake 3.20+、C++20 编译器和 SQLite3 开发库；重新提取数据另需 Python 3。构建会获取固定 SHA-256 的 Boost 1.86 头文件归档，不依赖相邻仓库。可用 `-DWORLD_BOOST_ARCHIVE=/absolute/path/to/boost_1_86_0.tar.bz2` 提供同一哈希的离线归档。
 

@@ -8,8 +8,11 @@
 
 namespace florr::sim {
 
-// Command 65's recovered field layout (one reliable record):
-//   u8 buttons, f32 angle, f32 distance, u8 field3, f32 zoom.
+// Original f1976's recovered field layout (one reliable record):
+//   u32 varuint buttons, f32 angle, f32 distance, u8 field3, f32 zoom.
+// Ordinary button flags occupy one byte, yielding a 14-byte payload. The wire
+// parser preserves wider values; the session rejects unsupported bits above u8
+// instead of narrowing them into simulation inputs.
 // The field boundaries are original-client evidence; the exact button labels
 // remain a local mapping. Bits 0/1 are the two held action buttons and bit 2 is
 // the baseline flag observed while the client is in the world.
@@ -34,7 +37,7 @@ struct PlayerInput {
   [[nodiscard]] bool moving(double minimum_distance) const {
     return finite() && distance > minimum_distance;
   }
-  // Command 65 carries a relative polar input: angle is the direction from the
+  // Native input carries a relative polar vector: angle is the direction from the
   // player to the cursor and distance is its length in simulation units. The
   // original client scales its predicted speed by distance/100. This is a
   // relative vector, not an absolute world position and not a speed scalar.

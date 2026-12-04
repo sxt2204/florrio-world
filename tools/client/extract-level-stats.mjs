@@ -5,13 +5,16 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runtimeLayout } from './runtime-layout.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const source = 'reference/2026-11-30/client.wasm';
-const expectedSha = '5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633';
+const source = runtimeLayout.source;
+const expectedSha = runtimeLayout.wasmSha256;
+const functions = runtimeLayout.functions;
+const globals = runtimeLayout.globals;
 const headerPath = path.join(root, 'server/core/level_stats.hpp');
 const wrapperPath = path.join(root, 'server/world/level_stats.hpp');
-const evidencePath = path.join(root, 'docs/protocol/evidence/player-level-stats.json');
+const evidencePath = path.join(root, 'reference/2026-12-04/evidence/player-level-stats.json');
 const wasm = await fs.readFile(path.join(root, source));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 assert.equal(sha(wasm), expectedSha, 'Function indices and memory addresses belong to one frozen build');
@@ -45,7 +48,10 @@ for (let cursor = 8; cursor < wasm.length;) {
 }
 const exportSection = sections.find(section => section.id === 7);
 const [exportCount, exportEntries] = readLeb(wasm, exportSection.payload);
-const addedExports = [['level_pow', 481], ['level_round', 376], ['level_update_xp', 1705]];
+const addedExports = [
+  ['level_pow', functions.pow], ['level_round', functions.round],
+  ['level_update_xp', functions.updateExperience],
+];
 const addedBytes = addedExports.map(([name, index]) => {
   const nameBytes = Buffer.from(name);
   return Buffer.concat([leb(nameBytes.length), nameBytes, Buffer.from([0]), leb(index)]);
@@ -67,9 +73,9 @@ for (const entry of WebAssembly.Module.imports(module)) {
 const instance = await WebAssembly.instantiate(module, imports);
 const pow = instance.exports.level_pow;
 const round = instance.exports.level_round;
-const memory = new DataView(instance.exports.Mf.buffer);
+const memory = new DataView(instance.exports[runtimeLayout.exports.memory].buffer);
 const levels = [];
-const step = pow(243, 0.0136986301369863); // Literal f64 0x1.c0e070381c0ep-7, f1294/f4848.
+const step = pow(243, 0.0136986301369863); // Literal f64 0x1.c0e070381c0ep-7, f1300/f4945.
 for (let level = 0; level <= 55; ++level) {
   const growth = pow(step, Math.max(0, Math.min(level, 55) - 1));
   levels.push({ level, growth, health: round(growth * 200), bodyDamage: growth * 25 });
@@ -90,14 +96,14 @@ for (let level = 1; level < 200; ++level) {
   thresholds.push(cumulative);
 }
 function observedLevel(experience) {
-  memory.setBigInt64(5429312, -1n, true);
-  memory.setUint32(5440888, 1, true);
-  memory.setBigInt64(5440896, 0n, true);
-  // f1705 uses the delta between total XP and the previous total. Set the prior
+  memory.setBigInt64(globals.totalExperience, -1n, true);
+  memory.setUint32(globals.displayedLevel, 1, true);
+  memory.setBigInt64(globals.experienceRemainder, 0n, true);
+  // f1713 uses the delta between total XP and the previous total. Set the prior
   // total to -1 and the remainder to -1 so its addition yields the requested XP.
-  memory.setBigInt64(5440896, -1n, true);
+  memory.setBigInt64(globals.experienceRemainder, -1n, true);
   instance.exports.level_update_xp(BigInt(experience));
-  return memory.getUint32(5440888, true);
+  return memory.getUint32(globals.displayedLevel, true);
 }
 assert.equal(observedLevel(0), 1);
 for (let index = 1; index < thresholds.length; ++index) {
@@ -110,17 +116,20 @@ const codeSection = sections.find(section => section.id === 10);
 const [bodyCount, firstBody] = readLeb(wasm, codeSection.payload);
 let cursor = firstBody;
 const bodies = new Map();
-// This frozen build imports 361 functions. No imported memory/table/global.
-for (let index = 361; index < 361 + bodyCount; ++index) {
+// This frozen build imports only functions; its count is tied to the runtime layout.
+const firstFunction = runtimeLayout.importFunctionCount;
+assert.equal(WebAssembly.Module.imports(module).length, firstFunction);
+for (let index = firstFunction; index < firstFunction + bodyCount; ++index) {
   const [size, start] = readLeb(wasm, cursor);
   bodies.set(index, { function: index, fileOffset: start, bytes: size,
     sha256: sha(wasm.subarray(start, start + size)) });
   cursor = start + size;
 }
 const evidence = {
-  schemaVersion: 1, source, wasmSha256: expectedSha,
-  method: 'Added exports in memory only; executed original f376(round), f481(pow), f1705(XP decoder) with all imports throwing. No client startup, UI or network executed.',
-  functions: [376, 481, 1294, 1705, 4848].map(index => bodies.get(index)),
+  schemaVersion: 1, source, buildHash: runtimeLayout.buildHash, wasmSha256: expectedSha,
+  method: `Added exports in memory only; executed original f${functions.round}(round), f${functions.pow}(pow), f${functions.updateExperience}(XP decoder) with all imports throwing. No client startup, UI or network executed.`,
+  functions: [functions.round, functions.pow, functions.bodyDamage, functions.updateExperience,
+    functions.statistics].map(index => bodies.get(index)),
   observed: {
     maximumDisplayedLevel: 200, statCapLevel: 55,
     levelExponent: 'max(0,min(displayedLevel,55)-1)',
@@ -134,7 +143,7 @@ const evidence = {
   limitations: [
     'The stats are formula constants in code, not a pre-existing level table. The generated table preserves execution of the original client math routines.',
     'Level 0 is treated like level 1 for base stats. Displayed level from XP starts at 1 and caps at 200 in this snapshot.',
-    'Normal-world rules are emitted. Training mode selects growth base 3.6 instead of 243 in f1294/f4848.',
+    `Normal-world rules are emitted. Training mode selects growth base 3.6 instead of 243 in f${functions.bodyDamage}/f${functions.statistics}.`,
     'These are unmodified base stats; talents and petal passives must be applied separately.',
     'The cached wiki Level page differs: its level-1 body damage10 and XP table do not match this current client snapshot.',
   ],
@@ -165,7 +174,7 @@ ${thresholds.map((value, index) => `    ${value}LL,  // level ${index + 1}`).joi
 inline constexpr LevelBaseStats level_base_stats(std::uint32_t level) {
   return base_stats_by_level[std::min<std::uint32_t>(level, 55)];
 }
-// f4848 rounds the talent's 100-point coefficient before applying level growth.
+// f${functions.statistics} rounds the talent's 100-point coefficient before applying level growth.
 // Applying a talent to the already-rounded base health can produce a wrong HP.
 inline double level_health(std::uint32_t level, double health_multiplier = 1) {
   const auto coefficient = std::round(100 * health_multiplier);

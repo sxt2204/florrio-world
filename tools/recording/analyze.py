@@ -13,14 +13,19 @@ import sys
 if __package__:
     from .entities import RARITIES, scan_records, world_header
     from .protocol import Codec, DecodeError, Reader, reliable_body, unpack_server
+    from .versions import (BUILDS, CLIENT_RELIABLE, GUEST_HELLO, LEGACY_BUILD,
+                           SERVER_RELIABLE, WORLD_SNAPSHOT, get_version)
 else:
     from entities import RARITIES, scan_records, world_header
     from protocol import Codec, DecodeError, Reader, reliable_body, unpack_server
+    from versions import (BUILDS, CLIENT_RELIABLE, GUEST_HELLO, LEGACY_BUILD,
+                          SERVER_RELIABLE, WORLD_SNAPSHOT, get_version)
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILD_HASH = 'b7216fcfdce20df7d438dec9bec4a7284e66f6f3'
+BUILD_HASH = LEGACY_BUILD  # Compatibility for scripts importing the old constant.
 PROVENANCE = ('sequence', 'connection', 'direction', 'relativeMs', 'receivedAt',
               'wallTimeMs', 'cdpTimestamp', 'url', 'source')
+RECORD_PROVENANCE = PROVENANCE + ('buildHash',)
 
 
 def read_events(path):
@@ -151,13 +156,19 @@ def game_url(url):
         url and '/world/socket/' in url)
 
 
-def decoded_frames(events, source='cdp'):
+def decoded_frames(events, source='cdp', build=None):
+    """Select each connection from both guest-hello hashes or an explicit build.
+
+    A missing hello never selects the server's current format. Selecting a build
+    after an earlier encoded frame cannot recover that direction's lost state.
+    """
     codecs = {}
     broken = set()
-    key_text = (ROOT / 'server/wire/identity.hpp').read_text().split('reliable_payload_key')[1].split('};')[0]
-    key = bytes(int(value, 16) for value in re.findall(r'0x([0-9a-fA-F]{2})', key_text))
-    if len(key) != 256:
-        raise DecodeError('reliable XOR key must contain 256 bytes')
+    try:
+        explicit = get_version(build) if build is not None else None
+    except ValueError as error:
+        raise DecodeError(str(error)) from error
+    sides = ('client-to-server', 'server-to-client')
     frames = api_frames(events) if source == 'api' else cdp_frames(events)
     for frame in frames:
         if 'warning' in frame:
@@ -170,16 +181,55 @@ def decoded_frames(events, source='cdp'):
             continue
         connection = frame['connection']
         direction = frame['direction']
-        codec = codecs.setdefault(connection, Codec())
-        frame['codecBefore'] = codec.states.copy()
+        codec = codecs.get(connection)
+        spec = codec.spec if codec else explicit
+        if spec:
+            frame['buildHash'] = spec.build_hash
         try:
+            # Guest hello is reserved in both codecs, so its two NUL-terminated
+            # build strings can be verified before consuming any PRNG state.
+            if (direction == 'client-to-server' and frame.get('data')
+                    and frame['data'][0] == GUEST_HELLO):
+                try:
+                    hello = Reader(frame['data'], 1)
+                    protocol_build = hello.string()
+                    hello.string()  # Never copy the account credential into metadata.
+                    resource_build = hello.string()
+                    frame.update(recordedBuildHash=protocol_build,
+                                 recordedResourceBuildHash=resource_build)
+                    if protocol_build != resource_build:
+                        raise DecodeError('recorded client build does not match its resource build')
+                    if protocol_build not in BUILDS:
+                        raise DecodeError('recorded client build does not match a supported frozen codec')
+                    if spec and protocol_build != spec.build_hash:
+                        raise DecodeError('recorded client build does not match the selected frozen codec')
+                    spec = get_version(protocol_build)
+                    frame['buildHash'] = spec.build_hash
+                except DecodeError:
+                    broken.update((connection, side) for side in sides)
+                    raise
+            if spec is None:
+                if (connection, direction) in broken:
+                    raise DecodeError('codec state unavailable after an earlier missing/invalid frame')
+                # The unchanged reserved opcodes consume no state in either
+                # supported build; an earlier encoded frame does consume state.
+                slot = 0 if direction == 'client-to-server' else 1
+                reserved = set.intersection(*(set(item.reserved_opcodes[slot])
+                                              for item in BUILDS.values()))
+                if not frame.get('data') or frame['data'][0] not in reserved:
+                    broken.add((connection, direction))
+                raise DecodeError('client build unavailable; capture the guest hello or specify --build')
+            if codec is None:
+                codec = codecs[connection] = Codec(build=spec)
+            frame['codecBefore'] = codec.states.copy()
             if (connection, direction) in broken:
                 raise DecodeError('codec state unavailable after an earlier missing/invalid frame')
             if 'error' in frame:
                 raise DecodeError(frame['error'])
             data = codec.transform(frame['data'], direction)
         except DecodeError as error:
-            broken.add((connection, direction))
+            if spec is not None:
+                broken.add((connection, direction))
             frame.update(decoded=False, error=str(error))
             yield frame
             continue
@@ -189,21 +239,11 @@ def decoded_frames(events, source='cdp'):
             data, layers = unpack_server(data) if direction == 'server-to-client' else (data, 0)
             frame.update(decoded=True, opcode=data[0], compressionLayers=layers,
                          logicalByteLength=len(data), logical=data)
-            if direction == 'client-to-server' and data[0] == 48:
-                hello = Reader(data, 1)
-                protocol_build = hello.string()
-                hello.string()  # Account credential is not included in metadata.
-                resource_build = hello.string()
-                frame['recordedBuildHash'] = protocol_build
-                if protocol_build != BUILD_HASH or resource_build != BUILD_HASH:
-                    broken.update((connection, side) for side in
-                                  ('client-to-server', 'server-to-client'))
-                    raise DecodeError('recorded client build does not match the frozen codec')
-            elif direction == 'server-to-client' and data[0] == 1:
+            if direction == 'server-to-client' and data[0] == WORLD_SNAPSHOT:
                 frame['world'] = world_header(data)
-            elif (direction == 'client-to-server' and data[0] == 1) or (
-                    direction == 'server-to-client' and data[0] == 5):
-                epoch, body = reliable_body(data, key)
+            elif (direction == 'client-to-server' and data[0] == CLIENT_RELIABLE) or (
+                    direction == 'server-to-client' and data[0] == SERVER_RELIABLE):
+                epoch, body = reliable_body(data, spec.reliable_key)
                 reader = Reader(body)
                 # Commands have no generic length. Expose only the first header
                 # and complete opaque body; never scan for guessed next commands.
@@ -237,6 +277,7 @@ def selected(frame, args):
 def summarize(frames):
     connections = {}
     warnings = []
+    builds = set()
     for frame in frames:
         if 'warning' in frame:
             warnings.append(frame)
@@ -244,7 +285,12 @@ def summarize(frames):
         connection = connections.setdefault(frame['connection'], {
             'url': frame.get('url'), 'frames': 0, 'wireBytes': 0,
             'directions': Counter(), 'opcodes': Counter(), 'decodeErrors': [],
-            'tickRange': None, 'outOfOrderTicks': 0, '_lastTick': None})
+            'tickRange': None, 'outOfOrderTicks': 0, '_lastTick': None,
+            'buildHashes': []})
+        if frame.get('buildHash'):
+            builds.add(frame['buildHash'])
+            if frame['buildHash'] not in connection['buildHashes']:
+                connection['buildHashes'].append(frame['buildHash'])
         connection['frames'] += 1
         connection['wireBytes'] += frame['wireByteLength']
         connection['directions'][frame['direction']] += 1
@@ -264,27 +310,33 @@ def summarize(frames):
             connection['decodeErrors'].append({'sequence': frame['sequence'], 'error': frame['error']})
     for connection in connections.values():
         connection.pop('_lastTick')
-    return {'schema': 'world.recording-summary/1', 'buildHash': BUILD_HASH,
+    return {'schema': 'world.recording-summary/1',
+            'buildHash': next(iter(builds)) if len(builds) == 1 else None,
+            'buildHashes': sorted(builds),
             'connections': connections, 'warnings': warnings}
 
 
 def entity_rows(frames, handles=(), field_types=None):
     for frame in frames:
         if 'warning' in frame or 'error' in frame:
-            yield ({key: frame[key] for key in PROVENANCE if key in frame}
+            yield ({key: frame[key] for key in RECORD_PROVENANCE if key in frame}
                    | {'diagnostic': frame.get('warning', frame.get('error'))})
         if 'world' not in frame:
             continue
-        header, records = scan_records(frame['logical'], handles, field_types)
+        header, records = scan_records(frame['logical'], handles, field_types,
+                                       frame.get('buildHash', LEGACY_BUILD))
         for record in records:
-            yield ({key: frame[key] for key in PROVENANCE if key in frame}
+            yield ({key: frame[key] for key in RECORD_PROVENANCE if key in frame}
                    | {'epoch': header['epoch'], 'tick': header['tick']} | record)
 
 
 def radii_report(rows, mob_type):
     groups = defaultdict(list)
     diagnostics = []
+    builds = set()
     for row in rows:
+        if row.get('buildHash'):
+            builds.add(row['buildHash'])
         if 'diagnostic' in row:
             diagnostics.append(row)
         mob = row.get('mob', {})
@@ -299,13 +351,16 @@ def radii_report(rows, mob_type):
                       'samples': [{key: row[key] for key in
                                    ('sequence', 'connection', 'relativeMs', 'epoch', 'tick',
                                     'handle', 'offset', 'radiusOffset', 'radiusHex', 'radius',
-                                    'componentMask', 'prefixEndOffset', 'endOffset', 'opaqueSuffixHex')}
+                                    'componentMask', 'prefixEndOffset', 'endOffset', 'opaqueSuffixHex',
+                                    'buildHash') if key in row}
                                   for row in samples]})
     common = next((tier['radii'][0] for tier in tiers if tier['rarity'] == 0 and len(tier['radii']) == 1), None)
     for tier in tiers:
         if common:
             tier['ratiosToCommon'] = [radius / common for radius in tier['radii']]
     report = {'schema': 'world.recorded-radii/1', 'mobType': mob_type, 'tiers': tiers,
+            'buildHash': next(iter(builds)) if len(builds) == 1 else None,
+            'buildHashes': sorted(builds),
             'unobservedRarities': [sid for index, sid in enumerate(RARITIES) if index not in groups],
             'limitations': [
                 'Full-record scanning matches a known component prefix and checks the following boundary; it is not a complete world parser.',
@@ -324,6 +379,8 @@ def main(argv=None):
     parser.add_argument('recording', type=Path, help='export directory or events.ndjson')
     parser.add_argument('--source', choices=('cdp', 'api'), default='cdp',
                         help='API provides independent outbound evidence; never mixed with CDP sends')
+    parser.add_argument('--build', choices=tuple(BUILDS),
+                        help='frozen build for captures without a guest hello; otherwise verify both hello hashes')
     parser.add_argument('--connection', action='append')
     parser.add_argument('--direction', choices=('client-to-server', 'server-to-client'))
     parser.add_argument('--from-ms', type=float)
@@ -343,7 +400,7 @@ def main(argv=None):
     output = args.output.open('w', encoding='utf-8') if args.output else sys.stdout
     try:
         # Always decode from the start, then filter. A time window must not reset codec state.
-        frames = (frame for frame in decoded_frames(read_events(args.recording), args.source)
+        frames = (frame for frame in decoded_frames(read_events(args.recording), args.source, args.build)
                   if selected(frame, args))
         if args.command == 'summary':
             json.dump(summarize(frames), output, indent=2)
@@ -364,7 +421,6 @@ def main(argv=None):
                         digest.update(block)
                 report['eventsSha256'] = digest.hexdigest()
                 report['recording'] = args.recording.as_posix()
-                report['buildHash'] = BUILD_HASH
                 json.dump(report, output, indent=2)
                 output.write('\n')
                 if not report['tiers']:

@@ -5,22 +5,24 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const buildHash = 'b7216fcfdce20df7d438dec9bec4a7284e66f6f3';
-const originalSha256 = '6c48dd11aeedd5747fc9b90fb3927e2e43c92fb5b5f8eafb021e58274d541415';
-const originalBytes = 126021;
-const snapshot = new URL('../../reference/2026-11-30/client.js', import.meta.url);
+export { buildHash } from './protocol.mjs';
+import { buildHash } from './protocol.mjs';
+export const bridgeIds = Object.freeze({ websocketConstruct: 4553018, websocketClose: 4553771 });
+const originalSha256 = '06712fc2a2932173f2da075dd9d3e1a7a4c6ee3ced158b39973a08672d8886bf';
+const originalBytes = 129015;
+const snapshot = new URL('../../reference/2026-12-04/client.js', import.meta.url);
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const edits = [
   {
     id: 'http-discovery-url',
-    before: 'var n=z(h),q=a+112,u=z(q);',
-    after: 'var n=window.__worldLocal.http(z(h)),q=a+112,u=z(q);',
+    before: 'var n=x(h),q=a+112,u=x(q);',
+    after: 'var n=window.__worldLocal.http(x(h)),q=a+112,u=x(q);',
     purpose: 'Rewrite only recovered discovery URLs before the original XMLHttpRequest.open.',
   },
   {
     id: 'websocket-url-before-validation',
-    before: '4401942:a=>{a=z(a);var b=new WebSocket(a);',
-    after: '4401942:a=>{a=window.__worldLocal.socket(z(a));var b=new WebSocket(a);',
+    before: `${bridgeIds.websocketConstruct}:a=>{a=x(a);var b=new WebSocket(a);`,
+    after: `${bridgeIds.websocketConstruct}:a=>{a=window.__worldLocal.socket(x(a));var b=new WebSocket(a);`,
     purpose:
       'Map the socket URL before construction and preserve the original hostname comparison.',
   },
@@ -49,14 +51,14 @@ export function adaptClient({ source = readFileSync(snapshot) } = {}) {
       buildHash,
       kind: 'network-compatibility-only',
       original: {
-        path: 'reference/2026-11-30/client.js',
+        path: 'reference/2026-12-04/client.js',
         bytes: bytes.length,
         sha256: originalSha256,
       },
       derived: { bytes: Buffer.byteLength(derived), sha256: sha256(derived) },
       wasm: {
         changed: false,
-        sha256: '5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633',
+        sha256: '0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10',
       },
       changes,
       requiredCompanion: 'web/local.js',

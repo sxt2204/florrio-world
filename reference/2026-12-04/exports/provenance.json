@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "wasmSha256": "0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10",
+  "execution": "Unmodified original Wasm, initialized standalone Node runtime using supplied imports; no official account/session",
+  "method": "Invoke original named utility exports and copy the bounded NUL-terminated UTF-8 return; JSONL contains final newline. Reproduction: evidence/client-update/export-catalog.mjs",
+  "limitations": [
+    "Exported client data does not establish official server implementation or live enablement",
+    "Numeric IDs need correlation with the wire decoder",
+    "Sparse rarity fields need inherited-default consumer analysis",
+    "Assembler function returned a placeholder string, not recipes"
+  ],
+  "files": [
+    {
+      "path": "exports/petals.jsonl",
+      "function": "_Util_GetPetals",
+      "wasmExport": "cg",
+      "sha256": "c00ebef87e78dcfec2b5125ac72930915e905c768fe5abde1f8abc53d43139ba",
+      "bytes": 129393,
+      "records": 118,
+      "status": "client-runtime-export"
+    },
+    {
+      "path": "exports/mobs.jsonl",
+      "function": "_Util_GetMobs",
+      "wasmExport": "bg",
+      "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+      "bytes": 100637,
+      "records": 73,
+      "status": "client-runtime-export"
+    },
+    {
+      "path": "exports/talents.jsonl",
+      "function": "_Util_GetTalents",
+      "wasmExport": "dg",
+      "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+      "bytes": 11280,
+      "records": 96,
+      "status": "client-runtime-export"
+    },
+    {
+      "path": "exports/assembler-result.json",
+      "function": "_Util_GetAssemblerMatrix",
+      "wasmExport": "fg",
+      "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80",
+      "bytes": 11,
+      "records": 1,
+      "status": "placeholder-string-only"
+    }
+  ]
+}

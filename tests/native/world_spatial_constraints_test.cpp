@@ -1,5 +1,6 @@
 #include "world/world_instance.hpp"
 #include "wire/projection.hpp"
+#include "wire/protocol.hpp"
 #include "wire/reader.hpp"
 
 #include <algorithm>
@@ -10,6 +11,7 @@
 
 namespace core = florr::core;
 namespace w = florr::world;
+namespace protocol = florr::wire::protocol;
 
 namespace {
 void check(bool value, const char* message) {
@@ -337,10 +339,16 @@ void wearables() {
       florr::wire::player_face_delta(32769, true, true, {1, 0}, flower->appearance_flags);
   florr::wire::Reader reader(face);
   (void)reader.u32();
-  (void)reader.u8();
-  (void)reader.varuint();
-  (void)reader.varuint();
+  check(reader.u8() == protocol::entity_header::xor_mask, "native face header");
+  check(reader.varuint() == protocol::tags::end, "native face component list");
+  check(reader.varuint() == (protocol::entity_field::gaze ^ protocol::tags::xor_mask),
+        "native gaze field");
+  check(reader.u8() == 0, "native gaze follows facing");
+  check(reader.varuint() == ((protocol::entity_field::flower_flags - protocol::entity_field::gaze) ^
+                            protocol::tags::xor_mask),
+        "native flower flags field");
   check(reader.varuint() == (4 | 8 | 16 | 256 | 3), "actions clear native wearable flags");
+  check(reader.varuint() == protocol::tags::end && reader.empty(), "native face field terminator");
   equipment = {{{w::Petal::magic_eye, w::Rarity::common},
                 {w::Petal::mecha_antennae, w::Rarity::common},
                 {w::Petal::bandage, w::Rarity::common},

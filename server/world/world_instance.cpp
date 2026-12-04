@@ -1987,6 +1987,34 @@ void WorldInstance::apply_fixture(std::string_view name) {
   petal_slots_.clear();
   contributions_.clear();
   last_damage_.clear();
+  const auto fixture_point = [this, name](core::Vec2 origin) {
+    const auto clear = [this, name](core::Vec2 point) {
+      const auto target_offset = name == "orbit" ? 120.0 : 150.0;
+      return !map_->blocked(point, player_radius) &&
+             ((name != "target" && name != "orbit") ||
+              !map_->blocked(point + core::Vec2{target_offset, 0}, 30)) &&
+             std::none_of(map_->warps().begin(), map_->warps().end(), [&](const auto& warp) {
+               return warp.kind == "warp" && !warp.map.empty() && warp.contains(point);
+             });
+    };
+    if (clear(origin)) {
+      return origin;
+    }
+    // Sewers and Factory spawn inside their return portals. A dev scene keeps
+    // the current life, so move it clear of triggers with room for its target.
+    for (unsigned ring = 1; ring <= 32; ++ring) {
+      for (unsigned angle = 0; angle < 32; ++angle) {
+        const auto point =
+            origin +
+            core::Vec2{std::cos(tau * angle / 32), std::sin(tau * angle / 32)} * (ring * 64.0);
+        if (clear(point)) {
+          return point;
+        }
+      }
+    }
+    throw std::runtime_error("No clear developer fixture position");
+  };
+  const auto spawn = fixture_point(map_->spawn_point());
   unsigned player_index{};
   for (const auto& [account, player] : players_.records()) {
     (void)account;
@@ -1995,8 +2023,10 @@ void WorldInstance::apply_fixture(std::string_view name) {
       continue;
     }
     const auto offset = static_cast<double>(player_index++) * 64;
-    body->position =
-        name == "wall" ? core::Vec2{20736, 22360} : map_->spawn_point() + core::Vec2{offset, 0};
+    const auto preferred = name == "wall" && map_->map_id() == "garden"
+                               ? core::Vec2{20736, 22360}
+                               : spawn + core::Vec2{offset, 0};
+    body->position = fixture_point(preferred);
     auto* value = profile(player.body);
     value->health = value->max_health;
     value->knockback = {};
@@ -2006,7 +2036,6 @@ void WorldInstance::apply_fixture(std::string_view name) {
       equip_initial_petals(player.life);
     }
   }
-  const auto spawn = map_->spawn_point();
   if (name == "arena") {
     spawn_mob(Mob::rock, spawn + core::Vec2{160, 0}, 30, 60);
     spawn_mob(Mob::ladybug, spawn + core::Vec2{420, 140}, 30, 60);

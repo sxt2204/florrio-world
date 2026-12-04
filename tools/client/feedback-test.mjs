@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage } from './browser.mjs';
 import { readCombatScene } from './w2-observation.mjs';
+import { runtimeLayout } from './runtime-layout.mjs';
 
 // Exercise the immutable client through its ordinary UI and server socket.
 // Heap observations below never write memory or invoke private handlers.
@@ -38,7 +39,7 @@ const scene = async () => readCombatScene(observed.page);
 try {
   observed = await observedPage(browser, host.url);
   const { page } = observed;
-  await page.mouse.click(640, 415);
+  await page.mouse.click(640, 397);
   await until(scene, s => Boolean(s.labels.Ready), 'original Ready');
   for (let attempt = 0; attempt < 6; ++attempt) {
     await page.mouse.click(709, 464);
@@ -64,34 +65,39 @@ try {
 
   // Native callbacks sample transient state during actual drawing; no server
   // or client state is modified by this observer.
-  await page.evaluate(() => {
+  await page.evaluate(layout => {
     window.__feedbackStates = [];
     window.__feedbackTimer = setInterval(() => {
       const u32 = p => Module.HEAPU32[p >>> 2];
-      for (let group = 0; group < 64; ++group) {
-        const chunk = u32(5277400 + 1512 + group * 4);
+      for (let group = 0; group < layout.entity.chunkCount; ++group) {
+        const chunk = u32(layout.globals.world + layout.world.entityChunks + group * 4);
         if (!chunk) continue;
-        for (let index = 0; index < 512; ++index) {
-          const e = chunk + index * 408, handle = u32(e + 28);
-          if (handle <= 32767 || (handle & 32767) !== group * 512 + index) continue;
-          const style = u32(e + 84), drop = u32(e + 100);
-          if ((style && (Module.HEAPU8[style + 12] & 1)) || (drop && Module.HEAPU8[drop + 15])) {
-            if (window.__feedbackStates.length < 500) window.__feedbackStates.push({
-              handle, flags: style ? Module.HEAPU8[style + 12] : 0,
-              collected: drop ? Module.HEAPU8[drop + 15] : 0,
-              target: drop ? u32(drop + 16) : 0,
+        for (let index = 0; index < layout.entity.chunkSize; ++index) {
+          const e = chunk + index * layout.entity.bytes, handle = u32(e + layout.entity.handle);
+          if (handle <= layout.entity.indexMask ||
+              (handle & layout.entity.indexMask) !== group * layout.entity.chunkSize + index) continue;
+          const style = u32(e + layout.entity.style), drop = u32(e + layout.entity.drop);
+          if ((style && (Module.HEAPU8[style + layout.style.flags] & 1)) ||
+              (drop && Module.HEAPU8[drop + layout.drop.collected])) {
+            window.__feedbackStates.push({
+              handle, flags: style ? Module.HEAPU8[style + layout.style.flags] : 0,
+              collected: drop ? Module.HEAPU8[drop + layout.drop.collected] : 0,
+              target: drop ? u32(drop + layout.drop.count) : 0,
             });
+            if (window.__feedbackStates.length > 500)
+              window.__feedbackStates.splice(0, window.__feedbackStates.length - 500);
           }
         }
       }
     }, 16);
-  });
+  }, runtimeLayout);
   await post('fixture?name=target');
   await post('clock?mode=step&steps=4');
   await page.mouse.down();
   await post('clock?mode=realtime');
   await until(native, s => s.world.events.some(e => e.type === 'health-change' && e.value < 0), 'actual combat damage');
-  await until(native, s => s.world.events.some(e => e.type === 'drop-created'), 'actual monster death');
+  await until(native, s => s.world.events.some(e => e.type === 'death' && e.cause === 'petal-contact'),
+    'actual monster death');
   await page.mouse.up();
   await post('clock?mode=manual');
   samples.push({ stage: 'combat', scene: await scene(), native: await native() });
