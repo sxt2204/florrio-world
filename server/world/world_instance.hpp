@@ -292,6 +292,8 @@ struct WorldEvent {
   core::LifeId attacker_life;
   double health_after{};
   core::Vec2 source_position;
+  // Native feedback retains overkill; value remains the actual health delta.
+  double hit_damage{};
 };
 
 struct DroppedItem {
@@ -660,7 +662,7 @@ class WorldInstance {
                                       core::EntityId ignore = {}) const;
   void record(std::string type, core::EntityId entity, core::LifeId life, core::Vec2 position,
               double value = 0, std::string cause = {}, core::EntityId attacker = {},
-              core::AccountId owner = {}, core::LifeId attacker_life = {});
+              core::AccountId owner = {}, core::LifeId attacker_life = {}, double hit_damage = 0);
 
   core::WorldInstanceId id_;
   std::shared_ptr<const GardenMap> map_;

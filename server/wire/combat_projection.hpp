@@ -226,7 +226,8 @@ inline std::vector<std::uint8_t> entity_effect_flags_delta(std::uint32_t handle,
   return writer.varuint(protocol::tags::end).bytes;
 }
 
-// hit_flash queues a timestamped native flash. Its intensity is normalized damage.
+// Jungle/Ocean-2 recordings truncate normalized hit damage and allow amount0.
+// The native client still flashes at its minimum strength when amount is zero.
 inline std::vector<std::uint8_t> hit_flash_command(std::uint32_t handle,
                                                   double damage,
                                                   double max_health) {
@@ -235,7 +236,7 @@ inline std::vector<std::uint8_t> hit_flash_command(std::uint32_t handle,
     throw std::runtime_error("Invalid hit flash projection");
   }
   const auto amount = static_cast<std::uint8_t>(
-      std::clamp(std::round(damage / max_health * 255.0), 1.0, 255.0));
+      std::clamp(std::floor(damage / max_health * 255.0), 0.0, 255.0));
   return Writer{}.varuint(protocol::server_command::hit_flash).u32(handle).u8(amount).bytes;
 }
 
@@ -353,11 +354,15 @@ inline std::vector<std::uint8_t> mob_appearance_delta(std::uint32_t handle, std:
     writer.varuint(protocol::entity_field::flower_flags ^ protocol::tags::xor_mask).varuint(0);
     previous_field = protocol::entity_field::flower_flags;
   }
-  // Ant-family renderers require the original animation-state component.
-  return writer.varuint((protocol::entity_field::mob_state - previous_field) ^
-                        protocol::tags::xor_mask)
-      .u8(0)
-      .varuint((protocol::entity_field::mob_descriptor - protocol::entity_field::mob_state) ^
+  // Leech body mask0x80546a lacks the head's animation-state component.
+  // f6380 uses its presence to locate the head whose mandibles it draws;
+  // marking bodies makes their later strokes paint over the real head.
+  if (type != 35) {
+    writer.varuint((protocol::entity_field::mob_state - previous_field) ^
+                   protocol::tags::xor_mask).u8(0);
+    previous_field = protocol::entity_field::mob_state;
+  }
+  return writer.varuint((protocol::entity_field::mob_descriptor - previous_field) ^
                protocol::tags::xor_mask)
       .varuint(type)
       .u8(rarity)

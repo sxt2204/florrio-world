@@ -1722,7 +1722,7 @@ void WorldInstance::apply_health_changes() {
       continue;
     }
     record("health-change", target->id, target->life, target->position, applied, change.cause,
-           change.attacker, change.owner, change.attacker_life);
+           change.attacker, change.owner, change.attacker_life, amount);
     last_damage_[change.target] = change;
     if (value->health == 0) {
       if (value->kind == EntityKind::player) {
@@ -1797,7 +1797,8 @@ void WorldInstance::apply_health_changes() {
     value->health = std::clamp(before + followup.amount, 0.0, value->max_health);
     if (value->health != before) {
       record("health-change", target->id, target->life, target->position, value->health - before,
-             followup.cause);
+             followup.cause, followup.attacker, followup.owner, followup.attacker_life,
+             std::max(0.0, -followup.amount));
     }
   }
   if (!pending_health_.empty()) {

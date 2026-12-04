@@ -17,6 +17,7 @@
 #include <limits>
 #include <numbers>
 #include <random>
+#include <set>
 #include <sstream>
 #include <utility>
 
@@ -458,7 +459,8 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(
           wire::mob_appearance_delta(handle, type, content::client_rarity(entity.rarity),
                                     entity.owner.valid() ? 1 : 0));
-      if (entity.mob_state) records.push_back(wire::mob_state_delta(handle, entity.mob_state));
+      if (entity.mob != world::Mob::leech_body && entity.mob_state)
+        records.push_back(wire::mob_state_delta(handle, entity.mob_state));
       if (entity.segmented) {
         const auto leader = state.wire_handles.find(entity.segment_leader);
         records.push_back(wire::segment_leader_delta(
@@ -595,7 +597,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     if (last == state.last_entities.end() || last->second.effect_flags != entity.effect_flags) {
       records.push_back(wire::entity_effect_flags_delta(known->second, entity.effect_flags));
     }
-    if (entity.kind == world::EntityKind::mob &&
+    if (entity.kind == world::EntityKind::mob && entity.mob != world::Mob::leech_body &&
         (last == state.last_entities.end() || last->second.mob_state != entity.mob_state)) {
       records.push_back(wire::mob_state_delta(known->second, entity.mob_state));
     }
@@ -1969,7 +1971,7 @@ Result Session::tick_world() {
   const auto tick = ++state_->world_tick;
   std::vector<Bytes> frames;
   append_profile_update(frames, tick);
-  std::vector<wire::ReliableCommand> feedback;
+  std::set<std::uint32_t> flashed;
   for (auto& pending : feedback_events) {
     if (!pending.handle) {
       if (const auto known = state_->wire_handles.find(pending.event.entity);
@@ -1989,18 +1991,18 @@ Result Session::tick_world() {
       continue;
     }
     if (pending.event.value < 0) {
-      const auto damage = -pending.event.value;
-      feedback.push_back({++state_->reliable_sequence,
-                          wire::hit_flash_command(pending.handle, damage, pending.max_health)});
+      const auto damage = pending.event.hit_damage > 0 ? pending.event.hit_damage
+                                                       : -pending.event.value;
       if (pending.show_number) {
-        feedback.push_back({++state_->reliable_sequence,
-                            wire::damage_number_command(pending.handle, damage,
-                                                        static_cast<float>(pending.event.position.x),
-                                                        static_cast<float>(pending.event.position.y))});
+        commands.push_back(wire::damage_number_command(pending.handle, damage));
+      }
+      // Recorded snapshots keep every damage number, but flash each target
+      // only for its first hit in that projection (before later hits merge).
+      if (flashed.insert(pending.handle).second) {
+        commands.push_back(wire::hit_flash_command(pending.handle, damage, pending.max_health));
       }
     } else if (pending.show_number) {
-      feedback.push_back({++state_->reliable_sequence,
-                          wire::healing_number_command(pending.handle, pending.event.value)});
+      commands.push_back(wire::healing_number_command(pending.handle, pending.event.value));
     }
   }
   if (!records.empty() || !deleted.empty() || !commands.empty()) {
@@ -2008,12 +2010,11 @@ Result Session::tick_world() {
     state_->pending.push_back({records, deleted, tick, commands});
   }
   state_->event_cursor = world->event_cursor();
-  if (!feedback.empty()) {
-    frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, feedback)));
-  }
   // Clocks are replaced in every live snapshot, so a resume needs only the
   // retained entity changes and the next current clock, not old clock deltas.
   records.push_back(world_clock_record());
+  // Like the recordings, combat commands follow the entity block in the same
+  // snapshot. Its tick tag suppresses effects when the projection is replayed.
   frames.push_back(codec_.encode_server(
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands)));
   // Retained projections replay in their original tick order. Later full

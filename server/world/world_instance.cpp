@@ -2233,14 +2233,14 @@ void WorldInstance::apply_fixture(std::string_view name) {
 void WorldInstance::record(std::string type, core::EntityId entity, core::LifeId life,
                            core::Vec2 position, double value, std::string cause,
                            core::EntityId attacker, core::AccountId owner,
-                           core::LifeId attacker_life) {
+                           core::LifeId attacker_life, double hit_damage) {
   if (event_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::overflow_error("World event sequence exhausted");
   }
   const auto* entity_profile = profile(entity);
   events_.push_back({tick_, std::move(type), entity, life, position, value, ++event_sequence_,
                      std::move(cause), attacker, owner, attacker_life,
-                     entity_profile ? entity_profile->health : 0, {}});
+                     entity_profile ? entity_profile->health : 0, {}, hit_damage});
   if (events_.size() > maximum_event_log) {
     events_.pop_front();
   }

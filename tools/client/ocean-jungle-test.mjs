@@ -42,6 +42,7 @@ async function readSegments(page, entities) {
       const leader = component ? u32(component + 12) : 0;
       const linked = Module.HEAPU8[entity.entity + layout.entity.linkedFlags] & layout.entity.linkedMask;
       return { ...entity, segment: { component, leader: handle(leader), leaderPointer: leader },
+        animationStatePresent: Boolean(Module.HEAPU8[entity.entity + 58] & 1),
         owner: linked ? handle(u32(entity.entity + layout.entity.petalOwner)) : 0,
         rendererVtable: entity.mob.renderer ? u32(entity.mob.renderer) : 0 };
     });
@@ -86,7 +87,18 @@ function assertNativeDraws(scene, segments, canvas) {
     draw.bounds && Object.entries(bounds).every(([key, value]) => Math.abs(draw.bounds[key] - value) < 0.01));
   assert.ok(leech.some(draw => draw.style === '#292929') && leech.some(draw => draw.style === '#333333'),
     'Original Leech renderer draws inner and outer paths through all eleven linked entities');
-  return { projectiles: evidence, leech: leech.slice(-2) };
+  const head = segments.find(entity => entity.mob.type === 34);
+  const headPosition = screen(head);
+  // f6380/f1636: two native mandibles, translated -3 in head-local space.
+  // A complete predecessor stroke alone does not prove that the head is drawn.
+  const mandibles = [-7, 7].map(y => canvas.draws.findLast(draw =>
+    draw.method === 'stroke' && draw.style === '#292929' && !draw.path &&
+    draw.alpha > 0.99 && draw.count === 2 && draw.first?.command === 'moveTo' &&
+    draw.first.x === 0 && draw.first.y === y && draw.bounds?.maxX === 22 &&
+    Math.hypot(draw.matrix[4] + 3 * draw.matrix[0] - headPosition.x,
+      draw.matrix[5] + 3 * draw.matrix[1] - headPosition.y) < 1.5));
+  assert.ok(mandibles.every(Boolean), 'Original Leech draws both mandibles at its actual head');
+  return { projectiles: evidence, leech: leech.slice(-2), head: { handle: head.handle, mandibles } };
 }
 
 try {
@@ -171,6 +183,9 @@ try {
   assert.equal(head.segment.leader, 0, 'Native head terminates the predecessor chain');
   const bodies = segments.filter(entity => entity.mob.type === 35);
   assert.equal(bodies.length, 10, 'Common Leech retains ten native body entities');
+  assert.ok(head.animationStatePresent, 'Native Leech head has the animation-state marker');
+  assert.ok(bodies.every(entity => !entity.animationStatePresent),
+    'Leech bodies must not become head markers in the original renderer');
   assert.ok(segments.every(entity => entity.mob.renderer && entity.segment.component),
     'Original client installs renderers and predecessor components for the entire Leech');
   assert.ok(segments.every(entity => entity.rendererVtable === 4456780),

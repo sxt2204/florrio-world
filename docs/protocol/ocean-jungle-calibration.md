@@ -116,8 +116,11 @@ Oracle raw中的`invulnerable`先前被merge白名单丢掉。现保留该属性
 | projectile type6 / 7 / 8 | Mantis pea / Wasp missile / Shell Pearl | 使用原生弹体full mask`0x4ea`，当前type单字节时43bytes；不冒充玩家花瓣 |
 | field43 / field44 | source(owner) / attachment | Wasp mounted后置`−47/30×mobRadius`，radius`11/30×mobRadius`，朝后；释放清44，保留source与handle |
 | mask bit23 / sparse field87 | 前节component，固定u32 little-endian实体引用 | head为0，body指向上一节；可见尾节时补齐前节链；新头及时清引用 |
+| mask bit8 / sparse field35 | 动画状态组件的存在也用于识别Leech头部 | 仅head安装；body初始和后续更新均不发该字段，即使值为0也不能发送 |
 
 原Wasm `f1968/f1434/f1429`及Leech draw `f6380`建立field87语义；Leech renderer直接沿前节绘线。浏览器验证未设置Leech owner43仍能完整绘制，不能用owner替代前节链接。
+
+后续头部显示修复：Ocean-2的head/body full mask分别为`0x80556a`/`0x80546a`，相差的`0x100`安装动画状态组件。`f1431`会设置`entity+58`的bit0，`f6380`沿前节链寻找该标记，再由`f1636`绘制头部双颚。此前通用mob投影给每节body也安装了状态组件，导致头部识别错误。现排除body的初始及增量动画字段；原客户端回归增加“仅head带标记”和实际头部位置的双颚绘制断言，修复前复现失败、修复后通过，相关原生`world_wire`/`world_world_session`测试2/2通过。验证产物在`reports/local/leech-head`。
 
 [原客户端回归脚本](../../tools/client/ocean-jungle-test.mjs) 通过guest/Ready及普通WebSocket进入开发fixture，检查Wasm组件、实际Canvas绘图及像素：type6绿色pea、type7 free/mounted两枚黑三角、type8浅色Pearl，Leech内外线各串11节点。没有写Wasm内存、私有handler或新增client绘图；fixture固定实体只验证协议→画面，不证明攻击时序。
 

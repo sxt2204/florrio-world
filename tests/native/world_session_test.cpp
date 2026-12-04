@@ -109,11 +109,39 @@ struct Client {
   std::vector<std::string> notices;
   std::vector<std::array<float, 4>> lightning_arcs;
   std::vector<std::uint32_t> hit_flashes;
+  std::map<std::uint32_t, std::vector<std::uint8_t>> hit_flash_amounts;
   std::map<std::uint32_t, double> damage_numbers;
+  std::map<std::uint32_t, std::vector<double>> damage_hits;
   std::map<std::uint32_t, double> healing_numbers;
+  bool damage_before_entity{};
   std::map<std::uint32_t, EntityRecord> entities;
   bool closed{};
   explicit Client(app::Sessions& sessions) : session(sessions) {}
+
+  bool read_combat_feedback(std::uint32_t command, wire::Reader& reader) {
+    if (command == server_command::hit_flash) {
+      const auto handle = reader.u32();
+      const auto amount = reader.u8();
+      require(handle != 0, "Invalid native hit flash");
+      hit_flashes.push_back(handle);
+      hit_flash_amounts[handle].push_back(amount);
+    } else if (command == server_command::combat_number) {
+      const auto handle = reader.u32();
+      const auto kind = reader.u8();
+      require(handle != 0 && (kind == 0 || kind == 3),
+              "Damage must use kind 0 and healing must use native pink kind 3");
+      const auto amount = reader.f32();
+      require(amount > 0, "Invalid native combat amount");
+      (kind == 0 ? damage_numbers : healing_numbers)[handle] += amount;
+      if (kind == 0) {
+        damage_hits[handle].push_back(amount);
+        damage_before_entity = damage_before_entity || !entities.contains(handle);
+      }
+    } else {
+      return false;
+    }
+    return true;
+  }
 
   static void read_sparse_fields(wire::Reader& reader, EntityRecord& entity) {
     require(reader.varuint() == tags::end, "Sparse component stream was not empty");
@@ -338,10 +366,14 @@ struct Client {
     require(reader.u8() == 0, "World command prefix changed");
     while (const auto tag = reader.varuint()) {
       require(tag == tick + 1, "Embedded command must belong to this projection");
-      require(reader.varuint() == server_command::lightning_arc, "Unexpected native world command");
-      std::array<float, 4> arc{};
-      for (auto& coordinate : arc) coordinate = reader.f32();
-      lightning_arcs.push_back(arc);
+      const auto command = reader.varuint();
+      if (command == server_command::lightning_arc) {
+        std::array<float, 4> arc{};
+        for (auto& coordinate : arc) coordinate = reader.f32();
+        lightning_arcs.push_back(arc);
+      } else if (!read_combat_feedback(command, reader)) {
+        throw std::runtime_error("Unexpected native world command: " + std::to_string(command));
+      }
     }
     require(reader.u8() == 0 &&
                 reader.u8() == 0 && reader.varuint() == 0 && reader.empty(),
@@ -462,20 +494,7 @@ struct Client {
             } else if (command == server_command::notice) {
               notices.push_back(commands.cstring());
               (void)commands.take(3);
-            } else if (command == server_command::hit_flash) {
-              const auto handle = commands.u32();
-              require(handle != 0 && commands.u8() != 0,
-                      "Invalid native hit flash");
-              hit_flashes.push_back(handle);
-            } else if (command == server_command::combat_number) {
-              const auto handle = commands.u32();
-              const auto kind = commands.u8();
-              require(handle != 0 && (kind == 0 || kind == 3),
-                      "Damage must use kind 0 and healing must use native pink kind 3");
-              const auto amount = commands.f32();
-              require(amount > 0, "Invalid native combat amount");
-              (kind == 0 ? damage_numbers : healing_numbers)[handle] += amount;
-            } else {
+            } else if (!read_combat_feedback(command, commands)) {
               throw std::runtime_error("Unexpected reliable command in world integration: " +
                                        std::to_string(command));
             }
@@ -785,6 +804,106 @@ void petal_damage_feedback(const std::filesystem::path& path) {
   client.publish();
   require(client.hit_flashes.empty() && client.damage_numbers.empty(),
           "Publishing the same combat state must not replay damage feedback");
+}
+
+void recorded_damage_feedback(const std::filesystem::path& directory) {
+  struct Case {
+    const char* name;
+    double damage, max_health, remaining_health, second_damage;
+    std::uint8_t flash;
+  };
+  // Jungle seq24915, Ocean-2 seq27588, Jungle seq16817 and seq13595.
+  const std::array<Case, 4> cases{{
+      {"truncate", 11136.9921875, 189540, 189540, 0, 14},
+      {"zero", 804.1620483398438, 315900, 315900, 0, 0},
+      {"overkill", 22807.412109375, 162000, 100, 0, 35},
+      {"multiple", 1912.3026123046875, 19440, 2100, 4460.26123046875, 25},
+  }};
+  for (const auto& sample : cases) {
+    florr::store::Guests guests(directory / (std::string("recorded-damage-") + sample.name + ".sqlite"));
+    w::WorldInstance world(core::WorldInstanceId(25), garden(), 37, content_catalog());
+    world.enqueue_fixture("empty");
+    world.step(.05);
+    app::Sessions sessions(guests, &world);
+    Client client(sessions);
+    client.identify();
+    client.receipt(client.tick);
+    client.send(requests({{1, client_command::ready, {1}}}));
+    advance(world, client);
+    const auto& player = sole_player(world);
+    world.enqueue_loadout(player.account, {});
+    advance(world, client);
+    const auto point = world.bodies().find(player.body)->position + core::Vec2{200, 0};
+    std::vector<core::EntityId> sources;
+    for (const double damage : {sample.damage, sample.second_damage}) {
+      if (damage <= 0) continue;
+      const auto petal = world.spawn_entity(w::EntityKind::petal, "Basic", point, 3, 100,
+                                           player.account, player.life);
+      auto* source = world.profile(petal);
+      source->petal = w::Petal::basic;
+      source->orbit = true;
+      sources.push_back(petal);
+    }
+    // Freed equipment slots may be reused in reverse order. Assign the
+    // recorded hit order to the authority's stable source ordering.
+    std::ranges::sort(sources);
+    for (std::size_t i = 0; i < sources.size(); ++i)
+      world.profile(sources[i])->damage = i == 0 ? sample.damage : sample.second_damage;
+    const auto mob = world.spawn_mob(w::Mob::rock, point, 5, sample.max_health);
+    world.profile(mob)->health = sample.remaining_health;
+    world.profile(mob)->damage = 0;
+    world.profile(mob)->armor = 0;
+    // Recorded lethal hits have a living baseline (Jungle seq16807 precedes
+    // seq16817). Retain that entity for the native death fade and final number.
+    if (sample.damage + sample.second_damage >= sample.remaining_health) client.publish();
+    const auto cursor = world.event_cursor();
+    // Nonlethal hits deliberately precede the mob's first projection: native
+    // combat text must follow the entity update so the client can resolve it.
+    advance(world, client);
+    std::uint32_t handle{};
+    for (const auto& [candidate, entity] : client.entities) {
+      if (entity.mob_type == w::client_mob(w::Mob::rock)) handle = candidate;
+    }
+    if (!handle || client.damage_before_entity) {
+      throw std::runtime_error(std::string(sample.name) +
+                               ": damage target was not projected before its number, handle=" +
+                               std::to_string(handle));
+    }
+    const std::vector<double> expected_hits = sample.second_damage > 0
+        ? std::vector<double>{sample.damage, sample.second_damage}
+        : std::vector<double>{sample.damage};
+    if (client.damage_hits.size() != 1 || !client.damage_hits.contains(handle) ||
+        client.damage_hits.at(handle) != expected_hits) {
+      std::string amounts;
+      for (const auto& [target, values] : client.damage_hits) {
+        amounts += " handle" + std::to_string(target) + ':';
+        for (const auto value : values) amounts += ' ' + std::to_string(value);
+      }
+      throw std::runtime_error(std::string(sample.name) +
+                               ": native numbers lost/reordered a complete hit:" + amounts);
+    }
+    require(client.hit_flash_amounts.at(handle) == std::vector<std::uint8_t>{sample.flash},
+            "A projection must flash the first complete hit once, with recorded amount");
+    std::size_t hits{};
+    double health_loss{};
+    for (auto event = world.events_after(cursor); event != world.events().end(); ++event) {
+      if (event->entity != mob || event->type != "health-change" || event->value >= 0) continue;
+      require(hits < expected_hits.size() &&
+                  std::abs(event->hit_damage - expected_hits[hits]) < 1e-6,
+              "Combat events must retain damage before clipping it to remaining health");
+      health_loss -= event->value;
+      ++hits;
+    }
+    require(hits == expected_hits.size() &&
+                std::abs(health_loss - std::min(sample.remaining_health,
+                                               sample.damage + sample.second_damage)) < 1e-6,
+            "Health accounting must still use actual health loss");
+    client.hit_flashes.clear();
+    client.damage_numbers.clear();
+    client.publish();
+    require(client.hit_flashes.empty() && client.damage_numbers.empty(),
+            "An unchanged projection must not replay damage numbers or flashes");
+  }
 }
 
 void petal_healing_feedback(const std::filesystem::path& path) {
@@ -1809,6 +1928,7 @@ int main() {
     replacement_pickup_resume(database, identity);
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
     petal_damage_feedback(temporary.path / "petal-damage-feedback.sqlite");
+    recorded_damage_feedback(temporary.path);
     petal_healing_feedback(temporary.path / "petal-healing-feedback.sqlite");
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");

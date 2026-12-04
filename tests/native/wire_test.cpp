@@ -285,7 +285,7 @@ void combat_feedback_bytes() {
   }
   require(wire::mob_appearance_delta(32772, 1) == unhex("0480000044012200170100000001"),
           "Ordinary mobs must retain their component layout");
-  require(wire::hit_flash_command(32769, 10, 100) == unhex("3a018000001a"),
+  require(wire::hit_flash_command(32769, 10, 100) == unhex("3a0180000019"),
           "Hit flash command changed wire layout");
   require(wire::damage_number_command(32769, 10) ==
               unhex("63018000000000002041"),
@@ -307,6 +307,32 @@ void combat_feedback_bytes() {
           "Hit flash accepted nonpositive damage");
   rejects([&] { (void)wire::healing_number_command(32769, 0); },
           "Healing number accepted nonpositive healing");
+}
+
+void recorded_hit_feedback() {
+  std::ifstream input(WORLD_SOURCE_ROOT "/docs/protocol/fixtures/hit-feedback-recorded.tsv");
+  require(input.good(), "Missing original recording hit feedback fixtures");
+  std::string line;
+  std::size_t count{};
+  while (std::getline(input, line)) {
+    if (line.empty() || line[0] == '#') continue;
+    std::string recording, flash_hex, number_hex;
+    std::uint32_t sequence{}, tick{}, handle{};
+    double damage{}, max_health{};
+    std::istringstream row(line);
+    require(bool(row >> recording >> sequence >> tick >> handle >> damage >> max_health >>
+                 flash_hex >> number_hex),
+            "Malformed original recording hit feedback fixture");
+    const auto label = recording + " seq" + std::to_string(sequence) +
+                       " tick" + std::to_string(tick);
+    require(wire::hit_flash_command(handle, damage, max_health) == unhex(flash_hex),
+            label + ": native flash differs from recording");
+    require(wire::damage_number_command(handle, damage) == unhex(number_hex),
+            label + ": native damage number differs from recording");
+    ++count;
+  }
+  require(count == 482, "Incomplete original recording hit feedback fixture set");
+  std::cout << "Validated " << count << " recorded hit flash/damage number pairs\n";
 }
 
 void saved_loadout_settings() {
@@ -432,6 +458,31 @@ void updated_projection_layout() {
 }
 
 void ocean_jungle_native_fields() {
+  // Ocean-2 head/body masks differ by mask bit8. State byte0 still installs
+  // the native head marker, so bodies must omit the field entirely.
+  for (const auto type : {34u, 35u}) {
+    const auto bytes = wire::mob_appearance_delta(32769, type, 2);
+    wire::Reader reader(bytes);
+    require(reader.u32() == 32769 && reader.u8() == protocol::entity_header::xor_mask &&
+                reader.varuint() == protocol::tags::end,
+            "Leech appearance must retain its sparse header");
+    std::uint32_t previous_field{};
+    if (type == 34) {
+      require(reader.varuint() == (protocol::entity_field::mob_state ^ protocol::tags::xor_mask) &&
+                  reader.u8() == 0,
+              "Leech head must install its native animation-state marker");
+      previous_field = protocol::entity_field::mob_state;
+    }
+    require(reader.varuint() == ((protocol::entity_field::mob_descriptor - previous_field) ^
+                                 protocol::tags::xor_mask) &&
+                reader.varuint() == type && reader.u8() == 2 &&
+                reader.varuint() == ((protocol::entity_field::mob_flags -
+                                       protocol::entity_field::mob_descriptor) ^
+                                      protocol::tags::xor_mask) &&
+                reader.u8() == 0 && reader.varuint() == protocol::tags::end && reader.empty(),
+            "Leech body must omit animation state while retaining descriptor and flags");
+  }
+
   // Original f1434 field87 calls f1429, reads a u32le entity handle, then
   // resolves it with f614. It is independent of the field43 owner link.
   require(protocol::entity_field::segment_leader == 87,
@@ -503,6 +554,7 @@ int main() {
     field_boundaries();
     economy_request_boundaries();
     combat_feedback_bytes();
+    recorded_hit_feedback();
     saved_loadout_settings();
     updated_projection_layout();
     ocean_jungle_native_fields();
