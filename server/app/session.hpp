@@ -57,8 +57,6 @@ struct LogicalSession {
   core::LifeId life;
   core::EntityId body;
   std::map<core::EntityId, std::uint32_t> wire_handles;
-  std::map<core::EntityId, core::Vec2> last_positions;
-  std::map<core::EntityId, double> last_health;
   wire::Equipment equipment{};
   std::map<core::EntityId, wire::Equipment> last_equipment;
   std::map<core::EntityId, wire::TalentBits> last_talents;

@@ -142,8 +142,13 @@ class GardenMap {
   template <typename Predicate>
   [[nodiscard]] bool any_collision(const core::Aabb& area, Predicate&& matches) const;
   void build_navigation() const;
-  [[nodiscard]] core::Vec2 resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
-                                                   double radius, bool mob = false) const;
+  enum class Movement {
+    flower,
+    mob,
+    clear_flower
+  };
+  [[nodiscard]] core::Vec2 resolve_movement(core::Vec2 from, core::Vec2 delta, double radius,
+                                            Movement movement) const;
 
   std::string map_id_;
   std::string source_sha256_;

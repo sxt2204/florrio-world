@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace florr::world {
 namespace {
@@ -107,13 +108,28 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
 
 void WorldInstance::resolve_body_collisions(double dt) {
   // Repair external attachment/teleport writes independently of contact response.
-  entity_index_.clear();
   std::vector<core::EntityId> misplaced;
   for (const auto& [id, value] : profiles_) {
+    if (!solid(value)) {
+      continue;
+    }
     const auto* body = store_.find(id);
-    if (!solid(value) || !body || !body->alive) continue;
-    entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
-    if (!map_->reachable(body->position, value.radius)) misplaced.push_back(id);
+    if (body && body->alive && !map_->reachable(body->position, value.radius)) {
+      misplaced.push_back(id);
+    }
+  }
+  // Only a repair needs an index of all solids, including bodies excluded
+  // from the contact pass below.
+  if (!misplaced.empty()) {
+    entity_index_.clear();
+    for (const auto& [id, value] : profiles_) {
+      if (!solid(value)) {
+        continue;
+      }
+      if (const auto* body = store_.find(id); body && body->alive) {
+        entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
+      }
+    }
   }
   for (const auto id : misplaced) {
     auto* body = store_.find(id);
@@ -138,20 +154,29 @@ void WorldInstance::resolve_body_collisions(double dt) {
     bool underground;
   };
   std::vector<ContactBody> bodies;
-  std::vector<std::size_t> body_by_slot;
+  std::vector<std::size_t> body_by_slot(
+      profiles_.empty() ? 0 : static_cast<std::size_t>(profiles_.rbegin()->first.slot) + 1);
   bodies.reserve(store_.size());
   entity_index_.clear();
+  auto brain = mob_brains_.cbegin();
   for (auto& [id, value] : profiles_) {
-    auto* body = store_.find(id);
-    if (!body || !body->alive || value.health <= 0 || value.radius <= 0) continue;
     const bool body_solid = solid(value);
     if (!body_solid && !(value.kind == EntityKind::petal && value.orbit) &&
         !(value.kind == EntityKind::projectile && value.lifetime > 0 &&
           !value.native_web && !value.projectile_attached)) continue;
-    const auto brain = mob_brains_.find(id);
-    if (brain != mob_brains_.end() && brain->second.hatch_time > 0 &&
-        brain->second.hatch_time == elapsed_) continue;
-    const bool underground = mob_underground(id);
+    auto* body = store_.find(id);
+    if (!body || !body->alive || value.health <= 0 || value.radius <= 0) {
+      continue;
+    }
+    while (brain != mob_brains_.cend() && brain->first < id) {
+      ++brain;
+    }
+    const auto* state =
+        brain != mob_brains_.cend() && brain->first == id ? &brain->second : nullptr;
+    if (state && state->hatch_time > 0 && state->hatch_time == elapsed_) {
+      continue;
+    }
+    const bool underground = state ? state->underground : value.mob == Mob::worm;
     if (value.status.burrow_until > elapsed_ ||
         (underground && value.mob != Mob::worm) ||
         (value.kind == EntityKind::player && map_->shortcut(body->position))) continue;
@@ -166,29 +191,34 @@ void WorldInstance::resolve_body_collisions(double dt) {
         ? (body->position - value.previous_position - value.knockback_displacement) / dt +
               value.knockback
         : value.kind == EntityKind::petal ? value.orbit_velocity * 1000 : value.velocity;
-    body_by_slot.resize(static_cast<std::size_t>(id.slot) + 1);
     body_by_slot[id.slot] = bodies.size() + 1;
     bodies.push_back({body, &value, velocity, !fixed, underground});
     entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
   }
 
   // Freeze candidate lists before any correction, as in legacy's contact pass.
-  // Keep quadtree traversal order and visit each pair once, lower slot first.
-  std::vector<std::size_t> candidates, pool, offsets{0};
+  // Sort the retained slots so each pair is resolved once in ascending order.
+  std::vector<std::size_t> pool, offsets{0};
+  offsets.reserve(bodies.size() + 1);
   for (std::size_t first = 0; first < bodies.size(); ++first) {
     const auto& entry = bodies[first];
-    entity_index_.query(core::aabb_around(entry.body->position, entry.profile->radius), candidates);
-    for (const auto slot : candidates) {
-      if (slot < body_by_slot.size() && body_by_slot[slot] > first + 1) {
-        pool.push_back(body_by_slot[slot] - 1);
+    const auto area = core::aabb_around(entry.body->position, entry.profile->radius);
+    (void)entity_index_.any(area, [&](std::size_t slot) {
+      const auto second = body_by_slot[slot];
+      if (second > first + 1) {
+        pool.push_back(second - 1);
       }
-    }
+      return false;
+    });
+    std::sort(pool.begin() + static_cast<std::ptrdiff_t>(offsets.back()), pool.end());
     offsets.push_back(pool.size());
   }
   const auto maternal_egg = [&](const ContactBody& egg, const ContactBody& queen) {
+    if (egg.profile->mob != Mob::ant_egg) {
+      return false;
+    }
     const auto brain = mob_brains_.find(egg.body->id);
-    return egg.profile->mob == Mob::ant_egg && brain != mob_brains_.end() &&
-           brain->second.summoner == queen.body->id;
+    return brain != mob_brains_.end() && brain->second.summoner == queen.body->id;
   };
   const auto push = [&](ContactBody& entry, core::Vec2 displacement) {
     if (!entry.dynamic) return;

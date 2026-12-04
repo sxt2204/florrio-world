@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <random>
@@ -490,8 +491,6 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       state.last_equipment[entity.id] = equipment;
     }
   }
-  state.last_positions[entity.id] = entity.position;
-  state.last_health[entity.id] = entity.health;
   state.last_entities[entity.id] = entity;
   return records;
 }
@@ -537,93 +536,100 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
   const auto* world = state.world;
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
-  std::set<core::EntityId> present;
   const auto* player = world->players().find_life(state.life);
   const auto* player_body =
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto player_position =
       player_body != nullptr ? player_body->position : world->spawn_point();
   const auto entities = world->entities_in_interest(player_position, world_interest_radius(state));
-  std::set<core::EntityId> newly_visible;
+  // Allocate handles for the entire view before emitting references between
+  // entities. The interest query supplies unique entities in identity order.
+  struct Projection {
+    std::uint32_t handle;
+    world::WorldEntityView* last;
+  };
+  std::vector<Projection> projections;
+  projections.reserve(entities.size());
+  std::vector<core::EntityId> newly_visible;
   for (const auto& entity : entities) {
-    if (!state.last_entities.contains(entity.id)) newly_visible.insert(entity.id);
-    (void)handle_for(state, entity.id);
+    const auto last = state.last_entities.find(entity.id);
+    if (last == state.last_entities.end()) {
+      newly_visible.push_back(entity.id);
+    }
+    projections.push_back({handle_for(state, entity.id),
+                           last == state.last_entities.end() ? nullptr : &last->second});
   }
-  for (const auto& entity : entities) {
-    present.insert(entity.id);
-    if (entity.kind == world::EntityKind::player && !newly_visible.contains(entity.id)) {
+  const auto entered_view = [&](core::EntityId id) {
+    return std::binary_search(newly_visible.begin(), newly_visible.end(), id);
+  };
+  for (std::size_t i = 0; i < entities.size(); ++i) {
+    const auto& entity = entities[i];
+    const auto [handle, last] = projections[i];
+    if (!last) {
+      auto added = world_entity_records(state, entity);
+      records.insert(records.end(), std::make_move_iterator(added.begin()),
+                     std::make_move_iterator(added.end()));
+      continue;
+    }
+    if (entity.kind == world::EntityKind::player) {
       const auto talents = projected_talents(state, entity);
-      if (!state.last_talents.contains(entity.id) || state.last_talents.at(entity.id) != talents) {
-        records.push_back(wire::player_talents_delta(handle_for(state, entity.id), talents));
+      if (const auto prior = state.last_talents.find(entity.id);
+          prior == state.last_talents.end() || prior->second != talents) {
+        records.push_back(wire::player_talents_delta(handle, talents));
         state.last_talents[entity.id] = talents;
       }
       const auto equipment = projected_equipment(state, entity);
-      if (!state.last_equipment.contains(entity.id) ||
-          state.last_equipment.at(entity.id) != equipment) {
-        records.push_back(wire::equipment_delta(handle_for(state, entity.id), equipment));
+      if (const auto prior = state.last_equipment.find(entity.id);
+          prior == state.last_equipment.end() || prior->second != equipment) {
+        records.push_back(wire::equipment_delta(handle, equipment));
         state.last_equipment[entity.id] = equipment;
       }
     }
-    const auto known = state.wire_handles.find(entity.id);
-    if (newly_visible.contains(entity.id)) {
-      auto added = world_entity_records(state, entity);
-      records.insert(records.end(), added.begin(), added.end());
-      continue;
-    }
-    const auto last = state.last_entities.find(entity.id);
     if (entity.segmented &&
-        (last == state.last_entities.end() ||
-         last->second.segment_leader != entity.segment_leader ||
-         newly_visible.contains(entity.segment_leader))) {
+        (last->segment_leader != entity.segment_leader || entered_view(entity.segment_leader))) {
       const auto leader = state.wire_handles.find(entity.segment_leader);
       records.push_back(wire::segment_leader_delta(
-          known->second, leader == state.wire_handles.end() ? 0 : leader->second));
+          handle, leader == state.wire_handles.end() ? 0 : leader->second));
     }
     if ((entity.native_web || entity.native_projectile_type) &&
-        (newly_visible.contains(entity.projectile_source) ||
-         (last != state.last_entities.end() &&
-          last->second.projectile_attached != entity.projectile_attached))) {
+        (entered_view(entity.projectile_source) ||
+         last->projectile_attached != entity.projectile_attached)) {
       const auto source = state.wire_handles.find(entity.projectile_source);
       const auto source_handle = source == state.wire_handles.end() ? 0 : source->second;
-      records.push_back(entity.native_web
-                            ? wire::mob_web_appearance_delta(
-                                  known->second, source_handle,
-                                  entity.petal == world::Petal::electric_web
-                                      ? 3 : entity.owner_life.valid() ? 1 : 0)
-                            : wire::mob_projectile_appearance_delta(
-                                  known->second, entity.native_projectile_type, source_handle,
-                                  entity.projectile_attached));
+      records.push_back(
+          entity.native_web
+              ? wire::mob_web_appearance_delta(handle, source_handle,
+                                               entity.petal == world::Petal::electric_web ? 3
+                                               : entity.owner_life.valid()                ? 1
+                                                                                          : 0)
+              : wire::mob_projectile_appearance_delta(handle, entity.native_projectile_type,
+                                                      source_handle, entity.projectile_attached));
     }
-    if (last == state.last_entities.end() || last->second.effect_flags != entity.effect_flags) {
-      records.push_back(wire::entity_effect_flags_delta(known->second, entity.effect_flags));
+    if (last->effect_flags != entity.effect_flags) {
+      records.push_back(wire::entity_effect_flags_delta(handle, entity.effect_flags));
     }
     if (entity.kind == world::EntityKind::mob && entity.mob != world::Mob::leech_body &&
-        (last == state.last_entities.end() || last->second.mob_state != entity.mob_state)) {
-      records.push_back(wire::mob_state_delta(known->second, entity.mob_state));
+        last->mob_state != entity.mob_state) {
+      records.push_back(wire::mob_state_delta(handle, entity.mob_state));
     }
-    if (entity.kind == world::EntityKind::player && last != state.last_entities.end() &&
-        last->second.alive != entity.alive) {
-      records.push_back(wire::entity_layer_delta(known->second, entity.alive ? flower_layer : 6));
+    if (entity.kind == world::EntityKind::player && last->alive != entity.alive) {
+      records.push_back(wire::entity_layer_delta(handle, entity.alive ? flower_layer : 6));
     }
     if (entity.kind == world::EntityKind::player &&
-        (last == state.last_entities.end() || last->second.attack != entity.attack ||
-         last->second.defend != entity.defend ||
-         last->second.appearance_flags != entity.appearance_flags ||
-         !(last->second.facing == entity.facing))) {
-      records.push_back(wire::player_face_delta(known->second, entity.attack, entity.defend,
-                                                entity.facing, entity.appearance_flags));
+        (last->attack != entity.attack || last->defend != entity.defend ||
+         last->appearance_flags != entity.appearance_flags || !(last->facing == entity.facing))) {
+      records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing,
+                                                entity.appearance_flags));
     }
-    const auto previous = state.last_positions.find(entity.id);
-    if (last == state.last_entities.end() || last->second.radius != entity.radius) {
-      records.push_back(wire::radius_delta(known->second, static_cast<float>(entity.radius)));
+    if (last->radius != entity.radius) {
+      records.push_back(wire::radius_delta(handle, static_cast<float>(entity.radius)));
     }
-    if (previous == state.last_positions.end() || !(previous->second == entity.position) ||
-        last == state.last_entities.end() ||
-        last->second.projectile_attached != entity.projectile_attached ||
-        !(last->second.projectile_offset == entity.projectile_offset) ||
-        wire_angle(last->second) != wire_angle(entity)) {
+    if (last->position != entity.position ||
+        last->projectile_attached != entity.projectile_attached ||
+        !(last->projectile_offset == entity.projectile_offset) ||
+        wire_angle(*last) != wire_angle(entity)) {
       const auto position = entity.projectile_attached ? entity.projectile_offset : entity.position;
-      const wire::BasicEntity projected{handle_for(state, entity.id),
+      const wire::BasicEntity projected{handle,
                                         static_cast<float>(position.x),
                                         static_cast<float>(position.y),
                                         static_cast<float>(entity.radius),
@@ -631,25 +637,24 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
                                         entity.name,
                                         0};
       records.push_back(wire::position_delta(projected));
-      state.last_positions[entity.id] = entity.position;
     }
-    const auto health = state.last_health.find(entity.id);
-    if (health == state.last_health.end() || health->second != entity.health ||
-        last == state.last_entities.end() || last->second.max_health != entity.max_health ||
-        last->second.shield != entity.shield ||
-        last->second.invulnerable != entity.invulnerable) {
-      records.push_back(wire::health_delta(known->second, entity.health, entity.max_health,
+    if (last->health != entity.health || last->max_health != entity.max_health ||
+        last->shield != entity.shield || last->invulnerable != entity.invulnerable) {
+      records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                            (entity.kind == world::EntityKind::mob ? 2 : 0) |
-                                               (entity.invulnerable ? 1 : 0), entity.shield));
+                                               (entity.invulnerable ? 1 : 0),
+                                           entity.shield));
       if (entity.id == state.body && !entity.alive) {
         records.push_back(death_source_record(state));
       }
-      state.last_health[entity.id] = entity.health;
     }
-    state.last_entities[entity.id] = entity;
+    *last = entity;
   }
+  // Every selected entity has a handle, so the sorted view and handle map can
+  // be walked together even while handles outside the view are retired.
+  auto visible = entities.begin();
   for (auto it = state.wire_handles.begin(); it != state.wire_handles.end();) {
-    if (!present.contains(it->first)) {
+    if (visible == entities.end() || visible->id != it->first) {
       const auto cached = state.last_entities.find(it->first);
       auto retiring = state.retiring_entities.find(it->first);
       if (retiring == state.retiring_entities.end() && cached != state.last_entities.end() &&
@@ -696,14 +701,13 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
         continue;
       }
       deleted.push_back(it->second);
-      state.last_positions.erase(it->first);
-      state.last_health.erase(it->first);
       state.last_entities.erase(it->first);
       state.last_equipment.erase(it->first);
       state.last_talents.erase(it->first);
       state.retiring_entities.erase(it->first);
       it = state.wire_handles.erase(it);
     } else {
+      ++visible;
       ++it;
     }
   }
@@ -969,8 +973,6 @@ void Session::leave_world() {
   state_->pending_deletions.erase(end, state_->pending_deletions.end());
   state_->entity_handle += 32768;
   state_->wire_handles.clear();
-  state_->last_positions.clear();
-  state_->last_health.clear();
   state_->last_entities.clear();
   state_->last_equipment.clear();
   state_->last_talents.clear();
@@ -1190,8 +1192,6 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                     state_->pending_deletions.push_back(region_handle);
                     state_->pending_deletions.push_back(view_handle);
                     state_->wire_handles.clear();
-                    state_->last_positions.clear();
-                    state_->last_health.clear();
                     state_->last_entities.clear();
                     state_->last_equipment.clear();
                     state_->last_talents.clear();
@@ -1594,8 +1594,6 @@ void Session::sync_world() {
         std::unique(state_->pending_deletions.begin(), state_->pending_deletions.end()),
         state_->pending_deletions.end());
     state_->wire_handles.clear();
-    state_->last_positions.clear();
-    state_->last_health.clear();
     state_->last_entities.clear();
     state_->last_equipment.clear();
     state_->last_talents.clear();
@@ -1692,8 +1690,6 @@ void Session::sync_world() {
   // the operation. Install the real floor when publishing its baseline.
   state_->receipt_floor = std::numeric_limits<std::uint32_t>::max();
   state_->wire_handles.clear();
-  state_->last_positions.clear();
-  state_->last_health.clear();
   state_->last_entities.clear();
   state_->last_equipment.clear();
   state_->last_talents.clear();
@@ -2111,8 +2107,6 @@ Result Session::resume_world() {
       }
       clear_petal_slots(*state_, rebuild_deleted);
       state_->wire_handles.clear();
-      state_->last_positions.clear();
-      state_->last_health.clear();
       state_->last_entities.clear();
       state_->last_equipment.clear();
       state_->last_talents.clear();

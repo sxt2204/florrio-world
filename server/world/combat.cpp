@@ -908,12 +908,8 @@ void WorldInstance::resolve_contacts(double dt) {
   std::vector<core::EntityId> lightning_hits;
   bool indexed = false;
 
-  store_.for_each([&](const sim::Body& body) {
-    const auto* first = &body;
-    auto* first_profile = profile(body.id);
-    if (!first->alive || !first_profile) {
-      return;
-    }
+  for (auto& [entity, value] : profiles_) {
+    auto* first_profile = &value;
     const bool orbiting_petal = first_profile->kind == EntityKind::petal && first_profile->orbit;
     const bool ground_pollen = first_profile->kind == EntityKind::petal &&
                                !first_profile->orbit && first_profile->petal == Petal::pollen &&
@@ -928,7 +924,11 @@ void WorldInstance::resolve_contacts(double dt) {
     const bool summon = first_profile->kind == EntityKind::mob && first_profile->owner.valid();
     if (!orbiting_petal && !ground_pollen && !ground_honey && !ground_uranium &&
         !projectile && !player && !summon) {
-      return;
+      continue;
+    }
+    const auto* first = store_.find(entity);
+    if (!first || !first->alive) {
+      continue;
     }
     if (first_profile->petal == Petal::glass) {
       std::erase_if(first_profile->contact_cooldowns,
@@ -936,13 +936,18 @@ void WorldInstance::resolve_contacts(double dt) {
     }
     if (projectile && (first_profile->projectile_attached ||
                        (!first_profile->owner.valid() && !first_profile->hostile))) {
-      return;
+      continue;
     }
     const bool hostile_projectile = projectile && first_profile->hostile;
     if (projectile && first_profile->lifetime <= 0) {
-      return;
+      continue;
     }
 
+    if ((player &&
+         (first_profile->status.burrow_until > elapsed_ || map_->shortcut(first->position))) ||
+        mob_underground(entity)) {
+      continue;
+    }
     const auto previous = first_profile->previous_position;
     const double envelope = first_profile->radius + combat_rules_.mob_speed + mob_radius;
     const core::Aabb broad{std::min(previous.x, first->position.x) - envelope,
@@ -964,7 +969,7 @@ void WorldInstance::resolve_contacts(double dt) {
     }
     for (const auto candidate : candidates) {
       const auto* second = store_.find_slot(candidate);
-      if (!second || !second->alive || second->id == body.id) {
+      if (!second || !second->alive || second->id == entity) {
         continue;
       }
       const auto target = second->id;
@@ -978,9 +983,9 @@ void WorldInstance::resolve_contacts(double dt) {
       if (second_profile->kind == EntityKind::player &&
           (second_profile->status.burrow_until > elapsed_ || map_->shortcut(second->position)))
         continue;
-      if (player && (first_profile->status.burrow_until > elapsed_ ||
-                     map_->shortcut(first->position))) continue;
-      if (mob_underground(body.id) || mob_underground(target)) continue;
+      if (mob_underground(target)) {
+        continue;
+      }
 
       bool valid_target{};
       if (ground_pollen || ground_honey || ground_uranium) {
@@ -1137,7 +1142,7 @@ void WorldInstance::resolve_contacts(double dt) {
         break;
       }
     }
-  });
+  }
   resolve_body_collisions(dt);
   for (const auto entity : spent_projectiles) {
     auto* body = store_.find(entity);

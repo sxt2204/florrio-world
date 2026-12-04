@@ -1112,9 +1112,12 @@ void WorldInstance::update_knockback(double dt) {
   const double retention = std::pow(0.992, dt * 1000);
   for (auto& [entity, value] : profiles_) {
     value.knockback_displacement = {};
-    auto* body = store_.find(entity);
-    if (!body || !body->alive || value.knockback == core::Vec2{} ||
+    if (value.knockback == core::Vec2{} ||
         (value.kind != EntityKind::player && value.kind != EntityKind::mob)) {
+      continue;
+    }
+    auto* body = store_.find(entity);
+    if (!body || !body->alive) {
       continue;
     }
     const auto brain = mob_brains_.find(entity);
@@ -1560,9 +1563,11 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   const bool attached = value->projectile_attached && store_.find(value->projectile_source);
   std::uint8_t mob_state{};
   core::EntityId segment_leader;
-  bool underground = value->status.burrow_until > elapsed_ ||
-                     (player && map_->shortcut(body->position)) || mob_underground(id);
-  if (const auto brain = mob_brains_.find(id); brain != mob_brains_.end()) {
+  const auto brain = mob_brains_.find(id);
+  const bool underground =
+      value->status.burrow_until > elapsed_ || (player && map_->shortcut(body->position)) ||
+      (brain != mob_brains_.end() ? brain->second.underground : value->mob == Mob::worm);
+  if (brain != mob_brains_.end()) {
     segment_leader = brain->second.leader;
     mob_state = static_cast<std::uint8_t>((brain->second.aggro ? 1 : 0) |
         (brain->second.lay_pause_until > elapsed_ || brain->second.defensive ? 2 : 0));
@@ -1654,31 +1659,31 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
   if (!bounds.valid()) {
     throw std::invalid_argument("Invalid interest region");
   }
-  std::set<core::EntityId> selected;
+  std::vector<core::EntityId> selected;
+  std::set<core::EntityId> walked_segments;
   const auto consider = [&](const sim::Body& body) {
     const auto* value = profile(body.id);
     if (!value || (body.position - center).length() > radius + value->display_radius) {
       return;
     }
-    selected.insert(body.id);
+    selected.push_back(body.id);
     // A visible tail can cross the view boundary while its previous segment
     // is outside it. Retain the whole reference path for the native renderer.
     if (value->segment) {
       auto segment = body.id;
-      std::set<core::EntityId> chain;
-      while (chain.insert(segment).second) {
+      while (walked_segments.insert(segment).second) {
         const auto brain = mob_brains_.find(segment);
         if (brain == mob_brains_.end() || !store_.find(brain->second.leader)) break;
         segment = brain->second.leader;
-        selected.insert(segment);
+        selected.push_back(segment);
       }
     }
     if (value->projectile_attached && store_.find(value->projectile_source)) {
-      selected.insert(value->projectile_source);
+      selected.push_back(value->projectile_source);
     }
     if (value->kind == EntityKind::petal || value->kind == EntityKind::projectile) {
       if (const auto* owner = players_.find_life(value->owner_life); owner && owner->body.valid()) {
-        selected.insert(owner->body);
+        selected.push_back(owner->body);
       }
     }
   };
@@ -1689,6 +1694,7 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
   if (interest_index_state_ == InterestIndex::current && bounds.intersects(entity_index_.bounds())) {
     std::vector<std::size_t> slots;
     entity_index_.query(bounds, slots);
+    selected.reserve(slots.size());
     for (const auto slot : slots) {
       if (const auto* body = store_.find_slot(slot)) {
         consider(*body);
@@ -1697,6 +1703,8 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
   } else {
     store_.for_each(consider);
   }
+  std::sort(selected.begin(), selected.end());
+  selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
   std::vector<WorldEntityView> result;
   result.reserve(selected.size());
   for (const auto id : selected) {

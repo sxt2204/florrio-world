@@ -253,6 +253,35 @@ bool swept_circle_hits_edge(core::Vec2 from, core::Vec2 to, double radius, core:
          edge_distance_squared(from, first, second) < radius_squared ||
          edge_distance_squared(to, first, second) < radius_squared;
 }
+
+core::Aabb swept_bounds(core::Vec2 from, core::Vec2 to, double radius) {
+  return {std::min(from.x, to.x) - radius, std::min(from.y, to.y) - radius,
+          std::max(from.x, to.x) + radius, std::max(from.y, to.y) + radius};
+}
+
+bool swept_circle_hits(const CollisionShape& shape, core::Vec2 from, core::Vec2 to, double radius) {
+  if (shape_hits(shape, to, radius)) {
+    return true;
+  }
+  for (std::size_t i = 0, j = shape.points.size() - 1; i < shape.points.size(); j = i++) {
+    if (swept_circle_hits_edge(from, to, radius, shape.points[j], shape.points[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+constexpr double flower_radius = 25;
+enum NavigationCell : std::uint8_t {
+  unknown,
+  blocked_cell,
+  linked_cell,
+  clear_cell
+};
+
+core::Aabb navigation_clearance(core::Vec2 center, double step) {
+  return core::aabb_around(center, step * 0.5 + flower_radius + 1e-6);
+}
 }  // namespace
 
 bool MapShape::contains(core::Vec2 position, double point_radius) const {
@@ -579,14 +608,13 @@ bool GardenMap::mob_blocked(core::Vec2 center, double radius) const {
 void GardenMap::build_navigation() const {
   // The original ordinary-map corridors are tile-sized. Eighth-tile samples
   // keep the graph finer than those corridors, and sweeps preserve thin walls.
-  constexpr double flower_radius = 25;
   navigation_step_ = std::clamp(tile_size_ / 8, 8.0, 64.0);
   const double width = bounds_.max_x - bounds_.min_x;
   const double height = bounds_.max_y - bounds_.min_y;
   navigation_step_ = std::max(navigation_step_, std::max(width, height) / 2048);
   navigation_columns_ = static_cast<std::size_t>(std::ceil(width / navigation_step_));
   navigation_rows_ = static_cast<std::size_t>(std::ceil(height / navigation_step_));
-  navigation_.assign(navigation_columns_ * navigation_rows_, 0);
+  navigation_.assign(navigation_columns_ * navigation_rows_, unknown);
   const auto point = [&](std::size_t index) {
     return core::Vec2{bounds_.min_x + (static_cast<double>(index % navigation_columns_) + 0.5) *
                                           navigation_step_,
@@ -628,21 +656,23 @@ void GardenMap::build_navigation() const {
           }
           continue;
         }
-        if (navigation_[index] == 2) {
+        if (navigation_[index] == linked_cell) {
           continue;
         }
-        if ((resolve_move_from_clear(entrance, candidate - entrance, flower_radius) - candidate)
+        if ((resolve_movement(entrance, candidate - entrance, flower_radius,
+                              Movement::clear_flower) -
+             candidate)
                 .length() > 1e-6) {
           continue;
         }
-        navigation_[index] = 2;
+        navigation_[index] = linked_cell;
         queue.push_back(index);
       }
     }
     // A malformed entrance can sit in a wall. Its fallback must seed only one
     // connected side, rather than making every nearby sealed pocket reachable.
-    if (nearest && navigation_[*nearest] != 2) {
-      navigation_[*nearest] = 2;
+    if (nearest && navigation_[*nearest] != linked_cell) {
+      navigation_[*nearest] = linked_cell;
       queue.push_back(*nearest);
     }
   }
@@ -656,19 +686,28 @@ void GardenMap::build_navigation() const {
         y > 0 ? index - navigation_columns_ : index,
         y + 1 < navigation_rows_ ? index + navigation_columns_ : index};
     for (const auto next : neighbors) {
-      if (navigation_[next] != 0) {
+      if (navigation_[next] != unknown) {
         continue;
       }
       const auto target = point(next);
       if (blocked(target, flower_radius)) {
-        navigation_[next] = 1;
+        navigation_[next] = blocked_cell;
         continue;
       }
-      if ((resolve_move_from_clear(from, target - from, flower_radius) - target).length() > 1e-6) {
+      if ((resolve_movement(from, target - from, flower_radius, Movement::clear_flower) - target)
+              .length() > 1e-6) {
         continue;
       }
-      navigation_[next] = 2;
+      navigation_[next] = linked_cell;
       queue.push_back(next);
+    }
+  }
+  // A linked cell whose whole box has flower clearance needs no geometric
+  // sweep from its center. Leave a margin for rounding at cell boundaries.
+  for (const auto index : queue) {
+    const auto box = navigation_clearance(point(index), navigation_step_);
+    if (bounds_.contains(box) && !any_collision(box, [](const CollisionShape&) { return true; })) {
+      navigation_[index] = clear_cell;
     }
   }
 }
@@ -680,7 +719,6 @@ void GardenMap::prepare_navigation() const {
 }
 
 bool GardenMap::reachable(core::Vec2 center, double radius) const {
-  constexpr double flower_radius = 25;
   if (!(radius >= 0) || blocked(center, std::max(flower_radius, radius))) {
     return false;
   }
@@ -689,14 +727,24 @@ bool GardenMap::reachable(core::Vec2 center, double radius) const {
   const auto row = static_cast<long>(std::floor((center.y - bounds_.min_y) / navigation_step_));
   const auto linked = [&](long x, long y) {
     if (x < 0 || y < 0 || static_cast<std::size_t>(x) >= navigation_columns_ ||
-        static_cast<std::size_t>(y) >= navigation_rows_ ||
-        navigation_[static_cast<std::size_t>(y) * navigation_columns_ +
-                    static_cast<std::size_t>(x)] != 2) {
+        static_cast<std::size_t>(y) >= navigation_rows_) {
+      return false;
+    }
+    const auto cell = navigation_[static_cast<std::size_t>(y) * navigation_columns_ +
+                                  static_cast<std::size_t>(x)];
+    if (cell != linked_cell && cell != clear_cell) {
       return false;
     }
     const core::Vec2 from{bounds_.min_x + (static_cast<double>(x) + 0.5) * navigation_step_,
                           bounds_.min_y + (static_cast<double>(y) + 0.5) * navigation_step_};
-    return (resolve_move_from_clear(from, center - from, flower_radius) - center).length() < 1e-6;
+    const auto delta = center - from;
+    const auto end = from + delta;
+    if (cell == clear_cell && navigation_clearance(from, navigation_step_)
+                                  .contains(swept_bounds(from, end, flower_radius))) {
+      return end == center || (end - center).length() < 1e-6;
+    }
+    return (resolve_movement(from, delta, flower_radius, Movement::clear_flower) - center)
+               .length() < 1e-6;
   };
   if (linked(column, row)) {
     return true;
@@ -712,24 +760,28 @@ bool GardenMap::reachable(core::Vec2 center, double radius) const {
 }
 
 core::Vec2 GardenMap::resolve_move(core::Vec2 from, core::Vec2 delta, double radius) const {
-  if (delta == core::Vec2{} || !delta.finite() || blocked(from, radius)) {
-    return from;
-  }
-  return resolve_move_from_clear(from, delta, radius);
+  return resolve_movement(from, delta, radius, Movement::flower);
 }
 
 core::Vec2 GardenMap::resolve_mob_move(core::Vec2 from, core::Vec2 delta, double radius) const {
-  if (delta == core::Vec2{} || !delta.finite() || mob_blocked(from, radius)) return from;
-  return resolve_move_from_clear(from, delta, radius, true);
+  return resolve_movement(from, delta, radius, Movement::mob);
 }
 
-core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
-                                              double radius, bool mob) const {
+core::Vec2 GardenMap::resolve_movement(core::Vec2 from, core::Vec2 delta, double radius,
+                                       Movement movement) const {
+  if (delta == core::Vec2{} || !std::isfinite(radius) || radius < 0) {
+    return from;
+  }
   const double length = delta.length();
   const auto target = from + delta;
   if (!(length > 0) || !std::isfinite(length) || !target.finite()) {
     return from;
   }
+  const bool check_start = movement != Movement::clear_flower;
+  if (check_start && !bounds_.contains(core::aabb_around(from, radius))) {
+    return from;
+  }
+  const bool mob = movement == Movement::mob;
   const auto visit_shapes = [&](const core::Aabb& area, const auto& matches) {
     if (any_collision(area, matches)) return true;
     if (mob) {
@@ -745,22 +797,21 @@ core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
     if (!bounds_.contains(core::aabb_around(end, radius))) {
       return true;
     }
-    const core::Aabb sweep{std::min(start.x, end.x) - radius, std::min(start.y, end.y) - radius,
-                           std::max(start.x, end.x) + radius, std::max(start.y, end.y) + radius};
-    return visit_shapes(sweep, [&](const CollisionShape& shape) {
-      if (shape_hits(shape, end, radius)) {
-        return true;
-      }
-      for (std::size_t i = 0, j = shape.points.size() - 1; i < shape.points.size(); j = i++) {
-        if (swept_circle_hits_edge(start, end, radius, shape.points[j], shape.points[i])) {
-          return true;
-        }
-      }
-      return false;
+    return visit_shapes(swept_bounds(start, end, radius), [&](const CollisionShape& shape) {
+      return swept_circle_hits(shape, start, end, radius);
     });
   };
-  if (!path_blocked(from, target)) {
+  // The sweep box contains both endpoint discs. In the usual open path one
+  // broad-phase query proves both that the start is free and that we can move.
+  if (bounds_.contains(core::aabb_around(target, radius)) &&
+      !visit_shapes(swept_bounds(from, target, radius), [&](const CollisionShape& shape) {
+        return (check_start && shape_hits(shape, from, radius)) ||
+               swept_circle_hits(shape, from, target, radius);
+      })) {
     return target;
+  }
+  if (check_start && (mob ? mob_blocked(from, radius) : blocked(from, radius))) {
+    return from;
   }
 
   const double maximum_step = std::max(radius * 0.5, 1.0);
@@ -768,6 +819,7 @@ core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
   const auto steps = static_cast<int>(std::clamp(std::ceil(length / maximum_step), 1.0, 256.0));
   const core::Vec2 increment = delta / static_cast<double>(steps);
   core::Vec2 position = from;
+  std::vector<const CollisionShape*> candidates;
   for (int i = 0; i < steps; ++i) {
     const auto before_step = position;
     auto remaining = increment;
@@ -777,11 +829,24 @@ core::Vec2 GardenMap::resolve_move_from_clear(core::Vec2 from, core::Vec2 delta,
         break;
       }
       // Every prefix of the path up to the first contact is safe.
+      // Every prefix also stays inside the full sweep's broad-phase box.
+      candidates.clear();
+      (void)visit_shapes(swept_bounds(position, position + remaining, radius),
+                         [&](const CollisionShape& shape) {
+                           candidates.push_back(&shape);
+                           return false;
+                         });
       double low = 0;
       double high = 1;
       for (int j = 0; j < 32; ++j) {
         const double middle = (low + high) * 0.5;
-        if (path_blocked(position, position + remaining * middle)) {
+        const auto end = position + remaining * middle;
+        const auto sweep = swept_bounds(position, end, radius);
+        if (!bounds_.contains(core::aabb_around(end, radius)) ||
+            std::ranges::any_of(candidates, [&](const CollisionShape* shape) {
+              return shape->bounds.intersects(sweep) &&
+                     swept_circle_hits(*shape, position, end, radius);
+            })) {
           high = middle;
         } else {
           low = middle;

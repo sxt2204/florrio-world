@@ -4,6 +4,7 @@
 #include "world/rarity_radius.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -943,8 +944,11 @@ void WorldInstance::update_mobs(double dt) {
   MobPlacementIndex placement;
   std::vector<core::EntityId> hatchlings;
   for (const auto& [entity, brain] : mob_brains_) {
+    if (!(brain.hatch_at > 0 && elapsed_ >= brain.hatch_at)) {
+      continue;
+    }
     const auto* value = profile(entity);
-    if (brain.hatch_at > 0 && elapsed_ >= brain.hatch_at && value && value->health > 0) {
+    if (value && value->health > 0) {
       hatchlings.push_back(entity);
     }
   }
@@ -1088,7 +1092,7 @@ void WorldInstance::update_mobs(double dt) {
     const bool friendly = mob.owner.valid() || value.aggro == MobAggro::ally;
     const bool can_aggro = rarity_allows_aggro && value.aggro != MobAggro::npc &&
                            value.aggro != MobAggro::object && !friendly;
-    if (const auto* previous_target = profile(brain.target);
+    if (const auto* previous_target = brain.target.valid() ? profile(brain.target) : nullptr;
         previous_target && previous_target->petal == Petal::honey && !previous_target->orbit &&
         previous_target->health > 0 &&
         brain.honey_exposure_seconds < local_honey_immunity_exposure_seconds) {
@@ -1156,19 +1160,27 @@ void WorldInstance::update_mobs(double dt) {
       brain.aggro = false;
       brain.provoked = false;
     }
-    double aggro_radius = value.mechanic(
-        "aggroRadius", mob.aggro_radius > 0 ? mob.aggro_radius : fallback_aggro_radius);
-    aggro_radius += mob.radius * value.mechanic("aggroRadiusPerRadius", 0);
-    aggro_radius *= value.mechanic("aggroRadiusScale", 1.0);
-    aggro_radius = value.mechanic("aggroRadiusRarity" +
-        std::to_string(client_rarity(mob.rarity)), aggro_radius);
+    const auto aggro_radius = [&] {
+      static const auto rarity_keys = [] {
+        std::array<std::string, rarity_count> keys;
+        for (const auto& rarity : rarity_registry) {
+          keys[rarity.client_id] = "aggroRadiusRarity" + std::to_string(rarity.client_id);
+        }
+        return keys;
+      }();
+      const double fallback = mob.aggro_radius > 0 ? mob.aggro_radius : fallback_aggro_radius;
+      double radius = value.mechanic("aggroRadius", fallback);
+      radius += mob.radius * value.mechanic("aggroRadiusPerRadius", 0);
+      radius *= value.mechanic("aggroRadiusScale", 1.0);
+      return value.mechanic(rarity_keys[client_rarity(mob.rarity)], radius);
+    };
     if (target && value.mechanic("retainTargetUntilDeath", 0) == 0 && !brain.attached.valid()) {
       const auto* candidate = profile(brain.target);
       const double visibility = candidate && candidate->kind == EntityKind::player
           ? player_stats(target->life).aggro_multiplier : 1.0;
       const double distance = (target->position - body->position).length() -
           (candidate ? candidate->radius : 0) * value.mechanic("aggroIncludesTargetRadius", 0);
-      if (distance < aggro_radius * visibility) {
+      if (distance < aggro_radius() * visibility) {
         brain.memory_until = elapsed_ + default_aggro_memory;
       } else if (elapsed_ >= brain.memory_until) {
         record("mob-disengage", entity, mob.owner_life, body->position, distance, "out-of-sight");
@@ -1196,23 +1208,25 @@ void WorldInstance::update_mobs(double dt) {
         }
       }
     }
-    if (!target && can_aggro &&
+    if (!target && can_aggro && (!players_.records().empty() || !summoned_targets.empty()) &&
         (value.aggro == MobAggro::aggressive || brain.aggro ||
          (value.aggro == MobAggro::passive && brain.provoked))) {
       double best = std::numeric_limits<double>::infinity();
+      const double radius = aggro_radius();
+      const double target_radius_factor = value.mechanic("aggroIncludesTargetRadius", 0);
       auto consider = [&](core::EntityId candidate_id) {
         const auto* candidate = store_.find(candidate_id);
         const auto* candidate_profile = profile(candidate_id);
         if (!candidate || !candidate->alive || !candidate_profile ||
-            candidate_profile->health <= 0 || !visible_target(candidate_id, *candidate_profile)) {
+            candidate_profile->health <= 0) {
           return;
         }
         const double distance = (candidate->position - body->position).length() -
-                                candidate_profile->radius *
-                                    value.mechanic("aggroIncludesTargetRadius", 0);
+                                candidate_profile->radius * target_radius_factor;
         const double visibility = candidate_profile->kind == EntityKind::player
             ? player_stats(candidate->life).aggro_multiplier : 1.0;
-        if (distance < aggro_radius * visibility && distance < best) {
+        if (distance < radius * visibility && distance < best &&
+            visible_target(candidate_id, *candidate_profile)) {
           best = distance;
           brain.target = candidate_id;
           brain.aggro = true;
@@ -1230,21 +1244,22 @@ void WorldInstance::update_mobs(double dt) {
         consider(other);
       }
     } else if (!target && friendly) {
-      double best = aggro_radius;
-      for (const auto& other : store_.snapshot()) {
-        const auto* candidate_profile = profile(other.id);
-        if (!candidate_profile || !hostile_target(*candidate_profile)) {
-          continue;
-        }
+      double best = aggro_radius();
+      store_.for_each([&](const sim::Body& other) {
         if (!other.alive) {
-          continue;
+          return;
         }
-        if (candidate_profile->health > 0 &&
-            (other.position - body->position).length() < best) {
-          best = (other.position - body->position).length();
+        const auto* candidate_profile = profile(other.id);
+        if (!candidate_profile || candidate_profile->health <= 0 ||
+            !hostile_target(*candidate_profile)) {
+          return;
+        }
+        const double distance = (other.position - body->position).length();
+        if (distance < best) {
+          best = distance;
           brain.target = other.id;
         }
-      }
+      });
     }
     if (brain.target.valid()) {
       target = store_.find(brain.target);
