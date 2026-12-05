@@ -4,6 +4,8 @@
 
 ## 本地运行
 
+首次安装请阅读[完整安装与启动教程](INSTALLATION.md)，包含 Windows（WSL2）、Linux 和 macOS 的依赖安装、构建、启动与常见问题。
+
 需要 Node.js 22+、CMake 3.20+、C++20 编译器、SQLite3 和 OpenSSL 3.0+ Crypto 开发库。首次构建会下载固定版本的 Boost 头文件。
 
 ```sh
