@@ -32,8 +32,8 @@ int rarity_gap(Rarity stronger, Rarity weaker) {
   return static_cast<int>(client_rarity(stronger)) - static_cast<int>(client_rarity(weaker));
 }
 
-// Wiki Web table: equal rarity 70% speed, one lower 65%, two lower 50%, four
-// lower 20%, five lower 10%. Values between the listed rows interpolate.
+// Garden-3 isolates Ultra Web against C/U/R targets. This exponential rarity
+// curve reproduces their steady speeds; other gaps remain an empirical fit.
 double web_slow_factor(Rarity web, Rarity target, bool electric = false) {
   const int gap = rarity_gap(web, target);
   if (electric) {
@@ -41,22 +41,7 @@ double web_slow_factor(Rarity web, Rarity target, bool electric = false) {
     // for the other gaps is a local fit, not a recovered server formula.
     return std::clamp(0.825 - 0.025 * gap, 0.10, 1.0);
   }
-  if (gap <= 0) {
-    return 0.70;
-  }
-  if (gap == 1) {
-    return 0.65;
-  }
-  if (gap == 2) {
-    return 0.50;
-  }
-  if (gap == 3) {
-    return 0.35;
-  }
-  if (gap == 4) {
-    return 0.20;
-  }
-  return 0.10;
+  return std::pow(0.7, std::pow(1.5, gap));
 }
 
 }  // namespace
@@ -533,8 +518,24 @@ void WorldInstance::update_statuses(double dt) {
 
 void WorldInstance::update_projectiles(double dt) {
   std::vector<core::EntityId> expired;
+  std::vector<core::EntityId> landed_webs;
   for (auto& [entity, value] : profiles_) {
     auto* body = store_.find(entity);
+    if (value.web_flight && body && body->alive) {
+      const double decay = std::pow(0.992, dt * 1000);
+      const auto next_velocity = value.velocity * decay;
+      // LOCAL-FIT: the recording brackets a near-10 terminal speed, but one
+      // flight survives an extra tick; its exact landing phase is unresolved.
+      if (next_velocity.length() <= petal_behavior(value.petal).param("settleSpeed", 10)) {
+        // The ground descriptor uses the previous flying-petal position.
+        landed_webs.push_back(entity);
+      } else {
+        value.previous_position = body->position;
+        body->position += value.velocity * (0.125 * (1 - decay));
+        value.velocity = next_velocity;
+      }
+      continue;
+    }
     if (value.kind != EntityKind::projectile || !body || !body->alive) {
       continue;
     }
@@ -543,6 +544,13 @@ void WorldInstance::update_projectiles(double dt) {
       if (!source || !source->alive) {
         expired.push_back(entity);
         continue;
+      }
+      if (const auto* owner = profile(value.projectile_source);
+          owner && owner->mob == Mob::hornet) {
+        if (value.projectile_age > 0) {
+          value.projectile_offset = {-owner->radius * 47.0 / 30.0, 0};
+        }
+        value.projectile_age += dt;
       }
       const double angle = std::atan2(source->facing.y, source->facing.x);
       const double cosine = std::cos(angle), sine = std::sin(angle);
@@ -556,7 +564,14 @@ void WorldInstance::update_projectiles(double dt) {
     if (!value.owner_life.valid() && !value.hostile) {
       continue;  // display fixture
     }
-    value.lifetime -= dt;
+    if (value.native_projectile_type == 2) {
+      // Release is observed at this step's time; the three-second TTL starts
+      // there even though the launch interval already advances its position.
+      if (value.projectile_age > 0) value.lifetime -= dt;
+      value.projectile_age += dt;
+    } else {
+      value.lifetime -= dt;
+    }
     if (value.homing) {
       const auto target =
           value.owner.valid() ? std::optional<core::EntityId>{} : std::optional<core::EntityId>{};
@@ -602,40 +617,26 @@ void WorldInstance::update_projectiles(double dt) {
       const double speed = value.velocity.length();
       const auto heading = core::normalized_or(value.velocity, body->facing, 1e-9);
       const double cruise = value.projectile_cruise_speed;
-      const double decay = std::exp(-response * dt);
-      // Integrate the response exactly, so changing the local simulation step
-      // does not change the distance travelled by the fitted launch transient.
-      body->position += heading * (cruise * dt + (speed - cruise) * (1 - decay) / response);
+      const bool hornet = value.native_projectile_type == 2;
+      const double decay = hornet ? std::pow(0.992, dt * 1000) : std::exp(-response * dt);
+      // Garden-3 independently resolves the native .992/ms retention and
+      // 125ms travel kernel for Hornet's 1400-unit launch boost.
+      const double travel = hornet ? 0.125 * (1 - decay) : (1 - decay) / response;
+      body->position += heading * (cruise * dt + (speed - cruise) * travel);
       value.velocity = heading * (cruise + (speed - cruise) * decay);
     } else {
       body->position += value.velocity * dt;
     }
     if (value.lifetime <= 0) {
       record("projectile-expired", entity, body->life, body->position, 0, "lifetime");
-      const auto& behavior_value = petal_behavior(value.petal);
-      if (behavior_value.defined && behavior_value.ability == PetalAbility::web) {
-        const auto* rules = definition_for_rarity(value.petal, value.rarity);
-        double radius = value.effect_radius > 0 ? value.effect_radius : 60;
-        double damage = 0;
-        if (rules != nullptr) {
-          if (const auto found = rules->attributes.find("radius");
-              found != rules->attributes.end()) {
-            radius = found->second;
-          }
-          if (const auto found = rules->attributes.find("damage_per_second_lightning");
-              found != rules->attributes.end()) {
-            damage = found->second;
-          }
-        }
-        const auto ground = spawn_ground_petal(value.petal, value.rarity, body->position, radius,
-                                               10.0, damage, value.owner_life);
-        if (auto* ground_profile = profile(ground)) ground_profile->owner = value.owner;
-      }
       expired.push_back(entity);
     }
   }
   for (const auto entity : expired) {
     erase_entity(entity);
+  }
+  for (const auto entity : landed_webs) {
+    break_petal(entity, "web-landed");
   }
 }
 
@@ -766,6 +767,60 @@ core::EntityId WorldInstance::spawn_ground_petal(Petal kind, Rarity rarity, core
   return entity;
 }
 
+void WorldInstance::refresh_web_slow() {
+  for (auto& [entity, value] : profiles_) {
+    (void)entity;
+    value.status.web_slow_factor = 1;
+    value.status.web_slow_electric = false;
+  }
+  bool indexed = false;
+  std::vector<std::size_t> candidates;
+  for (const auto& [entity, web] : profiles_) {
+    // Lifetime expiry is settled after movement in update_ground_petals. The
+    // recording's expiry frame still contains the final slowed interval;
+    // its next movement frame accelerates without a residual Web timer.
+    if (!web.native_web || web.health <= 0 || web.lifetime <= 0) continue;
+    const auto* body = store_.find(entity);
+    if (!body || !body->alive) continue;
+    if (!indexed) {
+      rebuild_index(false);
+      indexed = true;
+    }
+    const double radius = std::max(web.effect_radius, web.radius);
+    entity_index_.query(core::aabb_around(body->position, radius), candidates);
+    for (const auto slot : candidates) {
+      const auto* other = store_.find_slot(slot);
+      if (!other || !other->alive) continue;
+      auto* target = profile(other->id);
+      if (!target || target->health <= 0 ||
+          (other->position - body->position).length() > radius + target->radius) continue;
+      if (auto* head = profile(target->health_owner)) target = head;
+      if (target->kind != EntityKind::mob && target->kind != EntityKind::player) continue;
+      if (web.hostile ? !is_friendly_body(*target) : !is_hostile_mob_body(*target)) continue;
+      if (target->kind == EntityKind::mob) {
+        const auto& rules = behavior(target->mob);
+        if (rules.mechanic("immuneMobEffects", 0) != 0 || rules.defends(MobDefenseKind::immune_web))
+          continue;
+      }
+      const bool electric = web.petal == Petal::electric_web;
+      const double factor = web_slow_factor(web.rarity, target->rarity, electric);
+      if (factor < target->status.web_slow_factor) {
+        target->status.web_slow_factor = factor;
+        target->status.web_slow_rarity = web.rarity;
+        target->status.web_slow_electric = electric;
+      }
+    }
+  }
+  for (auto& [entity, value] : profiles_) {
+    (void)entity;
+    if (const auto* head = profile(value.health_owner)) {
+      value.status.web_slow_factor = head->status.web_slow_factor;
+      value.status.web_slow_rarity = head->status.web_slow_rarity;
+      value.status.web_slow_electric = head->status.web_slow_electric;
+    }
+  }
+}
+
 void WorldInstance::update_ground_petals(double dt) {
   std::vector<core::EntityId> expired;
   std::vector<std::size_t> candidates;
@@ -813,18 +868,6 @@ void WorldInstance::update_ground_petals(double dt) {
       if (ability == PetalAbility::web) {
         if (target->kind != EntityKind::mob && target->kind != EntityKind::player) {
           return;
-        }
-        const double factor = web_slow_factor(value.rarity, target->rarity,
-                                              value.petal == Petal::electric_web);
-        if (target->status.slow_until <= elapsed_ || factor < target->status.slow_factor) {
-          target->status.slow_factor = factor;
-          target->status.slow_until = elapsed_ + 0.5;
-          target->status.slow_rarity = value.rarity;
-          target->status.slow_electric = value.petal == Petal::electric_web;
-        } else if (factor == target->status.slow_factor) {
-          // Movement runs before ground effects. Refresh continuous contact so
-          // expiry cannot give a full-speed tick every 0.5 seconds inside a web.
-          target->status.slow_until = std::max(target->status.slow_until, elapsed_ + 0.5);
         }
         if (value.petal == Petal::electric_web && value.damage > 0) {
           DamageEvent event;
@@ -926,7 +969,8 @@ void WorldInstance::resolve_contacts(double dt) {
 
   for (auto& [entity, value] : profiles_) {
     auto* first_profile = &value;
-    const bool orbiting_petal = first_profile->kind == EntityKind::petal && first_profile->orbit;
+    const bool orbiting_petal = first_profile->kind == EntityKind::petal &&
+                               (first_profile->orbit || first_profile->web_flight);
     const bool ground_pollen = first_profile->kind == EntityKind::petal &&
                                !first_profile->orbit && first_profile->petal == Petal::pollen &&
                                first_profile->lifetime > elapsed_;
@@ -1011,7 +1055,8 @@ void WorldInstance::resolve_contacts(double dt) {
                                  (second_profile->kind == EntityKind::projectile && second_profile->hostile);
       } else if (hostile_projectile) {
         valid_target = is_friendly_target_body(*second_profile) &&
-                       !(second_profile->kind == EntityKind::petal && !second_profile->orbit) &&
+                       !(second_profile->kind == EntityKind::petal && !second_profile->orbit &&
+                         !second_profile->web_flight) &&
                        second_profile->kind != EntityKind::projectile;
         if (second_profile->kind == EntityKind::player) {
           valid_target = true;

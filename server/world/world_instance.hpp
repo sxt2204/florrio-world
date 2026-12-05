@@ -143,6 +143,8 @@ struct EntityProfile {
   std::uint8_t native_projectile_type{};
   core::EntityId projectile_source;
   bool native_web{};
+  // Web keeps its orbiting petal handle and HP throughout its damped flight.
+  bool web_flight{};
   bool projectile_attached{};
   core::Vec2 projectile_offset;
   // Leech segments keep their own collision bodies while sharing head health/status.
@@ -229,6 +231,7 @@ struct MobBrain {
   core::EntityId mounted_projectile;
   double mounted_projectile_ready{};
   double shot_release_at{};
+  double shot_recovery_until{};
   core::Vec2 shot_direction;
   double strafe_direction{1};
 };
@@ -241,7 +244,8 @@ struct MobBrain {
 }
 [[nodiscard]] inline bool is_friendly_target_body(const EntityProfile& profile) {
   return profile.kind == EntityKind::player ||
-         (profile.kind == EntityKind::petal && profile.orbit && profile.health > 0) ||
+         (profile.kind == EntityKind::petal && (profile.orbit || profile.web_flight) &&
+          profile.health > 0) ||
          ((profile.kind == EntityKind::mob || profile.kind == EntityKind::projectile) &&
           profile.owner.valid());
 }
@@ -600,7 +604,7 @@ class WorldInstance {
   };
   [[nodiscard]] core::QuadTree* prepare_mob_placement(MobPlacementIndex* placement);
   void update_mob_attack(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
-                         MobPlacementIndex& placement);
+                         MobPlacementIndex& placement, double dt);
   void mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                   MobPlacementIndex* placement = nullptr);
   core::EntityId spawn_mob_projectile(core::EntityId source, EntityProfile& mob,
@@ -629,6 +633,7 @@ class WorldInstance {
   void trigger_lightning_petal(core::EntityId entity, EntityProfile& petal, EntityProfile& target);
   void explode_petal(core::EntityId entity, EntityProfile& petal, core::Vec2 position);
   void update_ground_petals(double dt);
+  void refresh_web_slow();
   [[nodiscard]] const MobBehavior& behavior(Mob kind) const;
   [[nodiscard]] const PetalBehavior& petal_behavior(Petal kind) const;
   [[nodiscard]] PlayerStats& stats(core::LifeId life);

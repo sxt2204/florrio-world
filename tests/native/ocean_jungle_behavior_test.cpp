@@ -167,6 +167,7 @@ void leech_tail_web_and_lightning_chain() {
       tail_position, 1, 1, player(*world).account, player(*world).life);
   auto* ground = world->profile(web);
   ground->petal = w::Petal::web;
+  ground->native_web = true;
   ground->effect_radius = 1;
   ground->lifetime = world->elapsed() + 1;
   check((world->bodies().find(head)->position - tail_position).length() >
@@ -174,12 +175,10 @@ void leech_tail_web_and_lightning_chain() {
         "the tail Web does not geometrically cover the Leech head");
   world->step(.001);
   world->erase_entity(web);
-  check(near(world->profile(head)->status.slow_factor, .7),
+  check(near(world->profile(head)->status.web_slow_factor, .7),
         "a ground Web covering only the Leech tail slows its head at the equal-rarity factor");
   for (const auto id : segments) {
-    check(near(world->profile(id)->status.slow_factor, .7) &&
-              near(world->profile(id)->status.slow_until,
-                   world->profile(head)->status.slow_until),
+    check(near(world->profile(id)->status.web_slow_factor, .7),
           "tail Web slow is mirrored from the shared owner to every Leech segment");
   }
 

@@ -269,7 +269,7 @@
     "move": "Moderate.",
     "attack": "Body Damage",
     "summary": "Aggressive ant that charges anything entering its aggression radius, which is the smallest of any aggressive mob.",
-    "notes": "Soldier Ants are aggressive at every rarity: they idle by wandering randomly, then charge directly at moderate speed as soon as a flower or friendly unit enters the aggression radius, or when provoked by Light Bulb or Uranium. Their aggression radius is the smallest of any aggressive mob, so Poo can shrink it further and allow pulling them one at a time. Soldier Ants spawned by a Queen Ant follow the queen when they have no target.",
+    "notes": "Soldier Ants are aggressive at every rarity: they idle by wandering randomly, then charge directly at moderate speed as soon as a flower or friendly unit enters the aggression radius, or when provoked by Light Bulb or Uranium. Their aggression radius is the smallest of any aggressive mob, so Poo can shrink it further and allow pulling them one at a time. Soldier Ants spawned by a Queen Ant follow the queen when they have no target. Garden-3 LOCAL-FIT supersedes the older300+8R sight model: acquisition centre-distance is approximated by16*bodyRadius+targetRadius. Clean C/U/R/E edges341.180/408.013/504.661/626.739 are within1.12% of345/409/505/633; equipment and AI publication timing prevent claiming an exact official formula.",
     "rarityGates": [],
     "unknowns": [
       "aggression radius value is not stated (only that it is the smallest of aggressive mobs)",
@@ -279,7 +279,8 @@
     "evidence": [
       "reference/wiki/en/mobs/Soldier_Ant.md",
       "reference/wiki/zh/mobs/兵蚁.md",
-      "docs/protocol/evidence/ant-hell-ai.json"
+      "docs/protocol/evidence/ant-hell-ai.json",
+      "docs/protocol/garden3-calibration.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -295,8 +296,8 @@
       "chaseSpeed": 300,
       "idleSpeed": 125,
       "movementResponse": 10,
-      "aggroRadius": 300,
-      "aggroRadiusPerRadius": 8,
+      "aggroRadius": 0,
+      "aggroRadiusPerRadius": 16,
       "aggroIncludesTargetRadius": 1,
       "summonChaseSpeed": 300,
       "ownerFollowDistance": 220,
@@ -365,7 +366,7 @@
     "move": "Stationary.",
     "attack": "Body Damage.",
     "summary": "Stationary passive structure mob that releases ants in waves as it loses health, ending with a Queen Ant.",
-    "notes": "An Ant Hole spawns three Baby Ants, two Worker Ants and one Soldier Ant around itself when it appears, then releases more ants as it is damaged: five Baby Ants, eight Worker Ants, twenty-six Soldier Ants and one Queen Ant in total; the Queen inherits the hole rarity, while the other ants may be the same rarity or one lower, with the Queen coming out only when the hole is low on health (below 40% per the Queen Ant page). Baby Ants and Worker Ants tend to come out before Soldier Ants, and hitting the hole aggros all Worker Ants that belong to it. The ants released per hole are a fixed total, so a hole that regenerates before being hit again releases no extra ants. As of April 2024 all rarities are attackable and deal contact damage instead of being enterable. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-AntHole records exact-centre, overlapping births and both same-rarity/one-lower non-queen ants. The 50% lower-rarity chance and HP curves are LOCAL fits: Baby [1,.93], Worker [.95,.6], Soldier [.65,0]. The Soldier curve reproduces eight extra Soldiers at HP108/255; the old [.85,0] incorrectly released twelve. Observed completed Common lifetime total is 5/8/25/1, conflicting with the English wiki Soldier total26, which is retained pending another isolated lifetime sample. A same-rarity Digger is directly observed in the Common death volley; its 2% probability comes only from the current zh page.",
+    "notes": "Stationary passive structure dealing contact damage. Garden-3 pins three flower contacts to holeRadius+flowerRadius: treat the hole as fixed. Unrelated wild Hornets, Spiders and Centipede bodies cross it, as do its own ants; filter contact by allegiance. Player-summon collision against a live wild hole remains an inferred faction rule. Garden-AntHole: births occur at the exact centre and may be same rarity or one lower, except same-rarity Queen. Initial3 Baby/2 Worker/1 Soldier; lifetime budgets5/8/26/1 follow English wiki (one completed recording gives25 Soldiers; zh totals differ). Health release curves Baby[1,.93], Worker[.95,.6], Soldier[.65,0] and50% lower-rarity chance are LOCAL fits, not recovered constants. Reproduces eight extra Soldiers at HP108/255. Damage provokes only this hole's Workers. Lifetime budget does not replenish after healing. Queen release below40% follows English Queen page; zh gives25%. A recorded death volley contains a same-rarity Digger. Use10% from current English Digger#Spawning over the conflicting zh2%; the recording does not measure probability. Current holes are not enterable. See Garden-3/Garden-2 calibration reports for witnesses and uncertainty.",
     "rarityGates": [],
     "unknowns": [
       "release interval between ant waves is not stated",
@@ -375,9 +376,11 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Ant_Hole.md",
+      "reference/wiki/en/mobs/Digger.md#Spawning",
       "reference/wiki/zh/mobs/蚁穴.md",
       "docs/protocol/garden2-calibration.md",
-      "docs/protocol/garden-ant-hole-evidence.md"
+      "docs/protocol/garden-ant-hole-evidence.md",
+      "docs/protocol/garden3-calibration.md"
     ],
     "aggro": "passive",
     "aggroMinRarity": null,
@@ -431,7 +434,8 @@
       "soldierReleaseStart": 0.65,
       "soldierReleaseEnd": 0,
       "lowerRarityAntChance": 0.5,
-      "diggerSpawnChancePercent": 2
+      "diggerSpawnChancePercent": 10,
+      "immovable": true
     },
     "segments": null,
     "family": "ant"
@@ -479,7 +483,7 @@
     "move": "Moderate.",
     "attack": "Body Damage, and shoots missiles toward its target.",
     "summary": "Aggressive ranged mob that holds a set distance and fires recoil missiles which get predictive and faster at higher rarity.",
-    "notes": "Hornets are aggressive at every rarity: on aggro they approach to a fixed stand-off distance and hover there like a Crab, then spin 180 degrees and fire the missile on their back, taking recoil away from the target. Epic+ Hornets lead their shots by predicting target movement, and Legendary+ Hornets fire noticeably faster; missiles are separate entities with their own health and can be destroyed. At Super+ the Hornet also summons up to five Ultra Hornets from its back (never more than five alive at once) and, after a brief wind-up, performs a clockwise spinning attack that fires three volleys of missiles one rarity below itself. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-2 confirms native type2 mounted missile radius11/30 of body and rear distance47/30, same-handle release, reload about.55s, and about.3s locked firing windup with decaying movement. Epic+ constant-velocity interception at windup start with prediction speed800 best fits stable targets; this is separate from measured cruise speed600. Launch2200, response8/s and braking8/s are LOCAL exponential fits. Rounded release periods E/L/M/Ultra=1.75/1.55/1.25/1.25s are fits; lower tiers use the unmeasured1.75s fallback. Aggro500+12*bodyRadius+targetRadius and firing surface gap1200 are LOCAL fits affected by Poo, scan delay and other friendly targets. Hover distance, recoil140 and Super special constants remain unisolated. Follow-up recording check: normal pursuit keeps the head facing the current flower independently of velocity, and the hover band has no tangential drive. Only the locked firing windup temporarily points the head backward; Super spin remains separate. Garden-SuperHornet correction: nearby targets do not trigger active radial retreat. Disable retreat drive; preserve follow drive, firing recoil and current-flower facing. Near-target tracks can have tangential displacement, so they do not establish a zero total velocity or an exact hover threshold. Super+ special attacks remain uncalibrated in this pass.",
+    "notes": "Aggressive at every rarity. Approaches and hovers without active radial retreat; normally faces the current target. Locks a rear-facing shot direction at windup start, predicts constant-velocity movement from Epic+ using the earlier LOCAL speed800 fit. Garden-3: rear-facing drive suppression lasts0.5s total, with release after0.3s. Native type2 tail missile has independent exported HP/damage, radius11/30R, initial local offset(-2/3R,0), then(-47/30R,0) next tick. Release reuses its handle, clears attachment and retains source. New handle reload threshold0.5s after release. C/U/R/E/L/M complete release-period thresholds2/2/1.9/1.7/1.5/1.2s (tick quantized); Ultra1.25 remains LOCAL. Initial speed2000 approaches cruise600 using0.992/ms and125ms travel kernel, TTL3s. C–R recoil is400; Epic+ varies400–480 with unresolved amplitude law, so runtime conservatively uses400. Aggro500+12R+targetR, hover threshold and braking8/s remain local fits. At Super+ summons up to five one-lower Hornets and performs a three-volley spin; special constants remain uncalibrated. Details and prior-fit supersession: docs/protocol/garden3-calibration.md.",
     "rarityGates": [
       {
         "minRarity": "epic",
@@ -495,13 +499,13 @@
       }
     ],
     "unknowns": [
-      "missile firing interval is not stated numerically",
       "preferred stand-off distance is not stated",
       "spin-attack duration is only given as 'several seconds'",
       "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description",
-      "Runtime timing/distance approximations remain local choices: missileRecoil, fastFireIntervalScale, summonerFollowDistance; wiki establishes the mechanism but not these exact constants.",
       "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, spinOrbitRadius, spinMissilesPerVolley, specialSpinTurns.",
-      "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants."
+      "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants.",
+      "Garden-3: Epic+ recoil amplitude law, Ultra+ regular firing periods, exact aggro/hover thresholds and Super specials remain unresolved; recorded intervals include tick quantization. Prediction speed800 and braking response8 remain earlier local fits.",
+      "The precise movement/drive-suppression integration order on the first windup tick is not isolated; runtime enters windup after normal movement."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Hornet.md",
@@ -509,7 +513,8 @@
       "docs/protocol/evidence/ant-hell-ai.json",
       "docs/protocol/garden2-calibration.md",
       "docs/protocol/garden-hornet-bee-evidence.md",
-      "docs/protocol/garden-superhornet-calibration.md"
+      "docs/protocol/garden-superhornet-calibration.md",
+      "docs/protocol/garden3-calibration.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -538,7 +543,7 @@
       "chaseSpeed": 300,
       "idleSpeed": 90,
       "movementResponse": 10,
-      "missileRecoil": 140,
+      "missileRecoil": 400,
       "fastFireIntervalScale": 0.65,
       "summonerFollowDistance": 220,
       "specialWindupSeconds": 0.3,
@@ -548,16 +553,16 @@
       "spinMissilesPerVolley": 24,
       "specialSpinTurns": 3,
       "missileSpeed": 600,
-      "missileLaunchSpeed": 2200,
+      "missileLaunchSpeed": 2000,
       "missileSpeedResponse": 8,
       "missilePredictionSpeed": 800,
       "missileWindupSeconds": 0.3,
       "missileWindupBrakeResponse": 8,
-      "missileReloadDelay": 0.55,
-      "missileIntervalSeconds": 1.75,
-      "missileIntervalRarity3": 1.75,
-      "missileIntervalRarity4": 1.55,
-      "missileIntervalRarity5": 1.25,
+      "missileReloadDelay": 0.5,
+      "missileIntervalSeconds": 2.0,
+      "missileIntervalRarity3": 1.7,
+      "missileIntervalRarity4": 1.5,
+      "missileIntervalRarity5": 1.2,
       "missileIntervalRarity6": 1.25,
       "missileRange": 1200,
       "missileRangeIncludesRadii": true,
@@ -565,7 +570,11 @@
       "aggroRadiusPerRadius": 12,
       "aggroIncludesTargetRadius": 1,
       "strafeSpeedScale": 0,
-      "retreatSpeedScale": 0
+      "retreatSpeedScale": 0,
+      "missileHoldSeconds": 0.5,
+      "missileIntervalRarity0": 2.0,
+      "missileIntervalRarity1": 2.0,
+      "missileIntervalRarity2": 1.9
     },
     "segments": null,
     "family": "hornet"
@@ -965,7 +974,7 @@
     "move": "Moderate, Moderately Fast",
     "attack": "Body Damage, Poison; lays down Webs (Legendary+)",
     "summary": "Aggressive mob that deals poison on contact, is immune to webs, and leaves its own web trail from Legendary+.",
-    "notes": "Spiders are aggressive at every rarity with a much larger aggression radius than other aggressive mobs, and they chase directly, dealing poison damage on contact in addition to body damage. They are immune to Web and Electric Web (neither slows nor damages them) while from Legendary+ they lay webs of their own as they move, leaving a slowing trail; their speed is Moderate up to Epic and Moderately Fast from Legendary+, faster than an unmodified player. At Super+ they periodically spin in place three times and drop an enormous web that can pin most nearby players. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-2 confirms that Legendary+ normal weaving begins on the alerted transition, even before substantial movement, and then repeats at about.6s; idle moving Spiders do not weave. Normal web radius=.7*body and TTL about10s are measured. Chase is288 through Epic and360 from Legendary; idle about120. Aggro900*1.3^rarityId is only a LOCAL fit to Unusual/Epic/Legendary boundary samples, with other rarities extrapolated and Poo/other targets unresolved. Super spin constants remain uncalibrated.",
+    "notes": "Spiders are aggressive at every rarity with a much larger aggression radius than other aggressive mobs, and they chase directly, dealing poison damage on contact in addition to body damage. They are immune to Web and Electric Web (neither slows nor damages them) while from Legendary+ they lay webs of their own as they move, leaving a slowing trail; their speed is Moderate up to Epic and Moderately Fast from Legendary+, faster than an unmodified player. At Super+ they periodically spin in place three times and drop an enormous web that can pin most nearby players. 2026-12-04 Garden-2/Garden-AntHole calibration: Garden-2 confirms that Legendary+ normal weaving begins on the alerted transition, even before substantial movement, and then repeats at about.6s; idle moving Spiders do not weave. Normal web radius=.7*body and TTL about10s are measured. Chase is288 through Epic and360 from Legendary; idle about120. Aggro900*1.3^rarityId is only a LOCAL fit to Unusual/Epic/Legendary boundary samples, with other rarities extrapolated and Poo/other targets unresolved. Super spin constants remain uncalibrated. Garden-3 LOCAL-FIT supersedes900*1.3^rarity sight: approximate acquisition centre-distance60*bodyRadius+targetRadius. Clean C/U/R/E edges1034.577/1243.760/1549.540/1951.666 differ by at most1.01% from1045/1249/1555/1963. Equipment and acquisition/publication delay remain confounders; this is a calibrated reconstruction default, not a recovered exact formula.",
     "rarityGates": [
       {
         "minRarity": "legendary",
@@ -989,7 +998,8 @@
       "reference/wiki/zh/mobs/蜘蛛.md",
       "docs/protocol/evidence/ant-hell-ai.json",
       "docs/protocol/garden2-calibration.md",
-      "docs/protocol/garden-spider-dandelion-evidence.md"
+      "docs/protocol/garden-spider-dandelion-evidence.md",
+      "docs/protocol/garden3-calibration.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -1011,7 +1021,7 @@
       "giantWebSpinTurns": 3,
       "speedUpMinRarity": "legendary",
       "chaseSpeed": 288,
-      "aggroRadius": 900,
+      "aggroRadius": 0,
       "movementResponse": 10,
       "webRadiusScale": 0.7,
       "webTrailIntervalSeconds": 0.6,
@@ -1023,8 +1033,10 @@
       "giantWebLifetime": 10,
       "highRarityChaseSpeed": 360,
       "idleSpeed": 120,
-      "aggroRadiusRarityScale": 1.3,
-      "web_trailDuration": 10
+      "aggroRadiusRarityScale": 1,
+      "web_trailDuration": 10,
+      "aggroRadiusPerRadius": 60,
+      "aggroIncludesTargetRadius": 1
     },
     "segments": null,
     "family": "spider"

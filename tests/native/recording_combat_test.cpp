@@ -529,6 +529,7 @@ void equipped_web_ground_lifecycle() {
     auto world = make_world(loadout);
     const auto life = player(*world).life;
     const auto flower = player(*world).body;
+    const auto original = equipped(*world, 0);
     const auto input = [&](std::uint32_t sequence, std::uint8_t flags) {
       world->enqueue_input(core::ConnectionId(1), life,
           {sequence, static_cast<std::uint8_t>(sim::input_baseline_bit | flags), 0, 0, 0, 1});
@@ -538,10 +539,13 @@ void equipped_web_ground_lifecycle() {
     for (unsigned tick = 0; tick < 30 && !shot.valid(); ++tick) {
       world->step(.05);
       for (const auto& entity : world->visible_entities()) {
-        if (entity.kind == w::EntityKind::projectile && entity.petal == kind) shot = entity.id;
+        if (entity.petal == kind && world->profile(entity.id)->web_flight) shot = entity.id;
       }
     }
-    check(shot.valid(), "an equipped Web activates and launches a real petal projectile");
+    check(shot.valid() && shot == original && world->view(shot)->kind == w::EntityKind::petal,
+          "Web launches the same native petal handle without allocating a missile entity");
+    check(world->petal_states().front().reload_remaining == 0,
+          "Web has not begun reloading while its original petal is flying");
     input(2, 0);
     core::EntityId ground;
     for (unsigned tick = 0; tick < 30 && !ground.valid(); ++tick) {
@@ -569,6 +573,124 @@ void equipped_web_ground_lifecycle() {
     check(!world->profile(ground), "a landed Web expires after its ten-second duration");
   }
 }
+
+void web_radial_launch_break_and_slow_channels() {
+  for (const auto flags : {sim::input_attack_bit, sim::input_defend_bit}) {
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::web, w::Rarity::ultra};
+    auto world = make_world(loadout);
+    const auto life = player(*world).life;
+    const auto petal = equipped(*world, 0);
+    // Let the exported half-second activation arm in the neutral stance.
+    for (int tick = 0; tick < 12; ++tick) world->step(.05);
+    auto* value = world->profile(petal);
+    world->bodies().find(petal)->position = center(*world) + core::Vec2{65, 0};
+    value->orbit_velocity = {0, .1};
+    const auto launch_position = world->bodies().find(petal)->position;
+    // Aim upward while the Web is to the right of its flower.
+    world->enqueue_input(core::ConnectionId(1), life,
+        {1, static_cast<std::uint8_t>(sim::input_baseline_bit | flags),
+         1.5707963267948966, 0, 0, 1});
+    world->step(.025);
+    value = world->profile(petal);
+    const double decay = std::pow(.992, 25);
+    check(value && value->web_flight && !value->orbit &&
+              near(value->velocity.x, 2200 * decay) && near(value->velocity.y, 100 * decay),
+          "attack and defend launch Web radially and retain its tangential orbit velocity");
+    check((world->bodies().find(petal)->position - launch_position -
+           core::Vec2{2200, 100} * (.125 * (1 - decay))).length() < 1e-6,
+          "Web flight uses the recorded native .992/ms damping and125ms travel kernel");
+    check(world->petal_states().front().entity == petal &&
+              world->petal_states().front().reload_remaining == 0,
+          "the in-flight Web still occupies its equipped slot before reloading");
+    const auto last_position = world->bodies().find(petal)->position;
+    value->velocity = {10.5, 0};
+    world->step(.025);
+    core::EntityId ground;
+    for (const auto& entity : world->visible_entities())
+      if (entity.native_web) ground = entity.id;
+    check(ground.valid() && !world->profile(petal) &&
+              (world->bodies().find(ground)->position - last_position).length() < 1e-6,
+          "Web settles at its preceding position when the damped speed falls below10");
+    check(near(world->petal_states().front().reload_remaining,
+               world->petal_states().front().reload_seconds) &&
+              world->petal_states().front().reload_remaining > 0,
+          "Web starts its full reload at landing");
+  }
+  {
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::web, w::Rarity::ultra};
+    auto world = make_world(loadout);
+    const auto petal = equipped(*world, 0);
+    const auto position = world->bodies().find(petal)->position;
+    world->profile(petal)->health = 0;
+    world->step(.025);
+    bool deployed = false;
+    for (const auto& entity : world->visible_entities())
+      deployed |= entity.native_web && (entity.position - position).length() < 1e-6;
+    check(deployed && !world->profile(petal),
+          "destroying an unlaunched Web also deploys its native ground web");
+  }
+  {
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::web, w::Rarity::ultra};
+    auto world = make_world(loadout);
+    const auto petal = equipped(*world, 0);
+    const auto position = world->bodies().find(petal)->position;
+    world->enqueue_loadout(player(*world).account, {});
+    world->step(.025);
+    bool deployed = false;
+    for (const auto& entity : world->visible_entities())
+      deployed |= entity.native_web && (entity.position - position).length() < 1e-6;
+    check(deployed && world->petal_states().empty(),
+          "unequipping Web deploys it at the old petal position without leaving an equipped slot");
+  }
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{1200, 0};
+  const auto target = dummy(*world, point);
+  auto* mob = world->profile(target);
+  mob->rarity = w::Rarity::common;
+  mob->status.slow_factor = .4;
+  mob->status.slow_until = 100;
+  const auto create_web = [&](w::Petal kind) {
+    const auto id = world->spawn_entity(w::EntityKind::petal, "web contact fixture", point,
+        200, 1, player(*world).account, player(*world).life);
+    auto* web = world->profile(id);
+    web->petal = kind;
+    web->rarity = w::Rarity::ultra;
+    web->native_web = true;
+    web->effect_radius = 200;
+    web->lifetime = world->elapsed() + 10;
+    return id;
+  };
+  const auto first = create_web(w::Petal::web);
+  const auto second = create_web(w::Petal::web);
+  const auto electric = create_web(w::Petal::electric_web);
+  for (const auto rarity : {w::Rarity::common, w::Rarity::unusual, w::Rarity::rare}) {
+    mob->rarity = rarity;
+    world->step(.025);
+    const int gap = 6 - w::client_rarity(rarity);
+    const double factor = std::pow(.7, std::pow(1.5, gap));
+    check(near(mob->status.web_slow_factor, factor) &&
+              near(mob->status.movement_scale(world->elapsed()), factor * .4),
+          "recorded Ultra Web factors combine with other slow sources and do not stack webs");
+  }
+  world->erase_entity(first);
+  world->erase_entity(second);
+  world->erase_entity(electric);
+  world->step(.025);
+  check(near(mob->status.web_slow_factor, 1) &&
+            near(mob->status.movement_scale(world->elapsed()), .4),
+        "the next movement tick loses Web slowing immediately while other slow survives");
+  const auto expiring = create_web(w::Petal::web);
+  world->profile(expiring)->lifetime = world->elapsed() + .025;
+  world->step(.025);
+  check(!world->profile(expiring) && mob->status.web_slow_factor < 1,
+        "the Web expiry frame completes its final slowed movement interval");
+  world->step(.025);
+  check(near(mob->status.web_slow_factor, 1),
+        "the first movement frame after Web expiry has no residual slowing");
+}
 }  // namespace
 
 int main() {
@@ -587,6 +709,7 @@ int main() {
   triangle_equipment_scaling();
   electric_web_damage_rate();
   equipped_web_ground_lifecycle();
+  web_radial_launch_break_and_slow_channels();
   if (failures) return 1;
   std::cout << "Recorded combat interactions passed\n";
 }

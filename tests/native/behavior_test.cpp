@@ -112,7 +112,7 @@ void web_ground_patch() {
   instance->spawn_petal_from_catalog(player(*instance).life, w::Petal::web, w::Rarity::common, start,
                                      65, 0);
   action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
-  step(*instance, 20);
+  step(*instance, 27);
   check(events(*instance, "ground-petal") >= 1, "the Web becomes a ground patch");
   core::EntityId patch;
   for (const auto& entity : instance->visible_entities()) {
@@ -134,10 +134,10 @@ void web_ground_patch() {
   instance->profile(outside)->status.shock_until = instance->elapsed() + 1;
   step(*instance, 2);
   const auto* slowed = instance->profile(beetle);
-  check(slowed != nullptr && slowed->status.slow_until > 0, "the web slows mobs inside it");
-  check(instance->profile(overlapping)->status.slow_until > 0,
+  check(slowed != nullptr && slowed->status.web_slow_factor < 1, "the web slows mobs inside it");
+  check(instance->profile(overlapping)->status.web_slow_factor < 1,
         "the web includes mobs whose collision radius overlaps the patch");
-  check(instance->profile(outside)->status.slow_until == 0,
+  check(instance->profile(outside)->status.web_slow_factor == 1,
         "the web excludes mobs outside the patch");
 }
 
@@ -724,10 +724,15 @@ void hornet_prediction_and_recoil() {
       const double radius = instance->profile(mob)->radius;
       check(entity.native_projectile_type == 2 && entity.projectile_attached &&
                 std::abs(entity.radius - radius * 11 / 30) < 1e-8 &&
-                std::abs(entity.projectile_offset.x + radius * 47 / 30) < 1e-8,
-            "Hornet has a real source-linked native tail missile with recorded geometry");
+                std::abs(entity.projectile_offset.x + radius * 2 / 3) < 1e-8,
+            "a new Hornet tail is a source-linked native missile inside the abdomen");
     }
     check(mounted.valid(), "Hornet mounts its missile before attacking");
+    step(*instance, 1);
+    check(instance->view(mounted) &&
+              std::abs(instance->view(mounted)->projectile_offset.x +
+                       instance->profile(mob)->radius * 47 / 30) < 1e-8,
+          "the same missile extends to its full rear offset on the next tick");
     core::Vec2 locked;
     double lock_time = 0;
     bool checked = false;
@@ -768,16 +773,21 @@ void hornet_prediction_and_recoil() {
       }
       check(instance->elapsed() - lock_time >= .299 && instance->elapsed() - lock_time <= .351,
             "the same missile detaches after about0.3s of windup");
+      const double retention = std::pow(.992, 50);
       check(core::normalized_or(shot->velocity, {}, 1e-9).dot(locked) > .999999 &&
-                shot->velocity.length() > 1400,
-            "release preserves locked aim and launches faster than its600 cruise");
-      check(instance->profile(mob)->knockback.dot(locked) < 0,
-            "Hornet firing applies recoil away from its projectile");
+                std::abs(shot->velocity.length() - (600 + 1400 * retention)) < 1e-6,
+            "release preserves locked aim and the native2000-to600 launch decay");
+      check(std::abs(instance->profile(mob)->knockback.dot(locked) + 400 * retention) < 1e-6,
+            "the clean Hornet firing recoil impulse is400 away from its projectile");
+      step(*instance, 1);
+      check(std::abs(instance->profile(mob)->knockback.dot(locked) + 400 * retention * retention) < 1e-6 &&
+                instance->bodies().find(mob)->facing.dot(locked) < -.999999,
+            "recoil follows native damping while the rear-facing hold continues after release");
       const auto& rules = *content_catalog()->mob(w::Mob::hornet).rarities[rarity];
       check(shot->max_health == rules.attributes.at("missile_health"),
             "Hornet missiles preserve their exported HP");
       instance->bodies().find(flower)->position = {1000, 1000};
-      step(*instance, 10);
+      step(*instance, 9);
       check(instance->profile(mounted) && instance->profile(mounted)->velocity.length() > 600 &&
                 instance->profile(mounted)->velocity.length() < 630,
             "released missile velocity decays toward600 instead of remaining at launch speed");
@@ -788,7 +798,7 @@ void hornet_prediction_and_recoil() {
           reloaded = true;
         }
       }
-      check(reloaded, "Hornet reloads a new tail handle after about0.55s");
+      check(reloaded, "Hornet reloads a new tail handle after the0.5s threshold");
       checked = true;
     }
     check(checked, "Hornet completes its recording-derived firing lifecycle");
@@ -1043,7 +1053,9 @@ void spider_web_continuous_slow() {
       const auto center = instance->bodies().find(webs.front())->position;
       instance->bodies().find(flower)->position = center;
       instance->step(dt);
-      const double expected = 312.5 * (scenario == 2 ? 0.1 : 0.2);
+      // The recorded petal Web curve is shared by native Spider webs. Only
+      // the strongest web applies when the patches overlap.
+      const double expected = 312.5 * std::pow(0.7, std::pow(1.5, scenario == 2 ? 5 : 4));
       std::uint32_t sequence{};
       const auto move = [&](double angle) {
         const auto before = instance->bodies().find(flower)->position;
@@ -1054,7 +1066,7 @@ void spider_web_continuous_slow() {
       };
       double minimum = 312.5, maximum = 0;
       for (int tick = 0; tick < static_cast<int>(2 / dt); ++tick) {
-        // Walk back and forth inside real Spider webs, crossing several slow expiries.
+        // Walk back and forth while continuously touching real Spider webs.
         const double speed = move(tick % 2 == 0 ? 0 : std::numbers::pi);
         minimum = std::min(minimum, speed);
         maximum = std::max(maximum, speed);
@@ -1078,12 +1090,10 @@ void spider_web_continuous_slow() {
       }
       check((instance->bodies().find(flower)->position - center).length() > radius,
             "walking crosses the Spider web boundary");
-      instance->step(0.4);
-      check(instance->profile(flower)->status.movement_scale(instance->elapsed()) < 1,
-            "leaving a web retains its short slow duration");
-      instance->step(0.2);
       check(std::abs(move(0) - 312.5) < 1e-6,
-            "walking returns to normal speed after leaving all Spider webs");
+            "walking returns to normal speed on the next step outside all Spider webs");
+      check(instance->profile(flower)->status.web_slow_factor == 1,
+            "leaving a web clears its contact slow without a residual timer");
     }
   }
 }
@@ -1139,15 +1149,23 @@ void garden_ant_hole_births_home_and_no_impulse() {
   instance->profile(flower)->damage = 50;
   instance->profile(hole)->armor = 0;
   instance->profile(hole)->damage = 0;
-  const auto before = instance->bodies().find(flower)->position;
   const double hp = instance->profile(hole)->health;
   step(*instance, 1);
-  check((instance->bodies().find(flower)->position - before).length() < 1e-8 &&
-            instance->profile(flower)->knockback.length() < 1e-8 &&
+  check(std::abs((instance->bodies().find(flower)->position - centre).length() -
+                 instance->profile(hole)->radius - instance->profile(flower)->radius) < 1e-8 &&
+            (instance->bodies().find(hole)->position - centre).length() < 1e-8 &&
             instance->profile(hole)->knockback.length() < 1e-8,
-        "Ant Hole contact causes neither overlap separation nor collision impulse");
+        "Ant Hole blocks the flower at the radius sum while remaining fixed");
   check(instance->profile(hole)->health < hp,
-        "excluding an Ant Hole from body response preserves its damage hitbox");
+        "Ant Hole body collision preserves its contact damage hitbox");
+  instance->bodies().find(flower)->position = {3000, 3000};
+  const auto unrelated = instance->spawn_mob_from_catalog(w::Mob::hornet,
+      w::Rarity::rare, centre + core::Vec2{10, 0});
+  instance->profile(unrelated)->status.shock_until = instance->elapsed() + 1;
+  step(*instance, 1);
+  check((instance->bodies().find(unrelated)->position - centre).length() < 11 &&
+            instance->profile(unrelated)->knockback.length() < 1e-8,
+        "an unrelated wild Hornet shares the hole faction and passes through its body");
 
   for (const auto kind : {w::Mob::ant_baby, w::Mob::ant_worker}) {
     auto home = calibration_world();
@@ -1668,10 +1686,10 @@ void target_sight_memory() {
   auto instance = calibration_world();
   const auto flower = player(*instance).body;
   const auto soldier = instance->spawn_mob_from_catalog(w::Mob::ant_soldier, w::Rarity::common,
-                                                         {3400, 3000});
+                                                         {3320, 3000});
   instance->profile(soldier)->damage = 0;
   step(*instance, 4);
-  check(instance->bodies().find(soldier)->position.x < 3400,
+  check((instance->view(soldier)->mob_state & 1) != 0,
         "a Soldier first acquires a visible flower inside its sight range");
   instance->bodies().find(flower)->position = {1000, 3000};
   // Keep the bodies outside sight throughout the local six-second memory
@@ -1689,18 +1707,19 @@ void target_sight_memory() {
   check(events(*instance, "mob-disengage") == 1,
         "a Soldier loses its target after it remains outside sight");
   instance->bodies().find(flower)->position = {3000, 3000};
-  instance->bodies().find(soldier)->position = {3400, 3000};
+  instance->bodies().find(soldier)->position = {3320, 3000};
   step(*instance, 4);
-  check(instance->bodies().find(soldier)->position.x < 3400,
+  check((instance->view(soldier)->mob_state & 1) != 0,
         "a Soldier can acquire the flower again after sight returns");
 }
 
 void recorded_ant_hell_motion() {
   // Bracket the locally fitted sight range, using real sizes and the player radius.
   struct SightBracket { w::Rarity rarity; double inside; double outside; };
-  for (const auto bracket : {SightBracket{w::Rarity::common, 470, 500},
-                             SightBracket{w::Rarity::epic, 610, 650},
-                             SightBracket{w::Rarity::mythic, 1100, 1150}}) {
+  for (const auto bracket : {SightBracket{w::Rarity::common, 340, 350},
+                             SightBracket{w::Rarity::unusual, 400, 415},
+                             SightBracket{w::Rarity::rare, 500, 515},
+                             SightBracket{w::Rarity::epic, 620, 640}}) {
     for (const bool inside : {false, true}) {
       auto instance = calibration_world();
       const auto origin = instance->bodies().find(player(*instance).body)->position;
@@ -1713,13 +1732,33 @@ void recorded_ant_hell_motion() {
     }
   }
 
+  for (const auto bracket : {SightBracket{w::Rarity::common, 1035, 1055},
+                             SightBracket{w::Rarity::unusual, 1235, 1260},
+                             SightBracket{w::Rarity::rare, 1540, 1570},
+                             SightBracket{w::Rarity::epic, 1940, 1980}}) {
+    for (const bool inside : {false, true}) {
+      auto instance = calibration_world();
+      const auto origin = instance->bodies().find(player(*instance).body)->position;
+      const auto mob = instance->spawn_mob_from_catalog(w::Mob::spider, bracket.rarity,
+          origin + core::Vec2{inside ? bracket.inside : bracket.outside, 0});
+      instance->step(.05);
+      const bool alerted = (instance->view(mob)->mob_state & 1) != 0;
+      check(alerted == inside,
+            "Garden-3 Spider acquisition brackets hold across Common through Epic");
+    }
+  }
+
   for (const auto rarity : {w::Rarity::common, w::Rarity::mythic}) {
     for (const double dt : {0.01, 0.05}) {
       auto instance = calibration_world();
       const auto body = player(*instance).body;
-      const core::Vec2 start{3450, 3000};
+      const core::Vec2 start{3320, 3000};
       const auto mob = instance->spawn_mob_from_catalog(w::Mob::ant_soldier, rarity, start);
       instance->profile(mob)->damage = 0;
+      instance->step(dt);
+      // Acquire inside Common sight, then leave enough room to measure the
+      // full speed without the larger Mythic soldier meeting the flower.
+      instance->bodies().find(mob)->position = {3450, 3000};
       for (int tick = 0; tick < static_cast<int>(0.3 / dt + 0.5); ++tick) instance->step(dt);
       const auto warm = instance->bodies().find(mob)->position;
       for (int tick = 0; tick < static_cast<int>(0.5 / dt + 0.5); ++tick) instance->step(dt);

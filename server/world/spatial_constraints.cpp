@@ -164,13 +164,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
   entity_index_.clear();
   auto brain = mob_brains_.cbegin();
   for (auto& [id, value] : profiles_) {
-    // An Ant Hole is damageable but has no overlap separation or collision
-    // impulse response, including against its own centre-spawned ants.
-    if (value.mob == Mob::ant_hole) {
-      continue;
-    }
     const bool body_solid = solid(value);
-    if (!body_solid && !(value.kind == EntityKind::petal && value.orbit) &&
+    if (!body_solid && !(value.kind == EntityKind::petal && (value.orbit || value.web_flight)) &&
         !(value.kind == EntityKind::projectile && value.lifetime > 0 &&
           !value.native_web && !value.projectile_attached)) continue;
     auto* body = store_.find(id);
@@ -191,7 +186,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
         (value.kind == EntityKind::player && map_->shortcut(body->position))) continue;
     // Fixed bodies participate in contact response without receiving impulses.
     const bool fixed =
-        body_solid && (value.map_object != MapObjectKind::none || value.mob == Mob::rock ||
+        body_solid && (value.map_object != MapObjectKind::none || value.mob == Mob::ant_hole ||
+                       value.mob == Mob::rock ||
                        value.mob == Mob::cactus || value.mob == Mob::sponge ||
                        (value.kind == EntityKind::mob && catalog_ &&
                         behavior(value.mob).mechanic("immovable", 0) != 0) ||
@@ -199,7 +195,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
     const auto velocity = body_solid
         ? (body->position - value.previous_position - value.knockback_displacement) / dt +
               value.knockback
-        : value.kind == EntityKind::petal ? value.orbit_velocity * 1000 : value.velocity;
+        : value.kind == EntityKind::petal && !value.web_flight
+            ? value.orbit_velocity * 1000 : value.velocity;
     body_by_slot[id.slot] = bodies.size() + 1;
     bodies.push_back({body, &value, velocity, !fixed, underground});
     entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
@@ -246,7 +243,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
     entry.velocity += delta;
     auto& value = *entry.profile;
     if (solid(value)) value.knockback += delta;
-    else if (value.kind == EntityKind::petal) value.orbit_velocity += delta / 1000;
+    else if (value.kind == EntityKind::petal && !value.web_flight)
+      value.orbit_velocity += delta / 1000;
     else value.velocity += delta;
   };
   const auto received_knockback = [&](const ContactBody& flower, const ContactBody& other) {
@@ -276,6 +274,11 @@ void WorldInstance::resolve_body_collisions(double dt) {
       auto& b = *right.profile;
       if (left.underground != right.underground || (!left.dynamic && !right.dynamic)) continue;
       if (a.owner.valid() && a.owner == b.owner) continue;
+      // Garden-3 pins flower contacts to holeRadius + flowerRadius. Wild
+      // mobs, including the hole's centre-spawned ants, share its allegiance
+      // and can cross it; a summoned enemy mob still meets the solid rim.
+      if ((a.mob == Mob::ant_hole || b.mob == Mob::ant_hole) &&
+          a.kind == EntityKind::mob && b.kind == EntityKind::mob && a.owner == b.owner) continue;
       const auto family_a = a.health_owner.valid() ? a.health_owner : left.body->id;
       const auto family_b = b.health_owner.valid() ? b.health_owner : right.body->id;
       if (family_a == family_b) continue;

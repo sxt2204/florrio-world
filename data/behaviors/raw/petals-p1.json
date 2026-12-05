@@ -768,15 +768,18 @@
     "move": "",
     "attack": "",
     "summary": "Shootable petal that flies a short distance, turns into a ground web and slows enemies standing in it.",
-    "notes": "On attack or defend the Web shoots away a short distance and becomes a ground web with a 10 s duration and a radius of 60 at Unusual, then reloads. It slows mobs and enemy flowers, but not Spiders, Hel Spiders, Mecha Spiders or Shells, and it cannot stack with other Webs or Electric Webs though it does stack with other slowing petals. The slow scales with the web's rarity relative to the target's: equal rarity 70% speed (1.4x travel time), one rarity below 65% (1.5x), two below 50% (2x), four below 20% (5x) and five below 10% (10x), and Pincer slows more than Web.",
+    "notes": "On attack or defend the Web shoots away a short distance and becomes a ground web with a 10 s duration and a radius of 60 at Unusual, then reloads. It slows mobs and enemy flowers, but not Spiders, Hel Spiders, Mecha Spiders or Shells, and it cannot stack with other Webs or Electric Webs though it does stack with other slowing petals. The wiki gives approximate rarity-relative speeds: equal rarity 70% speed (1.4x travel time), one rarity below 65% (1.5x), two below 50% (2x), four below 20% (5x) and five below 10% (10x), and Pincer slows more than Web. Garden-3 supersedes fixed-speed/fixed-flight approximations: the original petal handle launches radially, retaining orbit velocity, then damps by0.992 per millisecond with125ms displacement kernel. A2200 radial impulse is a local fit. A local speed<=10 landing approximation deploys a separate native ground Web at the preceding petal position; reload starts then. The exact landing phase is unresolved. Unequipping the ordinary petal also deploys it (four directly correlated equipment requests); current wiki confirms destruction still deploys. Ground Web has no0.5s residual slow. Isolated Ultra-vs-C/U/R steady speeds support0.7^(1.5^rarityGap); other gaps are extrapolation, superseding the wiki approximate table without claiming a decoded formula. Web/Electric Web take their strongest shared factor and multiply with other slowing petals.",
     "rarityGates": [],
     "unknowns": [
-      "projectile speed and the distance the web travels before landing",
-      "whether the 10 s duration starts on landing or on firing"
+      "Exact radial launch impulse and inherited owner-motion decomposition are not uniquely recovered;2200 with retained orbit velocity is a local fit.",
+      "Exact landing trigger/update phase is unresolved: the fourth observed flight remains alive for one tick after fitted speed falls below10.",
+      "Exact contact boundary is not isolated; retain full radius overlap.",
+      "Other rarity gaps and Electric Web flight equivalence are extrapolated, not independently measured in the main flower launches."
     ],
     "evidence": [
       "reference/wiki/en/petals/Web.md#Function",
-      "reference/wiki/zh/petals/网.md"
+      "reference/wiki/zh/petals/网.md",
+      "docs/protocol/garden3-calibration.md"
     ],
     "ability": "web",
     "activation": "attack_or_defend",

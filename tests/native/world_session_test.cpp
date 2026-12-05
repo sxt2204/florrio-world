@@ -83,7 +83,7 @@ struct Client {
     float x{}, y{}, radius{}, zoom{1};
     double world_time{};
     double monotonic_time{};
-    std::uint32_t mob_type{}, projectile_source{}, projectile_attachment{}, drop_count{};
+    std::uint32_t mob_type{}, petal_type{}, projectile_source{}, projectile_attachment{}, drop_count{};
     std::uint32_t segment_leader{};
     std::uint8_t mob_flags{}, projectile_type{}, shield{}, native_web_flags{};
     std::uint8_t gaze{}, render_layer{}, style_flags{}, health{}, health_flags{}, collected{}, mob_state{};
@@ -256,7 +256,7 @@ struct Client {
           entity.angle = reader.u16();
           break;
         case entity_field::petal_descriptor:
-          (void)reader.varuint();
+          entity.petal_type = reader.varuint();
           (void)reader.u8();
           entity.petal = true;
           break;
@@ -1056,6 +1056,51 @@ void recorded_native_projection(const std::filesystem::path& path) {
                 client.entities.at(effect->second.projectile_source).mob_type == sources[index],
             "Reused entity slots broke the native effect's new mob source handle");
   }
+}
+
+void web_flight_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(31), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  client.receipt(client.tick);
+  client.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, client);
+  const auto& player = sole_player(world);
+  world.enqueue_loadout(player.account, {});
+  advance(world, client);
+  const auto center = world.bodies().find(player.body)->position;
+  const auto petal = world.spawn_petal_from_catalog(player.life, w::Petal::web,
+      w::Rarity::ultra, center + core::Vec2{58, 0}, 58, 0);
+  for (unsigned tick = 0; tick < 12; ++tick) advance(world, client);
+  const auto orbiting = std::find_if(client.entities.begin(), client.entities.end(),
+      [](const auto& entry) { return entry.second.petal_type == 20; });
+  require(orbiting != client.entities.end(), "Web petal did not reach the native consumer");
+  const auto handle = orbiting->first;
+  const auto flower_handle =
+      static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+  client.send(requests({{2, client_command::input, input(0, 0, 5)}}));
+  advance(world, client);
+  require(world.profile(petal) && world.profile(petal)->web_flight &&
+              client.entities.contains(handle) && client.entities.at(handle).petal &&
+              client.entities.at(handle).petal_type == 20 &&
+              client.entities.at(handle).petal_owner == flower_handle &&
+              !client.entities.at(handle).projectile_type &&
+              !client.entities.at(handle).native_web,
+          "Web flight changed its original petal handle, descriptor or owner");
+  for (unsigned tick = 0; tick < 22; ++tick) advance(world, client);
+  const auto ground = std::find_if(client.entities.begin(), client.entities.end(),
+      [](const auto& entry) { return entry.second.native_web &&
+          entry.second.native_web_flags == 1; });
+  require(!world.profile(petal) && ground != client.entities.end() &&
+              ground->first != handle && !ground->second.petal &&
+              ground->second.projectile_source == flower_handle &&
+              ground->second.render_layer == 2 && ground->second.style_flags == 8 &&
+              std::abs(ground->second.radius - 200) < 1e-5,
+          "Landed Ultra Web lost its separate native ground component, radius or flower source");
 }
 
 void ant_hole_overlap_layers(const std::filesystem::path& path) {
@@ -1972,6 +2017,7 @@ int main() {
     recorded_damage_feedback(temporary.path);
     petal_healing_feedback(temporary.path / "petal-healing-feedback.sqlite");
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
+    web_flight_projection(temporary.path / "web-flight.sqlite");
     ant_hole_overlap_layers(temporary.path / "ant-hole-layers.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
     shovel_effect_projection(temporary.path / "shovel.sqlite");

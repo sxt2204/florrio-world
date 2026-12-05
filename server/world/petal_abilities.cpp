@@ -298,6 +298,9 @@ void WorldInstance::update_petals(double dt) {
     if (!value) {
       continue;
     }
+    if (value->web_flight) {
+      continue;  // The slot reloads only when this same petal lands or breaks.
+    }
 
     const auto& rules = petal_definition(slot.kind).rarities[slot.rarity];
     const auto attribute = [&](std::string_view key, double fallback) {
@@ -672,17 +675,17 @@ void WorldInstance::update_petals(double dt) {
               advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
           break;
         }
-        const auto aim = core::Vec2{std::cos(player->aimAngle), std::sin(player->aimAngle)};
-        const auto projectile = spawn_effect_petal(
-            slot.kind, slot.rarity, slot.name, body->position, slot.radius,
-            aim * behavior_value.param("speed", 360), behavior_value.param("travel", 0.45),
-            slot.owner_life, player->account);
-        auto& projectile_profile = profiles_.at(projectile);
-        projectile_profile.damage = 0;
-        projectile_profile.effect_radius = attribute("radius", 60);
-        projectile_profile.lifetime = behavior_value.param("travel", 0.45);
-        consume("petal-web");
-        slot.placed = {};
+        // Garden-3: the existing petal flies radially away from its flower,
+        // retaining its orbit velocity. Mouse aim does not steer the launch.
+        // LOCAL-FIT: 2200 is the radial impulse fit, not a decoded constant.
+        const auto outward = core::normalized_or(body->position - owner->position,
+            {std::cos(slot.phase), std::sin(slot.phase)}, 1e-9);
+        value->velocity = value->orbit_velocity * 1000 +
+                          outward * behavior_value.param("launchImpulse", 2200);
+        value->web_flight = true;
+        value->orbit = false;
+        record("web-launched", slot.entity, slot.owner_life, body->position,
+               value->velocity.length(), "petal-web");
         break;
       }
       case PetalAbility::summon: {

@@ -207,7 +207,10 @@ void WorldInstance::initialize_mounted_missile(core::EntityId entity, EntityProf
   const auto* body = store_.find(entity);
   if (!body) return;
   const auto facing = core::normalized_or(body->facing, {1, 0}, 1e-9);
-  const auto position = body->position - facing * (mob.radius * 47.0 / 30.0);
+  // A new Hornet missile starts near its abdomen. The next native transform
+  // update extends the same handle to the tail; the client interpolates it.
+  const double offset = mob.radius * (mob.mob == Mob::hornet ? 2.0 / 3.0 : 47.0 / 30.0);
+  const auto position = body->position - facing * offset;
   const auto missile = spawn_effect_petal(Petal::missile, mob.rarity, mob.name, position,
       mob.radius * 11.0 / 30.0, {}, default_missile_lifetime, mob.owner_life, mob.owner);
   if (!missile.valid()) return;
@@ -215,7 +218,7 @@ void WorldInstance::initialize_mounted_missile(core::EntityId entity, EntityProf
   value.projectile_source = entity;
   value.native_projectile_type = mob.mob == Mob::hornet ? 2 : 7;
   value.projectile_attached = true;
-  value.projectile_offset = {-mob.radius * 47.0 / 30.0, 0};
+  value.projectile_offset = {-offset, 0};
   value.hostile = !mob.owner.valid();
   const auto& rules = mob_definition(mob.mob).rarities[mob.rarity];
   if (rules) {
@@ -330,12 +333,12 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
         spawn_child(Mob::ant_queen, mob.rarity, 0, 1).valid()) {
       ++brain.summons_released[Mob::ant_queen];
     }
-    // The Garden-AntHole death volley includes a same-rarity Digger. The
-    // Chinese wiki supplies the 2% probability; the recording cannot measure it.
+    // Current English Digger#Spawning gives 10% for Ant Holes and takes
+    // precedence over the conflicting Chinese 2%; a recording cannot measure it.
     if (fraction <= 0 && !brain.summons_released.contains(Mob::digger)) {
       auto& diggers = brain.summons_released[Mob::digger];
       if (rng_.unit(core::RngStream::ecology) <
-              brain.behavior->mechanic("diggerSpawnChancePercent", 2) / 100 &&
+              brain.behavior->mechanic("diggerSpawnChancePercent", 10) / 100 &&
           spawn_child(Mob::digger, mob.rarity, 0, 1).valid()) {
         ++diggers;
       }
@@ -535,7 +538,7 @@ void WorldInstance::release_dandelion_missiles(core::EntityId entity, EntityProf
 }
 
 void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
-                                      MobPlacementIndex& placement) {
+                                      MobPlacementIndex& placement, double dt) {
   const auto& value = *brain.behavior;
   const auto* body = store_.find(entity);
   if (!body) {
@@ -717,6 +720,7 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
         if (mob.mob == Mob::hornet && !winding_up && windup > 0) {
           brain.shot_direction = aim;
           brain.shot_release_at = elapsed_ + windup;
+          brain.shot_recovery_until = elapsed_ + value.mechanic("missileHoldSeconds", 0.5);
           record("mob-shot-windup", entity, mob.owner_life, origin, windup, "hornet");
           break;
         }
@@ -731,7 +735,21 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
                                                        : default_attack_interval;
         if (mob.mob == Mob::hornet || mob.mob == Mob::wasp) {
           store_.find(entity)->facing = aim * -1;
-          mob.knockback += aim * -value.mechanic("missileRecoil", 140);
+          const auto recoil = aim * -value.mechanic("missileRecoil", 140);
+          if (mob.mob == Mob::hornet) {
+            // Garden-3's attachment-clear frame already includes this step's
+            // recoil travel. The general knockback pass has run, so integrate
+            // only this newly added impulse here rather than delaying a tick.
+            const double retention = std::pow(.992, dt * 1000);
+            auto* source = store_.find(entity);
+            const auto before = source->position;
+            source->position = map_->resolve_mob_move(before,
+                recoil * (.125 * (1 - retention)), mob.radius);
+            mob.knockback_displacement += source->position - before;
+            mob.knockback += recoil * retention;
+          } else {
+            mob.knockback += recoil;
+          }
           if (mob.rarity >= Rarity::legendary) {
             interval *= value.mechanic("fastFireIntervalScale", 0.65);
           }
@@ -1158,7 +1176,7 @@ void WorldInstance::update_mobs(double dt) {
             core::Vec2{std::cos(brain.attach_angle), std::sin(brain.attach_angle)} *
                 (mob.radius + (profile(carrier->id) ? profile(carrier->id)->radius : 14) + 0.01);
         set_position(map_->resolve_mob_move(body->position, target - body->position, mob.radius));
-        update_mob_attack(entity, mob, brain, placement);
+        update_mob_attack(entity, mob, brain, placement, dt);
         continue;
       }
     }
@@ -1407,14 +1425,15 @@ void WorldInstance::update_mobs(double dt) {
     }
     if (elapsed_ < brain.lay_pause_until) {
       brain.movement_velocity = {};
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
 
-    if (mob.mob == Mob::hornet && brain.shot_release_at > 0) {
+    if (mob.mob == Mob::hornet &&
+        (brain.shot_release_at > 0 || elapsed_ + 1e-9 < brain.shot_recovery_until)) {
       advance_motion({}, value.mechanic("missileWindupBrakeResponse", 8));
       body->facing = brain.shot_direction * -1;
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
 
@@ -1431,7 +1450,7 @@ void WorldInstance::update_mobs(double dt) {
           set_position(map_->resolve_mob_move(body->position, next - body->position, mob.radius));
         }
       }
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
 
@@ -1459,7 +1478,7 @@ void WorldInstance::update_mobs(double dt) {
             advance_motion(heading * (value.mechanic("homeReturnSpeed", 300) *
                                       mob.status.movement_scale(elapsed_)));
           }
-          update_mob_attack(entity, mob, brain, placement);
+          update_mob_attack(entity, mob, brain, placement, dt);
           continue;
         }
       }
@@ -1487,7 +1506,7 @@ void WorldInstance::update_mobs(double dt) {
           heading = rotate(heading, 0.4 * std::sin(brain.phase));
         }
         advance_motion(heading * std::min(speed, (offset.length() - tether) / dt));
-        update_mob_attack(entity, mob, brain, placement);
+        update_mob_attack(entity, mob, brain, placement, dt);
         continue;
       }
     }
@@ -1505,7 +1524,7 @@ void WorldInstance::update_mobs(double dt) {
               value.mechanic("segmentCatchupMargin", 10) * mob.status.movement_scale(elapsed_));
         }
         advance_motion(heading * std::min(follow_speed, gap / dt));
-        update_mob_attack(entity, mob, brain, placement);
+        update_mob_attack(entity, mob, brain, placement, dt);
         continue;
       }
     }
@@ -1520,14 +1539,14 @@ void WorldInstance::update_mobs(double dt) {
         brain.burrow_until = elapsed_ + value.mechanic("surfaceSeconds", 1.5);
         record("mob-surface", entity, body->life, body->position, 0, "burrow");
       }
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
     // A surfaced Worm stays fixed even if its target leaves or hides.
     if (mob.mob == Mob::worm && !brain.underground) {
       brain.movement_velocity = {};
       if (elapsed_ < brain.burrow_until) {
-        update_mob_attack(entity, mob, brain, placement);
+        update_mob_attack(entity, mob, brain, placement, dt);
         continue;
       }
       brain.underground = true;
@@ -1546,7 +1565,7 @@ void WorldInstance::update_mobs(double dt) {
                                               value.mechanic("ownerFollowDistance", 220));
           advance_motion(core::normalized_or(offset, body->facing, 1e-9) *
                          std::min(speed, gap / dt));
-          update_mob_attack(entity, mob, brain, placement);
+          update_mob_attack(entity, mob, brain, placement, dt);
           continue;
         }
       }
@@ -1617,7 +1636,7 @@ void WorldInstance::update_mobs(double dt) {
           break;
         }
       }
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
 
@@ -1634,20 +1653,20 @@ void WorldInstance::update_mobs(double dt) {
 
     if (fleeing) {
       move(direction * -1, 1.0);
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
     if (brain.defensive && mob.mob == Mob::starfish) {
       advance_motion(direction * (-value.mechanic("fleeSpeed", 125) *
                                   mob.status.movement_scale(elapsed_)));
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
     if (const auto* target_profile = profile(brain.target);
         value.pursuit == MobPursuit::none && target_profile &&
         target_profile->petal == Petal::honey) {
       move(direction, 1.0);
-      update_mob_attack(entity, mob, brain, placement);
+      update_mob_attack(entity, mob, brain, placement, dt);
       continue;
     }
     switch (value.pursuit) {
@@ -1919,7 +1938,7 @@ void WorldInstance::update_mobs(double dt) {
       // Ghosts stay invisible until damaged; poisoning reveals them in
       // update_statuses.
     }
-    update_mob_attack(entity, mob, brain, placement);
+    update_mob_attack(entity, mob, brain, placement, dt);
   }
 }
 

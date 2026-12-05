@@ -75,6 +75,11 @@ struct StatusEffects {
   double slow_until{};
   Rarity slow_rarity{Rarity::common};
   bool slow_electric{};
+  // Ground Web/Electric Web share one strongest-contact channel. Other
+  // slowing petals retain their own duration and multiply with this channel.
+  double web_slow_factor{1};
+  Rarity web_slow_rarity{Rarity::common};
+  bool web_slow_electric{};
 
   double armor_debuff{};
   double armor_debuff_until{};
@@ -154,7 +159,7 @@ struct StatusEffects {
   }
 
   [[nodiscard]] double movement_scale(double now) const {
-    return slow_until > now ? slow_factor : 1;
+    return (slow_until > now ? slow_factor : 1) * web_slow_factor;
   }
   [[nodiscard]] bool poisoned(double now) const { return poison_until > now; }
   [[nodiscard]] bool undead(double now) const { return undead_until > now; }

@@ -1063,6 +1063,24 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
   }
   record("petal-broken", entity, body->life, body->position, 0, std::move(cause));
   const auto& ability = petal_behavior(value->petal);
+  if (ability.ability == PetalAbility::web && !value->native_web) {
+    // Both a completed flight and destruction of the unlaunched petal deploy
+    // the native ground entity. Reload begins below, after deployment.
+    const auto position = body->position;
+    const auto kind = value->petal;
+    const auto rarity = value->rarity;
+    const auto life = value->owner_life;
+    const auto owner = value->owner;
+    const auto* rules = definition_for_rarity(kind, rarity);
+    const auto attr = [&](const char* key, double fallback) {
+      if (!rules) return fallback;
+      const auto found = rules->attributes.find(key);
+      return found == rules->attributes.end() ? fallback : found->second;
+    };
+    const auto ground = spawn_ground_petal(kind, rarity, position, attr("radius", 60),
+        attr("duration", 10), attr("damage_per_second_lightning", 0), life);
+    if (auto* deployed = profile(ground)) deployed->owner = owner;
+  }
   if (value->health <= 0 && ability.defined && ability.ability == PetalAbility::explode_on_break) {
     explode_petal(entity, *value, body->position);
   }
@@ -1476,7 +1494,15 @@ void WorldInstance::step(double dt) {
         for (const auto& slot : petal_slots_) {
           if (slot.owner_life == player->life && slot.loadout_slot == index) removed.push_back(slot.entity);
         }
-        for (const auto entity : removed) erase_entity(entity);
+        for (const auto entity : removed) {
+          const auto* value = profile(entity);
+          if (value && petal_behavior(value->petal).ability == PetalAbility::web &&
+              !value->native_web) {
+            break_petal(entity, "web-unequipped");
+          } else {
+            erase_entity(entity);
+          }
+        }
         std::erase_if(petal_slots_, [&](const auto& slot) {
           return slot.owner_life == player->life && slot.loadout_slot == index;
         });
@@ -1523,6 +1549,9 @@ void WorldInstance::step(double dt) {
       value.previous_position = body->position;
     }
   }
+  // Continuous Web contact is recomputed before either flowers or mobs move;
+  // expired/removed webs leave no artificial residual slowing duration.
+  refresh_web_slow();
   for (const auto& [connection, entry] : input_queue_) {
     (void)connection;
     apply_input(entry, dt);
