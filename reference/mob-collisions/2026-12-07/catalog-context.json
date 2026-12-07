@@ -1,0 +1,769 @@
+{
+  "schema": "florr.mob-collision-catalog-context/1",
+  "source": {
+    "path": "data/catalog/catalog.json",
+    "sha256": "ab92066ca85d17edadc1749c4419d50a3e11c5a67e89287d528dea94539ec3a7"
+  },
+  "clientBuild": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "mobs": [
+    {
+      "id": 1,
+      "sid": "rock",
+      "name": "Rock",
+      "role": "mob",
+      "simulation": {
+        "radius": 37.5,
+        "radiusMin": 25.0,
+        "radiusMax": 50.0
+      }
+    },
+    {
+      "id": 2,
+      "sid": "cactus",
+      "name": "Cactus",
+      "role": "mob",
+      "simulation": {
+        "radius": 50.0,
+        "radiusMin": 40.0,
+        "radiusMax": 60.0
+      }
+    },
+    {
+      "id": 3,
+      "sid": "ladybug",
+      "name": "Ladybug",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 4,
+      "sid": "bee",
+      "name": "Bee",
+      "role": "mob",
+      "simulation": {
+        "radius": 25.0
+      }
+    },
+    {
+      "id": 5,
+      "sid": "ant_baby",
+      "name": "Baby Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 17.5
+      }
+    },
+    {
+      "id": 6,
+      "sid": "ant_worker",
+      "name": "Worker Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 20.0
+      }
+    },
+    {
+      "id": 7,
+      "sid": "ant_soldier",
+      "name": "Soldier Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 20.0
+      }
+    },
+    {
+      "id": 8,
+      "sid": "ant_queen",
+      "name": "Queen Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 9,
+      "sid": "ant_hole",
+      "name": "Ant Hole",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 10,
+      "sid": "beetle",
+      "name": "Beetle",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 11,
+      "sid": "hornet",
+      "name": "Hornet",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 12,
+      "sid": "centipede",
+      "name": "Centipede",
+      "role": "mob",
+      "simulation": {
+        "radius": 35.0
+      }
+    },
+    {
+      "id": 13,
+      "sid": "centipede_body",
+      "name": "Centipede",
+      "role": "segment",
+      "simulation": {
+        "radius": 35.0
+      }
+    },
+    {
+      "id": 14,
+      "sid": "centipede_evil",
+      "name": "Centipede",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 15,
+      "sid": "centipede_evil_body",
+      "name": "Centipede",
+      "role": "segment",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 16,
+      "sid": "centipede_desert",
+      "name": "Centipede",
+      "role": "mob",
+      "simulation": {
+        "radius": 35.0
+      }
+    },
+    {
+      "id": 17,
+      "sid": "centipede_desert_body",
+      "name": "Centipede",
+      "role": "segment",
+      "simulation": {
+        "radius": 35.0
+      }
+    },
+    {
+      "id": 18,
+      "sid": "square",
+      "name": "Square",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 19,
+      "sid": "ladybug_dark",
+      "name": "Ladybug",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 20,
+      "sid": "ladybug_shiny",
+      "name": "Ladybug",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 21,
+      "sid": "spider",
+      "name": "Spider",
+      "role": "mob",
+      "simulation": {
+        "radius": 17.0
+      }
+    },
+    {
+      "id": 22,
+      "sid": "scorpion",
+      "name": "Scorpion",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 23,
+      "sid": "fire_ant_soldier",
+      "name": "Soldier Fire Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 20.0
+      }
+    },
+    {
+      "id": 24,
+      "sid": "fire_ant_burrow",
+      "name": "Fire Ant Burrow",
+      "role": "mob",
+      "simulation": {
+        "radius": 20.0
+      }
+    },
+    {
+      "id": 25,
+      "sid": "sandstorm",
+      "name": "Sandstorm",
+      "role": "mob",
+      "simulation": {
+        "radius": 62.5,
+        "radiusMin": 50.0,
+        "radiusMax": 75.0
+      }
+    },
+    {
+      "id": 26,
+      "sid": "bubble",
+      "name": "Bubble",
+      "role": "mob",
+      "simulation": {
+        "radius": 62.5,
+        "radiusMin": 50.0,
+        "radiusMax": 75.0
+      }
+    },
+    {
+      "id": 27,
+      "sid": "bumble_bee",
+      "name": "Bumble Bee",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 28,
+      "sid": "shell",
+      "name": "Shell",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 29,
+      "sid": "starfish",
+      "name": "Starfish",
+      "role": "mob",
+      "simulation": {
+        "radius": 32.0
+      }
+    },
+    {
+      "id": 30,
+      "sid": "crab",
+      "name": "Crab",
+      "role": "mob",
+      "simulation": {
+        "radius": 35.0
+      }
+    },
+    {
+      "id": 31,
+      "sid": "jellyfish",
+      "name": "Jellyfish",
+      "role": "mob",
+      "simulation": {
+        "radius": 50.0
+      }
+    },
+    {
+      "id": 32,
+      "sid": "digger",
+      "name": "Digger",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 33,
+      "sid": "sponge",
+      "name": "Sponge",
+      "role": "mob",
+      "simulation": {
+        "radius": 62.5,
+        "radiusMin": 50.0,
+        "radiusMax": 75.0
+      }
+    },
+    {
+      "id": 34,
+      "sid": "leech",
+      "name": "Leech",
+      "role": "mob",
+      "simulation": {
+        "radius": 10.0
+      }
+    },
+    {
+      "id": 35,
+      "sid": "leech_body",
+      "name": "Leech",
+      "role": "segment",
+      "simulation": {
+        "radius": 10.0
+      }
+    },
+    {
+      "id": 36,
+      "sid": "dandelion",
+      "name": "Dandelion",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 37,
+      "sid": "fire_ant_baby",
+      "name": "Baby Fire Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 38,
+      "sid": "fire_ant_worker",
+      "name": "Worker Fire Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 39,
+      "sid": "fire_ant_queen",
+      "name": "Queen Fire Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 40,
+      "sid": "ant_egg",
+      "name": "Ant Egg",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 41,
+      "sid": "fire_ant_egg",
+      "name": "Fire Ant Egg",
+      "role": "mob",
+      "simulation": {
+        "radius": 18.0
+      }
+    },
+    {
+      "id": 42,
+      "sid": "fly",
+      "name": "Fly",
+      "role": "mob",
+      "simulation": {
+        "radius": 14.0
+      }
+    },
+    {
+      "id": 43,
+      "sid": "leafbug",
+      "name": "Leafbug",
+      "role": "mob",
+      "simulation": {
+        "radius": 50.0
+      }
+    },
+    {
+      "id": 44,
+      "sid": "mantis",
+      "name": "Mantis",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 45,
+      "sid": "termite_baby",
+      "name": "Baby Termite",
+      "role": "mob",
+      "simulation": {
+        "radius": 17.5
+      }
+    },
+    {
+      "id": 46,
+      "sid": "termite_worker",
+      "name": "Worker Termite",
+      "role": "mob",
+      "simulation": {
+        "radius": 20.0
+      }
+    },
+    {
+      "id": 47,
+      "sid": "termite_soldier",
+      "name": "Soldier Termite",
+      "role": "mob",
+      "simulation": {
+        "radius": 20.0
+      }
+    },
+    {
+      "id": 48,
+      "sid": "termite_overmind",
+      "name": "Termite Overmind",
+      "role": "mob",
+      "simulation": {
+        "radius": 90.0
+      }
+    },
+    {
+      "id": 49,
+      "sid": "termite_mound",
+      "name": "Termite Mound",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 50,
+      "sid": "termite_egg",
+      "name": "Termite Egg",
+      "role": "mob",
+      "simulation": {
+        "radius": 18.0
+      }
+    },
+    {
+      "id": 51,
+      "sid": "bush",
+      "name": "Bush",
+      "role": "mob",
+      "simulation": {
+        "radius": 60.0,
+        "radiusMin": 40.0,
+        "radiusMax": 80.0
+      }
+    },
+    {
+      "id": 52,
+      "sid": "roach",
+      "name": "Roach",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 53,
+      "sid": "moth",
+      "name": "Moth",
+      "role": "mob",
+      "simulation": {
+        "radius": 15.0
+      }
+    },
+    {
+      "id": 54,
+      "sid": "firefly",
+      "name": "Firefly",
+      "role": "mob",
+      "simulation": {
+        "radius": 25.0
+      }
+    },
+    {
+      "id": 55,
+      "sid": "beetle_hel",
+      "name": "Beetle",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 56,
+      "sid": "wasp",
+      "name": "Wasp",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 58,
+      "sid": "spider_hel",
+      "name": "Spider",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 59,
+      "sid": "centipede_hel",
+      "name": "Centipede",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 60,
+      "sid": "centipede_hel_body",
+      "name": "Centipede",
+      "role": "segment",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 61,
+      "sid": "wasp_hel",
+      "name": "Wasp",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 62,
+      "sid": "trader",
+      "name": "Trader",
+      "role": "npc",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 63,
+      "sid": "gambler",
+      "name": "Gambler",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 64,
+      "sid": "oracle",
+      "name": "Oracle",
+      "role": "npc",
+      "simulation": {
+        "radius": 70.0
+      }
+    },
+    {
+      "id": 65,
+      "sid": "firefly_magic",
+      "name": "Firefly",
+      "role": "mob",
+      "simulation": {
+        "radius": 25.0
+      }
+    },
+    {
+      "id": 66,
+      "sid": "titan",
+      "name": "Titan",
+      "role": "boss",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 67,
+      "sid": "beetle_nazar",
+      "name": "Beetle",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 68,
+      "sid": "worm",
+      "name": "Worm",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 69,
+      "sid": "worm_guts",
+      "name": "Worm guts",
+      "role": "segment",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 70,
+      "sid": "mecha_flower",
+      "name": "Mecha Flower",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 71,
+      "sid": "wasp_mecha",
+      "name": "Wasp",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 72,
+      "sid": "spider_mecha",
+      "name": "Spider",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 73,
+      "sid": "leafbug_shiny",
+      "name": "Leafbug",
+      "role": "mob",
+      "simulation": {
+        "radius": 50.0
+      }
+    },
+    {
+      "id": 74,
+      "sid": "crab_mecha",
+      "name": "Crab",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 75,
+      "sid": "assembler",
+      "name": "Assembler",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 76,
+      "sid": "barrel",
+      "name": "Barrel",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 77,
+      "sid": "beetle_mummy",
+      "name": "Beetle",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 78,
+      "sid": "beetle_pharaoh",
+      "name": "Beetle",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 79,
+      "sid": "tomb",
+      "name": "Tomb",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 80,
+      "sid": "silverfish",
+      "name": "Silverfish",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 81,
+      "sid": "garbage",
+      "name": "Garbage",
+      "role": "mob",
+      "simulation": {
+        "radius": 40.0
+      }
+    },
+    {
+      "id": 82,
+      "sid": "ant_soldier_diver",
+      "name": "Soldier Ant",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 83,
+      "sid": "ghost",
+      "name": "Ghost",
+      "role": "mob",
+      "simulation": {
+        "radius": 30.0
+      }
+    },
+    {
+      "id": 84,
+      "sid": "crystal",
+      "name": "Crystal",
+      "role": "object",
+      "simulation": {
+        "radius": 30.0
+      }
+    }
+  ]
+}
