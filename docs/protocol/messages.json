@@ -1,39 +1,30 @@
 {
   "schemaVersion": 1,
-  "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "buildHash": "8dc46ade67d906996cddb2913fa0dda2966e98be",
   "snapshotDate": "2026-12-07",
-  "wasmSha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079",
-  "watSha256": "740b857ce9bad8edd2fc5bcbe0646b7b2db3e825d15c88c34121ede3be0444fb",
+  "wasmSha256": "0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd",
+  "watSha256": "734d8dd12bfcaa5833fee94a0cecec356041547ed7e89c64be3f779a544b133b",
   "evidence": {
-    "static": "reference/c9b02d71/evidence/protocol/protocol-summary.json",
+    "protocol": "protocol/builds/8dc46ade.json",
+    "dispatch": "protocol/inventory/8dc46ade.json",
+    "static": "reference/8dc46ade/evidence/commands/command-facts.json",
+    "runtime": "reference/8dc46ade/evidence/commands/protocol-runtime-samples.json",
+    "worldRuntime": "reference/8dc46ade/evidence/entity/world-runtime-samples.json",
+    "sparseFields": "reference/8dc46ade/evidence/entity/projection-fields.json",
     "codecFixture": "docs/protocol/fixtures/codec-original.json",
-    "protocol": "protocol/builds/c9b02d71.json",
-    "sparseFields": "reference/c9b02d71/evidence/protocol/projection-fields.json",
-    "scope": "Current original-Wasm static and execution evidence; actual UI acceptance is recorded separately.",
-    "previousBuildDocumentation": "reference/c9b02d71/evidence/client-update/baseline-docs/docs/protocol/messages.json",
-    "specification": "protocol/builds/c9b02d71.json",
-    "dispatch": "protocol/inventory/c9b02d71.json",
-    "runtime": "reference/c9b02d71/evidence/protocol/protocol-runtime-samples.json",
-    "fixedInteger": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json",
-    "worldRuntime": "reference/c9b02d71/evidence/protocol/world-runtime-samples.json"
+    "migrationReport": "reports/client-update-8dc46ade.json"
   },
   "types": {
-    "varuint": "Unsigned base-128, at most five bytes and 32 bits; local parser rejects truncation/overflow without committing its cursor.",
-    "cstring": "NUL-terminated byte string; local writer forbids embedded NUL and message-specific parser limits apply. UTF-8 validation remains unimplemented.",
-    "u32le": "Four bytes, little endian.",
-    "f32le": "IEEE-754 binary32, little endian. Projection rejects non-finite authoritative values.",
-    "f64le": "IEEE-754 binary64, little endian.",
-    "reliableBody": "Repeating 256-byte XOR at original linear-memory4417200, starting after epoch; recovered key in protocol/builds/c9b02d71.json; server/wire/reliable.hpp applies it in both directions.",
-    "applicationU32Le": "Application typed I: encode rotl32(value,17) then write four bytes little endian; decode rotr32(read_u32le(),17). Includes handles/references and typed telemetry/state; excludes raw component masks, framing boundaries, compression lengths, varuint and floating point. Zero remains zero."
+    "varuint": "Unsigned base128, at most five bytes/32bits in application fields.",
+    "cstring": "NUL-terminated UTF8 bytes; local bounded validation applies.",
+    "I": "Application typed u32: ROTL17 then little endian; decoded ROTR17.",
+    "u32le": "Raw little endian for component masks and physical lengths; no rotation.",
+    "f32le": "IEEE754 binary32 little endian",
+    "f64le": "IEEE754 binary64 little endian",
+    "reliableBody": "Repeating 256byte XOR at memory4416336, beginning after epoch.",
+    "descriptor": "Type varuint followed by rarity u8 only when type is nonzero."
   },
-  "outerFraming": {
-    "transport": "One WebSocket binary message per codec frame; independent codec state for every physical socket.",
-    "implementation": "server/wire/codec.hpp",
-    "documentation": "codec.md",
-    "fixtureSamples": 500,
-    "legalExactMatches": 476,
-    "explicitLocalRejections": 24
-  },
+  "outerFraming": "One binary WebSocket message per independent stateful codec frame.",
   "messages": [
     {
       "id": "guest-identification",
@@ -45,7 +36,7 @@
           "name": "protocolBuild",
           "type": "cstring",
           "maxBytes": 40,
-          "value": "c9b02d71bd011d0b9e33907249e177901f06351b"
+          "value": "8dc46ade67d906996cddb2913fa0dda2966e98be"
         },
         {
           "name": "playerId",
@@ -57,20 +48,19 @@
           "name": "resourceBuild",
           "type": "cstring",
           "maxBytes": 40,
-          "value": "c9b02d71bd011d0b9e33907249e177901f06351b"
+          "value": "8dc46ade67d906996cddb2913fa0dda2966e98be"
         }
       ],
       "trailingBytes": "rejected",
-      "source": {
-        "localReader": "identity.hpp:parse_guest_hello",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Guest lookup/create followed by identity99 and profile34.",
       "unknown": [
         "OAuth and other identification variants are outside this guest path."
-      ]
+      ],
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "identity.hpp:parse_guest_hello"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     },
     {
       "id": "connection-token",
@@ -84,17 +74,16 @@
           "localMaxBytes": 128
         }
       ],
-      "source": {
-        "localWriter": "requests.hpp:connection_token_frame",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Logical-group connection recovery token, separate from cp6_player_id.",
       "unknown": [
         "Official token issuance/expiry policy."
       ],
-      "localImplementation": "Issued after initial identity/profile and world baseline; a separate random 64-character token indexes shared logical state."
+      "localImplementation": "Issued after initial identity/profile and world baseline; a separate random 64-character token indexes shared logical state.",
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "requests.hpp:connection_token_frame"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     },
     {
       "id": "connection-resume",
@@ -110,17 +99,16 @@
         }
       ],
       "trailingBytes": "rejected by local parser",
-      "source": {
-        "localReader": "requests.hpp:parse_resume_hello",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Must resolve to the same logical session rather than independently creating a world.",
       "unknown": [
         "Official cross-process session/baseline retention and expiry policy."
       ],
-      "localImplementation": "At most five physical sockets join one logical state with separate Codecs; epoch/tick/request ACK/reliable sequence are retained, and one socket publishes the ordered world stream."
+      "localImplementation": "At most five physical sockets join one logical state with separate Codecs; epoch/tick/request ACK/reliable sequence are retained, and one socket publishes the ordered world stream.",
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "requests.hpp:parse_resume_hello"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     },
     {
       "id": "disconnect",
@@ -136,19 +124,18 @@
           }
         }
       ],
-      "source": {
-        "localWriter": "identity.hpp:rejection_frame",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Original disconnect UI; local protocol rejection uses reason 4 then closes socket.",
       "constraints": [
         "Reason 0/1 may trigger original version/reload handling and are excluded from the local rejection writer."
       ],
       "unknown": [
         "Other disconnect reason meanings are not assigned here."
-      ]
+      ],
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "identity.hpp:rejection_frame"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     },
     {
       "id": "reliable-client-requests",
@@ -170,242 +157,223 @@
           ]
         }
       ],
-      "source": {
-        "localReader": "requests.hpp:parse_client_requests",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
       "constraints": [
         "No generic command length.",
         "Sequence 0 cannot advance cumulative ACK.",
         "Unknown command preserves complete known prefix plus opaque tail, then stops."
       ],
+      "unknown": [
+        "Input field3/zoom gameplay meaning and Ready values other than1"
+      ],
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "requests.hpp:parse_client_requests"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately",
       "variants": [
         {
           "name": "renderer_state",
-          "command": 29,
-          "previousBuildCommand": 67,
+          "command": 18,
+          "previousBuildCommand": 29,
           "payload": [
             "I",
             "B"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report",
-          "compatibilityNote": "The first payload value is application typed I, encoded with ROTL17 and decoded with ROTR17. This is telemetry rather than a handle; the application consumes its boundary without interpreting its meaning.",
-          "payloadEncoding": {
-            "0": "application_u32_rotl17"
-          },
-          "encodingEvidence": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "swap_equipment",
-          "command": 86,
-          "previousBuildCommand": 96,
+          "command": 43,
+          "previousBuildCommand": 86,
           "payload": [
             "B",
             "descriptor",
             "B",
             "descriptor"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "craft",
-          "command": 74,
-          "previousBuildCommand": 94,
+          "command": 90,
+          "previousBuildCommand": 74,
           "payload": [
             "varuint",
             "varuint",
             "descriptor"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "select_loadout",
-          "command": 90,
-          "previousBuildCommand": 41,
-          "payload": [
-            "B",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor"
-          ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
-        },
-        {
-          "name": "equip_from_inventory",
-          "command": 31,
-          "previousBuildCommand": 42,
-          "payload": [
-            "B",
-            "descriptor"
-          ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
-        },
-        {
-          "name": "assign_secondary",
-          "command": 57,
-          "previousBuildCommand": 60,
-          "payload": [
-            "B",
-            "descriptor"
-          ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
-        },
-        {
-          "name": "leave_run",
-          "command": 23,
-          "previousBuildCommand": 85,
-          "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
-        },
-        {
-          "name": "unequip_to_inventory",
-          "command": 97,
+          "command": 74,
           "previousBuildCommand": 90,
           "payload": [
             "B",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
+            "descriptor",
             "descriptor"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
+        },
+        {
+          "name": "equip_from_inventory",
+          "command": 42,
+          "previousBuildCommand": 31,
+          "payload": [
+            "B",
+            "descriptor"
+          ],
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
+        },
+        {
+          "name": "assign_secondary",
+          "command": 22,
+          "previousBuildCommand": 57,
+          "payload": [
+            "B",
+            "descriptor"
+          ],
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
+        },
+        {
+          "name": "leave_run",
+          "command": 57,
+          "previousBuildCommand": 23,
+          "payload": [],
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
+        },
+        {
+          "name": "unequip_to_inventory",
+          "command": 34,
+          "previousBuildCommand": 97,
+          "payload": [
+            "B",
+            "descriptor"
+          ],
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "ready",
-          "command": 36,
-          "previousBuildCommand": 73,
+          "command": 55,
+          "previousBuildCommand": 36,
           "payload": [
             "B"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "initialize",
-          "command": 67,
-          "previousBuildCommand": 93,
+          "command": 16,
+          "previousBuildCommand": 67,
           "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "initialize_reply",
-          "command": 68,
-          "previousBuildCommand": 18,
+          "command": 30,
+          "previousBuildCommand": 68,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "buy_talent",
-          "command": 65,
-          "previousBuildCommand": 30,
+          "command": 70,
+          "previousBuildCommand": 65,
           "payload": [
             "varuint"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "client_environment",
-          "command": 9,
-          "previousBuildCommand": 12,
+          "command": 41,
+          "previousBuildCommand": 9,
           "payload": [
             "B",
             "string",
             "string",
             "string"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "renderer_scale",
-          "command": 38,
-          "previousBuildCommand": 4,
+          "command": 13,
+          "previousBuildCommand": 38,
           "payload": [
             "f"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "select_map",
-          "command": 3,
-          "previousBuildCommand": 79,
+          "command": 11,
+          "previousBuildCommand": 3,
           "payload": [
             "varuint"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "refund_talent",
-          "command": 72,
-          "previousBuildCommand": 70,
+          "command": 53,
+          "previousBuildCommand": 72,
           "payload": [
             "varuint"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "settings",
-          "command": 51,
-          "previousBuildCommand": 24,
+          "command": 68,
+          "previousBuildCommand": 51,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "input",
-          "command": 83,
-          "previousBuildCommand": 7,
+          "command": 82,
+          "previousBuildCommand": 83,
           "payload": [
             "varuint",
             "f",
@@ -413,122 +381,108 @@
             "B",
             "f"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "nickname",
-          "command": 25,
-          "previousBuildCommand": 19,
+          "command": 2,
+          "previousBuildCommand": 25,
           "payload": [
             "string"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "exit_status",
-          "command": 7,
-          "previousBuildCommand": 23,
+          "command": 73,
+          "previousBuildCommand": 7,
           "payload": [
             "B"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "fingerprint",
-          "command": 27,
-          "previousBuildCommand": 44,
+          "command": 86,
+          "previousBuildCommand": 27,
           "payload": [
             "blob",
             "B",
             "varuint",
             "d"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "continue_after_death",
-          "command": 40,
-          "previousBuildCommand": 22,
+          "command": 26,
+          "previousBuildCommand": 40,
           "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "chat",
-          "command": 94,
-          "previousBuildCommand": 9,
+          "command": 62,
+          "previousBuildCommand": 94,
           "payload": [
             "string",
             "varuint",
             "string"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "reset_talents",
-          "command": 61,
-          "previousBuildCommand": 84,
+          "command": 51,
+          "previousBuildCommand": 61,
           "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "passkey_challenge",
-          "command": 70,
-          "previousBuildCommand": 76,
+          "command": 99,
+          "previousBuildCommand": 70,
           "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "passkey_create",
-          "command": 17,
-          "previousBuildCommand": 47,
+          "command": 46,
+          "previousBuildCommand": 17,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "passkey_get",
-          "command": 82,
-          "previousBuildCommand": 38,
+          "command": 72,
+          "previousBuildCommand": 82,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         },
         {
           "name": "world_loaded",
-          "command": 76,
-          "previousBuildCommand": 29,
+          "command": 4,
+          "previousBuildCommand": 76,
           "payload": [
             "string"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "Original request writer; see protocol-summary.json",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "Original writers in command-facts.json"
         }
-      ],
-      "unknown": [
-        "Input field3/zoom gameplay meaning and Ready values other than1"
       ]
     },
     {
@@ -550,196 +504,172 @@
           ]
         }
       ],
+      "unknown": [
+        "Reliable ciphertext receipt is opaque, not a plaintext command ACK"
+      ],
       "source": {
-        "localWriter": "identity.hpp:reliable_frame",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "identity.hpp:reliable_frame"
       },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Older epochs discarded; higher epoch resets world. Repeated reliable sequence can still invoke command consumer.",
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately",
       "variants": [
         {
           "name": "identity",
-          "command": 99,
-          "previousBuildCommand": 66,
+          "command": 33,
+          "previousBuildCommand": 99,
           "payload": [
             "string"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "profile",
-          "command": 34,
-          "previousBuildCommand": 39,
+          "command": 69,
+          "previousBuildCommand": 34,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "notice",
-          "command": 13,
-          "previousBuildCommand": 78,
+          "command": 60,
+          "previousBuildCommand": 13,
           "payload": [
             "string",
             "rgb"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "pickup_notice",
-          "command": 88,
-          "previousBuildCommand": 80,
+          "command": 27,
+          "previousBuildCommand": 88,
           "payload": [
             "descriptor",
             "varuint"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "settings",
-          "command": 51,
-          "previousBuildCommand": 24,
+          "command": 68,
+          "previousBuildCommand": 51,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "initialize",
-          "command": 68,
-          "previousBuildCommand": 18,
+          "command": 30,
+          "previousBuildCommand": 68,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "craft_result",
-          "command": 6,
-          "previousBuildCommand": 21,
+          "command": 66,
+          "previousBuildCommand": 6,
           "payload": [
             "B",
             "descriptor",
             "varuint",
             "varuint"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "warp_start",
-          "command": 0,
-          "previousBuildCommand": 98,
+          "command": 78,
+          "previousBuildCommand": 0,
           "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report",
-          "compatibilityNote": "0 is an execution-verified compatible alias for the native dispatcher default transition branch. The original dispatcher has no unique opcode guard: 0, 1, 2 and values >=101 reach the same branch. This specification does not identify an official unique warp-start command ID."
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160",
+          "compatibilityNote": "78 is the explicit no-payload transition branch in f2160. The previous build default alias 0 now enters an opaque multiple-string route and is not compatible."
         },
         {
           "name": "warp_end",
-          "command": 24,
-          "previousBuildCommand": 14,
+          "command": 20,
+          "previousBuildCommand": 24,
           "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "lightning_arc",
-          "command": 85,
-          "previousBuildCommand": 49,
+          "command": 75,
+          "previousBuildCommand": 85,
           "payload": [
             "f",
             "f",
             "f",
             "f"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "hit_flash",
-          "command": 91,
-          "previousBuildCommand": 58,
+          "command": 83,
+          "previousBuildCommand": 91,
           "payload": [
             "I",
             "B"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report",
-          "payloadEncoding": {
-            "0": "application_u32_rotl17"
-          },
-          "encodingEvidence": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "combat_number",
-          "command": 53,
-          "previousBuildCommand": 36,
+          "command": 47,
+          "previousBuildCommand": 53,
           "payload": [
             "I",
             "B",
             "f"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report",
-          "payloadEncoding": {
-            "0": "application_u32_rotl17"
-          },
-          "encodingEvidence": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "passkey_challenge",
-          "command": 20,
-          "previousBuildCommand": 45,
+          "command": 40,
+          "previousBuildCommand": 20,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "passkey_unknown",
-          "command": 15,
-          "previousBuildCommand": 68,
+          "command": 32,
+          "previousBuildCommand": 15,
           "payload": [
             "blob"
           ],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         },
         {
           "name": "passkey_failed",
-          "command": 43,
-          "previousBuildCommand": 61,
+          "command": 1,
+          "previousBuildCommand": 43,
           "payload": [],
-          "source": "protocol/builds/c9b02d71.json",
-          "reader": "f2361",
-          "evidenceLevel": "original-Wasm static; execution and original UI acceptance recorded in current report"
+          "source": "protocol/builds/8dc46ade.json",
+          "reader": "f2160"
         }
-      ],
-      "unknown": [
-        "Reliable ciphertext receipt is opaque, not a plaintext command ACK"
       ]
     },
     {
@@ -764,17 +694,23 @@
           "name": "blockBytes",
           "type": "varuint",
           "meaning": "Byte count of deletion/entity block including u32 entity terminator; excludes snapshotTrailer and embedded commands.",
-          "consumer": "Whole deletion/entity block through the u32 zero handle, including one deletion reserved byte and two entity-prefix reserved bytes; excludes the following two trailer bytes.",
-          "emptyBlockBytes": 8
+          "consumer": "Deletion count, reserved2, deleted handles, reserved2, entities and zero handle; excludes trailer and embedded commands.",
+          "emptyBlockBytes": 9
         },
         {
           "name": "deletedCount",
           "type": "varuint"
         },
         {
-          "name": "deletionSkipByte",
-          "type": "u8",
-          "meaning": "One reserved byte after deletedCount, before deleted handles; distinct from entityPrefixReserved."
+          "name": "deletionPrefixReserved",
+          "type": "u8[transport.snapshot_deletion_prefix_bytes]",
+          "meaning": "Two reserved bytes before deleted handles, up from one in c9b02d71.",
+          "count": 2,
+          "localValue": [
+            0,
+            0
+          ],
+          "inBlockBytes": true
         },
         {
           "name": "deletedHandles",
@@ -784,14 +720,14 @@
         {
           "name": "entityPrefixReserved",
           "type": "u8[transport.snapshot_entity_prefix_bytes]",
-          "meaning": "Two reserved bytes after deleted handles and before the first entity record; previous selected build had one byte.",
+          "meaning": "Two reserved bytes after deleted handles; unchanged from c9b02d71.",
           "count": 2,
           "localValue": [
             0,
             0
           ],
           "inBlockBytes": true,
-          "specification": "protocol/builds/c9b02d71.json#transport.snapshot_entity_prefix_bytes"
+          "specification": "protocol/builds/8dc46ade.json#transport.snapshot_entity_prefix_bytes"
         },
         {
           "name": "entities",
@@ -813,7 +749,7 @@
             0
           ],
           "inBlockBytes": false,
-          "consumer": "f1411 advances to entity-block end +2 on both fresh and replay paths."
+          "consumer": "f1455 advances to entity-block end +2 on both fresh and replay paths."
         },
         {
           "name": "embeddedCommands",
@@ -827,24 +763,21 @@
             0,
             0
           ],
-          "consumer": "f1411 consumes two skipped bytes and a trailing varuint after command terminator."
+          "consumer": "f1455 consumes two skipped bytes and a trailing varuint after command terminator."
         }
       ],
-      "source": {
-        "localWriter": "projection.hpp:snapshot_frame",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json",
-        "snapshotTrailer": "reference/c9b02d71/evidence/protocol/protocol-summary.json",
-        "specification": "protocol/builds/c9b02d71.json#transport.snapshot_trailer_bytes",
-        "fixedIntegerAudit": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json",
-        "snapshotEntityPrefix": "reference/c9b02d71/evidence/protocol/world-runtime-samples.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Original entity registry, interpolation and view components.",
       "unknown": [
-        "Skip-byte semantics.",
-        "Full component masks other than reviewed minimal mask33 are rejected by the recording reader."
-      ]
+        "Reserved-byte meaning beyond cursor advancement.",
+        "Compound full masks other than65 are rejected."
+      ],
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "projection.hpp:snapshot_frame",
+        "worldRuntime": "reference/8dc46ade/evidence/entity/world-runtime-samples.json",
+        "fields": "reference/8dc46ade/evidence/entity/projection-fields.json"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     },
     {
       "id": "world-physical-receipt",
@@ -861,17 +794,16 @@
           "meaning": "World epoch/tick copied by original physical_receive f1609 before application parsing."
         }
       ],
-      "source": {
-        "localReader": "requests.hpp:parse_client_receipt",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Physical frame receipt; no movement meaning.",
       "unknown": [
         "Official receipt-driven baseline retention/retry policy is not established by this observation."
       ],
-      "localImplementation": "Matching-epoch receipt advances confirmedTick monotonically only when worldTick <= queuedTick; older/future receipts cannot roll back/advance the baseline. It never advances client request ACK."
+      "localImplementation": "Matching-epoch receipt advances confirmedTick monotonically only when worldTick <= queuedTick; older/future receipts cannot roll back/advance the baseline. It never advances client request ACK.",
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "requests.hpp:parse_client_receipt"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     },
     {
       "id": "reliable-physical-receipt",
@@ -888,15 +820,15 @@
           "meaning": "First still-XORed reliable-body varuint, not plaintext sequence."
         }
       ],
-      "source": {
-        "localReader": "requests.hpp:parse_client_receipt",
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
       "constraints": [
         "Do not acknowledge or discard reliable commands by comparing their plaintext sequence with this opaque value."
-      ]
+      ],
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": "requests.hpp:parse_client_receipt"
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     },
     {
       "id": "compressed-server-frame",
@@ -913,89 +845,17 @@
           "encoding": "LZ4-style"
         }
       ],
-      "source": {
-        "artifact": "reference/c9b02d71/client.wasm",
-        "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
-      },
-      "evidenceLevel": "original-Wasm-static; runtime acceptance recorded in current migration report",
-      "consumer": "Original physical frame consumer; see current protocol evidence.",
       "localImplementation": "Not emitted; W1 uses uncompressed server frames.",
       "unknown": [
         "Compressed block edge cases and exact decompression limits."
-      ]
+      ],
+      "source": {
+        "artifact": "reference/8dc46ade/client.wasm",
+        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+        "localImplementation": ""
+      },
+      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
     }
   ],
-  "releaseStatus": {
-    "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
-    "status": "validated-with-targeted-rerun",
-    "rule": "Only actual reports for this build establish current acceptance.",
-    "previousBuildEvidence": "../../reference/c9b02d71/evidence/client-update/baseline-docs/docs/protocol/messages.json",
-    "report": "../../reports/client-update-2026-12-07.json",
-    "confirmedBrowserCases": [
-      "W3-map-training_grounds",
-      "W3-map-garden",
-      "W3-map-desert",
-      "W3-map-ocean",
-      "W3-map-jungle",
-      "W3-map-ant_hell",
-      "W3-map-sewers",
-      "W3-map-factory",
-      "W3-rescue",
-      "W3-checkpoint",
-      "W3-static-edges",
-      "W3-portals",
-      "W3-transfer-reconnect",
-      "W2-recorded-dandelion",
-      "W2-recorded-poison",
-      "W2-recorded-shovel",
-      "W2-mob-health",
-      "W2-recorded-native",
-      "W2-flower-mobs",
-      "W3-gallery",
-      "W2-abandon",
-      "W2-01",
-      "W2-02",
-      "W2-03",
-      "W2-04",
-      "W2-drop-flight",
-      "W2-05",
-      "W2-06",
-      "W2-07",
-      "W2-08",
-      "W1-boot",
-      "W1-start",
-      "W1-chat",
-      "W1-idle",
-      "W1-identity",
-      "W1-discovery-failure",
-      "W1-reconnect",
-      "W1-world",
-      "W1-unconfirmed",
-      "W1-rebuild",
-      "W1-wrong-build",
-      "W2-G2",
-      "W2-G3"
-    ],
-    "passkeyAuthenticationSupported": true,
-    "readOutButUnverified": [
-      "Native command branches outside the local 15 remain non-emitted; consult the current native inventory.",
-      "Official-server behavior cannot be established by local compatibility tests."
-    ],
-    "acceptanceScope": "43 distinct original-client browser cases passed across a 42/43 primary run and a successful targeted Dandelion rerun; standalone/native 25/25, unit 40/40 and recording 84/84 passed. See the migration report for exact evidence and limits.",
-    "validationIndex": "../../reference/c9b02d71/evidence/client-update/validation/index.json",
-    "browserRuns": [
-      {
-        "status": "failed",
-        "passed": 42,
-        "failed": 1,
-        "report": "../../reference/c9b02d71/evidence/client-update/validation/browser/report.json"
-      },
-      {
-        "status": "passed",
-        "passed": 1,
-        "failed": 0,
-        "report": "../../reference/c9b02d71/evidence/client-update/validation/dandelion/report.json"
-      }
-    ]
-  }
+  "releaseStatus": "Actual local verification is recorded in the build-specific migration report."
 }

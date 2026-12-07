@@ -10,7 +10,8 @@
 | [367f7f58](367f7f58/README.md) | 2026-12-04 | 历史快照 |
 | [8446a535](8446a535/README.md) | 2026-12-06 | 历史快照 |
 | [4b854d78](4b854d78/README.md) | 2026-12-06 | 历史快照；见[历史迁移验收](../reports/client-migration-4b854d78.md) |
-| [c9b02d71](c9b02d71/README.md) | 2026-12-07 | 当前应用选择；本次实际验收见[迁移报告](../reports/client-update-2026-12-07.md) |
+| [c9b02d71](c9b02d71/README.md) | 2026-12-07 12:44 | 历史快照；见[历史迁移报告](../reports/client-update-2026-12-07.md) |
+| [8dc46ade](8dc46ade/README.md) | 2026-12-07 15:00 | 当前应用选择；见[迁移报告](../reports/client-update-8dc46ade.md) |
 
 原日期目录到 build 目录的对应关系见 [build-directory-map.json](build-directory-map.json)。维护中的源码、文档、清单和复现脚本已同步路径；原始响应、录制、REA 证据及 gzip 文件保留原始字节，其中的历史路径通过该映射解析。该映射也记录已维护归档文件迁移前后的身份，快照清单按实际保存的字节重新计算。
 

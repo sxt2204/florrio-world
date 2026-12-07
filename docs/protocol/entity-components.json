@@ -1,16 +1,14 @@
 {
   "schemaVersion": 1,
   "kind": "entity-component-inventory",
-  "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
-  "previousBuildHash": "4b854d78ea869acd61008ade02181ecdd4f72866",
-  "wasmSha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079",
+  "buildHash": "8dc46ade67d906996cddb2913fa0dda2966e98be",
+  "previousBuildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "wasmSha256": "0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd",
   "source": {
-    "wat": "reference/c9b02d71/evidence/protocol/new.wat.gz",
-    "watSha256": "740b857ce9bad8edd2fc5bcbe0646b7b2db3e825d15c88c34121ede3be0444fb",
-    "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
-    "lineConvention": "one-based local WAT function lines",
-    "fixedIntegerAudit": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json",
-    "worldRuntime": "reference/c9b02d71/evidence/protocol/world-runtime-samples.json"
+    "wat": "reference/8dc46ade/evidence/protocol/new.wat.gz",
+    "watSha256": "734d8dd12bfcaa5833fee94a0cecec356041547ed7e89c64be3f779a544b133b",
+    "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+    "worldRuntime": "reference/8dc46ade/evidence/entity/world-runtime-samples.json"
   },
   "components": [
     {
@@ -19,1261 +17,1787 @@
       "semanticStatus": "named",
       "members": [
         {
-          "id": 1,
           "name": "radius",
+          "id": 1,
           "wireType": "f32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              27535,
-              27648
-            ],
-            "calls": [
-              1279,
-              375
-            ]
+          "previousBuildId": 1,
+          "component": "radius",
+          "componentId": 1,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28111,
+                28224
+              ],
+              "calls": [
+                375,
+                1251
+              ],
+              "sha256": "9494451e008734a103dae7162dcec0b8159687fbdda9a1d89a0bfe51cbc1c4ee"
+            },
+            "getter": 1251,
+            "destinationOffset": 16,
+            "destinationBase": "component"
           },
-          "destinationOffset": 16,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         }
       ],
-      "previousBuildId": 1,
-      "getter": 1279,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          1690,
-          1694
-        ]
-      }
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1656,
+          1660
+        ],
+        "sourceSha256": "570327e5b410ab71ef132554e42bdb4e51b188410d11b3203c90afab579e43dd",
+        "getter": 1251
+      },
+      "previousBuildId": 1
     },
     {
       "id": 2,
-      "name": "style",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 3,
-          "name": "render_layer",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              27696,
-              27742
-            ],
-            "calls": [
-              1278
-            ]
-          },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 4,
-          "name": "render_flags",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              27743,
-              27789
-            ],
-            "calls": [
-              1278
-            ]
-          },
-          "destinationOffset": 13,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 7,
-      "getter": 1278,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1695,
-          1699
-        ]
-      }
-    },
-    {
-      "id": 3,
-      "name": "recharge",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 10,
-          "name": "slot_counter",
-          "wireType": "varuint",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              28911,
-              29304
-            ],
-            "calls": [
-              858
-            ]
-          },
-          "destinationOffset": 148,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 5,
-          "name": "slot_flags",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              27790,
-              27843
-            ],
-            "calls": [
-              858
-            ]
-          },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 6,
-          "name": "slot_recharge",
-          "wireType": "varuint",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              27844,
-              28171
-            ],
-            "calls": [
-              858
-            ]
-          },
-          "destinationOffset": 14,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 8,
-          "name": "slot_health",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              28817,
-              28863
-            ],
-            "calls": [
-              858
-            ]
-          },
-          "destinationOffset": 144,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 7,
-          "name": "slot_petals",
-          "wireType": "indexed_handles8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              28172,
-              28816
-            ],
-            "calls": [
-              858,
-              616
-            ]
-          },
-          "destinationOffset": null,
-          "destinationBase": "component getter result",
-          "elementValueEncoding": "application_u32_rotl17"
-        },
-        {
-          "id": 9,
-          "name": "slot_index",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              28864,
-              28910
-            ],
-            "calls": [
-              858
-            ]
-          },
-          "destinationOffset": 145,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 6,
-      "getter": 858,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1700,
-          1704
-        ]
-      }
-    },
-    {
-      "id": 4,
-      "name": "player",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 11,
-          "name": "gaze",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              29305,
-              29351
-            ],
-            "calls": [
-              656
-            ]
-          },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 13,
-          "name": "flower_flags",
-          "wireType": "varuint",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              29399,
-              29792
-            ],
-            "calls": [
-              656
-            ]
-          },
-          "destinationOffset": 16,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 18,
-          "name": "equipment",
-          "wireType": "equipment",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              30543,
-              30965
-            ],
-            "calls": [
-              656,
-              484
-            ]
-          },
-          "destinationOffset": null,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 17,
-          "name": "talents",
-          "wireType": "bytes14",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              30452,
-              30542
-            ],
-            "calls": [
-              656,
-              394,
-              363
-            ]
-          },
-          "destinationOffset": 25,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 2,
-      "getter": 656,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1705,
-          1709
-        ]
-      }
-    },
-    {
-      "id": 5,
       "name": "health",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 25,
           "name": "health",
+          "id": 4,
           "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              31681,
-              31727
-            ],
-            "calls": [
-              1117
-            ]
+          "previousBuildId": 25,
+          "component": "health",
+          "componentId": 2,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28319,
+                28365
+              ],
+              "calls": [
+                1087
+              ],
+              "sha256": "620aceeb24a5c21ebe260b39db4f0803d6c9c88d3b0bc88c6f6839f5d4587b88"
+            },
+            "getter": 1087,
+            "destinationOffset": 13,
+            "destinationBase": "component"
           },
-          "destinationOffset": 13,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "f1276 health+13 /255"
         },
         {
-          "id": 26,
           "name": "shield",
+          "id": 5,
           "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              31728,
-              31774
-            ],
-            "calls": [
-              1117
-            ]
+          "previousBuildId": 26,
+          "component": "health",
+          "componentId": 2,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28366,
+                28412
+              ],
+              "calls": [
+                1087
+              ],
+              "sha256": "e9e0392d3aff27f4e1183bd7866179713542604c2c037bde6ea1b9152d09a901"
+            },
+            "getter": 1087,
+            "destinationOffset": 14,
+            "destinationBase": "component"
           },
-          "destinationOffset": 14,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "f1276 health+14 /255"
         },
         {
-          "id": 24,
           "name": "health_flags",
+          "id": 3,
           "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              31634,
-              31680
-            ],
-            "calls": [
-              1117
-            ]
+          "previousBuildId": 24,
+          "component": "health",
+          "componentId": 2,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28272,
+                28318
+              ],
+              "calls": [
+                1087
+              ],
+              "sha256": "fc938485e0db8e25716b8a395e07cee45b1db2e3041a3c7d163230de5a84c159"
+            },
+            "getter": 1087,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "f1276 health+12 flags"
         }
       ],
-      "previousBuildId": 3,
-      "getter": 1117,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          1710,
-          1714
-        ]
-      }
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1661,
+          1665
+        ],
+        "sourceSha256": "876e5c9d2feafa19af8d86c968fb3fa13259f931cf2b80cd443365bb581069a8",
+        "getter": 1087
+      },
+      "previousBuildId": 5
     },
     {
-      "id": 6,
-      "name": "transform",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 30,
-          "name": "position_x",
-          "wireType": "f32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              32207,
-              32288
-            ],
-            "calls": [
-              1011
-            ]
-          },
-          "destinationOffset": 40,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 27,
-          "name": "position_y",
-          "wireType": "f32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              31775,
-              31856
-            ],
-            "calls": [
-              1011
-            ]
-          },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 29,
-          "name": "angle",
-          "wireType": "u16le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              32126,
-              32206
-            ],
-            "calls": [
-              1011
-            ]
-          },
-          "destinationOffset": 32,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 4,
-      "getter": 1011,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1715,
-          1719
-        ]
-      }
-    },
-    {
-      "id": 7,
+      "id": 3,
       "name": "petal",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 32,
           "name": "petal_descriptor",
+          "id": 6,
           "wireType": "descriptor",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              32336,
-              32349
-            ],
-            "calls": [
-              1277,
-              484
-            ]
+          "previousBuildId": 32,
+          "component": "petal",
+          "componentId": 3,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28413,
+                28426
+              ],
+              "calls": [
+                484,
+                1250
+              ],
+              "sha256": "582acd6261997ac65ec1cda3a3219f556072c22334ddb81e18f1a532092a53da"
+            },
+            "getter": 1250,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": 13,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         },
         {
-          "id": 31,
           "name": "petal_flags",
+          "id": 7,
           "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              32289,
-              32335
-            ],
-            "calls": [
-              1277
-            ]
+          "previousBuildId": 31,
+          "component": "petal",
+          "componentId": 3,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28427,
+                28473
+              ],
+              "calls": [
+                1250
+              ],
+              "sha256": "aea3d69ea8d521391b19da1b11e1bfb47b56e0a50df0fec0d7b34830c1b61b2a"
+            },
+            "getter": 1250,
+            "destinationOffset": 14,
+            "destinationBase": "component"
           },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         }
       ],
-      "previousBuildId": 5,
-      "getter": 1277,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          1720,
-          1724
-        ]
-      }
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1666,
+          1670
+        ],
+        "sourceSha256": "2b36346741a0a4327d55bc7f4b8c2cfe64dc20ea35176a05cae8e087d4085410",
+        "getter": 1250
+      },
+      "previousBuildId": 7
     },
     {
-      "id": 8,
-      "name": "mob_state",
+      "id": 4,
+      "name": "recharge",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 33,
-          "name": "mob_state",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              32350,
-              32396
-            ],
-            "calls": [
-              1588
-            ]
+          "name": "slot_counter",
+          "id": 12,
+          "wireType": "varuint",
+          "previousBuildId": 10,
+          "component": "recharge",
+          "componentId": 4,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                29541,
+                29934
+              ],
+              "calls": [
+                844
+              ],
+              "sha256": "082733fb0a9e2a37528108bb523fbdd1c54b550ef74c16ca2b7a1a8cc74e352c"
+            },
+            "getter": 844,
+            "destinationOffset": 148,
+            "destinationBase": "component"
           },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "slot_flags",
+          "id": 13,
+          "wireType": "u8",
+          "previousBuildId": 5,
+          "component": "recharge",
+          "componentId": 4,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                29935,
+                29988
+              ],
+              "calls": [
+                844
+              ],
+              "sha256": "780fbee91761ce288aee9e53ec65a73ecf7e01e478356fccb80a05ce81507e94"
+            },
+            "getter": 844,
+            "destinationOffset": 152,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "slot_recharge",
+          "id": 11,
+          "wireType": "varuint",
+          "previousBuildId": 6,
+          "component": "recharge",
+          "componentId": 4,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                29213,
+                29540
+              ],
+              "calls": [
+                844
+              ],
+              "sha256": "9b1bf0854e7f483d92c9506b3c41cf52cbd8b8834197bb6b83ae38e3c114ad6e"
+            },
+            "getter": 844,
+            "destinationOffset": 146,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "slot_health",
+          "id": 8,
+          "wireType": "u8",
+          "previousBuildId": 8,
+          "component": "recharge",
+          "componentId": 4,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28474,
+                28520
+              ],
+              "calls": [
+                844
+              ],
+              "sha256": "a99a54b75027a4f31d1143f1b97c1522883e8c13dd9254192e27c49ff9fe1f11"
+            },
+            "getter": 844,
+            "destinationOffset": 12,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2008 recharge+12 normalized health"
+        },
+        {
+          "name": "slot_petals",
+          "id": 9,
+          "wireType": "indexed_handles8",
+          "previousBuildId": 7,
+          "component": "recharge",
+          "componentId": 4,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                28521,
+                29165
+              ],
+              "calls": [
+                616,
+                844
+              ],
+              "sha256": "4b5b657de136cb83ae39917604811e0ee0779dba2a6b17e49476834cb2319283"
+            },
+            "getter": 844,
+            "destinationOffset": 16,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "slot_index",
+          "id": 10,
+          "wireType": "u8",
+          "previousBuildId": 9,
+          "component": "recharge",
+          "componentId": 4,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                29166,
+                29212
+              ],
+              "calls": [
+                844
+              ],
+              "sha256": "64a9b48d9b01487e8159f63c385486d6cdc27bfcb2b77d0e91f997e0a0d180d0"
+            },
+            "getter": 844,
+            "destinationOffset": 144,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2008 recharge+144 slot match"
         }
       ],
-      "previousBuildId": 9,
-      "getter": 1588,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          1725,
-          1729
-        ]
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1671,
+          1675
+        ],
+        "sourceSha256": "97651f9021ecfe742bd65d19236f2926d2fa8ca1d58551061f73c54add33a847",
+        "getter": 844
+      },
+      "previousBuildId": 3
+    },
+    {
+      "id": 5,
+      "name": "style",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "render_layer",
+          "id": 14,
+          "wireType": "u8",
+          "previousBuildId": 3,
+          "component": "style",
+          "componentId": 5,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                29989,
+                30035
+              ],
+              "calls": [
+                1249
+              ],
+              "sha256": "1c754b5f52996b1b5ba2e909b16bf138d200ea13b140259fe0b8457983f97bc0"
+            },
+            "getter": 1249,
+            "destinationOffset": 12,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f878/f438 style+12"
+        },
+        {
+          "name": "render_flags",
+          "id": 15,
+          "wireType": "u8",
+          "previousBuildId": 4,
+          "component": "style",
+          "componentId": 5,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                30036,
+                30082
+              ],
+              "calls": [
+                1249
+              ],
+              "sha256": "54fa36d5b66d403e309f6ec538263d353ccca6b0b804f38f0fa5c179f7ccb215"
+            },
+            "getter": 1249,
+            "destinationOffset": 13,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f878/f438 style+13"
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1676,
+          1680
+        ],
+        "sourceSha256": "f2fe00ea2678adf2ad7dd9db9f92943922cd3403d9e16c86498e6a8b3416aac0",
+        "getter": 1249
+      },
+      "previousBuildId": 2
+    },
+    {
+      "id": 6,
+      "name": "player",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "gaze",
+          "id": 17,
+          "wireType": "u8",
+          "previousBuildId": 11,
+          "component": "player",
+          "componentId": 6,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                30411,
+                30457
+              ],
+              "calls": [
+                654
+              ],
+              "sha256": "2e712f7da242b4244631db051feb3fa1d5b354c313328430d1b16f32d79f2d28"
+            },
+            "getter": 654,
+            "destinationOffset": 14,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f878 player+14 => 2pi/255 gaze angle"
+        },
+        {
+          "name": "flower_flags",
+          "id": 19,
+          "wireType": "varuint",
+          "previousBuildId": 13,
+          "component": "player",
+          "componentId": 6,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                30505,
+                30898
+              ],
+              "calls": [
+                654
+              ],
+              "sha256": "9f3df11578c7ceafb78c24bd929f56420a12a91833677246a7d61cff0afaf2dc"
+            },
+            "getter": 654,
+            "destinationOffset": 16,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f878 compares player+16 flags with followed entity player flags8192"
+        },
+        {
+          "name": "equipment",
+          "id": 28,
+          "wireType": "equipment",
+          "previousBuildId": 18,
+          "component": "player",
+          "componentId": 6,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                31989,
+                32411
+              ],
+              "calls": [
+                484,
+                654
+              ],
+              "sha256": "28f07ed83f0d2cf70a38cb83fafcbce8d497da3ff55b865338b74a2b6f6c0ae6"
+            },
+            "getter": 654,
+            "destinationOffset": 76,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2008 player+76+2*index"
+        },
+        {
+          "name": "talents",
+          "id": 26,
+          "wireType": "bytes14",
+          "previousBuildId": 17,
+          "component": "player",
+          "componentId": 6,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                31851,
+                31941
+              ],
+              "calls": [
+                363,
+                394,
+                654
+              ],
+              "sha256": "8a6ba960479b6b43cb3b2034b8e7dafcf8b9d3867611785e101d577a9f935ae7"
+            },
+            "getter": 654,
+            "destinationOffset": 61,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2008 player+61 slot count gates"
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1681,
+          1685
+        ],
+        "sourceSha256": "de483e3a59e85dac45386f3d6c5d06f288e219ab401fb54cd99b013edab67ced",
+        "getter": 654
+      },
+      "previousBuildId": 4
+    },
+    {
+      "id": 7,
+      "name": "transform",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "position_x",
+          "id": 29,
+          "wireType": "f32le",
+          "previousBuildId": 30,
+          "component": "transform",
+          "componentId": 7,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                32412,
+                32493
+              ],
+              "calls": [
+                991
+              ],
+              "sha256": "ffcb042e8269134d76868ac608d2c0e6396c77187bf3b59d5ff4b5475ce9668a"
+            },
+            "getter": 991,
+            "destinationOffset": 12,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original field branch binds raw12 to interpolation target160/flag168; original f2594 first output; f454 world360; f1496 matrix X translation16. Original execution native-transform-axis-consumers passes."
+        },
+        {
+          "name": "position_y",
+          "id": 32,
+          "wireType": "f32le",
+          "previousBuildId": 27,
+          "component": "transform",
+          "componentId": 7,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                32844,
+                32925
+              ],
+              "calls": [
+                991
+              ],
+              "sha256": "d5d8fe4d47eb7f7154dd0083922476f76f208b6060619b5a0e42f6ea4808f1ee"
+            },
+            "getter": 991,
+            "destinationOffset": 40,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original field branch binds raw40 to interpolation target176/flag184; original f2594 second output; f454 world368; f1496 matrix Y translation20. Original execution native-transform-axis-consumers passes."
+        },
+        {
+          "name": "angle",
+          "id": 31,
+          "wireType": "u16le",
+          "previousBuildId": 29,
+          "component": "transform",
+          "componentId": 7,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                32763,
+                32843
+              ],
+              "calls": [
+                991
+              ],
+              "sha256": "a9236f5bd31fb37ecf23a8a9819060597dcedff649cc08f340dbfc485ec832b4"
+            },
+            "getter": 991,
+            "destinationOffset": 32,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1686,
+          1690
+        ],
+        "sourceSha256": "9f1c851dadc8cfce10582f606ec27bf6f4300feb025d2d15de6feddda480e82d",
+        "getter": 991
+      },
+      "previousBuildId": 6
+    },
+    {
+      "id": 8,
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
       }
     },
     {
       "id": 9,
-      "name": "effects",
+      "name": "mob_state",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 34,
-          "name": "effect_flags",
-          "wireType": "u16le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              32397,
-              32488
-            ],
-            "calls": [
-              937,
-              394,
-              363
-            ]
+          "name": "mob_state",
+          "id": 44,
+          "wireType": "u8",
+          "previousBuildId": 33,
+          "component": "mob_state",
+          "componentId": 9,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                37770,
+                37816
+              ],
+              "calls": [
+                1503
+              ],
+              "sha256": "b5b18d082c9cb5aad0ffcd65d446222311bc588704685dce9d290bbe59443ffe"
+            },
+            "getter": 1503,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 36,
-          "name": "status_labels",
-          "wireType": "status_labels",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              32555,
-              33075
-            ],
-            "calls": [
-              937,
-              2424
-            ]
-          },
-          "destinationOffset": null,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         }
       ],
-      "previousBuildId": 12,
-      "getter": 937,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          1730,
-          1734
-        ]
-      }
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1696,
+          1700
+        ],
+        "sourceSha256": "d1871c5df9dede6e6f4f5d83c924f234b45b0547267b6be29c37ca3c4221fd4a",
+        "getter": 1503
+      },
+      "previousBuildId": 8
     },
     {
       "id": 10,
-      "name": null,
-      "semanticStatus": "unnamed",
-      "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
-    },
-    {
-      "id": 11,
-      "name": "view",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 49,
-          "name": "view_zoom",
-          "wireType": "f32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              36809,
-              36874
-            ],
-            "calls": [
-              751
-            ]
-          },
-          "destinationOffset": 112,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 50,
-          "name": "camera_x",
-          "wireType": "f32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              36875,
-              36988
-            ],
-            "calls": [
-              751,
-              375
-            ]
-          },
-          "destinationOffset": 120,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 47,
-          "name": "view_flags",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              36754,
-              36800
-            ],
-            "calls": [
-              751
-            ]
-          },
-          "destinationOffset": 80,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 46,
-          "name": "death_source",
-          "wireType": "death_source",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              36746,
-              36753
-            ],
-            "calls": [
-              751,
-              2422
-            ]
-          },
-          "destinationOffset": null,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 52,
-          "name": "view_follow",
-          "wireType": "u32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              36997,
-              37189
-            ],
-            "calls": [
-              751,
-              616
-            ]
-          },
-          "destinationOffset": null,
-          "destinationBase": "component getter result",
-          "valueEncoding": "application_u32_rotl17"
-        },
-        {
-          "id": 45,
-          "name": "camera_y",
-          "wireType": "f32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              36632,
-              36745
-            ],
-            "calls": [
-              751,
-              375
-            ]
-          },
-          "destinationOffset": 40,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 10,
-      "getter": 751,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1740,
-          1744
-        ]
-      }
-    },
-    {
-      "id": 12,
-      "name": "segment",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 53,
-          "name": "segment_leader",
-          "wireType": "u32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              37190,
-              37382
-            ],
-            "calls": [
-              1587,
-              616
-            ]
-          },
-          "destinationOffset": null,
-          "destinationBase": "component getter result",
-          "valueEncoding": "application_u32_rotl17"
-        }
-      ],
-      "previousBuildId": 25,
-      "getter": 1587,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1745,
-          1749
-        ]
-      }
-    },
-    {
-      "id": 13,
-      "name": "clock",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 57,
-          "name": "unix_seconds",
-          "wireType": "f64le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              38316,
-              38517
-            ],
-            "calls": [
-              370,
-              363,
-              362
-            ]
-          },
-          "destinationOffset": 48,
-          "destinationBase": "ECS owner arena"
-        },
-        {
-          "id": 56,
-          "name": "monotonic_milliseconds",
-          "wireType": "f64le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              38109,
-              38315
-            ],
-            "calls": [
-              370,
-              363,
-              362
-            ]
-          },
-          "destinationOffset": 40,
-          "destinationBase": "ECS owner arena"
-        }
-      ],
-      "previousBuildId": 17,
-      "getter": null,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1750,
-          1884
-        ]
-      }
-    },
-    {
-      "id": 14,
-      "name": "web",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 59,
-          "name": "web_flags",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              38893,
-              38939
-            ],
-            "calls": [
-              1586
-            ]
-          },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 14,
-      "getter": 1586,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          1885,
-          1889
-        ]
-      }
-    },
-    {
-      "id": 15,
-      "name": null,
-      "semanticStatus": "unnamed",
-      "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
-    },
-    {
-      "id": 16,
-      "name": "mob",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 62,
-          "name": "mob_descriptor",
-          "wireType": "descriptor",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              39261,
-              39274
-            ],
-            "calls": [
-              1276,
-              879
-            ]
-          },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 63,
-          "name": "mob_flags",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              39275,
-              39328
-            ],
-            "calls": [
-              1276
-            ]
-          },
-          "destinationOffset": 14,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 11,
-      "getter": 1276,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          2008,
-          2012
-        ]
-      }
-    },
-    {
-      "id": 17,
-      "name": null,
-      "semanticStatus": "unnamed",
-      "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
-    },
-    {
-      "id": 18,
-      "name": "loot",
-      "semanticStatus": "named",
-      "members": [
-        {
-          "id": 66,
-          "name": "loot_descriptor",
-          "wireType": "loot_descriptor",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              39898,
-              40299
-            ],
-            "calls": [
-              1116,
-              2418
-            ]
-          },
-          "destinationOffset": null,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 67,
-          "name": "loot_flags",
-          "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              40300,
-              40346
-            ],
-            "calls": [
-              1116
-            ]
-          },
-          "destinationOffset": 19,
-          "destinationBase": "component getter result"
-        },
-        {
-          "id": 65,
-          "name": "loot_count",
-          "wireType": "varuint",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              39504,
-              39897
-            ],
-            "calls": [
-              1116
-            ]
-          },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
-        }
-      ],
-      "previousBuildId": 16,
-      "getter": 1116,
-      "installer": {
-        "function": 2417,
-        "localLines": [
-          2128,
-          2132
-        ]
-      }
-    },
-    {
-      "id": 19,
-      "name": null,
-      "semanticStatus": "unnamed",
-      "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
-    },
-    {
-      "id": 20,
-      "name": null,
-      "semanticStatus": "unnamed",
-      "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
-    },
-    {
-      "id": 21,
-      "name": null,
-      "semanticStatus": "unnamed",
-      "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
-    },
-    {
-      "id": 22,
       "name": "portal",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 91,
           "name": "portal_color",
+          "id": 45,
           "wireType": "rgb",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              50174,
-              50282
-            ],
-            "calls": [
-              1585
-            ]
+          "previousBuildId": 91,
+          "component": "portal",
+          "componentId": 10,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                37817,
+                37925
+              ],
+              "calls": [
+                1502
+              ],
+              "sha256": "c7238fb30c291e13887d3db904d44e3cd1be36c939258f0cc85365c575cea6da"
+            },
+            "getter": 1502,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         }
       ],
-      "previousBuildId": 27,
-      "getter": 1585,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          2281,
-          2285
-        ]
-      }
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1701,
+          1705
+        ],
+        "sourceSha256": "bfadcde3e87b9cc5445902e0c24cc7a7d0a1e457742d0b109d7929d14a97143d",
+        "getter": 1502
+      },
+      "previousBuildId": 22
     },
     {
-      "id": 23,
+      "id": 11,
+      "name": "clock",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "unix_seconds",
+          "id": 48,
+          "wireType": "f64le",
+          "previousBuildId": 57,
+          "component": "clock",
+          "componentId": 11,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                38514,
+                38723
+              ],
+              "calls": [
+                362,
+                363,
+                370
+              ],
+              "sha256": "9718c7da123c53fb40f73e41156f1bfd91bba402903f6e420ba28f4409edd0d2"
+            },
+            "getter": null,
+            "destinationOffset": 48,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f4518 L12087-12114 clock+48 difference /43200 seconds and f3491 L177-203 expiry comparison"
+        },
+        {
+          "name": "monotonic_milliseconds",
+          "id": 46,
+          "wireType": "f64le",
+          "previousBuildId": 56,
+          "component": "clock",
+          "componentId": 11,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                37926,
+                38135
+              ],
+              "calls": [
+                362,
+                363,
+                370
+              ],
+              "sha256": "f7ff56379bf95a90e887db4f3f9154cbd1c3ccbfa8329a3231147773a495bcdb"
+            },
+            "getter": null,
+            "destinationOffset": 24,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original f2160 L24712-24779 resolves the same ECS+1388 owner as the field46 decoder; owner f64+24 feeds Target Dummy start/latest timestamps and accumulated damage divided by elapsed/1000 atL24881-24905/L25118-25133. Millisecond origin is unspecified. See ../runtime/clock-audit.json.",
+          "confidence": "direct native decoder and Dummy DPS consumer proof"
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1706,
+          1843
+        ],
+        "sourceSha256": "260071dc09d9dea4931ca29ec9c17b7e562303d75effddd2b639a9a6c02e0fd8",
+        "getter": null
+      },
+      "previousBuildId": 13
+    },
+    {
+      "id": 12,
       "name": "name",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 92,
           "name": "name",
-          "wireType": "string",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              50283,
-              50511
-            ],
-            "calls": [
-              1275,
-              372,
-              362
-            ]
+          "id": 52,
+          "wireType": "cstring",
+          "previousBuildId": 92,
+          "component": "name",
+          "componentId": 12,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                39686,
+                39914
+              ],
+              "calls": [
+                362,
+                372,
+                1248
+              ],
+              "sha256": "39a7323af3a67e884e1f43f294d7824fed21af7d8f684d9fd4a34d39e427d51d"
+            },
+            "getter": 1248,
+            "destinationOffset": 24,
+            "destinationBase": "component"
           },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original f1276 L720-746 constructs appearance name pointer/length from component+24/+28/+35, passed via f901 to native HUD; f1968 L3039 followed-player name lookup consumes component+24 atL3160 andL16219."
         },
         {
-          "id": 93,
           "name": "name_metadata",
-          "wireType": "string",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              50512,
-              50740
-            ],
-            "calls": [
-              1275,
-              372,
-              362
-            ]
+          "id": 51,
+          "wireType": "cstring",
+          "previousBuildId": 93,
+          "component": "name",
+          "componentId": 12,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                39457,
+                39685
+              ],
+              "calls": [
+                362,
+                372,
+                1248
+              ],
+              "sha256": "3619259af2631d1cc08cbdde2361417571cadd2d2d4596783b8b33d29c99afc1"
+            },
+            "getter": 1248,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": 24,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Other name string slot at component+12; original HUD display consumer is component+24 (field52), so this retains the metadata semantic alias."
         }
       ],
-      "previousBuildId": 13,
-      "getter": 1275,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          2286,
-          2290
-        ]
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1844,
+          1848
+        ],
+        "sourceSha256": "b2c76d7d232f5452ebe7e31a012cd612ea7b645157a58452e41a64db5a4748f4",
+        "getter": 1248
+      },
+      "previousBuildId": 23
+    },
+    {
+      "id": 13,
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
       }
     },
     {
-      "id": 24,
+      "id": 14,
+      "name": "view",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "view_zoom",
+          "id": 57,
+          "wireType": "f32le",
+          "previousBuildId": 49,
+          "component": "view",
+          "componentId": 14,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                40538,
+                40603
+              ],
+              "calls": [
+                743
+              ],
+              "sha256": "4f6a38079e506bfdb3689f4e6ecc2cf49195849424816367d7ce5c66f1c0ef31"
+            },
+            "getter": 743,
+            "destinationOffset": 52,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2058 view+52 zoom"
+        },
+        {
+          "name": "camera_x",
+          "id": 55,
+          "wireType": "f32le",
+          "previousBuildId": 50,
+          "component": "view",
+          "componentId": 14,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                40231,
+                40344
+              ],
+              "calls": [
+                375,
+                743
+              ],
+              "sha256": "4a320d0054d1f18225ed06cb4698109b45a075e5bdf3c4ba824b3ce4a6660cf4"
+            },
+            "getter": 743,
+            "destinationOffset": 16,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2058 view+16 x interpolation"
+        },
+        {
+          "name": "view_flags",
+          "id": 60,
+          "wireType": "u8",
+          "previousBuildId": 47,
+          "component": "view",
+          "componentId": 14,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                40620,
+                40666
+              ],
+              "calls": [
+                743
+              ],
+              "sha256": "6eabb9095612aaa39aadb9ca39478f84db200d3cc1a9d9f2657bef4fdc611339"
+            },
+            "getter": 743,
+            "destinationOffset": 100,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "death_source",
+          "id": 62,
+          "wireType": "death_source",
+          "previousBuildId": 46,
+          "component": "view",
+          "componentId": 14,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                41193,
+                41200
+              ],
+              "calls": [
+                743,
+                2200
+              ],
+              "sha256": "5d184820786bce5ccee3d944df4bd8ee34a0d4d046ce39e1f2ae02e9c636136e"
+            },
+            "getter": 743,
+            "destinationOffset": 128,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "view_follow",
+          "id": 56,
+          "wireType": "application_u32_rotl17",
+          "previousBuildId": 52,
+          "component": "view",
+          "componentId": 14,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                40345,
+                40537
+              ],
+              "calls": [
+                616,
+                743
+              ],
+              "sha256": "999933611ed994091c9ad6cefaae77ffb366fe62e9996219e15caca037b0a464"
+            },
+            "getter": 743,
+            "destinationOffset": 40,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2058 view+40 followed entity"
+        },
+        {
+          "name": "camera_y",
+          "id": 63,
+          "wireType": "f32le",
+          "previousBuildId": 45,
+          "component": "view",
+          "componentId": 14,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                41201,
+                41314
+              ],
+              "calls": [
+                375,
+                743
+              ],
+              "sha256": "551cf6ca4e69ab9bb1b4194ed105f07d4de5bb9ef672ae27fee85d4e286ff68f"
+            },
+            "getter": 743,
+            "destinationOffset": 144,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "f2058 view+144 y interpolation"
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          1967,
+          1971
+        ],
+        "sourceSha256": "d23a7929198e658d9562318f928717a5c343911d686b208b7e5802a6d28fba6a",
+        "getter": 743
+      },
+      "previousBuildId": 11
+    },
+    {
+      "id": 15,
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
+      }
+    },
+    {
+      "id": 16,
+      "name": "segment",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "segment_leader",
+          "id": 65,
+          "wireType": "application_u32_rotl17",
+          "previousBuildId": 53,
+          "component": "segment",
+          "componentId": 16,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                41490,
+                41682
+              ],
+              "calls": [
+                616,
+                1501
+              ],
+              "sha256": "8b72deb566ca13c8cb1a07200060f571b9fb9b67598d3487d4c3050ec6de4235"
+            },
+            "getter": 1501,
+            "destinationOffset": 12,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2087,
+          2091
+        ],
+        "sourceSha256": "fe8f0aad1c5dee7f1b66717664ba4d082c013de5031148e9e34775eb6e71f508",
+        "getter": 1501
+      },
+      "previousBuildId": 12
+    },
+    {
+      "id": 17,
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
+      }
+    },
+    {
+      "id": 18,
+      "name": "mob",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "mob_descriptor",
+          "id": 68,
+          "wireType": "descriptor",
+          "previousBuildId": 62,
+          "component": "mob",
+          "componentId": 18,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                42021,
+                42034
+              ],
+              "calls": [
+                879,
+                1247
+              ],
+              "sha256": "fd5071b57ec209263d1b9f974a453186818033b79564348394762cb148ea14ea"
+            },
+            "getter": 1247,
+            "destinationOffset": 12,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "mob_flags",
+          "id": 69,
+          "wireType": "u8",
+          "previousBuildId": 63,
+          "component": "mob",
+          "componentId": 18,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                42035,
+                42088
+              ],
+              "calls": [
+                1247
+              ],
+              "sha256": "ccba549a045eba77997a4841480d4801edb46dbf0ee373052cdc3db399b39e22"
+            },
+            "getter": 1247,
+            "destinationOffset": 14,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2220,
+          2224
+        ],
+        "sourceSha256": "771a53a11e24363287d3862eb0dc6ae1249caaf55219425e201799a868a11b5d",
+        "getter": 1247
+      },
+      "previousBuildId": 16
+    },
+    {
+      "id": 19,
       "name": "projectile",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 95,
           "name": "projectile_flags",
+          "id": 71,
           "wireType": "u8",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              51025,
-              51071
-            ],
-            "calls": [
-              1274
-            ]
+          "previousBuildId": 95,
+          "component": "projectile",
+          "componentId": 19,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                42373,
+                42419
+              ],
+              "calls": [
+                1246
+              ],
+              "sha256": "ccef2ff3633aa4f76897abc7ee7c3e14be60402bc68c0856647592b339dbda2d"
+            },
+            "getter": 1246,
+            "destinationOffset": 13,
+            "destinationBase": "component"
           },
-          "destinationOffset": 13,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         },
         {
-          "id": 94,
           "name": "projectile_type",
+          "id": 70,
           "wireType": "varuint",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              50741,
-              51024
-            ],
-            "calls": [
-              1274
-            ]
+          "previousBuildId": 94,
+          "component": "projectile",
+          "componentId": 19,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                42089,
+                42372
+              ],
+              "calls": [
+                1246
+              ],
+              "sha256": "ffdb37ef50922b75f06acc6a510472127dfd88a7336f1022abe5f9d98197ab38"
+            },
+            "getter": 1246,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": 12,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         }
       ],
-      "previousBuildId": 15,
-      "getter": 1274,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          2291,
-          2295
-        ]
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2225,
+          2229
+        ],
+        "sourceSha256": "a271b4db17cc63c37349b97ca5c4d7963d901e37ed40841d1756292aee574e5a",
+        "getter": 1246
+      },
+      "previousBuildId": 24
+    },
+    {
+      "id": 20,
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
       }
     },
     {
-      "id": 25,
-      "name": null,
-      "semanticStatus": "unnamed",
-      "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
-    },
-    {
-      "id": 26,
-      "name": "attachment",
+      "id": 21,
+      "name": "effects",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 99,
-          "name": "petal_owner",
-          "wireType": "u32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              51772,
-              52088
-            ],
-            "calls": [
-              370,
-              363,
-              362,
-              616
-            ]
+          "name": "effect_flags",
+          "id": 79,
+          "wireType": "u16le",
+          "previousBuildId": 34,
+          "component": "effects",
+          "componentId": 21,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                45514,
+                45605
+              ],
+              "calls": [
+                363,
+                394,
+                919
+              ],
+              "sha256": "f3c7afe28a16555cbf227f84e9c3041cb7c87d5a41e076935a72deb3c4723bdc"
+            },
+            "getter": 919,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": 152,
-          "destinationBase": "entity",
-          "valueEncoding": "application_u32_rotl17"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         },
         {
-          "id": 98,
-          "name": "attached_source",
-          "wireType": "u32le",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              51455,
-              51771
-            ],
-            "calls": [
-              370,
-              363,
-              362,
-              616
-            ]
+          "name": "status_labels",
+          "id": 81,
+          "wireType": "status_labels",
+          "previousBuildId": 36,
+          "component": "effects",
+          "componentId": 21,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                45672,
+                46192
+              ],
+              "calls": [
+                919,
+                2199
+              ],
+              "sha256": "1a8c4f01fed8af331fd2dc4ba5f3a9c82fb7c98e0266d0fbefd08d13b8e87c10"
+            },
+            "getter": 919,
+            "destinationOffset": 20,
+            "destinationBase": "component"
           },
-          "destinationOffset": 140,
-          "destinationBase": "entity",
-          "valueEncoding": "application_u32_rotl17"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         }
       ],
-      "previousBuildId": 28,
-      "getter": null,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          2446,
-          2571
-        ]
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2235,
+          2239
+        ],
+        "sourceSha256": "aa3354a880794dbe2119c1f6fbee4a8b3a69faab4697daab3e568f4039b4ae84",
+        "getter": 919
+      },
+      "previousBuildId": 9
+    },
+    {
+      "id": 22,
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
       }
     },
     {
-      "id": 27,
+      "id": 23,
+      "name": "loot",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "loot_descriptor",
+          "id": 90,
+          "wireType": "loot_descriptor",
+          "previousBuildId": 66,
+          "component": "loot",
+          "componentId": 23,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                48551,
+                48952
+              ],
+              "calls": [
+                1086,
+                2198
+              ],
+              "sha256": "0e8f78300bdf4d26a8a3e808bd1d9f5bf1149e5ee0ee8876a0d30e09fe5394c5"
+            },
+            "getter": 1086,
+            "destinationOffset": 16,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "loot_flags",
+          "id": 91,
+          "wireType": "u8",
+          "previousBuildId": 67,
+          "component": "loot",
+          "componentId": 23,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                48953,
+                48999
+              ],
+              "calls": [
+                1086
+              ],
+              "sha256": "1642cbb1c1b96272e60e454f72cd88764277224eceba0b0f2900ae3d415a49b6"
+            },
+            "getter": 1086,
+            "destinationOffset": 19,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "loot_count",
+          "id": 89,
+          "wireType": "varuint",
+          "previousBuildId": 65,
+          "component": "loot",
+          "componentId": 23,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                48157,
+                48550
+              ],
+              "calls": [
+                1086
+              ],
+              "sha256": "ec1e3c8d8d5d78cc3f06cd90ed679e2f23e579a17538a98756dc4730e80c0ce8"
+            },
+            "getter": 1086,
+            "destinationOffset": 12,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2365,
+          2369
+        ],
+        "sourceSha256": "975dd97ce0a4fdd23ac4cc7837bf6794f44f04c91b11851e8cbcf05811aaf5e1",
+        "getter": 1086
+      },
+      "previousBuildId": 18
+    },
+    {
+      "id": 24,
+      "name": "marker",
+      "semanticStatus": "named",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2370,
+          2373
+        ],
+        "sourceSha256": "77a0cede3bee54bf4d04039b945cc9cc1a155ae42f4e0ffbf5cc3a6aad2904ad",
+        "getter": 2195
+      },
+      "previousBuildId": 28
+    },
+    {
+      "id": 25,
       "name": "region",
       "semanticStatus": "named",
       "members": [
         {
-          "id": 101,
           "name": "map_resource",
+          "id": 92,
           "wireType": "pair",
-          "reader": {
-            "function": 1411,
-            "lines": [
-              52143,
-              52210
-            ],
-            "calls": [
-              1115,
-              2411,
-              419
-            ]
+          "previousBuildId": 101,
+          "component": "region",
+          "componentId": 25,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                49000,
+                49067
+              ],
+              "calls": [
+                420,
+                1085,
+                2191
+              ],
+              "sha256": "7bf590567f83b15d906571ab36ce271f046552efee472618656083d4a001c153"
+            },
+            "getter": 1085,
+            "destinationOffset": 12,
+            "destinationBase": "component"
           },
-          "destinationOffset": null,
-          "destinationBase": "component getter result"
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
         }
       ],
-      "previousBuildId": 8,
-      "getter": 1115,
       "installer": {
-        "function": 2417,
-        "localLines": [
-          2572,
-          2576
-        ]
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2374,
+          2378
+        ],
+        "sourceSha256": "24a0b4f99057766941a27c341391f2ee3f92042ccef03a860afb6e29841419de",
+        "getter": 1085
+      },
+      "previousBuildId": 27
+    },
+    {
+      "id": 26,
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": [],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
       }
     },
     {
-      "id": 28,
-      "name": "marker",
+      "id": 27,
+      "name": "web",
       "semanticStatus": "named",
-      "members": [],
-      "previousBuildId": 19,
-      "getter": null,
+      "members": [
+        {
+          "name": "web_flags",
+          "id": 100,
+          "wireType": "u8",
+          "previousBuildId": 59,
+          "component": "web",
+          "componentId": 27,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                52210,
+                52256
+              ],
+              "calls": [
+                1500
+              ],
+              "sha256": "2d2af9d5e9aee33bb9e04c9ac93ca105e9dc02e7a1fa6ea150e78b0a2750afe2"
+            },
+            "getter": 1500,
+            "destinationOffset": 12,
+            "destinationBase": "component"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        }
+      ],
       "installer": {
-        "function": 2417,
-        "localLines": [
-          2577,
-          2580
-        ]
-      }
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2384,
+          2388
+        ],
+        "sourceSha256": "c73d0429cff946821bab96b02b0a9cfce6c354fb11c3780282b0f15c43b6e217",
+        "getter": 1500
+      },
+      "previousBuildId": 14
+    },
+    {
+      "id": 28,
+      "name": "attachment",
+      "semanticStatus": "named",
+      "members": [
+        {
+          "name": "petal_owner",
+          "id": 102,
+          "wireType": "application_u32_rotl17",
+          "previousBuildId": 99,
+          "component": "attachment",
+          "componentId": 28,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                52574,
+                52890
+              ],
+              "calls": [
+                362,
+                363,
+                370,
+                616
+              ],
+              "sha256": "415758b6b37cc4e833d11307781e9c04177fa255f3c31d7cb993af58599e9769"
+            },
+            "getter": null,
+            "destinationOffset": 152,
+            "destinationBase": "entity reference node"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        },
+        {
+          "name": "attached_source",
+          "id": 101,
+          "wireType": "application_u32_rotl17",
+          "previousBuildId": 98,
+          "component": "attachment",
+          "componentId": 28,
+          "source": {
+            "artifact": "reference/8dc46ade/client.wasm",
+            "audit": "reference/8dc46ade/evidence/entity/projection-fields.json",
+            "reader": {
+              "function": 1455,
+              "lines": [
+                52257,
+                52573
+              ],
+              "calls": [
+                362,
+                363,
+                370,
+                616
+              ],
+              "sha256": "35811b119f3149b7817fa7b22d28a707d06068346d81af65250f0216dbead4f5"
+            },
+            "getter": null,
+            "destinationOffset": 140,
+            "destinationBase": "entity reference node"
+          },
+          "consumerEvidence": "Original decoder destination, installer identity and source-shape mapping. Complex payload helpers retain original wire format; original execution samples verify representative values."
+        }
+      ],
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat",
+        "lines": [
+          2389,
+          2514
+        ],
+        "sourceSha256": "aadc137cd01c7bd160d6325951cd9b3f6fad44d53904be3ce2d27ff93b4e66c0",
+        "getter": null
+      },
+      "previousBuildId": 26
     },
     {
       "id": 29,
       "name": null,
-      "semanticStatus": "unnamed",
+      "semanticStatus": "numeric-only",
       "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
+      }
     },
     {
       "id": 30,
       "name": null,
-      "semanticStatus": "unnamed",
+      "semanticStatus": "numeric-only",
       "members": [],
-      "boundary": "Native numeric component only; no local semantic or full-payload claim."
+      "installer": {
+        "function": 2197,
+        "source": "reference/8dc46ade/evidence/entity/f2197.wat"
+      }
     }
-  ],
-  "limitations": [
-    "21 named installers are traced; nine remaining numeric components have no assigned local semantic name.",
-    "Full payload claims are limited to radius+transform mask33.",
-    "Sparse members outside the 47 application fields remain unclaimed."
   ],
   "fixedIntegerEncoding": {
     "kind": "application_u32_rotl17",
-    "wireType": "u32le",
-    "encode": "rotl32(logicalValue,17)",
+    "encode": "rotl32(value,17), then little endian",
     "decode": "rotr32(read_u32le(),17)",
     "rotateBits": 17,
-    "specification": "protocol/builds/c9b02d71.json#fixedInteger.u32DecodeRotateRight",
-    "evidence": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json",
     "zeroPreserved": true,
-    "scope": [
-      "Application typed I values, including entity record/deletion handles, full parent, sparse references, hit_flash/combat_number handle payloads, renderer_state telemetry and native unnamed u32 state."
-    ],
     "exclusions": [
-      "Raw component masks, physical/reliable framing boundaries, compression lengths, varuint, f32 and f64."
+      "raw component masks",
+      "physical/compression lengths",
+      "varuint",
+      "f32",
+      "f64"
     ],
-    "runtimeEvidence": "reference/c9b02d71/evidence/protocol/protocol-runtime-samples.json"
+    "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
+    "runtimeEvidence": "reference/8dc46ade/evidence/commands/protocol-runtime-samples.json"
   },
-  "snapshotEntityPrefix": {
-    "reservedBytesAfterDeletedHandles": 2,
-    "countedInBlockBytes": true,
-    "specification": "protocol/builds/c9b02d71.json#transport.snapshot_entity_prefix_bytes",
-    "scope": "World framing rather than a component payload; post-entity trailer is separately two bytes outside blockBytes."
-  }
+  "limitations": [
+    "21 named installers and nine numeric-only components; local full claims limited to mask65."
+  ]
 }

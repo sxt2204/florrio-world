@@ -30,12 +30,14 @@ test('c9b02d71 retains its original codec, reordered geometry and consumer roles
   const spec = specifications['c9b02d71bd011d0b9e33907249e177901f06351b'];
   const audit = JSON.parse(readFileSync(new URL(
     '../reference/c9b02d71/evidence/protocol/projection-fields.json', import.meta.url)));
+  const earlier = Object.values(specifications).filter(s =>
+    ['b7216fcf', '367f7f58', '8446a535', '4b854d78'].includes(s.buildHash.slice(0, 8)));
   assert.equal(spec.codec.multiplier, 106321);
   assert.equal(spec.codec.increment, 966);
   assert.equal(spec.codec.modulus, 2147483513);
   assert.equal(spec.codec.body_key_bytes, 4);
   assert.deepEqual(spec.fixedInteger, { u32DecodeRotateRight: 17 });
-  for (const historical of Object.values(specifications).filter(s => s !== spec))
+  for (const historical of earlier)
     assert.equal(historical.fixedInteger.u32DecodeRotateRight, 0);
   for (const [logical, encoded] of [[0, 0], [1, 0x20000], [32769, 0x20001],
     [65537, 0x20002], [0x12345678, 0xacf02468], [0xffffffff, 0xffffffff]]) {
@@ -47,7 +49,7 @@ test('c9b02d71 retains its original codec, reordered geometry and consumer roles
     skip_component_list: 1, component_bitmask: 8, extended: 4 });
   assert.deepEqual(spec.fullGeometry.components, [1, 6]);
   assert.equal(spec.transport.snapshot_entity_prefix_bytes, 2);
-  for (const historical of Object.values(specifications).filter(s => s !== spec))
+  for (const historical of earlier)
     assert.equal(historical.transport.snapshot_entity_prefix_bytes, 1);
   assert.deepEqual(spec.fullGeometry.members.map(member => member.name),
     ['radius', 'radius_flags', 'y', 'parent', 'angle', 'x']);
@@ -125,6 +127,74 @@ test('display names follow the HUD consumer instead of the previous string-slot 
   const previous = specifications['8446a53529c8f53465a40f7f69c48cf565c97db0'];
   assert.equal(previous.entityFields.name.id, 48);
   assert.equal(previous.entityFields.name_metadata.id, 49);
+});
+
+test('8dc46ade uses its original codec, deletion prefix and explicit transition branch', async () => {
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url));
+  const json = path => JSON.parse(read(path));
+  const spec = specifications['8dc46ade67d906996cddb2913fa0dda2966e98be'];
+  const codec = json('reference/8dc46ade/evidence/codec/codec-facts.json');
+  const commands = json('reference/8dc46ade/evidence/commands/command-facts.json');
+  const entity = json('reference/8dc46ade/evidence/entity/entity-spec-fragment.json');
+  const runtime = json('reference/8dc46ade/evidence/commands/protocol-runtime-samples.json');
+  const world = json('reference/8dc46ade/evidence/entity/world-runtime-samples.json');
+  assert.deepEqual(spec.codec, codec.codec);
+  assert.deepEqual(spec.reserved, codec.reserved);
+  assert.deepEqual(spec.clientCommands, commands.clientCommands);
+  assert.deepEqual(spec.serverCommands, commands.serverCommands);
+  assert.deepEqual(spec.entityFields, entity.entityFields);
+  assert.deepEqual(spec.entityHeader, { xor_mask: 237, full: 32, arriving: 64,
+    skip_component_list: 8, component_bitmask: 4, extended: 16 });
+  assert.equal(Object.keys(spec.entityFields).length, 47);
+  assert.equal(Object.keys(spec.entityComponents).length, 21);
+  assert.deepEqual(spec.fullGeometry.components, [1, 7]);
+  assert.deepEqual(spec.fullGeometry.acceptedMasks, [65]);
+  assert.equal(spec.transport.snapshot_deletion_prefix_bytes, 2);
+  assert.equal(spec.transport.snapshot_entity_prefix_bytes, 2);
+  assert.equal(spec.transport.snapshot_trailer_bytes, 2);
+  for (const historical of Object.values(specifications).filter(s => s !== spec))
+    assert.equal(historical.transport.snapshot_deletion_prefix_bytes, 1);
+  for (const [name, identity] of Object.entries({ render_layer: 14, render_flags: 15,
+    health_flags: 3, health: 4, shield: 5, slot_index: 10, slot_health: 8,
+    camera_x: 55, camera_y: 63, position_x: 29, position_y: 32,
+    name: 52, name_metadata: 51, attached_source: 101, petal_owner: 102 }))
+    assert.equal(spec.entityFields[name].id, identity, name);
+  assert.equal(runtime.passed, true);
+  assert.equal(runtime.samples.length, 15);
+  assert.equal(runtime.boundarySamples.length, 30);
+  assert.deepEqual(runtime.chainSamples.map(s => s.records), [15, 288]);
+  for (const sample of [...runtime.samples, ...runtime.boundarySamples,
+    ...runtime.fixedIntegerSamples, ...runtime.profileSamples]) {
+    assert.equal(sample.passed, true);
+    assert.equal(sample.error, null);
+    assert.equal(sample.consumed, sample.expectedConsumed);
+  }
+  assert.equal(spec.serverCommands.warp_start, 78);
+  assert.equal(runtime.defaultRouteSamples.find(s => s.opcode === 78).consumed, 1);
+  assert.equal(runtime.defaultRouteSamples.find(s => s.opcode === 0).consumed, 14);
+  assert.ok(!Object.values(spec.serverCommands).includes(0));
+  assert.equal(world.passed, true);
+  assert.ok(world.samples.every(s => s.passed));
+  assert.equal(world.snapshotLayout.deletionPrefixBytes, 2);
+  assert.equal(world.snapshotLayout.entityPrefixBytes, 2);
+  const axes = world.samples.find(s => s.name === 'native-transform-axis-consumers');
+  assert.deepEqual([axes.fullValues.world360, axes.fullValues.world368], [-456.75, 123.25]);
+  assert.deepEqual([axes.sparseValues.world360, axes.sparseValues.world368], [111.25, -222.75]);
+  const hud = world.samples.find(s => s.name === 'native-hud-name-consumer');
+  assert.deepEqual(hud.values, { field51Raw12: 'Metadata-原始', field52Raw24: 'Display-中文',
+    hudName: 'Display-中文', hudMetadata: 'Metadata-原始' });
+
+  const bytes = read('reference/8dc46ade/client.wasm');
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), codec.wasmSha256);
+  const module = new WebAssembly.Module(bytes), imports = {};
+  for (const entry of WebAssembly.Module.imports(module)) {
+    assert.equal(entry.kind, 'function');
+    imports[entry.module] ??= {};
+    imports[entry.module][entry.name] = () => { throw new Error('Unexpected original import'); };
+  }
+  const instance = await WebAssembly.instantiate(module, imports);
+  assert.equal(Buffer.from(instance.exports.Nf.buffer, codec.reliableKeyMemoryAddress, 256)
+    .toString('hex'), spec.reliableKeyHex);
 });
 
 test('mob animation and Web retain their independently reviewed native consumers', () => {
@@ -302,6 +372,8 @@ for (const [description, mutate, error] of [
   ['fractional snapshot trailer', s => { s.transport.snapshot_trailer_bytes = 1.5; }, /Invalid transport.snapshot_trailer_bytes/],
   ['oversized snapshot trailer', s => { s.transport.snapshot_trailer_bytes = 256; }, /Invalid transport.snapshot_trailer_bytes/],
   ['zero entity prefix', s => { s.transport.snapshot_entity_prefix_bytes = 0; }, /Invalid transport.snapshot_entity_prefix_bytes/],
+  ['zero deletion prefix', s => { s.transport.snapshot_deletion_prefix_bytes = 0; }, /Invalid transport.snapshot_deletion_prefix_bytes/],
+  ['fractional deletion prefix', s => { s.transport.snapshot_deletion_prefix_bytes = 1.5; }, /Invalid transport.snapshot_deletion_prefix_bytes/],
 ]) {
   test(`protocol schema rejects ${description}`, () => {
     const spec = structuredClone(currentSpec);

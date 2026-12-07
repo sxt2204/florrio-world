@@ -1,0 +1,688 @@
+{
+  "schema": "world.client-update/2",
+  "generatedAtUtc": "2026-12-07T08:31:44.009387+00:00",
+  "status": "migration-and-regressions-passed",
+  "previousBuild": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "selectedBuild": "8dc46ade67d906996cddb2913fa0dda2966e98be",
+  "baselineRevision": "e7f8229150e4",
+  "liveObservation": {
+    "evidence": {
+      "path": "reference/8dc46ade/evidence/client-update/homepage-response.json",
+      "bytes": 1044,
+      "sha256": "ac81cea020b41807fe5c8062043f8b8295f5ffa9e4c207b86ded70db7132e6b6"
+    },
+    "observedAtUtc": "2026-12-07T07:00:54.967Z",
+    "observedAtShanghai": "2026-12-07T15:00:54.967+08:00",
+    "httpStatus": 200,
+    "officialReleaseTime": null
+  },
+  "originals": {
+    "oldWasm": {
+      "path": "reference/c9b02d71/client.wasm",
+      "bytes": 9772706,
+      "sha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079"
+    },
+    "newWasm": {
+      "path": "reference/8dc46ade/client.wasm",
+      "bytes": 9796142,
+      "sha256": "0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd"
+    },
+    "oldJavascript": {
+      "path": "reference/c9b02d71/client.js",
+      "bytes": 133698,
+      "sha256": "d3a7f7633907b6e86a19f1c36924ce6c4d106b8497cf7180b888ae956d3cacc2"
+    },
+    "newJavascript": {
+      "path": "reference/8dc46ade/client.js",
+      "bytes": 133697,
+      "sha256": "aa5ece31a8b8072023b11785f15ab5fe1308940692a2cbc56fb71d38d91838d1"
+    }
+  },
+  "selectedInputs": {
+    "manifest": {
+      "path": "reference/client-manifest.json",
+      "bytes": 105556,
+      "sha256": "ed0841dc97cb69cda43daa7de6ee270ad0f70feb43e6c3c3e99dc35c594957e1"
+    },
+    "count": 289,
+    "client": "data/client.json",
+    "specification": {
+      "path": "protocol/builds/8dc46ade.json",
+      "bytes": 12747,
+      "sha256": "8c6bb2c77071c22838cd1237d4dad0b8dd2882557f2c6f432ea0940220ffa8ec"
+    }
+  },
+  "comparison": {
+    "embedded": {
+      "oldCount": 266,
+      "newCount": 266,
+      "added": [],
+      "removed": [],
+      "changed": [],
+      "identicalCount": 266,
+      "mapsIdentical": true,
+      "mapCount": 29
+    },
+    "originalUtilityExports": [
+      {
+        "path": "exports/petals.jsonl",
+        "old": {
+          "bytes": 129423,
+          "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+        },
+        "new": {
+          "bytes": 129423,
+          "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+        },
+        "identical": true,
+        "changes": []
+      },
+      {
+        "path": "exports/mobs.jsonl",
+        "old": {
+          "bytes": 100637,
+          "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+        },
+        "new": {
+          "bytes": 100637,
+          "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+        },
+        "identical": true,
+        "changes": []
+      },
+      {
+        "path": "exports/talents.jsonl",
+        "old": {
+          "bytes": 11280,
+          "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e"
+        },
+        "new": {
+          "bytes": 11280,
+          "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e"
+        },
+        "identical": true,
+        "changes": []
+      },
+      {
+        "path": "exports/assembler-result.json",
+        "old": {
+          "bytes": 11,
+          "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80"
+        },
+        "new": {
+          "bytes": 11,
+          "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80"
+        },
+        "identical": true,
+        "changes": []
+      }
+    ],
+    "exportedPetals": 118,
+    "exportedMobs": 73,
+    "exportedTalents": 96,
+    "evidence": "reference/8dc46ade/evidence/content-update/content-comparison.json"
+  },
+  "protocol": {
+    "summary": {
+      "path": "reference/8dc46ade/evidence/protocol/protocol-summary.json",
+      "bytes": 17628,
+      "sha256": "b365fda72ed8623d9eb44a37baf106c27d0d603b75d1134cdf86d49b7c73e62b"
+    },
+    "changedCounts": {
+      "clientCommands": 28,
+      "serverCommands": 15,
+      "entityFieldIds": 45,
+      "entityComponentIds": 20
+    },
+    "clientCommands": {
+      "renderer_state": {
+        "old": 29,
+        "new": 18
+      },
+      "swap_equipment": {
+        "old": 86,
+        "new": 43
+      },
+      "craft": {
+        "old": 74,
+        "new": 90
+      },
+      "select_loadout": {
+        "old": 90,
+        "new": 74
+      },
+      "equip_from_inventory": {
+        "old": 31,
+        "new": 42
+      },
+      "assign_secondary": {
+        "old": 57,
+        "new": 22
+      },
+      "leave_run": {
+        "old": 23,
+        "new": 57
+      },
+      "unequip_to_inventory": {
+        "old": 97,
+        "new": 34
+      },
+      "ready": {
+        "old": 36,
+        "new": 55
+      },
+      "initialize": {
+        "old": 67,
+        "new": 16
+      },
+      "initialize_reply": {
+        "old": 68,
+        "new": 30
+      },
+      "buy_talent": {
+        "old": 65,
+        "new": 70
+      },
+      "client_environment": {
+        "old": 9,
+        "new": 41
+      },
+      "renderer_scale": {
+        "old": 38,
+        "new": 13
+      },
+      "select_map": {
+        "old": 3,
+        "new": 11
+      },
+      "refund_talent": {
+        "old": 72,
+        "new": 53
+      },
+      "settings": {
+        "old": 51,
+        "new": 68
+      },
+      "input": {
+        "old": 83,
+        "new": 82
+      },
+      "nickname": {
+        "old": 25,
+        "new": 2
+      },
+      "exit_status": {
+        "old": 7,
+        "new": 73
+      },
+      "fingerprint": {
+        "old": 27,
+        "new": 86
+      },
+      "continue_after_death": {
+        "old": 40,
+        "new": 26
+      },
+      "chat": {
+        "old": 94,
+        "new": 62
+      },
+      "reset_talents": {
+        "old": 61,
+        "new": 51
+      },
+      "passkey_challenge": {
+        "old": 70,
+        "new": 99
+      },
+      "passkey_create": {
+        "old": 17,
+        "new": 46
+      },
+      "passkey_get": {
+        "old": 82,
+        "new": 72
+      },
+      "world_loaded": {
+        "old": 76,
+        "new": 4
+      }
+    },
+    "serverCommands": {
+      "identity": {
+        "old": 99,
+        "new": 33
+      },
+      "profile": {
+        "old": 34,
+        "new": 69
+      },
+      "notice": {
+        "old": 13,
+        "new": 60
+      },
+      "pickup_notice": {
+        "old": 88,
+        "new": 27
+      },
+      "settings": {
+        "old": 51,
+        "new": 68
+      },
+      "initialize": {
+        "old": 68,
+        "new": 30
+      },
+      "craft_result": {
+        "old": 6,
+        "new": 66
+      },
+      "warp_start": {
+        "old": 0,
+        "new": 78
+      },
+      "warp_end": {
+        "old": 24,
+        "new": 20
+      },
+      "lightning_arc": {
+        "old": 85,
+        "new": 75
+      },
+      "hit_flash": {
+        "old": 91,
+        "new": 83
+      },
+      "combat_number": {
+        "old": 53,
+        "new": 47
+      },
+      "passkey_challenge": {
+        "old": 20,
+        "new": 40
+      },
+      "passkey_unknown": {
+        "old": 15,
+        "new": 32
+      },
+      "passkey_failed": {
+        "old": 43,
+        "new": 1
+      }
+    },
+    "codec": {
+      "old": {
+        "multiplier": 106321,
+        "increment": 966,
+        "modulus": 2147483513,
+        "client_tx_initial": 1556856457,
+        "client_rx_initial": 1234405768,
+        "client_permutation_seed": 589504390,
+        "server_permutation_seed": 911955079,
+        "client_rounds_modulus": 14,
+        "server_rounds_modulus": 1,
+        "body_key_bytes": 4
+      },
+      "new": {
+        "multiplier": 78844,
+        "increment": 469,
+        "modulus": 2147483584,
+        "client_tx_initial": 1478854210,
+        "client_rx_initial": 1156403521,
+        "client_permutation_seed": 511502143,
+        "server_permutation_seed": 833952832,
+        "client_rounds_modulus": 3,
+        "server_rounds_modulus": 2,
+        "body_key_bytes": 5
+      }
+    },
+    "reliableKeySha256": {
+      "old": "ab9c792f5365b4c555808a17116c89b627bfc67ebbb1a6c1c263045848fff111",
+      "new": "cbe01bd5dbab289d100292a733c11516e0db9c36465f852302f8d59befac6c4c"
+    },
+    "entityFieldCount": 47,
+    "entityComponentCount": 21,
+    "header": {
+      "old": {
+        "xor_mask": 243,
+        "full": 32,
+        "arriving": 64,
+        "skip_component_list": 1,
+        "component_bitmask": 8,
+        "extended": 4
+      },
+      "new": {
+        "xor_mask": 237,
+        "full": 32,
+        "arriving": 64,
+        "skip_component_list": 8,
+        "component_bitmask": 4,
+        "extended": 16
+      }
+    },
+    "fullGeometry": {
+      "old": {
+        "components": [
+          1,
+          6
+        ],
+        "componentMask": 33,
+        "layout": "c9b02d71",
+        "acceptedMasks": [
+          33
+        ],
+        "members": [
+          {
+            "name": "radius",
+            "type": "f"
+          },
+          {
+            "name": "radius_flags",
+            "type": "B"
+          },
+          {
+            "name": "y",
+            "type": "f"
+          },
+          {
+            "name": "parent",
+            "type": "I"
+          },
+          {
+            "name": "angle",
+            "type": "H"
+          },
+          {
+            "name": "x",
+            "type": "f"
+          }
+        ]
+      },
+      "new": {
+        "components": [
+          1,
+          7
+        ],
+        "componentMask": 65,
+        "layout": "8dc46ade",
+        "acceptedMasks": [
+          65
+        ],
+        "members": [
+          {
+            "name": "radius",
+            "type": "f"
+          },
+          {
+            "name": "radius_flags",
+            "type": "B"
+          },
+          {
+            "name": "x",
+            "type": "f"
+          },
+          {
+            "name": "parent",
+            "type": "I"
+          },
+          {
+            "name": "angle",
+            "type": "H"
+          },
+          {
+            "name": "y",
+            "type": "f"
+          }
+        ]
+      }
+    },
+    "snapshotDeletionPrefix": {
+      "old": 1,
+      "new": 2
+    },
+    "emptyEntityBlockBytes": 9,
+    "displayNameField": 52,
+    "metadataNameField": 51,
+    "profileVersionUnchanged": 12,
+    "typedU32DecodeRotateRightUnchanged": 17,
+    "dispatcherCounts": {
+      "opaque": 8,
+      "implemented": 15,
+      "known-boundary": 15
+    }
+  },
+  "application": {
+    "originalWasmUnchanged": true,
+    "originalJavascriptRetained": true,
+    "runtimeJavascriptAdaptations": [
+      {
+        "id": "http-discovery-url",
+        "before": "var n=y(h),q=a+112,t=y(q);",
+        "after": "var n=window.__worldLocal.http(y(h)),q=a+112,t=y(q);",
+        "purpose": "Rewrite only recovered discovery URLs before the original XMLHttpRequest.open.",
+        "expectedMatches": 1,
+        "matches": 1,
+        "sourceUtf8Offset": 27324
+      },
+      {
+        "id": "websocket-url-before-validation",
+        "before": "4563301:a=>{a=y(a);var b=new WebSocket(a);",
+        "after": "4563301:a=>{a=window.__worldLocal.socket(y(a));var b=new WebSocket(a);",
+        "purpose": "Map the socket URL before construction and preserve the original hostname comparison.",
+        "expectedMatches": 1,
+        "matches": 1,
+        "sourceUtf8Offset": 39445
+      }
+    ],
+    "newClientDrawing": false,
+    "historicalBuildsPreserved": true,
+    "registeredProtocolBuilds": 6,
+    "productionHost": "build/world/native/world_host",
+    "committed": false,
+    "deployed": false
+  },
+  "verification": {
+    "releaseBuild": {
+      "passed": true,
+      "evidence": "reports/local/client-recheck-2026-12-07/8dc-final-build.log"
+    },
+    "native": {
+      "passed": 25,
+      "total": 25,
+      "evidence": "reports/local/client-recheck-2026-12-07/8dc-native-final.log"
+    },
+    "unit": {
+      "passed": 43,
+      "total": 43,
+      "evidence": "reports/local/client-recheck-2026-12-07/8dc-unit-final.log",
+      "finalMetadataCheck": "Repeated successfully after the final specification hash regeneration."
+    },
+    "recording": {
+      "passed": 91,
+      "total": 91,
+      "evidence": "reports/local/client-recheck-2026-12-07/8dc-recording-final.log"
+    },
+    "maps": {
+      "passed": 11,
+      "total": 11,
+      "evidence": "reports/local/client-recheck-2026-12-07/8dc-map-tests.log"
+    },
+    "browser": {
+      "passed": 43,
+      "total": 43,
+      "evidence": "reports/local/client-update-8dc46ade/browser/report.json",
+      "activeMaps": [
+        "training_grounds",
+        "garden",
+        "desert",
+        "ocean",
+        "jungle",
+        "ant_hell",
+        "sewers",
+        "factory"
+      ],
+      "sequencing": "Full suite followed the axis correction. The four-account name suite and native tests additionally passed after the final display-name correction."
+    },
+    "features": {
+      "name": {
+        "passed": true,
+        "evidence": "reports/local/client-update-8dc46ade/name/report.json"
+      },
+      "faces": {
+        "passed": true,
+        "evidence": "reports/local/client-update-8dc46ade/faces-runtime/report.json"
+      },
+      "wearables": {
+        "passed": true,
+        "evidence": "reports/local/client-update-8dc46ade/wearables/report.json"
+      },
+      "economy": {
+        "passed": true,
+        "evidence": "reports/local/client-update-8dc46ade/economy/report.json"
+      },
+      "talents": {
+        "passed": true,
+        "evidence": "reports/local/client-update-8dc46ade/talents/report.json"
+      },
+      "passkey": {
+        "passed": true,
+        "evidence": "reports/local/client-update-8dc46ade/passkey/report.json"
+      }
+    },
+    "featureCounts": {
+      "nameAccounts": 4,
+      "faceStates": 10,
+      "wearableSamples": 7,
+      "passkeyChecks": 12
+    },
+    "originalCodec": {
+      "observed": 500,
+      "acceptedAndVerified": 476,
+      "outputChangesFromPrevious": 440,
+      "isolatedEvidence": "reference/8dc46ade/evidence/protocol/protocol-codec-samples.json",
+      "browserEvidence": "docs/protocol/fixtures/codec-original.json"
+    },
+    "originalCommands": {
+      "inventoryCounts": {
+        "opaque": 8,
+        "implemented": 15,
+        "known-boundary": 15
+      },
+      "singleSamples": 15,
+      "chains": [
+        {
+          "name": "all-application-commands",
+          "records": 15,
+          "passed": true
+        },
+        {
+          "name": "repeated-native-events",
+          "records": 288,
+          "passed": true
+        }
+      ],
+      "additionalBoundarySamples": 30,
+      "transitionAndDefaultSamples": 6,
+      "fixedIntegerWriterSamples": 5,
+      "fullProfileSamples": [
+        {
+          "bytes": 1476,
+          "passed": true
+        }
+      ],
+      "evidence": "reference/8dc46ade/evidence/commands/protocol-runtime-samples.json",
+      "limitation": "Command stream probes validate original consumption in skip-effects mode. Browser integration separately validates application effects."
+    },
+    "originalWorld": {
+      "evidence": "reference/8dc46ade/evidence/entity/world-runtime-samples.json",
+      "samples": [
+        {
+          "name": "full-geometry-and-parent",
+          "passed": true
+        },
+        {
+          "name": "nonzero-deletion-and-distinct-padding",
+          "passed": true
+        },
+        {
+          "name": "sparse-parent-view-name-region",
+          "passed": true
+        },
+        {
+          "name": "sparse-appearance-player-combat-and-relations",
+          "passed": true
+        },
+        {
+          "name": "sparse-clock-double-destinations",
+          "passed": true
+        },
+        {
+          "name": "raw-component-mask-and-skip-list-flags",
+          "passed": true
+        },
+        {
+          "name": "native-transform-axis-consumers",
+          "passed": true
+        },
+        {
+          "name": "native-hud-name-consumer",
+          "passed": true
+        }
+      ]
+    },
+    "originalMath": {
+      "baseStatEntries": 56,
+      "experienceThresholds": 200,
+      "boundaryChecks": 398,
+      "evidence": "reference/8dc46ade/evidence/runtime/player-level-stats.json"
+    },
+    "originalFly": {
+      "combinations": 45,
+      "evidence": "reference/8dc46ade/evidence/runtime/fly-render.json"
+    },
+    "referenceFilesVerified": 289,
+    "catalogCurrent": true,
+    "protocolBindingCurrent": true,
+    "runtimeLayout": {
+      "globals": 32,
+      "pointers": 11,
+      "destinations": 31,
+      "collections": 7,
+      "evidence": "reference/8dc46ade/evidence/runtime/runtime-audit.json"
+    }
+  },
+  "retainedFailures": [
+    {
+      "path": "reports/local/client-update-8dc46ade/browser-initial-axis-failure/",
+      "cause": "Old raw-slot axis labels were initially carried forward. Original native consumers proved the new X/Y targets; semantic writers/readers and byte fixtures were corrected."
+    },
+    {
+      "path": "reports/local/client-update-8dc46ade/name-initial-hud-failure/",
+      "cause": "Old display-string slot was initially carried forward. Native HUD/text consumers proved display52 and metadata51; the four-account suite then passed."
+    },
+    {
+      "path": "reports/local/client-update-8dc46ade/passkey-initial-combat-xp/",
+      "cause": "Incidental combat awarded one XP during strict persistence comparison. The test now isolates the already-running world with the existing empty fixture."
+    },
+    {
+      "path": "reports/local/client-update-8dc46ade/passkey-fixture-order-failure/",
+      "cause": "The isolation fixture was initially requested before Ready created the active world. The fixture is now requested after Ready and waits for no mobs."
+    }
+  ],
+  "evidenceStorage": {
+    "ignoredByExistingRules": [
+      "reference/*/evidence/",
+      "reports/local/"
+    ],
+    "note": "Local evidence and test outputs retain the existing ignore policy. Original client assets, protocol specifications, canonical codec fixtures and this report are reviewable workspace files."
+  },
+  "codecFixtureMetadataNote": "The browser capture in reports/local/codec-probe/report.json retains its capture-time specification hash. The canonical fixture preserves those 500 observations and now carries the final evidence-only specification hash; codec bytes and state observations did not change.",
+  "limitations": [
+    "Eight opaque native command branches retain their inventory status and are not generated by this server.",
+    "Only full component mask65 (radius1 + transform7) is execution-audited and accepted. Other compound full layouts remain unsupported.",
+    "The millisecond field has a direct native Dummy DPS consumer. This does not establish its absolute epoch or any transfer into renderer animation time.",
+    "Content equality and client compatibility do not establish equality of arbitrary official server gameplay algorithms.",
+    "The observed homepage identifies the live build at 2026-12-07T07:00:54.967Z; the official release time is unknown.",
+    "Native function probes add exports in memory and leave original code/data sections unchanged; the application serves the byte-identical original Wasm."
+  ]
+}

@@ -13,10 +13,14 @@ export async function readCombatScene(page) {
       return value;
     };
     const handleOf = (pointer) => pointer ? u32(pointer + layout.entity.handle) : 0;
-    const componentRoot = u32(u32(root + layout.world.entityChunks));
+    // Before a native world is active, its first entity chunk has no ECS owner.
+    // Reading a component count relative to zero would inspect static memory.
+    const firstChunk = Module.HEAPU8[layout.globals.active]
+      ? u32(root + layout.world.entityChunks) : 0;
+    const componentRoot = firstChunk ? u32(firstChunk) : 0;
     const webs = new Map();
-    // The original f1418 registers webs; f1419 owns the separate mob-state table.
-    for (let index = 0; index < count(componentRoot + layout.ecs.webCount, 32768, 'web'); ++index) {
+    // Native web components use a separate ECS collection from mob state.
+    for (let index = 0; index < (componentRoot ? count(componentRoot + layout.ecs.webCount, 32768, 'web') : 0); ++index) {
       const pointer = u32(u32(componentRoot + layout.ecs.webs) + index * 4);
       if (!pointer) continue;
       const owner = u32(pointer);
@@ -24,7 +28,7 @@ export async function readCombatScene(page) {
         opacity: Module.HEAPF32[(pointer + layout.web.opacity) >>> 2] });
     }
     const result = [];
-    for (let group = 0; group < layout.entity.chunkCount; ++group) {
+    for (let group = 0; componentRoot && group < layout.entity.chunkCount; ++group) {
       const chunk = u32(root + layout.world.entityChunks + group * 4);
       if (!chunk || chunk + layout.entity.chunkSize * layout.entity.bytes > Module.HEAPU8.length) continue;
       for (let index = 0; index < layout.entity.chunkSize; ++index) {
@@ -107,7 +111,7 @@ export async function readCombatScene(page) {
         });
       }
     }
-    const recharge = Array.from({ length: count(componentRoot + layout.ecs.rechargeCount, 32768, 'recharge') }, (_, index) => {
+    const recharge = Array.from({ length: componentRoot ? count(componentRoot + layout.ecs.rechargeCount, 32768, 'recharge') : 0 }, (_, index) => {
       const slot = u32(u32(componentRoot + layout.ecs.recharge) + index * 4);
       return {
         slot: Module.HEAPU8[slot + layout.recharge.index],
@@ -126,7 +130,7 @@ export async function readCombatScene(page) {
     });
     const inventory = Array.from(Module.HEAPU32.subarray(layout.globals.inventory >>> 2,
       (layout.globals.inventory >>> 2) + layout.inventory.types * layout.inventory.rarities));
-    const rendererOwner = u32(root + layout.world.rendererOwner);
+    const rendererOwner = componentRoot ? u32(root + layout.world.rendererOwner) : 0;
     const renderer = rendererOwner ? rendererOwner + layout.renderer.ownerOffset : 0;
     const lightningEffects = renderer ? Array.from(
       { length: count(renderer + layout.renderer.lightningCount, 4096, 'lightning effect') }, (_, index) => {
@@ -135,7 +139,7 @@ export async function readCombatScene(page) {
       }) : [];
     return {
       entities: result,
-      memoryRoots: { root, componentRoot, webCount: u32(componentRoot + layout.ecs.webCount),
+      memoryRoots: { root, componentRoot, webCount: componentRoot ? u32(componentRoot + layout.ecs.webCount) : 0,
         rendererOwner, renderer },
       nativeWebPathReady: Boolean(Module.HEAPU8[layout.globals.nativeWebPathReady]),
       lightningEffects,

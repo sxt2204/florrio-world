@@ -17,6 +17,7 @@ export function validateSpec(spec) {
   // Archived specifications predate explicit trailer and fixed-integer rules.
   // Normalize in memory without rewriting the frozen JSON originals.
   spec = { ...spec, transport: { snapshot_trailer_bytes: 1, snapshot_entity_prefix_bytes: 1,
+    snapshot_deletion_prefix_bytes: 1,
     ...spec.transport },
     fixedInteger: { u32DecodeRotateRight: 0, ...spec.fixedInteger } };
   assert.equal(spec.schemaVersion, 1, 'Unsupported protocol specification');
@@ -77,6 +78,7 @@ export function validateSpec(spec) {
     for (const [name, value] of Object.entries(spec[group])) integer(value, `${group}.${name}`);
   integer(spec.transport.snapshot_trailer_bytes, 'transport.snapshot_trailer_bytes', 1, 255);
   integer(spec.transport.snapshot_entity_prefix_bytes, 'transport.snapshot_entity_prefix_bytes', 1, 255);
+  integer(spec.transport.snapshot_deletion_prefix_bytes, 'transport.snapshot_deletion_prefix_bytes', 1, 255);
   assert.equal(spec.tags.end, spec.tags.xor_mask, 'Tag terminator must decode to zero delta');
   return spec;
 }

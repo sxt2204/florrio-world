@@ -11,7 +11,7 @@ import { observeNativeUi, readNativeUi, skipNativePasskey } from './native-ui.mj
 // Real frozen-client controls; SQLite is used only to seed/read the isolated fixture.
 const temporary = await mkdtemp(path.join(os.tmpdir(), 'world-economy-browser-'));
 const database = path.join(temporary, 'guests.sqlite');
-const output = path.resolve('reports/local/economy');
+const output = path.resolve(process.env.WORLD_ECONOMY_OUTPUT || 'reports/local/economy');
 await mkdir(output, { recursive: true });
 const sql = (query, parameters = []) =>
   JSON.parse(

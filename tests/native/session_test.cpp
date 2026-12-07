@@ -774,8 +774,11 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
             "Projection changed epoch/ACK or failed to advance its logical tick");
     const auto projection_length = reader.varuint();
     const auto projection_end = reader.position() + projection_length;
-    require(reader.varuint() == expected_deleted.size() && reader.u8() == 0,
+    require(reader.varuint() == expected_deleted.size(),
             "Wrong projection deletion count");
+    for (std::uint32_t byte = 0; byte < transport::snapshot_deletion_prefix_bytes; ++byte) {
+      require(reader.u8() == 0, "Projection deletion prefix changed");
+    }
     for (const auto handle : expected_deleted) {
       require(reader.u32() == handle, "Deletion used the wrong handle generation");
     }
@@ -798,12 +801,12 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
   rejects_step(Step::deleted);
   const auto moved = snapshot(Step::delta, 3, {});
   wire::Reader delta(moved);
-  // c9b02d71 sparse field IDs: y27, angle29, x30.
+  // 8dc46ade sparse field IDs: x29, angle31, y32 (native interpolated axes).
   require(delta.u32() == 32769 && delta.u8() == entity_header::xor_mask &&
               delta.varuint() == tags::end &&
-              delta.varuint() == 26 && delta.f32() == 24400 &&
+              delta.varuint() == 28 && delta.f32() == 20896 &&
               delta.varuint() == 3 && delta.u16() == 0 &&
-              delta.varuint() == 0 && delta.f32() == 20896 &&
+              delta.varuint() == 0 && delta.f32() == 24400 &&
               delta.varuint() == tags::end,
           "Sparse delta lost the current handle or position");
   rejects_step(Step::delta);
@@ -812,10 +815,9 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
     wire::Reader view(bytes);
     require(view.u32() == 32770 && view.u8() == entity_header::xor_mask &&
                 view.varuint() == tags::end &&
-                view.varuint() == (entity_field::view_flags ^ tags::xor_mask) &&
-                view.u8() == 0 &&
-                view.varuint() == 3 && view.f32() == 1 &&
-                view.varuint() == 2 && view.u32() == handle && view.varuint() == tags::end && view.u32() == 0 &&
+                view.varuint() == 57 && view.u32() == handle &&
+                view.varuint() == 0 && view.f32() == 1 &&
+                view.varuint() == 2 && view.u8() == 0 && view.varuint() == tags::end && view.u32() == 0 &&
                 view.empty(),
             "View retained a stale resolved generation");
   };
@@ -828,8 +830,8 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
               full.varuint() ==
                   ((entity_component::transform - entity_component::radius) ^ tags::xor_mask) &&
               full.varuint() == tags::end && full.f32() == 25 && full.u8() == 0 &&
-              full.f32() == 24360 && full.u32() == 32771 && full.u16() == 0 &&
-              full.f32() == 20616,
+              full.f32() == 20616 && full.u32() == 32771 && full.u16() == 0 &&
+              full.f32() == 24360,
           "Reuse did not initialize the new generation's radius and region position");
   require((65537u & 32767u) == (32769u & 32767u) && 65537u != 32769u,
           "Fixture did not reuse a slot with a new generation");
@@ -918,7 +920,9 @@ struct RetainedWorld {
     }
     tick = next_tick;
     const auto count = reader.varuint();
-    require(reader.u8() == 0, "Recovery deletion alignment changed");
+    for (std::uint32_t byte = 0; byte < transport::snapshot_deletion_prefix_bytes; ++byte) {
+      require(reader.u8() == 0, "Recovery deletion alignment changed");
+    }
     for (unsigned i = 0; i < count; ++i) {
       const auto handle = reader.u32();
       deleted.push_back(handle);
@@ -939,11 +943,11 @@ struct RetainedWorld {
         Position position;
         position.radius = reader.f32();
         require(reader.u8() == 0, "Recovery changed full radius flags");
-        // c9b02d71 reads vertical, parent, angle, horizontal after radius.
-        position.y = reader.f32();
+        // Native 8dc46ade interpolation routes the first axis to horizontal.
+        position.x = reader.f32();
         position.parent = reader.u32();
         const auto angle = reader.u16();
-        position.x = reader.f32();
+        position.y = reader.f32();
         require(angle == 0 && position.radius == 25,
                 "Recovery radius/angle was not initialized");
         if (handle != 32771) {

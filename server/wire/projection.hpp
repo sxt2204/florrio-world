@@ -69,6 +69,7 @@ inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::
 // The world reader's clock fields install the native world singleton. Monotonic milliseconds
 // drive Target Dummy DPS, and Unix seconds drive map eligibility deadlines.
 // The original home button also requires this component.
+// Direct field46/48 consumers: reference/8dc46ade/evidence/runtime/clock-audit.json.
 inline std::vector<std::uint8_t> world_time_delta(std::uint32_t handle,
                                                  double monotonic_milliseconds,
                                                  double unix_seconds) {
@@ -201,7 +202,10 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
     throw std::runtime_error("Oversized local world projection");
   }
   Writer deletion;
-  deletion.varuint(static_cast<std::uint32_t>(deleted.size())).u8(0);
+  deletion.varuint(static_cast<std::uint32_t>(deleted.size()));
+  for (std::uint32_t byte = 0; byte < protocol::transport::snapshot_deletion_prefix_bytes; ++byte) {
+    deletion.u8(0);
+  }
   for (const auto handle : deleted) {
     if (!handle) {
       throw std::runtime_error("Cannot delete the entity terminator");
@@ -226,7 +230,8 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
       .varuint(input_ack)
       .varuint(static_cast<std::uint32_t>(projection_bytes))
       .append(deletion.bytes);
-  // f1411 skips two bytes after deleted handles in c9b02d71, up from one in 4b854d78.
+  // The original world reader has separate reserved prefixes before and after
+  // deleted handles. Their sizes are version facts, independent of the trailer.
   for (std::uint32_t byte = 0; byte < protocol::transport::snapshot_entity_prefix_bytes; ++byte) {
     writer.u8(0);
   }

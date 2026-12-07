@@ -11,7 +11,7 @@
 
 namespace florr::wire {
 
-// Recovered from the 2026-12-06 frozen client. See transport.md.
+// Version facts are recovered from the selected frozen client. See transport.md.
 class Codec {
  public:
   using Bytes = std::vector<std::uint8_t>;

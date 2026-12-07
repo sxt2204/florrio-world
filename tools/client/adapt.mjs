@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 export { buildHash } from './protocol.mjs';
 import { buildHash } from './protocol.mjs';
-export const bridgeIds = Object.freeze({ websocketConstruct: 4561484, websocketClose: 4562237 });
-const originalSha256 = 'd3a7f7633907b6e86a19f1c36924ce6c4d106b8497cf7180b888ae956d3cacc2';
-const originalBytes = 133698;
-const snapshot = new URL('../../reference/c9b02d71/client.js', import.meta.url);
+export const bridgeIds = Object.freeze({ websocketConstruct: 4563301, websocketClose: 4564054 });
+const originalSha256 = 'aa5ece31a8b8072023b11785f15ab5fe1308940692a2cbc56fb71d38d91838d1';
+const originalBytes = 133697;
+const snapshot = new URL('../../reference/8dc46ade/client.js', import.meta.url);
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const edits = [
   {
@@ -51,14 +51,14 @@ export function adaptClient({ source = readFileSync(snapshot) } = {}) {
       buildHash,
       kind: 'network-compatibility-only',
       original: {
-        path: 'reference/c9b02d71/client.js',
+        path: 'reference/8dc46ade/client.js',
         bytes: bytes.length,
         sha256: originalSha256,
       },
       derived: { bytes: Buffer.byteLength(derived), sha256: sha256(derived) },
       wasm: {
         changed: false,
-        sha256: 'e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079',
+        sha256: '0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd',
       },
       changes,
       requiredCompanion: 'web/local.js',

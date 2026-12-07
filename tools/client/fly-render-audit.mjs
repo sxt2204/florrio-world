@@ -63,20 +63,20 @@ for (const entry of WebAssembly.Module.imports(module)) {
   imports[entry.module][entry.name] = (...args) => {
     observedImports.add(entry.name);
     const memory = instance && new DataView(instance.exports[runtimeLayout.exports.memory].buffer);
-    if (entry.name === 'Ka') {
+    if (entry.name === 'Ia') {
       memory.setUint32(args[0], 0, true); memory.setUint32(args[1], 0, true); return 0;
     }
-    if (entry.name === 'Ja') { memory.setUint32(args[0], 0, true); return 0; }
-    if (entry.name === 'Ra') {
+    if (entry.name === 'Ha') { memory.setUint32(args[0], 0, true); return 0; }
+    if (entry.name === 'Pa') {
       new Uint8Array(memory.buffer).copyWithin(args[0], args[1], args[1] + args[2]); return;
     }
-    if (entry.name === 'Ha') {
+    if (entry.name === 'Fa') {
       new Uint8Array(memory.buffer).fill(7, args[0], args[0] + args[1]); return 0;
     }
-    if (entry.name === 'c' && args[0] === 4560267) return 1796515200000;
+    if (entry.name === 'c' && args[0] === 4576965) return 1796515200000;
     if (entry.name === 'a') {
-      if ([4570380, 4556192, 4576321, 4576394, 4560173].includes(args[0])) return 0;
-      if (args[0] === 4576255) {
+      if ([4582718, 4564725, 4583137, 4583210, 4576871].includes(args[0])) return 0;
+      if (args[0] === 4583071) {
         const bytes = Buffer.from('en-US\0');
         const pointer = instance.exports[runtimeLayout.exports.allocate](bytes.length);
         new Uint8Array(memory.buffer).set(bytes, pointer);
@@ -180,7 +180,7 @@ const output = { schema: 'world.sewers-fly-native-render/2', source, sha256,
   rarityScaleTable: Array.from({ length: 10 }, (_, i) => memory.getFloat32(runtimeLayout.globals.mobRarityScale + i * 4, true)),
   context: { bytes: 272, alpha: 168 },
   nativeScale: 'wireRadius / 17.5; drawn circular body radius = wireRadius * 0.8',
-  comparison: 'The previous frozen client used rarity scaling and ignored these wire radius changes.',
+  comparison: 'The previous frozen c9b02d71 client also used wire-radius scaling; the 45 probes preserve that rendering behavior.',
   observedImports: [...observedImports].sort(), rarityResults };
 const encoded = JSON.stringify(output, null, 2) + '\n';
 if (process.argv[2]) fs.writeFileSync(process.argv[2], encoded);

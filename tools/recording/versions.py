@@ -98,6 +98,7 @@ def _load(path):
     # Frozen historical specifications predate this explicit byte count.
     transport.setdefault('snapshot_trailer_bytes', 1)
     transport.setdefault('snapshot_entity_prefix_bytes', 1)
+    transport.setdefault('snapshot_deletion_prefix_bytes', 1)
     rotation = raw.get('fixedInteger', {}).get('u32DecodeRotateRight', 0)
     if type(rotation) is not int or not 0 <= rotation < 32:
         raise ValueError(f'invalid fixed u32 rotation in {path}')

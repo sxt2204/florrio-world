@@ -133,16 +133,18 @@ def world_header(data, build=None):
     # Recorded official packets use this length for a larger block, not simply
     # deletedCount * 4. Do not seek over it as a deletion-section length.
     deleted_count = reader.varuint()
-    skip = reader.number('B')
+    spec = get_version(build) if build is not None else None
+    deletion_prefix = spec.transport['snapshot_deletion_prefix_bytes'] if spec else 1
+    deletion_skip = list(reader.take(deletion_prefix))
     if deleted_count > (entity_end - reader.offset) // 4:
         raise DecodeError('deleted handle count exceeds frame')
     deleted = [reader.number('I') for _ in range(deleted_count)]
-    prefix_bytes = get_version(build).transport['snapshot_entity_prefix_bytes'] if build is not None else 1
+    prefix_bytes = spec.transport['snapshot_entity_prefix_bytes'] if spec else 1
     entity_skip = list(reader.take(prefix_bytes))
     if reader.offset > entity_end:
         raise DecodeError('entity header exceeds block')
     result = {'epoch': epoch, 'tick': tick, 'ack': ack, 'blockBytes': block_bytes,
-            'deleted': deleted, 'skipBytes': [skip, *entity_skip],
+            'deleted': deleted, 'skipBytes': [*deletion_skip, *entity_skip],
             'entityOffset': reader.offset, 'entityEndOffset': entity_end}
     if build is not None:
         spec = get_version(build)

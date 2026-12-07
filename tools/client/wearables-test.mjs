@@ -11,7 +11,7 @@ import { readNativeUi } from './native-ui.mjs';
 
 const temporary = await mkdtemp(path.join(tmpdir(), 'world-wearables-'));
 const database = path.join(temporary, 'guests.sqlite');
-const output = path.resolve('reports/local/wearables');
+const output = path.resolve(process.env.WORLD_WEARABLES_OUTPUT || 'reports/local/wearables');
 await mkdir(output, { recursive: true });
 let host, browser, observed;
 const samples = [];

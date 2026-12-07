@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "buildHash": "8dc46ade67d906996cddb2913fa0dda2966e98be",
   "kind": "network-compatibility-only",
   "original": {
-    "path": "reference/c9b02d71/client.js",
-    "bytes": 133698,
-    "sha256": "d3a7f7633907b6e86a19f1c36924ce6c4d106b8497cf7180b888ae956d3cacc2"
+    "path": "reference/8dc46ade/client.js",
+    "bytes": 133697,
+    "sha256": "aa5ece31a8b8072023b11785f15ab5fe1308940692a2cbc56fb71d38d91838d1"
   },
   "derived": {
-    "bytes": 133752,
-    "sha256": "8dfb86ebb49dea1fdaddf6f37ad4dafbe0a128268c24000431f4d8af30eceedd"
+    "bytes": 133751,
+    "sha256": "940c76bfb87c4f81ca9781333da6acdd47245c3a6d1b5555530c6ad8243223e0"
   },
   "wasm": {
     "changed": false,
-    "sha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079"
+    "sha256": "0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd"
   },
   "changes": [
     {
@@ -27,12 +27,12 @@
     },
     {
       "id": "websocket-url-before-validation",
-      "before": "4561484:a=>{a=y(a);var b=new WebSocket(a);",
-      "after": "4561484:a=>{a=window.__worldLocal.socket(y(a));var b=new WebSocket(a);",
+      "before": "4563301:a=>{a=y(a);var b=new WebSocket(a);",
+      "after": "4563301:a=>{a=window.__worldLocal.socket(y(a));var b=new WebSocket(a);",
       "purpose": "Map the socket URL before construction and preserve the original hostname comparison.",
       "expectedMatches": 1,
       "matches": 1,
-      "sourceUtf8Offset": 42857
+      "sourceUtf8Offset": 39445
     }
   ],
   "requiredCompanion": "web/local.js",

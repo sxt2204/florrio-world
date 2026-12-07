@@ -392,10 +392,10 @@ struct Client {
           entity.radius = reader.f32();
           (void)reader.u8();
         } else if (component_id == entity_component::transform) {
-          entity.y = reader.f32();
+          entity.x = reader.f32();
           (void)reader.u32();
           entity.angle = reader.u16();
-          entity.x = reader.f32();
+          entity.y = reader.f32();
         } else {
           throw std::runtime_error("Unexpected full component " +
                                    std::to_string(component_id) + " for handle " +
@@ -485,7 +485,9 @@ struct Client {
           const auto projection_bytes = envelope.varuint();
           const auto projection_end = envelope.position() + projection_bytes;
           const auto count = envelope.varuint();
-          require(envelope.u8() == 0, "Unexpected deletion prefix");
+          for (std::uint32_t byte = 0; byte < transport::snapshot_deletion_prefix_bytes; ++byte) {
+            require(envelope.u8() == 0, "Unexpected deletion prefix");
+          }
           deleted.clear();
           for (std::uint32_t i = 0; i < count; ++i) {
             const auto handle = envelope.u32();

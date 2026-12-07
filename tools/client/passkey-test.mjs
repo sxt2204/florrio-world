@@ -120,6 +120,17 @@ const enterWorld = async (o, description) => {
     (connections) => connections.some((c) => c.session.playing && c.session.life),
     description,
   );
+  // Keep strict persistence comparisons independent of incidental combat XP.
+  // The fixture requires the active world created by the real Ready command.
+  const fixture = await fetch(host.url + 'world/test/fixture?name=empty', { method: 'POST' });
+  assert.equal(fixture.status, 200);
+  assert.equal((await fixture.json()).queued, true);
+  await until(
+    async () => (await (await fetch(host.url + 'world/test/state')).json()).world.entities,
+    (entities) => entities.some((entity) => entity.kind === 'player') &&
+      !entities.some((entity) => entity.kind === 'mob'),
+    'isolated persistence world',
+  );
 };
 try {
   host = await startWorldHost({
@@ -203,7 +214,7 @@ try {
   await capture(returning, 'fresh-browser-login');
   await enterWorld(returning, 'Passkey login enters world without reloading');
   await capture(returning, 'fresh-browser-world');
-  // A new document must retain the original account after identity command92.
+  // A new document must retain the account after the original identity command.
   await returning.page.reload();
   await click(returning, 'Play as guest');
   await until(

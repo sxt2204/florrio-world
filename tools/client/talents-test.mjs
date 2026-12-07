@@ -13,7 +13,7 @@ import { observeNativeUi, readNativeUi, skipNativePasskey } from './native-ui.mj
 // experience in the isolated fixture and observes committed account state.
 const temporary = await mkdtemp(path.join(os.tmpdir(), 'world-talents-browser-'));
 const database = path.join(temporary, 'guests.sqlite');
-const output = path.resolve('reports/local/talents');
+const output = path.resolve(process.env.WORLD_TALENTS_OUTPUT || 'reports/local/talents');
 await mkdir(output, { recursive: true });
 const sql = (query, parameters = []) => JSON.parse(execFileSync('python3', [
   '-c',

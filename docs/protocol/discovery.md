@@ -1,6 +1,6 @@
 # 当前 build 的服务发现与本地网络适配
 
-当前客户端为 2026-12-06 观察到的 build `4b854d78ea869acd61008ade02181ecdd4f72866`，原始资源位于 `reference/4b854d78`。JS SHA-256 为 `065303d3261732b675886e5c435c662cc2ac10171f18a7e6c2edc358628fe6de`，WASM 为 `7d6966e957e9aab1ad1a084cac416002f1ec402a361933017fad4f2c6615203d`。来源登记见 [discovery-routes.json](discovery-routes.json)，派生副本审计见 [client-adaptations.json](../client-adaptations.json)。
+当前客户端为 2026-12-07 15:00:55（Asia/Shanghai）观察到的 build `8dc46ade67d906996cddb2913fa0dda2966e98be`，原始资源位于 `reference/8dc46ade`。JS SHA-256 为 `aa5ece31a8b8072023b11785f15ab5fe1308940692a2cbc56fb71d38d91838d1`，WASM 为 `0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd`。来源登记见 [discovery-routes.json](discovery-routes.json)，派生副本审计见 [client-adaptations.json](../client-adaptations.json)。
 
 ## 发现与响应
 
@@ -31,8 +31,8 @@ endpoint 响应的根 `servers` 为 object，按 region 取具有字符串 `id`�
 `tools/client/adapt.mjs` 先校验冻结 JS 的大小与 SHA-256，再要求每个锚点恰好命中一次。当前只改写两处 URL：
 
 ```text
-HTTP:      var n=x(h),q=a+112,t=x(q);
-WebSocket: 4585302:a=>{a=x(a);var b=new WebSocket(a);
+HTTP:      var n=y(h),q=a+112,t=y(q);
+WebSocket: 4563301:a=>{a=y(a);var b=new WebSocket(a);
 ```
 
 URL 分别交给先加载的 `web/local.js` 中 `__worldLocal.http` 和 `__worldLocal.socket`。派生文件写入 `build/runtime`，WASM 保持原件。客户端自己的 hostname 检查、事件入队、内存复制及网络消费逻辑继续执行。未知 socket URL 会拒绝并记录 `socket-rejected`；其它外部请求受本地 CSP 限制。
@@ -41,6 +41,6 @@ URL 分别交给先加载的 `web/local.js` 中 `__worldLocal.http` 和 `__world
 
 ## 验证与历史证据
 
-`node --test tests/client-adapter.test.mjs` 直接执行新版 `4585302` bridge，检查 hostname 处理、原消息数组入队和同步字节副本。真实客户端的发现失败、邀请、Ready、持续输入和物理恢复由 `tools/client/browser-test.mjs` 验证，实际本版结果登记在 [更新报告](../../reports/client-update-4b854d78.json)。
+`node --test tests/client-adapter.test.mjs` 直接执行新版 `4563301` bridge，检查 hostname 处理、原消息数组入队和同步字节副本。真实客户端的发现失败、邀请、Ready、持续输入和物理恢复由 `tools/client/browser-test.mjs` 验证，实际本版结果登记在 [更新报告](../../reports/client-update-8dc46ade.json)。
 
-升级前 build `8446a535` 的详细函数号、内存地址和 W1 证据保存在 [迁移前文档](../../reference/4b854d78/evidence/migration/baseline-docs/docs/protocol/discovery.md)。更早的 [discovery-static.json](evidence/discovery-static.json) 明确绑定 `b7216fcf`，其中地址只适用于对应旧客户端。新版两个 URL 桥及导出绑定的静态比较见 [js-compatibility.json](../../reference/4b854d78/evidence/client-update/js-compatibility.json)。
+升级前 build `8446a535` 的详细函数号、内存地址和 W1 证据保存在 [迁移前文档](../../reference/4b854d78/evidence/migration/baseline-docs/docs/protocol/discovery.md)。更早的 [discovery-static.json](evidence/discovery-static.json) 明确绑定 `b7216fcf`，其中地址只适用于对应旧客户端。本次升级前的文档见[基线归档](../../reference/8dc46ade/evidence/client-update/baseline-docs/docs/protocol/discovery.md)。本版两个 URL 桥由原 JS 字节和派生审计绑定，导出绑定见[原件导出记录](../../reference/8dc46ade/exports/provenance.json)。

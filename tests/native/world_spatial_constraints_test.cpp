@@ -484,8 +484,8 @@ void wearables() {
   (void)reader.u32();
   check(reader.u8() == protocol::entity_header::xor_mask, "native face header");
   check(reader.varuint() == protocol::tags::end, "native face component list");
-  // c9b02d71 puts gaze11 before flower flags13 in the sparse stream.
-  check(reader.varuint() == 10, "native gaze field");
+  // 8dc46ade puts gaze17 before flower flags19 in the sparse stream.
+  check(reader.varuint() == 16, "native gaze field");
   check(reader.u8() == 0, "native gaze follows facing");
   check(reader.varuint() == 3, "native flower flags field");
   check(reader.varuint() == (4 | 8 | 16 | 256 | 3), "actions clear native wearable flags");

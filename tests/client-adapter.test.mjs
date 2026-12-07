@@ -25,7 +25,7 @@ test('local startup completes the tutorial before the frozen runtime loads', () 
 test('only the frozen JS can produce an auditable network adaptation', () => {
   const { source, audit } = adaptClient();
   assert.equal(audit.changes.length, 2);
-  assert.match(source, /new URL\(a\)\)\.hostname!=\(new URL\(b.url\)\)\.hostname/);
+  assert.match(source, /new URL\(a\)\)\.hostname!=\s*\(new URL\(b.url\)\)\.hostname/);
   const original = readFileSync(new URL(`../reference/${buildHash.slice(0, 8)}/client.js`, import.meta.url));
   original[0] ^= 1;
   assert.throws(() => adaptClient({ source: original }), /Unsupported client build/);
