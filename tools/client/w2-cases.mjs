@@ -225,7 +225,10 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
           const launched = survivors.filter(seed => !seed.transformFollow);
           if (!death) assert.equal(launched.length, 1, 'One native seed detaches for a normal shot');
           const attacking = await session(observed.group);
-          assert.ok(attacking.attack && attacking.bodyX >= before.bodyX + 80,
+          // The death burst can knock the flower back after the approach was
+          // confirmed. Check its approach before contact and its live attack
+          // state after the original client has observed the released seeds.
+          assert.ok(attacking.attack && approached.bodyX >= before.bodyX + 80,
             'Original attack input hits after approaching the Dandelion');
           for (const seed of launched) {
             assert.ok(Math.abs(seed.x) > 1000 && Math.abs(seed.y) > 1000,
@@ -240,7 +243,7 @@ export function w2Cases({ browser, output, temporary, devBinary, startHost, setH
             'Original attack release');
           assert.deepEqual(observed.errors, []);
           await capture(observed, `W2-recorded-dandelion${death ? '-death' : ''}-released`);
-          stages.push({ death, ready, attached, handles, attachedCanvas, canvasSeedMeasurements, approached, attacking, released, later,
+          stages.push({ death, ready, attached, handles, attachedCanvas, canvasSeedMeasurements, before, approached, attacking, released, later,
             canvas: await readNativeCanvasProbe(observed.page), native: await state() });
         }
         await save('W2-recorded-dandelion', { stages });

@@ -1,99 +1,127 @@
 # 当前构建的实体投影
 
-本文适用于 2026-12-06 观测的 build `4b854d78ea869acd61008ade02181ecdd4f72866`。实现为 `server/wire/projection.hpp`、`combat_projection.hpp`、`equipment_projection.hpp`；`protocol/builds/4b854d78.json` 定义编号与载荷，`protocol.hpp` 为生成绑定。47项已命名字段见 [projection-fields.json](projection-fields.json)，全部30个组件及未命名成员的读取边界见 [entity-components.json](entity-components.json)。前一构建 `8446a535` 的文档冻结于 `reference/4b854d78/evidence/migration/baseline-docs/docs/protocol/`。
+本文适用于 2026-12-07 观测的 build `c9b02d71bd011d0b9e33907249e177901f06351b`。实现为 `server/wire/projection.hpp`、`combat_projection.hpp`、`equipment_projection.hpp`；唯一版本参数源是 `protocol/builds/c9b02d71.json`。迁移前本文原字节保存在 `reference/c9b02d71/evidence/content-update/baseline-docs/docs/protocol/projection.md`。
+
+本版原世界消费者为 `f1411`，组件安装器为 `f2417`。逐字段原分支、目的偏移和独立消费链见 [原件字段审计](../../reference/c9b02d71/evidence/protocol/projection-fields.json)。本地支持范围是 **minimal radius+transform full 与47项已命名 sparse 字段**。原 sparse dispatcher 有117个分支；这不等于本地已命名或可跳过全部分支。旧版的未知成员类型、复合full mask不能套用到新版。
 
 ## 世界帧边界
 
-外层 codec 解开后，S→C world_snapshot1 按以下顺序读取。世界消费者为 `f1437`，应用分发为 `f4022`，内嵌命令消费者为 `f1983`。
+外层 codec 解开后，S→C world_snapshot1 依次包含：
 
 | 顺序 | 类型 | 含义 |
 | --- | --- | --- |
 | 1 | u8=1 | world_snapshot opcode |
-| 2 | varuint | epoch |
-| 3 | varuint | tick |
-| 4 | varuint | 客户端可靠请求累计 ACK |
-| 5 | varuint | blockBytes，从删除数量开始到实体 u32 零结束符为止 |
-| 6 | 删除区 | varuint 数量，一个 skip u8，每项 u32le 完整 handle |
-| 7 | u8 | 第二个 skip，当前发0 |
-| 8 | 实体记录 | 下文定义 |
-| 9 | u32le=0 | 实体序列结束 |
-| 10 | 两个 u8 | 实体后的 skip，当前均发0，不计入 blockBytes |
-| 11 | 命令流 | 每项 varuint 应用 tag 及一条 `f1983` 命令；raw0结束 |
-| 12 | 两个 u8 | skip，当前发0 |
-| 13 | varuint | 原件消费但业务含义未确认，当前发0 |
+| 2–4 | 各varuint | epoch、tick、客户端可靠请求累计ACK |
+| 5 | varuint | blockBytes，从删除数量到实体u32零结束符为止 |
+| 6 | 删除区 | varuint数量、一个skip u8、每项ROTL17编码的u32le完整handle |
+| 7 | 两个u8 | 删除handle列表后的实体前reserved，本地均发0 |
+| 8–9 | 实体记录、u32le=0 | 实体序列和结束符 |
+| 10 | 两个u8 | 实体后skip，不计入blockBytes |
+| 11 | 命令流 | 每项varuint应用tag及一条可靠命令；raw0结束 |
+| 12–13 | 两个u8、varuint | 尾部skip及未命名值，本地均发0 |
 
-skip 字节不能仅因本地发0就命名为保留 flag。无删除、无实体时 blockBytes=7。无命令时，实体零结束符之后仍有六个尾部零字节，不能截断。`8446a535` 在实体结束后跳过1字节，新版 `f1437` 跳过2字节，由规格常量 `transport.snapshot_trailer_bytes` 定义；新旧 tick 路径在这里汇合。继续发送旧的一字节分隔会吞掉首个命令 tag，例如 tag76/cmd36/handle0x8093 被读成 tag36/cmd19，从而触发原件 unreachable。对照与首次运行时 trap 见 `reference/4b854d78/evidence/migration/snapshot-command-trap.json`。原件最终按消费游标重新 XOR 缓冲；不完整尾部可能改写相邻排队消息。尾部结构来自原消费者的有界对照，不能由分发函数的结构一致推导整个调用图等价。
+本版 `transport.snapshot_entity_prefix_bytes=2`，相对 `4b854d78` 增加一个字节，位置在删除handle列表之后、首个实体handle之前，计入blockBytes。它与删除数量之后的单个skip字节分开。`transport.snapshot_trailer_bytes=2` 仍保持不变，位置在实体零终止符之后，不计入blockBytes。无删除、无实体时blockBytes=8；无内嵌命令时实体结束符之后仍需六个尾部零字节。不能把两个参数的边界互换。`8446a535` 及更早的分隔长度属于历史契约。
 
-实体正文仅对严格较新的 tick 应用；旧 tick 路径按 blockBytes 跳过删除和实体，再消费内嵌命令。内嵌命令 tag 使用 tick+1，使效果只在其投影比旧最大 tick 新时生效。世界回执只证明帧头被读到，完整画面另需原客户端验证。
+实体正文仅对严格较新的tick应用；旧tick路径依blockBytes跳过删除和实体，仍消费内嵌命令。内嵌命令tag为tick+1。世界回执只证明原件读到帧头；完整实体和画面需另行验收。
 
-## 实体头和初始 full
+## 实体头与minimal full
 
-每条记录先写 u32le 完整 handle，再写 u8 header。原件把 header XOR226 后解释：
+记录先将完整handle执行ROTL17，再写u32le，随后写u8 header。原件先将handle执行ROTR17，再查询slot/generation；零终止符旋转后仍为零。原件将header **XOR243** 后解释：
 
-| 解开后的 bit | 行为 |
+| 解开后的bit值 | 行为 |
 | --- | --- |
-| 1 | full固定字段顺序 |
-| 8 | arriving 原生到达动画 |
-| 2 | 跳过组件安装列表 |
-| 64 | 安装列表改为固定 u32le component mask |
-| 32 | 读取组件的扩展完整成员 |
+| 32 | full固定字段顺序 |
+| 64 | arriving原生到达动画 |
+| 1 | 跳过组件安装列表 |
+| 8 | 安装列表使用固定u32le component mask |
+| 4 | 读取组件的扩展完整成员 |
 
-因此普通 sparse/header226、full227、full+arriving235。非 mask 模式使用递增 component ID：对正差分 XOR1 后写 varuint，raw1结束。mask 模式读固定四字节 u32le 并清除高两位；共有30个可安装组件。
+因此普通sparse/header243、full211、full+arriving147。非mask安装列表为递增component ID的正差分XOR1，raw1结束。mask模式使用**不旋转**的固定u32le，不能把这些header位当作field ID，也不能把handle编码用于component mask。
 
-当前服务端使用的 full schema 是组件1(radius)和4(transform)，列表编码 `00 02 01`，等效固定 mask 为 `0x09`。其正文严格为19字节：
+当前minimal full安装组件1(radius)和6(transform)，列表字节 `00 04 01`，等效mask为 **33/0x21**。正文仍为19字节，但顺序已变：
 
 ```text
-u8 radiusFlags(0), f32 radius, u32 parentHandle, f32 x, f32 y, u16 angle
+f32 radius, u8 radiusFlags, f32 y, u32 ROTL17(parentHandle), u16 angle, f32 x
 ```
 
-相较 `8446a535`，完整 transform 从 parent、Y、angle、X 改为 parent、X、Y、angle，字节数相同。角度按 `2π/65535` 转换，坐标用普通世界(x,y)。初始 full 的半径建立插值前值；新实体不应仅靠 sparse radius 从0插值。证据为 `reference/4b854d78/evidence/migration/entity-schema-audit.json` 与原件 `f1437`、安装器 `f1949`。
+上一版为 `u8 radiusFlags, f32 radius, u32 parentHandle, f32 x, f32 y, u16 angle`。两版长度相同，按旧顺序发送仍会破坏坐标、父实体和插值状态。角度按 `2π/65535` 转换，宿主API始终使用普通世界(x,y)。首次掉落可用arriving147触发原生到达动画，已有实体不重复标记。
 
-首次掉落可用 arriving235 触发原生到达动画，已有实体不重复标记。录制读取器另支持7种经原件核对的完整 mask：32、9、134217821、134225997、134220877、134483021、134221133。它保持 health/shield/flags 与 layer/flags 的公共读取结果，但按本构建的 flags/health/shield、flags/layer 线序消费。未实现的扩展 effects 正文和未知 mask 保持不透明，不能猜测跳过字节数。
+**`acceptedMasks` 仅为 `[33]`。** 本版录制读取器对其他compound full布局明确拒绝；历史build仍按各自已冻结规格读取其原有mask。初始实体先发受审minimal full，再用已命名sparse补齐外观、玩家、HUD、地图等组件。不得根据与旧版相同的总长度猜测新compound full边界。
 
-## 当前服务使用的 sparse 字段
+## 当前服务使用的sparse字段
 
-sparse 先发 header226 和空组件流 raw1，然后按递增 field ID 写差分 XOR1；raw1 结束字段流。字段会安装所属组件，未出现的字段保留旧值。当前确认并实现47项已命名字段。
+sparse先发header243及空组件流raw1，再按递增field ID写正差分XOR1，raw1结束字段流。字段会安装所属组件；未出现的字段保留旧值。下表完整列出本地47项字段相对 `4b854d78` 的迁移。
 
-| 字段含义 | ID | wire payload |
-| --- | --- | --- |
-| radius | 2 | f32 |
-| flower_flags/gaze | 4/6 | varuint/u8 |
-| talents/equipment | 8/10 | 14字节天赋位图 / equipment_projection.hpp |
-| health_flags/health/shield | 16/17/18 | 各u8 |
-| position_x/position_y/angle | 20/21/22 | f32/f32/u16 |
-| petal_descriptor/petal_flags | 23/24 | type varuint及非零type的rarity u8 / u8 |
-| slot_index/recharge/health/petals/counter/flags | 25/26/27/28/29/30 | u8/varuint/u8/有索引的8个handle/varuint/u8 |
-| render_flags/render_layer | 31/32 | 各u8 |
-| map_resource/mob_state | 34/36 | kind及seed两个varuint / u8 |
-| death_source/view_flags/camera_y | 37/39/40 | variant/u8/f32 |
-| view_follow/camera_x/view_zoom | 42/43/45 | u32le handle/f32/f32 |
-| mob_descriptor/mob_flags | 46/47 | descriptor/u8 |
-| effect_flags/status_labels | 48/51 | u16/status_labels变体 |
-| name/name_metadata | 54/53 | 各NUL终止字符串 |
-| web_flags/projectile_type/projectile_flags | 55/56/57 | u8/varuint/u8 |
-| loot_count/loot_flags/loot_descriptor | 58/59/60 | varuint/u8/variant及descriptor |
-| monotonic_milliseconds/unix_seconds | 63/65 | 各f64 |
-| segment_leader/portal_color | 94/100 | u32le handle / 三个RGB u8 |
-| attached_source/petal_owner | 101/102 | 各u32le完整handle |
+| 字段 | 旧ID → 新ID | wire payload | 所属组件 / 新ID |
+| --- | --- | --- | --- |
+| radius | 2 → 1 | f32le | radius / 1 |
+| render_layer | 32 → 3 | u8 | style / 2 |
+| render_flags | 31 → 4 | u8 | style / 2 |
+| slot_flags | 30 → 5 | u8 | recharge / 3 |
+| slot_recharge | 26 → 6 | varuint | recharge / 3 |
+| slot_petals | 28 → 7 | 有索引的8个ROTL17编码handle | recharge / 3 |
+| slot_health | 27 → 8 | u8 | recharge / 3 |
+| slot_index | 25 → 9 | u8 | recharge / 3 |
+| slot_counter | 29 → 10 | varuint | recharge / 3 |
+| gaze | 6 → 11 | u8 | player / 4 |
+| flower_flags | 4 → 13 | varuint | player / 4 |
+| talents | 8 → 17 | 14字节位图 | player / 4 |
+| equipment | 10 → 18 | equipment | player / 4 |
+| health_flags | 16 → 24 | u8 | health / 5 |
+| health | 17 → 25 | u8 | health / 5 |
+| shield | 18 → 26 | u8 | health / 5 |
+| position_y | 21 → 27 | f32le | transform / 6 |
+| angle | 22 → 29 | u16le | transform / 6 |
+| position_x | 20 → 30 | f32le | transform / 6 |
+| petal_flags | 24 → 31 | u8 | petal / 7 |
+| petal_descriptor | 23 → 32 | descriptor | petal / 7 |
+| mob_state | 36 → 33 | u8 | mob_state / 8 |
+| effect_flags | 48 → 34 | u16le | effects / 9 |
+| status_labels | 51 → 36 | status_labels | effects / 9 |
+| camera_y | 40 → 45 | f32le | view / 11 |
+| death_source | 37 → 46 | death_source | view / 11 |
+| view_flags | 39 → 47 | u8 | view / 11 |
+| view_zoom | 45 → 49 | f32le | view / 11 |
+| camera_x | 43 → 50 | f32le | view / 11 |
+| view_follow | 42 → 52 | ROTL17编码的u32le | view / 11 |
+| segment_leader | 94 → 53 | ROTL17编码的u32le | segment / 12 |
+| monotonic_milliseconds | 63 → 56 | f64le | clock / 13 |
+| unix_seconds | 65 → 57 | f64le | clock / 13 |
+| web_flags | 55 → 59 | u8 | web / 14 |
+| mob_descriptor | 46 → 62 | descriptor | mob / 16 |
+| mob_flags | 47 → 63 | u8 | mob / 16 |
+| loot_count | 58 → 65 | varuint | loot / 18 |
+| loot_descriptor | 60 → 66 | loot_descriptor | loot / 18 |
+| loot_flags | 59 → 67 | u8 | loot / 18 |
+| portal_color | 100 → 91 | rgb | portal / 22 |
+| name | 54 → 92 | NUL终止字符串 | name / 23 |
+| name_metadata | 53 → 93 | NUL终止字符串 | name / 23 |
+| projectile_type | 56 → 94 | varuint | projectile / 24 |
+| projectile_flags | 57 → 95 | u8 | projectile / 24 |
+| attached_source | 101 → 98 | ROTL17编码的u32le | attachment / 26 |
+| petal_owner | 102 → 99 | ROTL17编码的u32le | attachment / 26 |
+| map_resource | 34 → 101 | 两个varuint | region / 27 |
 
-同类型分支必须核对消费者。health17 与 shield18、slot_index25 与 slot_health27、camera_x43 与 camera_y40 均已独立核对；字段字典保留准确的原函数字行范围和消费者证据。projectile_type56 在线路上为 varuint，原件随后缩窄存入内存中的u8，不能把内存成员类型当作线类型。`status_labels` 的有界载荷实现见 `combat_projection.hpp` 和字段字典。
+`descriptor` 为type varuint及非零type的rarity u8；其他变体见 `combat_projection.hpp`、`equipment_projection.hpp` 与字段审计。projectile_type94在线路上为varuint，之后缩窄存入原件u8，不能用内存宽度替换线类型。
 
-`mob_state` 是 field36、组件9、getter `f1419`；`web_flags` 是 field55、组件14、getter `f1418`。两者同为u8，必须用原生消费者区别：`f1429` 在组件14存在时绘制蛛网，而附着投射物 `f1328` 对源mob11/56/71直接查询组件9的状态位4。旧 `8446a535` 已有同一依赖，属于迁移时必须保留的既有契约；普通mob通过既有 `mob_state` 投影安装并更新真实状态，不额外添加动画默认组件。只按相同线类型匹配会把mob画成蛛网，并使附着投射物查询不存在的状态表而卡住。证据包含旧/新 `f1328` 的映射后逐指令比较。
+health25/shield26、slot_health8/slot_index9、style layer3/flags4、camera_x50/y45均须按独立消费链区分。style新field3写component+12，是render_layer；field4写+13，是render_flags。HUD使用name92/component+12，metadata93写+24。同类型字段不能靠分支相似度互换。
 
-所属实体 field102 解析后的指针写 entity+148；跟随变换 field101 写 entity+136。递归 world-transform 消费者 `f452` 沿 entity+136 计算，并以 entity+60 的 bit8 标记。自由投射物保留 owner、清除 attachment，才能直接使用世界坐标；附着投射物使用 attachment 和相对坐标。
+mob_state33属于组件8，web_flags59属于组件14，分别由mob状态和蛛网绘制消费者确认。附着投射物依真实mob_state，不能给普通mob补一个web组件来绕过缺失查询。attached_source98与petal_owner99也不同：自由投射物保留owner、清空attachment并用世界坐标；附着投射物用attachment及相对坐标。
 
 ## 坐标、相机和时钟
 
-transform X 为 field20，写组件+24；Y 为 field21，写+28；angle22 写+32。full 顺序为 parent、X、Y、angle，sparse 顺序为 X、Y、angle。独立消费者、世界缓存与不相等的 X/Y 回归共同核对坐标含义。
+transform X为field30/component+40，Y为field27/+12。parent的实体指针在component+16，+24为关联列表节点，不能作为实体指针读取。角度是field29。full线序为Y、parent、angle、X，sparse仍依字段ID排序，先Y后angle再X；API参数顺序仍是(x,y)。轴向由原 `f2592/f2593/f454` 的消费者确认，parent指针另由世界reader执行与fixed-integer审计确认。
 
-相机 X 为 field43，写 view+112；Y 为 field40，写+48。渲染消费者 `f1986` 核对两个轴。`camera_delta(view,x,y)` 的API参数顺序保持x/y，线序按40/Y、43/X排序，对应tag `29 02 01`。follow42 本身不会补相机坐标，spawn、移动、代际复用及恢复均需维护相机。zoom45 和 flags39 独立；开始页 flags4/follow0，Ready 后 flags0/follow player，与 player 在同一权威 tick 提交。
+相机X为field50/view+120，Y为field45/+40；`f1920` 的插值消费链确认两个轴。`camera_delta(view,x,y)` 仍接收(x,y)，在线路上先Y45再X50，对应tag `2c 04 01`。view_follow52不会自动补相机中心，spawn、移动、代际复用和恢复均需维护相机。zoom49、flags47独立；开始页flags4/follow0，Ready后flags0/follow player。
 
-monotonic_milliseconds63 写 renderer owner+40，unix_seconds65 写+64。`f1983` 对前者使用1000毫秒阈值，`f2604` 对后者使用43200秒周期；时钟的单位由消费者确认。
+monotonic_milliseconds56和unix_seconds57均为f64，分别写ECS owner arena+40与+48。后者的43200秒周期由原 `f2598/f1096` 确认。不得把单调毫秒时钟和Unix秒时间互换。
 
-## 地图、handle 和验证
+## 地图、handle和验证
 
-region 实体建立原点 transform，用 map_resource34 提供嵌入资源 kind 与 seed；player 的 parent 指向 region，view 的 follow 指向 player。地图 kind 仍为 training_grounds0、garden1、desert2、ocean3、jungle4、ant_hell7、sewers17、factory19。地图 kind 与 field ID 是不同编号空间。地图几何来自 `reference/4b854d78/embedded/maps/`。
+region组件本版移到27，通过map_resource101提供kind与seed。player的parent指向region，view的follow指向player。地图kind仍为training_grounds0、garden1、desert2、ocean3、jungle4、ant_hell7、sewers17、factory19；它与component/field ID分属不同编号空间。本版29张原地图与上一版逐字节相同，当前来源为 `reference/c9b02d71/embedded/maps/`。
 
-本地 handle 低15位为slot、高位为generation。常用 player32769、view32770、region32771，player 下一代为65537。删除校验完整 generation；旧删除不能移除新代实体。动态实体、portal 与 HUD slot 共用回收池，切图不能重置分配游标并与现存 slot 冲突。
+本地逻辑handle低15位为slot，高位为generation；删除必须检查完整generation。动态实体、portal与HUD slot共用回收池，切图不能重置分配游标并与现存slot冲突。在线路上，本版应用层typed `I`执行ROTL17编码、ROTR17解码，覆盖实体记录头、删除列表、full parent及sparse引用。上述slot/generation仅对解码后的逻辑handle解释。原件未命名u32状态和可靠命令中的typed `I`也遵循同一值变换；该规则不是所有u32le载荷的通用规则，component mask保持原始值，varuint和浮点数也不旋转。范围依据为 `reference/c9b02d71/evidence/protocol/fixed-integer-audit.json`。
 
-原件 codec500样本（476个合法样本）、完整包顺序、47项已命名字段、30组件清单及浏览器验证的索引见 [迁移报告](../../reports/client-migration-4b854d78.json)。历史旧 build 的录制、截图和通过列表保留其原始身份；NOV30、DEC04、DEC06 三个Python别名继续绑定历史 build，CURRENT 绑定本构建。静态原件与 WAT 身份见 [codec.md](codec.md)。
+`reference/c9b02d71/evidence/protocol/world-runtime-samples.json` 记录追加导出后的原 `f1452` ECS constructor、`f3986` 入队及 `f1411` 世界reader执行：非零handle与full parent正确建立引用；非零删除在前后不同reserved字节下仅移除目标；sparse parent、相机、view follow、segment leader、UTF-8 name/metadata及map resource写入预期存储。原code/data section哈希保持不变，host imports除内存复制外为inert；探针未运行main、真实UI或网络。它验证这些输入和存储值，不证明全部117个分支或完整渲染。
+
+实际原件探针、原生测试、录制回归和浏览器结果见 [本次迁移报告](../../reports/client-update-2026-12-07.md)。静态字段审计本身不证明全部原UI通过。历史录制继续携带各自build，NOV30、DEC04、DEC06别名保留原身份；CURRENT由 `data/client.json` 选择。

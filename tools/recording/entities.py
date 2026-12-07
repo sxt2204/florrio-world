@@ -122,7 +122,7 @@ def read_value(reader, kind):
 
 
 def world_header(data, build=None):
-    reader = Reader(data)
+    reader = Reader(data, build=build)
     if reader.number('B') != WORLD_SNAPSHOT:
         raise DecodeError('not a world snapshot')
     epoch, tick, ack = (reader.varuint() for _ in range(3))
@@ -137,11 +137,12 @@ def world_header(data, build=None):
     if deleted_count > (entity_end - reader.offset) // 4:
         raise DecodeError('deleted handle count exceeds frame')
     deleted = [reader.number('I') for _ in range(deleted_count)]
-    entity_skip = reader.number('B')
+    prefix_bytes = get_version(build).transport['snapshot_entity_prefix_bytes'] if build is not None else 1
+    entity_skip = list(reader.take(prefix_bytes))
     if reader.offset > entity_end:
         raise DecodeError('entity header exceeds block')
     result = {'epoch': epoch, 'tick': tick, 'ack': ack, 'blockBytes': block_bytes,
-            'deleted': deleted, 'skipBytes': [skip, entity_skip],
+            'deleted': deleted, 'skipBytes': [skip, *entity_skip],
             'entityOffset': reader.offset, 'entityEndOffset': entity_end}
     if build is not None:
         spec = get_version(build)
@@ -152,7 +153,7 @@ def world_header(data, build=None):
 def sparse_record(data, offset, field_types=None, build=None):
     spec = get_version(build)
     types = dict(spec.field_types) | (field_types or {})
-    reader = Reader(data, offset)
+    reader = Reader(data, offset, build=spec)
     result = {'offset': offset, 'handle': reader.number('I'), 'fields': {},
               'boundary': 'scan-candidate'}
     result['header'] = reader.number('B')
@@ -166,7 +167,7 @@ def sparse_record(data, offset, field_types=None, build=None):
         raise DecodeError('unknown sparse entity header flags')
     if not flags & spec.skip_components_flag:
         if flags & spec.component_bitmask_flag:
-            result['componentMask'] = reader.number('I') & 0x3fffffff
+            result['componentMask'] = reader.raw_u32() & 0x3fffffff
         else:
             result['components'] = read_tags(reader, 30)
     field = 0
@@ -187,7 +188,7 @@ def sparse_record(data, offset, field_types=None, build=None):
 
 def _following_header(data, offset, spec):
     """Check the next header in an already bounded entity block, not its body."""
-    reader = Reader(data, offset)
+    reader = Reader(data, offset, build=spec)
     handle = reader.number('I')
     result = {'offset': offset, 'handle': handle}
     if not handle:
@@ -203,7 +204,7 @@ def _following_header(data, offset, spec):
         raise DecodeError('known full layout has no following record boundary')
     if not flags & spec.skip_components_flag:
         if flags & spec.component_bitmask_flag:
-            result['componentMask'] = reader.number('I') & 0x3fffffff
+            result['componentMask'] = reader.raw_u32() & 0x3fffffff
         else:
             result['components'] = read_tags(reader, 30)
         if flags & spec.full_flag and not (result.get('componentMask') or result.get('components')):
@@ -358,7 +359,7 @@ def full_record(data, offset, build=None):
     callers must bound data to the entity block before invoking this reader.
     """
     spec = get_version(build)
-    reader = Reader(data, offset)
+    reader = Reader(data, offset, build=spec)
     handle = reader.number('I')
     header = reader.number('B')
     flags = header ^ spec.header_xor
@@ -369,7 +370,7 @@ def full_record(data, offset, build=None):
                              spec.extended_header_flag):
         raise DecodeError('unknown full entity header flags')
     if flags & spec.component_bitmask_flag:
-        mask = reader.number('I') & 0x3fffffff
+        mask = reader.raw_u32() & 0x3fffffff
         if spec.full_layout != 'nov30' and mask not in spec.full_masks:
             raise DecodeError('unknown full component bitmask schema')
         # Only a known prefix with no unknown earlier component is readable.
@@ -482,7 +483,7 @@ def full_record(data, offset, build=None):
     if suffix_bytes is not None:
         result['opaqueSuffixHex'] = reader.take(suffix_bytes).hex()
         result['endOffset'] = reader.offset
-        following = Reader(data, reader.offset)
+        following = Reader(data, reader.offset, build=spec)
         next_handle = following.number('I')
         if next_handle and following.number('B') not in (10, 24, 25, 26, 57, 58, 89, 121):
             raise DecodeError('known mob layout has no following record boundary')
@@ -526,7 +527,7 @@ def scan_records(data, handles=(), field_types=None, build=None):
     # Sparse search requires an explicit full handle; do not scan for arbitrary
     # headers in floats/strings and present the resulting coincidences as records.
     for handle in wanted:
-        needle = handle.to_bytes(4, 'little')
+        needle = spec.encode_u32(handle).to_bytes(4, 'little')
         offset = data.find(needle, start)
         while offset >= 0:
             if offset + 5 < len(data) and data[offset + 4] in sparse_headers:

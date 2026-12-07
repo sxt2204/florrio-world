@@ -1,84 +1,88 @@
 # 当前构建的连接与消息契约
 
-本文适用于 2026-12-06 观测的 build `4b854d78ea869acd61008ade02181ecdd4f72866`。版本定义集中在 `protocol/builds/*.json`，C++ 绑定生成为 `server/wire/protocol.hpp`，调用边界和升级步骤见 [协议版本层](../../protocol/README.md)。逐条消息在 [messages.json](messages.json)，外层变换在 [codec.md](codec.md)，世界实体在 [projection.md](projection.md)。旧版本文档保存在 `reference/4b854d78/evidence/migration/baseline-docs/`。历史浏览器通过记录不能自动证明新构建通过。
+本文适用于 2026-12-07 观测的 build `c9b02d71bd011d0b9e33907249e177901f06351b`。唯一版本参数源为 `protocol/builds/c9b02d71.json`，C++绑定生成为 `server/wire/protocol.hpp`；升级边界见 [协议版本层](../../protocol/README.md)。外层变换见 [codec.md](codec.md)，实体见 [projection.md](projection.md)，逐条应用消息见 [messages.json](messages.json)。迁移前本文原字节保存在 `reference/c9b02d71/evidence/content-update/baseline-docs/docs/protocol/transport.md`。
 
 ## 物理连接与逻辑会话
 
-一个 WebSocket binary message 承载一帧，每条物理 socket 独立持有 codec TX/RX 状态。编码会推进状态，所以服务端必须按实际发送顺序调用 `encode_server`；先编码 snapshot 再把后来编码的 profile 插到发送队首，会令客户端从第一条消息起错位。恢复共享逻辑会话也必须使用新 socket 的初始 codec 状态。
+一个WebSocket binary message承载一帧，每条物理socket独立持有codec TX/RX状态。服务端按实际发送顺序调用encode_server，不能先编码snapshot再将后来编码的profile插到队首。恢复逻辑会话同样使用新socket的初始codec状态。
 
-| 方向 | 外层 opcode | 字段及作用 |
+| 方向 | 外层opcode | 字段及作用 |
 | --- | ---: | --- |
-| C→S | 48 | 两个 build C string 之间夹账号 token C string；新访客 token 为空 |
-| C→S | 49 | 连接 token；恢复 group，和账号 token 不同 |
-| S→C | 3 | 连接 token C string |
-| S→C | 5 | epoch varuint，随后是静态 XOR 的可靠命令流 |
-| C→S | 1 | epoch varuint，随后是同一静态 XOR 的可靠请求流 |
-| S→C | 1 | epoch、tick、请求 ACK、投影 blockBytes 和世界正文 |
-| S→C | 2 | u32le 解压长度及 LZ4 风格块；`f1615` 解压后再次分发 |
-| S→C | 0 | varuint 断开原因；本地协议错误使用 reason4 |
+| C→S | 48 | build C string、账号token C string、build C string；新访客账号token为空 |
+| C→S | 49 | 连接token；恢复group，与账号token不同 |
+| S→C | 3 | 连接token C string |
+| S→C | 5 | epoch varuint，随后是静态XOR的可靠命令流 |
+| C→S | 1 | epoch varuint，随后是同一静态XOR的可靠请求流 |
+| S→C | 1 | epoch、tick、请求ACK、投影blockBytes与世界正文 |
+| S→C | 0 | varuint断开原因；本地协议错误使用reason4 |
 
-本地 guest hello 要求两个 build 都精确匹配当前 build，并拒绝尾随字段。空账号 token 创建随机本地 token；已知 token 恢复同一 SQLite 账号；未知外来 token 不直接成为本地账号身份。连接 token 单独索引共享的 epoch、请求 ACK、世界状态和可靠命令序号。原件 group 最多可持有五条物理连接，每条的外层 codec 仍独立。
+本版这些外层opcode与上一版相同，codec参数和内层命令编号另有变化。原物理接收/分发为 `f1609`、`f3986`；应用命令分发为 `f2361`。
 
-本地恢复策略保留未确认投影的原始 tick，并按提交顺序一帧一条重播。已确认世界不能无条件重发 full：重复安装 region/view 会破坏原件的组件集合。完全没有确认 tick 时，本地先发送可能持有的 handle 删除，再重装 baseline。转场中合法物理回执会回收已读投影的队列额度，目标基线的授权下限独立维护，避免32帧队列阻塞转场。确认与重播策略是本项目实现，不能据此声称已恢复官方服务器的重试策略。
+本地guest hello要求两个build均精确匹配当前完整build，并拒绝尾随字段。空账号token创建随机本地凭据；已知token恢复同一SQLite账号；未知外来token不直接成为本地身份。连接token另行索引共享epoch、请求ACK、世界状态及可靠序号。原group最多五条物理连接，每条仍有自己的外层codec。
 
-世界快照的 `blockBytes` 覆盖删除段、实体前的跳过字节、实体记录和 `u32le(0)` 实体终止符。终止符后另有 `transport.snapshot_trailer_bytes` 个跳过字节，当前 `4b854d78` 为2，旧版为1，均不计入 `blockBytes`。随后才是嵌入命令的 `sequence + command + payload`。原 `f1437` 将命令 reader 设为实体块末尾加2；沿用旧版加1会把命令号当作序号，并将handle字节误读成命令号。精确原件指令与实机暂停见 [snapshot-command-trap.json](../../reference/4b854d78/evidence/migration/snapshot-command-trap.json)。
+本地恢复保留未确认投影的原tick，按提交顺序逐帧重播；确认世界不能无条件重新full安装。完全没有确认tick时，先删可能持有的handle再安装baseline。转场回执回收已读投影额度，目标baseline另有授权下限。这些是本项目的恢复实现，不能据此认定官方服务端采用相同重试策略。
+
+world_snapshot的blockBytes覆盖删除数量、一个reserved字节、删除handle列表、**两个实体前reserved字节**、实体记录与u32le零终止符。本版 `snapshot_entity_prefix_bytes=2` 指删除handle列表之后的两个字节，相对 `4b854d78` 的一个字节增加一字节；无删除、无实体时blockBytes=8。实体零终止符之后另有两个skip字节，不计入blockBytes，才接内嵌命令。`snapshot_trailer_bytes=2` 相对 `4b854d78` 保持不变；这两个参数位于实体块的不同边界。精确顺序见 [实体投影](projection.md)。
 
 ## 内层可靠命令
 
-可靠消息的 epoch 后，sequence、command 和字段组成的整个正文与原 Wasm 线性内存 `443728` 的 256 字节静态 key 循环 XOR，下标从正文 0 开始。完整 key 在 `protocol/builds/4b854d78.json`，由 `server/wire/reliable.hpp` 使用。新 key 开头为 `38 10 5b a4 eb 04 73 9f`，与旧构建不同。先完成这一层，再执行外层 codec。
+epoch之外的sequence、command及字段组成整个正文，与原Wasm线性内存 **4417200** 起的256字节静态key循环XOR，下标从正文0开始。完整key在本版规格，SHA-256为 `ab9c792f5365b4c555808a17116c89b627bfc67ebbb1a6c1c263045848fff111`，开头为 `92 7e 56 b2 15 9c 80 09`。原发送/重试消费者为 `f1921`。先做这一层，再做外层codec。
 
-每条记录是 `sequence:varuint + command:varuint + command-specific payload`，没有通用记录长度。未知 command 不能跳过后继续扫描。当前原件命令消费者为 `f1983`，应用分发为 `f4022`；世界帧内嵌命令也使用同一消费者。
+本版应用层固定宽度u32（规格类型 `I`）先执行独立值变换：`wire = ROTL32(value,17)`，再以little-endian写入；原件为 `value = ROTR32(read_u32le(),17)`。它覆盖实体handle、删除handle、组件引用和hit/combat命令的首字段，也覆盖renderer_state的u32遥测及原件未命名u32状态。零值保持零，逻辑handle的slot/generation含义不变。此规则不覆盖组件安装mask、物理帧及可靠层的边界值、压缩长度、varuint、f32或f64；不能将任意四字节数据都旋转。原件范围依据为 `reference/c9b02d71/evidence/protocol/fixed-integer-audit.json`，参数为 `fixedInteger.u32DecodeRotateRight=17`。
 
-| S→C 命令 | ID | 当前写入的 payload |
+该审计同时保留原命令87的五个非handle u32执行样本（0、1、0x12345678、0x80000000、0xffffffff），原 `f2361` 解码后的实际状态和消费边界均匹配。hit_flash/combat_number的执行探针仍使用skip-effects，只断言消费边界；其handle解码语义来自原指令，不据此宣称闪光或数字画面验收。
+
+记录为 `sequence:varuint + command:varuint + command-specific payload`，没有通用记录长度。未知command不能猜长度并继续扫描。以下为本地应用采用的15条服务端路由：
+
+| S→C命令 | ID | payload与作用 |
 | --- | ---: | --- |
-| identity | 66 | 账号 token C string，原件保存到 `cp6_player_id` |
-| profile | 39 | varuint 长度及 version12 账户 blob |
-| notice | 78 | C string 文本及三个 RGB u8 |
-| pickup_notice | 80 | 原生拾取通知参数，见 `combat_projection.hpp` |
-| settings | 24 | varuint 长度及累计差分 XOR-1 设置字段 |
-| initialize | 18 | varuint 长度的原生设置初始化 blob；本地识别时发长度 0，采用客户端默认设置 |
-| craft_result | 21 | 成功 bool、来源 descriptor、产出和消耗量 |
-| warp_start / warp_end | 98 / 14 | 无 payload |
-| lightning_arc | 49 | 四个 f32 坐标 |
-| hit_flash | 58 | u32le handle 及归一化强度 u8 |
-| combat_number | 36 | u32le handle、kind u8、绝对数量 f32 |
-| passkey_challenge | 45 | varuint 长度及挑战 bytes |
-| passkey_unknown | 68 | varuint 长度及 credential ID；本地不发送 |
-| passkey_failed | 61 | 无 payload，重置原生登录状态 |
+| identity | 99 | 账号凭据 token C string；原件保存到cp6_player_id |
+| profile | 34 | varuint长度与version12账户blob |
+| notice | 13 | C string文本与三个RGB u8 |
+| pickup_notice | 88 | descriptor与数量varuint |
+| settings | 51 | varuint长度与累计差分XOR1设置blob |
+| initialize | 68 | varuint长度的原生初始化blob；本地发空blob以采用默认设置 |
+| craft_result | 6 | 成功u8、来源descriptor、产出量varuint、消耗量varuint |
+| warp_start | 0 | 无payload；本地采用default transition分支的兼容alias，见下文 |
+| warp_end | 24 | 无payload |
+| lightning_arc | 85 | 四个f32坐标 |
+| hit_flash | 91 | ROTL17编码的u32le handle与归一化强度u8 |
+| combat_number | 53 | ROTL17编码的u32le handle、kind u8、绝对数量f32 |
+| passkey_challenge | 20 | varuint长度与challenge bytes |
+| passkey_unknown | 15 | varuint长度与credential ID；本地不发送 |
+| passkey_failed | 43 | 无payload，重置原生登录状态 |
 
-完整消费者清单在 `protocol/inventory/4b854d78.json`：37个显式有效分支和1个默认分支；15个已实现、15个已知边界、8个 opaque。默认路由不证明某个指定业务命令ID。无效别名落到 `unreachable`；未注册边界不能据此跳过后继续解码。
+`warp_start=0` 只表示**经原分发器执行验证的兼容alias**。原件没有唯一opcode guard：0、1、2及>=101均会到同一default transition分支。本项目选择0并不证明官方唯一warp-start编号为0；其余default aliases也不能泛化为所有未知命令都可安全跳过。完整清单与限定见 `protocol/inventory/c9b02d71.json` 和 `reference/c9b02d71/evidence/protocol/protocol-summary.json`。
 
-原件仍会解析重复可靠序号的 payload，只抑制部分运行时副作用；服务端不能假设所有非幂等命令都会被客户端去重。当前 code 所用命令边界已与新原件各分支复核，函数体大小变化本身不表示 wire 增加字段。
+重复可靠sequence仍可能解析payload，只抑制部分副作用。服务端不能假设所有非幂等命令都会被原件去重。
 
-## C→S 请求与回执
+## C→S请求与回执
 
-当前主要请求 ID：Ready73、input7、initialize93、nickname19、renderer_state67、renderer_scale4、chat9、world_loaded29；装备与天赋等完整列表在 `protocol::client_command`。这些可靠命令 ID 与外层 opcode、entity field、profile extension tag 分属不同编号空间。
+本版主要请求为Ready36、input83、initialize67、nickname25、renderer_state29、renderer_scale38、chat94、world_loaded76。装备、天赋等28项请求的完整编号与载荷均在规格的clientCommands/clientPayloads；它们与外层opcode、entity field、profile extension tag分属不同编号空间。
 
-input7 的原件字段是按钮 varuint、方向 f32、距离 f32、控制字节和 zoom f32。方向与距离仍为相对极坐标；移动消费者新 `f1982` 与旧版的计算一致。当前正常按钮位使用一个字节；不能把常见的一字节取值当作任意 varuint 的完整边界证明。未知请求时，本地保留已解出的前缀与 opaque tail 后停止，不能猜测下一条记录位置。
+input83仍为按钮varuint、方向f32、距离f32、控制u8、zoom f32，相对极坐标规则保持不变；原输入写入函数为 `f2405`。常见按钮取值只有一字节，不能据此把varuint完整边界缩成u8。renderer_state29的u32遥测按上述ROTL17规则发送，本地只消费其字段边界，不解释该遥测值。未知请求保留已解析前缀和opaque tail后停止。
 
-世界帧携带的是客户端可靠请求的累计 ACK。服务端只确认已连续、完整解析并处理的请求；瞬时 sequence0 不推进 ACK。客户端在 `f1987` 中重试未确认请求。物理回执另为：
+世界帧携带客户端可靠请求的累计ACK；本地仅确认连续、完整解析并处理的请求，瞬时sequence0不推进ACK。物理回执另为：
 
-| 收到的 S→C 帧 | C→S 回执 | 含义 |
+| 收到的S→C帧 | C→S回执 | 含义 |
 | --- | --- | --- |
-| world1 | opcode2、epoch varuint、tick varuint | 物理层已读到世界帧头 |
-| reliable5 | opcode4、epoch varuint、opaque varuint | 仍未解除静态 XOR 的可靠正文首个 varuint |
+| world1 | opcode2、epoch varuint、tick varuint | 物理层已读世界帧头 |
+| reliable5 | opcode4、epoch varuint、opaque varuint | 尚未解除静态XOR的正文首个varuint |
 
-第二种回执不是明文可靠序号。例如新 key 下，明文 sequence1 的首字节1 XOR `0x38` 得 `0x39`，回执中的 opaque 值是57。宿主将其命名为 `opaque_header_value`，不能据此删除“序号57以前”的命令。世界回执同样不单独证明实体正文与画面正确。
+可靠回执中的opaque_header_value不是明文可靠sequence。新key改变首字节及可能的varuint延续位，不能沿用前版的数值例子，也不能据此删除对应明文序号以前的命令。世界回执同样不证明实体或画面正确。
 
-## version12 档案与 Passkey 边界
+## version12档案与Passkey
 
-profile39 的长度边界由 `f1983` 消费，账户 blob 由 `f1720` 读取。其版本必须为12；依次包含账号 token、关联账号显示名、永久昵称、打包标志、两个 ZigZag 有符号64位 varint、1190个库存 varuint、142字节进度、打包布尔组和扩展字段。第二个有符号 varint 是累计 Exp。第一条字符串是公开账户 handle，第二条为本地未实现的 support PIN（保持为空），第三条是永久昵称。访问凭据由独立 identity66 传递，不能放入公开 handle。
+profile34的外层是blob，原账户reader为 `f2589`，Gallery reader为 `f2587`，经验reader为 `f2588`。内部版本仍为12：三条C string、打包flag、两个ZigZag有符号64位varint、1190项库存、142字节进度、打包布尔组及扩展。第一条为公开账户handle，第二条为本地未实现的support PIN（保持空），第三条为永久昵称。访问凭据由identity99独立传递，不能写进公开handle。
 
-进度后的布尔组保留四位，第四位为 hasPasskey。四个 false 仍只占同一个零字节；随后读对齐的有符号 varint，不能额外插入一字节。扩展 tags 保留：talents1、Mob Gallery2、visited_maps6，累计差分 XOR1，raw1结束。Gallery blob 由 `f1712` 读取，85个物种的八稀有度掩码之后按置位项写绝对击杀数。完整账户探针经原 `f1720` 恰好消费1476字节，并验证Exp、库存、142字节进度、hasPasskey、天赋及Gallery的实际存储值；visited_maps扩展已验证消费边界，其存储值未独立断言。
+第二个有符号varint为累计Exp。进度后的布尔组第四位为hasPasskey，四个false仍只占同一零字节，随后按原bit reader边界继续有符号varint，不能额外塞入一字节。扩展tag保留talents1、Gallery2、visited_maps6，累计差分XOR1、raw1结束；天赋位图14字节。Gallery仍为85物种的八稀有度掩码及置位项绝对击杀数。
 
-Passkey 已接入现有服务端校验与 SQLite 持久化；新版迁移保留 profile v12 和已有凭据语义。请求挑战76、注册47、登录38，服务端挑战45、失败61。原件支持 PublicKeyCredential、显示等级>=50且未设置 Passkey 时会显示原生提示，原生 UI 含凭据保管警告；Skip 在客户端10000ms倒计时后可用。完整使用说明与限制见 [passkeys.md](passkeys.md)，原始桥及载荷依据见 [passkey-evidence.md](passkey-evidence.md)。
+Passkey挑战请求70、注册17、登录82，服务端challenge20、failed43；这些载荷保留已有WebAuthn校验与SQLite持久化语义。原生对话框继续负责展示和输入，本次迁移不增加原client画面。永久昵称由nickname25提交并经profile34与实体name92同步。
 
-永久用户名继续由原生对话框提交 nickname19，本地持久化并通过 profile39 与实体名称同步。格式、唯一性与永久性是已有本地实现，不以这次 opcode 迁移重新定义规则。
+## 本次证据与验证范围
 
-## 验证与来源
+[原件执行样本](../../reference/c9b02d71/evidence/protocol/protocol-runtime-samples.json) 验证15条应用路由、连续15条命令链和连续288条原生事件链的消费游标。探针仅向派生模块追加函数导出，其他section哈希保持不变；使用原 `f2361` skip-effects分支，不执行UI副作用。原profile reader恰好消费1476字节，另断言Exp、选定库存项、进度、hasPasskey、天赋和Gallery存储值；未列出的字段只验证消费边界。
 
-15条应用使用的服务端命令均通过原 `f1983` skip-effects模式的字节边界探针，另有15个已知边界分支的60组跨版本变值样本。这证明所测载荷的读取，不执行UI副作用；UI验收必须查看本版实际浏览器报告。
+独立世界reader执行样本在 `reference/c9b02d71/evidence/protocol/world-runtime-samples.json`，验证旋转handle/full parent、非零删除、删除列表后两个reserved字节及选定sparse存储值。其host imports大多为inert，不运行main或真实UI；字段范围见 [projection.md](projection.md)。
 
-当前验证结果和浏览器场景索引见 [迁移报告](../../reports/client-migration-4b854d78.json)。原件 codec500个样本中476个合法样本核对输出和状态；历史录制按各自 build 解码。原 socket、内存及 Canvas 观察不修改原件世界或 UI 状态。
-
-原 Wasm SHA-256 `7d6966e957e9aab1ad1a084cac416002f1ec402a361933017fad4f2c6615203d`；WAT SHA-256 `082db3be701226dd5387f9d62efbd035398fc7cc1de9c8b8a182a7fb60a561c7`；REA `ev_d585dd003a91bf8a712bea0e021c04e82432a166d4482ecbb44757da49aec664`。静态命令、可靠 key、profile 与指纹边界见 `reference/4b854d78/evidence/migration/protocol-summary.json`。2026-12-04 及更早的通过报告保留其历史意义，不能替代本版验收。
+codec另有500个原件观察样本，476个合法样本核对输出及状态。所有这些限定探针均不替代完整原客户端验收；本次实际测试与浏览器结果见 [迁移报告](../../reports/client-update-2026-12-07.md)。旧版录制、截图和通过报告继续保留原build身份。

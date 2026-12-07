@@ -358,7 +358,9 @@ struct Client {
   }
 
   void read_entity_records(wire::Reader& reader, std::size_t projection_end) {
-    require(reader.u8() == 0, "Unexpected entity-section skip byte");
+    for (std::uint32_t byte = 0; byte < transport::snapshot_entity_prefix_bytes; ++byte) {
+      require(reader.u8() == 0, "Unexpected entity-section skip byte");
+    }
     while (const auto handle = reader.u32()) {
       auto& entity = entities[handle];
       const auto header = reader.u8();
@@ -387,13 +389,13 @@ struct Client {
       }
       for (const auto component_id : components) {
         if (component_id == entity_component::radius) {
-          (void)reader.u8();
           entity.radius = reader.f32();
+          (void)reader.u8();
         } else if (component_id == entity_component::transform) {
-          (void)reader.u32();
-          entity.x = reader.f32();
           entity.y = reader.f32();
+          (void)reader.u32();
           entity.angle = reader.u16();
+          entity.x = reader.f32();
         } else {
           throw std::runtime_error("Unexpected full component " +
                                    std::to_string(component_id) + " for handle " +

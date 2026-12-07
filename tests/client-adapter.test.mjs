@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
-import { adaptClient, bridgeIds } from '../tools/client/adapt.mjs';
+import { adaptClient, bridgeIds, buildHash } from '../tools/client/adapt.mjs';
 import { discoveryResponse, routes } from '../tools/client/discovery.mjs';
 
 const localSource = readFileSync(new URL('../web/local.js', import.meta.url), 'utf8');
@@ -26,7 +26,7 @@ test('only the frozen JS can produce an auditable network adaptation', () => {
   const { source, audit } = adaptClient();
   assert.equal(audit.changes.length, 2);
   assert.match(source, /new URL\(a\)\)\.hostname!=\(new URL\(b.url\)\)\.hostname/);
-  const original = readFileSync(new URL('../reference/4b854d78/client.js', import.meta.url));
+  const original = readFileSync(new URL(`../reference/${buildHash.slice(0, 8)}/client.js`, import.meta.url));
   original[0] ^= 1;
   assert.throws(() => adaptClient({ source: original }), /Unsupported client build/);
 });
@@ -106,11 +106,11 @@ test('the actual adapted socket bridge retains hostname validation and message q
     URL,
     WebSocket: Socket,
     document,
-    na: [],
-    x: (v) => v,
+    pa: [],
+    y: (v) => v,
     ba: () => 8,
     X: buffers,
-    Sa: () => signals++,
+    Xa: () => signals++,
   };
   const methods = vm.runInNewContext('({' + bridge + '})', context);
   assert.equal(methods[bridgeIds.websocketConstruct]('ws://127.0.0.1:443'), 0);

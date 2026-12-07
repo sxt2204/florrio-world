@@ -56,6 +56,7 @@ for (const operation of operations) {
   }
 }
 const output = path.join(root, 'docs/protocol/fixtures');
+const specification = `protocol/builds/${manifest.buildHash.slice(0, 8)}.json`;
 const report = {
   schemaVersion: 1,
   status: 'failed',
@@ -66,13 +67,15 @@ const report = {
     .digest('hex'),
   wasmSha256: manifest.files.find((f) => f.path.endsWith('/client.wasm')).sha256,
   producer: 'tools/client/codec-probe.mjs',
+  specification,
+  specSha256: createHash('sha256').update(await readFile(path.join(root, specification))).digest('hex'),
   operations,
   initialState: initial,
   source: {
     struct: { payload: 0, length: 4, states: 8, inverse: 12 },
     states: { clientTx: 0, clientRx: 4 },
-    functions: [3988, 6206, 3337, 3711, 5602],
-    evidence: 'reference/4b854d78/evidence/client-update/protocol-summary.json',
+    functions: [3953, 5462, 1903, 3504, 3619, 5188, 5331],
+    evidence: 'reference/c9b02d71/evidence/protocol/protocol-summary.json',
   },
   limitations: [
     'Original functions are called through their existing exported table; no live socket or UI state is changed.',

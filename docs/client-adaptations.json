@@ -1,38 +1,38 @@
 {
   "schemaVersion": 1,
-  "buildHash": "4b854d78ea869acd61008ade02181ecdd4f72866",
+  "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
   "kind": "network-compatibility-only",
   "original": {
-    "path": "reference/4b854d78/client.js",
-    "bytes": 132766,
-    "sha256": "065303d3261732b675886e5c435c662cc2ac10171f18a7e6c2edc358628fe6de"
+    "path": "reference/c9b02d71/client.js",
+    "bytes": 133698,
+    "sha256": "d3a7f7633907b6e86a19f1c36924ce6c4d106b8497cf7180b888ae956d3cacc2"
   },
   "derived": {
-    "bytes": 132820,
-    "sha256": "aee8108f8a75b65772bcdce102b725e6bcc5feae6da7159c83f892e0c3ec882c"
+    "bytes": 133752,
+    "sha256": "8dfb86ebb49dea1fdaddf6f37ad4dafbe0a128268c24000431f4d8af30eceedd"
   },
   "wasm": {
     "changed": false,
-    "sha256": "7d6966e957e9aab1ad1a084cac416002f1ec402a361933017fad4f2c6615203d"
+    "sha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079"
   },
   "changes": [
     {
       "id": "http-discovery-url",
-      "before": "var n=x(h),q=a+112,t=x(q);",
-      "after": "var n=window.__worldLocal.http(x(h)),q=a+112,t=x(q);",
+      "before": "var n=y(h),q=a+112,t=y(q);",
+      "after": "var n=window.__worldLocal.http(y(h)),q=a+112,t=y(q);",
       "purpose": "Rewrite only recovered discovery URLs before the original XMLHttpRequest.open.",
       "expectedMatches": 1,
       "matches": 1,
-      "sourceUtf8Offset": 26395
+      "sourceUtf8Offset": 27324
     },
     {
       "id": "websocket-url-before-validation",
-      "before": "4585302:a=>{a=x(a);var b=new WebSocket(a);",
-      "after": "4585302:a=>{a=window.__worldLocal.socket(x(a));var b=new WebSocket(a);",
+      "before": "4561484:a=>{a=y(a);var b=new WebSocket(a);",
+      "after": "4561484:a=>{a=window.__worldLocal.socket(y(a));var b=new WebSocket(a);",
       "purpose": "Map the socket URL before construction and preserve the original hostname comparison.",
       "expectedMatches": 1,
       "matches": 1,
-      "sourceUtf8Offset": 47587
+      "sourceUtf8Offset": 42857
     }
   ],
   "requiredCompanion": "web/local.js",

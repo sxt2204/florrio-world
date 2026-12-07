@@ -34,6 +34,7 @@ class BuildSpec:
     reserved_opcodes: tuple
     round_moduli: tuple
     body_key_bytes: int
+    u32_decode_rotate_right: int
     reliable_key: bytes
     header_xor: int
     full_flag: int
@@ -55,6 +56,14 @@ class BuildSpec:
     server_commands: object
     client_payloads: object
     server_payloads: object
+
+    def encode_u32(self, value):
+        shift = self.u32_decode_rotate_right
+        return ((value << shift) | (value >> ((32 - shift) % 32))) & 0xffffffff
+
+    def decode_u32(self, value):
+        shift = self.u32_decode_rotate_right
+        return ((value >> shift) | (value << ((32 - shift) % 32))) & 0xffffffff
 
     def command_names(self, direction):
         if direction == 'client-to-server':
@@ -88,6 +97,10 @@ def _load(path):
     transport = dict(raw['transport'])
     # Frozen historical specifications predate this explicit byte count.
     transport.setdefault('snapshot_trailer_bytes', 1)
+    transport.setdefault('snapshot_entity_prefix_bytes', 1)
+    rotation = raw.get('fixedInteger', {}).get('u32DecodeRotateRight', 0)
+    if type(rotation) is not int or not 0 <= rotation < 32:
+        raise ValueError(f'invalid fixed u32 rotation in {path}')
     return BuildSpec(
         build_hash=raw['buildHash'], snapshot_date=raw['snapshotDate'],
         multiplier=codec['multiplier'], increment=codec['increment'], modulus=codec['modulus'],
@@ -98,6 +111,7 @@ def _load(path):
         reserved_opcodes=tuple(tuple(reserved[f'{side}_reserved']) for side in ('client', 'server')),
         round_moduli=(codec['client_rounds_modulus'], codec['server_rounds_modulus']),
         body_key_bytes=codec['body_key_bytes'], reliable_key=key,
+        u32_decode_rotate_right=rotation,
         header_xor=header['xor_mask'], full_flag=header['full'], arriving_flag=header['arriving'],
         skip_components_flag=header['skip_component_list'],
         component_bitmask_flag=header['component_bitmask'], extended_header_flag=header['extended'],

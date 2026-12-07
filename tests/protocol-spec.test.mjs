@@ -8,6 +8,8 @@ import { specifications, currentSpec, validateSpec, repositoryRoot } from '../to
 import { checkBinding, cppBinding } from '../tools/protocol/generate.mjs';
 import * as protocol from '../tools/client/protocol.mjs';
 
+const build4b854d78 = specifications['4b854d78ea869acd61008ade02181ecdd4f72866'];
+
 test('native binding is current and JS exposes immutable shared facts', () => {
   assert.ok(checkBinding(), 'run npm run protocol:generate');
   assert.equal(protocol.specification, currentSpec);
@@ -22,13 +24,59 @@ test('selected fields agree with the independently reviewed original Wasm consum
     '../docs/protocol/projection-fields.json', import.meta.url)));
   assert.equal(currentSpec.buildHash, audit.buildHash);
   assert.deepEqual(Object.fromEntries(audit.fields.map(field => [field.name, field.id])), protocol.entity_field);
-  assert.equal(currentSpec.entityFields.petal_owner.id, 102);
-  assert.equal(currentSpec.entityFields.attached_source.id, 101);
-  assert.equal(currentSpec.entityFields.health_flags.id, 16);
-  assert.equal(currentSpec.entityFields.health.id, 17);
-  assert.equal(currentSpec.entityFields.shield.id, 18);
-  assert.equal(currentSpec.entityFields.name.id, 54);
-  assert.equal(currentSpec.entityFields.name_metadata.id, 53);
+});
+
+test('c9b02d71 retains its original codec, reordered geometry and consumer roles', async () => {
+  const spec = specifications['c9b02d71bd011d0b9e33907249e177901f06351b'];
+  const audit = JSON.parse(readFileSync(new URL(
+    '../reference/c9b02d71/evidence/protocol/projection-fields.json', import.meta.url)));
+  assert.equal(spec.codec.multiplier, 106321);
+  assert.equal(spec.codec.increment, 966);
+  assert.equal(spec.codec.modulus, 2147483513);
+  assert.equal(spec.codec.body_key_bytes, 4);
+  assert.deepEqual(spec.fixedInteger, { u32DecodeRotateRight: 17 });
+  for (const historical of Object.values(specifications).filter(s => s !== spec))
+    assert.equal(historical.fixedInteger.u32DecodeRotateRight, 0);
+  for (const [logical, encoded] of [[0, 0], [1, 0x20000], [32769, 0x20001],
+    [65537, 0x20002], [0x12345678, 0xacf02468], [0xffffffff, 0xffffffff]]) {
+    assert.equal(protocol.encodeFixedU32(logical), encoded);
+    assert.equal(protocol.decodeFixedU32(encoded), logical);
+  }
+  assert.deepEqual([spec.codec.client_rounds_modulus, spec.codec.server_rounds_modulus], [14, 1]);
+  assert.deepEqual(spec.entityHeader, { xor_mask: 243, full: 32, arriving: 64,
+    skip_component_list: 1, component_bitmask: 8, extended: 4 });
+  assert.deepEqual(spec.fullGeometry.components, [1, 6]);
+  assert.equal(spec.transport.snapshot_entity_prefix_bytes, 2);
+  for (const historical of Object.values(specifications).filter(s => s !== spec))
+    assert.equal(historical.transport.snapshot_entity_prefix_bytes, 1);
+  assert.deepEqual(spec.fullGeometry.members.map(member => member.name),
+    ['radius', 'radius_flags', 'y', 'parent', 'angle', 'x']);
+  assert.deepEqual(spec.fullGeometry.acceptedMasks, [33]);
+  assert.deepEqual(Object.fromEntries(audit.fields.map(field => [field.name, field.new])), spec.entityFields);
+  for (const [name, identity] of Object.entries({ render_layer: 3, render_flags: 4,
+    slot_health: 8, slot_index: 9, position_y: 27, position_x: 30,
+    camera_y: 45, camera_x: 50, name: 92, name_metadata: 93,
+    attached_source: 98, petal_owner: 99 })) assert.equal(spec.entityFields[name].id, identity);
+  assert.equal(spec.clientCommands.reset_talents, 61);
+  assert.equal(spec.serverCommands.craft_result, 6);
+  assert.equal(spec.serverCommands.warp_start, 0);
+  assert.match(spec.compatibilityNotes.warp_start, /does not identify an official unique/);
+
+  // The frozen Wasm's active data segment is an independent witness for the
+  // inner reliable key. No constructor, UI or imported function is executed.
+  const bytes = readFileSync(new URL('../reference/c9b02d71/client.wasm', import.meta.url));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    'e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079');
+  const module = new WebAssembly.Module(bytes);
+  const imports = {};
+  for (const entry of WebAssembly.Module.imports(module)) {
+    assert.equal(entry.kind, 'function');
+    imports[entry.module] ??= {};
+    imports[entry.module][entry.name] = () => { throw new Error('Unexpected original import'); };
+  }
+  const instance = await WebAssembly.instantiate(module, imports);
+  const key = Buffer.from(instance.exports.Nf.buffer, 4417200, 256);
+  assert.equal(key.toString('hex'), spec.reliableKeyHex);
 });
 
 test('display names follow the HUD consumer instead of the previous string-slot offsets', () => {
@@ -42,12 +90,12 @@ test('display names follow the HUD consumer instead of the previous string-slot 
     const field = audit.fields.find(field => field.name === name);
     assert.deepEqual([field.old, field.new, field.type], [oldField, newField, 'string']);
     assert.equal(field.destination, destination);
-    assert.equal(currentSpec.entityFields[name].id, newField);
+    assert.equal(build4b854d78.entityFields[name].id, newField);
   }
   const display = summary.entity.displayName;
   assert.equal(display.field, 54);
   assert.equal(display.metadataField, 53);
-  assert.equal(currentSpec.evidence.nameDisplay, display.evidence);
+  assert.equal(build4b854d78.evidence.nameDisplay, display.evidence);
   const evidence = read(display.evidence);
   const inventory = read(summary.dispatcherInventory);
   const slices = JSON.parse(gunzipSync(readFileSync(new URL(
@@ -82,7 +130,7 @@ test('display names follow the HUD consumer instead of the previous string-slot 
 test('mob animation and Web retain their independently reviewed native consumers', () => {
   const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)));
   const audit = read('reference/4b854d78/evidence/migration/entity-schema-audit.json');
-  const inventory = read('docs/protocol/entity-components.json');
+  const inventory = read('reference/c9b02d71/evidence/client-update/baseline-entity-components.json');
   for (const [name, componentName, oldField, newField, oldGetter, newGetter, componentId] of [
     ['mob_state', 'mob_state', 78, 36, 1548, 1419, 9],
     ['web_flags', 'web', 33, 55, 1550, 1418, 14],
@@ -90,17 +138,17 @@ test('mob animation and Web retain their independently reviewed native consumers
     const field = audit.fields.find(field => field.name === name);
     assert.deepEqual([field.old, field.new, ...field.getter],
       [oldField, newField, oldGetter, newGetter]);
-    assert.equal(currentSpec.entityFields[name].id, field.new);
+    assert.equal(build4b854d78.entityFields[name].id, field.new);
     const component = inventory.components.find(component => component.name === componentName);
     assert.equal(component.getter, newGetter);
     assert.equal(component.id, componentId);
-    assert.equal(currentSpec.entityComponents[componentName], component.id);
+    assert.equal(build4b854d78.entityComponents[componentName], component.id);
     assert.deepEqual(component.members.map(member => member.id), [newField]);
   }
   const unresolved = inventory.components.find(component => component.id === 21);
   assert.equal(unresolved.semanticStatus, 'numeric-only');
   assert.equal(unresolved.name, null);
-  assert.ok(!Object.hasOwn(currentSpec.entityComponents, 'animation'));
+  assert.ok(!Object.hasOwn(build4b854d78.entityComponents, 'animation'));
 });
 
 test('snapshot command starts follow the original build-specific trailer lengths', () => {
@@ -112,7 +160,7 @@ test('snapshot command starts follow the original build-specific trailer lengths
   assert.equal(audit.snapshotTrailer.countedInBlockBytes, false);
   assert.equal(audit.snapshotTrailer.oldBytes, 1);
   assert.equal(audit.snapshotTrailer.newBytes, 2);
-  assert.equal(currentSpec.transport.snapshot_trailer_bytes, audit.snapshotTrailer.newBytes);
+  assert.equal(build4b854d78.transport.snapshot_trailer_bytes, audit.snapshotTrailer.newBytes);
   for (const side of ['old', 'new']) {
     const source = audit.snapshotTrailer[`${side}Source`];
     const original = evidence.sourceSlices[side];
@@ -124,7 +172,7 @@ test('snapshot command starts follow the original build-specific trailer lengths
     assert.equal(instructions[3], 'i32.add');
     assert.equal(instructions[4], 'i32.store offset=8');
   }
-  for (const spec of Object.values(specifications).filter(spec => spec !== currentSpec)) {
+  for (const spec of Object.values(specifications).filter(spec => !Object.hasOwn(JSON.parse(read(`protocol/builds/${spec.buildHash.slice(0, 8)}.json`)).transport, 'snapshot_trailer_bytes'))) {
     const original = JSON.parse(read(`protocol/builds/${spec.buildHash.slice(0, 8)}.json`));
     assert.ok(!Object.hasOwn(original.transport, 'snapshot_trailer_bytes'));
     assert.equal(validateSpec(original).transport.snapshot_trailer_bytes, 1);
@@ -140,7 +188,7 @@ test('complete native command inventory preserves unsupported boundaries and evi
   const compressed = read(inventory.source.slices);
   const hash = bytes => createHash('sha256').update(bytes).digest('hex');
   const slices = JSON.parse(gunzipSync(compressed));
-  assert.equal(inventory.buildHash, currentSpec.buildHash);
+  assert.equal(inventory.buildHash, build4b854d78.buildHash);
   assert.equal(inventory.source.wasmSha256, runtime.wasmSha256);
   assert.equal(hash(read(inventory.source.wasm)), runtime.wasmSha256);
   assert.equal(hash(compressed), inventory.source.slicesSha256);
@@ -156,19 +204,19 @@ test('complete native command inventory preserves unsupported boundaries and evi
     inventory.dispatcher.unreachableAliases);
   const implemented = Object.fromEntries(inventory.commands.filter(command =>
     command.status === 'implemented').map(command => [command.name, command.id]));
-  assert.deepEqual(implemented, currentSpec.serverCommands);
+  assert.deepEqual(implemented, build4b854d78.serverCommands);
   for (const command of inventory.commands) {
     for (const source of [command.oldSource, command.newSource]) {
       assert.equal(hash(slices[source.sliceKey].source), source.sha256);
       assert.deepEqual(slices[source.sliceKey].lines, source.lines);
     }
     if (command.status === 'implemented') {
-      assert.deepEqual(command.payload, currentSpec.serverPayloads[command.name]);
+      assert.deepEqual(command.payload, build4b854d78.serverPayloads[command.name]);
       assert.equal(command.runtimeSamples.length, 1);
     } else {
       assert.equal(command.locallyEmitted, false);
       assert.match(command.decoderPolicy, /opaque tail and stop/);
-      assert.ok(!Object.values(currentSpec.serverCommands).includes(command.id));
+      assert.ok(!Object.values(build4b854d78.serverCommands).includes(command.id));
       if (command.status === 'opaque') assert.equal(command.payload, null);
       else assert.equal(command.runtimeSamples.length, 2);
     }
@@ -207,6 +255,7 @@ from tools.recording.versions import BUILDS, CURRENT_BUILD
 print(json.dumps({'selected': CURRENT_BUILD, 'builds': {build: {
     'initialStates': spec.initial_states, 'permutationSeeds': spec.permutation_seeds,
     'roundModuli': spec.round_moduli, 'bodyKeyBytes': spec.body_key_bytes,
+    'u32DecodeRotateRight': spec.u32_decode_rotate_right,
     'reliableKeyHex': spec.reliable_key.hex(),
     'clientCommands': dict(spec.client_commands), 'serverCommands': dict(spec.server_commands),
     'clientPayloads': dict(spec.client_payloads), 'serverPayloads': dict(spec.server_payloads),
@@ -228,6 +277,7 @@ print(json.dumps({'selected': CURRENT_BUILD, 'builds': {build: {
       initialStates: [c.client_tx_initial, c.client_rx_initial],
       permutationSeeds: [c.client_permutation_seed, c.server_permutation_seed],
       roundModuli: [c.client_rounds_modulus, c.server_rounds_modulus], bodyKeyBytes: c.body_key_bytes,
+      u32DecodeRotateRight: spec.fixedInteger.u32DecodeRotateRight,
       reliableKeyHex: spec.reliableKeyHex, clientCommands: spec.clientCommands, serverCommands: spec.serverCommands,
       clientPayloads: spec.clientPayloads, serverPayloads: spec.serverPayloads,
       entityFields: Object.fromEntries(Object.entries(spec.entityFields).map(([name, f]) => [name, [f.id, f.type]])),
@@ -251,6 +301,7 @@ for (const [description, mutate, error] of [
   ['zero snapshot trailer', s => { s.transport.snapshot_trailer_bytes = 0; }, /Invalid transport.snapshot_trailer_bytes/],
   ['fractional snapshot trailer', s => { s.transport.snapshot_trailer_bytes = 1.5; }, /Invalid transport.snapshot_trailer_bytes/],
   ['oversized snapshot trailer', s => { s.transport.snapshot_trailer_bytes = 256; }, /Invalid transport.snapshot_trailer_bytes/],
+  ['zero entity prefix', s => { s.transport.snapshot_entity_prefix_bytes = 0; }, /Invalid transport.snapshot_entity_prefix_bytes/],
 ]) {
   test(`protocol schema rejects ${description}`, () => {
     const spec = structuredClone(currentSpec);

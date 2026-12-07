@@ -1,16 +1,16 @@
 {
   "schema": "world.map-package/1",
   "packageId": "garden",
-  "version": "2026.12.06-w2g2",
+  "version": "2026.12.07-w2g2",
   "status": "compiled",
   "source": {
-    "path": "reference/4b854d78/embedded/maps/garden.tmj",
+    "path": "reference/c9b02d71/embedded/maps/garden.tmj",
     "sha256": "798fd4992eb4b2889904cc51da754e9f7c573966803e0142c882fa4f9d163184",
     "bytes": 282755
   },
   "compiled": {
     "path": "garden.compiled.json",
-    "sha256": "7835a413117733be1c4b881a5283c61ec9f840ed46347463829e02a99d09ee08",
+    "sha256": "29396c5ea3e7465aab07000a5751c81f07a7c213e39aac68501e2d4d26018193",
     "bytes": 602602,
     "polygons": 3345
   },

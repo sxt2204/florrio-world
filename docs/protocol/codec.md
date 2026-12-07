@@ -1,45 +1,45 @@
 # 当前构建的帧变换与原件对照
 
-本文适用于 2026-12-06 观测的 build `4b854d78ea869acd61008ade02181ecdd4f72866`。本层只变换一个 WebSocket binary message，不解释可靠命令、身份或实体。版本参数集中在 `protocol/builds/4b854d78.json` 并生成 `server/wire/protocol.hpp`；旧构建的协议文档原样保存在 `reference/4b854d78/evidence/migration/baseline-docs/docs/protocol/`。
+本文适用于 2026-12-07 观测的 build `c9b02d71bd011d0b9e33907249e177901f06351b`。观测时间不等同于官方发布日期。本层只变换一个 WebSocket binary message，不解释可靠命令、身份或实体。参数集中在 `protocol/builds/c9b02d71.json`，C++ 绑定生成为 `server/wire/protocol.hpp`。迁移前 `4b854d78` 的本文原字节保存在 `reference/c9b02d71/evidence/content-update/baseline-docs/docs/protocol/codec.md`；历史规格与原件继续保留。
 
 ## 原件与证据
 
-原 Wasm 为 `reference/4b854d78/client.wasm`，SHA-256 `7d6966e957e9aab1ad1a084cac416002f1ec402a361933017fad4f2c6615203d`。WAT SHA-256 为 `082db3be701226dd5387f9d62efbd035398fc7cc1de9c8b8a182a7fb60a561c7`，REA evidence 为 `ev_d585dd003a91bf8a712bea0e021c04e82432a166d4482ecbb44757da49aec664`。完整指令和初始比较记录在快照的 `evidence/client-update/` 中；最终迁移补充记录在 `evidence/migration/protocol-summary.json`。
+原 Wasm 为 `reference/c9b02d71/client.wasm`，SHA-256 `e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079`。解压后 WAT SHA-256 为 `740b857ce9bad8edd2fc5bcbe0646b7b2db3e825d15c88c34121ede3be0444fb`，REA evidence 为 `ev_94f04204cf493e8fbb1ee1cd6f73fe051830011470e5b7d4a95b37d3849bff5d`。WAT 是解码表示，原 Wasm 字节负责证明身份。
 
-新原件的发送与接收 wrapper 分别为 `f3988`、`f6206`，原函数表槽为 1530、1531；函数表导出 `yg`，内存导出 `Nf`。`tools/client/codec-probe.mjs` 使用这些原函数生成 fixture；它不建立游戏连接，也不注入世界或 UI 状态。
+本版发送与接收 wrapper 为 `f3953`、`f5462`，函数表槽仍为 1530、1531，函数表导出 `yg`，内存导出 `Nf`。独立探针及结果在 `reference/c9b02d71/evidence/protocol/protocol-codec-probe.mjs`、`protocol-codec-samples.json`。它使用原 allocator 和原函数表，每个 import 均设置为抛错，不运行 constructors、main、UI，也不建立网络连接。
 
-探针参数结构仍为 `{payloadPointer:i32, length:i32, statePointer:i32, inverse:u8}`，偏移依次为 0、4、8、12。传入状态区为两个 little-endian u32：TX 在偏移 0，RX 在偏移 4。原件与宿主均为每个物理连接独立保存状态；新的物理 socket 从初始状态开始，逻辑会话恢复不复用旧 socket 的 codec 状态。
+探针参数结构为 `{payloadPointer:i32, length:i32, statePointer:i32, inverse:u8}`，偏移依次为 0、4、8、12。状态区含两个 little-endian u32：TX 在偏移0，RX在偏移4。每条物理 socket 各持一份状态，恢复逻辑会话也必须从新 socket 的初始状态开始。
 
 ## 当前参数与算法
 
-PRNG 每步为：
-
 ```text
-state = (uint64(state) * 103612 + 917) % 2147483520
+state = (uint64(state) * 106321 + 966) % 2147483513
 ```
 
 | 方向 | 初始 state | 表 seed | 固定位置交换顺序 | 原样通过的 opcode | 置换次数 |
 | --- | ---: | ---: | --- | --- | --- |
-| C→S | 299494786 | 3627110015 | 3,66,64,65,67,48 | 3,48,64,65,66,67 | `next % 7 + 1` |
-| S→C | 4272011393 | 3949560704 | 0,64,4 | 0,4,64 | `next % 3 + 1` |
+| C→S | 1556856457 | 589504390 | 3,66,64,65,67,48 | 3,48,64,65,66,67 | `next % 14 + 1` |
+| S→C | 1234405768 | 911955079 | 0,64,4 | 0,4,64 | `next % 1 + 1`，恒为1 |
 
-固定置换表包含 0..99，先按对应 seed 执行 99 到 1 的 Fisher–Yates，再按表中顺序将每个保留 opcode 交换到自身下标。保留 opcode 连同正文原样通过，不推进状态。
+置换表包含0..99，先按方向 seed 执行99到1的 Fisher–Yates，再依上述顺序把每个保留 opcode 交换到自身下标。保留 opcode 连同正文原样通过，不推进状态。
 
-其他合法帧先推进一次 PRNG，取得首字节置换次数；按方向应用置换或逆置换。再推进五次，各次结果的低八位组成 `key[0..4]`。正文下标从原帧 1 开始，对每个 `i >= 1` 执行 `bytes[i] ^= key[i % 5]`。因此每个合法非保留帧推进六次状态。两方向均先推进一次 PRNG 决定置换次数。
+其他合法帧先推进一次 PRNG 决定首字节置换次数，再按方向应用置换或逆置换。随后推进 **四次**，各次结果的低八位组成 `key[0..3]`；对原帧每个 `i >= 1` 执行 `bytes[i] ^= key[i % 4]`。每个合法非保留帧共推进 **五次** 状态。S→C 虽只置换一次，仍会执行用于取得次数的那一步 PRNG。
 
-与旧构建相比，PRNG 参数、初始状态和置换 seed 改变；置换次数模数仍为7/3，正文 key 仍为五字节。只替换 opcode 表不能适配。内层可靠正文另有 256 字节静态 XOR，见 [transport.md](transport.md)；它不是这里的五字节动态 key。
+相对 `4b854d78`，PRNG、初始状态、置换 seed 均改变，C/S置换模数从7/3变为14/1，正文 key 从五字节变为四字节。只更换命令编号或保留旧的六步状态推进都会使连续帧失配。内层可靠正文另有256字节静态 XOR，见 [transport.md](transport.md)。
 
-本地 `Codec` 先验证输入，再提交状态。空帧和首字节 >=100 在推进状态前被拒绝。原件空帧为 no-op，超范围首字节会读取置换表后的内存；fixture 保留观察值，本地不把该内存行为当作合法协议。
+应用层固定宽度u32另有独立变换：本版 `fixedInteger.u32DecodeRotateRight=17`，发送时将逻辑值ROTL17后写为四字节little-endian，原件读取后ROTR17。实体句柄、引用字段和可靠命令中的typed `I`均遵循此规则；它在内层可靠XOR与本层帧codec之前完成。组件mask、帧边界、压缩长度及浮点数不套用此规则。范围与原件依据见 [transport.md](transport.md) 和 `reference/c9b02d71/evidence/protocol/fixed-integer-audit.json`。
 
-## 验证
+本地 `Codec` 先验证输入再提交状态；空帧和首字节>=100在推进状态前被拒绝。原件的空帧 no-op 和越界查表结果仅作为原件观察保留，不能成为本地合法协议。
 
-`fixtures/codec-original.json` 保存原件身份、输入、输出及两方向的前后状态；`codec-original.tsv` 是供原生测试读取的镜像。共 500 个样本：476 个合法样本要求字节和状态完全一致，24 个空帧或超范围样本验证本地明确拒绝。覆盖四个函数分支、0..99 的全部 opcode、连续帧中夹杂保留 opcode，以及短帧和 4097 字节正文。
+## 验证边界与复现
+
+本版独立原件探针已有500个样本，其中476个符合本地输入策略，全部核对输出与前后状态；其余24个空帧/超范围样本只记录原件观察。覆盖四个函数分支、0..99全部opcode、含保留opcode的连续帧、短帧及4097字节正文。在476个合法样本中，440个输出与上一版不同。
 
 ```sh
+node reference/c9b02d71/evidence/protocol/protocol-codec-probe.mjs
 node tools/client/codec-probe.mjs
 node --test tests/client-codec-fixture.test.mjs
-cmake --build build/world/native --parallel 4 --target world_wire_test
 ctest --test-dir build/world/native --output-on-failure -R world_wire
 ```
 
-当前构建的原生 wire 测试结果登记在 `reports/client-migration-4b854d78.json`。实际连接、恢复、多物理 socket 和完整原 UI 的结果必须查看本次浏览器报告，codec fixture 本身不证明这些上层流程通过。
+应用 fixture 位于 `docs/protocol/fixtures/codec-original.json` 和 `.tsv`，必须检查其中 build 身份后使用。本次应用测试及原客户端浏览器验收以 [迁移报告](../../reports/client-update-2026-12-07.md) 的实际结果为准；上述探针本身不证明账号、世界投影、恢复或原生UI通过。`reports/client-migration-4b854d78.*` 只记录历史版本。

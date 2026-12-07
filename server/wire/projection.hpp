@@ -16,7 +16,7 @@
 
 namespace florr::wire {
 
-// Current-build f1554/f2348. This is a projection of an authoritative world;
+// The selected build's original world reader consumes this authoritative projection;
 // none of these helpers writes browser memory or invokes a client UI handler.
 struct BasicEntity {
   std::uint32_t handle{};
@@ -49,7 +49,7 @@ inline std::vector<std::uint8_t> full_transform_entity(const BasicEntity& entity
       {0, entity.radius, parent_handle, entity.y, entity.angle, entity.x}, arriving);
 }
 
-// f1103 is the region required by the original world renderer.
+// The region component is required by the original world renderer.
 // Sparse map_resource reads resource kind (u16 carried as varuint), then
 // seed (u32 varuint). The current-build name table maps Garden to kind 1.
 // The original resource loader lazily loads its embedded map and tiles from this pair.
@@ -66,7 +66,7 @@ inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::
   return map_region_delta(handle, 1, seed);
 }
 
-// f1554's clock fields install the native world singleton. Monotonic milliseconds
+// The world reader's clock fields install the native world singleton. Monotonic milliseconds
 // drive Target Dummy DPS, and Unix seconds drive map eligibility deadlines.
 // The original home button also requires this component.
 inline std::vector<std::uint8_t> world_time_delta(std::uint32_t handle,
@@ -81,7 +81,7 @@ inline std::vector<std::uint8_t> world_time_delta(std::uint32_t handle,
       .f64(protocol::entity_field::monotonic_milliseconds, monotonic_milliseconds).finish();
 }
 
-// Current-build f811 resource names, retained in projection-fields.json.
+// Original resource names, retained in projection-fields.json.
 inline std::uint16_t map_resource_kind(std::string_view name) {
   if (name == "training_grounds") {
     return 0;
@@ -114,8 +114,7 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
                                                         std::uint8_t render_layer = 0) {
   check_projection_entity(entity);
   // The original flower renderer requires normalized health and shield bytes.
-  // name is the HUD display string. Build 4b854d78 moved it to the second
-  // string slot (field54 / component+24); the selected protocol owns that mapping.
+  // The selected build maps the HUD display string and its metadata separately.
   return SparseEntity(entity.handle)
       .u8(protocol::entity_field::render_layer, render_layer)
       .u8(protocol::entity_field::render_flags, 0)
@@ -126,8 +125,8 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
       .cstring(protocol::entity_field::name_metadata, "").finish();
 }
 
-// f1554's flower_flags/gaze update the original flower state. f876 passes flags
-// to f635 (attack=1, defend=2), and converts gaze to radians using
+// The flower_flags/gaze fields update the original flower state. Its renderer
+// uses action flags (attack=1, defend=2), and converts gaze to radians using
 // 2*pi/255, independently of body rotation. Effect tints use effect_flags.
 inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool attack, bool defend,
                                                    core::Vec2 facing,
@@ -144,8 +143,8 @@ inline std::vector<std::uint8_t> player_face_delta(std::uint32_t handle, bool at
       .u8(protocol::entity_field::gaze, gaze).finish();
 }
 
-// f745 owns view state. Its presence populates the world's view collection, one
-// of f668's loading requirements. view_follow resolves a full entity handle.
+// The view component populates the world's view collection, one of the original
+// client's loading requirements. view_follow resolves a full entity handle.
 // Profile state and the other loading gates are satisfied by their own messages.
 inline std::vector<std::uint8_t> view_delta(std::uint32_t handle, std::uint32_t follow_handle,
                                             std::uint8_t flags = 0, float zoom = 1) {
@@ -158,8 +157,8 @@ inline std::vector<std::uint8_t> view_delta(std::uint32_t handle, std::uint32_t 
       .f32(protocol::entity_field::view_zoom, zoom).finish();
 }
 
-// The renderer reads the independent interpolated camera center from view state:
-// camera_x / +40 is x, camera_y / +112 is y. The followed handle alone does
+// The renderer reads the independent interpolated camera center from view state.
+// The followed handle alone does
 // not move this camera; leaving these fields at zero keeps the player offscreen.
 inline std::vector<std::uint8_t> camera_delta(std::uint32_t handle, float x, float y) {
   if (!handle || !std::isfinite(x) || !std::isfinite(y)) {
@@ -171,8 +170,8 @@ inline std::vector<std::uint8_t> camera_delta(std::uint32_t handle, float x, flo
 
 // Sparse fields auto-install their owning component. An empty component stream
 // preserves existing components; omitted fields preserve their previous value.
-// position_y / +24 is vertical and position_x / +40 horizontal;
-// see full_transform_entity for the recovered order and its browser evidence.
+// Sparse position fields use normal (x, y) coordinates; see full_transform_entity
+// for the recovered full-record order and its browser evidence.
 inline std::vector<std::uint8_t> position_delta(const BasicEntity& entity) {
   check_projection_entity(entity);
   return SparseEntity(entity.handle)
@@ -188,8 +187,9 @@ inline std::vector<std::uint8_t> radius_delta(std::uint32_t handle, float radius
   return SparseEntity(handle).f32(protocol::entity_field::radius, radius).finish();
 }
 
-// f4902 strips world_snapshot/epoch before queueing to f1554, which reads tick,
-// input ACK and the byte length of the whole deletion/entity block. f1437 skips that
+// The packet handler strips world_snapshot/epoch before queueing to the world reader,
+// which reads tick, input ACK and the byte length of the whole deletion/entity block.
+// The command consumer skips that
 // block for an already-read tick before parsing embedded commands. Counting
 // only deletions makes an old snapshot's entity bytes look like commands.
 inline std::vector<std::uint8_t>
@@ -208,7 +208,8 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
     }
     deletion.u32(handle);
   }
-  std::uint64_t projection_bytes = deletion.bytes.size() + 1 + sizeof(std::uint32_t);
+  std::uint64_t projection_bytes = deletion.bytes.size() +
+      protocol::transport::snapshot_entity_prefix_bytes + sizeof(std::uint32_t);
   for (const auto& record : entities) {
     if (record.size() < 6) {
       throw std::runtime_error("Invalid projected entity record");
@@ -224,16 +225,18 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
       .varuint(tick)
       .varuint(input_ack)
       .varuint(static_cast<std::uint32_t>(projection_bytes))
-      .append(deletion.bytes)
-      .u8(0);
+      .append(deletion.bytes);
+  // f1411 skips two bytes after deleted handles in c9b02d71, up from one in 4b854d78.
+  for (std::uint32_t byte = 0; byte < protocol::transport::snapshot_entity_prefix_bytes; ++byte) {
+    writer.u8(0);
+  }
   for (const auto& record : entities) {
     writer.append(record);
   }
-  // f1437 consumes embedded f1983 commands after the entity terminator. A tag
+  // The command consumer reads embedded commands after the entity terminator. A tag
   // of tick+1 applies an effect only when that projection is newer than the
   // consumer's previous maximum tick (recording seq18300: 41671345 -> tick41671344).
-  // Build4b854d78 advances two bytes after the entity terminator, one more than
-  // build8446a535. Both are outside projection_bytes, including on old-tick skips.
+  // The versioned trailer is outside projection_bytes, including on old-tick skips.
   writer.u32(0);
   for (std::uint32_t byte = 0; byte < protocol::transport::snapshot_trailer_bytes; ++byte) {
     writer.u8(0);
@@ -244,7 +247,7 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
     }
     writer.varuint(tick + 1).append(command);
   }
-  // Command terminator, two skipped bytes, then the trailing varuint. f1437's
+  // Command terminator, two skipped bytes, then the trailing varuint. The consumer's
   // XOR restoration ends at this cursor; all of these bytes must be present.
   writer.varuint(0).u8(0).u8(0).varuint(0);
   return writer.bytes;

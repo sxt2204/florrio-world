@@ -142,7 +142,7 @@ def world_commands(frame):
     spec = get_version(frame.get('buildHash'))
     names = spec.command_names('server-to-client')
     reader = Reader(frame['logical'], frame['world']['entityEndOffset'] +
-                    spec.transport['snapshot_trailer_bytes'])
+                    spec.transport['snapshot_trailer_bytes'], build=spec)
     result = []
     try:
         while (sequence := reader.varuint()):
@@ -190,7 +190,7 @@ def sparse_for_handles(frame, handles):
     spec = get_version(frame.get('buildHash'))
     data = frame['logical'][:frame['world']['entityEndOffset']]
     for handle in handles:
-        needle = struct.pack('<I', handle)
+        needle = struct.pack('<I', spec.encode_u32(handle))
         offset = data.find(needle, frame['world']['entityOffset'])
         while offset >= 0:
             try:

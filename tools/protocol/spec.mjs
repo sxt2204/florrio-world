@@ -14,12 +14,15 @@ const types = new Set(['B', 'H', 'I', 'f', 'd', 'varuint', 'string', 'blob', 'de
   'loot_descriptor', 'status_labels']);
 
 export function validateSpec(spec) {
-  // The three archived schemaVersion1 specifications predate an explicit
-  // snapshot trailer length. Normalize in memory without rewriting originals.
-  spec = { ...spec, transport: { snapshot_trailer_bytes: 1, ...spec.transport } };
+  // Archived specifications predate explicit trailer and fixed-integer rules.
+  // Normalize in memory without rewriting the frozen JSON originals.
+  spec = { ...spec, transport: { snapshot_trailer_bytes: 1, snapshot_entity_prefix_bytes: 1,
+    ...spec.transport },
+    fixedInteger: { u32DecodeRotateRight: 0, ...spec.fixedInteger } };
   assert.equal(spec.schemaVersion, 1, 'Unsupported protocol specification');
   assert.match(spec.buildHash, /^[a-f0-9]{40}$/);
   assert.match(spec.snapshotDate, /^\d{4}-\d{2}-\d{2}$/);
+  integer(spec.fixedInteger.u32DecodeRotateRight, 'fixedInteger.u32DecodeRotateRight', 0, 31);
   for (const [name, value] of Object.entries(spec.codec)) integer(value, `codec.${name}`, 1);
   for (const [name, values] of Object.entries(spec.reserved)) {
     unique(values, name);
@@ -64,7 +67,7 @@ export function validateSpec(spec) {
   unique(full.components, 'full component');
   full.components.forEach(id => integer(id, 'component', 1, 30));
   assert.equal(full.componentMask, full.components.reduce((mask, id) => mask | (1 << (id - 1)), 0));
-  assert.deepEqual(full.components, [spec.entityComponents.radius, spec.entityComponents.transform]);
+  assert.deepEqual(full.components, [spec.entityComponents.radius, spec.entityComponents.transform].sort((a, b) => a - b));
   assert.ok(full.acceptedMasks.includes(full.componentMask), 'Missing minimal full layout');
   unique(full.members.map(member => member.name), 'geometry member');
   assert.deepEqual(full.members.map(member => member.name).sort(), Object.keys(geometryTypes).sort());
@@ -73,6 +76,7 @@ export function validateSpec(spec) {
   for (const group of ['tags', 'profile', 'transport', 'entityComponents'])
     for (const [name, value] of Object.entries(spec[group])) integer(value, `${group}.${name}`);
   integer(spec.transport.snapshot_trailer_bytes, 'transport.snapshot_trailer_bytes', 1, 255);
+  integer(spec.transport.snapshot_entity_prefix_bytes, 'transport.snapshot_entity_prefix_bytes', 1, 255);
   assert.equal(spec.tags.end, spec.tags.xor_mask, 'Tag terminator must decode to zero delta');
   return spec;
 }

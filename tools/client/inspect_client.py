@@ -11,8 +11,9 @@ import re
 import struct
 
 ROOT = Path(__file__).resolve().parents[2]
+CURRENT_BUILD = json.loads((ROOT / 'data/client.json').read_text())['build']
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--snapshot', type=Path, default=ROOT / 'reference/4b854d78')
+parser.add_argument('--snapshot', type=Path, default=ROOT / 'reference' / CURRENT_BUILD[:8])
 args = parser.parse_args()
 snapshot = args.snapshot.resolve()
 wasm = (snapshot / 'client.wasm').read_bytes()

@@ -1,0 +1,574 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "snapshotDate": "2026-12-07",
+  "evidence": {
+    "snapshot": "reference/c9b02d71/client.wasm",
+    "protocol": "reference/c9b02d71/evidence/protocol/protocol-summary.json",
+    "dispatch": "protocol/inventory/c9b02d71.json",
+    "runtime": "reference/c9b02d71/evidence/protocol/protocol-runtime-samples.json",
+    "sparse": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+    "full": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+    "snapshotTrailer": "reference/c9b02d71/evidence/protocol/protocol-summary.json",
+    "snapshotEntityPrefix": "reference/c9b02d71/evidence/protocol/world-runtime-samples.json",
+    "fixedInteger": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json",
+    "nameDisplay": "reference/c9b02d71/evidence/client-update/nickname-hud.json"
+  },
+  "codec": {
+    "multiplier": 106321,
+    "increment": 966,
+    "modulus": 2147483513,
+    "client_tx_initial": 1556856457,
+    "client_rx_initial": 1234405768,
+    "client_permutation_seed": 589504390,
+    "server_permutation_seed": 911955079,
+    "client_rounds_modulus": 14,
+    "server_rounds_modulus": 1,
+    "body_key_bytes": 4
+  },
+  "reserved": {
+    "client_reserved": [
+      3,
+      48,
+      64,
+      65,
+      66,
+      67
+    ],
+    "server_reserved": [
+      0,
+      4,
+      64
+    ],
+    "client_reserved_permutation_order": [
+      3,
+      66,
+      64,
+      65,
+      67,
+      48
+    ],
+    "server_reserved_permutation_order": [
+      0,
+      64,
+      4
+    ]
+  },
+  "reliableKeyHex": "927e56b2159c800906764356b44db381f0f376bbb16f94892b72ed9ab2f29e532e397f709fd14366645b8474eaab167999a1d3ea556d348a0394f6873e4683e67cd0bda42eddb016ed13720a874a210785af023db9235da1651e7a499186b56a4da803e0fb790ab49065709fc009c93a32ffecc26f06aa3768ebe4150a25e3d2bed3eae7b267bac7c9320e2fdf7b6b3a620931e638c0b91a2b3c45ce57d931d0e0c8093ae972d680052ebb508dbc091aac807c2c0957aace59ed4129deb528433cf934930a1b25708cd2236cc9b6c7d03525a3790531785e77414c8d98067b10e27d17474b39127250b4a0113a42427dd8e50b92b8931e0785a64d42f6d836a7",
+  "reliableKeySha256": "ab9c792f5365b4c555808a17116c89b627bfc67ebbb1a6c1c263045848fff111",
+  "transport": {
+    "world_snapshot": 1,
+    "server_reliable": 5,
+    "client_reliable": 1,
+    "guest_hello": 48,
+    "resume_hello": 49,
+    "connection_token": 3,
+    "disconnect": 0,
+    "client_world_receipt": 2,
+    "client_reliable_receipt": 4,
+    "snapshot_trailer_bytes": 2,
+    "snapshot_entity_prefix_bytes": 2
+  },
+  "tags": {
+    "xor_mask": 1,
+    "end": 1
+  },
+  "profile": {
+    "version": 12,
+    "talents": 1,
+    "gallery": 2,
+    "visited_maps": 6,
+    "tag_xor": 1,
+    "tag_end": 1,
+    "inventory_count": 1190,
+    "progress_bytes": 142,
+    "gallery_species": 85,
+    "talent_bytes": 14,
+    "equipment_slots": 20
+  },
+  "clientCommands": {
+    "renderer_state": 29,
+    "swap_equipment": 86,
+    "craft": 74,
+    "select_loadout": 90,
+    "equip_from_inventory": 31,
+    "assign_secondary": 57,
+    "leave_run": 23,
+    "unequip_to_inventory": 97,
+    "ready": 36,
+    "initialize": 67,
+    "initialize_reply": 68,
+    "buy_talent": 65,
+    "client_environment": 9,
+    "renderer_scale": 38,
+    "select_map": 3,
+    "refund_talent": 72,
+    "settings": 51,
+    "input": 83,
+    "nickname": 25,
+    "exit_status": 7,
+    "fingerprint": 27,
+    "continue_after_death": 40,
+    "chat": 94,
+    "reset_talents": 61,
+    "passkey_challenge": 70,
+    "passkey_create": 17,
+    "passkey_get": 82,
+    "world_loaded": 76
+  },
+  "serverCommands": {
+    "identity": 99,
+    "profile": 34,
+    "notice": 13,
+    "pickup_notice": 88,
+    "settings": 51,
+    "initialize": 68,
+    "craft_result": 6,
+    "warp_start": 0,
+    "warp_end": 24,
+    "lightning_arc": 85,
+    "hit_flash": 91,
+    "combat_number": 53,
+    "passkey_challenge": 20,
+    "passkey_unknown": 15,
+    "passkey_failed": 43
+  },
+  "clientPayloads": {
+    "renderer_state": [
+      "I",
+      "B"
+    ],
+    "swap_equipment": [
+      "B",
+      "descriptor",
+      "B",
+      "descriptor"
+    ],
+    "craft": [
+      "varuint",
+      "varuint",
+      "descriptor"
+    ],
+    "select_loadout": [
+      "B",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor",
+      "descriptor"
+    ],
+    "equip_from_inventory": [
+      "B",
+      "descriptor"
+    ],
+    "assign_secondary": [
+      "B",
+      "descriptor"
+    ],
+    "unequip_to_inventory": [
+      "B",
+      "descriptor"
+    ],
+    "leave_run": [],
+    "continue_after_death": [],
+    "ready": [
+      "B"
+    ],
+    "initialize": [],
+    "initialize_reply": [
+      "blob"
+    ],
+    "buy_talent": [
+      "varuint"
+    ],
+    "refund_talent": [
+      "varuint"
+    ],
+    "reset_talents": [],
+    "client_environment": [
+      "B",
+      "string",
+      "string",
+      "string"
+    ],
+    "renderer_scale": [
+      "f"
+    ],
+    "select_map": [
+      "varuint"
+    ],
+    "settings": [
+      "blob"
+    ],
+    "input": [
+      "varuint",
+      "f",
+      "f",
+      "B",
+      "f"
+    ],
+    "nickname": [
+      "string"
+    ],
+    "exit_status": [
+      "B"
+    ],
+    "fingerprint": [
+      "blob",
+      "B",
+      "varuint",
+      "d"
+    ],
+    "chat": [
+      "string",
+      "varuint",
+      "string"
+    ],
+    "passkey_challenge": [],
+    "passkey_create": [
+      "blob"
+    ],
+    "passkey_get": [
+      "blob"
+    ],
+    "world_loaded": [
+      "string"
+    ]
+  },
+  "serverPayloads": {
+    "identity": [
+      "string"
+    ],
+    "profile": [
+      "blob"
+    ],
+    "notice": [
+      "string",
+      "rgb"
+    ],
+    "pickup_notice": [
+      "descriptor",
+      "varuint"
+    ],
+    "settings": [
+      "blob"
+    ],
+    "warp_start": [],
+    "warp_end": [],
+    "lightning_arc": [
+      "f",
+      "f",
+      "f",
+      "f"
+    ],
+    "hit_flash": [
+      "I",
+      "B"
+    ],
+    "combat_number": [
+      "I",
+      "B",
+      "f"
+    ],
+    "passkey_challenge": [
+      "blob"
+    ],
+    "passkey_unknown": [
+      "blob"
+    ],
+    "passkey_failed": [],
+    "initialize": [
+      "blob"
+    ],
+    "craft_result": [
+      "B",
+      "descriptor",
+      "varuint",
+      "varuint"
+    ]
+  },
+  "entityFields": {
+    "slot_counter": {
+      "id": 10,
+      "type": "varuint"
+    },
+    "slot_flags": {
+      "id": 5,
+      "type": "B"
+    },
+    "slot_recharge": {
+      "id": 6,
+      "type": "varuint"
+    },
+    "slot_health": {
+      "id": 8,
+      "type": "B"
+    },
+    "slot_petals": {
+      "id": 7,
+      "type": "indexed_handles8"
+    },
+    "slot_index": {
+      "id": 9,
+      "type": "B"
+    },
+    "radius": {
+      "id": 1,
+      "type": "f"
+    },
+    "petal_descriptor": {
+      "id": 32,
+      "type": "descriptor"
+    },
+    "petal_flags": {
+      "id": 31,
+      "type": "B"
+    },
+    "health": {
+      "id": 25,
+      "type": "B"
+    },
+    "shield": {
+      "id": 26,
+      "type": "B"
+    },
+    "health_flags": {
+      "id": 24,
+      "type": "B"
+    },
+    "gaze": {
+      "id": 11,
+      "type": "B"
+    },
+    "flower_flags": {
+      "id": 13,
+      "type": "varuint"
+    },
+    "equipment": {
+      "id": 18,
+      "type": "equipment"
+    },
+    "talents": {
+      "id": 17,
+      "type": "bytes14"
+    },
+    "render_layer": {
+      "id": 3,
+      "type": "B"
+    },
+    "render_flags": {
+      "id": 4,
+      "type": "B"
+    },
+    "position_x": {
+      "id": 30,
+      "type": "f"
+    },
+    "position_y": {
+      "id": 27,
+      "type": "f"
+    },
+    "angle": {
+      "id": 29,
+      "type": "H"
+    },
+    "projectile_flags": {
+      "id": 95,
+      "type": "B"
+    },
+    "projectile_type": {
+      "id": 94,
+      "type": "varuint"
+    },
+    "mob_state": {
+      "id": 33,
+      "type": "B"
+    },
+    "petal_owner": {
+      "id": 99,
+      "type": "I"
+    },
+    "attached_source": {
+      "id": 98,
+      "type": "I"
+    },
+    "effect_flags": {
+      "id": 34,
+      "type": "H"
+    },
+    "status_labels": {
+      "id": 36,
+      "type": "status_labels"
+    },
+    "mob_descriptor": {
+      "id": 62,
+      "type": "descriptor"
+    },
+    "mob_flags": {
+      "id": 63,
+      "type": "B"
+    },
+    "web_flags": {
+      "id": 59,
+      "type": "B"
+    },
+    "view_zoom": {
+      "id": 49,
+      "type": "f"
+    },
+    "camera_x": {
+      "id": 50,
+      "type": "f"
+    },
+    "view_flags": {
+      "id": 47,
+      "type": "B"
+    },
+    "death_source": {
+      "id": 46,
+      "type": "death_source"
+    },
+    "view_follow": {
+      "id": 52,
+      "type": "I"
+    },
+    "camera_y": {
+      "id": 45,
+      "type": "f"
+    },
+    "map_resource": {
+      "id": 101,
+      "type": "pair"
+    },
+    "name": {
+      "id": 92,
+      "type": "string"
+    },
+    "name_metadata": {
+      "id": 93,
+      "type": "string"
+    },
+    "unix_seconds": {
+      "id": 57,
+      "type": "d"
+    },
+    "monotonic_milliseconds": {
+      "id": 56,
+      "type": "d"
+    },
+    "segment_leader": {
+      "id": 53,
+      "type": "I"
+    },
+    "portal_color": {
+      "id": 91,
+      "type": "rgb"
+    },
+    "loot_descriptor": {
+      "id": 66,
+      "type": "loot_descriptor"
+    },
+    "loot_flags": {
+      "id": 67,
+      "type": "B"
+    },
+    "loot_count": {
+      "id": 65,
+      "type": "varuint"
+    }
+  },
+  "unnamedFieldTypes": {},
+  "entityHeader": {
+    "xor_mask": 243,
+    "full": 32,
+    "arriving": 64,
+    "skip_component_list": 1,
+    "component_bitmask": 8,
+    "extended": 4
+  },
+  "entityComponents": {
+    "radius": 1,
+    "player": 4,
+    "health": 5,
+    "transform": 6,
+    "petal": 7,
+    "recharge": 3,
+    "style": 2,
+    "region": 27,
+    "mob_state": 8,
+    "view": 11,
+    "mob": 16,
+    "effects": 9,
+    "name": 23,
+    "web": 14,
+    "projectile": 24,
+    "loot": 18,
+    "clock": 13,
+    "marker": 28,
+    "segment": 12,
+    "portal": 22,
+    "attachment": 26
+  },
+  "fullGeometry": {
+    "components": [
+      1,
+      6
+    ],
+    "componentMask": 33,
+    "layout": "c9b02d71",
+    "acceptedMasks": [
+      33
+    ],
+    "members": [
+      {
+        "name": "radius",
+        "type": "f"
+      },
+      {
+        "name": "radius_flags",
+        "type": "B"
+      },
+      {
+        "name": "y",
+        "type": "f"
+      },
+      {
+        "name": "parent",
+        "type": "I"
+      },
+      {
+        "name": "angle",
+        "type": "H"
+      },
+      {
+        "name": "x",
+        "type": "f"
+      }
+    ]
+  },
+  "fixedInteger": {
+    "u32DecodeRotateRight": 17
+  },
+  "compatibilityNotes": {
+    "warp_start": "0 is an execution-verified compatible alias for the native dispatcher default transition branch. The original dispatcher has no unique opcode guard: 0, 1, 2 and values >=101 reach the same branch. This specification does not identify an official unique warp-start command ID.",
+    "fullGeometry": "Only minimal radius+transform full records are accepted. Compound component masks require an independent c9b02d71 full reader and are rejected until audited.",
+    "renderer_state": "The u32 telemetry payload uses a new rotate count (17). The application consumes its boundary and does not interpret the obfuscated telemetry value.",
+    "fixedInteger": "Application typed-u32 values encode ROTL17 and decode ROTR17. This includes entity handles, handle references and u32 state/telemetry. Raw 4-byte component-mask blobs, physical compression lengths and float bit patterns remain little-endian and unrotated. Zero remains zero.",
+    "snapshotEntityPrefix": "After deletionCount, one reserved byte precedes the deleted handles; two reserved bytes follow the deleted handles before entity records. A zero-deletion block therefore contains the count plus three reserved bytes. Historical builds used one byte after the deleted handles."
+  }
+}

@@ -1,0 +1,1093 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "previousBuildHash": "4b854d78ea869acd61008ade02181ecdd4f72866",
+  "direction": "S->C reliable/embedded command consumer",
+  "source": {
+    "wasm": "reference/c9b02d71/client.wasm",
+    "wasmSha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079",
+    "function": 2361,
+    "previousFunction": 1983,
+    "lineConvention": "One-based within named WAT function",
+    "slices": "reference/c9b02d71/evidence/protocol/protocol-instruction-slices.json.gz",
+    "slicesSha256": "5cb42d2b6a0b777fcf90f3cde7a902620fe6580627da01b55cb0eb9e15756d4f",
+    "runtime": "reference/c9b02d71/evidence/protocol/protocol-runtime-samples.json"
+  },
+  "statusDefinitions": {
+    "implemented": "Application protocol helper and original-Wasm field boundary checks; passkey_unknown is registered but not emitted.",
+    "known-boundary": "This build's native instructions and two varied original-function boundary probes are reviewed; business meaning or helper is unresolved.",
+    "opaque": "General boundary or business meaning unresolved for this build; decoder must stop."
+  },
+  "dispatcher": {
+    "tableLine": 472,
+    "minimum": 3,
+    "maximum": 100,
+    "explicitBranchCount": 37,
+    "defaultBranchCount": 1,
+    "consumerBranchCount": 38,
+    "unreachableAliases": [
+      3,
+      4,
+      5,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      14,
+      16,
+      17,
+      18,
+      19,
+      21,
+      23,
+      25,
+      26,
+      27,
+      28,
+      29,
+      31,
+      33,
+      35,
+      36,
+      37,
+      38,
+      40,
+      42,
+      44,
+      46,
+      49,
+      50,
+      54,
+      56,
+      57,
+      61,
+      62,
+      64,
+      65,
+      66,
+      67,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      82,
+      83,
+      84,
+      86,
+      89,
+      90,
+      92,
+      93,
+      94,
+      97,
+      98
+    ],
+    "unreachableLine": 38523,
+    "defaultAlias": 0
+  },
+  "counts": {
+    "implemented": 15,
+    "known-boundary": 15,
+    "opaque": 8
+  },
+  "boundaryRules": [
+    "There is no generic reliable command length.",
+    "Packed booleans can leave the reader byte position on the current byte with bitOffset1. The next aligned read advances it.",
+    "A descriptor contains varuint type and a rarity u8 only when type is nonzero.",
+    "Finite probes corroborate the retained native instructions and do not establish business meaning.",
+    "0 is a compatible default transition alias; no official unique warp-start opcode is identified."
+  ],
+  "commands": [
+    {
+      "id": 0,
+      "name": "warp_start",
+      "status": "implemented",
+      "payload": [],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[7]",
+        "defaultRouteSamples[0]",
+        "defaultRouteSamples[1]",
+        "defaultRouteSamples[2]",
+        "defaultRouteSamples[3]",
+        "defaultRouteSamples[4]",
+        "defaultRouteSamples[5]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "default",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          474,
+          497
+        ],
+        "sha256": "b7a2dfaf259e4eae64cdb47b5505cf539e884445e6f1c4ec688b41821a68f88b",
+        "sliceKey": "server-default"
+      },
+      "inputDomain": "Outside 3..100 after unsigned (command - 3) table indexing.",
+      "probeRoutingValue": 0,
+      "compatibleAliases": [
+        0,
+        1,
+        2,
+        101,
+        255,
+        4660
+      ],
+      "unresolvedCorrespondence": "0 is a compatible application alias, not an identified official unique command ID. All values outside the table range enter the same transition branch."
+    },
+    {
+      "id": 6,
+      "name": "craft_result",
+      "status": "implemented",
+      "payload": [
+        "B",
+        "descriptor",
+        "varuint",
+        "varuint"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[6]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          498,
+          1419
+        ],
+        "sha256": "8a14a85ed5412835c5bc5e59557ed9a1086f4addabd2146b82279e824d8b5f64",
+        "sliceKey": "server-6"
+      }
+    },
+    {
+      "id": 13,
+      "name": "notice",
+      "status": "implemented",
+      "payload": [
+        "string",
+        "rgb"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[2]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          1420,
+          1655
+        ],
+        "sha256": "b6c674f7c4f8c42d38b64197e2eaf46d4269af7c909533f95e27ef0d4b730c04",
+        "sliceKey": "server-13"
+      }
+    },
+    {
+      "id": 15,
+      "name": "passkey_unknown",
+      "status": "implemented",
+      "payload": [
+        "blob"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": false,
+      "runtimeSamples": [
+        "samples[13]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          1656,
+          2108
+        ],
+        "sha256": "0e6d6d88d6dcd3a32175649ab51bf8ea0ab2205f44c24b7846c42c35b1299cee",
+        "sliceKey": "server-15"
+      }
+    },
+    {
+      "id": 20,
+      "name": "passkey_challenge",
+      "status": "implemented",
+      "payload": [
+        "blob"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[12]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          2109,
+          4756
+        ],
+        "sha256": "c2323b91273f3f376754d376315f673d5d237ab87d9f33c2d6e46ffcfd83ee5b",
+        "sliceKey": "server-20"
+      }
+    },
+    {
+      "id": 22,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "varuint",
+        "descriptor",
+        "packed_bool"
+      ],
+      "staticObservation": "One varuint, original descriptor helper f484, then one packed bit.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[8]",
+        "boundarySamples[9]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          4757,
+          5089
+        ],
+        "sha256": "e302bacbe422eeaab746af1b818f98d76f583f0f1349720c257482f2c543386c",
+        "sliceKey": "server-22"
+      }
+    },
+    {
+      "id": 24,
+      "name": "warp_end",
+      "status": "implemented",
+      "payload": [],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[8]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          5090,
+          5096
+        ],
+        "sha256": "2b0d0dafd73dd96215af2defd645ea744f1a8dbc980a49eb911778c7161627d1",
+        "sliceKey": "server-24"
+      }
+    },
+    {
+      "id": 30,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "packed_bool"
+      ],
+      "staticObservation": "One packed bit updates native state.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[2]",
+        "boundarySamples[3]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          5097,
+          5233
+        ],
+        "sha256": "674f885208726edfcefcdbf5f1723cdf94ec2027d25d46bb703713df08ed9a31",
+        "sliceKey": "server-30"
+      }
+    },
+    {
+      "id": 32,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "cstring",
+        "cstring"
+      ],
+      "staticObservation": "Two inlined NUL-terminated reads followed by native string assignments.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[28]",
+        "boundarySamples[29]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          5234,
+          5791
+        ],
+        "sha256": "cedf80065876e9527df0c87ee14463765b7e8781683eb89b321df7ad99e81fc5",
+        "sliceKey": "server-32"
+      }
+    },
+    {
+      "id": 34,
+      "name": "profile",
+      "status": "implemented",
+      "payload": [
+        "blob"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[1]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          5792,
+          6458
+        ],
+        "sha256": "18ad30c386f2002a9e5ee06f3e9916484a0ae3be6f540265cb19d95cca49dd5d",
+        "sliceKey": "server-34"
+      }
+    },
+    {
+      "id": 39,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "cstring",
+        "cstring",
+        "cstring"
+      ],
+      "staticObservation": "Three inlined NUL-terminated reads followed by string assignments.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[6]",
+        "boundarySamples[7]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          6459,
+          7274
+        ],
+        "sha256": "63da52e1b68974a8c6915e67c8b2888438de8b18973ba05273da50ddd934bbd0",
+        "sliceKey": "server-39"
+      }
+    },
+    {
+      "id": 41,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "u32le"
+      ],
+      "staticObservation": "One typed entity handle read with ROTR17 decode, then original transform cache consumer f2592.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[12]",
+        "boundarySamples[13]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          7275,
+          7388
+        ],
+        "sha256": "f6fb2a4e7d53d08fdeba499abe5d4c495ea52a5d5978b2d226f5f2046f2ccb3d",
+        "sliceKey": "server-41"
+      }
+    },
+    {
+      "id": 43,
+      "name": "passkey_failed",
+      "status": "implemented",
+      "payload": [],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[14]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          7389,
+          7393
+        ],
+        "sha256": "368084ecaf18ca297f00db185a877250864e5f38228bc15184da48893da70d82",
+        "sliceKey": "server-43"
+      }
+    },
+    {
+      "id": 45,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "u32le"
+      ],
+      "staticObservation": "One typed entity handle read with ROTR17 decode followed by original native consumer.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[22]",
+        "boundarySamples[23]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          7394,
+          7574
+        ],
+        "sha256": "e4b9b2fd35884efee17090a9ed57ebb81722d616f28399254ec90fef15d178b3",
+        "sliceKey": "server-45"
+      }
+    },
+    {
+      "id": 47,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          7575,
+          8303
+        ],
+        "sha256": "99ca6d33974ef8550211da2c2e75f571d761405edd5181abff1f69626901c22d",
+        "sliceKey": "server-47"
+      }
+    },
+    {
+      "id": 48,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "cstring",
+        "cstring"
+      ],
+      "staticObservation": "Two NUL-terminated reads through a shared native tail.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[16]",
+        "boundarySamples[17]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          8304,
+          8353
+        ],
+        "sha256": "03e78b1afa806e18ed9c1850d13896a0a81294b1b49109b1b3799cdc5e6747e3",
+        "sliceKey": "server-48"
+      }
+    },
+    {
+      "id": 51,
+      "name": "settings",
+      "status": "implemented",
+      "payload": [
+        "blob"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[4]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          8354,
+          15140
+        ],
+        "sha256": "27124d77080c50feffb2c7184b16d661b4b360ef03aaee772ce2f5bc3f87f774",
+        "sliceKey": "server-51"
+      }
+    },
+    {
+      "id": 52,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "packed_bool"
+      ],
+      "staticObservation": "One packed bit updates native state.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[4]",
+        "boundarySamples[5]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          15141,
+          15243
+        ],
+        "sha256": "68450483098e575af87dd8c063f85f8f9906d00b357df824c948fde48251fa49",
+        "sliceKey": "server-52"
+      }
+    },
+    {
+      "id": 53,
+      "name": "combat_number",
+      "status": "implemented",
+      "payload": [
+        "I",
+        "B",
+        "f"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[11]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          15244,
+          16929
+        ],
+        "sha256": "798e241c50fb3bea02931d4f9a832d5ffe03ba531d3a5803fb81e99d1d5ea811",
+        "sliceKey": "server-53"
+      }
+    },
+    {
+      "id": 55,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "varuint"
+      ],
+      "staticObservation": "One varuint read used to index a native table; safe index domain unresolved.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[24]",
+        "boundarySamples[25]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          16930,
+          17134
+        ],
+        "sha256": "e36dc1b808c1daed0f81607dfa92470aadf3183b4ed37a3d89557edf4723d027",
+        "sliceKey": "server-55"
+      }
+    },
+    {
+      "id": 58,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          17135,
+          17575
+        ],
+        "sha256": "237d3da376fc2e6b68171a5eb44c77236b4754316e77e21785bc75383b8a6a0f",
+        "sliceKey": "server-58"
+      }
+    },
+    {
+      "id": 59,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          17576,
+          20835
+        ],
+        "sha256": "bdfd37dfdc459fff75a4526a63155492d67deac4730c94d67ca46bdaf31122a3",
+        "sliceKey": "server-59"
+      }
+    },
+    {
+      "id": 60,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          20836,
+          21172
+        ],
+        "sha256": "f8896551e384729e5dc359f8271f8304a62cddbaae6371e65a076d469397f956",
+        "sliceKey": "server-60"
+      }
+    },
+    {
+      "id": 63,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "packed_bool"
+      ],
+      "staticObservation": "One packed bit updates native state.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[18]",
+        "boundarySamples[19]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          21173,
+          21284
+        ],
+        "sha256": "3ed863b4421eaa59e0a57f697800a2e133d8d0394e87f121a18d6b237392603c",
+        "sliceKey": "server-63"
+      }
+    },
+    {
+      "id": 68,
+      "name": "initialize",
+      "status": "implemented",
+      "payload": [
+        "blob"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[5]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          21285,
+          25359
+        ],
+        "sha256": "624e125804e01a51f883804ad6ce6a3867eac934e5c0b9d11e39eccdf2955b51",
+        "sliceKey": "server-68"
+      }
+    },
+    {
+      "id": 69,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [],
+      "staticObservation": "Native selection reset; branch has no reader accesses.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[10]",
+        "boundarySamples[11]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          25360,
+          25390
+        ],
+        "sha256": "d0805e8b393912523f132dee5e90843d75de8566e43d072afca3d75ade6292cd",
+        "sliceKey": "server-69"
+      }
+    },
+    {
+      "id": 78,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          25391,
+          26421
+        ],
+        "sha256": "c960fd67b76979662ebedfdc28dab91e7741ef917a0bf767a5dd8892a5a6a4d7",
+        "sliceKey": "server-78"
+      }
+    },
+    {
+      "id": 79,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "f32le",
+        "f32le"
+      ],
+      "staticObservation": "Two aligned little-endian f32 reads.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[20]",
+        "boundarySamples[21]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          26422,
+          26657
+        ],
+        "sha256": "6809b58111f07ff4075e7bf983082a133bf2f042669031e691c99a305c1fb404",
+        "sliceKey": "server-79"
+      }
+    },
+    {
+      "id": 80,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "f32le",
+        "f32le",
+        "f32le"
+      ],
+      "staticObservation": "Three aligned little-endian f32 reads passed to original native effect consumer f2355.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[26]",
+        "boundarySamples[27]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          26658,
+          27157
+        ],
+        "sha256": "f4d1579dd1ae5019d28ef1e956c6399b009901d6a49143710877da0952173195",
+        "sliceKey": "server-80"
+      }
+    },
+    {
+      "id": 81,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          27158,
+          29416
+        ],
+        "sha256": "521ddb4b436b24f3c37c139e7ac53f20b1b7babee212023d838d508524d657a4",
+        "sliceKey": "server-81"
+      }
+    },
+    {
+      "id": 85,
+      "name": "lightning_arc",
+      "status": "implemented",
+      "payload": [
+        "f",
+        "f",
+        "f",
+        "f"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[9]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          29417,
+          29932
+        ],
+        "sha256": "fec61448ef01da33e7e7c691d565b2a8b612eb6f347d56334bb3b41cff2ce40c",
+        "sliceKey": "server-85"
+      }
+    },
+    {
+      "id": 87,
+      "name": null,
+      "status": "known-boundary",
+      "payload": [
+        "u32le"
+      ],
+      "staticObservation": "One inlined little-endian u32 read, ROTR17 decode, then native group state store. Five original state-write vectors verify the typed integer value.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[0]",
+        "boundarySamples[1]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          29933,
+          30016
+        ],
+        "sha256": "a43430d5e97d6e3cf2baa8c73eb38943ad16deb3bd85eed5c3c897c71cf5535b",
+        "sliceKey": "server-87"
+      }
+    },
+    {
+      "id": 88,
+      "name": "pickup_notice",
+      "status": "implemented",
+      "payload": [
+        "descriptor",
+        "varuint"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[3]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          30017,
+          31654
+        ],
+        "sha256": "833108edc3e0555a069d875881f79eb85c1cc38bd6d91b6bd7779523b1a08c29",
+        "sliceKey": "server-88"
+      }
+    },
+    {
+      "id": 91,
+      "name": "hit_flash",
+      "status": "implemented",
+      "payload": [
+        "I",
+        "B"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[10]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          31655,
+          32056
+        ],
+        "sha256": "e06e80c27a607cf3c412487cc950adacc208c0a48ae78cbaa86a5fdab1f2ef9e",
+        "sliceKey": "server-91"
+      }
+    },
+    {
+      "id": 95,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          32057,
+          32591
+        ],
+        "sha256": "dafc1073a2493a145ab5b2a1b7f4a9228f32c478dd54c54ac11e043ae70aad51",
+        "sliceKey": "server-95"
+      }
+    },
+    {
+      "id": 96,
+      "name": "profile_delta",
+      "status": "known-boundary",
+      "payload": [
+        "blob"
+      ],
+      "staticObservation": "Varuint length-bounded profile delta and original tagged native profile consumers.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[14]",
+        "boundarySamples[15]"
+      ],
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          32592,
+          36418
+        ],
+        "sha256": "6eebaf7046591d24e961a140f8a9cfd7f35775f10d338d680af62fda5d8b8b2e",
+        "sliceKey": "server-96"
+      }
+    },
+    {
+      "id": 99,
+      "name": "identity",
+      "status": "implemented",
+      "payload": [
+        "string"
+      ],
+      "staticObservation": "Reviewed original native application consumer and original-Wasm exact-boundary probes.",
+      "locallyEmitted": true,
+      "runtimeSamples": [
+        "samples[0]"
+      ],
+      "decoderPolicy": "Use the registered command-specific parser; stop on malformed payload.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          36419,
+          36640
+        ],
+        "sha256": "828a85a6722ba4c45d652405b6a30ebb2cd1b14bef14dad94538d7ab19105283",
+        "sliceKey": "server-99"
+      }
+    },
+    {
+      "id": 100,
+      "name": null,
+      "status": "opaque",
+      "payload": null,
+      "staticObservation": "Original branch retained. A general payload boundary and business meaning have not been established for this build.",
+      "locallyEmitted": false,
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [],
+      "decoderPolicy": "Retain opaque tail and stop. Do not infer this build from previous command IDs.",
+      "route": "explicit",
+      "newSource": {
+        "build": "c9b02d71",
+        "function": 2361,
+        "lines": [
+          36641,
+          38522
+        ],
+        "sha256": "8939b73c999f12f1b7f584affbdeeee1aa3502e59df13f538222403f24c5689f",
+        "sliceKey": "server-100"
+      }
+    }
+  ]
+}

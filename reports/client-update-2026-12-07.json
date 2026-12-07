@@ -1,0 +1,1444 @@
+{
+  "schema": "world.client-update/1",
+  "status": "validated-with-targeted-rerun",
+  "generatedAtUtc": "2026-12-07T05:54:39.187591+00:00",
+  "date": "2026-12-07",
+  "baseRevision": "78591b590dbd",
+  "committed": false,
+  "deployed": false,
+  "scope": "Migrate the application’s implemented server/client contract to the current observed original client. Local compatibility validation does not establish all official-server gameplay rules.",
+  "previousBuild": "4b854d78ea869acd61008ade02181ecdd4f72866",
+  "currentBuild": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "observation": {
+    "observedAtUtc": "2026-12-07T04:44:38.319Z",
+    "observedAtAsiaShanghai": "2026-12-07 12:44:38.319 +08:00",
+    "officialReleaseDateKnown": false,
+    "homepage": {
+      "path": "reference/c9b02d71/evidence/client-update/homepage-response.json",
+      "bytes": 1112,
+      "sha256": "b77c6c84095cfb26870a113c758840eec8c6a24de0c0afc819640efad76d41c6"
+    },
+    "browser": {
+      "path": "reference/c9b02d71/evidence/client-update/browser-observation.json",
+      "bytes": 456,
+      "sha256": "7652522c19a4b44fe494ee1a2b7f51a747b9e923ba26bc7a80236037456a82ee"
+    }
+  },
+  "identity": {
+    "javascript": {
+      "path": "reference/c9b02d71/client.js",
+      "bytes": 133698,
+      "sha256": "d3a7f7633907b6e86a19f1c36924ce6c4d106b8497cf7180b888ae956d3cacc2"
+    },
+    "wasm": {
+      "path": "reference/c9b02d71/client.wasm",
+      "bytes": 9772706,
+      "sha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079"
+    },
+    "manifest": {
+      "path": "reference/client-manifest.json",
+      "bytes": 105551,
+      "sha256": "b9b499f4b86b516eb1db88d73599c018b9acb98a7c0a4e5f14310f5deb573a3e"
+    },
+    "specification": {
+      "path": "protocol/builds/c9b02d71.json",
+      "bytes": 12034,
+      "sha256": "a709c54db3b3bcb8ee07db6b0487b7c7d3cd642a8e2c0ca602885b42922f22b5"
+    },
+    "manifestEntries": 289,
+    "historicalIdentities": {
+      "path": "reference/c9b02d71/evidence/client-update/baseline-identities.json",
+      "bytes": 1239,
+      "sha256": "f40ae41756396db761eb936217e981fda3ba2f024536fedd4c50092d37e440b5"
+    },
+    "historicalFilesUnchanged": 12
+  },
+  "adaptation": {
+    "originalWasmModified": false,
+    "originalJavascriptModified": false,
+    "derivedJavascriptNetworkPatches": 2,
+    "addedClientUi": false,
+    "audit": {
+      "path": "docs/client-adaptations.json",
+      "bytes": 1428,
+      "sha256": "e00145d9d87c5c508d6e44714ae6e99344b03589e5ca33071be7081280a37d39"
+    }
+  },
+  "protocol": {
+    "changes": {
+      "codec": {
+        "multiplier": {
+          "old": 103612,
+          "new": 106321
+        },
+        "increment": {
+          "old": 917,
+          "new": 966
+        },
+        "modulus": {
+          "old": 2147483520,
+          "new": 2147483513
+        },
+        "client_tx_initial": {
+          "old": 299494786,
+          "new": 1556856457
+        },
+        "client_rx_initial": {
+          "old": 4272011393,
+          "new": 1234405768
+        },
+        "client_permutation_seed": {
+          "old": 3627110015,
+          "new": 589504390
+        },
+        "server_permutation_seed": {
+          "old": 3949560704,
+          "new": 911955079
+        },
+        "client_rounds_modulus": {
+          "old": 7,
+          "new": 14
+        },
+        "server_rounds_modulus": {
+          "old": 3,
+          "new": 1
+        },
+        "body_key_bytes": {
+          "old": 5,
+          "new": 4
+        }
+      },
+      "clientCommands": {
+        "renderer_state": {
+          "old": 67,
+          "new": 29
+        },
+        "swap_equipment": {
+          "old": 96,
+          "new": 86
+        },
+        "craft": {
+          "old": 94,
+          "new": 74
+        },
+        "select_loadout": {
+          "old": 41,
+          "new": 90
+        },
+        "equip_from_inventory": {
+          "old": 42,
+          "new": 31
+        },
+        "assign_secondary": {
+          "old": 60,
+          "new": 57
+        },
+        "leave_run": {
+          "old": 85,
+          "new": 23
+        },
+        "unequip_to_inventory": {
+          "old": 90,
+          "new": 97
+        },
+        "ready": {
+          "old": 73,
+          "new": 36
+        },
+        "initialize": {
+          "old": 93,
+          "new": 67
+        },
+        "initialize_reply": {
+          "old": 18,
+          "new": 68
+        },
+        "buy_talent": {
+          "old": 30,
+          "new": 65
+        },
+        "client_environment": {
+          "old": 12,
+          "new": 9
+        },
+        "renderer_scale": {
+          "old": 4,
+          "new": 38
+        },
+        "select_map": {
+          "old": 79,
+          "new": 3
+        },
+        "refund_talent": {
+          "old": 70,
+          "new": 72
+        },
+        "settings": {
+          "old": 24,
+          "new": 51
+        },
+        "input": {
+          "old": 7,
+          "new": 83
+        },
+        "nickname": {
+          "old": 19,
+          "new": 25
+        },
+        "exit_status": {
+          "old": 23,
+          "new": 7
+        },
+        "fingerprint": {
+          "old": 44,
+          "new": 27
+        },
+        "continue_after_death": {
+          "old": 22,
+          "new": 40
+        },
+        "chat": {
+          "old": 9,
+          "new": 94
+        },
+        "reset_talents": {
+          "old": 84,
+          "new": 61
+        },
+        "passkey_challenge": {
+          "old": 76,
+          "new": 70
+        },
+        "passkey_create": {
+          "old": 47,
+          "new": 17
+        },
+        "passkey_get": {
+          "old": 38,
+          "new": 82
+        },
+        "world_loaded": {
+          "old": 29,
+          "new": 76
+        }
+      },
+      "serverCommands": {
+        "identity": {
+          "old": 66,
+          "new": 99
+        },
+        "profile": {
+          "old": 39,
+          "new": 34
+        },
+        "notice": {
+          "old": 78,
+          "new": 13
+        },
+        "pickup_notice": {
+          "old": 80,
+          "new": 88
+        },
+        "settings": {
+          "old": 24,
+          "new": 51
+        },
+        "initialize": {
+          "old": 18,
+          "new": 68
+        },
+        "craft_result": {
+          "old": 21,
+          "new": 6
+        },
+        "warp_start": {
+          "old": 98,
+          "new": 0
+        },
+        "warp_end": {
+          "old": 14,
+          "new": 24
+        },
+        "lightning_arc": {
+          "old": 49,
+          "new": 85
+        },
+        "hit_flash": {
+          "old": 58,
+          "new": 91
+        },
+        "combat_number": {
+          "old": 36,
+          "new": 53
+        },
+        "passkey_challenge": {
+          "old": 45,
+          "new": 20
+        },
+        "passkey_unknown": {
+          "old": 68,
+          "new": 15
+        },
+        "passkey_failed": {
+          "old": 61,
+          "new": 43
+        }
+      },
+      "entityHeader": {
+        "xor_mask": {
+          "old": 226,
+          "new": 243
+        },
+        "full": {
+          "old": 1,
+          "new": 32
+        },
+        "arriving": {
+          "old": 8,
+          "new": 64
+        },
+        "skip_component_list": {
+          "old": 2,
+          "new": 1
+        },
+        "component_bitmask": {
+          "old": 64,
+          "new": 8
+        },
+        "extended": {
+          "old": 32,
+          "new": 4
+        }
+      },
+      "entityComponents": {
+        "player": {
+          "old": 2,
+          "new": 4
+        },
+        "health": {
+          "old": 3,
+          "new": 5
+        },
+        "transform": {
+          "old": 4,
+          "new": 6
+        },
+        "petal": {
+          "old": 5,
+          "new": 7
+        },
+        "recharge": {
+          "old": 6,
+          "new": 3
+        },
+        "style": {
+          "old": 7,
+          "new": 2
+        },
+        "region": {
+          "old": 8,
+          "new": 27
+        },
+        "mob_state": {
+          "old": 9,
+          "new": 8
+        },
+        "view": {
+          "old": 10,
+          "new": 11
+        },
+        "mob": {
+          "old": 11,
+          "new": 16
+        },
+        "effects": {
+          "old": 12,
+          "new": 9
+        },
+        "name": {
+          "old": 13,
+          "new": 23
+        },
+        "projectile": {
+          "old": 15,
+          "new": 24
+        },
+        "loot": {
+          "old": 16,
+          "new": 18
+        },
+        "clock": {
+          "old": 17,
+          "new": 13
+        },
+        "marker": {
+          "old": 19,
+          "new": 28
+        },
+        "segment": {
+          "old": 25,
+          "new": 12
+        },
+        "portal": {
+          "old": 27,
+          "new": 22
+        },
+        "attachment": {
+          "old": 28,
+          "new": 26
+        }
+      },
+      "entityFields": {
+        "slot_counter": {
+          "old": {
+            "id": 29,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 10,
+            "type": "varuint"
+          }
+        },
+        "slot_flags": {
+          "old": {
+            "id": 30,
+            "type": "B"
+          },
+          "new": {
+            "id": 5,
+            "type": "B"
+          }
+        },
+        "slot_recharge": {
+          "old": {
+            "id": 26,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 6,
+            "type": "varuint"
+          }
+        },
+        "slot_health": {
+          "old": {
+            "id": 27,
+            "type": "B"
+          },
+          "new": {
+            "id": 8,
+            "type": "B"
+          }
+        },
+        "slot_petals": {
+          "old": {
+            "id": 28,
+            "type": "indexed_handles8"
+          },
+          "new": {
+            "id": 7,
+            "type": "indexed_handles8"
+          }
+        },
+        "slot_index": {
+          "old": {
+            "id": 25,
+            "type": "B"
+          },
+          "new": {
+            "id": 9,
+            "type": "B"
+          }
+        },
+        "radius": {
+          "old": {
+            "id": 2,
+            "type": "f"
+          },
+          "new": {
+            "id": 1,
+            "type": "f"
+          }
+        },
+        "petal_descriptor": {
+          "old": {
+            "id": 23,
+            "type": "descriptor"
+          },
+          "new": {
+            "id": 32,
+            "type": "descriptor"
+          }
+        },
+        "petal_flags": {
+          "old": {
+            "id": 24,
+            "type": "B"
+          },
+          "new": {
+            "id": 31,
+            "type": "B"
+          }
+        },
+        "health": {
+          "old": {
+            "id": 17,
+            "type": "B"
+          },
+          "new": {
+            "id": 25,
+            "type": "B"
+          }
+        },
+        "shield": {
+          "old": {
+            "id": 18,
+            "type": "B"
+          },
+          "new": {
+            "id": 26,
+            "type": "B"
+          }
+        },
+        "health_flags": {
+          "old": {
+            "id": 16,
+            "type": "B"
+          },
+          "new": {
+            "id": 24,
+            "type": "B"
+          }
+        },
+        "gaze": {
+          "old": {
+            "id": 6,
+            "type": "B"
+          },
+          "new": {
+            "id": 11,
+            "type": "B"
+          }
+        },
+        "flower_flags": {
+          "old": {
+            "id": 4,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 13,
+            "type": "varuint"
+          }
+        },
+        "equipment": {
+          "old": {
+            "id": 10,
+            "type": "equipment"
+          },
+          "new": {
+            "id": 18,
+            "type": "equipment"
+          }
+        },
+        "talents": {
+          "old": {
+            "id": 8,
+            "type": "bytes14"
+          },
+          "new": {
+            "id": 17,
+            "type": "bytes14"
+          }
+        },
+        "render_layer": {
+          "old": {
+            "id": 32,
+            "type": "B"
+          },
+          "new": {
+            "id": 3,
+            "type": "B"
+          }
+        },
+        "render_flags": {
+          "old": {
+            "id": 31,
+            "type": "B"
+          },
+          "new": {
+            "id": 4,
+            "type": "B"
+          }
+        },
+        "position_x": {
+          "old": {
+            "id": 20,
+            "type": "f"
+          },
+          "new": {
+            "id": 30,
+            "type": "f"
+          }
+        },
+        "position_y": {
+          "old": {
+            "id": 21,
+            "type": "f"
+          },
+          "new": {
+            "id": 27,
+            "type": "f"
+          }
+        },
+        "angle": {
+          "old": {
+            "id": 22,
+            "type": "H"
+          },
+          "new": {
+            "id": 29,
+            "type": "H"
+          }
+        },
+        "projectile_flags": {
+          "old": {
+            "id": 57,
+            "type": "B"
+          },
+          "new": {
+            "id": 95,
+            "type": "B"
+          }
+        },
+        "projectile_type": {
+          "old": {
+            "id": 56,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 94,
+            "type": "varuint"
+          }
+        },
+        "mob_state": {
+          "old": {
+            "id": 36,
+            "type": "B"
+          },
+          "new": {
+            "id": 33,
+            "type": "B"
+          }
+        },
+        "petal_owner": {
+          "old": {
+            "id": 102,
+            "type": "I"
+          },
+          "new": {
+            "id": 99,
+            "type": "I"
+          }
+        },
+        "attached_source": {
+          "old": {
+            "id": 101,
+            "type": "I"
+          },
+          "new": {
+            "id": 98,
+            "type": "I"
+          }
+        },
+        "effect_flags": {
+          "old": {
+            "id": 48,
+            "type": "H"
+          },
+          "new": {
+            "id": 34,
+            "type": "H"
+          }
+        },
+        "status_labels": {
+          "old": {
+            "id": 51,
+            "type": "status_labels"
+          },
+          "new": {
+            "id": 36,
+            "type": "status_labels"
+          }
+        },
+        "mob_descriptor": {
+          "old": {
+            "id": 46,
+            "type": "descriptor"
+          },
+          "new": {
+            "id": 62,
+            "type": "descriptor"
+          }
+        },
+        "mob_flags": {
+          "old": {
+            "id": 47,
+            "type": "B"
+          },
+          "new": {
+            "id": 63,
+            "type": "B"
+          }
+        },
+        "web_flags": {
+          "old": {
+            "id": 55,
+            "type": "B"
+          },
+          "new": {
+            "id": 59,
+            "type": "B"
+          }
+        },
+        "view_zoom": {
+          "old": {
+            "id": 45,
+            "type": "f"
+          },
+          "new": {
+            "id": 49,
+            "type": "f"
+          }
+        },
+        "camera_x": {
+          "old": {
+            "id": 43,
+            "type": "f"
+          },
+          "new": {
+            "id": 50,
+            "type": "f"
+          }
+        },
+        "view_flags": {
+          "old": {
+            "id": 39,
+            "type": "B"
+          },
+          "new": {
+            "id": 47,
+            "type": "B"
+          }
+        },
+        "death_source": {
+          "old": {
+            "id": 37,
+            "type": "death_source"
+          },
+          "new": {
+            "id": 46,
+            "type": "death_source"
+          }
+        },
+        "view_follow": {
+          "old": {
+            "id": 42,
+            "type": "I"
+          },
+          "new": {
+            "id": 52,
+            "type": "I"
+          }
+        },
+        "camera_y": {
+          "old": {
+            "id": 40,
+            "type": "f"
+          },
+          "new": {
+            "id": 45,
+            "type": "f"
+          }
+        },
+        "map_resource": {
+          "old": {
+            "id": 34,
+            "type": "pair"
+          },
+          "new": {
+            "id": 101,
+            "type": "pair"
+          }
+        },
+        "name": {
+          "old": {
+            "id": 54,
+            "type": "string"
+          },
+          "new": {
+            "id": 92,
+            "type": "string"
+          }
+        },
+        "name_metadata": {
+          "old": {
+            "id": 53,
+            "type": "string"
+          },
+          "new": {
+            "id": 93,
+            "type": "string"
+          }
+        },
+        "unix_seconds": {
+          "old": {
+            "id": 65,
+            "type": "d"
+          },
+          "new": {
+            "id": 57,
+            "type": "d"
+          }
+        },
+        "monotonic_milliseconds": {
+          "old": {
+            "id": 63,
+            "type": "d"
+          },
+          "new": {
+            "id": 56,
+            "type": "d"
+          }
+        },
+        "segment_leader": {
+          "old": {
+            "id": 94,
+            "type": "I"
+          },
+          "new": {
+            "id": 53,
+            "type": "I"
+          }
+        },
+        "portal_color": {
+          "old": {
+            "id": 100,
+            "type": "rgb"
+          },
+          "new": {
+            "id": 91,
+            "type": "rgb"
+          }
+        },
+        "loot_descriptor": {
+          "old": {
+            "id": 60,
+            "type": "loot_descriptor"
+          },
+          "new": {
+            "id": 66,
+            "type": "loot_descriptor"
+          }
+        },
+        "loot_flags": {
+          "old": {
+            "id": 59,
+            "type": "B"
+          },
+          "new": {
+            "id": 67,
+            "type": "B"
+          }
+        },
+        "loot_count": {
+          "old": {
+            "id": 58,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 65,
+            "type": "varuint"
+          }
+        }
+      },
+      "fullGeometry": {
+        "components": {
+          "old": [
+            1,
+            4
+          ],
+          "new": [
+            1,
+            6
+          ]
+        },
+        "componentMask": {
+          "old": 9,
+          "new": 33
+        },
+        "layout": {
+          "old": "4b854d78",
+          "new": "c9b02d71"
+        },
+        "acceptedMasks": {
+          "old": [
+            32,
+            9,
+            134217821,
+            134225997,
+            134220877,
+            134483021,
+            134221133
+          ],
+          "new": [
+            33
+          ]
+        },
+        "members": {
+          "old": [
+            {
+              "name": "radius_flags",
+              "type": "B"
+            },
+            {
+              "name": "radius",
+              "type": "f"
+            },
+            {
+              "name": "parent",
+              "type": "I"
+            },
+            {
+              "name": "x",
+              "type": "f"
+            },
+            {
+              "name": "y",
+              "type": "f"
+            },
+            {
+              "name": "angle",
+              "type": "H"
+            }
+          ],
+          "new": [
+            {
+              "name": "radius",
+              "type": "f"
+            },
+            {
+              "name": "radius_flags",
+              "type": "B"
+            },
+            {
+              "name": "y",
+              "type": "f"
+            },
+            {
+              "name": "parent",
+              "type": "I"
+            },
+            {
+              "name": "angle",
+              "type": "H"
+            },
+            {
+              "name": "x",
+              "type": "f"
+            }
+          ]
+        }
+      }
+    },
+    "clientCommandCount": 28,
+    "serverApplicationCommandCount": 15,
+    "namedFieldCount": 47,
+    "componentCount": 21,
+    "outerOpcodesChanged": false,
+    "bodyKeyBytes": {
+      "old": 5,
+      "new": 4
+    },
+    "nonReservedFramePrngSteps": {
+      "old": 6,
+      "new": 5
+    },
+    "fixedU32": {
+      "oldRotateRight": 0,
+      "newRotateRight": 17,
+      "encode": "ROTL32(value,17), then little-endian u32",
+      "decode": "ROTR32(read_u32le(),17)",
+      "scope": [
+        "entity and deleted handles",
+        "references",
+        "typed u32 state and telemetry",
+        "hit/combat typed I fields"
+      ],
+      "excluded": [
+        "raw component masks",
+        "physical/compression lengths",
+        "varuint",
+        "u16",
+        "f32 and f64 bit patterns"
+      ],
+      "audit": {
+        "path": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json",
+        "bytes": 7722,
+        "sha256": "fb3bfc5590beffa12c67af42d73ffd483463b1f52187974678f5040b9505cda6"
+      }
+    },
+    "snapshot": {
+      "entityPrefixAfterDeletionHandles": {
+        "old": 1,
+        "new": 2
+      },
+      "reservedByteBeforeDeletionHandles": 1,
+      "emptyEntityBlockBytes": {
+        "old": 7,
+        "new": 8
+      },
+      "trailerBytesOutsideBlock": 2,
+      "originalReaderSamples": {
+        "path": "reference/c9b02d71/evidence/protocol/world-runtime-samples.json",
+        "bytes": 4730,
+        "sha256": "c780d7f257ff76c19dba371a5e06200976d41eabd044de7fcdedbea2d4a27ab3"
+      },
+      "misalignmentTrace": {
+        "path": "reference/c9b02d71/evidence/runtime/browser-reader-misalignment.json.gz",
+        "bytes": 5914,
+        "sha256": "89fc911818b7e8fe21139733bd3eb95e83c98423002542604c0bbeda03d39d05"
+      },
+      "alignedTrace": {
+        "path": "reference/c9b02d71/evidence/runtime/browser-reader-aligned.json.gz",
+        "bytes": 6167,
+        "sha256": "881dd72c30f080e160b4f48bfc09e1543cc474162211e28d101ee701b8f8a699"
+      }
+    },
+    "profileVersion": 12,
+    "profileStructureChanged": false,
+    "inputPayloadStructureChanged": false,
+    "nativeDispatcher": {
+      "implemented": 15,
+      "knownBoundary": 15,
+      "opaque": 8,
+      "inventory": {
+        "path": "protocol/inventory/c9b02d71.json",
+        "bytes": 32677,
+        "sha256": "b4b8c29d34413e955b5c3a4881836434049bb7e4309eb49b0f1851f928d8ba30"
+      }
+    },
+    "warpStart": "0 is an execution-verified alias of the original default transition branch; no unique official opcode was established.",
+    "supportedFullGeometryMasks": [
+      33
+    ],
+    "unsupportedFullGeometry": "Other compound full masks are explicitly rejected. The application uses minimal full geometry plus supported sparse fields.",
+    "originalFunctionSamples": {
+      "path": "reference/c9b02d71/evidence/protocol/protocol-runtime-samples.json",
+      "bytes": 100405,
+      "sha256": "23681ac4295bccab30fc62410a7e2a8ee51bebed971770225da8ab926b0ec32d"
+    },
+    "summary": {
+      "path": "reference/c9b02d71/evidence/protocol/protocol-summary.json",
+      "bytes": 26121,
+      "sha256": "a20071bccce84643f17a6ac9358363ca668738da84888d8b28bbe133b1a3e392"
+    }
+  },
+  "content": {
+    "comparison": {
+      "path": "reference/c9b02d71/evidence/content-update/content-comparison.json",
+      "bytes": 8398,
+      "sha256": "5a1f5dc231de56b912d6f0c27e528d020f6c423cdb2cd41451094de110edd5c8"
+    },
+    "embeddedResources": 266,
+    "identicalResources": 251,
+    "changedLocalizedFiles": 15,
+    "maps": 29,
+    "mapsAndTilesUnchanged": true,
+    "mobsExportUnchanged": 73,
+    "talentsExportUnchanged": 96,
+    "petalsExported": 118,
+    "airAura": {
+      "petalId": 48,
+      "minimumRarity": 8,
+      "metadataPreserved": true,
+      "serverAuraImplemented": false,
+      "unknown": [
+        "range",
+        "recipients",
+        "teams",
+        "stacking",
+        "refresh rules"
+      ],
+      "audit": {
+        "path": "reference/c9b02d71/evidence/content-update/air-aura-audit.json",
+        "bytes": 2487,
+        "sha256": "ce869e91f7b24ba4ea44ebae95b00d51cfaf3b14bdba07d1923df7c2a355c29e"
+      }
+    },
+    "flyRenderer": {
+      "changed": true,
+      "newScale": "wireRadius / 17.5",
+      "combinationsVerified": 45,
+      "simulationRadiusChanged": false,
+      "evidence": {
+        "path": "reference/c9b02d71/evidence/runtime/fly-render.json",
+        "bytes": 81548,
+        "sha256": "2fc094ce1ab85188366439b5860e8bd75b67815f3c8f338a76be4095f2b536ef"
+      }
+    }
+  },
+  "runtime": {
+    "layout": {
+      "path": "reference/c9b02d71/evidence/runtime/runtime-layout.json",
+      "bytes": 70240,
+      "sha256": "a40dfa04405501a69c8ed3164a8150c6c90d04a38c75cab6695bf10a460d91d7"
+    },
+    "staticGlobalsAudited": 32,
+    "functionsAudited": 22,
+    "projectionDestinationsAudited": 30,
+    "levelStats": {
+      "path": "reference/c9b02d71/evidence/runtime/player-level-stats.json",
+      "bytes": 15626,
+      "sha256": "4ba653273c604e98b9afd12d7fdce9ee2dd44f4c3a7f1ef648f94caff1b9d31d"
+    },
+    "baseStatLevels": 56,
+    "xpLevels": 200,
+    "xpBoundaryChecks": 398,
+    "transformParentEntityOffset": 16
+  },
+  "validation": {
+    "status": "passed",
+    "referenceFiles": 289,
+    "protocolBuilds": 5,
+    "unitTests": {
+      "passed": 40,
+      "failed": 0
+    },
+    "recordingTests": {
+      "passed": 84,
+      "failed": 0
+    },
+    "nativeTests": {
+      "passed": 25,
+      "failed": 0
+    },
+    "mapTests": {
+      "passed": 11,
+      "failed": 0
+    },
+    "recorderUnitTests": {
+      "passed": 5,
+      "failed": 0
+    },
+    "codec": {
+      "observed": 500,
+      "legalExactMatches": 476,
+      "explicitPolicyRejections": 24,
+      "fixture": {
+        "path": "docs/protocol/fixtures/codec-original.json",
+        "bytes": 246423,
+        "sha256": "87cad4e9dbf37ff8872b6040284fa6b5493acddce0789f3c788777c047be4acb"
+      }
+    },
+    "browser": {
+      "browser": "158.0.8127.108",
+      "primaryRun": {
+        "status": "failed",
+        "passed": 42,
+        "failed": 1,
+        "total": 43,
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/browser/report.json",
+          "bytes": 250314,
+          "sha256": "d3413188d4b3b0aed304675528956a9256eaeed5f6b2b66ebd0c3bb88d9089d1"
+        }
+      },
+      "targetedRerun": {
+        "status": "passed",
+        "passed": 1,
+        "failed": 0,
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/dandelion/report.json",
+          "bytes": 7033,
+          "sha256": "d05e281456eeac9f0f8fcb0aa0e671aacc82881f345b544b441cace94a1cd67d"
+        }
+      },
+      "finalUniqueCases": 43,
+      "finalPassed": 43,
+      "finalFailed": 0,
+      "resolvedCases": {
+        "W3-map-training_grounds": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-map-garden": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-map-desert": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-map-ocean": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-map-jungle": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-map-ant_hell": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-map-sewers": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-map-factory": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-rescue": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-checkpoint": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-static-edges": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-portals": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-transfer-reconnect": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-recorded-dandelion": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/dandelion/report.json"
+        },
+        "W2-recorded-poison": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-recorded-shovel": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-mob-health": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-recorded-native": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-flower-mobs": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W3-gallery": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-abandon": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-01": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-02": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-03": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-04": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-drop-flight": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-05": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-06": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-07": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-08": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-boot": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-start": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-chat": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-idle": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-identity": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-discovery-failure": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-reconnect": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-world": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-unconfirmed": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-rebuild": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W1-wrong-build": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-G2": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        },
+        "W2-G3": {
+          "status": "passed",
+          "run": "reference/c9b02d71/evidence/client-update/validation/browser/report.json"
+        }
+      },
+      "testCorrection": "The death burst legitimately knocks the flower back after the approach and petal hit. Check the captured pre-contact approach and the live attack state separately; retain all seed-handle, attachment, death-burst and projectile-motion assertions.",
+      "initialFailure": {
+        "path": "reference/c9b02d71/evidence/client-update/validation/dandelion/initial-failure.json.gz",
+        "bytes": 292012,
+        "sha256": "2c8066c98aeb48783f4311a83beebf0632dc3ea42a8e0c6f4f84fb501dc77e17"
+      },
+      "rerunState": {
+        "path": "reference/c9b02d71/evidence/client-update/validation/dandelion/state.json.gz",
+        "bytes": 400246,
+        "sha256": "65ceb4b84eaa2324936559038874f9ec82eb5f551211e6e1af162a08951f0c04"
+      }
+    },
+    "specialty": {
+      "probe": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/probe/report.json",
+          "bytes": 32489,
+          "sha256": "dd0ae87ea7b365524e61fa1ce2fdabe2cb30857c84d7ece24552813bd38cd673"
+        }
+      },
+      "nickname": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/nickname/report.json",
+          "bytes": 2440,
+          "sha256": "2942dd835d6217470c607dbb1e0e721b04a573c4708c9c0f905a3df2a98d8819"
+        }
+      },
+      "faces": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/faces/report.json",
+          "bytes": 25146,
+          "sha256": "a338e1ecf2744988f38e96a5b5bdc9b282a97b65adc047026213b1897b728110"
+        }
+      },
+      "wearables": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/wearables/report.json",
+          "bytes": 2297,
+          "sha256": "38fa3b7b0a75f9da40bd27c3ac3b44118b3b33a81d72585f3435fd02dadeea94"
+        }
+      },
+      "economy": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/economy/report.json",
+          "bytes": 803,
+          "sha256": "d275333007eae36884ddd6bb55f529671ee61f07d7fcab80e6ca9b8f98a4fca5"
+        }
+      },
+      "talents": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/talents/report.json",
+          "bytes": 411,
+          "sha256": "5572773bb2306aea7d466c9b94b9e4d78c67cd064195a90f99dc1648d9b3ee00"
+        }
+      },
+      "passkey": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/passkey/report.json",
+          "bytes": 32021,
+          "sha256": "13ff8af7d9bab284237bb998809a310818d1dc6e42fd766d17278226452e7ab7"
+        }
+      },
+      "recorder": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/recorder/report.json",
+          "bytes": 150,
+          "sha256": "3f4e41e9b0120057e07bdfbdc9754d6b90bef3f8d0038aa34ab60d30f836066d"
+        }
+      },
+      "standalone": {
+        "status": "passed",
+        "report": {
+          "path": "reference/c9b02d71/evidence/client-update/validation/standalone/report.json",
+          "bytes": 9731,
+          "sha256": "c6f2e9c10e68f42e4306d1b0db3db69c4a4e50a1be95e25ecc41bf5cedb3b6cb"
+        }
+      }
+    },
+    "evidenceIndex": {
+      "path": "reference/c9b02d71/evidence/client-update/validation/index.json",
+      "bytes": 20207,
+      "sha256": "02c3c43ee036c7e63e7fafbf564398604dad12a924c34b4a255a03160815a1ac"
+    },
+    "rawReportReleaseMetadata": "Raw reports retain the releaseStatus read at process startup. The final outcome here comes from the actual case results plus the explicitly recorded targeted rerun.",
+    "inputHashesScope": "Validation index input hashes describe the final working tree at archive time. Initial reports predate the Dandelion assertion timing correction and source-comment cleanup; production protocol behavior was unchanged by those final edits."
+  },
+  "limitations": [
+    "Eternal Air’s new aura description does not establish server range, recipients, stacking or refresh rules. Existing numeric self-radius simulation is retained; aura gameplay is not claimed implemented.",
+    "The native command inventory includes 15 implemented, 15 known-boundary and 8 opaque branches. Knowing a parse boundary is not a business implementation.",
+    "Compound full entity masks other than 33 are unsupported until independently audited for this build.",
+    "Original-function boundary probes do not prove every native visual effect. Actual UI acceptance is limited to recorded original-browser cases.",
+    "Assembler remains a placeholder and the drop-chance ABI is not recovered.",
+    "No official-server game-session capture was used to infer the new Air aura rules; local developer fixtures validate compatibility with the application, not complete official gameplay equivalence."
+  ]
+}

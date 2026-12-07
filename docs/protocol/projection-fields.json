@@ -1,902 +1,1372 @@
 {
   "schemaVersion": 2,
   "kind": "projection-field-dictionary",
-  "buildHash": "4b854d78ea869acd61008ade02181ecdd4f72866",
-  "wasmSha256": "7d6966e957e9aab1ad1a084cac416002f1ec402a361933017fad4f2c6615203d",
-  "watSha256": "082db3be701226dd5387f9d62efbd035398fc7cc1de9c8b8a182a7fb60a561c7",
+  "buildHash": "c9b02d71bd011d0b9e33907249e177901f06351b",
+  "wasmSha256": "e6378379734262f2f264a5174fb98682aad96ae79ee98b687af23cd353e4b079",
+  "watSha256": "740b857ce9bad8edd2fc5bcbe0646b7b2db3e825d15c88c34121ede3be0444fb",
   "tool": "WABT 1.0.42 wasm2wat",
-  "scope": "47 named sparse fields verified against original decoder destinations and independent consumers; all 30 components have a numeric inventory.",
-  "baselineDictionary": "reference/4b854d78/evidence/migration/baseline-docs/docs/protocol/projection-fields.json",
-  "semanticCorrections": "reference/4b854d78/evidence/migration/entity-schema-audit.json Primary nickname old48/+12 -> new54/+24 is independently selected by HUD f2068/f2346; the other string is53/+12. Same component offsets do not preserve string roles.",
+  "scope": "47 named application sparse fields and 21 named component installers reviewed against the current original Wasm. Other native branches remain outside the local server projection.",
+  "baselineDictionary": "reference/c9b02d71/evidence/client-update/baseline-docs/docs/protocol/projection-fields.json",
   "tagEncoding": {
     "kind": "positive delta XOR1 varuint",
     "xor": 1,
     "terminatorRaw": 1
   },
   "entityHeader": {
-    "xor": 226,
+    "xor": 243,
     "decodedBits": {
-      "full": 1,
-      "arriving": 8,
-      "skipComponentList": 2,
-      "componentU32BitmaskMode": 64,
-      "extended": 32
+      "xor_mask": 243,
+      "full": 32,
+      "arriving": 64,
+      "skip_component_list": 1,
+      "component_bitmask": 8,
+      "extended": 4
     },
     "wireValues": {
-      "sparse": 226,
-      "full": 227,
-      "fullArriving": 235
+      "sparse": 243,
+      "full": 211,
+      "fullArriving": 147
     }
   },
   "initialFullEntity": {
     "helper": "full_transform_entity",
     "componentIds": [
       1,
-      4
+      6
     ],
-    "componentStreamHex": "000201",
-    "equivalentFixedU32ComponentMask": 9,
-    "componentMaskEvidence": {
-      "reader": "f1949",
-      "artifact": "reference/4b854d78/evidence/migration/entity-schema-audit.json",
-      "observation": "Fixed little-endian u32; bit0 installs radius and bit3 installs transform."
-    },
+    "componentStreamHex": "000401",
+    "equivalentFixedU32ComponentMask": 33,
+    "componentMaskEvidence": "reference/c9b02d71/evidence/protocol/projection-fields.json",
     "body": [
       {
-        "componentId": 1,
-        "wireType": "u8",
-        "meaning": "radius flags",
-        "localValue": 0
+        "name": "radius",
+        "type": "f"
       },
       {
-        "componentId": 1,
-        "wireType": "f32le",
-        "meaning": "radius"
+        "name": "radius_flags",
+        "type": "B"
       },
       {
-        "componentId": 4,
-        "wireType": "u32le-handle",
-        "meaning": "parent"
+        "name": "y",
+        "type": "f"
       },
       {
-        "componentId": 4,
-        "wireType": "f32le",
-        "meaning": "x"
+        "name": "parent",
+        "type": "I",
+        "valueEncoding": "application_u32_rotl17"
       },
       {
-        "componentId": 4,
-        "wireType": "f32le",
-        "meaning": "y"
+        "name": "angle",
+        "type": "H"
       },
       {
-        "componentId": 4,
-        "wireType": "u16le",
-        "meaning": "angle"
+        "name": "x",
+        "type": "f"
       }
     ],
     "recordingAcceptedMasks": [
-      32,
-      9,
-      134217821,
-      134225997,
-      134220877,
-      134483021,
-      134221133
+      33
     ],
-    "limitations": [
-      "Only radius+transform full schema is emitted by the server.",
-      "The recording reader additionally accepts seven reviewed full masks and rejects unsupported extended effect payloads.",
-      "Initial full radius seeds interpolation; other presentation components are installed by sparse fields."
-    ]
+    "limitations": "Only minimal radius+transform full records are accepted. Compound component masks require an independent c9b02d71 full reader and are rejected until audited.",
+    "componentMaskValueEncoding": "raw_u32le"
   },
   "fields": [
     {
-      "name": "radius",
-      "wireType": "f32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 2,
-      "previousBuildId": 7,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          28245,
-          28358
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "flower_flags",
-      "wireType": "varuint",
-      "status": "original-reader-and-consumer-checked",
-      "id": 4,
-      "previousBuildId": 21,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          28643,
-          29036
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "gaze",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 6,
-      "previousBuildId": 20,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          29365,
-          29411
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "talents",
-      "wireType": "bytes14",
-      "status": "original-reader-and-consumer-checked",
-      "id": 8,
-      "previousBuildId": 26,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          29459,
-          29549
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "equipment",
-      "wireType": "equipment",
-      "status": "original-reader-and-consumer-checked",
-      "payload": "one-based nested descriptor indices with the shared XOR-1 delta and raw1 terminator; descriptors omit rarity for type0",
-      "id": 10,
-      "previousBuildId": 27,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          29597,
-          30019
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "health_flags",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 16,
-      "previousBuildId": 3,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          30688,
-          30734
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "health",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 17,
-      "previousBuildId": 4,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          30735,
-          30781
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "shield",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 18,
-      "previousBuildId": 5,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          30782,
-          30828
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "position_x",
-      "wireType": "f32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 20,
-      "previousBuildId": 17,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31096,
-          31177
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "position_y",
-      "wireType": "f32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 21,
-      "previousBuildId": 15,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31178,
-          31259
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "angle",
-      "wireType": "u16",
-      "status": "original-reader-and-consumer-checked",
-      "id": 22,
-      "previousBuildId": 16,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31260,
-          31340
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "petal_descriptor",
-      "wireType": "descriptor",
-      "status": "original-reader-and-consumer-checked",
-      "payload": "varuint type; rarity u8 is present only when decoded type is nonzero",
-      "id": 23,
-      "previousBuildId": 19,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31341,
-          31354
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "petal_flags",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 24,
-      "previousBuildId": 18,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31355,
-          31401
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "slot_index",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 25,
-      "previousBuildId": 10,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31402,
-          31448
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "slot_recharge",
-      "wireType": "varuint",
-      "status": "original-reader-and-consumer-checked",
-      "id": 26,
-      "previousBuildId": 9,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31449,
-          31776
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "slot_health",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 27,
-      "previousBuildId": 11,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31777,
-          31823
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "slot_petals",
-      "wireType": "indexed_handles8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 28,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          31824,
-          32466
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      },
-      "meaning": "Positive-cumulative-delta-XOR1 indices 1..8 update the corresponding slot petal entity handles; zero handle clears one reference. The full slot component serializes all eight handles in order.",
-      "previousBuildId": 12
-    },
-    {
       "name": "slot_counter",
+      "id": 10,
       "wireType": "varuint",
+      "previousBuildId": 29,
       "status": "original-reader-and-consumer-checked",
-      "id": 29,
-      "previousBuildId": 8,
+      "component": "recharge",
+      "componentId": 3,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          32467,
-          32860
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            28911,
+            29304
+          ],
+          "calls": [
+            858
+          ]
+        },
+        "getter": 858,
+        "destinationOffset": 148,
+        "destinationBase": "component getter result"
       }
     },
     {
       "name": "slot_flags",
+      "id": 5,
       "wireType": "u8",
+      "previousBuildId": 30,
       "status": "original-reader-and-consumer-checked",
-      "id": 30,
-      "previousBuildId": 13,
+      "component": "recharge",
+      "componentId": 3,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          32861,
-          32914
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            27790,
+            27843
+          ],
+          "calls": [
+            858
+          ]
+        },
+        "getter": 858,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
       }
     },
     {
-      "name": "render_flags",
-      "wireType": "u8",
+      "name": "slot_recharge",
+      "id": 6,
+      "wireType": "varuint",
+      "previousBuildId": 26,
       "status": "original-reader-and-consumer-checked",
-      "id": 31,
-      "previousBuildId": 2,
+      "component": "recharge",
+      "componentId": 3,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          32915,
-          32961
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            27844,
+            28171
+          ],
+          "calls": [
+            858
+          ]
+        },
+        "getter": 858,
+        "destinationOffset": 14,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "slot_health",
+      "id": 8,
+      "wireType": "u8",
+      "previousBuildId": 27,
+      "status": "original-reader-and-consumer-checked",
+      "component": "recharge",
+      "componentId": 3,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            28817,
+            28863
+          ],
+          "calls": [
+            858
+          ]
+        },
+        "getter": 858,
+        "destinationOffset": 144,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "slot_petals",
+      "id": 7,
+      "wireType": "indexed_handles8",
+      "previousBuildId": 28,
+      "status": "original-reader-and-consumer-checked",
+      "component": "recharge",
+      "componentId": 3,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            28172,
+            28816
+          ],
+          "calls": [
+            858,
+            616
+          ]
+        },
+        "getter": 858,
+        "destinationOffset": null,
+        "destinationBase": "component getter result",
+        "fixedIntegerAudit": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+      },
+      "elementValueEncoding": "application_u32_rotl17"
+    },
+    {
+      "name": "slot_index",
+      "id": 9,
+      "wireType": "u8",
+      "previousBuildId": 25,
+      "status": "original-reader-and-consumer-checked",
+      "component": "recharge",
+      "componentId": 3,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            28864,
+            28910
+          ],
+          "calls": [
+            858
+          ]
+        },
+        "getter": 858,
+        "destinationOffset": 145,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "radius",
+      "id": 1,
+      "wireType": "f32le",
+      "previousBuildId": 2,
+      "status": "original-reader-and-consumer-checked",
+      "component": "radius",
+      "componentId": 1,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            27535,
+            27648
+          ],
+          "calls": [
+            1279,
+            375
+          ]
+        },
+        "getter": 1279,
+        "destinationOffset": 16,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "petal_descriptor",
+      "id": 32,
+      "wireType": "descriptor",
+      "previousBuildId": 23,
+      "status": "original-reader-and-consumer-checked",
+      "component": "petal",
+      "componentId": 7,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            32336,
+            32349
+          ],
+          "calls": [
+            1277,
+            484
+          ]
+        },
+        "getter": 1277,
+        "destinationOffset": 13,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "petal_flags",
+      "id": 31,
+      "wireType": "u8",
+      "previousBuildId": 24,
+      "status": "original-reader-and-consumer-checked",
+      "component": "petal",
+      "componentId": 7,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            32289,
+            32335
+          ],
+          "calls": [
+            1277
+          ]
+        },
+        "getter": 1277,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "health",
+      "id": 25,
+      "wireType": "u8",
+      "previousBuildId": 17,
+      "status": "original-reader-and-consumer-checked",
+      "component": "health",
+      "componentId": 5,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            31681,
+            31727
+          ],
+          "calls": [
+            1117
+          ]
+        },
+        "getter": 1117,
+        "destinationOffset": 13,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "shield",
+      "id": 26,
+      "wireType": "u8",
+      "previousBuildId": 18,
+      "status": "original-reader-and-consumer-checked",
+      "component": "health",
+      "componentId": 5,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            31728,
+            31774
+          ],
+          "calls": [
+            1117
+          ]
+        },
+        "getter": 1117,
+        "destinationOffset": 14,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "health_flags",
+      "id": 24,
+      "wireType": "u8",
+      "previousBuildId": 16,
+      "status": "original-reader-and-consumer-checked",
+      "component": "health",
+      "componentId": 5,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            31634,
+            31680
+          ],
+          "calls": [
+            1117
+          ]
+        },
+        "getter": 1117,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "gaze",
+      "id": 11,
+      "wireType": "u8",
+      "previousBuildId": 6,
+      "status": "original-reader-and-consumer-checked",
+      "component": "player",
+      "componentId": 4,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            29305,
+            29351
+          ],
+          "calls": [
+            656
+          ]
+        },
+        "getter": 656,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "flower_flags",
+      "id": 13,
+      "wireType": "varuint",
+      "previousBuildId": 4,
+      "status": "original-reader-and-consumer-checked",
+      "component": "player",
+      "componentId": 4,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            29399,
+            29792
+          ],
+          "calls": [
+            656
+          ]
+        },
+        "getter": 656,
+        "destinationOffset": 16,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "equipment",
+      "id": 18,
+      "wireType": "equipment",
+      "previousBuildId": 10,
+      "status": "original-reader-and-consumer-checked",
+      "component": "player",
+      "componentId": 4,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            30543,
+            30965
+          ],
+          "calls": [
+            656,
+            484
+          ]
+        },
+        "getter": 656,
+        "destinationOffset": null,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "talents",
+      "id": 17,
+      "wireType": "bytes14",
+      "previousBuildId": 8,
+      "status": "original-reader-and-consumer-checked",
+      "component": "player",
+      "componentId": 4,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            30452,
+            30542
+          ],
+          "calls": [
+            656,
+            394,
+            363
+          ]
+        },
+        "getter": 656,
+        "destinationOffset": 25,
+        "destinationBase": "component getter result"
       }
     },
     {
       "name": "render_layer",
+      "id": 3,
       "wireType": "u8",
+      "previousBuildId": 32,
       "status": "original-reader-and-consumer-checked",
-      "id": 32,
-      "previousBuildId": 1,
+      "component": "style",
+      "componentId": 2,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          32962,
-          33008
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            27696,
+            27742
+          ],
+          "calls": [
+            1278
+          ]
+        },
+        "getter": 1278,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
       }
     },
     {
-      "name": "map_resource",
-      "wireType": "pair",
-      "status": "original-reader-and-consumer-checked",
-      "id": 34,
-      "previousBuildId": 61,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          33200,
-          33267
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "mob_state",
+      "name": "render_flags",
+      "id": 4,
       "wireType": "u8",
+      "previousBuildId": 31,
       "status": "original-reader-and-consumer-checked",
-      "id": 36,
-      "previousBuildId": 78,
+      "component": "style",
+      "componentId": 2,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          33322,
-          33368
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            27743,
+            27789
+          ],
+          "calls": [
+            1278
+          ]
+        },
+        "getter": 1278,
+        "destinationOffset": 13,
+        "destinationBase": "component getter result"
       }
     },
     {
-      "name": "death_source",
-      "wireType": "death_source",
+      "name": "position_x",
+      "id": 30,
+      "wireType": "f32le",
+      "previousBuildId": 20,
       "status": "original-reader-and-consumer-checked",
-      "localSupportedVariants": {
-        "0": "NUL-terminated UTF-8 string",
-        "1": "mob type varuint followed by rarity u8 for nonzero type"
-      },
-      "id": 37,
-      "previousBuildId": 73,
+      "component": "transform",
+      "componentId": 6,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          33369,
-          33376
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            32207,
+            32288
+          ],
+          "calls": [
+            1011
+          ]
+        },
+        "getter": 1011,
+        "destinationOffset": 40,
+        "destinationBase": "component getter result"
       }
     },
     {
-      "name": "view_flags",
+      "name": "position_y",
+      "id": 27,
+      "wireType": "f32le",
+      "previousBuildId": 21,
+      "status": "original-reader-and-consumer-checked",
+      "component": "transform",
+      "componentId": 6,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            31775,
+            31856
+          ],
+          "calls": [
+            1011
+          ]
+        },
+        "getter": 1011,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "angle",
+      "id": 29,
+      "wireType": "u16le",
+      "previousBuildId": 22,
+      "status": "original-reader-and-consumer-checked",
+      "component": "transform",
+      "componentId": 6,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            32126,
+            32206
+          ],
+          "calls": [
+            1011
+          ]
+        },
+        "getter": 1011,
+        "destinationOffset": 32,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "projectile_flags",
+      "id": 95,
       "wireType": "u8",
+      "previousBuildId": 57,
       "status": "original-reader-and-consumer-checked",
-      "id": 39,
-      "previousBuildId": 77,
+      "component": "projectile",
+      "componentId": 24,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          33385,
-          33431
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "camera_y",
-      "wireType": "f32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 40,
-      "previousBuildId": 75,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          33432,
-          33547
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "view_follow",
-      "wireType": "u32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 42,
-      "previousBuildId": 71,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          33556,
-          33746
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "camera_x",
-      "wireType": "f32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 43,
-      "previousBuildId": 70,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          33747,
-          33860
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "view_zoom",
-      "wireType": "f32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 45,
-      "previousBuildId": 72,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          34387,
-          34452
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "mob_descriptor",
-      "wireType": "descriptor",
-      "status": "original-reader-and-consumer-checked",
-      "payload": "varuint type; rarity u8 is present only when decoded type is nonzero",
-      "id": 46,
-      "previousBuildId": 68,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          34453,
-          34466
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "mob_flags",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 47,
-      "previousBuildId": 67,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          34467,
-          34520
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "effect_flags",
-      "wireType": "u16",
-      "status": "original-reader-and-consumer-checked",
-      "id": 48,
-      "previousBuildId": 98,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          34521,
-          34612
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "id": 51,
-      "name": "status_labels",
-      "previousBuildId": 100,
-      "wireType": "status_labels",
-      "status": "original-reader-and-consumer-checked",
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          34745,
-          35265
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "name_metadata",
-      "wireType": "string",
-      "status": "original-reader-and-consumer-checked",
-      "id": 53,
-      "previousBuildId": 49,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          35335,
-          35563
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json",
-        "consumerEvidence": "reference/4b854d78/evidence/migration/nickname-hud.json"
-      }
-    },
-    {
-      "name": "name",
-      "wireType": "string",
-      "status": "original-reader-and-consumer-checked",
-      "id": 54,
-      "previousBuildId": 48,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          35564,
-          35792
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json",
-        "consumerEvidence": "reference/4b854d78/evidence/migration/nickname-hud.json"
-      }
-    },
-    {
-      "name": "web_flags",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 55,
-      "previousBuildId": 33,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          35793,
-          35839
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            51025,
+            51071
+          ],
+          "calls": [
+            1274
+          ]
+        },
+        "getter": 1274,
+        "destinationOffset": 13,
+        "destinationBase": "component getter result"
       }
     },
     {
       "name": "projectile_type",
-      "wireType": "varuint",
-      "status": "original-reader-and-consumer-checked",
-      "id": 56,
-      "previousBuildId": 80,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          35840,
-          36123
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      },
-      "payload": "varuint on wire, narrowed to u8 in the original component"
-    },
-    {
-      "name": "projectile_flags",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 57,
-      "previousBuildId": 79,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          36124,
-          36170
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "loot_count",
-      "wireType": "varuint",
-      "status": "original-reader-and-consumer-checked",
-      "id": 58,
-      "previousBuildId": 64,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          36171,
-          36564
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "loot_flags",
-      "wireType": "u8",
-      "status": "original-reader-and-consumer-checked",
-      "id": 59,
-      "previousBuildId": 66,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          36565,
-          36611
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "loot_descriptor",
-      "wireType": "loot_descriptor",
-      "status": "original-reader-and-consumer-checked",
-      "localSupportedVariants": {
-        "0": "petal descriptor; type0 has no rarity byte"
-      },
-      "limitations": [
-        "Local writer emits only variant0; other variants are not implied by this dictionary."
-      ],
-      "id": 60,
-      "previousBuildId": 65,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          36612,
-          37013
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "monotonic_milliseconds",
-      "wireType": "f64",
-      "status": "original-reader-and-consumer-checked",
-      "id": 63,
-      "previousBuildId": 52,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          37746,
-          37955
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "unix_seconds",
-      "wireType": "f64",
-      "status": "original-reader-and-consumer-checked",
-      "id": 65,
-      "previousBuildId": 53,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          38334,
-          38541
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
       "id": 94,
-      "name": "segment_leader",
-      "previousBuildId": 60,
-      "wireType": "u32",
+      "wireType": "varuint",
+      "previousBuildId": 56,
       "status": "original-reader-and-consumer-checked",
+      "component": "projectile",
+      "componentId": 24,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          49620,
-          49810
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            50741,
+            51024
+          ],
+          "calls": [
+            1274
+          ]
+        },
+        "getter": 1274,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
       }
     },
     {
-      "name": "portal_color",
-      "wireType": "rgb",
+      "name": "mob_state",
+      "id": 33,
+      "wireType": "u8",
+      "previousBuildId": 36,
       "status": "original-reader-and-consumer-checked",
-      "id": 100,
-      "previousBuildId": 97,
+      "component": "mob_state",
+      "componentId": 8,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          52702,
-          52810
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
-      }
-    },
-    {
-      "name": "attached_source",
-      "wireType": "u32",
-      "status": "original-reader-and-consumer-checked",
-      "id": 101,
-      "previousBuildId": 81,
-      "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          52811,
-          53125
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            32350,
+            32396
+          ],
+          "calls": [
+            1588
+          ]
+        },
+        "getter": 1588,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
       }
     },
     {
       "name": "petal_owner",
-      "wireType": "u32",
+      "id": 99,
+      "wireType": "u32le",
+      "previousBuildId": 102,
       "status": "original-reader-and-consumer-checked",
-      "id": 102,
-      "previousBuildId": 82,
+      "component": "attachment",
+      "componentId": 26,
       "source": {
-        "reader": "f1437",
-        "wabtFunctionLines": [
-          53126,
-          53440
-        ],
-        "artifact": "reference/4b854d78/evidence/client-update/protocol-new.wat.gz",
-        "audit": "reference/4b854d78/evidence/migration/entity-schema-audit.json"
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            51772,
+            52088
+          ],
+          "calls": [
+            370,
+            363,
+            362,
+            616
+          ]
+        },
+        "getter": null,
+        "destinationOffset": 152,
+        "destinationBase": "entity",
+        "fixedIntegerAudit": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+      },
+      "valueEncoding": "application_u32_rotl17"
+    },
+    {
+      "name": "attached_source",
+      "id": 98,
+      "wireType": "u32le",
+      "previousBuildId": 101,
+      "status": "original-reader-and-consumer-checked",
+      "component": "attachment",
+      "componentId": 26,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            51455,
+            51771
+          ],
+          "calls": [
+            370,
+            363,
+            362,
+            616
+          ]
+        },
+        "getter": null,
+        "destinationOffset": 140,
+        "destinationBase": "entity",
+        "fixedIntegerAudit": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+      },
+      "valueEncoding": "application_u32_rotl17"
+    },
+    {
+      "name": "effect_flags",
+      "id": 34,
+      "wireType": "u16le",
+      "previousBuildId": 48,
+      "status": "original-reader-and-consumer-checked",
+      "component": "effects",
+      "componentId": 9,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            32397,
+            32488
+          ],
+          "calls": [
+            937,
+            394,
+            363
+          ]
+        },
+        "getter": 937,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "status_labels",
+      "id": 36,
+      "wireType": "status_labels",
+      "previousBuildId": 51,
+      "status": "original-reader-and-consumer-checked",
+      "component": "effects",
+      "componentId": 9,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            32555,
+            33075
+          ],
+          "calls": [
+            937,
+            2424
+          ]
+        },
+        "getter": 937,
+        "destinationOffset": null,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "mob_descriptor",
+      "id": 62,
+      "wireType": "descriptor",
+      "previousBuildId": 46,
+      "status": "original-reader-and-consumer-checked",
+      "component": "mob",
+      "componentId": 16,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            39261,
+            39274
+          ],
+          "calls": [
+            1276,
+            879
+          ]
+        },
+        "getter": 1276,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "mob_flags",
+      "id": 63,
+      "wireType": "u8",
+      "previousBuildId": 47,
+      "status": "original-reader-and-consumer-checked",
+      "component": "mob",
+      "componentId": 16,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            39275,
+            39328
+          ],
+          "calls": [
+            1276
+          ]
+        },
+        "getter": 1276,
+        "destinationOffset": 14,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "web_flags",
+      "id": 59,
+      "wireType": "u8",
+      "previousBuildId": 55,
+      "status": "original-reader-and-consumer-checked",
+      "component": "web",
+      "componentId": 14,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            38893,
+            38939
+          ],
+          "calls": [
+            1586
+          ]
+        },
+        "getter": 1586,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "view_zoom",
+      "id": 49,
+      "wireType": "f32le",
+      "previousBuildId": 45,
+      "status": "original-reader-and-consumer-checked",
+      "component": "view",
+      "componentId": 11,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            36809,
+            36874
+          ],
+          "calls": [
+            751
+          ]
+        },
+        "getter": 751,
+        "destinationOffset": 112,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "camera_x",
+      "id": 50,
+      "wireType": "f32le",
+      "previousBuildId": 43,
+      "status": "original-reader-and-consumer-checked",
+      "component": "view",
+      "componentId": 11,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            36875,
+            36988
+          ],
+          "calls": [
+            751,
+            375
+          ]
+        },
+        "getter": 751,
+        "destinationOffset": 120,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "view_flags",
+      "id": 47,
+      "wireType": "u8",
+      "previousBuildId": 39,
+      "status": "original-reader-and-consumer-checked",
+      "component": "view",
+      "componentId": 11,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            36754,
+            36800
+          ],
+          "calls": [
+            751
+          ]
+        },
+        "getter": 751,
+        "destinationOffset": 80,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "death_source",
+      "id": 46,
+      "wireType": "death_source",
+      "previousBuildId": 37,
+      "status": "original-reader-and-consumer-checked",
+      "component": "view",
+      "componentId": 11,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            36746,
+            36753
+          ],
+          "calls": [
+            751,
+            2422
+          ]
+        },
+        "getter": 751,
+        "destinationOffset": null,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "view_follow",
+      "id": 52,
+      "wireType": "u32le",
+      "previousBuildId": 42,
+      "status": "original-reader-and-consumer-checked",
+      "component": "view",
+      "componentId": 11,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            36997,
+            37189
+          ],
+          "calls": [
+            751,
+            616
+          ]
+        },
+        "getter": 751,
+        "destinationOffset": null,
+        "destinationBase": "component getter result",
+        "fixedIntegerAudit": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+      },
+      "valueEncoding": "application_u32_rotl17"
+    },
+    {
+      "name": "camera_y",
+      "id": 45,
+      "wireType": "f32le",
+      "previousBuildId": 40,
+      "status": "original-reader-and-consumer-checked",
+      "component": "view",
+      "componentId": 11,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            36632,
+            36745
+          ],
+          "calls": [
+            751,
+            375
+          ]
+        },
+        "getter": 751,
+        "destinationOffset": 40,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "map_resource",
+      "id": 101,
+      "wireType": "pair",
+      "previousBuildId": 34,
+      "status": "original-reader-and-consumer-checked",
+      "component": "region",
+      "componentId": 27,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            52143,
+            52210
+          ],
+          "calls": [
+            1115,
+            2411,
+            419
+          ]
+        },
+        "getter": 1115,
+        "destinationOffset": null,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "name",
+      "id": 92,
+      "wireType": "string",
+      "previousBuildId": 54,
+      "status": "original-reader-and-consumer-checked",
+      "component": "name",
+      "componentId": 23,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            50283,
+            50511
+          ],
+          "calls": [
+            1275,
+            372,
+            362
+          ]
+        },
+        "getter": 1275,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "name_metadata",
+      "id": 93,
+      "wireType": "string",
+      "previousBuildId": 53,
+      "status": "original-reader-and-consumer-checked",
+      "component": "name",
+      "componentId": 23,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            50512,
+            50740
+          ],
+          "calls": [
+            1275,
+            372,
+            362
+          ]
+        },
+        "getter": 1275,
+        "destinationOffset": 24,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "unix_seconds",
+      "id": 57,
+      "wireType": "f64le",
+      "previousBuildId": 65,
+      "status": "original-reader-and-consumer-checked",
+      "component": "clock",
+      "componentId": 13,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            38316,
+            38517
+          ],
+          "calls": [
+            370,
+            363,
+            362
+          ]
+        },
+        "getter": null,
+        "destinationOffset": 48,
+        "destinationBase": "ECS owner arena"
+      }
+    },
+    {
+      "name": "monotonic_milliseconds",
+      "id": 56,
+      "wireType": "f64le",
+      "previousBuildId": 63,
+      "status": "original-reader-and-consumer-checked",
+      "component": "clock",
+      "componentId": 13,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            38109,
+            38315
+          ],
+          "calls": [
+            370,
+            363,
+            362
+          ]
+        },
+        "getter": null,
+        "destinationOffset": 40,
+        "destinationBase": "ECS owner arena"
+      }
+    },
+    {
+      "name": "segment_leader",
+      "id": 53,
+      "wireType": "u32le",
+      "previousBuildId": 94,
+      "status": "original-reader-and-consumer-checked",
+      "component": "segment",
+      "componentId": 12,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            37190,
+            37382
+          ],
+          "calls": [
+            1587,
+            616
+          ]
+        },
+        "getter": 1587,
+        "destinationOffset": null,
+        "destinationBase": "component getter result",
+        "fixedIntegerAudit": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json"
+      },
+      "valueEncoding": "application_u32_rotl17"
+    },
+    {
+      "name": "portal_color",
+      "id": 91,
+      "wireType": "rgb",
+      "previousBuildId": 100,
+      "status": "original-reader-and-consumer-checked",
+      "component": "portal",
+      "componentId": 22,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            50174,
+            50282
+          ],
+          "calls": [
+            1585
+          ]
+        },
+        "getter": 1585,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "loot_descriptor",
+      "id": 66,
+      "wireType": "loot_descriptor",
+      "previousBuildId": 60,
+      "status": "original-reader-and-consumer-checked",
+      "component": "loot",
+      "componentId": 18,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            39898,
+            40299
+          ],
+          "calls": [
+            1116,
+            2418
+          ]
+        },
+        "getter": 1116,
+        "destinationOffset": null,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "loot_flags",
+      "id": 67,
+      "wireType": "u8",
+      "previousBuildId": 59,
+      "status": "original-reader-and-consumer-checked",
+      "component": "loot",
+      "componentId": 18,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            40300,
+            40346
+          ],
+          "calls": [
+            1116
+          ]
+        },
+        "getter": 1116,
+        "destinationOffset": 19,
+        "destinationBase": "component getter result"
+      }
+    },
+    {
+      "name": "loot_count",
+      "id": 65,
+      "wireType": "varuint",
+      "previousBuildId": 58,
+      "status": "original-reader-and-consumer-checked",
+      "component": "loot",
+      "componentId": 18,
+      "source": {
+        "artifact": "reference/c9b02d71/client.wasm",
+        "audit": "reference/c9b02d71/evidence/protocol/projection-fields.json",
+        "reader": {
+          "function": 1411,
+          "lines": [
+            39504,
+            39897
+          ],
+          "calls": [
+            1116
+          ]
+        },
+        "getter": 1116,
+        "destinationOffset": 12,
+        "destinationBase": "component getter result"
       }
     }
   ],
   "snapshotTrailer": {
-    "reader": "f1437",
-    "after": "u32le entity handle zero",
-    "emptyHex": "000000000000",
-    "embeddedCommand": "nonzero varuint tick+1 followed by server command; zero ends the stream",
-    "tail": "skip2 u8; command stream; skip2 u8; trailing varuint",
-    "innerReliableKeyAddress": 443728,
-    "evidence": "reference/4b854d78/evidence/migration/snapshot-command-trap.json",
-    "verification": "Original f1554/f1437 command-boundary instructions and first runtime trap establish the one-byte increase; native fresh/replay and versioned recording regression fixtures verify the boundary.",
+    "reader": 1411,
     "separatorBytes": 2,
-    "previousSeparatorBytes": 1,
-    "specConstant": "transport.snapshot_trailer_bytes",
-    "countedInBlockBytes": false
+    "countedInBlockBytes": false,
+    "source": {
+      "bytes": 2,
+      "function": 1411,
+      "lines": [
+        61640,
+        61644
+      ],
+      "countedInBlockBytes": false
+    },
+    "evidence": "reference/c9b02d71/evidence/protocol/protocol-summary.json"
   },
   "cameraProjection": {
     "helper": "camera_delta",
     "apiArgumentOrder": [
-      "view_handle",
       "x",
       "y"
     ],
     "sparseFieldOrder": [
-      40,
-      43
+      45,
+      50
     ],
     "wireValueOrder": [
-      "y_f32le",
-      "x_f32le"
+      "y",
+      "x"
     ],
-    "fieldTagBytesHex": [
-      "29",
-      "02",
-      "01"
-    ],
-    "limitations": [
-      "A followed handle alone does not initialize the camera target."
-    ]
+    "fieldTagBytesHex": "2c04",
+    "evidence": "reference/c9b02d71/evidence/protocol/projection-fields.json"
   },
   "mapResources": {
     "ids": [
@@ -1021,17 +1491,66 @@
         "name": "br/victory"
       }
     ],
-    "snapshot": "reference/4b854d78/embedded/maps",
+    "snapshot": "reference/c9b02d71/embedded/",
     "limitations": [
       "Map IDs are separate from entity-field IDs.",
       "Geometry must use frozen current resources and server world data."
     ]
   },
   "limitations": [
-    "Static decoder evidence does not establish official server rules.",
-    "Health/shield, camera axes, link roles, clocks, mob_state and Web use consumer-verified mappings; shape-only matching is insufficient.",
-    "Archived baseline dictionaries retain their original build identities and are not current protocol definitions."
+    "Compound full component layouts remain unclaimed; acceptedMasks contains 33 only.",
+    "The original sparse dispatcher has 117 branches; only the 47 application fields are named here.",
+    "Local interoperability tests do not establish official server simulation rules."
   ],
-  "specification": "protocol/builds/4b854d78.json",
-  "entityInventory": "docs/protocol/entity-components.json"
+  "specification": "protocol/builds/c9b02d71.json",
+  "entityInventory": "docs/protocol/entity-components.json",
+  "consumerNotes": [
+    "transform f2592/f2593/f454 confirms raw12=y and raw40=x; world-reader execution confirms parent entity pointer+16, with its associated list node+24.",
+    "view f1920 interpolation consumers confirm raw120=cameraX and raw40=cameraY.",
+    "new recharge UI f2044 confirms health144 and slot index145.",
+    "name HUD f2048 uses name+12; metadata occupies +24.",
+    "unix time consumers f2598/f1096 read owner+48 in a 43200 second cycle.",
+    "Portal RGB destination stores 12,14,13 preserve the original RGB wire ordering.",
+    "Entity registry slot/generation operations use decoded logical handles; ROTL17 wire values must be decoded before applying the low-15-bit slot mask."
+  ],
+  "fixedIntegerEncoding": {
+    "kind": "application_u32_rotl17",
+    "wireType": "u32le",
+    "encode": "rotl32(logicalValue,17)",
+    "decode": "rotr32(read_u32le(),17)",
+    "rotateBits": 17,
+    "specification": "protocol/builds/c9b02d71.json#fixedInteger.u32DecodeRotateRight",
+    "evidence": "reference/c9b02d71/evidence/protocol/fixed-integer-audit.json",
+    "zeroPreserved": true,
+    "scope": [
+      "Application typed I values, including entity record/deletion handles, full parent, sparse references, hit_flash/combat_number handle payloads, renderer_state telemetry and native unnamed u32 state."
+    ],
+    "exclusions": [
+      "Raw component masks, physical/reliable framing boundaries, compression lengths, varuint, f32 and f64."
+    ],
+    "runtimeEvidence": "reference/c9b02d71/evidence/protocol/protocol-runtime-samples.json"
+  },
+  "entityRecordHandleEncoding": "application_u32_rotl17",
+  "deletionHandleEncoding": "application_u32_rotl17",
+  "snapshotEntityPrefix": {
+    "reader": 1411,
+    "reservedBytesAfterDeletedHandles": 2,
+    "countedInBlockBytes": true,
+    "deletionCountReservedBytes": 1,
+    "emptyBlockBytes": 8,
+    "previousBuildReservedBytesAfterDeletedHandles": 1,
+    "specification": "protocol/builds/c9b02d71.json#transport.snapshot_entity_prefix_bytes",
+    "evidence": "reference/c9b02d71/evidence/protocol/world-runtime-samples.json",
+    "scope": "Position after deleted handles and before entity records; independent of the two post-entity snapshot trailer bytes."
+  },
+  "worldRuntime": {
+    "evidence": "reference/c9b02d71/evidence/protocol/world-runtime-samples.json",
+    "method": "Export-only original f1452 ECS constructor, f3986 packet enqueue and f1411 world reader; original code/data sections unchanged, host imports inert except memory copy; no main, real UI or network.",
+    "assertedScope": [
+      "Nonzero entity handles and full parent reference.",
+      "Nonzero deletion with distinct reserved bytes before/after handles, and surviving entity.",
+      "Sparse parent, camera X/Y, zoom, view flags/follow, segment leader, UTF-8 name/metadata and map resource storage."
+    ],
+    "limitations": "Does not exercise all 117 sparse branches or establish complete rendering acceptance."
+  }
 }

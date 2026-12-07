@@ -20,7 +20,8 @@ export function cppBinding(spec) {
     entity_field: Object.fromEntries(Object.entries(spec.entityFields).map(([name, field]) => [name, field.id])),
     entity_component: spec.entityComponents, entity_header: spec.entityHeader,
     tags: spec.tags, profile: spec.profile,
-    transport: { snapshot_trailer_bytes: 1, ...spec.transport }, codec: spec.codec,
+    fixed_integer: { u32_decode_rotate_right: spec.fixedInteger?.u32DecodeRotateRight ?? 0 },
+    transport: { snapshot_trailer_bytes: 1, snapshot_entity_prefix_bytes: 1, ...spec.transport }, codec: spec.codec,
   };
   for (const [name, values] of Object.entries(groups)) {
     lines.push(`namespace ${name} {`);

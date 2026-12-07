@@ -82,13 +82,16 @@ try {
     '--no-proxy-server', '--host-resolver-rules=MAP florr.io 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
     'about:blank',
   ], { stdio: 'ignore' });
-  let port;
+  let endpoint;
   for (let i = 0; i < 200; i++) {
-    try { port = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; break; }
+    try {
+      const [port, socketPath] = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).trim().split('\n');
+      if (port && socketPath) { endpoint = `ws://127.0.0.1:${port}${socketPath}`; break; }
+    }
     catch { await delay(50); }
   }
-  if (!port) throw new Error('Temporary Chrome did not start');
-  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  if (!endpoint) throw new Error('Temporary Chrome did not start');
+  browser = await chromium.connectOverCDP(endpoint);
   context = browser.contexts()[0];
   const external = [];
   // Chrome 137+ removed --load-extension from branded Chrome; use its extension testing API.

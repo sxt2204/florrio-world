@@ -19,7 +19,7 @@ def command_records(data, build=None, direction=None, offset=0, terminated=False
     spec = get_version(build)
     names = spec.command_names(direction)
     schemas = spec.client_payloads if direction == 'client-to-server' else spec.server_payloads
-    reader = Reader(data, offset)
+    reader = Reader(data, offset, build=spec)
     result = {'records': [], 'complete': False}
     while reader.offset < len(data):
         start = reader.offset

@@ -779,7 +779,9 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
     for (const auto handle : expected_deleted) {
       require(reader.u32() == handle, "Deletion used the wrong handle generation");
     }
-    require(reader.u8() == 0, "Projection section boundary is invalid");
+    for (std::uint32_t byte = 0; byte < transport::snapshot_entity_prefix_bytes; ++byte) {
+      require(reader.u8() == 0, "Projection section boundary is invalid");
+    }
     constexpr auto trailer_bytes = transport::snapshot_trailer_bytes + 4;
     require(reader.remaining() >= 4 + trailer_bytes,
             "Projection lost its entity terminator or reader trailer");
@@ -796,17 +798,13 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
   rejects_step(Step::deleted);
   const auto moved = snapshot(Step::delta, 3, {});
   wire::Reader delta(moved);
-  // Sparse fields follow the current field-ID order: horizontal, vertical, angle.
+  // c9b02d71 sparse field IDs: y27, angle29, x30.
   require(delta.u32() == 32769 && delta.u8() == entity_header::xor_mask &&
               delta.varuint() == tags::end &&
-              delta.varuint() == (entity_field::position_x ^ tags::xor_mask) &&
-              delta.f32() == 20896 &&
-              delta.varuint() ==
-                  ((entity_field::position_y - entity_field::position_x) ^ tags::xor_mask) &&
-              delta.f32() == 24400 &&
-              delta.varuint() ==
-                  ((entity_field::angle - entity_field::position_y) ^ tags::xor_mask) &&
-              delta.u16() == 0 && delta.varuint() == tags::end,
+              delta.varuint() == 26 && delta.f32() == 24400 &&
+              delta.varuint() == 3 && delta.u16() == 0 &&
+              delta.varuint() == 0 && delta.f32() == 20896 &&
+              delta.varuint() == tags::end,
           "Sparse delta lost the current handle or position");
   rejects_step(Step::delta);
   const auto removed = snapshot(Step::deleted, 4, {32769});
@@ -816,12 +814,8 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
                 view.varuint() == tags::end &&
                 view.varuint() == (entity_field::view_flags ^ tags::xor_mask) &&
                 view.u8() == 0 &&
-                view.varuint() ==
-                    ((entity_field::view_follow - entity_field::view_flags) ^ tags::xor_mask) &&
-                view.u32() == handle &&
-                view.varuint() ==
-                    ((entity_field::view_zoom - entity_field::view_follow) ^ tags::xor_mask) &&
-                view.f32() == 1 && view.varuint() == tags::end && view.u32() == 0 &&
+                view.varuint() == 3 && view.f32() == 1 &&
+                view.varuint() == 2 && view.u32() == handle && view.varuint() == tags::end && view.u32() == 0 &&
                 view.empty(),
             "View retained a stale resolved generation");
   };
@@ -833,9 +827,9 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
               full.varuint() == (entity_component::radius ^ tags::xor_mask) &&
               full.varuint() ==
                   ((entity_component::transform - entity_component::radius) ^ tags::xor_mask) &&
-              full.varuint() == tags::end && full.u8() == 0 && full.f32() == 25 &&
-              full.u32() == 32771 && full.f32() == 20616 && full.f32() == 24360 &&
-              full.u16() == 0,
+              full.varuint() == tags::end && full.f32() == 25 && full.u8() == 0 &&
+              full.f32() == 24360 && full.u32() == 32771 && full.u16() == 0 &&
+              full.f32() == 20616,
           "Reuse did not initialize the new generation's radius and region position");
   require((65537u & 32767u) == (32769u & 32767u) && 65537u != 32769u,
           "Fixture did not reuse a slot with a new generation");
@@ -930,7 +924,9 @@ struct RetainedWorld {
       deleted.push_back(handle);
       players.erase(handle);
     }
-    require(reader.u8() == 0, "Recovery deletion boundary changed");
+    for (std::uint32_t byte = 0; byte < transport::snapshot_entity_prefix_bytes; ++byte) {
+      require(reader.u8() == 0, "Recovery deletion boundary changed");
+    }
     while (const auto handle = reader.u32()) {
       ++records_read;
       const auto header = reader.u8();
@@ -940,14 +936,15 @@ struct RetainedWorld {
                                          tags::xor_mask) &&
                     reader.varuint() == tags::end,
                 "Recovery full omitted radius or transform component");
-        require(reader.u8() == 0, "Recovery changed full radius flags");
         Position position;
         position.radius = reader.f32();
-        // The current full transform stores parent, horizontal, vertical, angle.
-        position.parent = reader.u32();
-        position.x = reader.f32();
+        require(reader.u8() == 0, "Recovery changed full radius flags");
+        // c9b02d71 reads vertical, parent, angle, horizontal after radius.
         position.y = reader.f32();
-        require(reader.u16() == 0 && position.radius == 25,
+        position.parent = reader.u32();
+        const auto angle = reader.u16();
+        position.x = reader.f32();
+        require(angle == 0 && position.radius == 25,
                 "Recovery radius/angle was not initialized");
         if (handle != 32771) {
           // A full record installs one slot: the original client's table is

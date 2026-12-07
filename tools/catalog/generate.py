@@ -524,7 +524,7 @@ def build_catalog() -> dict[str, Any]:
 
     catalog = {
         "schema": "world.content-catalog/1",
-        "version": "2026-12-06-w4.1",
+        "version": "2026-12-07-w4.2",
         "clientBuild": CLIENT_BUILD,
         "sources": {
             "petals": {

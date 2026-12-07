@@ -13,9 +13,10 @@ class DecodeError(ValueError):
 
 
 class Reader:
-    def __init__(self, data, offset=0):
+    def __init__(self, data, offset=0, *, build=None):
         self.data = data
         self.offset = offset
+        self.spec = get_version(build) if build is not None else None
 
     def take(self, size):
         if size < 0 or self.offset + size > len(self.data):
@@ -25,7 +26,12 @@ class Reader:
         return self.data[start:self.offset]
 
     def number(self, fmt):
-        return struct.unpack('<' + fmt, self.take(struct.calcsize('<' + fmt)))[0]
+        value = struct.unpack('<' + fmt, self.take(struct.calcsize('<' + fmt)))[0]
+        return self.spec.decode_u32(value) if fmt == 'I' and self.spec else value
+
+    def raw_u32(self):
+        """Raw blobs (component masks/compression sizes) do not rotate."""
+        return struct.unpack('<I', self.take(4))[0]
 
     def varuint(self):
         start = self.offset

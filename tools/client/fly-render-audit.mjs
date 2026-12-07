@@ -63,20 +63,20 @@ for (const entry of WebAssembly.Module.imports(module)) {
   imports[entry.module][entry.name] = (...args) => {
     observedImports.add(entry.name);
     const memory = instance && new DataView(instance.exports[runtimeLayout.exports.memory].buffer);
-    if (entry.name === 'Ja') {
+    if (entry.name === 'Ka') {
       memory.setUint32(args[0], 0, true); memory.setUint32(args[1], 0, true); return 0;
     }
-    if (entry.name === 'Ia') { memory.setUint32(args[0], 0, true); return 0; }
-    if (entry.name === 'Qa') {
+    if (entry.name === 'Ja') { memory.setUint32(args[0], 0, true); return 0; }
+    if (entry.name === 'Ra') {
       new Uint8Array(memory.buffer).copyWithin(args[0], args[1], args[1] + args[2]); return;
     }
-    if (entry.name === 'Ga') {
+    if (entry.name === 'Ha') {
       new Uint8Array(memory.buffer).fill(7, args[0], args[0] + args[1]); return 0;
     }
-    if (entry.name === 'c' && args[0] === 4580949) return 1796515200000;
+    if (entry.name === 'c' && args[0] === 4560267) return 1796515200000;
     if (entry.name === 'a') {
-      if ([4586828, 4572990, 4587235, 4587308, 4580855].includes(args[0])) return 0;
-      if (args[0] === 4587169) {
+      if ([4570380, 4556192, 4576321, 4576394, 4560173].includes(args[0])) return 0;
+      if (args[0] === 4576255) {
         const bytes = Buffer.from('en-US\0');
         const pointer = instance.exports[runtimeLayout.exports.allocate](bytes.length);
         new Uint8Array(memory.buffer).set(bytes, pointer);
@@ -98,7 +98,7 @@ const alloc = size => {
   return pointer;
 };
 const world = alloc(runtimeLayout.renderer.ownerOffset + 1024);
-const system = world + runtimeLayout.renderer.ownerOffset, context = alloc(200);
+const system = world + runtimeLayout.renderer.ownerOffset, context = alloc(272);
 const entity = alloc(runtimeLayout.entity.bytes), style = alloc(96), transform = alloc(400);
 const radiusComponent = alloc(96), mob = alloc(48), control = alloc(16);
 const animationEntries = alloc(16), animation = alloc(24), handle = 45135868;
@@ -116,7 +116,7 @@ put(world + runtimeLayout.ecs.animationMask, 0);
 put(animationEntries, handle); put(animationEntries + 4, animation);
 const product = BigInt((handle & 32767) ^ (handle >>> 15)) * 3432918353n;
 const fingerprint = Number((product ^ (product >> 32n)) & 127n);
-new Uint8Array(instance.exports.Nf.buffer).fill(fingerprint, control, control + 16);
+new Uint8Array(instance.exports[runtimeLayout.exports.memory].buffer).fill(fingerprint, control, control + 16);
 f32(system + 32, -10000); f32(system + 36, -10000);
 f32(system + 40, 20000); f32(system + 44, 20000);
 
@@ -146,9 +146,9 @@ const rarityResults = [];
 for (let rarity = 0; rarity <= 8; ++rarity) {
   const variants = [];
   for (const radius of [7, 14, 28, 70, 140]) {
-    new Uint8Array(memory.buffer).fill(0, context, context + 200);
+    new Uint8Array(memory.buffer).fill(0, context, context + 272);
     f32(context, 1); f32(context + 12, 1); f32(context + 24, 1); f32(context + 36, 1);
-    memory.setFloat64(context + 96, 1, true);
+    memory.setFloat64(context + 168, 1, true);
     f32(radiusComponent + runtimeLayout.radius.value, radius); f32(radiusComponent + 20, radius);
     memory.setUint8(radiusComponent + 48, 0); // Recompute bounds for each changed radius.
     memory.setUint8(mob + runtimeLayout.mob.rarity, rarity);
@@ -157,25 +157,30 @@ for (let rarity = 0; rarity <= 8; ++rarity) {
     instance.exports.auditDrawEntity(system, context, entity, 0);
     const bytes = Buffer.from(memory.buffer, u32(runtimeLayout.globals.canvasCommands),
       u32(runtimeLayout.globals.canvasCommandBytes));
+    const shapes = primitives(bytes), body = shapes.find(value => value.shape === 'arc');
+    assert.equal(body.parameters[2], 14);
+    assert.equal(body.lineWidth, 7);
+    assert.equal(shapes.filter(value => value.shape === 'ellipse').length, 2);
+    const nativeScale = Math.hypot(body.matrix[0], body.matrix[1]);
+    assert.ok(Math.abs(nativeScale - radius / 17.5) < 1e-6, 'Native Fly scale follows its wire radius');
     variants.push({ radius, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
-      primitives: primitives(bytes) });
+      nativeScale, bodyWorldRadius: 14 * nativeScale, primitives: shapes });
   }
-  assert.equal(new Set(variants.map(value => value.sha256)).size, 1);
-  const shapes = variants[0].primitives, body = shapes.find(value => value.shape === 'arc');
-  assert.equal(body.parameters[2], 14);
-  assert.equal(body.lineWidth, 7);
-  assert.equal(shapes.filter(value => value.shape === 'ellipse').length, 2);
+  assert.equal(new Set(variants.map(value => value.sha256)).size, variants.length);
+  if (rarityResults.length) assert.deepEqual(variants, rarityResults[0].variants,
+    'Wire radius supplies the scale; equal radii produce equal drawing across rarity tiers');
   rarityResults.push({ rarity, wireRadiusVariants: variants.map(value => value.radius),
-    identicalCommandsAcrossWireRadii: true, commandBytes: variants[0].bytes,
-    commandSha256: variants[0].sha256, bodyWorldRadius: 14 * Math.hypot(body.matrix[0], body.matrix[1]),
-    primitives: shapes });
+    identicalCommandsAcrossWireRadii: false, variants });
 }
 const definition = instance.exports.auditMobDef(42);
-const output = { schema: 'world.sewers-fly-native-render/1', source, sha256,
+const output = { schema: 'world.sewers-fly-native-render/2', source, sha256,
   probe: `Original f${runtimeLayout.functions.drawEntity} outer renderer, original mob factory, original f${runtimeLayout.functions.drawFly} drawing; memory-only extra exports`,
   javascriptConsumer: source.replace(/wasm$/, 'js') + ' (native canvas command consumer)',
   definition, factoryTableSlot: u32(definition + 144), rendererFunction: runtimeLayout.functions.drawFly,
   rarityScaleTable: Array.from({ length: 10 }, (_, i) => memory.getFloat32(runtimeLayout.globals.mobRarityScale + i * 4, true)),
+  context: { bytes: 272, alpha: 168 },
+  nativeScale: 'wireRadius / 17.5; drawn circular body radius = wireRadius * 0.8',
+  comparison: 'The previous frozen client used rarity scaling and ignored these wire radius changes.',
   observedImports: [...observedImports].sort(), rarityResults };
 const encoded = JSON.stringify(output, null, 2) + '\n';
 if (process.argv[2]) fs.writeFileSync(process.argv[2], encoded);

@@ -92,11 +92,13 @@ def frame(spec, data):
 
 class ThreeBuildSelectionTests(unittest.TestCase):
     def test_builds_are_frozen_and_none_is_never_a_low_level_default(self):
-        self.assertIs(CURRENT, get_version('4b854d78ea869acd61008ade02181ecdd4f72866'))
-        self.assertEqual(CURRENT_BUILD, '4b854d78ea869acd61008ade02181ecdd4f72866')
+        selected = json.loads((ROOT / 'data/client.json').read_text())['build']
+        self.assertIs(CURRENT, get_version(selected))
+        self.assertEqual(CURRENT_BUILD, selected)
         self.assertEqual(DEC06.build_hash, '8446a53529c8f53465a40f7f69c48cf565c97db0')
         self.assertIsNot(CURRENT, DEC06)
-        self.assertEqual(len(BUILDS), 4)
+        self.assertEqual(set(BUILDS), {json.loads(path.read_text())['buildHash']
+                                      for path in (ROOT / 'protocol/builds').glob('*.json')})
         with self.assertRaises(FrozenInstanceError):
             DEC04.reliable_key = DEC06.reliable_key
         with self.assertRaises(TypeError):
