@@ -4,6 +4,8 @@
 
 当前应用选择由 [client-manifest.json](client-manifest.json) 和 `data/client.json` 共同记录。新下载的参考快照仅用于研究，完成协议与运行时适配后再切换应用。
 
+提供完整40位build hex后，可运行 `npm run fetch:client -- <build hex>` 自动归档原件；`--verify`可离线校验。工具用法和完整升级步骤见 [CLIENT-UPDATE.md](CLIENT-UPDATE.md)。
+
 | build 前缀 | 观测日期 | 状态 |
 | --- | --- | --- |
 | [b7216fcf](b7216fcf/README.md) | 2026-11-30 | 历史快照 |

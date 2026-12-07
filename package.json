@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Current florr.io client snapshot and independent server implementation plan",
   "scripts": {
+    "fetch:client": "python3 tools/client/fetch.py",
+    "test:client-fetch": "python3 tests/client_fetch_test.py",
     "verify:reference": "node tools/client/verify.mjs",
     "inspect:client": "python3 tools/client/inspect_client.py",
     "preview:client": "node tools/client/serve.mjs",
