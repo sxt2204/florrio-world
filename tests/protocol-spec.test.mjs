@@ -197,6 +197,83 @@ test('8dc46ade uses its original codec, deletion prefix and explicit transition 
     .toString('hex'), spec.reliableKeyHex);
 });
 
+test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields and framing', async () => {
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url));
+  const json = path => JSON.parse(read(path));
+  const spec = specifications['52618caec8c835bda88ce34c17aa6214ef3f7f84'];
+  const codec = json('reference/52618cae/evidence/codec/codec-facts.json');
+  const client = json('reference/52618cae/evidence/commands/client-commands-spec-fragment.json');
+  const server = json('reference/52618cae/evidence/commands/server-commands-spec-fragment.json');
+  const entity = json('reference/52618cae/evidence/entity/entity-spec-fragment.json');
+  assert.deepEqual(spec.codec, codec.codec);
+  assert.deepEqual(spec.reserved, codec.reserved);
+  assert.deepEqual(spec.clientCommands, client.clientCommands);
+  for (const name of Object.keys(spec.clientCommands))
+    assert.deepEqual(spec.clientPayloads[name], client.clientPayloads[name], name);
+  assert.deepEqual(spec.serverCommands, server.serverCommands);
+  for (const name of Object.keys(spec.serverCommands))
+    assert.deepEqual(spec.serverPayloads[name], server.serverPayloads[name], name);
+  assert.deepEqual(spec.entityFields, entity.entityFields);
+  assert.deepEqual(spec.entityComponents, entity.entityComponents);
+  assert.equal(Object.keys(spec.entityFields).length, 47);
+  assert.equal(Object.keys(spec.entityComponents).length, 21);
+  assert.deepEqual(spec.entityHeader, { xor_mask: 203, full: 1, arriving: 128,
+    skip_component_list: 64, component_bitmask: 16, extended: 2 });
+  assert.deepEqual(spec.fullGeometry.components, [4, 7]);
+  assert.deepEqual(spec.fullGeometry.members.map(member => member.name),
+    ['radius_flags', 'radius', 'x', 'y', 'parent', 'angle']);
+  assert.equal(spec.transport.snapshot_deletion_prefix_bytes, 1);
+  assert.equal(spec.transport.snapshot_entity_prefix_bytes, 1);
+  assert.equal(spec.transport.snapshot_trailer_bytes, 2);
+  // 8dc46ade reserved two bytes before and after the deleted handles; this build
+  // keeps the older single-byte prefixes while retaining the two-byte trailer.
+  const previous = specifications['8dc46ade67d906996cddb2913fa0dda2966e98be'];
+  assert.deepEqual([previous.transport.snapshot_deletion_prefix_bytes,
+    previous.transport.snapshot_entity_prefix_bytes], [2, 2]);
+  for (const [name, identity] of Object.entries({ health: 1, shield: 2, health_flags: 3, render_layer: 27, render_flags: 28,
+    gaze: 6, flower_flags: 8, position_x: 29, position_y: 30, angle: 32,
+    camera_x: 47, camera_y: 50, view_zoom: 51, view_flags: 52, view_follow: 44,
+    name: 58, name_metadata: 59, unix_seconds: 92, monotonic_milliseconds: 94,
+    attached_source: 100, petal_owner: 101, web_flags: 60, mob_state: 38 }))
+    assert.equal(spec.entityFields[name].id, identity, name);
+  // The permutation tables were read back from the original builder, so the
+  // frozen constants, seeds and reserved orders must regenerate them exactly.
+  const next = state => Number((BigInt(state) * BigInt(spec.codec.multiplier) +
+    BigInt(spec.codec.increment)) % BigInt(spec.codec.modulus));
+  const permutation = (seed, reserved) => {
+    const table = Array.from({ length: 100 }, (_, i) => i);
+    let state = seed;
+    for (let i = 99; i > 0; i -= 1) {
+      state = next(state);
+      const j = state % (i + 1);
+      [table[i], table[j]] = [table[j], table[i]];
+    }
+    for (const value of reserved) {
+      const at = table.indexOf(value);
+      [table[at], table[value]] = [table[value], table[at]];
+    }
+    return table;
+  };
+  assert.deepEqual(permutation(spec.codec.client_permutation_seed,
+    spec.reserved.client_reserved_permutation_order), codec.observed.clientPermutation);
+  assert.deepEqual(permutation(spec.codec.server_permutation_seed,
+    spec.reserved.server_reserved_permutation_order), codec.observed.serverPermutation);
+
+  const bytes = read('reference/52618cae/client.wasm');
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), codec.wasmSha256);
+  const module = new WebAssembly.Module(bytes), imports = {};
+  for (const entry of WebAssembly.Module.imports(module)) {
+    assert.equal(entry.kind, 'function');
+    imports[entry.module] ??= {};
+    imports[entry.module][entry.name] = () => { throw new Error('Unexpected original import'); };
+  }
+  const instance = await WebAssembly.instantiate(module, imports);
+  assert.equal(Buffer.from(instance.exports.Nf.buffer, codec.reliableKeyMemoryAddress, 256)
+    .toString('hex'), spec.reliableKeyHex);
+  assert.equal(createHash('sha256').update(Buffer.from(spec.reliableKeyHex, 'hex')).digest('hex'),
+    spec.reliableKeySha256);
+});
+
 test('mob animation and Web retain their independently reviewed native consumers', () => {
   const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)));
   const audit = read('reference/4b854d78/evidence/migration/entity-schema-audit.json');

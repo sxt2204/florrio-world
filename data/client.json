@@ -1,8 +1,8 @@
 {
   "schema": "world.client-snapshot/1",
-  "build": "8dc46ade67d906996cddb2913fa0dda2966e98be",
+  "build": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
   "manifest": "reference/client-manifest.json",
-  "manifestSha256": "ed0841dc97cb69cda43daa7de6ee270ad0f70feb43e6c3c3e99dc35c594957e1",
+  "manifestSha256": "89ab475b8993701e7c90aee5fb9f4dfb17900055cd69d28b83d5ca8dada6042a",
   "verifiedBy": "npm run verify:reference",
   "note": "Identity of the frozen original client. verify:reference recomputes every file hash; this file only records the identity the host reports."
 }

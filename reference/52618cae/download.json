@@ -1,0 +1,162 @@
+{
+  "schema": "world.client-download/1",
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "snapshotDirectory": "reference/52618cae",
+  "baseUrl": "https://static.florr.io",
+  "startedAtUtc": "2026-12-07T09:54:36.735+00:00",
+  "observedAtUtc": "2026-12-07T09:54:39.642+00:00",
+  "releaseDate": "unknown",
+  "method": "HTTPS/HTTP GET via curl --compressed; decoded entity bytes preserved without text rewriting",
+  "files": [
+    {
+      "path": "client.js",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/client.js",
+      "observedAtUtc": "2026-12-07T09:54:37.144+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:37 GMT",
+        "content-type": "application/javascript",
+        "cache-control": "max-age=2678400, immutable",
+        "age": "6950",
+        "last-modified": "Mon, 07 Dec 2026 07:58:47 GMT",
+        "cf-cache-status": "HIT",
+        "content-encoding": "gzip",
+        "server": "cloudflare"
+      },
+      "bytes": 133694,
+      "sha256": "bb8c221a1c41953eb40351d2a4ee8b8eaffdba5e81a8b8c5528d0b80a40852ef"
+    },
+    {
+      "path": "client.wasm",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/client.wasm",
+      "observedAtUtc": "2026-12-07T09:54:38.853+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:37 GMT",
+        "content-type": "application/wasm",
+        "cache-control": "max-age=2678400, immutable",
+        "age": "6958",
+        "last-modified": "Mon, 07 Dec 2026 07:58:38 GMT",
+        "cf-cache-status": "HIT",
+        "content-encoding": "gzip",
+        "server": "cloudflare"
+      },
+      "bytes": 10085026,
+      "sha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42"
+    },
+    {
+      "path": "Ubuntu-B.ttf",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/Ubuntu-B.ttf",
+      "observedAtUtc": "2026-12-07T09:54:37.665+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:37 GMT",
+        "content-type": "binary/octet-stream",
+        "cache-control": "max-age=2678400, immutable",
+        "age": "6949",
+        "last-modified": "Mon, 07 Dec 2026 07:58:47 GMT",
+        "cf-cache-status": "HIT",
+        "server": "cloudflare"
+      },
+      "bytes": 270136,
+      "sha256": "17ec2713124fd7195b30624749a9190556d3a255a28216de5b47eb93a8783af2"
+    },
+    {
+      "path": "favicon-32x32.png",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/favicon-32x32.png",
+      "observedAtUtc": "2026-12-07T09:54:38.313+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:38 GMT",
+        "content-type": "image/png",
+        "cache-control": "max-age=2678400, immutable",
+        "last-modified": "Mon, 07 Dec 2026 09:54:38 GMT",
+        "cf-cache-status": "MISS",
+        "server": "cloudflare"
+      },
+      "bytes": 2569,
+      "sha256": "37b6cffe57c0b706779dba27a4223e7bc432ba48858177f924005ead29e8e701"
+    },
+    {
+      "path": "favicon-16x16.png",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/favicon-16x16.png",
+      "observedAtUtc": "2026-12-07T09:54:38.105+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:38 GMT",
+        "content-type": "image/png",
+        "cache-control": "max-age=2678400, immutable",
+        "last-modified": "Mon, 07 Dec 2026 09:54:38 GMT",
+        "cf-cache-status": "MISS",
+        "server": "cloudflare"
+      },
+      "bytes": 1982,
+      "sha256": "bb657736dafa8726ed5b17463f014344ce48b483ca4885efec0a045ac8b81b84"
+    },
+    {
+      "path": "apple-touch-icon.png",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/apple-touch-icon.png",
+      "observedAtUtc": "2026-12-07T09:54:39.111+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "content-type": "image/png",
+        "cache-control": "max-age=2678400, immutable",
+        "last-modified": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "cf-cache-status": "MISS",
+        "server": "cloudflare"
+      },
+      "bytes": 14678,
+      "sha256": "6122748be37d268eba0dbeb08c8846a9fd71a670916e5e1f83dab1486c691fc6"
+    },
+    {
+      "path": "android-chrome-192x192.png",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/android-chrome-192x192.png",
+      "observedAtUtc": "2026-12-07T09:54:39.284+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "content-type": "image/png",
+        "cache-control": "max-age=2678400, immutable",
+        "last-modified": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "cf-cache-status": "MISS",
+        "server": "cloudflare"
+      },
+      "bytes": 15597,
+      "sha256": "036e41b47021b1643241a31ace8c83745c96761137b0724ca42b3d4a4c01a111"
+    },
+    {
+      "path": "android-chrome-512x512.png",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/android-chrome-512x512.png",
+      "observedAtUtc": "2026-12-07T09:54:39.351+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "content-type": "image/png",
+        "cache-control": "max-age=2678400, immutable",
+        "last-modified": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "cf-cache-status": "MISS",
+        "server": "cloudflare"
+      },
+      "bytes": 41365,
+      "sha256": "9480122a119f896e41cbd871722868c25a065e4281b32c3001c6ad4374c78d39"
+    },
+    {
+      "path": "manifest.json",
+      "url": "https://static.florr.io/52618caec8c835bda88ce34c17aa6214ef3f7f84/manifest.json",
+      "observedAtUtc": "2026-12-07T09:54:39.642+00:00",
+      "status": 200,
+      "headers": {
+        "date": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "content-type": "application/json",
+        "cache-control": "max-age=2678400, immutable",
+        "last-modified": "Mon, 07 Dec 2026 09:54:39 GMT",
+        "cf-cache-status": "MISS",
+        "content-encoding": "gzip",
+        "server": "cloudflare"
+      },
+      "bytes": 428,
+      "sha256": "aec728aa5b40dcfc573ebc17eb1ba3ceb967aa98005055593de8847e9af56041"
+    }
+  ]
+}

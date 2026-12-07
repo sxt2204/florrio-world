@@ -8,6 +8,7 @@ import { codecLayout } from './runtime-layout.mjs';
 import { root } from './verify.mjs';
 import { startWorldHost } from './serve.mjs';
 import { launchBrowser, observedPage, readRuntime } from './browser.mjs';
+import { readNativeUi } from './native-ui.mjs';
 
 // Decode owned copies with the frozen Wasm's codec functions, using a scratch
 // buffer and independent state per observed physical socket. No live socket,
@@ -88,13 +89,8 @@ export async function runReconnectCase({ browser, host, output }) {
   let before, after, closure, frames;
   try {
     await page.waitForTimeout(800);
-    const connected = await page.evaluate(() =>
-      window.__worldProbe.events.some(
-        (event) =>
-          event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0'),
-      ),
-    );
-    if (!connected) await page.mouse.click(640, 397);
+    const guest = (await readNativeUi(page)).find(label => label.text === 'Play as guest');
+    if (guest) await page.mouse.click(guest.x, guest.y, { delay: 80 });
     await waitUntil(
       () => readRuntime(page),
       (value) => Boolean(value.localPlayerId),
@@ -113,7 +109,9 @@ export async function runReconnectCase({ browser, host, output }) {
     // canvas hit target can race the first resize in a fresh context, so retry
     // the real click rather than failing a valid input path.
     for (let attempt = 0; attempt < 5; ++attempt) {
-      await page.mouse.click(709, 464);
+      const ready = (await readNativeUi(page)).find(label => label.text === 'Ready');
+      assert.ok(ready, 'Original canvas did not draw a Ready target');
+      await page.mouse.click(ready.x, ready.y, { delay: 80 });
       try {
         before = await waitUntil(
           readNative,

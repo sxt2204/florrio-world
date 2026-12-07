@@ -1,0 +1,2062 @@
+{
+  "schema": "world.client-update/3",
+  "generatedAtUtc": "2026-12-07T13:02:39.070405+00:00",
+  "status": "migration-and-regressions-passed",
+  "previousBuild": "8dc46ade67d906996cddb2913fa0dda2966e98be",
+  "selectedBuild": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "baselineRevision": "d72575f6a0b4",
+  "liveObservation": {
+    "evidence": "reference/52618cae/evidence/client-update/homepage-response.json",
+    "httpStatus": 403,
+    "currentOnlineBuildConfirmed": false,
+    "officialReleaseTime": null,
+    "note": "The homepage returned a Cloudflare challenge. Downloaded static artifact identity does not establish the current live release."
+  },
+  "fetchedAtUtc": "2026-12-07T09:54:39.642+00:00",
+  "originals": {
+    "oldWasm": {
+      "path": "reference/8dc46ade/client.wasm",
+      "bytes": 9796142,
+      "sha256": "0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd"
+    },
+    "newWasm": {
+      "path": "reference/52618cae/client.wasm",
+      "bytes": 10085026,
+      "sha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42"
+    },
+    "oldJavascript": {
+      "path": "reference/8dc46ade/client.js",
+      "bytes": 133697,
+      "sha256": "aa5ece31a8b8072023b11785f15ab5fe1308940692a2cbc56fb71d38d91838d1"
+    },
+    "newJavascript": {
+      "path": "reference/52618cae/client.js",
+      "bytes": 133694,
+      "sha256": "bb8c221a1c41953eb40351d2a4ee8b8eaffdba5e81a8b8c5528d0b80a40852ef"
+    }
+  },
+  "selectedInputs": {
+    "manifest": {
+      "path": "reference/client-manifest.json",
+      "bytes": 105202,
+      "sha256": "89ab475b8993701e7c90aee5fb9f4dfb17900055cd69d28b83d5ca8dada6042a"
+    },
+    "count": 289,
+    "specification": {
+      "path": "protocol/builds/52618cae.json",
+      "bytes": 11171,
+      "sha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81"
+    },
+    "generatedHeader": {
+      "path": "server/wire/protocol.hpp",
+      "bytes": 11074,
+      "sha256": "595a78e34cf1400dd68de464e5c8fe4048fc54a0373069a5c826586f5cd6d793"
+    }
+  },
+  "rea": {
+    "schemaVersion": 1,
+    "evidenceId": "ev_aed4149e93546e02b726159be70036f5d5b7382aa3af8838f47226d8a71048d2",
+    "operation": "inspect_wasm_artifact",
+    "provider": {
+      "id": "wabt-artifact",
+      "name": "REA WABT artifact adapter",
+      "version": "wabt@1.0.42"
+    },
+    "artifact": {
+      "path": "/Users/xcx0902/Documents/Github/florrio-world/reference/52618cae/client.wasm",
+      "sha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+      "bytes": 10085026
+    },
+    "validation": "valid",
+    "watSha256": "0361364933d2619569c106bb68c18b1e54d78359f4edbe75440b8b362d1535f5",
+    "runtimeExecution": "not-performed",
+    "networkFetch": "not-performed",
+    "completeEvidence": "reports/local/client-update-52618cae/wasm-inspection.json",
+    "completeEvidenceSha256": "bdfcf709cefb724070c12b4711c887040c1d928934f0a19d406d379533ec6113",
+    "limitations": [
+      "WAT is a decoded representation, not original source or proof of runtime behavior. Custom annotations may retain payloads, but WAT does not establish original binary layout or round-trip byte identity. Original bytes and objdump output remain authoritative.",
+      "Imports and exports retain exact top-level WABT WAT forms. Names remain escaped producer text; unescaped objdump display names are not parsed as unambiguous identifiers.",
+      "JavaScript references are AST-observed static literals only. Candidate matches are associations, not proven data flow, URL-to-file identity or runtime loading. Computed references and aliases are not resolved.",
+      "No target execution or implicit fetch. WABT tools are trusted caller-supplied executables; SHA-256 identifies their bytes, not publisher authenticity. No OS memory sandbox is claimed.",
+      "Each WABT command has a 30000 ms deadline and a 180000000 byte combined output budget (max_output_bytes). The deadline is not a whole-inspection budget. Oversized output fails instead of producing truncated success."
+    ]
+  },
+  "comparison": {
+    "summary": {
+      "embedded": {
+        "oldCount": 266,
+        "newCount": 266,
+        "added": 0,
+        "removed": 0,
+        "changed": 7,
+        "identical": 259
+      },
+      "exports": {
+        "oldCount": 4,
+        "newCount": 4,
+        "added": 0,
+        "removed": 0,
+        "changed": 0,
+        "identical": 4
+      }
+    },
+    "changedEmbedded": [
+      "i18n/en_US/ui.txt",
+      "i18n/ja_JP/ui.txt",
+      "i18n/pt_BR/ui.txt",
+      "i18n/ru_RU/ui.txt",
+      "i18n/vi_VN/ui.txt",
+      "i18n/zh_CN/ui.txt",
+      "i18n/zh_TW/ui.txt"
+    ],
+    "maps": 29,
+    "transfers": 41,
+    "exportedPetals": 118,
+    "exportedMobs": 73,
+    "exportedTalents": 96,
+    "evidence": "reference/52618cae/evidence/content-update/content-comparison.json"
+  },
+  "protocol": {
+    "changedCounts": {
+      "clientCommands": 27,
+      "serverCommands": 15,
+      "entityFields": 45,
+      "entityComponents": 19
+    },
+    "changes": {
+      "clientCommands": {
+        "renderer_state": {
+          "old": 18,
+          "new": 68
+        },
+        "swap_equipment": {
+          "old": 43,
+          "new": 31
+        },
+        "craft": {
+          "old": 90,
+          "new": 67
+        },
+        "select_loadout": {
+          "old": 74,
+          "new": 47
+        },
+        "equip_from_inventory": {
+          "old": 42,
+          "new": 38
+        },
+        "assign_secondary": {
+          "old": 22,
+          "new": 33
+        },
+        "leave_run": {
+          "old": 57,
+          "new": 98
+        },
+        "unequip_to_inventory": {
+          "old": 34,
+          "new": 85
+        },
+        "ready": {
+          "old": 55,
+          "new": 93
+        },
+        "initialize": {
+          "old": 16,
+          "new": 27
+        },
+        "initialize_reply": {
+          "old": 30,
+          "new": 90
+        },
+        "buy_talent": {
+          "old": 70,
+          "new": 4
+        },
+        "client_environment": {
+          "old": 41,
+          "new": 95
+        },
+        "renderer_scale": {
+          "old": 13,
+          "new": 87
+        },
+        "select_map": {
+          "old": 11,
+          "new": 75
+        },
+        "refund_talent": {
+          "old": 53,
+          "new": 41
+        },
+        "settings": {
+          "old": 68,
+          "new": 43
+        },
+        "input": {
+          "old": 82,
+          "new": 73
+        },
+        "exit_status": {
+          "old": 73,
+          "new": 84
+        },
+        "fingerprint": {
+          "old": 86,
+          "new": 9
+        },
+        "continue_after_death": {
+          "old": 26,
+          "new": 89
+        },
+        "chat": {
+          "old": 62,
+          "new": 16
+        },
+        "reset_talents": {
+          "old": 51,
+          "new": 56
+        },
+        "passkey_challenge": {
+          "old": 99,
+          "new": 46
+        },
+        "passkey_create": {
+          "old": 46,
+          "new": 1
+        },
+        "passkey_get": {
+          "old": 72,
+          "new": 57
+        },
+        "world_loaded": {
+          "old": 4,
+          "new": 53
+        }
+      },
+      "serverCommands": {
+        "identity": {
+          "old": 33,
+          "new": 91
+        },
+        "profile": {
+          "old": 69,
+          "new": 72
+        },
+        "notice": {
+          "old": 60,
+          "new": 78
+        },
+        "pickup_notice": {
+          "old": 27,
+          "new": 70
+        },
+        "settings": {
+          "old": 68,
+          "new": 43
+        },
+        "initialize": {
+          "old": 30,
+          "new": 90
+        },
+        "craft_result": {
+          "old": 66,
+          "new": 45
+        },
+        "warp_start": {
+          "old": 78,
+          "new": 10
+        },
+        "warp_end": {
+          "old": 20,
+          "new": 6
+        },
+        "lightning_arc": {
+          "old": 75,
+          "new": 62
+        },
+        "hit_flash": {
+          "old": 83,
+          "new": 97
+        },
+        "combat_number": {
+          "old": 47,
+          "new": 5
+        },
+        "passkey_challenge": {
+          "old": 40,
+          "new": 96
+        },
+        "passkey_unknown": {
+          "old": 32,
+          "new": 3
+        },
+        "passkey_failed": {
+          "old": 1,
+          "new": 82
+        }
+      },
+      "entityFields": {
+        "health": {
+          "old": {
+            "id": 4,
+            "type": "B"
+          },
+          "new": {
+            "id": 1,
+            "type": "B"
+          }
+        },
+        "shield": {
+          "old": {
+            "id": 5,
+            "type": "B"
+          },
+          "new": {
+            "id": 2,
+            "type": "B"
+          }
+        },
+        "gaze": {
+          "old": {
+            "id": 17,
+            "type": "B"
+          },
+          "new": {
+            "id": 6,
+            "type": "B"
+          }
+        },
+        "flower_flags": {
+          "old": {
+            "id": 19,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 8,
+            "type": "varuint"
+          }
+        },
+        "talents": {
+          "old": {
+            "id": 26,
+            "type": "bytes14"
+          },
+          "new": {
+            "id": 12,
+            "type": "bytes14"
+          }
+        },
+        "equipment": {
+          "old": {
+            "id": 28,
+            "type": "equipment"
+          },
+          "new": {
+            "id": 14,
+            "type": "equipment"
+          }
+        },
+        "petal_flags": {
+          "old": {
+            "id": 7,
+            "type": "B"
+          },
+          "new": {
+            "id": 17,
+            "type": "B"
+          }
+        },
+        "petal_descriptor": {
+          "old": {
+            "id": 6,
+            "type": "descriptor"
+          },
+          "new": {
+            "id": 18,
+            "type": "descriptor"
+          }
+        },
+        "radius": {
+          "old": {
+            "id": 1,
+            "type": "f"
+          },
+          "new": {
+            "id": 20,
+            "type": "f"
+          }
+        },
+        "slot_counter": {
+          "old": {
+            "id": 12,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 21,
+            "type": "varuint"
+          }
+        },
+        "slot_recharge": {
+          "old": {
+            "id": 11,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 22,
+            "type": "varuint"
+          }
+        },
+        "slot_health": {
+          "old": {
+            "id": 8,
+            "type": "B"
+          },
+          "new": {
+            "id": 23,
+            "type": "B"
+          }
+        },
+        "slot_index": {
+          "old": {
+            "id": 10,
+            "type": "B"
+          },
+          "new": {
+            "id": 24,
+            "type": "B"
+          }
+        },
+        "slot_flags": {
+          "old": {
+            "id": 13,
+            "type": "B"
+          },
+          "new": {
+            "id": 25,
+            "type": "B"
+          }
+        },
+        "slot_petals": {
+          "old": {
+            "id": 9,
+            "type": "indexed_handles8"
+          },
+          "new": {
+            "id": 26,
+            "type": "indexed_handles8"
+          }
+        },
+        "render_layer": {
+          "old": {
+            "id": 14,
+            "type": "B"
+          },
+          "new": {
+            "id": 27,
+            "type": "B"
+          }
+        },
+        "render_flags": {
+          "old": {
+            "id": 15,
+            "type": "B"
+          },
+          "new": {
+            "id": 28,
+            "type": "B"
+          }
+        },
+        "position_y": {
+          "old": {
+            "id": 32,
+            "type": "f"
+          },
+          "new": {
+            "id": 30,
+            "type": "f"
+          }
+        },
+        "angle": {
+          "old": {
+            "id": 31,
+            "type": "H"
+          },
+          "new": {
+            "id": 32,
+            "type": "H"
+          }
+        },
+        "loot_flags": {
+          "old": {
+            "id": 91,
+            "type": "B"
+          },
+          "new": {
+            "id": 33,
+            "type": "B"
+          }
+        },
+        "loot_descriptor": {
+          "old": {
+            "id": 90,
+            "type": "loot_descriptor"
+          },
+          "new": {
+            "id": 34,
+            "type": "loot_descriptor"
+          }
+        },
+        "loot_count": {
+          "old": {
+            "id": 89,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 35,
+            "type": "varuint"
+          }
+        },
+        "web_flags": {
+          "old": {
+            "id": 100,
+            "type": "B"
+          },
+          "new": {
+            "id": 60,
+            "type": "B"
+          }
+        },
+        "map_resource": {
+          "old": {
+            "id": 92,
+            "type": "pair"
+          },
+          "new": {
+            "id": 40,
+            "type": "pair"
+          }
+        },
+        "view_follow": {
+          "old": {
+            "id": 56,
+            "type": "I"
+          },
+          "new": {
+            "id": 44,
+            "type": "I"
+          }
+        },
+        "death_source": {
+          "old": {
+            "id": 62,
+            "type": "death_source"
+          },
+          "new": {
+            "id": 45,
+            "type": "death_source"
+          }
+        },
+        "camera_x": {
+          "old": {
+            "id": 55,
+            "type": "f"
+          },
+          "new": {
+            "id": 47,
+            "type": "f"
+          }
+        },
+        "camera_y": {
+          "old": {
+            "id": 63,
+            "type": "f"
+          },
+          "new": {
+            "id": 50,
+            "type": "f"
+          }
+        },
+        "view_zoom": {
+          "old": {
+            "id": 57,
+            "type": "f"
+          },
+          "new": {
+            "id": 51,
+            "type": "f"
+          }
+        },
+        "view_flags": {
+          "old": {
+            "id": 60,
+            "type": "B"
+          },
+          "new": {
+            "id": 52,
+            "type": "B"
+          }
+        },
+        "effect_flags": {
+          "old": {
+            "id": 79,
+            "type": "H"
+          },
+          "new": {
+            "id": 53,
+            "type": "H"
+          }
+        },
+        "status_labels": {
+          "old": {
+            "id": 81,
+            "type": "status_labels"
+          },
+          "new": {
+            "id": 56,
+            "type": "status_labels"
+          }
+        },
+        "name_metadata": {
+          "old": {
+            "id": 51,
+            "type": "string"
+          },
+          "new": {
+            "id": 59,
+            "type": "string"
+          }
+        },
+        "name": {
+          "old": {
+            "id": 52,
+            "type": "string"
+          },
+          "new": {
+            "id": 58,
+            "type": "string"
+          }
+        },
+        "mob_state": {
+          "old": {
+            "id": 44,
+            "type": "B"
+          },
+          "new": {
+            "id": 38,
+            "type": "B"
+          }
+        },
+        "mob_descriptor": {
+          "old": {
+            "id": 68,
+            "type": "descriptor"
+          },
+          "new": {
+            "id": 61,
+            "type": "descriptor"
+          }
+        },
+        "mob_flags": {
+          "old": {
+            "id": 69,
+            "type": "B"
+          },
+          "new": {
+            "id": 62,
+            "type": "B"
+          }
+        },
+        "portal_color": {
+          "old": {
+            "id": 45,
+            "type": "rgb"
+          },
+          "new": {
+            "id": 70,
+            "type": "rgb"
+          }
+        },
+        "projectile_type": {
+          "old": {
+            "id": 70,
+            "type": "varuint"
+          },
+          "new": {
+            "id": 88,
+            "type": "varuint"
+          }
+        },
+        "projectile_flags": {
+          "old": {
+            "id": 71,
+            "type": "B"
+          },
+          "new": {
+            "id": 89,
+            "type": "B"
+          }
+        },
+        "monotonic_milliseconds": {
+          "old": {
+            "id": 46,
+            "type": "d"
+          },
+          "new": {
+            "id": 94,
+            "type": "d"
+          }
+        },
+        "unix_seconds": {
+          "old": {
+            "id": 48,
+            "type": "d"
+          },
+          "new": {
+            "id": 92,
+            "type": "d"
+          }
+        },
+        "attached_source": {
+          "old": {
+            "id": 101,
+            "type": "I"
+          },
+          "new": {
+            "id": 100,
+            "type": "I"
+          }
+        },
+        "petal_owner": {
+          "old": {
+            "id": 102,
+            "type": "I"
+          },
+          "new": {
+            "id": 101,
+            "type": "I"
+          }
+        },
+        "segment_leader": {
+          "old": {
+            "id": 65,
+            "type": "I"
+          },
+          "new": {
+            "id": 102,
+            "type": "I"
+          }
+        }
+      },
+      "entityComponents": {
+        "health": {
+          "old": 2,
+          "new": 1
+        },
+        "player": {
+          "old": 6,
+          "new": 2
+        },
+        "radius": {
+          "old": 1,
+          "new": 4
+        },
+        "recharge": {
+          "old": 4,
+          "new": 5
+        },
+        "style": {
+          "old": 5,
+          "new": 6
+        },
+        "loot": {
+          "old": 23,
+          "new": 8
+        },
+        "clock": {
+          "old": 11,
+          "new": 9
+        },
+        "web": {
+          "old": 27,
+          "new": 16
+        },
+        "region": {
+          "old": 25,
+          "new": 11
+        },
+        "view": {
+          "old": 14,
+          "new": 13
+        },
+        "effects": {
+          "old": 21,
+          "new": 14
+        },
+        "name": {
+          "old": 12,
+          "new": 15
+        },
+        "mob_state": {
+          "old": 9,
+          "new": 10
+        },
+        "mob": {
+          "old": 18,
+          "new": 17
+        },
+        "projectile": {
+          "old": 19,
+          "new": 24
+        },
+        "marker": {
+          "old": 24,
+          "new": 19
+        },
+        "portal": {
+          "old": 10,
+          "new": 20
+        },
+        "segment": {
+          "old": 16,
+          "new": 28
+        },
+        "attachment": {
+          "old": 28,
+          "new": 29
+        }
+      }
+    },
+    "codec": {
+      "old": {
+        "multiplier": 78844,
+        "increment": 469,
+        "modulus": 2147483584,
+        "client_tx_initial": 1478854210,
+        "client_rx_initial": 1156403521,
+        "client_permutation_seed": 511502143,
+        "server_permutation_seed": 833952832,
+        "client_rounds_modulus": 3,
+        "server_rounds_modulus": 2,
+        "body_key_bytes": 5
+      },
+      "new": {
+        "multiplier": 103225,
+        "increment": 910,
+        "modulus": 2147483521,
+        "client_tx_initial": 3714022529,
+        "client_rx_initial": 3391571840,
+        "client_permutation_seed": 2746670462,
+        "server_permutation_seed": 3069121151,
+        "client_rounds_modulus": 6,
+        "server_rounds_modulus": 2,
+        "body_key_bytes": 4
+      }
+    },
+    "reliableKeySha256": "25bceedb9fb79ca0fe68c1a3fdd8a8dedbf5da39d3145a1237cb3dfa0aad4f10",
+    "header": {
+      "xor_mask": 203,
+      "full": 1,
+      "arriving": 128,
+      "skip_component_list": 64,
+      "component_bitmask": 16,
+      "extended": 2
+    },
+    "fullGeometry": {
+      "components": [
+        4,
+        7
+      ],
+      "componentMask": 72,
+      "layout": "52618cae",
+      "acceptedMasks": [
+        72
+      ],
+      "members": [
+        {
+          "name": "radius_flags",
+          "type": "B"
+        },
+        {
+          "name": "radius",
+          "type": "f"
+        },
+        {
+          "name": "x",
+          "type": "f"
+        },
+        {
+          "name": "y",
+          "type": "f"
+        },
+        {
+          "name": "parent",
+          "type": "I"
+        },
+        {
+          "name": "angle",
+          "type": "H"
+        }
+      ]
+    },
+    "transport": {
+      "world_snapshot": 1,
+      "server_reliable": 5,
+      "client_reliable": 1,
+      "guest_hello": 48,
+      "resume_hello": 49,
+      "connection_token": 3,
+      "disconnect": 0,
+      "client_world_receipt": 2,
+      "client_reliable_receipt": 4,
+      "snapshot_trailer_bytes": 2,
+      "snapshot_entity_prefix_bytes": 1,
+      "snapshot_deletion_prefix_bytes": 1
+    },
+    "nativeDispatcherCounts": {
+      "explicit": 37,
+      "unreachable": 60,
+      "registered": 15,
+      "knownBoundaryExplicit": 14,
+      "knownBoundaryDefault": 1,
+      "opaqueExplicit": 8
+    },
+    "summary": "reference/52618cae/evidence/protocol/protocol-summary.json",
+    "passkeyFlow": "reference/52618cae/evidence/protocol/passkey-flow-audit.json"
+  },
+  "application": {
+    "originalWasmUnchanged": true,
+    "runtimeJavascriptAdaptations": [
+      {
+        "id": "http-discovery-url",
+        "before": "var n=y(h),q=a+112,t=y(q);",
+        "after": "var n=window.__worldLocal.http(y(h)),q=a+112,t=y(q);",
+        "purpose": "Rewrite only recovered discovery URLs before the original XMLHttpRequest.open.",
+        "expectedMatches": 1,
+        "matches": 1,
+        "sourceUtf8Offset": 27324
+      },
+      {
+        "id": "websocket-url-before-validation",
+        "before": "4612512:a=>{a=y(a);var b=new WebSocket(a);",
+        "after": "4612512:a=>{a=window.__worldLocal.socket(y(a));var b=new WebSocket(a);",
+        "purpose": "Map the socket URL before construction and preserve the original hostname comparison.",
+        "expectedMatches": 1,
+        "matches": 1,
+        "sourceUtf8Offset": 38864
+      }
+    ],
+    "newClientDrawing": false,
+    "registeredProtocolBuilds": 7,
+    "historicalBuildsPreserved": true,
+    "committed": false,
+    "deployed": false,
+    "authChanges": [
+      "Issue the initial one-use Passkey challenge on a newly identified title-screen session; the new native constructor initially waits for it.",
+      "Reply to an ordered title-screen guest initialization27 with the current profile72; the native guest action clears the preview profile validity flag."
+    ]
+  },
+  "verification": {
+    "validationSummary": {
+      "path": "reports/local/client-update-52618cae/validation/summary.json",
+      "bytes": 10666,
+      "sha256": "ef973075a560d252c9006256e34153cb173f9efd6c16042fd953303ba1934443"
+    },
+    "nativeAndUnit": {
+      "unit-final": {
+        "command": [
+          "npm",
+          "run",
+          "test:unit"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 1.864,
+        "startedAt": "2026-12-07T12:06:21.471526+00:00",
+        "log": "reports/local/client-update-52618cae/validation/unit-final.log",
+        "total": 44,
+        "passedCount": 44
+      },
+      "recording-final": {
+        "command": [
+          "npm",
+          "run",
+          "test:recording"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 5.598,
+        "startedAt": "2026-12-07T12:06:21.471697+00:00",
+        "log": "reports/local/client-update-52618cae/validation/recording-final.log",
+        "total": 98,
+        "passedCount": 98
+      },
+      "native-ctest-final": {
+        "command": [
+          "ctest",
+          "--test-dir",
+          "build/world/native",
+          "--output-on-failure"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 59.439,
+        "startedAt": "2026-12-07T12:06:21.471206+00:00",
+        "log": "reports/local/client-update-52618cae/validation/native-ctest-final.log",
+        "total": 25,
+        "passedCount": 25,
+        "initialExitCode": 8,
+        "initialPassedCount": 24,
+        "recheckCommand": [
+          "ctest",
+          "--test-dir",
+          "build/world/native",
+          "--output-on-failure",
+          "--rerun-failed"
+        ],
+        "recheckLog": "reports/local/client-update-52618cae/validation/native-ctest-final-wire-recheck.log",
+        "recheckPassedCount": 1,
+        "note": "All 24 unaffected cases passed in the final native run. The sole failing wire expected byte used stale Web60-to-source100 delta0x25. Re-derived native field delta(100-60)^1=0x29, rebuilt only world_wire_test and reran the sole failed case; it passed."
+      },
+      "world-runtime": {
+        "command": [
+          "node",
+          "reference/52618cae/evidence/entity/world-runtime-probe.mjs"
+        ],
+        "passed": true,
+        "total": 9,
+        "passedCount": 9,
+        "sparseFieldCount": 47,
+        "log": "reports/local/client-update-52618cae/validation/world-runtime-final.log",
+        "evidence": "reference/52618cae/evidence/entity/world-runtime-samples.json"
+      },
+      "protocol-inventory": {
+        "command": [
+          "npm",
+          "run",
+          "test:protocol"
+        ],
+        "passed": true,
+        "log": "reports/local/client-update-52618cae/validation/protocol-inventory-final.log"
+      },
+      "protocol-runtime-final-spec": {
+        "command": [
+          "node",
+          "reference/52618cae/evidence/commands/protocol-runtime-probe.mjs"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "individualCount": 15,
+        "chainRecordCounts": [
+          15,
+          288
+        ],
+        "defaultRouteCount": 7,
+        "boundaryCount": 30,
+        "fixedIntegerCount": 5,
+        "profileBytes": 1476,
+        "specification": {
+          "path": "protocol/builds/52618cae.json",
+          "sha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81"
+        },
+        "log": "reports/local/client-update-52618cae/validation/protocol-runtime-final-spec.log",
+        "evidence": "reference/52618cae/evidence/commands/protocol-runtime-samples.json"
+      },
+      "protocol-complete": {
+        "command": [
+          "npm",
+          "run",
+          "protocol:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.593969+00:00",
+        "durationSeconds": 0.483,
+        "log": "reports/local/client-update-52618cae/validation/protocol-complete.log"
+      },
+      "reference-complete": {
+        "command": [
+          "npm",
+          "run",
+          "verify:reference"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.594500+00:00",
+        "durationSeconds": 0.533,
+        "log": "reports/local/client-update-52618cae/validation/reference-complete.log"
+      },
+      "catalog-complete": {
+        "command": [
+          "npm",
+          "run",
+          "catalog:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.594607+00:00",
+        "durationSeconds": 0.533,
+        "log": "reports/local/client-update-52618cae/validation/catalog-complete.log"
+      },
+      "behaviors-complete": {
+        "command": [
+          "npm",
+          "run",
+          "behaviors:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.594751+00:00",
+        "durationSeconds": 0.47,
+        "log": "reports/local/client-update-52618cae/validation/behaviors-complete.log"
+      },
+      "unit-complete": {
+        "command": [
+          "npm",
+          "run",
+          "test:unit"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:24.065227+00:00",
+        "durationSeconds": 2.373,
+        "log": "reports/local/client-update-52618cae/validation/unit-complete.log",
+        "total": 44,
+        "passedCount": 44
+      },
+      "recording-complete": {
+        "command": [
+          "npm",
+          "run",
+          "test:recording"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:24.077689+00:00",
+        "durationSeconds": 6.298,
+        "log": "reports/local/client-update-52618cae/validation/recording-complete.log",
+        "total": 98,
+        "passedCount": 98
+      },
+      "build-complete": {
+        "command": [
+          "npm",
+          "run",
+          "build:dev"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:42:32.900441+00:00",
+        "durationSeconds": 14.526,
+        "log": "reports/local/client-update-52618cae/validation/build-complete.log"
+      },
+      "native-all-complete": {
+        "command": [
+          "ctest",
+          "--test-dir",
+          "build/world/native",
+          "--output-on-failure"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:42:47.428638+00:00",
+        "durationSeconds": 70.313,
+        "log": "reports/local/client-update-52618cae/validation/native-all-complete.log",
+        "total": 25,
+        "passedCount": 25
+      },
+      "world-runtime-final-metadata": {
+        "passed": true,
+        "total": 9,
+        "passedCount": 9,
+        "sparseFieldCount": 47,
+        "log": "reports/local/client-update-52618cae/validation/world-runtime-final-metadata.log",
+        "evidence": "reference/52618cae/evidence/entity/world-runtime-samples.json",
+        "specification": {
+          "path": "protocol/builds/52618cae.json",
+          "sha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81"
+        }
+      }
+    },
+    "latestChecks": {
+      "protocol-complete": {
+        "command": [
+          "npm",
+          "run",
+          "protocol:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.593969+00:00",
+        "durationSeconds": 0.483,
+        "log": "reports/local/client-update-52618cae/validation/protocol-complete.log"
+      },
+      "reference-complete": {
+        "command": [
+          "npm",
+          "run",
+          "verify:reference"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.594500+00:00",
+        "durationSeconds": 0.533,
+        "log": "reports/local/client-update-52618cae/validation/reference-complete.log"
+      },
+      "catalog-complete": {
+        "command": [
+          "npm",
+          "run",
+          "catalog:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.594607+00:00",
+        "durationSeconds": 0.533,
+        "log": "reports/local/client-update-52618cae/validation/catalog-complete.log"
+      },
+      "behaviors-complete": {
+        "command": [
+          "npm",
+          "run",
+          "behaviors:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:23.594751+00:00",
+        "durationSeconds": 0.47,
+        "log": "reports/local/client-update-52618cae/validation/behaviors-complete.log"
+      },
+      "unit-complete": {
+        "command": [
+          "npm",
+          "run",
+          "test:unit"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:24.065227+00:00",
+        "durationSeconds": 2.373,
+        "log": "reports/local/client-update-52618cae/validation/unit-complete.log",
+        "total": 44,
+        "passedCount": 44
+      },
+      "recording-complete": {
+        "command": [
+          "npm",
+          "run",
+          "test:recording"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:40:24.077689+00:00",
+        "durationSeconds": 6.298,
+        "log": "reports/local/client-update-52618cae/validation/recording-complete.log",
+        "total": 98,
+        "passedCount": 98
+      },
+      "build-complete": {
+        "command": [
+          "npm",
+          "run",
+          "build:dev"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:42:32.900441+00:00",
+        "durationSeconds": 14.526,
+        "log": "reports/local/client-update-52618cae/validation/build-complete.log"
+      },
+      "native-all-complete": {
+        "command": [
+          "ctest",
+          "--test-dir",
+          "build/world/native",
+          "--output-on-failure"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "startedAt": "2026-12-07T12:42:47.428638+00:00",
+        "durationSeconds": 70.313,
+        "log": "reports/local/client-update-52618cae/validation/native-all-complete.log",
+        "total": 25,
+        "passedCount": 25
+      }
+    },
+    "otherChecks": {
+      "catalog": {
+        "command": [
+          "npm",
+          "run",
+          "catalog:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 0.515,
+        "log": "reports/local/client-update-52618cae/validation/catalog.log"
+      },
+      "behaviors": {
+        "command": [
+          "npm",
+          "run",
+          "behaviors:check"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 0.494,
+        "log": "reports/local/client-update-52618cae/validation/behaviors.log"
+      },
+      "release-and-dev-build": {
+        "command": [
+          "npm",
+          "run",
+          "build:dev"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 5.545,
+        "log": "reports/local/client-update-52618cae/validation/release-and-dev-build.log"
+      },
+      "recording": {
+        "command": [
+          "npm",
+          "run",
+          "test:recording"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 6.769,
+        "log": "reports/local/client-update-52618cae/validation/recording.log",
+        "total": 98,
+        "passedCount": 98
+      },
+      "client-fetch": {
+        "command": [
+          "npm",
+          "run",
+          "test:client-fetch"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 8.955,
+        "log": "reports/local/client-update-52618cae/validation/client-fetch.log",
+        "total": 9,
+        "passedCount": 9
+      },
+      "recorder": {
+        "command": [
+          "npm",
+          "run",
+          "test:recorder"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 0.603,
+        "log": "reports/local/client-update-52618cae/validation/recorder.log",
+        "total": 5,
+        "passedCount": 5
+      },
+      "maps": {
+        "command": [
+          "npm",
+          "run",
+          "test:maps"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 16.463,
+        "log": "reports/local/client-update-52618cae/validation/maps.log",
+        "total": 11,
+        "passedCount": 11
+      },
+      "native-ctest": {
+        "command": [
+          "ctest",
+          "--test-dir",
+          "build/world/native",
+          "--output-on-failure"
+        ],
+        "exitCode": 0,
+        "passed": true,
+        "durationSeconds": 49.172,
+        "log": "reports/local/client-update-52618cae/validation/native-ctest.log",
+        "total": 25,
+        "passedCount": 25,
+        "failedCount": 0
+      }
+    },
+    "browser": {
+      "status": "passed",
+      "passed": 43,
+      "total": 43,
+      "evidence": "reports/local/client-update-52618cae/validation/browser-final-coverage.json",
+      "fullRun": {
+        "passed": 42,
+        "total": 43,
+        "status": "failed",
+        "evidence": "reports/local/client-update-52618cae/browser-complete/report.json"
+      },
+      "rechecks": [
+        {
+          "passed": 1,
+          "total": 1,
+          "status": "passed",
+          "evidence": "reports/local/client-update-52618cae/browser-movement-final/report.json"
+        }
+      ],
+      "sourceDelta": "reports/local/client-update-52618cae/validation/movement-recheck-source.json",
+      "cases": [
+        {
+          "name": "W3-map-training_grounds",
+          "status": "passed"
+        },
+        {
+          "name": "W3-map-garden",
+          "status": "passed"
+        },
+        {
+          "name": "W3-map-desert",
+          "status": "passed"
+        },
+        {
+          "name": "W3-map-ocean",
+          "status": "passed"
+        },
+        {
+          "name": "W3-map-jungle",
+          "status": "passed"
+        },
+        {
+          "name": "W3-map-ant_hell",
+          "status": "passed"
+        },
+        {
+          "name": "W3-map-sewers",
+          "status": "passed"
+        },
+        {
+          "name": "W3-map-factory",
+          "status": "passed"
+        },
+        {
+          "name": "W3-rescue",
+          "status": "passed"
+        },
+        {
+          "name": "W3-checkpoint",
+          "status": "passed"
+        },
+        {
+          "name": "W3-static-edges",
+          "status": "passed"
+        },
+        {
+          "name": "W3-portals",
+          "status": "passed"
+        },
+        {
+          "name": "W3-transfer-reconnect",
+          "status": "passed"
+        },
+        {
+          "name": "W2-recorded-dandelion",
+          "status": "passed"
+        },
+        {
+          "name": "W2-recorded-poison",
+          "status": "passed"
+        },
+        {
+          "name": "W2-recorded-shovel",
+          "status": "passed"
+        },
+        {
+          "name": "W2-mob-health",
+          "status": "passed"
+        },
+        {
+          "name": "W2-recorded-native",
+          "status": "passed"
+        },
+        {
+          "name": "W2-flower-mobs",
+          "status": "passed"
+        },
+        {
+          "name": "W3-gallery",
+          "status": "passed"
+        },
+        {
+          "name": "W2-abandon",
+          "status": "passed"
+        },
+        {
+          "name": "W2-01",
+          "status": "passed"
+        },
+        {
+          "name": "W2-02",
+          "status": "passed"
+        },
+        {
+          "name": "W2-03",
+          "status": "passed"
+        },
+        {
+          "name": "W2-04",
+          "status": "passed"
+        },
+        {
+          "name": "W2-drop-flight",
+          "status": "passed"
+        },
+        {
+          "name": "W2-05",
+          "status": "passed"
+        },
+        {
+          "name": "W2-06",
+          "status": "passed"
+        },
+        {
+          "name": "W2-07",
+          "status": "passed"
+        },
+        {
+          "name": "W2-08",
+          "status": "passed"
+        },
+        {
+          "name": "W1-boot",
+          "status": "passed"
+        },
+        {
+          "name": "W1-start",
+          "status": "passed"
+        },
+        {
+          "name": "W1-chat",
+          "status": "passed"
+        },
+        {
+          "name": "W1-idle",
+          "status": "passed"
+        },
+        {
+          "name": "W1-identity",
+          "status": "passed"
+        },
+        {
+          "name": "W1-discovery-failure",
+          "status": "passed"
+        },
+        {
+          "name": "W1-reconnect",
+          "status": "passed"
+        },
+        {
+          "name": "W1-world",
+          "status": "passed"
+        },
+        {
+          "name": "W1-unconfirmed",
+          "status": "passed"
+        },
+        {
+          "name": "W1-rebuild",
+          "status": "passed"
+        },
+        {
+          "name": "W1-wrong-build",
+          "status": "passed"
+        },
+        {
+          "name": "W2-G2",
+          "status": "passed"
+        },
+        {
+          "name": "W2-G3",
+          "status": "passed",
+          "fullRunStatus": "failed",
+          "recheckEvidence": "reports/local/client-update-52618cae/browser-movement-final/report.json"
+        }
+      ]
+    },
+    "features": {
+      "name": {
+        "passed": true,
+        "evidence": "reports/local/client-update-52618cae/name-final/report.json"
+      },
+      "faces": {
+        "passed": true,
+        "evidence": "reports/local/client-update-52618cae/faces/report.json"
+      },
+      "wearables": {
+        "passed": true,
+        "evidence": "reports/local/client-update-52618cae/wearables/report.json"
+      },
+      "economy": {
+        "passed": true,
+        "evidence": "reports/local/client-update-52618cae/economy/report.json"
+      },
+      "talents": {
+        "passed": true,
+        "evidence": "reports/local/client-update-52618cae/talents-final/report.json"
+      },
+      "passkey": {
+        "passed": true,
+        "evidence": "reports/local/client-update-52618cae/passkey-complete/report.json"
+      }
+    },
+    "originalCodec": {
+      "passed": true,
+      "observed": 500,
+      "accepted": 476,
+      "evidence": "docs/protocol/fixtures/codec-original.json",
+      "specSha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81"
+    },
+    "originalCommands": {
+      "passed": true,
+      "specification": {
+        "path": "protocol/builds/52618cae.json",
+        "sha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81"
+      },
+      "harnessSha256": "b7781d77b485fd06ad339a53aba9590c26dfac31be6c20bbb8cfb936f743bb37",
+      "singleSamples": 15,
+      "chains": [
+        {
+          "name": "all-application-commands",
+          "records": 15,
+          "passed": true
+        },
+        {
+          "name": "repeated-native-events",
+          "records": 288,
+          "passed": true
+        }
+      ],
+      "transitionAndDefaultSamples": 7,
+      "additionalBoundarySamples": 30,
+      "fixedIntegerWriterSamples": 5,
+      "fullProfileSamples": [
+        {
+          "expectedConsumed": 1476,
+          "consumed": 1476,
+          "bitOffset": 0,
+          "error": null,
+          "values": {
+            "experience": "123456",
+            "inventory17": 345,
+            "inventory1189": 1,
+            "progressHex": "250000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000a5",
+            "hasPasskey": 1,
+            "talentsHex": "0102030405060708090a0b0c0d0e",
+            "galleryMask0": 4,
+            "galleryCount2": "987"
+          },
+          "expected": {
+            "experience": "123456",
+            "inventory17": 345,
+            "inventory1189": 1,
+            "progressHex": "250000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000a5",
+            "hasPasskey": 1,
+            "talentsHex": "0102030405060708090a0b0c0d0e",
+            "galleryMask0": 4,
+            "galleryCount2": "987"
+          },
+          "passed": true
+        }
+      ],
+      "evidence": "reference/52618cae/evidence/commands/protocol-runtime-samples.json"
+    },
+    "originalWorld": {
+      "passed": true,
+      "total": 9,
+      "sparseFieldCount": 47,
+      "evidence": "reference/52618cae/evidence/entity/world-runtime-samples.json",
+      "specification": {
+        "path": "protocol/builds/52618cae.json",
+        "sha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81"
+      },
+      "harnessSha256": "89c725e5a489e20c0bca42478623403f7dec132d03736ace244e14876c81b97f",
+      "harnessSource": {
+        "path": "reference/52618cae/evidence/entity/world-runtime-probe.mjs",
+        "sha256": "079b5a479317bdbfb29c0426448c26b9492824b1d04f0c0cf7c45081afd8409b"
+      }
+    },
+    "closeout": {
+      "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+      "completedAtUtc": "2026-12-07T13:02:39.013647+00:00",
+      "passed": true,
+      "checks": {
+        "protocol-complete": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "protocol:check"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:40:23.593969+00:00",
+          "durationSeconds": 0.483,
+          "log": "reports/local/client-update-52618cae/validation/protocol-complete.log"
+        },
+        "reference-complete": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "verify:reference"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:40:23.594500+00:00",
+          "durationSeconds": 0.533,
+          "log": "reports/local/client-update-52618cae/validation/reference-complete.log"
+        },
+        "catalog-complete": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "catalog:check"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:40:23.594607+00:00",
+          "durationSeconds": 0.533,
+          "log": "reports/local/client-update-52618cae/validation/catalog-complete.log"
+        },
+        "behaviors-complete": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "behaviors:check"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:40:23.594751+00:00",
+          "durationSeconds": 0.47,
+          "log": "reports/local/client-update-52618cae/validation/behaviors-complete.log"
+        },
+        "unit-complete": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "test:unit"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:40:24.065227+00:00",
+          "durationSeconds": 2.373,
+          "log": "reports/local/client-update-52618cae/validation/unit-complete.log",
+          "total": 44,
+          "passedCount": 44
+        },
+        "recording-complete": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "test:recording"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:40:24.077689+00:00",
+          "durationSeconds": 6.298,
+          "log": "reports/local/client-update-52618cae/validation/recording-complete.log",
+          "total": 98,
+          "passedCount": 98
+        },
+        "build-complete": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "build:dev"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:42:32.900441+00:00",
+          "durationSeconds": 14.526,
+          "log": "reports/local/client-update-52618cae/validation/build-complete.log"
+        },
+        "native-all-complete": {
+          "passed": true,
+          "command": [
+            "ctest",
+            "--test-dir",
+            "build/world/native",
+            "--output-on-failure"
+          ],
+          "exitCode": 0,
+          "startedAt": "2026-12-07T12:42:47.428638+00:00",
+          "durationSeconds": 70.313,
+          "log": "reports/local/client-update-52618cae/validation/native-all-complete.log",
+          "total": 25,
+          "passedCount": 25
+        },
+        "final-suite-counts": {
+          "passed": true,
+          "native": 25,
+          "javascript": 44,
+          "recording": 98
+        },
+        "browser-final-coverage": {
+          "passed": true,
+          "total": 43,
+          "evidence": "reports/local/client-update-52618cae/validation/browser-final-coverage.json"
+        },
+        "browser-identity": {
+          "passed": true
+        },
+        "name": {
+          "passed": true,
+          "evidence": "reports/local/client-update-52618cae/name-final/report.json"
+        },
+        "faces": {
+          "passed": true,
+          "evidence": "reports/local/client-update-52618cae/faces/report.json"
+        },
+        "wearables": {
+          "passed": true,
+          "evidence": "reports/local/client-update-52618cae/wearables/report.json"
+        },
+        "economy": {
+          "passed": true,
+          "evidence": "reports/local/client-update-52618cae/economy/report.json"
+        },
+        "talents": {
+          "passed": true,
+          "evidence": "reports/local/client-update-52618cae/talents-final/report.json"
+        },
+        "passkey": {
+          "passed": true,
+          "evidence": "reports/local/client-update-52618cae/passkey-complete/report.json"
+        },
+        "passkey-identity-and-coverage": {
+          "passed": true,
+          "total": 12
+        },
+        "original-codec": {
+          "passed": true,
+          "observations": 500
+        },
+        "original-world": {
+          "passed": true
+        },
+        "original-commands": {
+          "passed": true
+        },
+        "world-probe-source": {
+          "passed": true
+        },
+        "other-catalog": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "catalog:check"
+          ],
+          "exitCode": 0,
+          "durationSeconds": 0.515,
+          "log": "reports/local/client-update-52618cae/validation/catalog.log"
+        },
+        "other-behaviors": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "behaviors:check"
+          ],
+          "exitCode": 0,
+          "durationSeconds": 0.494,
+          "log": "reports/local/client-update-52618cae/validation/behaviors.log"
+        },
+        "other-maps": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "test:maps"
+          ],
+          "exitCode": 0,
+          "durationSeconds": 16.463,
+          "log": "reports/local/client-update-52618cae/validation/maps.log",
+          "total": 11,
+          "passedCount": 11
+        },
+        "other-client-fetch": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "test:client-fetch"
+          ],
+          "exitCode": 0,
+          "durationSeconds": 8.955,
+          "log": "reports/local/client-update-52618cae/validation/client-fetch.log",
+          "total": 9,
+          "passedCount": 9
+        },
+        "other-recorder": {
+          "passed": true,
+          "command": [
+            "npm",
+            "run",
+            "test:recorder"
+          ],
+          "exitCode": 0,
+          "durationSeconds": 0.603,
+          "log": "reports/local/client-update-52618cae/validation/recorder.log",
+          "total": 5,
+          "passedCount": 5
+        },
+        "final-source-state": {
+          "passed": true
+        },
+        "movement-stop": {
+          "passed": true,
+          "evidence": "reports/local/client-update-52618cae/browser-movement-final/W2-G3-life.json"
+        },
+        "diff-check": {
+          "passed": true,
+          "output": ""
+        }
+      },
+      "inputIdentities": [
+        {
+          "path": "data/client.json",
+          "bytes": 429,
+          "sha256": "ba26bdacc1ff935c276ad591d5a4bc5eb5705cf653ee1657fabde6583785ef55"
+        },
+        {
+          "path": "reference/client-manifest.json",
+          "bytes": 105202,
+          "sha256": "89ab475b8993701e7c90aee5fb9f4dfb17900055cd69d28b83d5ca8dada6042a"
+        },
+        {
+          "path": "protocol/builds/52618cae.json",
+          "bytes": 11171,
+          "sha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81"
+        },
+        {
+          "path": "server/wire/protocol.hpp",
+          "bytes": 11074,
+          "sha256": "595a78e34cf1400dd68de464e5c8fe4048fc54a0373069a5c826586f5cd6d793"
+        },
+        {
+          "path": "server/app/session.cpp",
+          "bytes": 123510,
+          "sha256": "73a8f5a95a953b403f7a65479c50f6675480b58af0285bdc9567a0838c64d9c6"
+        },
+        {
+          "path": "tools/client/runtime-layout.mjs",
+          "bytes": 5754,
+          "sha256": "51a5a126ba007a0cab99d365a6a80fd1409e3562bd7b773e250e148958ce2aab"
+        },
+        {
+          "path": "tools/client/browser.mjs",
+          "bytes": 5531,
+          "sha256": "faa8768016e337a574090d6976a4dfd7d43e0b892175073dd81cfae972d110a2"
+        },
+        {
+          "path": "tools/client/native-ui.mjs",
+          "bytes": 4486,
+          "sha256": "97685b1a947c427a63ae2291908c7f0bc195fcfd53d7022e1b0217f91d912c5a"
+        },
+        {
+          "path": "tools/client/browser-test.mjs",
+          "bytes": 48293,
+          "sha256": "f4acddcc99066e35858ac2f81ba145a4d8c7a99ff54239a5d4d2f89c7e0593e6"
+        },
+        {
+          "path": "tools/client/reconnect-test.mjs",
+          "bytes": 11959,
+          "sha256": "ea98d1b9a479dca7cf0c38a921cf3acca5ee1e4f3e3bce1a915371d15fafa7a3"
+        },
+        {
+          "path": "tests/native/session_test.cpp",
+          "bytes": 75415,
+          "sha256": "7b939f0e224e519178c93eaae75e3e074b73e182169886fdb2695c8b16a78055"
+        },
+        {
+          "path": "tests/native/passkey_test.cpp",
+          "bytes": 18165,
+          "sha256": "7629bc03e345fdc4998d3bc79ad88e7a869838f6c7b179f520d2e22b3fd17c01"
+        }
+      ],
+      "browserResultScope": "Final full run 42/43 plus one corrected movement case 1/1; individual run results remain separate.",
+      "committed": false,
+      "deployed": false
+    }
+  },
+  "retainedFailures": [
+    {
+      "log": "reports/local/client-update-52618cae/validation/recording-initial-failure.log",
+      "cause": "Two test construction mistakes in the new 52618cae witnesses: tuple names/field ids swapped during sorting; snapshot retained the previous double-byte reserved prefixes and an undersized entity block.",
+      "fix": "Sort named field tuples by numeric id; use a single-byte prefix fixture with blockBytes=11 and explicit entity/command offsets."
+    },
+    {
+      "log": "reports/local/client-update-52618cae/validation/native-ctest-final.log",
+      "cause": "Stale test-only Web sparse tag delta0x25 after web field moved to60.",
+      "fix": "Exact tag to next attached_source100 is(100-60)^1=41=0x29; raw native all47 witness independently confirms both field ids. Rebuilt and reran the sole failed wire case successfully."
+    },
+    {
+      "log": "reports/local/client-update-52618cae/validation/world-runtime-expanded-initial.log",
+      "cause": "Native diagnostic L.transform.parent retained old16, which reads newY float bits.",
+      "fix": "Runtime audit proved+20 is parent; full original decoder and parent witness now pass."
+    },
+    {
+      "log": "reports/local/client-update-52618cae/validation/world-runtime-focus-initial.log",
+      "cause": "New witness initially read old loot raw destination offsets.",
+      "fix": "Direct new decoder stores flags12,descriptor13..15,count16; corrected witness and diagnostics, then all47 passed."
+    },
+    {
+      "evidence": "reports/local/client-update-52618cae/browser/report.json",
+      "result": "41/43",
+      "cause": "The first full browser run timed out waiting for Ready in both reconnect cases. Its login helper treated a preconnected map socket as a completed guest login.",
+      "correction": "Click the actual native guest button before Ready. A temporary label observer experiment was reverted; final tests use the unchanged original drawing observer."
+    },
+    {
+      "evidence": "reports/local/client-update-52618cae/passkey/failure.json",
+      "cause": "The new native constructor marks its first challenge as already requested. Without an initial server challenge, Add enters mode2 but emits no request46.",
+      "correction": "Initial reliable command96 uses the existing server Challenge and verification lifecycle."
+    },
+    {
+      "evidence": "reports/local/client-update-52618cae/passkey-final/failure.json",
+      "result": "Enrollment and strict progress preservation passed; registered refresh initially remained on Logging in.",
+      "correction": "Native Play as guest clears profile validity5662544. Replying to ordered initialization27 with profile72 restores the same account; the final12check Passkey suite passed."
+    },
+    {
+      "evidence": "reports/local/client-update-52618cae/browser-stable/report.json",
+      "result": "42/43",
+      "cause": "W2-05 stopped before the pickup fixture because the entry crop flower centroid was x=-50.4, outside its40pixel bound. Original world and camera were live; no failure screenshot was captured at that entry boundary.",
+      "recheck": "reports/local/client-update-52618cae/browser-pickup-final/report.json",
+      "correction": "The same unmodified W2-05 case and pixel predicate passed independently. A further full run uses the final server and unchanged predicate."
+    },
+    {
+      "evidence": "reports/local/client-update-52618cae/validation/native-complete.log",
+      "result": "24/25",
+      "cause": "The session test assumed initialization27 emitted no frame; the native client now requires profile72.",
+      "correction": "Assert the returned profile public handle, preserve duplicate and gap checks, and consume replies on each physical codec before checking resume."
+    },
+    {
+      "evidence": "reports/local/client-update-52618cae/validation/native-session-final.log",
+      "cause": "The new test initially compared the public profile handle to the secret identity bearer.",
+      "correction": "Compare to sha256(passkey-user/1:+bearer), matching the existing public account projection."
+    },
+    {
+      "evidence": "reports/local/client-update-52618cae/browser-complete/report.json",
+      "result": "42/43",
+      "cause": "W2-G3 measured center-stop displacement during natural projectile contacts. Its diagnostic recorded stopped input plus projectile hits at ticks232/291 and health200→190→180.",
+      "correction": "Use the existing empty scene for this input-only case, retain the2unit stop bound and additionally require aimDistance≤0.001. The corrected case passed with zero input distance and zero displacement.",
+      "recheck": "reports/local/client-update-52618cae/browser-movement-final/report.json"
+    }
+  ],
+  "limitations": [
+    "Eight native explicit command branches remain opaque; the server does not emit them.",
+    "Only the independently executed full component mask72 is accepted; other compound full layouts are unclaimed.",
+    "All47 sparse fields have independent original decoder destination checks. Distinct semantic consumers are linked for ambiguous fields; this is not47 separate visual-effect acceptances.",
+    "No official server gameplay equivalence is inferred from identical content exports or client compatibility.",
+    "The public homepage challenge prevented confirmation that this build is the current live release; its official release time is unknown.",
+    "Export-only native probes execute original code/data sections unchanged. The served application uses the byte-identical original Wasm.",
+    "reference/*/evidence and reports/local retain the pre-existing ignore policy; they were not force-staged."
+  ]
+}

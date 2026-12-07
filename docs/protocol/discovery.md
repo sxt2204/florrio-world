@@ -1,6 +1,6 @@
 # 当前 build 的服务发现与本地网络适配
 
-当前客户端为 2026-12-07 15:00:55（Asia/Shanghai）观察到的 build `8dc46ade67d906996cddb2913fa0dda2966e98be`，原始资源位于 `reference/8dc46ade`。JS SHA-256 为 `aa5ece31a8b8072023b11785f15ab5fe1308940692a2cbc56fb71d38d91838d1`，WASM 为 `0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd`。来源登记见 [discovery-routes.json](discovery-routes.json)，派生副本审计见 [client-adaptations.json](../client-adaptations.json)。
+当前客户端为 2026-12-07 17:54:39（Asia/Shanghai）抓取的 build `52618caec8c835bda88ce34c17aa6214ef3f7f84`，原始资源位于 `reference/52618cae`。JS SHA-256 为 `bb8c221a1c41953eb40351d2a4ee8b8eaffdba5e81a8b8c5528d0b80a40852ef`，WASM 为 `049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42`。抓取时站点首页返回 Cloudflare 403 challenge，未证明该 build 仍在线。来源登记见 [discovery-routes.json](discovery-routes.json)，派生副本审计见 [client-adaptations.json](../client-adaptations.json)。
 
 ## 发现与响应
 
@@ -41,6 +41,6 @@ URL 分别交给先加载的 `web/local.js` 中 `__worldLocal.http` 和 `__world
 
 ## 验证与历史证据
 
-`node --test tests/client-adapter.test.mjs` 直接执行新版 `4563301` bridge，检查 hostname 处理、原消息数组入队和同步字节副本。真实客户端的发现失败、邀请、Ready、持续输入和物理恢复由 `tools/client/browser-test.mjs` 验证，实际本版结果登记在 [更新报告](../../reports/client-update-8dc46ade.json)。
+`node --test tests/client-adapter.test.mjs` 直接执行新版 `4612512` bridge，检查 hostname 处理、原消息数组入队和同步字节副本。真实客户端的发现失败、邀请、Ready、持续输入和物理恢复由 `tools/client/browser-test.mjs` 验证，实际本版结果登记在 [更新报告](../../reports/client-update-52618cae.json)。
 
-升级前 build `8446a535` 的详细函数号、内存地址和 W1 证据保存在 [迁移前文档](../../reference/4b854d78/evidence/migration/baseline-docs/docs/protocol/discovery.md)。更早的 [discovery-static.json](evidence/discovery-static.json) 明确绑定 `b7216fcf`，其中地址只适用于对应旧客户端。本次升级前的文档见[基线归档](../../reference/8dc46ade/evidence/client-update/baseline-docs/docs/protocol/discovery.md)。本版两个 URL 桥由原 JS 字节和派生审计绑定，导出绑定见[原件导出记录](../../reference/8dc46ade/exports/provenance.json)。
+升级前 build `8446a535` 的详细函数号、内存地址和 W1 证据保存在 [迁移前文档](../../reference/4b854d78/evidence/migration/baseline-docs/docs/protocol/discovery.md)。更早的 [discovery-static.json](evidence/discovery-static.json) 明确绑定 `b7216fcf`，其中地址只适用于对应旧客户端。本次升级前的文档见[基线归档](../../reference/52618cae/evidence/client-update/baseline-docs/docs/protocol/discovery.md)。本版两个 URL 桥由原 JS 字节和派生审计绑定，导出绑定见[原件导出记录](../../reference/52618cae/exports/provenance.json)。

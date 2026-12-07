@@ -1,4 +1,5 @@
 #include "app/session.hpp"
+#include "core/hash.hpp"
 #include "wire/identity.hpp"
 #include "wire/protocol.hpp"
 #include "wire/player_settings.hpp"
@@ -634,21 +635,31 @@ void reliable_session(florr::app::Sessions& sessions) {
   require(client.session.tick().frames.empty(), "Unidentified connection emitted world state");
   const auto token = client.identify();
   require(token.size() == 64, "Identity command did not contain the generated guest token");
+  const auto public_handle = florr::core::sha256_hex("passkey-user/1:" + token);
   const auto metadata = wire::Writer{}.u8(0).cstring("browser").cstring("").cstring("en-US").bytes;
   const auto telemetry = wire::Writer{}.varuint(0).u8(0).varuint(0).u32(0).u32(0).bytes;
   const auto initial = batch(0, {{1, client_command::initialize, {}},
                                  {2, client_command::client_environment, metadata},
                                  {3, client_command::fingerprint, telemetry}});
-  require(client.send(initial).frames.empty(), "Known startup requests emitted an error notice");
+  const auto startup = client.send(initial);
+  require(!startup.close && startup.reason.empty() && startup.frames.size() == 1,
+          "Guest initialization did not return the refreshed profile");
+  require(reliable_profile(client.consume(startup).front()).token == public_handle,
+          "Guest initialization changed the account profile");
   require(client.tick_ack() == 3, "Complete requests were not cumulatively acknowledged");
   require(client.send(initial).frames.empty() && client.tick_ack() == 3,
           "Retransmitted startup requests changed their acknowledgement");
   require(client.session.diagnostic().find("\"acceptedRequests\":3") != std::string::npos &&
               client.session.diagnostic().find("\"duplicateRequests\":3") != std::string::npos,
           "Duplicate reliable requests were reapplied");
-  client.send(batch(0, {{5, client_command::initialize, {}}}));
+  require(client.send(batch(0, {{5, client_command::initialize, {}}})).frames.empty(),
+          "Out-of-order initialization emitted a profile before the gap was filled");
   require(client.tick_ack() == 3, "Reliable ACK skipped an unreceived sequence");
-  client.send(batch(0, {{4, client_command::initialize, {}}, {5, client_command::initialize, {}}}));
+  const auto filled = client.send(
+      batch(0, {{4, client_command::initialize, {}}, {5, client_command::initialize, {}}}));
+  require(!filled.close && filled.frames.size() == 1 &&
+              reliable_profile(client.consume(filled).front()).token == public_handle,
+          "Ordered initialization did not restore the same profile");
   require(client.tick_ack() == 5, "Reliable retransmit did not fill the sequence gap");
   const auto opaque = batch(0, {{6, unknown_client_command, {8, 8, 8}}});
   const auto notice = client.send(opaque);
@@ -685,7 +696,7 @@ void physical_resume(florr::app::Sessions& sessions) {
   Client primary(sessions);
   primary.identify();
   const auto token = primary.connection_token;
-  primary.send(batch(0, {{1, client_command::initialize, {}}}));
+  primary.consume(primary.send(batch(0, {{1, client_command::initialize, {}}})));
   require(primary.tick_ack() == 1, "Primary socket did not ACK first request");
   const auto resume = wire::Writer{}.u8(transport::resume_hello).cstring(token).bytes;
   auto check_resume = [](Client& client, const florr::app::Result& result, std::uint32_t ack,
@@ -704,15 +715,15 @@ void physical_resume(florr::app::Sessions& sessions) {
   check_resume(pooled, pooled.send(resume), 1);
   require(pooled.session.tick().frames.empty(), "Pooled sockets duplicated the world tick stream");
   primary.send(batch(0, {{1, client_command::initialize, {}}}));
-  pooled.send(batch(0, {{2, client_command::initialize, {}}}));
+  pooled.consume(pooled.send(batch(0, {{2, client_command::initialize, {}}})));
   require(primary.tick_ack() == 2, "Round-robin physical requests did not share a cumulative ACK");
   primary.session.disconnect();
   require(pooled.tick_ack() == 2, "Publisher was not transferred when the primary socket closed");
   pooled.session.disconnect();
   Client replacement(sessions);
   check_resume(replacement, replacement.send(resume), 2, true);
-  replacement.send(
-      batch(0, {{2, client_command::initialize, {}}, {3, client_command::initialize, {}}}));
+  replacement.consume(replacement.send(
+      batch(0, {{2, client_command::initialize, {}}, {3, client_command::initialize, {}}})));
   require(replacement.tick_ack() == 3 &&
               replacement.session.diagnostic().find("\"acceptedRequests\":3") !=
                   std::string::npos &&
@@ -801,23 +812,24 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
   rejects_step(Step::deleted);
   const auto moved = snapshot(Step::delta, 3, {});
   wire::Reader delta(moved);
-  // 8dc46ade sparse field IDs: x29, angle31, y32 (native interpolated axes).
+  // 52618cae sparse field IDs: x29, y30, angle32 (ascending wire order).
   require(delta.u32() == 32769 && delta.u8() == entity_header::xor_mask &&
               delta.varuint() == tags::end &&
               delta.varuint() == 28 && delta.f32() == 20896 &&
-              delta.varuint() == 3 && delta.u16() == 0 &&
               delta.varuint() == 0 && delta.f32() == 24400 &&
+              delta.varuint() == 3 && delta.u16() == 0 &&
               delta.varuint() == tags::end,
           "Sparse delta lost the current handle or position");
   rejects_step(Step::delta);
   const auto removed = snapshot(Step::deleted, 4, {32769});
   auto follow = [](std::span<const std::uint8_t> bytes, std::uint32_t handle) {
     wire::Reader view(bytes);
+    // 52618cae sparse view IDs: view_follow44 (+45), view_zoom51 (+6), view_flags52 (+0).
     require(view.u32() == 32770 && view.u8() == entity_header::xor_mask &&
                 view.varuint() == tags::end &&
-                view.varuint() == 57 && view.u32() == handle &&
-                view.varuint() == 0 && view.f32() == 1 &&
-                view.varuint() == 2 && view.u8() == 0 && view.varuint() == tags::end && view.u32() == 0 &&
+                view.varuint() == 45 && view.u32() == handle &&
+                view.varuint() == 6 && view.f32() == 1 &&
+                view.varuint() == 0 && view.u8() == 0 && view.varuint() == tags::end && view.u32() == 0 &&
                 view.empty(),
             "View retained a stale resolved generation");
   };
@@ -829,9 +841,9 @@ void projection_lifecycle(florr::app::Sessions& sessions) {
               full.varuint() == (entity_component::radius ^ tags::xor_mask) &&
               full.varuint() ==
                   ((entity_component::transform - entity_component::radius) ^ tags::xor_mask) &&
-              full.varuint() == tags::end && full.f32() == 25 && full.u8() == 0 &&
-              full.f32() == 20616 && full.u32() == 32771 && full.u16() == 0 &&
-              full.f32() == 24360,
+              full.varuint() == tags::end && full.u8() == 0 && full.f32() == 25 &&
+              full.f32() == 20616 && full.f32() == 24360 && full.u32() == 32771 &&
+              full.u16() == 0,
           "Reuse did not initialize the new generation's radius and region position");
   require((65537u & 32767u) == (32769u & 32767u) && 65537u != 32769u,
           "Fixture did not reuse a slot with a new generation");
@@ -941,13 +953,14 @@ struct RetainedWorld {
                     reader.varuint() == tags::end,
                 "Recovery full omitted radius or transform component");
         Position position;
-        position.radius = reader.f32();
+        // 52618cae writes the radius flags byte before the radius float.
         require(reader.u8() == 0, "Recovery changed full radius flags");
-        // Native 8dc46ade interpolation routes the first axis to horizontal.
+        position.radius = reader.f32();
+        // Native 52618cae interpolation routes the first axis to horizontal.
         position.x = reader.f32();
+        position.y = reader.f32();
         position.parent = reader.u32();
         const auto angle = reader.u16();
-        position.y = reader.f32();
         require(angle == 0 && position.radius == 25,
                 "Recovery radius/angle was not initialized");
         if (handle != 32771) {

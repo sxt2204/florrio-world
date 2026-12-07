@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 export { buildHash } from './protocol.mjs';
 import { buildHash } from './protocol.mjs';
-export const bridgeIds = Object.freeze({ websocketConstruct: 4563301, websocketClose: 4564054 });
-const originalSha256 = 'aa5ece31a8b8072023b11785f15ab5fe1308940692a2cbc56fb71d38d91838d1';
-const originalBytes = 133697;
-const snapshot = new URL('../../reference/8dc46ade/client.js', import.meta.url);
+export const bridgeIds = Object.freeze({ websocketConstruct: 4612512, websocketClose: 4613265 });
+const originalSha256 = 'bb8c221a1c41953eb40351d2a4ee8b8eaffdba5e81a8b8c5528d0b80a40852ef';
+const originalBytes = 133694;
+const wasmSha256 = '049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42';
+const snapshot = new URL('../../reference/52618cae/client.js', import.meta.url);
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const edits = [
   {
@@ -51,15 +52,12 @@ export function adaptClient({ source = readFileSync(snapshot) } = {}) {
       buildHash,
       kind: 'network-compatibility-only',
       original: {
-        path: 'reference/8dc46ade/client.js',
+        path: 'reference/52618cae/client.js',
         bytes: bytes.length,
         sha256: originalSha256,
       },
       derived: { bytes: Buffer.byteLength(derived), sha256: sha256(derived) },
-      wasm: {
-        changed: false,
-        sha256: '0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd',
-      },
+      wasm: { changed: false, sha256: wasmSha256 },
       changes,
       requiredCompanion: 'web/local.js',
       limitations: ['This adaptation does not implement or bypass any gameplay decoder.'],

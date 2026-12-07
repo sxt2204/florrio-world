@@ -58,7 +58,17 @@ let host;
 async function waitFor(page, predicate, description, timeout = 10000) {
   const deadline = Date.now() + timeout;
   while (!(await page.evaluate(predicate))) {
-    if (Date.now() >= deadline) throw new Error(`Timed out: ${description}`);
+    if (Date.now() >= deadline) {
+      const name = `timeout-${description.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+      await page.screenshot({ path: path.join(output, `${name}.png`) });
+      await writeFile(path.join(output, `${name}.json`), JSON.stringify({
+        description,
+        runtime: await readRuntime(page),
+        world: await readWorld(page),
+        labels: await readNativeUi(page),
+      }, null, 2));
+      throw new Error(`Timed out: ${description}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
@@ -69,7 +79,17 @@ async function guest(observed) {
       (event) => event.event === 'socket-create' && event.url.endsWith('/world/socket/world-map-0'),
     ),
   );
-  if (!connected) await observed.page.mouse.click(640, 397);
+  const target = (await readNativeUi(observed.page)).find(label => label.text === 'Play as guest');
+  // This client opens map sockets while its sign-in screen is still visible.
+  // Socket creation alone no longer means the guest button was accepted.
+  if (target) {
+    await observed.page.mouse.move(target.x, target.y);
+    await observed.page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await observed.page.mouse.click(target.x, target.y, { delay: 80 });
+    return false;
+  }
+  assert.ok(connected, 'Original canvas did not draw a guest login target or connect');
   return connected;
 }
 // The original title layout moves Ready when its map selector or nickname hint
@@ -1006,6 +1026,20 @@ const cases = {
     try {
       await guest(observed);
       await ready(observed);
+      // Measure native movement without random projectile knockback. The W3
+      // map cases separately cover input while natural combat remains active.
+      const arranged = await fetch(host.url + 'world/test/fixture?name=empty', { method: 'POST' });
+      assert.equal(arranged.status, 200);
+      const fixtureDeadline = Date.now() + 5000;
+      let fixture;
+      do {
+        fixture = await nativeSession();
+        if (fixture.state.world.events.some(event => event.type === 'fixture' && event.cause === 'empty')) break;
+        await observed.page.waitForTimeout(50);
+      } while (Date.now() < fixtureDeadline);
+      assert.ok(fixture.state.world.events.some(event => event.type === 'fixture' && event.cause === 'empty'),
+        'Empty input scene was not applied');
+      stages.push({ step: 'input-fixture', native: fixture.state });
       await waitVisibleWorld(observed.page);
       const start = (await nativeSession()).session;
       stages.push({ step: 'start', session: start });
@@ -1069,6 +1103,9 @@ const cases = {
       const stoppedA = (await nativeSession()).session;
       await observed.page.waitForTimeout(600);
       const stoppedB = (await nativeSession()).session;
+      stages.push({ step: 'stopped', stoppedA, stoppedB });
+      assert.ok(stoppedA.aimDistance <= 0.001 && stoppedB.aimDistance <= 0.001,
+        'Original center pointer did not send a stopped input');
       assert.ok(
         Math.abs(stoppedA.bodyX - stoppedB.bodyX) + Math.abs(stoppedA.bodyY - stoppedB.bodyY) < 2,
         'Center target did not stop the player',

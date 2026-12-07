@@ -74,8 +74,8 @@ const report = {
   source: {
     struct: { payload: 0, length: 4, states: 8, inverse: 12 },
     states: { clientTx: 0, clientRx: 4 },
-    functions: [4221, 5635, 2047, 3764, 3887, 5315, 5472, 2459, 1213],
-    evidence: 'reference/8dc46ade/evidence/codec/codec-facts.json',
+    functions: [5109, 6972, 2272, 4401, 5956, 2451],
+    evidence: 'reference/52618cae/evidence/codec/codec-facts.json',
   },
   limitations: [
     'Original functions are called through their existing exported table; no live socket or UI state is changed.',
