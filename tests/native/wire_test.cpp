@@ -255,30 +255,30 @@ void combat_feedback_bytes() {
   wire::Equipment equipment;
   for (std::size_t slot = 0; slot < 5; ++slot) equipment[slot] = {1, 0};
   require(wire::health_delta(32769, 25, 100, 2) ==
-              unhex("01000200ed0102020040000001"),
+              unhex("01000200cb0100400000000201"),
           "Mob health bar flags changed wire layout");
   require(wire::health_delta(32769, 25, 100, 2, 50) ==
-              unhex("01000200ed0102020040008001"),
+              unhex("01000200cb0100400080000201"),
           "Original health bar flags and normalized shield must remain independent");
   require(wire::entity_render_flags_delta(32769, 1) ==
-              unhex("01000200ed010e0101"),
+              unhex("01000200cb011d0101"),
           "Native disappearance flags changed wire layout");
-  require(wire::portal_appearance_delta(32780) == unhex("01001800ed012cffffff01"),
+  require(wire::portal_appearance_delta(32780) == unhex("01001800cb0147ffffff01"),
           "Recording portal RGB field changed wire layout");
-  require(wire::warp_spin_delta(32769) == unhex("01000200ed01122001"),
+  require(wire::warp_spin_delta(32769) == unhex("01000200cb01092001"),
           "Recording visible flower spin fields changed wire layout");
-  require(wire::warp_departure_delta(32769) == unhex("01000200ed0105000b060001056001"),
+  require(wire::warp_departure_delta(32769) == unhex("01000200cb01000006601206000101"),
           "Recording flower departure fields changed wire layout");
-  require(wire::warp_spin_delta(32769, 260) == unhex("01000200ed0112a40201") &&
+  require(wire::warp_spin_delta(32769, 260) == unhex("01000200cb0109a40201") &&
               wire::warp_departure_delta(32769, 260) ==
-                  unhex("01000200ed0105000b06000105e40201") &&
-              wire::warp_departed_delta(32769, 260) == unhex("01000200ed0112c40201"),
+                  unhex("01000200cb01000006e4021206000101") &&
+              wire::warp_departed_delta(32769, 260) == unhex("01000200cb0109c40201"),
           "Sewers transfer must retain source flags through 292,356,324");
   const std::vector<std::vector<std::uint8_t>> closing{wire::warp_transition_command(true)};
   require(wire::snapshot_frame(1, 10, 0, {}, {}, closing) ==
-              unhex("01010a000900000000000000000000000b4e00000000"),
+              unhex("01010a00070000000000000000000b0a00000000"),
           "Native transition command must be embedded with its projection tick");
-  require(wire::warp_transition_command(false) == unhex("14"),
+  require(wire::warp_transition_command(false) == unhex("06"),
           "Native transition reset command changed");
   for (const auto type : {63u, 66u, 70u, 83u}) {
     const auto bytes = wire::mob_appearance_delta(32772, type, 2, 3);
@@ -302,35 +302,35 @@ void combat_feedback_bytes() {
                 reader.varuint() == protocol::tags::end && reader.empty(),
             "Flower-like mob renderer requires flower state before its mob descriptor");
   }
-  require(wire::mob_appearance_delta(32772, 1) == unhex("01000800ed012d00190100000001"),
+  require(wire::mob_appearance_delta(32772, 1) == unhex("01000800cb012700160100000001"),
           "Ordinary mobs must retain their component layout");
   for (const auto type : {11u, 56u, 71u}) {
     const auto bytes = wire::mob_appearance_delta(32772, type);
     wire::Reader reader(bytes);
-    require(protocol::entity_field::mob_state == 44 && protocol::entity_field::web_flags == 100 &&
+    require(protocol::entity_field::mob_state == 38 && protocol::entity_field::web_flags == 60 &&
                 reader.u32() == 32772 && reader.u8() == protocol::entity_header::xor_mask &&
-                reader.varuint() == protocol::tags::end && reader.varuint() == 45 &&
-                reader.u8() == 0 && reader.varuint() == 25 && reader.varuint() == type &&
+                reader.varuint() == protocol::tags::end && reader.varuint() == 39 &&
+                reader.u8() == 0 && reader.varuint() == 22 && reader.varuint() == type &&
                 reader.u8() == 0 && reader.varuint() == 0 && reader.u8() == 0 &&
                 reader.varuint() == protocol::tags::end && reader.empty(),
             "Attached projectile source must install native mob state and omit Web");
   }
-  require(wire::hit_flash_command(32769, 10, 100) == unhex("530100020019"),
+  require(wire::hit_flash_command(32769, 10, 100) == unhex("610100020019"),
           "Hit flash command changed wire layout");
   require(wire::damage_number_command(32769, 10) ==
-              unhex("2f010002000000002041"),
+              unhex("05010002000000002041"),
           "Damage number command changed wire layout");
   require(wire::healing_number_command(32769, 10) ==
-              unhex("2f010002000300002041"),
+              unhex("05010002000300002041"),
           "Healing numbers must select the frozen client's pink text kind");
   // Sewers-Battery seq15164, socket page:68090.61, tick3955651, offset775.
-  require(wire::combat_number_command(8904033, 2916, 2) == unhex("2f0f01c2ba0200403645"),
+  require(wire::combat_number_command(8904033, 2916, 2) == unhex("050f01c2ba0200403645"),
           "Electric damage must retain the recorded cyan native text variant2");
-  require(wire::combat_number_command(32769, 0, 4) == unhex("2f010002000400000000") &&
-              wire::combat_number_command(32769, 0, 5) == unhex("2f010002000500000000"),
+  require(wire::combat_number_command(32769, 0, 4) == unhex("05010002000400000000") &&
+              wire::combat_number_command(32769, 0, 5) == unhex("05010002000500000000"),
           "Sewers Miss and Evade must select native text kinds with zero amount");
   require(wire::drop_state_delta(32772, true, 3) ==
-              unhex("01000800ed015803030101"),
+              unhex("01000800cb012001030301"),
           "Collected drop count changed wire layout");
   const auto equipped = wire::equipment_delta(32769, equipment);
   require(equipped.size() == 54 && equipped[8] == 1 && equipped[20] == 1 &&
@@ -393,13 +393,13 @@ void sewers_second_chance_labels() {
               cooldown == wire::TalentStatusLabel{84, 249},
           "Second Chance status labels lost their native icon or packed progress");
   require(wire::talent_status_delta(51941168, 1, active) ==
-              unhex("3106601eed0150000102447c000101"),
+              unhex("3106601ecb0139000102447c000101"),
           "Active Second Chance must retain its recorded payload at current field81");
   require(wire::talent_status_delta(51941168, 1, cooldown) ==
-              unhex("3106601eed015000010254f9000101"),
+              unhex("3106601ecb013900010254f9000101"),
           "Second Chance cooldown must retain its recorded payload at current field81");
   require(wire::talent_status_delta(51941168, 1, std::nullopt) ==
-              unhex("3106601eed015000000101"),
+              unhex("3106601ecb013900000101"),
           "Ready Second Chance must remove its optional native status label");
   require(!wire::second_chance_status_label(0, 1.5, 0, 30),
           "Ready Second Chance must not display a cooldown icon");
@@ -485,9 +485,9 @@ void saved_loadout_settings() {
 }
 
 void entity_record_encoding() {
-  // Independent 8dc46ade renderer witnesses: health4, layer14, x29
-  // become tags 5, 11 and 14 after sorting and XOR-1 delta encoding.
-  const auto expected = unhex("01000200ed0105ff0b060e0000a03f01");
+  // Independent 52618cae renderer witnesses: health1, layer27, x29
+  // become tags 0, 27 and 3 after sorting and XOR-1 delta encoding.
+  const auto expected = unhex("01000200cb0100ff1b06030000a03f01");
   wire::SparseEntity unordered(32769);
   unordered.f32(protocol::entity_field::position_x, 1.25f)
       .u8(protocol::entity_field::health, 255)
@@ -506,16 +506,17 @@ void entity_record_encoding() {
   rejects([&] { (void)wire::SparseEntity(0); }, "Sparse encoding accepted a null handle");
 
   using Member = protocol::geometry::Member;
-  constexpr std::array previous_members{Member::radius_flags, Member::radius, Member::x,
-                                        Member::parent, Member::y, Member::angle};
+  // The frozen 8dc46ade order is kept as an explicit alternate schema.
+  constexpr std::array previous_members{Member::radius, Member::radius_flags, Member::x,
+                                        Member::parent, Member::angle, Member::y};
   const wire::FullGeometry value{0, 25, 0x12345678, -2.5f, 0x1234, 1.25f};
   wire::Writer previous;
   wire::write_full_geometry(previous, value, previous_members);
-  require(previous.bytes == unhex("000000c8410000a03f6824f0ac000020c03412"),
+  require(previous.bytes == unhex("0000c841000000a03f6824f0ac3412000020c0"),
           "Alternate member order must retain the selected typed integer encoding");
   wire::Writer current;
   wire::write_full_geometry(current, value);
-  require(current.bytes == unhex("0000c841000000a03f6824f0ac3412000020c0"),
+  require(current.bytes == unhex("000000c8410000a03f000020c06824f0ac3412"),
           "Default full geometry must follow the current build schema");
   auto duplicate_members = previous_members;
   duplicate_members.back() = Member::x;
@@ -539,10 +540,11 @@ void updated_projection_layout() {
               full.varuint() == (protocol::entity_component::radius ^ protocol::tags::xor_mask) &&
               full.varuint() == ((protocol::entity_component::transform -
                                   protocol::entity_component::radius) ^ protocol::tags::xor_mask) &&
-              full.varuint() == protocol::tags::end && full.f32() == entity.radius &&
-              full.u8() == 0 && full.f32() == entity.x && full.u32() == 32771 &&
-              full.u16() == entity.angle && full.f32() == entity.y && full.empty(),
-          "New full transform must read radius, flags, x, parent, angle, y");
+              full.varuint() == protocol::tags::end && full.u8() == 0 &&
+              full.f32() == entity.radius && full.f32() == entity.x &&
+              full.f32() == entity.y && full.u32() == 32771 &&
+              full.u16() == entity.angle && full.empty(),
+          "Current full transform must read flags, radius, x, y, parent, angle");
 
   const auto begin_sparse = [&](wire::Reader& reader) {
     require(reader.u32() == entity.handle && reader.u8() == protocol::entity_header::xor_mask &&
@@ -553,8 +555,8 @@ void updated_projection_layout() {
   wire::Reader position(position_bytes);
   begin_sparse(position);
   require(position.varuint() == 28 && position.f32() == entity.x &&
-              position.varuint() == 3 && position.u16() == entity.angle &&
               position.varuint() == 0 && position.f32() == entity.y &&
+              position.varuint() == 3 && position.u16() == entity.angle &&
               position.varuint() == protocol::tags::end &&
               position.empty(),
           "New sparse position must keep x and y on their renderer axes");
@@ -562,58 +564,57 @@ void updated_projection_layout() {
   const auto clock_bytes = wire::world_time_delta(entity.handle, 1500.5, 1700000000.25);
   wire::Reader clock(clock_bytes);
   begin_sparse(clock);
-  require(clock.varuint() == (protocol::entity_field::monotonic_milliseconds ^ protocol::tags::xor_mask) &&
-              clock.f64() == 1500.5 &&
-              clock.varuint() == ((protocol::entity_field::unix_seconds -
-                                    protocol::entity_field::monotonic_milliseconds) ^
+  require(clock.varuint() == (protocol::entity_field::unix_seconds ^ protocol::tags::xor_mask) &&
+              clock.f64() == 1700000000.25 &&
+              clock.varuint() == ((protocol::entity_field::monotonic_milliseconds -
+                                    protocol::entity_field::unix_seconds) ^
                                    protocol::tags::xor_mask) &&
-              clock.f64() == 1700000000.25 && clock.varuint() == protocol::tags::end && clock.empty(),
-          "New clock IDs must transmit monotonic time before Unix time");
+              clock.f64() == 1500.5 && clock.varuint() == protocol::tags::end && clock.empty(),
+          "New clock IDs must transmit Unix time before monotonic time");
 
   const auto view_bytes = wire::view_delta(entity.handle, 32772, 4, 1.5f);
   wire::Reader view(view_bytes);
   begin_sparse(view);
-  require(view.varuint() == 57 && view.u32() == 32772 &&
-              view.varuint() == 0 && view.f32() == 1.5f &&
-              view.varuint() == 2 && view.u8() == 4 && view.varuint() == protocol::tags::end && view.empty(),
+  require(view.varuint() == 45 && view.u32() == 32772 &&
+              view.varuint() == 6 && view.f32() == 1.5f &&
+              view.varuint() == 0 && view.u8() == 4 && view.varuint() == protocol::tags::end && view.empty(),
           "New view must retain zoom, title flags, and followed handle boundaries");
   const auto camera_bytes = wire::camera_delta(entity.handle, entity.x, entity.y);
   wire::Reader camera(camera_bytes);
   begin_sparse(camera);
-  require(camera.varuint() == 54 && camera.f32() == entity.x &&
-              camera.varuint() == 9 && camera.f32() == entity.y &&
+  require(camera.varuint() == 46 && camera.f32() == entity.x &&
+              camera.varuint() == 2 && camera.f32() == entity.y &&
               camera.varuint() == protocol::tags::end && camera.empty(),
           "New camera fields must send horizontal before vertical coordinates");
 
-  // 8dc46ade stores layer14 at style+12 and flags15 at style+13.
-  // Original f1276 feeds the HUD from name52/+24; metadata is field51/+12.
+  // 52618cae stores layer27 before flags28, then name58 and metadata59.
   require(wire::entity_style_delta(entity.handle, "A", 6) ==
-              unhex("01000200ed010f060000250000410001"),
+              unhex("01000200cb011a0600001f4100000001"),
           "Style must retain renderer semantics and the current primary nickname slot");
   require(wire::petal_slot_delta(entity.handle, 2, 64, 128, true) ==
-              unhex("01000200ed0109400302008001030201"),
+              unhex("01000200cb0117800100400002000201"),
           "Slot recharge, index, health and flags must follow the current native field order");
-  // The original transform resolves attachment101 independently of petal
-  // sorting owner102. See the current original-Wasm field audit.
-  require(protocol::entity_field::petal_owner == 102 &&
-              protocol::entity_field::attached_source == 101,
+  // The original transform resolves the attachment link independently of the
+  // petal sort owner. See the current original-Wasm field audit.
+  require(protocol::entity_field::petal_owner == 101 &&
+              protocol::entity_field::attached_source == 100,
           "Current owner and transform parent fields must retain distinct native semantics");
   require(wire::petal_owner_delta(entity.handle, 32772) ==
-              unhex("01000200ed01670100080001"),
+              unhex("01000200cb01640100080001"),
           "Petal sorting must use the owner field instead of transform attachment");
   require(wire::entity_attachment_delta(entity.handle, 32772) ==
-              unhex("01000200ed01640100080001"),
+              unhex("01000200cb01650100080001"),
           "Transform attachment must update the native parent without replacing owner");
   require(wire::entity_attachment_delta(entity.handle, 0) ==
-              unhex("01000200ed01640000000001"),
+              unhex("01000200cb01650000000001"),
           "Detachment must explicitly clear the transform parent");
   require(wire::mob_web_appearance_delta(entity.handle, 32772, 3) ==
-              unhex("01000200ed0165030000000000000100080001"),
+              unhex("01000200cb013d032900000000000100080001"),
           "Web component and owner must use the verified native renderer fields");
   require(wire::mob_projectile_appearance_delta(entity.handle, 5, 32772) ==
-              unhex("01000200ed01470500001f00000000000100080001"),
+              unhex("01000200cb01590500000a00000000000100080001"),
           "Projectile owner and attachment fields must retain separate meanings");
-  require(wire::mob_state_delta(entity.handle, 1) == unhex("01000200ed012d0101"),
+  require(wire::mob_state_delta(entity.handle, 1) == unhex("01000200cb01270101"),
           "Mob animation state must use its own component instead of Web");
 }
 
@@ -642,14 +643,14 @@ void ocean_jungle_native_fields() {
             "Leech body must omit animation state while retaining descriptor and flags");
   }
 
-  // Current field65 reads a typed u32 entity handle. The historical
-  // field87 recording maps here independently of the field99 owner link.
-  require(protocol::entity_field::segment_leader == 65,
+  // Current field102 reads a typed u32 entity handle, independently of the
+  // field101 petal-owner link and the field100 attachment link.
+  require(protocol::entity_field::segment_leader == 102,
           "Segment link must retain the original sparse field ID");
   require(wire::segment_leader_delta(32769, 0x12345678) ==
-              unhex("01000200ed01406824f0ac01"),
+              unhex("01000200cb01676824f0ac01"),
           "Segment leader must use a fixed four-byte little-endian handle");
-  require(wire::segment_leader_delta(32769) == unhex("01000200ed01400000000001"),
+  require(wire::segment_leader_delta(32769) == unhex("01000200cb01670000000001"),
           "Segment heads must expose the native component with a null leader");
   rejects([&] { (void)wire::segment_leader_delta(0, 32769); },
           "Segment link accepted a null entity");
@@ -660,16 +661,16 @@ void ocean_jungle_native_fields() {
   // Sparse projection must select the same native factories and preserve the
   // Wasp missile's source after its separate transform attachment is cleared.
   require(wire::mob_projectile_appearance_delta(32769, 6, 32772) ==
-              unhex("01000200ed01470600001f00000000000100080001"),
+              unhex("01000200cb01590600000a00000000000100080001"),
           "Mantis pea must select native projectile type6");
   require(wire::mob_projectile_appearance_delta(32769, 7, 32772, true) ==
-              unhex("01000200ed01470700001f01000800000100080001"),
+              unhex("01000200cb01590700000a01000800000100080001"),
           "Mounted Wasp missile must retain both source and attachment");
   require(wire::mob_projectile_appearance_delta(32769, 7, 32772) ==
-              unhex("01000200ed01470700001f00000000000100080001"),
+              unhex("01000200cb01590700000a00000000000100080001"),
           "Fired Wasp missile must retain its source while detaching");
   require(wire::mob_projectile_appearance_delta(32769, 8, 32772) ==
-              unhex("01000200ed01470800001f00000000000100080001"),
+              unhex("01000200cb01590800000a00000000000100080001"),
           "Shell pearl must select native projectile type8");
   rejects([&] { (void)wire::mob_projectile_appearance_delta(32769, 7, 0, true); },
           "Mounted missile accepted a null attachment source");
@@ -703,7 +704,7 @@ void updated_identity_layout() {
               body.varuint() == protocol::tags::end && body.empty(),
           "Profile extensions moved after the Passkey flag");
   const std::array<wire::ReliableCommand, 1> commands{{{1, wire::identity_command("guest")}}};
-  require(wire::reliable_frame(0, commands) == unhex("0500a1d4809204c1dcf8"),
+  require(wire::reliable_frame(0, commands) == unhex("050068d8ddba68be6fef"),
           "Reliable payload must use the updated original-client static key");
 }
 

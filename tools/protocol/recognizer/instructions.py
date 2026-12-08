@@ -1,0 +1,97 @@
+"""Helpers for reading validated, unfolded WAT instructions."""
+
+from collections import Counter
+import re
+
+
+def immediate(instruction, operation):
+    prefix = operation + ' '
+    if instruction.startswith(prefix):
+        operand = instruction[len(prefix):]
+        if operand.lstrip('-').isdigit():
+            return int(operand)
+    return None
+
+
+def memory_offset(instruction, operation):
+    if instruction.split(' ', 1)[0] != operation:
+        return None
+    match = re.search(r'\boffset=(\d+)', instruction)
+    return int(match[1]) if match else 0
+
+
+def calls(body):
+    return [int(op[5:]) for op in body if op.startswith('call ')]
+
+
+def only(values):
+    rows = set(values)
+    return next(iter(rows)) if len(rows) == 1 else None
+
+
+def switches(body):
+    """Yield a br_table's typed labels and the code after each target block.
+
+    Branch numbers count structured labels, not the order of cases in source.
+    Consecutive function blocks may have empty continuations.
+    """
+    stack, open_tables, ends = [], [], {}
+    for index, instruction in enumerate(body):
+        operator = instruction.split(' ', 1)[0]
+        if operator in ('block', 'loop', 'if', 'try', 'try_table'):
+            stack.append((index, operator))
+        elif operator == 'end' and stack:
+            opening, _ = stack.pop()
+            ends[opening] = index
+        elif operator == 'br_table':
+            labels = list(map(int, instruction.split()[1:]))
+            targets = [stack[-label-1] if label < len(stack) else (-1, 'return')
+                       for label in labels]
+            open_tables.append((index, labels, targets))
+    for index, labels, targets in open_tables:
+        landings = {label: ends[opening] + 1 for label, (opening, kind) in zip(labels, targets)
+                    if kind == 'block' and opening in ends}
+        ordered = sorted(set(landings.values()))
+        stops = dict(zip(ordered, ordered[1:] + [len(body)]))
+        yield index, labels, {label: (start, stops[start]) for label, start in landings.items()}
+
+
+def sparse_switch(body):
+    """Find the accumulating sparse-tag switch and derive its integer case IDs."""
+    for index, labels, ranges in switches(body):
+        if len(labels) < 64 or labels != list(range(1, len(labels))) + [0]:
+            continue
+        subtract = immediate(body[index-2], 'i32.const')
+        if subtract is None or body[index-1] != 'i32.sub' or body[index-4] != 'i32.add':
+            continue
+        if not all(label in ranges for label in labels):
+            continue
+        # Positive accumulated tags start at one. The default case opens before
+        # the first explicit case, so accept it only when it directly precedes it.
+        if subtract <= 1 or ranges[labels[-1]][1] != ranges[labels[0]][0]:
+            continue
+        fields = {number + subtract: ranges[label] for number, label in enumerate(labels[:-1])}
+        fields[subtract-1] = ranges[labels[-1]]
+        return index, fields
+
+
+def world_function(module):
+    possible = [(fn, body) for fn, body in module.functions.items()
+                if any(op.startswith('br_table ') and op.count(' ') >= 64 for op in body)
+                and len(body) > 1000]
+    return only(fn for fn, body in possible if sparse_switch(body))
+
+
+def section_match(body, pattern):
+    """Yield matches where None represents a single arbitrary instruction."""
+    head = pattern[0]
+    for index, instruction in enumerate(body):
+        if (head is None or instruction == head) and index + len(pattern) <= len(body):
+            window = body[index:index+len(pattern)]
+            if all(expected is None or expected == actual
+                   for expected, actual in zip(pattern, window)):
+                yield index, window
+
+
+def function_refs(body):
+    return Counter(calls(body))

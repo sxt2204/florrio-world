@@ -389,13 +389,15 @@ struct Client {
       }
       for (const auto component_id : components) {
         if (component_id == entity_component::radius) {
-          entity.radius = reader.f32();
+          // 52618cae writes the radius flags byte before the radius float.
           (void)reader.u8();
+          entity.radius = reader.f32();
         } else if (component_id == entity_component::transform) {
+          // 52618cae writes x, y, parent, angle in that order.
           entity.x = reader.f32();
+          entity.y = reader.f32();
           (void)reader.u32();
           entity.angle = reader.u16();
-          entity.y = reader.f32();
         } else {
           throw std::runtime_error("Unexpected full component " +
                                    std::to_string(component_id) + " for handle " +

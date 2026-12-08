@@ -1,0 +1,1629 @@
+{
+  "schemaVersion": 2,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "previousBuildHash": "8dc46ade67d906996cddb2913fa0dda2966e98be",
+  "direction": "S->C reliable/embedded command consumer",
+  "source": {
+    "wasm": "reference/52618cae/client.wasm",
+    "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+    "function": 2418,
+    "previousFunction": 2160,
+    "lineConvention": "One-based within the named WAT function body. 8dc46ade evidence used the same 1-based slice but published start-1 and end-of-next-region; add 1 to every line in that file to land on this convention.",
+    "runtime": "reference/52618cae/evidence/commands/protocol-runtime-samples.json",
+    "runtimeSource": "reference/52618cae/evidence/commands/protocol-runtime-source.json"
+  },
+  "statusDefinitions": {
+    "implemented": "Opcode, branch and payload boundary re-read from this build; envelope and payload verified.",
+    "known-boundary": "Envelope verified from this build; business meaning of one or more fields unresolved.",
+    "opaque": "Opcode/branch located but payload or semantics unestablished for this build."
+  },
+  "dispatcher": {
+    "tableLine": 485,
+    "minimum": 1,
+    "maximum": 97,
+    "explicitBranchCount": 37,
+    "unreachableIds": 60,
+    "explicitMinimum": 3
+  },
+  "counts": {
+    "explicit": 37,
+    "unreachable": 60,
+    "registered": 15,
+    "knownBoundaryExplicit": 14,
+    "knownBoundaryDefault": 1,
+    "opaqueExplicit": 8
+  },
+  "commands": [
+    {
+      "id": null,
+      "name": null,
+      "status": "known-boundary",
+      "route": "default",
+      "payload": [
+        "varuint",
+        "descriptor",
+        "packed_bool"
+      ],
+      "locallyEmitted": false,
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          44999,
+          45298
+        ],
+        "label": 3,
+        "sha256": "7a24ef727697fc977ac534bb98c9e22283d945446095a3d47c8a9302a751be38"
+      },
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "payloadObservation": "Out-of-range ids cmd<1 or cmd>97 enter the new default branch: varuint, original descriptor helper, and one packed bit. Previous explicit opcode12 is only the navigation counterpart; new opcode39 is a different string branch.",
+      "previousId": 12,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[8]",
+        "boundarySamples[9]",
+        "defaultRouteSamples[0]",
+        "defaultRouteSamples[3]",
+        "defaultRouteSamples[4]",
+        "defaultRouteSamples[5]",
+        "defaultRouteSamples[6]"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "passkey_unknown",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "blob"
+      ],
+      "locallyEmitted": true,
+      "previousId": 32,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          487,
+          937
+        ],
+        "label": 43,
+        "sha256": "5699b497566c0f238ed7d8f66d6f7f661b604b3f6f112e995280835caa1fc456"
+      },
+      "payloadObservation": "no-autojunk identity 0.993 over 451 lines; identical read-op census (14x load8_u, 3x load8_s, 3x import0)",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[13]"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "combat_number",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "I",
+        "B",
+        "f"
+      ],
+      "locallyEmitted": true,
+      "previousId": 47,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          938,
+          2619
+        ],
+        "label": 42,
+        "sha256": "c5bc2b574a33c9263303b1c8323e5dfe3035e86b157684c56adedc26b53b432d"
+      },
+      "payloadObservation": "identity 0.996; 7x f32.load / 39x load8_u here vs 7/38 in 8dc46ade",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[11]"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "warp_end",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [],
+      "locallyEmitted": true,
+      "previousId": 20,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          2620,
+          2626
+        ],
+        "label": 41,
+        "sha256": "75a79a7851eff8e67061518f47a620154c4f95d9272cc0f92053ea1cef44819c"
+      },
+      "payloadObservation": "7-line branch: i32.const 0 stored to warp flag 5455692; no reader",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[8]"
+      ]
+    },
+    {
+      "id": 7,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          2627,
+          3188
+        ],
+        "label": 40,
+        "sha256": "1b9b68823327ebcc6e9fabe732f69fb15f0fd129208062502f8844fda3781ce2"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 8,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "cstring",
+        "cstring"
+      ],
+      "locallyEmitted": false,
+      "previousId": 38,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          3189,
+          3238
+        ],
+        "label": 39,
+        "sha256": "e0a3432d02feaca4eb6f72c4477b453ce57cf7b10ed94e73ec374458eb9ecf90"
+      },
+      "payloadObservation": "Two NUL-terminated reads through a shared native tail.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[16]",
+        "boundarySamples[17]"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "warp_start",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [],
+      "locallyEmitted": true,
+      "previousId": 78,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          3239,
+          3262
+        ],
+        "label": 38,
+        "sha256": "7a8de847187393d3381653ad16a6dbd7658e5d712e4a39e933e0462e1e0b777b"
+      },
+      "payloadObservation": "24-line branch: sets warp flag 5455692:=1, calls 451 then 2358 (8dc46ade 452/2150); no reader",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[7]"
+      ]
+    },
+    {
+      "id": 13,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          3263,
+          4306
+        ],
+        "label": 37,
+        "sha256": "f4f9f42d2dda5561fe9303ca1d5173692721456066225e91f43a3d9b9795c771"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 14,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "cstring",
+        "cstring"
+      ],
+      "locallyEmitted": false,
+      "previousId": 91,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          4307,
+          4890
+        ],
+        "label": 36,
+        "sha256": "ab1eadb913e0d0c7346ea324f8b5fed73b8dcee41c7444222e0dee4731d741ca"
+      },
+      "payloadObservation": "Two inlined NUL-terminated reads followed by native string assignments.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[28]",
+        "boundarySamples[29]"
+      ]
+    },
+    {
+      "id": 17,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "cstring",
+        "cstring",
+        "cstring"
+      ],
+      "locallyEmitted": false,
+      "previousId": 7,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          4891,
+          5726
+        ],
+        "label": 35,
+        "sha256": "24a6abe70c9953aa1f33223107d0b5e8c174595f043bd40de6e3ade84d4099a9"
+      },
+      "payloadObservation": "Three inlined NUL-terminated reads followed by native string assignments.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[6]",
+        "boundarySamples[7]"
+      ]
+    },
+    {
+      "id": 18,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "f32le",
+        "f32le",
+        "f32le"
+      ],
+      "locallyEmitted": false,
+      "previousId": 44,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          5727,
+          6557
+        ],
+        "label": 34,
+        "sha256": "bd4f4aa6e73407ab6cc1ffbec045e6043637c44349c093959290fbdbb82fba5e"
+      },
+      "payloadObservation": "Three direct f32 reads before skip-effects, verified in this build. Effects changed materially; business semantics are not transferred from old opcode44.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[26]",
+        "boundarySamples[27]"
+      ]
+    },
+    {
+      "id": 23,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "packed_bool"
+      ],
+      "locallyEmitted": false,
+      "previousId": 25,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          6558,
+          6669
+        ],
+        "label": 33,
+        "sha256": "ee3ce06bb05e7818e542cafc58479f0928449023b9b64ce9c2df0b0c73551a6b"
+      },
+      "payloadObservation": "One packed bit updates native state.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[18]",
+        "boundarySamples[19]"
+      ]
+    },
+    {
+      "id": 25,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "packed_bool"
+      ],
+      "locallyEmitted": false,
+      "previousId": 96,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          6670,
+          6772
+        ],
+        "label": 32,
+        "sha256": "3597d7069422353f1ef34a01fe3896de7111c783ff93b722cdd312123e0860d6"
+      },
+      "payloadObservation": "One packed bit updates native state.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[4]",
+        "boundarySamples[5]"
+      ]
+    },
+    {
+      "id": 28,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          6773,
+          10071
+        ],
+        "label": 31,
+        "sha256": "e84721e0e341ecd5d664213348ac1686149b4a72896eabb5273b7d7ab28ebca2"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 34,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          10072,
+          10638
+        ],
+        "label": 30,
+        "sha256": "525e887e0f1f72f1d4ac5227c0270f8960041a2ce7a20e24c3764d4664ed1aa1"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 39,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          10639,
+          11174
+        ],
+        "label": 29,
+        "sha256": "3f56737099b16c875a577060b2fae873a55064ab8020fc94b45d0acbcef5dbf0"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 40,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "f32le",
+        "f32le"
+      ],
+      "locallyEmitted": false,
+      "previousId": 8,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          11175,
+          11410
+        ],
+        "label": 28,
+        "sha256": "b57f8cffa2c0ad93f0c3489547a4f14ba0b6fdf82a785b46d9b8b07f226aa64b"
+      },
+      "payloadObservation": "Two aligned little-endian f32 reads.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[20]",
+        "boundarySamples[21]"
+      ]
+    },
+    {
+      "id": 43,
+      "name": "settings",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "blob"
+      ],
+      "locallyEmitted": true,
+      "previousId": 68,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          11411,
+          18225
+        ],
+        "label": 27,
+        "sha256": "0208928a083b6fecb6b6b4ddf0bed7483b4091bec3b6336431a849242589b721"
+      },
+      "payloadObservation": "identity 0.995 over 6815 lines; identical read-op census",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[4]"
+      ]
+    },
+    {
+      "id": 45,
+      "name": "craft_result",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "B",
+        "descriptor",
+        "varuint",
+        "varuint"
+      ],
+      "locallyEmitted": true,
+      "previousId": 66,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          18226,
+          19194
+        ],
+        "label": 26,
+        "sha256": "46471be83f8c4fe40b384fa3135303fc22bbad8d4a2a51f8beaac3530b43348b"
+      },
+      "payloadObservation": "identity 0.996; identical read-op census",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[6]"
+      ]
+    },
+    {
+      "id": 52,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "u32le"
+      ],
+      "locallyEmitted": false,
+      "previousId": 5,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          19195,
+          19278
+        ],
+        "label": 25,
+        "sha256": "9483c2af13e885ebe24c917e07dc34f0e03da392bff4ca7a8e499c7757b61e02"
+      },
+      "payloadObservation": "One inlined little-endian u32, ROTR17 decode, and native owner arena state store. Five additional actual state-write vectors verify the decoded value.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[0]",
+        "boundarySamples[1]"
+      ],
+      "nativeWrite": {
+        "ownerPointerOffset": 1388,
+        "arenaValueOffset": 25040,
+        "arenaReadyOffset": 25044
+      },
+      "fixedIntegerSamples": [
+        "fixedIntegerSamples[0]",
+        "fixedIntegerSamples[1]",
+        "fixedIntegerSamples[2]",
+        "fixedIntegerSamples[3]",
+        "fixedIntegerSamples[4]"
+      ]
+    },
+    {
+      "id": 61,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          19279,
+          22609
+        ],
+        "label": 24,
+        "sha256": "61a07cc838502b63f4f4312e601fe4d000eeeac0d2773ab4559eb7f038f98aec"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 62,
+      "name": "lightning_arc",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "f",
+        "f",
+        "f",
+        "f"
+      ],
+      "locallyEmitted": true,
+      "previousId": 75,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          22610,
+          23441
+        ],
+        "label": 23,
+        "sha256": "eed211bc5c864e223e67b11359f9d0cb9cce6d7b7ffb1aa2260573e787a1cc00"
+      },
+      "payloadObservation": "parse prologue line-for-line identical (f32.load align=1 at 22656 + three further blocks); 8x f32.load in both builds",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[9]"
+      ]
+    },
+    {
+      "id": 63,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [],
+      "locallyEmitted": false,
+      "previousId": 6,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          23442,
+          23472
+        ],
+        "label": 22,
+        "sha256": "4f4cae94d969ebde147af04192c9615b891ec85a3e18574be4851444f5b5504c"
+      },
+      "payloadObservation": "Native selection reset; branch has no reader accesses.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[10]",
+        "boundarySamples[11]"
+      ]
+    },
+    {
+      "id": 65,
+      "name": "profile_delta",
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "blob"
+      ],
+      "locallyEmitted": false,
+      "previousId": 3,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          23473,
+          27829
+        ],
+        "label": 21,
+        "sha256": "35a750f5e721ce5d2b35c216d6db2499a1629195ec0043ea3f3d056a55e36649"
+      },
+      "payloadObservation": "Varuint length-bounded profile delta and original tagged native profile consumers.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[14]",
+        "boundarySamples[15]"
+      ]
+    },
+    {
+      "id": 70,
+      "name": "pickup_notice",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "descriptor",
+        "varuint"
+      ],
+      "locallyEmitted": true,
+      "previousId": 27,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          27830,
+          29474
+        ],
+        "label": 20,
+        "sha256": "701cf7f792a25ff4a0e7b9409829130e9a6051d6b7c0f5b06c8adeaa59ece9b3"
+      },
+      "payloadObservation": "body preserved; identical read-op census",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[3]"
+      ]
+    },
+    {
+      "id": 71,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          29475,
+          30939
+        ],
+        "label": 19,
+        "sha256": "f438c5db62b93b6483a19455c4a50068584fe5648750a5c2db4b3fb859b701a9"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 72,
+      "name": "profile",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "blob"
+      ],
+      "locallyEmitted": true,
+      "previousId": 69,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          30940,
+          31604
+        ],
+        "label": 18,
+        "sha256": "84751a083ae03e4f1f788237ac9c4643f892c6909f136303385eaf6a9d40cf4a"
+      },
+      "payloadObservation": "no-autojunk identity 0.995; calls 2545 = profile reader (8dc46ade 2590)",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[1]"
+      ]
+    },
+    {
+      "id": 74,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "packed_bool"
+      ],
+      "locallyEmitted": false,
+      "previousId": 17,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          31605,
+          31741
+        ],
+        "label": 17,
+        "sha256": "81a6fd00137d26066ad4beaf58cd336be7501886b657fd6e6870f0772254ed80"
+      },
+      "payloadObservation": "One packed bit updates native state.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[2]",
+        "boundarySamples[3]"
+      ]
+    },
+    {
+      "id": 76,
+      "name": null,
+      "status": "opaque",
+      "route": "explicit",
+      "payload": null,
+      "locallyEmitted": false,
+      "previousId": null,
+      "previousMatch": "sequence-nearest only; identity not asserted",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          31742,
+          39398
+        ],
+        "label": 16,
+        "sha256": "37efa3faf5aa989e14711158add7ad0b30e971398c29b19e7b0b3cf6617e1711"
+      },
+      "payloadObservation": "Current branch is located; payload and business meaning have not been re-derived.",
+      "decoderPolicy": "Retain opaque boundary and stop; do not infer semantics from other builds."
+    },
+    {
+      "id": 77,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "varuint"
+      ],
+      "locallyEmitted": false,
+      "previousId": 80,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          39399,
+          39603
+        ],
+        "label": 15,
+        "sha256": "c29e0e8bab5198831aafc41da5a74a00cea610882bdea592658cfd8a12260785"
+      },
+      "payloadObservation": "One varuint indexes a native table; safe index domain unresolved.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[24]",
+        "boundarySamples[25]"
+      ]
+    },
+    {
+      "id": 78,
+      "name": "notice",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "string",
+        "rgb"
+      ],
+      "locallyEmitted": true,
+      "previousId": 60,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          39604,
+          39748
+        ],
+        "label": 14,
+        "sha256": "fc35426f054eafc3a0ff74dfd4439c0e40ba61bbbc9974871d9eb21dfdaeb998"
+      },
+      "payloadObservation": "re-read: NUL scan loop 39623-39649, three single-byte reads 39657-39724 stored to struct bytes 8/9/10 (8dc46ade stored to 16/17/18)",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[2]"
+      ]
+    },
+    {
+      "id": 82,
+      "name": "passkey_failed",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [],
+      "locallyEmitted": true,
+      "previousId": 1,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          39749,
+          39753
+        ],
+        "label": 13,
+        "sha256": "f0fce799a5651a9ecea6373dc738c55a41dc72cfac7464e96b3e644d3c879989"
+      },
+      "payloadObservation": "5-line branch, no reader call; only call 1539 (8dc46ade call 1484)",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[14]"
+      ]
+    },
+    {
+      "id": 83,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "u32le"
+      ],
+      "locallyEmitted": false,
+      "previousId": 84,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          39754,
+          39867
+        ],
+        "label": 12,
+        "sha256": "fec45feff2280c3d8c939c07fe81754a536224ba69adc187dbbc8c77e3a3ea99"
+      },
+      "payloadObservation": "One typed entity handle with ROTR17 decode and original transform cache consumer.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[12]",
+        "boundarySamples[13]"
+      ]
+    },
+    {
+      "id": 88,
+      "name": null,
+      "status": "known-boundary",
+      "route": "explicit",
+      "payload": [
+        "u32le"
+      ],
+      "locallyEmitted": false,
+      "previousId": 97,
+      "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          39868,
+          40048
+        ],
+        "label": 11,
+        "sha256": "89245d3c7eda6bacd01172bfc6c010be0004188367bce07893cfb009b4aa5c3e"
+      },
+      "payloadObservation": "One typed entity handle with ROTR17 decode followed by original native consumer.",
+      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
+      "businessMeaning": "unresolved",
+      "runtimeSamples": [
+        "boundarySamples[22]",
+        "boundarySamples[23]"
+      ]
+    },
+    {
+      "id": 90,
+      "name": "initialize",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "blob"
+      ],
+      "locallyEmitted": true,
+      "previousId": 30,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          40049,
+          44121
+        ],
+        "label": 10,
+        "sha256": "3a9b7cf78d37d7a650abc7345825a78fe81ff0fb7f133a38a66c63612b659f82"
+      },
+      "payloadObservation": "calls 369x53/362x56/365x53 exactly as 8dc46ade 370/362/363; body edited only by the content-table image",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[5]"
+      ]
+    },
+    {
+      "id": 91,
+      "name": "identity",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "string"
+      ],
+      "locallyEmitted": true,
+      "previousId": 33,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          44122,
+          44393
+        ],
+        "label": 9,
+        "sha256": "eb82b55c1ec4f5ee279ac741acb7b6bdc462b93fa1ae371b76367acd17fa050e"
+      },
+      "payloadObservation": "no-autojunk identity 0.96; NUL-terminated string scan preserved",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[0]"
+      ]
+    },
+    {
+      "id": 96,
+      "name": "passkey_challenge",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "blob"
+      ],
+      "locallyEmitted": true,
+      "previousId": 40,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          44394,
+          44466
+        ],
+        "label": 8,
+        "sha256": "0c03aef0ff10e7253662e97eef71c7fa39959dcb2b56f1b87786a1d078cbe411"
+      },
+      "payloadObservation": "8dc46ade inline 2644-line body outlined to new function 1233 (identity 0.96 vs 8dc46ade branch); new branch reads the blob via call 969 (8dc46ade 984), copies it and calls 1233",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[12]"
+      ]
+    },
+    {
+      "id": 97,
+      "name": "hit_flash",
+      "status": "implemented",
+      "route": "explicit",
+      "payload": [
+        "I",
+        "B"
+      ],
+      "locallyEmitted": true,
+      "previousId": 83,
+      "previousMatch": "explicit-anchor",
+      "source": {
+        "build": "52618cae",
+        "function": 2418,
+        "lines": [
+          44467,
+          44870
+        ],
+        "label": 7,
+        "sha256": "9665a98eba02ad9059fec21d994f950684db15c0a45c9c1d12ae80cc34e626a2"
+      },
+      "payloadObservation": "identity 0.995; identical read-op census",
+      "decoderPolicy": "Registered writer for this build.",
+      "runtimeSamples": [
+        "samples[10]"
+      ]
+    },
+    {
+      "id": 1,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 2,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 4,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 9,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 11,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 12,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 15,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 16,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 19,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 20,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 21,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 22,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 24,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 26,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 27,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 29,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 30,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 31,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 32,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 33,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 35,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 36,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 37,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 38,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 41,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 42,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 44,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 46,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 47,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 48,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 49,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 50,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 51,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 53,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 54,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 55,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 56,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 57,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 58,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 59,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 60,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 64,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 66,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 67,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 68,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 69,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 73,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 75,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 79,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 80,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 81,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 84,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 85,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 86,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 87,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 89,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 92,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 93,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 94,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    },
+    {
+      "id": 95,
+      "name": null,
+      "status": "unreachable",
+      "route": "unreachable",
+      "payload": null,
+      "locallyEmitted": false,
+      "decoderPolicy": "Dispatcher target is unreachable for this build."
+    }
+  ],
+  "changesVsPrevious": [
+    "All 15 registered application commands changed wire id; none kept its 8dc46ade value.",
+    "All explicit and unreachable dispatcher routes are retained. Fourteen additional explicit boundaries are execution-verified, while eight explicit branch payloads remain opaque.",
+    "No registered application command uses the default route. The current default reads varuint, descriptor and one packed bit; it is independently execution-verified and remains unsupported by local emit/recording helpers.",
+    "Original field-boundary probes preserve typed ROTR17 u32 semantics and packed bit offsets. Previous opcode12 maps to the current default boundary, not current opcode39."
+  ]
+}

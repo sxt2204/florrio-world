@@ -144,7 +144,7 @@ std::uint16_t wire_angle(const world::WorldEntityView& entity) {
 wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
                                   const WorldRouter* router) {
   wire::GuestProfile result;
-  // f1969 uses this public account ID as the resident credential's user.id.
+  // The native Passkey flow uses this public account ID as its credential user.id.
   // Keep the secret guest/session bearer in command identity only.
   result.token = core::sha256_hex("passkey-user/1:" + state.identity);
   result.nickname = state.name;
@@ -1112,14 +1112,22 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       state_->sent_profile_version = state_->profile_version;
       state_->profile_delivery_tick =
           sessions_.guests_.pending_pickups(state_->identity).empty() ? 0 : 1;
-      const std::array<wire::ReliableCommand, 4> commands{{
+      std::vector<wire::ReliableCommand> commands{
           {1, wire::identity_command(state_->identity)},
           {2, wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
           {++state_->reliable_sequence,
            wire::Writer{}.varuint(server_command::initialize).varuint(0).bytes},
           {++state_->reliable_sequence,
            wire::player_settings_command(stored_settings(sessions_.guests_, *state_))},
-      }};
+      };
+      // The 52618cae native constructor waits for the first server challenge.
+      // Its Add/Sign-in handlers request a replacement only after receiving it.
+      if (sessions_.passkeys_.enabled() && !state_->playing) {
+        state_->passkey_challenge = auth::Challenge::create();
+        commands.push_back(
+            {++state_->reliable_sequence,
+             wire::passkey_challenge_command(state_->passkey_challenge.bytes)});
+      }
       auto records = current_world_records(*state_);
       if (auto* world = state_->world;
           world != nullptr && state_->playing && state_->life.valid()) {
@@ -1174,8 +1182,14 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
             ++state_->gap_requests;
             continue;
           }
-          // Initialization and telemetry only advance the request receipt.
-          // Input is forwarded to the authoritative world after validation.
+          // Play as guest clears the native account-ready flag even when the
+          // preconnected socket has already received its preview profile.
+          if (request.command == client_command::initialize && !state_->playing) {
+            economy_feedback.push_back(
+                {++state_->reliable_sequence,
+                 wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))});
+          }
+          // Telemetry advances the receipt; validated input reaches the world.
           if (request.command == client_command::passkey_challenge ||
               request.command == client_command::passkey_create ||
               request.command == client_command::passkey_get) {

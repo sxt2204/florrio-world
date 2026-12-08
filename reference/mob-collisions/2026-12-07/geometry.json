@@ -1,0 +1,6834 @@
+{
+  "schema": "florr.mob-collision-geometry/1",
+  "observedAt": "2026-12-07T10:35:55+00:00",
+  "archiveManifestSha256": "054bcb6cbcc0a2f59075dea8aedf48603477d7d034b9c8f4cc643e60f68643f2",
+  "catalog": {
+    "path": "data/catalog/catalog.json",
+    "sha256": "ab92066ca85d17edadc1749c4419d50a3e11c5a67e89287d528dea94539ec3a7",
+    "clientBuild": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+    "contextPath": "catalog-context.json",
+    "contextSha256": "7a9ef0b096c29cac08f26e952cdcd810b17080abe804672e0dab3eb1a7dc830d"
+  },
+  "coordinateSystem": {
+    "origin": [
+      150,
+      150
+    ],
+    "x": "SVG right",
+    "y": "SVG down",
+    "worldTransform": "position + R * rotate(local, facingAngle)",
+    "referenceRadiusBinding": "unverified; blue ring is a candidate"
+  },
+  "extraction": {
+    "pathCommands": "M L H V Q T Z",
+    "boundarySamplesPerSegment": 17,
+    "maximumAcceptedSampledErrorSvg": 0.02,
+    "note": "Circle/capsule fits to rounded path data, not exact original constants."
+  },
+  "summary": {
+    "diagrams": 84,
+    "catalogMobs": 83,
+    "centeredCircleMobs": 51,
+    "singleCapsuleMobs": 11,
+    "compoundMobs": 22,
+    "primitives": 125,
+    "circles": 84,
+    "capsules": 41
+  },
+  "mobs": [
+    {
+      "id": 1,
+      "sid": "rock",
+      "name": "Rock",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 37.5,
+        "radiusMin": 25.0,
+        "radiusMax": 50.0
+      },
+      "source": {
+        "path": "1.svg",
+        "sha256": "47301141c6c929724a4707ba8df5cc97e4e91ba27a528d091cc9874de258fcd8"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00153062,
+          "sourceElementIndex": 4
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 2,
+      "sid": "cactus",
+      "name": "Cactus",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 50.0,
+        "radiusMin": 40.0,
+        "radiusMax": 60.0
+      },
+      "source": {
+        "path": "2.svg",
+        "sha256": "a03c7a430a8a11937918f4d670a2fda4bd5db5da90d761169f462d3c711a5bb2"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0016486,
+          "sourceElementIndex": 14
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 3,
+      "sid": "ladybug",
+      "name": "Ladybug",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "3.svg",
+        "sha256": "565dbae11ad5973ffdcca9ae95496886370ddce6b219060771237b765348d0bd"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00154042,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 4,
+      "sid": "bee",
+      "name": "Bee",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 25.0
+      },
+      "source": {
+        "path": "4.svg",
+        "sha256": "8b0cb5d19fc8170420f60fc93b365603fd9077ae7ca5da5610e9dc80ad7cb5db"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 57.693,
+          "bounds": [
+            92.307,
+            92.307,
+            207.693,
+            207.693
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0015467,
+          "sourceElementIndex": 15
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            121.795,
+            150.0
+          ],
+          "b": [
+            178.205,
+            150.0
+          ],
+          "radius": 50.897,
+          "bounds": [
+            70.898,
+            99.103,
+            229.102,
+            200.897
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00144721,
+          "sourceElementIndex": 16
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            106.41,
+            150.0
+          ],
+          "b": [
+            193.59,
+            150.0
+          ],
+          "radius": 39.744,
+          "bounds": [
+            66.66698,
+            110.256,
+            233.33302,
+            189.744
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00189494,
+          "sourceElementIndex": 17
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 62.81756444,
+        "outerRadius": 65.39279707,
+        "centerlineRadiusEstimate": 64.10518076
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 64.10518076,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 0.89997406
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.43998004,
+            0.0
+          ],
+          "b": [
+            0.43998004,
+            0.0
+          ],
+          "radius": 0.79396079
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.67997624,
+            0.0
+          ],
+          "b": [
+            0.67997624,
+            0.0
+          ],
+          "radius": 0.61998109
+        }
+      ],
+      "conservativeRadiusRatio": 1.29995734
+    },
+    {
+      "id": 5,
+      "sid": "ant_baby",
+      "name": "Baby Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 17.5
+      },
+      "source": {
+        "path": "5.svg",
+        "sha256": "b8f86254843bf0a51610000a9a2f9f3374029e9672c72f473fe6224c202975ba"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00115465,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 6,
+      "sid": "ant_worker",
+      "name": "Worker Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 20.0
+      },
+      "source": {
+        "path": "6.svg",
+        "sha256": "b0cb2adc8f3e89d3740b8e9977237ff95d64a22b34524e4ef018d41e864135e5"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            123.8565,
+            150.00000909
+          ],
+          "b": [
+            123.8565,
+            150.00000909
+          ],
+          "radius": 44.11775455,
+          "bounds": [
+            79.739,
+            105.882,
+            167.974,
+            194.11801818
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00213912,
+          "sourceElementIndex": 11
+        },
+        {
+          "kind": "circle",
+          "a": [
+            176.144,
+            150.0
+          ],
+          "b": [
+            176.144,
+            150.0
+          ],
+          "radius": 57.1895,
+          "bounds": [
+            118.954,
+            92.811,
+            233.334,
+            207.189
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00221517,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 64.05004069,
+        "outerRadius": 66.66870262,
+        "centerlineRadiusEstimate": 65.35937165
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 65.35937165,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "b": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "radius": 0.67500273
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.40000385,
+            0.0
+          ],
+          "b": [
+            0.40000385,
+            0.0
+          ],
+          "radius": 0.87500076
+        }
+      ],
+      "conservativeRadiusRatio": 1.27500461
+    },
+    {
+      "id": 7,
+      "sid": "ant_soldier",
+      "name": "Soldier Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 20.0
+      },
+      "source": {
+        "path": "7.svg",
+        "sha256": "86871f00407b7f3843dc5a7cfcec7551181613240ed640974949c762e70ff20a"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            123.8565,
+            150.00000909
+          ],
+          "b": [
+            123.8565,
+            150.00000909
+          ],
+          "radius": 44.11775455,
+          "bounds": [
+            79.739,
+            105.882,
+            167.974,
+            194.11801818
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00213912,
+          "sourceElementIndex": 13
+        },
+        {
+          "kind": "circle",
+          "a": [
+            176.144,
+            150.0
+          ],
+          "b": [
+            176.144,
+            150.0
+          ],
+          "radius": 57.1895,
+          "bounds": [
+            118.954,
+            92.811,
+            233.334,
+            207.189
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00221517,
+          "sourceElementIndex": 14
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 64.05004069,
+        "outerRadius": 66.66870262,
+        "centerlineRadiusEstimate": 65.35937165
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 65.35937165,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "b": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "radius": 0.67500273
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.40000385,
+            0.0
+          ],
+          "b": [
+            0.40000385,
+            0.0
+          ],
+          "radius": 0.87500076
+        }
+      ],
+      "conservativeRadiusRatio": 1.27500461
+    },
+    {
+      "id": 8,
+      "sid": "ant_queen",
+      "name": "Queen Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "8.svg",
+        "sha256": "7ce17076182e0c4019d29cdbc21295511bb7ef28851cd0ce03959e1dc3e4338d"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            114.3875,
+            150.0
+          ],
+          "b": [
+            114.3875,
+            150.0
+          ],
+          "radius": 47.72075847,
+          "bounds": [
+            66.66698305,
+            102.279,
+            162.10801695,
+            197.721
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00132052,
+          "sourceElementIndex": 16
+        },
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 40.599,
+          "bounds": [
+            109.401,
+            109.401,
+            190.599,
+            190.599
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00277519,
+          "sourceElementIndex": 17
+        },
+        {
+          "kind": "circle",
+          "a": [
+            185.6125,
+            150.0
+          ],
+          "b": [
+            185.6125,
+            150.0
+          ],
+          "radius": 34.90025,
+          "bounds": [
+            150.712,
+            115.1,
+            220.513,
+            184.9
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00113929,
+          "sourceElementIndex": 18
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 55.83831363,
+        "outerRadius": 58.1203167,
+        "centerlineRadiusEstimate": 56.97931516
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 56.97931516,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.62500751,
+            0.0
+          ],
+          "b": [
+            -0.62500751,
+            0.0
+          ],
+          "radius": 0.83751021
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 0.71252173
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.62500751,
+            0.0
+          ],
+          "b": [
+            0.62500751,
+            0.0
+          ],
+          "radius": 0.61250736
+        }
+      ],
+      "conservativeRadiusRatio": 1.46251773
+    },
+    {
+      "id": 9,
+      "sid": "ant_hole",
+      "name": "Ant Hole",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "9.svg",
+        "sha256": "399044f1ad69354ab511630755e3b64a1f6fe134390dedb77ef01effcad8185d"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.9999951,
+            149.9999951
+          ],
+          "b": [
+            149.9999951,
+            149.9999951
+          ],
+          "radius": 83.3330049,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00127256,
+          "sourceElementIndex": 5
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330049,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -6e-08,
+            -6e-08
+          ],
+          "b": [
+            -6e-08,
+            -6e-08
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000008
+    },
+    {
+      "id": 10,
+      "sid": "beetle",
+      "name": "Beetle",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "10.svg",
+        "sha256": "aeef66797f1f083c4f83dece5a15b222f4658159670c6fa1431694270ed77bdd"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            130.843,
+            150.0
+          ],
+          "b": [
+            169.157,
+            150.0
+          ],
+          "radius": 64.176,
+          "bounds": [
+            66.66689157,
+            85.824,
+            233.33304938,
+            214.176
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00174815,
+          "sourceElementIndex": 16
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 75.09183453,
+        "outerRadius": 78.16374475,
+        "centerlineRadiusEstimate": 76.62778964
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 76.62778964,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.25000069,
+            0.0
+          ],
+          "b": [
+            0.25000069,
+            0.0
+          ],
+          "radius": 0.83750295
+        }
+      ],
+      "conservativeRadiusRatio": 1.08750364
+    },
+    {
+      "id": 11,
+      "sid": "hornet",
+      "name": "Hornet",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "11.svg",
+        "sha256": "2be69a43881f73c8dbaf37a1818ed430f0e2343be5e89b702699e517db150ad4"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.99999306,
+            149.99999306
+          ],
+          "b": [
+            149.99999306,
+            149.99999306
+          ],
+          "radius": 57.69300694,
+          "bounds": [
+            92.30698611,
+            92.30698611,
+            207.693,
+            207.693
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00155448,
+          "sourceElementIndex": 15
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            121.795,
+            150.0
+          ],
+          "b": [
+            178.205,
+            150.0
+          ],
+          "radius": 50.898,
+          "bounds": [
+            70.897,
+            99.102,
+            229.103,
+            200.898
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00136608,
+          "sourceElementIndex": 16
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            106.41,
+            150.0
+          ],
+          "b": [
+            193.59,
+            150.0
+          ],
+          "radius": 39.744,
+          "bounds": [
+            66.667,
+            110.256,
+            233.333,
+            189.744
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00151481,
+          "sourceElementIndex": 17
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 57.98391703,
+        "outerRadius": 60.35766796,
+        "centerlineRadiusEstimate": 59.1707925
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 59.1707925,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -1.2e-07,
+            -1.2e-07
+          ],
+          "b": [
+            -1.2e-07,
+            -1.2e-07
+          ],
+          "radius": 0.97502508
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.47667099,
+            0.0
+          ],
+          "b": [
+            0.47667099,
+            0.0
+          ],
+          "radius": 0.8601879
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.73668102,
+            0.0
+          ],
+          "b": [
+            0.73668102,
+            0.0
+          ],
+          "radius": 0.67168274
+        }
+      ],
+      "conservativeRadiusRatio": 1.40836376
+    },
+    {
+      "id": 12,
+      "sid": "centipede",
+      "name": "Centipede",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 35.0
+      },
+      "source": {
+        "path": "12.svg",
+        "sha256": "039ed0f5d0e8f56f3a4dfd901da1a287416b1b00c33c73f6b971119f804826e3"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 7
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 13,
+      "sid": "centipede_body",
+      "name": "Centipede",
+      "role": "segment",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 35.0
+      },
+      "source": {
+        "path": "13.svg",
+        "sha256": "f91cca4d983c93484bbab38468da06ce6fb14ae55cb9627267e9b9bf14cf416b"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 14,
+      "sid": "centipede_evil",
+      "name": "Centipede",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "14.svg",
+        "sha256": "293d060897d0296802f21454dded518446f8e2ccda84005c7abe04ae12445b62"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 7
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 15,
+      "sid": "centipede_evil_body",
+      "name": "Centipede",
+      "role": "segment",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "15.svg",
+        "sha256": "1d86b589d8366144178b4fba93bdcbf4f35d68694cb7006129aa6a41412dd943"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 16,
+      "sid": "centipede_desert",
+      "name": "Centipede",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 35.0
+      },
+      "source": {
+        "path": "16.svg",
+        "sha256": "fad1d0b7b2c00016fadb55c0bdcb86fe1ac58171c2860a70b83c0dec15cac4be"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 7
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 17,
+      "sid": "centipede_desert_body",
+      "name": "Centipede",
+      "role": "segment",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 35.0
+      },
+      "source": {
+        "path": "17.svg",
+        "sha256": "90d55e8c126ad080ad97d02e5f24c4fe42d582d5576bafadfb1470387a0262ec"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 18,
+      "sid": "square",
+      "name": "Square",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "18.svg",
+        "sha256": "9a15745448ff85d755e3f15a7630a0841f91b62d396f0dea8cf0bd851d13f778"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00153062,
+          "sourceElementIndex": 4
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 19,
+      "sid": "ladybug_dark",
+      "name": "Ladybug",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "19.svg",
+        "sha256": "17163b4919450580b235bf84ca273c1377e2c8d22724a3dbd095595188ec001d"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00154042,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 20,
+      "sid": "ladybug_shiny",
+      "name": "Ladybug",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "20.svg",
+        "sha256": "aa74ea2acd9af3a42b9d4a6bb910b63f44c98d88930251614d101f868a3d27e6"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00154042,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 21,
+      "sid": "spider",
+      "name": "Spider",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 17.0
+      },
+      "source": {
+        "path": "21.svg",
+        "sha256": "62eac89378169688ec54072d4198c78638a8854538197b374fc2753429074f3d"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00138612,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 22,
+      "sid": "scorpion",
+      "name": "Scorpion",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "22.svg",
+        "sha256": "03587e32388dd9e7d7488dc362c0eb38fa6a5824d2759704c418317f4ef2ccee"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            129.8705,
+            150.0
+          ],
+          "b": [
+            149.195,
+            150.0
+          ],
+          "radius": 54.751,
+          "bounds": [
+            75.11994203,
+            95.249,
+            203.946,
+            204.751
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00229504,
+          "sourceElementIndex": 30
+        },
+        {
+          "kind": "circle",
+          "a": [
+            184.6225,
+            150.0
+          ],
+          "b": [
+            184.6225,
+            150.0
+          ],
+          "radius": 35.42725,
+          "bounds": [
+            149.195,
+            114.573,
+            220.05,
+            185.427
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00149226,
+          "sourceElementIndex": 31
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            84.7815,
+            157.246
+          ],
+          "b": [
+            84.7815,
+            142.754
+          ],
+          "radius": 17.7135,
+          "bounds": [
+            67.068,
+            125.04,
+            102.49504348,
+            174.96
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00262659,
+          "sourceElementIndex": 32
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 63.12294336,
+        "outerRadius": 65.70452223,
+        "centerlineRadiusEstimate": 64.4137328
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 64.4137328,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.31250324,
+            0.0
+          ],
+          "b": [
+            -0.01249734,
+            0.0
+          ],
+          "radius": 0.84998955
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.53750184,
+            0.0
+          ],
+          "b": [
+            0.53750184,
+            0.0
+          ],
+          "radius": 0.5499953
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -1.01249372,
+            0.11249154
+          ],
+          "b": [
+            -1.01249372,
+            -0.11249154
+          ],
+          "radius": 0.27499571
+        }
+      ],
+      "conservativeRadiusRatio": 1.29371936
+    },
+    {
+      "id": 23,
+      "sid": "fire_ant_soldier",
+      "name": "Soldier Fire Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 20.0
+      },
+      "source": {
+        "path": "23.svg",
+        "sha256": "50991cdf4d53aa943b9d0b6a4c1482f5c40399434fc412589359f73bc60c8c3f"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            123.8565,
+            150.00000909
+          ],
+          "b": [
+            123.8565,
+            150.00000909
+          ],
+          "radius": 44.11775455,
+          "bounds": [
+            79.739,
+            105.882,
+            167.974,
+            194.11801818
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00213912,
+          "sourceElementIndex": 13
+        },
+        {
+          "kind": "circle",
+          "a": [
+            176.144,
+            150.0
+          ],
+          "b": [
+            176.144,
+            150.0
+          ],
+          "radius": 57.1895,
+          "bounds": [
+            118.954,
+            92.811,
+            233.334,
+            207.189
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00221517,
+          "sourceElementIndex": 14
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 64.05004069,
+        "outerRadius": 66.66870262,
+        "centerlineRadiusEstimate": 65.35937165
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 65.35937165,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "b": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "radius": 0.67500273
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.40000385,
+            0.0
+          ],
+          "b": [
+            0.40000385,
+            0.0
+          ],
+          "radius": 0.87500076
+        }
+      ],
+      "conservativeRadiusRatio": 1.27500461
+    },
+    {
+      "id": 24,
+      "sid": "fire_ant_burrow",
+      "name": "Fire Ant Burrow",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 20.0
+      },
+      "source": {
+        "path": "24.svg",
+        "sha256": "ee7175aa68124d2cfa022ab79bc7f80226323df5204d7143520536c67655eb25"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.9999951,
+            149.9999951
+          ],
+          "b": [
+            149.9999951,
+            149.9999951
+          ],
+          "radius": 83.3330049,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00127256,
+          "sourceElementIndex": 5
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330049,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -6e-08,
+            -6e-08
+          ],
+          "b": [
+            -6e-08,
+            -6e-08
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000008
+    },
+    {
+      "id": 25,
+      "sid": "sandstorm",
+      "name": "Sandstorm",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 62.5,
+        "radiusMin": 50.0,
+        "radiusMax": 75.0
+      },
+      "source": {
+        "path": "25.svg",
+        "sha256": "70fd36b0b375c68a905f884fdfbf37ba718f88aa1c774546d628ab590b2fee63"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0015454,
+          "sourceElementIndex": 8
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 26,
+      "sid": "bubble",
+      "name": "Bubble",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 62.5,
+        "radiusMin": 50.0,
+        "radiusMax": 75.0
+      },
+      "source": {
+        "path": "26.svg",
+        "sha256": "ddffcfcf90338caef45738ed32f45d30a3d2ba86f2f787a25f55256fcc567533"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0004951,
+            150.0
+          ],
+          "b": [
+            150.0004951,
+            150.0
+          ],
+          "radius": 83.33325735,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.334,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00182756,
+          "sourceElementIndex": 5
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.33325735,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            5.94e-06,
+            0.0
+          ],
+          "b": [
+            5.94e-06,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000594
+    },
+    {
+      "id": 27,
+      "sid": "bumble_bee",
+      "name": "Bumble Bee",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "27.svg",
+        "sha256": "fb26bb41ce2c6f26b15e712e09e94d6cedce1aa6bd7455b0d1d52d07576ba49e"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            135.385,
+            150.0
+          ],
+          "b": [
+            164.615,
+            150.0
+          ],
+          "radius": 68.718,
+          "bounds": [
+            66.667,
+            81.28198824,
+            233.333,
+            218.718
+          ],
+          "maxSampledBoundaryErrorSvg": 0.001907,
+          "sourceElementIndex": 15
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 69.10089601,
+        "outerRadius": 71.92607909,
+        "centerlineRadiusEstimate": 70.51348755
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 70.51348755,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.20726531,
+            0.0
+          ],
+          "b": [
+            0.20726531,
+            0.0
+          ],
+          "radius": 0.97453696
+        }
+      ],
+      "conservativeRadiusRatio": 1.18180227
+    },
+    {
+      "id": 28,
+      "sid": "shell",
+      "name": "Shell",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "28.svg",
+        "sha256": "7637bccce30f8e6c5e36b6724fb7c7dab423f0b9fa4c293c94762ec6af049d73"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            128.04,
+            150.0
+          ],
+          "b": [
+            173.804,
+            111.3665
+          ],
+          "radius": 37.95557619,
+          "bounds": [
+            90.08391667,
+            73.41132609,
+            211.75827273,
+            187.95567391
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00174959,
+          "sourceElementIndex": 14
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            128.04,
+            150.0
+          ],
+          "b": [
+            173.804,
+            188.633
+          ],
+          "radius": 37.95576722,
+          "bounds": [
+            90.08491667,
+            112.04432609,
+            211.75867391,
+            226.58867391
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00257728,
+          "sourceElementIndex": 15
+        },
+        {
+          "kind": "circle",
+          "a": [
+            166.267,
+            150.0
+          ],
+          "b": [
+            166.267,
+            150.0
+          ],
+          "radius": 63.71100633,
+          "bounds": [
+            102.556,
+            86.28898734,
+            229.978,
+            213.71101266
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00168432,
+          "sourceElementIndex": 16
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 79.70436134,
+        "outerRadius": 82.96324804,
+        "centerlineRadiusEstimate": 81.33380469
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 81.33380469,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.26999844,
+            0.0
+          ],
+          "b": [
+            0.29267044,
+            -0.4749993
+          ],
+          "radius": 0.46666422
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.26999844,
+            0.0
+          ],
+          "b": [
+            0.29267044,
+            0.47499315
+          ],
+          "radius": 0.46666656
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.20000294,
+            0.0
+          ],
+          "b": [
+            0.20000294,
+            0.0
+          ],
+          "radius": 0.78332751
+        }
+      ],
+      "conservativeRadiusRatio": 1.02458922
+    },
+    {
+      "id": 29,
+      "sid": "starfish",
+      "name": "Starfish",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 32.0
+      },
+      "source": {
+        "path": "29.svg",
+        "sha256": "46c88dacf24e21cd98d83d02f4fdcb6fd726ed81270d6c2b85df7b11f71bbc28"
+      },
+      "category": "compound",
+      "primitiveCount": 5,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            214.677,
+            150.0
+          ],
+          "radius": 18.657,
+          "bounds": [
+            131.343,
+            131.343,
+            233.333,
+            168.657
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00148494,
+          "sourceElementIndex": 27
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            150.0,
+            150.0005
+          ],
+          "b": [
+            169.9865,
+            211.511
+          ],
+          "radius": 18.65686929,
+          "bounds": [
+            131.34331818,
+            131.34331818,
+            188.64268182,
+            230.16816667
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00244194,
+          "sourceElementIndex": 28
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            97.676,
+            188.016
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 18.65695559,
+          "bounds": [
+            79.01856,
+            131.34327273,
+            168.65672727,
+            206.67272727
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0025791,
+          "sourceElementIndex": 29
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            97.676,
+            111.9845
+          ],
+          "b": [
+            150.0,
+            149.9995
+          ],
+          "radius": 18.65655108,
+          "bounds": [
+            79.01891304,
+            93.32695833,
+            168.65672727,
+            168.65672727
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0036019,
+          "sourceElementIndex": 30
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            169.9865,
+            88.489
+          ],
+          "radius": 18.65679204,
+          "bounds": [
+            131.34331818,
+            69.83231818,
+            188.64268182,
+            168.65668182
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00199929,
+          "sourceElementIndex": 31
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 48.7533,
+        "outerRadius": 50.74754281,
+        "centerlineRadiusEstimate": 49.7504214
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 49.7504214,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            1.30002919,
+            0.0
+          ],
+          "radius": 0.3750119
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            0.0,
+            1.005e-05
+          ],
+          "b": [
+            0.40173529,
+            1.23639154
+          ],
+          "radius": 0.37500927
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -1.05172978,
+            0.76413423
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 0.37501101
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -1.05172978,
+            -0.76412418
+          ],
+          "b": [
+            0.0,
+            -1.005e-05
+          ],
+          "radius": 0.37500288
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.40173529,
+            -1.23639154
+          ],
+          "radius": 0.37500772
+        }
+      ],
+      "conservativeRadiusRatio": 1.67504109
+    },
+    {
+      "id": 30,
+      "sid": "crab",
+      "name": "Crab",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 35.0
+      },
+      "source": {
+        "path": "30.svg",
+        "sha256": "8451dfa4700b6b98961904ee8bb6b5f8615f8793618f21fc55b2c30064e4df77"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            150.0,
+            133.333
+          ],
+          "b": [
+            150.0005,
+            166.667
+          ],
+          "radius": 66.66625,
+          "bounds": [
+            83.3339878,
+            66.667,
+            216.667,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00150244,
+          "sourceElementIndex": 19
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 81.66467473,
+        "outerRadius": 85.00340791,
+        "centerlineRadiusEstimate": 83.33404132
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.33404132,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            0.0,
+            -0.2000023
+          ],
+          "b": [
+            6e-06,
+            0.2000023
+          ],
+          "radius": 0.7999882
+        }
+      ],
+      "conservativeRadiusRatio": 0.9999905
+    },
+    {
+      "id": 31,
+      "sid": "jellyfish",
+      "name": "Jellyfish",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 50.0
+      },
+      "source": {
+        "path": "31.svg",
+        "sha256": "6460d168df79d884a151fbcd3e0a96ac6be9ac67f0b8435f40114d00f51ad24b"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0004951,
+            150.0
+          ],
+          "b": [
+            150.0004951,
+            150.0
+          ],
+          "radius": 83.33325735,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.334,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00182756,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.33325735,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            5.94e-06,
+            0.0
+          ],
+          "b": [
+            5.94e-06,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000594
+    },
+    {
+      "id": 32,
+      "sid": "digger",
+      "name": "Digger",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "32.svg",
+        "sha256": "cfcf8ac7ad23f66b5d082ed213a16b0fce73757f8a3e5580b79dc94e2a4d430a"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.9999951,
+            149.9999951
+          ],
+          "b": [
+            149.9999951,
+            149.9999951
+          ],
+          "radius": 83.3330049,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0013957,
+          "sourceElementIndex": 18
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330049,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -6e-08,
+            -6e-08
+          ],
+          "b": [
+            -6e-08,
+            -6e-08
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000008
+    },
+    {
+      "id": 33,
+      "sid": "sponge",
+      "name": "Sponge",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 62.5,
+        "radiusMin": 50.0,
+        "radiusMax": 75.0
+      },
+      "source": {
+        "path": "33.svg",
+        "sha256": "6afc834ffba0bf6b3428a64cffb803189aef85cd02625f829ff3986b1b12bc76"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00127196,
+          "sourceElementIndex": 5
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 34,
+      "sid": "leech",
+      "name": "Leech",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 10.0
+      },
+      "source": {
+        "path": "34.svg",
+        "sha256": "9f43d378090b78898882e5ab328ee37d3b1b6ce9736cff54357325d197b22ab6"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0012952,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 35,
+      "sid": "leech_body",
+      "name": "Leech",
+      "role": "segment",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 10.0
+      },
+      "source": {
+        "path": "35.svg",
+        "sha256": "df790eddf302b47bb527de02d592daed38da272668a0363448f89f7f08dfdcc9"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0012952,
+          "sourceElementIndex": 4
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 36,
+      "sid": "dandelion",
+      "name": "Dandelion",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "36.svg",
+        "sha256": "bb1ebca35dc87acdfca7964b6e0ac7ff9059525e90bb562d00b67e9bb52a45ca"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.9999951,
+            149.9999951
+          ],
+          "b": [
+            149.9999951,
+            149.9999951
+          ],
+          "radius": 83.3330049,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0013957,
+          "sourceElementIndex": 34
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330049,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -6e-08,
+            -6e-08
+          ],
+          "b": [
+            -6e-08,
+            -6e-08
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000008
+    },
+    {
+      "id": 37,
+      "sid": "fire_ant_baby",
+      "name": "Baby Fire Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "37.svg",
+        "sha256": "48a386b4b6b15697dc8094fe93d00fec97affd30ae7e6f54e913636029df0f0a"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00115465,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 38,
+      "sid": "fire_ant_worker",
+      "name": "Worker Fire Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "38.svg",
+        "sha256": "10d2e0d3b8cf0881d368c559ebbce93e7aeee7573fb63f61eadfe371d275ba5e"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            123.8565,
+            150.00000909
+          ],
+          "b": [
+            123.8565,
+            150.00000909
+          ],
+          "radius": 44.11775455,
+          "bounds": [
+            79.739,
+            105.882,
+            167.974,
+            194.11801818
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00213912,
+          "sourceElementIndex": 11
+        },
+        {
+          "kind": "circle",
+          "a": [
+            176.144,
+            150.0
+          ],
+          "b": [
+            176.144,
+            150.0
+          ],
+          "radius": 57.1895,
+          "bounds": [
+            118.954,
+            92.811,
+            233.334,
+            207.189
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00221517,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 64.05004069,
+        "outerRadius": 66.66870262,
+        "centerlineRadiusEstimate": 65.35937165
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 65.35937165,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "b": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "radius": 0.67500273
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.40000385,
+            0.0
+          ],
+          "b": [
+            0.40000385,
+            0.0
+          ],
+          "radius": 0.87500076
+        }
+      ],
+      "conservativeRadiusRatio": 1.27500461
+    },
+    {
+      "id": 39,
+      "sid": "fire_ant_queen",
+      "name": "Queen Fire Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "39.svg",
+        "sha256": "2aea0ff414e97cd21dec8728ab5395c786c68c0c515398224fef44a991c3b49c"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            114.3875,
+            150.0
+          ],
+          "b": [
+            114.3875,
+            150.0
+          ],
+          "radius": 47.72075847,
+          "bounds": [
+            66.66698305,
+            102.279,
+            162.10801695,
+            197.721
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00132052,
+          "sourceElementIndex": 16
+        },
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 40.599,
+          "bounds": [
+            109.401,
+            109.401,
+            190.599,
+            190.599
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00277519,
+          "sourceElementIndex": 17
+        },
+        {
+          "kind": "circle",
+          "a": [
+            185.6125,
+            150.0
+          ],
+          "b": [
+            185.6125,
+            150.0
+          ],
+          "radius": 34.90025,
+          "bounds": [
+            150.712,
+            115.1,
+            220.513,
+            184.9
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00113929,
+          "sourceElementIndex": 18
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 55.83831363,
+        "outerRadius": 58.1203167,
+        "centerlineRadiusEstimate": 56.97931516
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 56.97931516,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.62500751,
+            0.0
+          ],
+          "b": [
+            -0.62500751,
+            0.0
+          ],
+          "radius": 0.83751021
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 0.71252173
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.62500751,
+            0.0
+          ],
+          "b": [
+            0.62500751,
+            0.0
+          ],
+          "radius": 0.61250736
+        }
+      ],
+      "conservativeRadiusRatio": 1.46251773
+    },
+    {
+      "id": 40,
+      "sid": "ant_egg",
+      "name": "Ant Egg",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "40.svg",
+        "sha256": "63634b8bb169cc907332440b6e03086b20ecf0117c72621bd164cb24f3dbaa54"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00153062,
+          "sourceElementIndex": 4
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 41,
+      "sid": "fire_ant_egg",
+      "name": "Fire Ant Egg",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 18.0
+      },
+      "source": {
+        "path": "41.svg",
+        "sha256": "2b2eeaa485a213b3e62639e9c8c4b4b1e308fe55382abb1d727672b6196906b4"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00153062,
+          "sourceElementIndex": 4
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 42,
+      "sid": "fly",
+      "name": "Fly",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 14.0
+      },
+      "source": {
+        "path": "42.svg",
+        "sha256": "7c46af566b808b2c6311c1fb2f24a5a847e9a8f2339065f5b04eb44e88944840"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00115465,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 43,
+      "sid": "leafbug",
+      "name": "Leafbug",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 50.0
+      },
+      "source": {
+        "path": "43.svg",
+        "sha256": "47d0e703def3c4071f13e6cac1185255234fdbc2b639673f5ab1d8d92b29c774"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            146.936,
+            150.0
+          ],
+          "b": [
+            174.51,
+            150.0
+          ],
+          "radius": 48.407,
+          "bounds": [
+            98.52893651,
+            101.593,
+            222.91706452,
+            198.40701667
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00204962,
+          "sourceElementIndex": 23
+        },
+        {
+          "kind": "circle",
+          "a": [
+            192.8919902,
+            150.00007333
+          ],
+          "b": [
+            192.8919902,
+            150.00007333
+          ],
+          "radius": 40.44105157,
+          "bounds": [
+            152.45098039,
+            109.55898,
+            233.333,
+            190.44116667
+          ],
+          "maxSampledBoundaryErrorSvg": 0.002473,
+          "sourceElementIndex": 24
+        },
+        {
+          "kind": "circle",
+          "a": [
+            114.76654762,
+            150.0
+          ],
+          "b": [
+            114.76654762,
+            150.0
+          ],
+          "radius": 32.16927381,
+          "bounds": [
+            82.597,
+            117.831,
+            146.93609524,
+            182.169
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00173913,
+          "sourceElementIndex": 25
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 60.04352679,
+        "outerRadius": 62.50468463,
+        "centerlineRadiusEstimate": 61.27410571
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 61.27410571,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.05000481,
+            0.0
+          ],
+          "b": [
+            0.40000584,
+            0.0
+          ],
+          "radius": 0.79000745
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.7000019,
+            1.2e-06
+          ],
+          "b": [
+            0.7000019,
+            1.2e-06
+          ],
+          "radius": 0.66000231
+        },
+        {
+          "kind": "circle",
+          "a": [
+            -0.57501373,
+            0.0
+          ],
+          "b": [
+            -0.57501373,
+            0.0
+          ],
+          "radius": 0.52500601
+        }
+      ],
+      "conservativeRadiusRatio": 1.36000421
+    },
+    {
+      "id": 44,
+      "sid": "mantis",
+      "name": "Mantis",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "44.svg",
+        "sha256": "835f1b5c35eebfba3b31510011c3dc06b05eacccbf570cbda1fd832f2aeaf200"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            137.654,
+            150.0
+          ],
+          "b": [
+            159.2595,
+            150.0
+          ],
+          "radius": 51.852,
+          "bounds": [
+            85.80198462,
+            98.148,
+            211.111,
+            201.852
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00184558,
+          "sourceElementIndex": 20
+        },
+        {
+          "kind": "circle",
+          "a": [
+            106.7905,
+            150.0
+          ],
+          "b": [
+            106.7905,
+            150.0
+          ],
+          "radius": 40.12325,
+          "bounds": [
+            66.667,
+            109.877,
+            146.914,
+            190.123
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00194841,
+          "sourceElementIndex": 21
+        },
+        {
+          "kind": "circle",
+          "a": [
+            188.5805,
+            150.00004
+          ],
+          "b": [
+            188.5805,
+            150.00004
+          ],
+          "radius": 38.58027,
+          "bounds": [
+            150.0,
+            111.42,
+            227.161,
+            188.58008
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00223488,
+          "sourceElementIndex": 22
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 60.49122358,
+        "outerRadius": 62.96561166,
+        "centerlineRadiusEstimate": 61.72841762
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 61.72841762,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.20000513,
+            0.0
+          ],
+          "b": [
+            0.15000385,
+            0.0
+          ],
+          "radius": 0.84000209
+        },
+        {
+          "kind": "circle",
+          "a": [
+            -0.69999364,
+            0.0
+          ],
+          "b": [
+            -0.69999364,
+            0.0
+          ],
+          "radius": 0.64999641
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.62500387,
+            6.5e-07
+          ],
+          "b": [
+            0.62500387,
+            6.5e-07
+          ],
+          "radius": 0.62500015
+        }
+      ],
+      "conservativeRadiusRatio": 1.34999006
+    },
+    {
+      "id": 45,
+      "sid": "termite_baby",
+      "name": "Baby Termite",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 17.5
+      },
+      "source": {
+        "path": "45.svg",
+        "sha256": "3d3ddd580c7194b1d70d7f537e4f0a8ec68e7d32b61cd240f0accf2aa29099d5"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00115465,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 46,
+      "sid": "termite_worker",
+      "name": "Worker Termite",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 20.0
+      },
+      "source": {
+        "path": "46.svg",
+        "sha256": "c59c9bc51242ddfe46d45458dccf9d5c883f47d149309e50da32144b0d9154b4"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            123.8565,
+            150.00000909
+          ],
+          "b": [
+            123.8565,
+            150.00000909
+          ],
+          "radius": 44.11775455,
+          "bounds": [
+            79.739,
+            105.882,
+            167.974,
+            194.11801818
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00213912,
+          "sourceElementIndex": 11
+        },
+        {
+          "kind": "circle",
+          "a": [
+            176.144,
+            150.0
+          ],
+          "b": [
+            176.144,
+            150.0
+          ],
+          "radius": 57.1895,
+          "bounds": [
+            118.954,
+            92.811,
+            233.334,
+            207.189
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00221517,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 64.05004069,
+        "outerRadius": 66.66870262,
+        "centerlineRadiusEstimate": 65.35937165
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 65.35937165,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "b": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "radius": 0.67500273
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.40000385,
+            0.0
+          ],
+          "b": [
+            0.40000385,
+            0.0
+          ],
+          "radius": 0.87500076
+        }
+      ],
+      "conservativeRadiusRatio": 1.27500461
+    },
+    {
+      "id": 47,
+      "sid": "termite_soldier",
+      "name": "Soldier Termite",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 20.0
+      },
+      "source": {
+        "path": "47.svg",
+        "sha256": "8ddcf4354535a4bdb123f431711447e20925fa41755c66521b1b01b9e50ef282"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            123.8565,
+            150.00000909
+          ],
+          "b": [
+            123.8565,
+            150.00000909
+          ],
+          "radius": 44.11775455,
+          "bounds": [
+            79.739,
+            105.882,
+            167.974,
+            194.11801818
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00213912,
+          "sourceElementIndex": 13
+        },
+        {
+          "kind": "circle",
+          "a": [
+            176.144,
+            150.0
+          ],
+          "b": [
+            176.144,
+            150.0
+          ],
+          "radius": 57.1895,
+          "bounds": [
+            118.954,
+            92.811,
+            233.334,
+            207.189
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00221517,
+          "sourceElementIndex": 14
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 64.05004069,
+        "outerRadius": 66.66870262,
+        "centerlineRadiusEstimate": 65.35937165
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 65.35937165,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "b": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "radius": 0.67500273
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.40000385,
+            0.0
+          ],
+          "b": [
+            0.40000385,
+            0.0
+          ],
+          "radius": 0.87500076
+        }
+      ],
+      "conservativeRadiusRatio": 1.27500461
+    },
+    {
+      "id": 48,
+      "sid": "termite_overmind",
+      "name": "Termite Overmind",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 90.0
+      },
+      "source": {
+        "path": "48.svg",
+        "sha256": "50a94c2969ee02ae4dc3758d34c56e66d01c8ce7195950b242deab6f1e4407ff"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00183996,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 49,
+      "sid": "termite_mound",
+      "name": "Termite Mound",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "49.svg",
+        "sha256": "25a290ff47669673db913231a8f260d4db0a362a7dfb8a6f9ec428a43e35cbe6"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.9999951,
+            149.9999951
+          ],
+          "b": [
+            149.9999951,
+            149.9999951
+          ],
+          "radius": 83.3330049,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00127256,
+          "sourceElementIndex": 5
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330049,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -6e-08,
+            -6e-08
+          ],
+          "b": [
+            -6e-08,
+            -6e-08
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000008
+    },
+    {
+      "id": 50,
+      "sid": "termite_egg",
+      "name": "Termite Egg",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 18.0
+      },
+      "source": {
+        "path": "50.svg",
+        "sha256": "63634b8bb169cc907332440b6e03086b20ecf0117c72621bd164cb24f3dbaa54"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00153062,
+          "sourceElementIndex": 4
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 51,
+      "sid": "bush",
+      "name": "Bush",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 60.0,
+        "radiusMin": 40.0,
+        "radiusMax": 80.0
+      },
+      "source": {
+        "path": "51.svg",
+        "sha256": "9b95cd655f4d84cfbc1100a49a15c19e281c83a3d3ff889fea9b8170cfa979b2"
+      },
+      "category": "compound",
+      "primitiveCount": 5,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            200.232,
+            166.321
+          ],
+          "radius": 30.51654353,
+          "bounds": [
+            119.48355556,
+            119.48355556,
+            230.74844444,
+            196.83697059
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00263411,
+          "sourceElementIndex": 35
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            202.817
+          ],
+          "radius": 30.516,
+          "bounds": [
+            119.48345652,
+            119.48345652,
+            180.51654348,
+            233.33353191
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00427618,
+          "sourceElementIndex": 36
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            99.768,
+            166.321
+          ],
+          "b": [
+            150.0,
+            150.0005
+          ],
+          "radius": 30.51630577,
+          "bounds": [
+            69.25155556,
+            119.48355556,
+            180.51644444,
+            196.83744444
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0031029,
+          "sourceElementIndex": 37
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            118.955,
+            107.27
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 30.51611563,
+          "bounds": [
+            88.43831579,
+            76.752975,
+            180.51668421,
+            180.51668421
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00232562,
+          "sourceElementIndex": 38
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            149.9995,
+            150.0
+          ],
+          "b": [
+            181.045,
+            107.27
+          ],
+          "radius": 30.51631788,
+          "bounds": [
+            119.48363889,
+            76.75363889,
+            211.56072973,
+            180.51636111
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0015665,
+          "sourceElementIndex": 39
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 69.01155549,
+        "outerRadius": 71.83271594,
+        "centerlineRadiusEstimate": 70.42213572
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 70.42213572,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.71329845,
+            0.23175951
+          ],
+          "radius": 0.43333738
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.75000565
+          ],
+          "radius": 0.43332966
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.71329845,
+            0.23175951
+          ],
+          "b": [
+            0.0,
+            7.1e-06
+          ],
+          "radius": 0.433334
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.4408415,
+            -0.60676944
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 0.4333313
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -7.1e-06,
+            0.0
+          ],
+          "b": [
+            0.4408415,
+            -0.60676944
+          ],
+          "radius": 0.43333417
+        }
+      ],
+      "conservativeRadiusRatio": 1.18334214
+    },
+    {
+      "id": 52,
+      "sid": "roach",
+      "name": "Roach",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "52.svg",
+        "sha256": "46b8b00981f5989bc6aeaf04040e81be0bd0b4cc443d1e783aee6075f5f520ac"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            130.352,
+            150.0
+          ],
+          "b": [
+            175.406,
+            150.0
+          ],
+          "radius": 57.927,
+          "bounds": [
+            72.425,
+            92.073,
+            233.33401389,
+            207.927
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0018971,
+          "sourceElementIndex": 13
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 66.39411393,
+        "outerRadius": 69.10877757,
+        "centerlineRadiusEstimate": 67.75144575
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 67.75144575,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.29000119,
+            0.0
+          ],
+          "b": [
+            0.37498831,
+            0.0
+          ],
+          "radius": 0.85499282
+        }
+      ],
+      "conservativeRadiusRatio": 1.22998113
+    },
+    {
+      "id": 53,
+      "sid": "moth",
+      "name": "Moth",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 15.0
+      },
+      "source": {
+        "path": "53.svg",
+        "sha256": "ac301901b30e9111c358be3bec093efe95ab8bc93df414ecac9407a320a2ffac"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00106876,
+          "sourceElementIndex": 10
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 54,
+      "sid": "firefly",
+      "name": "Firefly",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 25.0
+      },
+      "source": {
+        "path": "54.svg",
+        "sha256": "952ed8f356c7b13d865ae99977ccf585029bce1d0c7d8ed6d1fdada4fd470b59"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            116.102,
+            150.0
+          ],
+          "b": [
+            183.898,
+            150.0
+          ],
+          "radius": 49.435,
+          "bounds": [
+            66.666,
+            100.565,
+            233.334,
+            199.435
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00205529,
+          "sourceElementIndex": 10
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 69.2058347,
+        "outerRadius": 72.03521179,
+        "centerlineRadiusEstimate": 70.62052325
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 70.62052325,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.48000211,
+            0.0
+          ],
+          "b": [
+            0.48000211,
+            0.0
+          ],
+          "radius": 0.70000897
+        }
+      ],
+      "conservativeRadiusRatio": 1.18001108
+    },
+    {
+      "id": 55,
+      "sid": "beetle_hel",
+      "name": "Beetle",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "55.svg",
+        "sha256": "e76362297e8a6d09dbe91cd1c2136dc2089a2f9ce3f2a0573348606262227017"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            130.843,
+            150.0
+          ],
+          "b": [
+            169.157,
+            150.0
+          ],
+          "radius": 64.176,
+          "bounds": [
+            66.66689157,
+            85.824,
+            233.33304938,
+            214.176
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00174815,
+          "sourceElementIndex": 22
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 75.09183453,
+        "outerRadius": 78.16374475,
+        "centerlineRadiusEstimate": 76.62778964
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 76.62778964,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.25000069,
+            0.0
+          ],
+          "b": [
+            0.25000069,
+            0.0
+          ],
+          "radius": 0.83750295
+        }
+      ],
+      "conservativeRadiusRatio": 1.08750364
+    },
+    {
+      "id": 56,
+      "sid": "wasp",
+      "name": "Wasp",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "56.svg",
+        "sha256": "fb0cdadefbb41a6fdbb6148e31a0cff74ec3e28e6b2bc79a410cab1a9be8a1bb"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.99999306,
+            149.99999306
+          ],
+          "b": [
+            149.99999306,
+            149.99999306
+          ],
+          "radius": 57.69300694,
+          "bounds": [
+            92.30698611,
+            92.30698611,
+            207.693,
+            207.693
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00155448,
+          "sourceElementIndex": 13
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            121.795,
+            150.0
+          ],
+          "b": [
+            178.205,
+            150.0
+          ],
+          "radius": 50.898,
+          "bounds": [
+            70.897,
+            99.102,
+            229.103,
+            200.898
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00136608,
+          "sourceElementIndex": 14
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            106.41,
+            150.0
+          ],
+          "b": [
+            193.59,
+            150.0
+          ],
+          "radius": 39.744,
+          "bounds": [
+            66.667,
+            110.256,
+            233.333,
+            189.744
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00151481,
+          "sourceElementIndex": 15
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 57.98391703,
+        "outerRadius": 60.35766796,
+        "centerlineRadiusEstimate": 59.1707925
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 59.1707925,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -1.2e-07,
+            -1.2e-07
+          ],
+          "b": [
+            -1.2e-07,
+            -1.2e-07
+          ],
+          "radius": 0.97502508
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.47667099,
+            0.0
+          ],
+          "b": [
+            0.47667099,
+            0.0
+          ],
+          "radius": 0.8601879
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.73668102,
+            0.0
+          ],
+          "b": [
+            0.73668102,
+            0.0
+          ],
+          "radius": 0.67168274
+        }
+      ],
+      "conservativeRadiusRatio": 1.40836376
+    },
+    {
+      "id": 57,
+      "sid": "dummy",
+      "name": "Target Dummy",
+      "role": "map-object",
+      "catalogEntry": false,
+      "currentSimulation": null,
+      "source": {
+        "path": "57.svg",
+        "sha256": "4875157f3007ffc03b9aae5960a42ea7fc8389e3763625725916e91a3f29ebb5"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.9999951,
+            149.9999951
+          ],
+          "b": [
+            149.9999951,
+            149.9999951
+          ],
+          "radius": 83.3330049,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.0013957,
+          "sourceElementIndex": 17
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330049,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -6e-08,
+            -6e-08
+          ],
+          "b": [
+            -6e-08,
+            -6e-08
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000008
+    },
+    {
+      "id": 58,
+      "sid": "spider_hel",
+      "name": "Spider",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "58.svg",
+        "sha256": "23c64f06f1a23ae0387b5a5602eb02f9177ae6d8571aa3f0ae80f1be8ee91360"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00138612,
+          "sourceElementIndex": 16
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 59,
+      "sid": "centipede_hel",
+      "name": "Centipede",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "59.svg",
+        "sha256": "35385b21106e9ca5f676184ce9642a5e40e2eda611f16a3d40dab9e13e6d88eb"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 7
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 60,
+      "sid": "centipede_hel_body",
+      "name": "Centipede",
+      "role": "segment",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "60.svg",
+        "sha256": "f7b71c3de6a9a9eccedd6d9c58001da5019e0b2c4f953dbe7d6d32a2bdf6f4f3"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00116984,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 61,
+      "sid": "wasp_hel",
+      "name": "Wasp",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "61.svg",
+        "sha256": "b7a7db90ddc59f476fc2139a42ff29803f53fde179800e916af812b6980aac27"
+      },
+      "category": "compound",
+      "primitiveCount": 4,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            122.2695,
+            137.19
+          ],
+          "b": [
+            122.27,
+            162.809
+          ],
+          "radius": 41.85975,
+          "bounds": [
+            80.40998077,
+            95.331,
+            164.13,
+            204.66801923
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00218053,
+          "sourceElementIndex": 20
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            98.6325,
+            140.89
+          ],
+          "b": [
+            98.6325,
+            159.111
+          ],
+          "radius": 31.1635,
+          "bounds": [
+            67.46897436,
+            109.726,
+            129.79602564,
+            190.27502564
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00294323,
+          "sourceElementIndex": 21
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            138.7755,
+            179.579
+          ],
+          "b": [
+            160.3,
+            120.2885
+          ],
+          "radius": 29.31525829,
+          "bounds": [
+            109.46074286,
+            90.97374286,
+            189.61543243,
+            208.89412121
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00121301,
+          "sourceElementIndex": 22
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            138.7755,
+            120.421
+          ],
+          "b": [
+            160.3,
+            179.7115
+          ],
+          "radius": 29.31542891,
+          "bounds": [
+            109.46074286,
+            91.10574286,
+            189.61525714,
+            209.02625714
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00166219,
+          "sourceElementIndex": 23
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 59.72542033,
+        "outerRadius": 62.16723726,
+        "centerlineRadiusEstimate": 60.94632879
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 60.94632879,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.45499869,
+            -0.21018493
+          ],
+          "b": [
+            -0.45499049,
+            0.21016852
+          ],
+          "radius": 0.68682972
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.84283173,
+            -0.14947578
+          ],
+          "b": [
+            -0.84283173,
+            0.14949219
+          ],
+          "radius": 0.51132694
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.18417024,
+            0.48532866
+          ],
+          "b": [
+            0.16900116,
+            -0.4875027
+          ],
+          "radius": 0.48100122
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.18417024,
+            -0.48532866
+          ],
+          "b": [
+            0.16900116,
+            0.4875027
+          ],
+          "radius": 0.48100402
+        }
+      ],
+      "conservativeRadiusRatio": 1.36731365
+    },
+    {
+      "id": 62,
+      "sid": "trader",
+      "name": "Trader",
+      "role": "npc",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "62.svg",
+        "sha256": "ce8f2e9997116c69832be85e3c8c5f4ec101fa1401e5b5e5baf1fba18ff17ffb"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00106876,
+          "sourceElementIndex": 19
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 63,
+      "sid": "gambler",
+      "name": "Gambler",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "63.svg",
+        "sha256": "8076f47ee5d48c21c34cb8375104e27ab99d7c626b819b5744bc53e494b8deec"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00106876,
+          "sourceElementIndex": 20
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 64,
+      "sid": "oracle",
+      "name": "Oracle",
+      "role": "npc",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 70.0
+      },
+      "source": {
+        "path": "64.svg",
+        "sha256": "064a9bedfc01fd4f784f9b2a109df3e8b578d292d9aa37e42415a96c520f81d6"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00106876,
+          "sourceElementIndex": 21
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 65,
+      "sid": "firefly_magic",
+      "name": "Firefly",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 25.0
+      },
+      "source": {
+        "path": "65.svg",
+        "sha256": "68da97e306aa9d253d52ce345b55b59159e12821caabdcce36f7a652542eb413"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            116.102,
+            150.0
+          ],
+          "b": [
+            183.898,
+            150.0
+          ],
+          "radius": 49.435,
+          "bounds": [
+            66.666,
+            100.565,
+            233.334,
+            199.435
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00205529,
+          "sourceElementIndex": 10
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 69.2058347,
+        "outerRadius": 72.03521179,
+        "centerlineRadiusEstimate": 70.62052325
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 70.62052325,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.48000211,
+            0.0
+          ],
+          "b": [
+            0.48000211,
+            0.0
+          ],
+          "radius": 0.70000897
+        }
+      ],
+      "conservativeRadiusRatio": 1.18001108
+    },
+    {
+      "id": 66,
+      "sid": "titan",
+      "name": "Titan",
+      "role": "boss",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "66.svg",
+        "sha256": "9b4d2ed6a0ecd91bd81e4e6d551bc7ca368ebc41ab90139918874cd583d69842"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00106876,
+          "sourceElementIndex": 20
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 67,
+      "sid": "beetle_nazar",
+      "name": "Beetle",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "67.svg",
+        "sha256": "fe7afdbfb645e5d6b1de260e4152c63758c64bbfe790c8b1f5f4c656fc5e557e"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00127024,
+          "sourceElementIndex": 11
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 68,
+      "sid": "worm",
+      "name": "Worm",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "68.svg",
+        "sha256": "ee407f01f923de03b28b0f8c4d0c2368d763716f0c6888a71ba4e611a1a62b7d"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00153062,
+          "sourceElementIndex": 13
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 69,
+      "sid": "worm_guts",
+      "name": "Worm guts",
+      "role": "segment",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "69.svg",
+        "sha256": "e0c4eaa23b8e99e0b0e4df4fa3ecb2554d0d5c6b44d96d79c166c84abdabf9ce"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00135696,
+          "sourceElementIndex": 5
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 70,
+      "sid": "mecha_flower",
+      "name": "Mecha Flower",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "70.svg",
+        "sha256": "aec93c12a057fc61f60694fa08347441cb541c7f6250e8754cd466a77f449760"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00106876,
+          "sourceElementIndex": 21
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 71,
+      "sid": "wasp_mecha",
+      "name": "Wasp",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "71.svg",
+        "sha256": "426ec145208347fc4bdbff0e1fffda6c8a100dfc6806cc9b96837ea2883e3189"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            149.99999306,
+            149.99999306
+          ],
+          "b": [
+            149.99999306,
+            149.99999306
+          ],
+          "radius": 57.69300694,
+          "bounds": [
+            92.30698611,
+            92.30698611,
+            207.693,
+            207.693
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00155448,
+          "sourceElementIndex": 26
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            121.795,
+            150.0
+          ],
+          "b": [
+            178.205,
+            150.0
+          ],
+          "radius": 50.898,
+          "bounds": [
+            70.897,
+            99.102,
+            229.103,
+            200.898
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00136608,
+          "sourceElementIndex": 27
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            106.41,
+            150.0
+          ],
+          "b": [
+            193.59,
+            150.0
+          ],
+          "radius": 39.744,
+          "bounds": [
+            66.667,
+            110.256,
+            233.333,
+            189.744
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00151481,
+          "sourceElementIndex": 28
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 57.98391703,
+        "outerRadius": 60.35766796,
+        "centerlineRadiusEstimate": 59.1707925
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 59.1707925,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -1.2e-07,
+            -1.2e-07
+          ],
+          "b": [
+            -1.2e-07,
+            -1.2e-07
+          ],
+          "radius": 0.97502508
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.47667099,
+            0.0
+          ],
+          "b": [
+            0.47667099,
+            0.0
+          ],
+          "radius": 0.8601879
+        },
+        {
+          "kind": "capsule",
+          "a": [
+            -0.73668102,
+            0.0
+          ],
+          "b": [
+            0.73668102,
+            0.0
+          ],
+          "radius": 0.67168274
+        }
+      ],
+      "conservativeRadiusRatio": 1.40836376
+    },
+    {
+      "id": 72,
+      "sid": "spider_mecha",
+      "name": "Spider",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "72.svg",
+        "sha256": "1aa63ee70e223a0e24978c6b487f51e0ae5be2c56bb62540bb3568dcb3429c0e"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00138612,
+          "sourceElementIndex": 20
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 73,
+      "sid": "leafbug_shiny",
+      "name": "Leafbug",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 50.0
+      },
+      "source": {
+        "path": "73.svg",
+        "sha256": "cc0c7d1edcc835d1b50edb1e2de435e3c67cac87d42761c2d4838899d8b9cbe3"
+      },
+      "category": "compound",
+      "primitiveCount": 3,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            146.936,
+            150.0
+          ],
+          "b": [
+            174.51,
+            150.0
+          ],
+          "radius": 48.407,
+          "bounds": [
+            98.52893651,
+            101.593,
+            222.91706452,
+            198.40701667
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00204962,
+          "sourceElementIndex": 23
+        },
+        {
+          "kind": "circle",
+          "a": [
+            192.8919902,
+            150.00007333
+          ],
+          "b": [
+            192.8919902,
+            150.00007333
+          ],
+          "radius": 40.44105157,
+          "bounds": [
+            152.45098039,
+            109.55898,
+            233.333,
+            190.44116667
+          ],
+          "maxSampledBoundaryErrorSvg": 0.002473,
+          "sourceElementIndex": 24
+        },
+        {
+          "kind": "circle",
+          "a": [
+            114.76654762,
+            150.0
+          ],
+          "b": [
+            114.76654762,
+            150.0
+          ],
+          "radius": 32.16927381,
+          "bounds": [
+            82.597,
+            117.831,
+            146.93609524,
+            182.169
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00173913,
+          "sourceElementIndex": 25
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 60.04352679,
+        "outerRadius": 62.50468463,
+        "centerlineRadiusEstimate": 61.27410571
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 61.27410571,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.05000481,
+            0.0
+          ],
+          "b": [
+            0.40000584,
+            0.0
+          ],
+          "radius": 0.79000745
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.7000019,
+            1.2e-06
+          ],
+          "b": [
+            0.7000019,
+            1.2e-06
+          ],
+          "radius": 0.66000231
+        },
+        {
+          "kind": "circle",
+          "a": [
+            -0.57501373,
+            0.0
+          ],
+          "b": [
+            -0.57501373,
+            0.0
+          ],
+          "radius": 0.52500601
+        }
+      ],
+      "conservativeRadiusRatio": 1.36000421
+    },
+    {
+      "id": 74,
+      "sid": "crab_mecha",
+      "name": "Crab",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "74.svg",
+        "sha256": "4e6c8e0c9545062b97d7aae5d54fad857bcd253b3de17a9fcbcd545d9728c672"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            150.0,
+            133.333
+          ],
+          "b": [
+            150.0005,
+            166.667
+          ],
+          "radius": 66.66625,
+          "bounds": [
+            83.3339878,
+            66.667,
+            216.667,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00150244,
+          "sourceElementIndex": 28
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 81.66467473,
+        "outerRadius": 85.00340791,
+        "centerlineRadiusEstimate": 83.33404132
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.33404132,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            0.0,
+            -0.2000023
+          ],
+          "b": [
+            6e-06,
+            0.2000023
+          ],
+          "radius": 0.7999882
+        }
+      ],
+      "conservativeRadiusRatio": 0.9999905
+    },
+    {
+      "id": 75,
+      "sid": "assembler",
+      "name": "Assembler",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "75.svg",
+        "sha256": "8eafd9f690edde54d7ed8baf856fbfa708f79fc2000456eb80ae0b64cfd98a08"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.3330098,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.3330098,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00112129,
+          "sourceElementIndex": 32
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.3330098,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 76,
+      "sid": "barrel",
+      "name": "Barrel",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "76.svg",
+        "sha256": "a0ba5584458b28a9dc8e17af101c175681f630d28aed4007e1ac0d728e2694d1"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00144209,
+          "sourceElementIndex": 18
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 77,
+      "sid": "beetle_mummy",
+      "name": "Beetle",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "77.svg",
+        "sha256": "19d9dfbbec3d1deaf899ccca0f9380141a6c7e769ded9e299179f1b2235c2713"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            130.843,
+            150.0
+          ],
+          "b": [
+            169.157,
+            150.0
+          ],
+          "radius": 64.176,
+          "bounds": [
+            66.66689157,
+            85.824,
+            233.33304938,
+            214.176
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00174815,
+          "sourceElementIndex": 22
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 75.09183453,
+        "outerRadius": 78.16374475,
+        "centerlineRadiusEstimate": 76.62778964
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 76.62778964,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.25000069,
+            0.0
+          ],
+          "b": [
+            0.25000069,
+            0.0
+          ],
+          "radius": 0.83750295
+        }
+      ],
+      "conservativeRadiusRatio": 1.08750364
+    },
+    {
+      "id": 78,
+      "sid": "beetle_pharaoh",
+      "name": "Beetle",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "78.svg",
+        "sha256": "6e9043db6fa14c066d6a9e72b7581ea3801fa4d12663f50809b991725a22a59d"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            130.843,
+            150.0
+          ],
+          "b": [
+            169.157,
+            150.0
+          ],
+          "radius": 64.176,
+          "bounds": [
+            66.66689157,
+            85.824,
+            233.33304938,
+            214.176
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00174815,
+          "sourceElementIndex": 35
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 75.09183453,
+        "outerRadius": 78.16374475,
+        "centerlineRadiusEstimate": 76.62778964
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 76.62778964,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.25000069,
+            0.0
+          ],
+          "b": [
+            0.25000069,
+            0.0
+          ],
+          "radius": 0.83750295
+        }
+      ],
+      "conservativeRadiusRatio": 1.08750364
+    },
+    {
+      "id": 79,
+      "sid": "tomb",
+      "name": "Tomb",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "79.svg",
+        "sha256": "21f23372617c597fb34a7cbc82d6a24c3085b032212cec75abc46279c8fd810b"
+      },
+      "category": "capsule",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            126.018,
+            150.0
+          ],
+          "b": [
+            173.982,
+            150.0
+          ],
+          "radius": 59.351,
+          "bounds": [
+            66.667,
+            90.649,
+            233.333,
+            209.351
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00216108,
+          "sourceElementIndex": 12
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 67.62965023,
+        "outerRadius": 70.39651316,
+        "centerlineRadiusEstimate": 69.0130817
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 69.0130817,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.34749934,
+            0.0
+          ],
+          "b": [
+            0.34749934,
+            0.0
+          ],
+          "radius": 0.85999637
+        }
+      ],
+      "conservativeRadiusRatio": 1.20749571
+    },
+    {
+      "id": 80,
+      "sid": "silverfish",
+      "name": "Silverfish",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "80.svg",
+        "sha256": "a80051c5a2381f114756d6fe26397faad6960400a8b6351dcd856570f0b58141"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            143.1515,
+            150.0
+          ],
+          "b": [
+            175.3425,
+            149.9995
+          ],
+          "radius": 56.84925,
+          "bounds": [
+            86.29988,
+            93.15,
+            232.19201408,
+            206.84901429
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00457895,
+          "sourceElementIndex": 20
+        },
+        {
+          "kind": "circle",
+          "a": [
+            107.7625,
+            150.0
+          ],
+          "b": [
+            107.7625,
+            150.0
+          ],
+          "radius": 41.09625,
+          "bounds": [
+            66.666,
+            108.904,
+            148.859,
+            191.096
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00163209,
+          "sourceElementIndex": 21
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 67.121,
+        "outerRadius": 69.86677225,
+        "centerlineRadiusEstimate": 68.49388613
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 68.49388613,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "capsule",
+          "a": [
+            -0.09998703,
+            0.0
+          ],
+          "b": [
+            0.36999653,
+            -7.3e-06
+          ],
+          "radius": 0.82999014
+        },
+        {
+          "kind": "circle",
+          "a": [
+            -0.61666088,
+            0.0
+          ],
+          "b": [
+            -0.61666088,
+            0.0
+          ],
+          "radius": 0.59999881
+        }
+      ],
+      "conservativeRadiusRatio": 1.21665969
+    },
+    {
+      "id": 81,
+      "sid": "garbage",
+      "name": "Garbage",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 40.0
+      },
+      "source": {
+        "path": "81.svg",
+        "sha256": "6ddf8dc569c86ed94ae8142f1bb7fa96314e9b4e1873a99fb260d82236ec8f3d"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0004951,
+            150.0
+          ],
+          "b": [
+            150.0004951,
+            150.0
+          ],
+          "radius": 83.33325735,
+          "bounds": [
+            66.6669902,
+            66.6669902,
+            233.334,
+            233.3330098
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00182756,
+          "sourceElementIndex": 7
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.33325735,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            5.94e-06,
+            0.0
+          ],
+          "b": [
+            5.94e-06,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.00000594
+    },
+    {
+      "id": 82,
+      "sid": "ant_soldier_diver",
+      "name": "Soldier Ant",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "82.svg",
+        "sha256": "0e34e2eae9a5c45ac32df592fee33b1da5efb4deee7c6918e9f25e2062713871"
+      },
+      "category": "compound",
+      "primitiveCount": 2,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            123.8565,
+            150.00000909
+          ],
+          "b": [
+            123.8565,
+            150.00000909
+          ],
+          "radius": 44.11775455,
+          "bounds": [
+            79.739,
+            105.882,
+            167.974,
+            194.11801818
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00213912,
+          "sourceElementIndex": 23
+        },
+        {
+          "kind": "circle",
+          "a": [
+            176.144,
+            150.0
+          ],
+          "b": [
+            176.144,
+            150.0
+          ],
+          "radius": 57.1895,
+          "bounds": [
+            118.954,
+            92.811,
+            233.334,
+            207.189
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00221517,
+          "sourceElementIndex": 24
+        }
+      ],
+      "blueReferenceRing": {
+        "center": [
+          150,
+          150
+        ],
+        "innerRadius": 64.05004069,
+        "outerRadius": 66.66870262,
+        "centerlineRadiusEstimate": 65.35937165
+      },
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 65.35937165,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "b": [
+            -0.3999962,
+            1.4e-07
+          ],
+          "radius": 0.67500273
+        },
+        {
+          "kind": "circle",
+          "a": [
+            0.40000385,
+            0.0
+          ],
+          "b": [
+            0.40000385,
+            0.0
+          ],
+          "radius": 0.87500076
+        }
+      ],
+      "conservativeRadiusRatio": 1.27500461
+    },
+    {
+      "id": 83,
+      "sid": "ghost",
+      "name": "Ghost",
+      "role": "mob",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "83.svg",
+        "sha256": "12db63796516e2347512b27eda71ba2840d53be5550f4ee47802a0d88babdbec"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00106876,
+          "sourceElementIndex": 17
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    },
+    {
+      "id": 84,
+      "sid": "crystal",
+      "name": "Crystal",
+      "role": "object",
+      "catalogEntry": true,
+      "currentSimulation": {
+        "radius": 30.0
+      },
+      "source": {
+        "path": "84.svg",
+        "sha256": "87e92b9c4ad28814475eee5e9868bc4157e0bf49ac07d0f760b7923b9dc40cb3"
+      },
+      "category": "circle",
+      "primitiveCount": 1,
+      "svgOrigin": [
+        150,
+        150
+      ],
+      "svgPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            150.0,
+            150.0
+          ],
+          "b": [
+            150.0,
+            150.0
+          ],
+          "radius": 83.333,
+          "bounds": [
+            66.667,
+            66.667,
+            233.333,
+            233.333
+          ],
+          "maxSampledBoundaryErrorSvg": 0.00127024,
+          "sourceElementIndex": 6
+        }
+      ],
+      "blueReferenceRing": null,
+      "normalization": {
+        "svgUnitsPerReferenceRadius": 83.333,
+        "status": "diagram-relative; wire-radius binding unverified"
+      },
+      "localPrimitives": [
+        {
+          "kind": "circle",
+          "a": [
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0
+          ],
+          "radius": 1.0
+        }
+      ],
+      "conservativeRadiusRatio": 1.0
+    }
+  ]
+}

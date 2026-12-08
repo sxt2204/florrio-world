@@ -1,18 +1,18 @@
 {
-  "schemaVersion": 1,
-  "buildHash": "8dc46ade67d906996cddb2913fa0dda2966e98be",
+  "schemaVersion": 3,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
   "snapshotDate": "2026-12-07",
-  "wasmSha256": "0c93a1070998824cdc0247f48668a9e05fb21f9280c298257db16b94a0af77bd",
-  "watSha256": "734d8dd12bfcaa5833fee94a0cecec356041547ed7e89c64be3f779a544b133b",
+  "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+  "watSha256": "0361364933d2619569c106bb68c18b1e54d78359f4edbe75440b8b362d1535f5",
   "evidence": {
-    "protocol": "protocol/builds/8dc46ade.json",
-    "dispatch": "protocol/inventory/8dc46ade.json",
-    "static": "reference/8dc46ade/evidence/commands/command-facts.json",
-    "runtime": "reference/8dc46ade/evidence/commands/protocol-runtime-samples.json",
-    "worldRuntime": "reference/8dc46ade/evidence/entity/world-runtime-samples.json",
-    "sparseFields": "reference/8dc46ade/evidence/entity/projection-fields.json",
+    "protocol": "protocol/builds/52618cae.json",
+    "dispatch": "protocol/inventory/52618cae.json",
+    "static": "reference/52618cae/evidence/commands/client-command-candidates.json",
+    "server": "reference/52618cae/evidence/commands/server-dispatcher-inventory.json",
+    "transport": "reference/52618cae/evidence/protocol/transport-profile-facts.json",
+    "sparseFields": "reference/52618cae/evidence/entity/projection-fields.json",
     "codecFixture": "docs/protocol/fixtures/codec-original.json",
-    "migrationReport": "reports/client-update-8dc46ade.json"
+    "migrationReport": "reports/client-update-52618cae.json"
   },
   "types": {
     "varuint": "Unsigned base128, at most five bytes/32bits in application fields.",
@@ -21,841 +21,516 @@
     "u32le": "Raw little endian for component masks and physical lengths; no rotation.",
     "f32le": "IEEE754 binary32 little endian",
     "f64le": "IEEE754 binary64 little endian",
-    "reliableBody": "Repeating 256byte XOR at memory4416336, beginning after epoch.",
+    "reliableBody": "Repeating 256byte XOR at memory443584, beginning after epoch.",
     "descriptor": "Type varuint followed by rarity u8 only when type is nonzero."
   },
+  "transport": {
+    "world_snapshot": 1,
+    "server_reliable": 5,
+    "client_reliable": 1,
+    "guest_hello": 48,
+    "resume_hello": 49,
+    "connection_token": 3,
+    "disconnect": 0,
+    "client_world_receipt": 2,
+    "client_reliable_receipt": 4,
+    "snapshot_trailer_bytes": 2,
+    "snapshot_entity_prefix_bytes": 1,
+    "snapshot_deletion_prefix_bytes": 1
+  },
+  "profile": {
+    "version": 12,
+    "talents": 1,
+    "gallery": 2,
+    "visited_maps": 6,
+    "tag_xor": 1,
+    "tag_end": 1,
+    "inventory_count": 1190,
+    "progress_bytes": 142,
+    "gallery_species": 85,
+    "talent_bytes": 14,
+    "equipment_slots": 20
+  },
   "outerFraming": "One binary WebSocket message per independent stateful codec frame.",
-  "messages": [
+  "commands": [
     {
-      "id": "guest-identification",
+      "name": "renderer_state",
+      "command": 68,
+      "previousBuildCommand": 18,
+      "payload": [
+        "I",
+        "B"
+      ],
       "direction": "C->S",
-      "opcode": 48,
-      "precondition": "First application frame of a new physical guest connection.",
-      "fields": [
-        {
-          "name": "protocolBuild",
-          "type": "cstring",
-          "maxBytes": 40,
-          "value": "8dc46ade67d906996cddb2913fa0dda2966e98be"
-        },
-        {
-          "name": "playerId",
-          "type": "cstring",
-          "maxBytes": 128,
-          "meaning": "Persisted cp6_player_id, empty for a new guest."
-        },
-        {
-          "name": "resourceBuild",
-          "type": "cstring",
-          "maxBytes": 40,
-          "value": "8dc46ade67d906996cddb2913fa0dda2966e98be"
-        }
-      ],
-      "trailingBytes": "rejected",
-      "unknown": [
-        "OAuth and other identification variants are outside this guest path."
-      ],
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "identity.hpp:parse_guest_hello"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
+      "reader": "original writer sites in client-command-candidates.json"
     },
     {
-      "id": "connection-token",
-      "direction": "S->C",
-      "opcode": 3,
-      "precondition": "Established group connection.",
-      "fields": [
-        {
-          "name": "connectionToken",
-          "type": "cstring",
-          "localMaxBytes": 128
-        }
+      "name": "swap_equipment",
+      "command": 31,
+      "previousBuildCommand": 43,
+      "payload": [
+        "B",
+        "descriptor",
+        "B",
+        "descriptor"
       ],
-      "unknown": [
-        "Official token issuance/expiry policy."
-      ],
-      "localImplementation": "Issued after initial identity/profile and world baseline; a separate random 64-character token indexes shared logical state.",
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "requests.hpp:connection_token_frame"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
-    },
-    {
-      "id": "connection-resume",
       "direction": "C->S",
-      "opcode": 49,
-      "precondition": "Replacement/additional physical socket using an existing group token and fresh outer codec.",
-      "fields": [
-        {
-          "name": "connectionToken",
-          "type": "cstring",
-          "localMaxBytes": 128,
-          "localConstraint": "nonempty"
-        }
-      ],
-      "trailingBytes": "rejected by local parser",
-      "unknown": [
-        "Official cross-process session/baseline retention and expiry policy."
-      ],
-      "localImplementation": "At most five physical sockets join one logical state with separate Codecs; epoch/tick/request ACK/reliable sequence are retained, and one socket publishes the ordered world stream.",
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "requests.hpp:parse_resume_hello"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
+      "reader": "original writer sites in client-command-candidates.json"
     },
     {
-      "id": "disconnect",
-      "direction": "S->C",
-      "opcode": 0,
-      "fields": [
-        {
-          "name": "reason",
-          "type": "varuint",
-          "confirmedValues": {
-            "4": "kProtocolError",
-            "10": "kServerError"
-          }
-        }
+      "name": "craft",
+      "command": 67,
+      "previousBuildCommand": 90,
+      "payload": [
+        "varuint",
+        "varuint",
+        "descriptor"
       ],
-      "constraints": [
-        "Reason 0/1 may trigger original version/reload handling and are excluded from the local rejection writer."
-      ],
-      "unknown": [
-        "Other disconnect reason meanings are not assigned here."
-      ],
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "identity.hpp:rejection_frame"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
-    },
-    {
-      "id": "reliable-client-requests",
       "direction": "C->S",
-      "opcode": 1,
-      "precondition": "Identified logical session.",
-      "fields": [
-        {
-          "name": "epoch",
-          "type": "varuint"
-        },
-        {
-          "name": "records",
-          "type": "reliableBody",
-          "recordFields": [
-            "sequence:varuint",
-            "command:varuint",
-            "command-specific fields"
-          ]
-        }
-      ],
-      "constraints": [
-        "No generic command length.",
-        "Sequence 0 cannot advance cumulative ACK.",
-        "Unknown command preserves complete known prefix plus opaque tail, then stops."
-      ],
-      "unknown": [
-        "Input field3/zoom gameplay meaning and Ready values other than1"
-      ],
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "requests.hpp:parse_client_requests"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately",
-      "variants": [
-        {
-          "name": "renderer_state",
-          "command": 18,
-          "previousBuildCommand": 29,
-          "payload": [
-            "I",
-            "B"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "swap_equipment",
-          "command": 43,
-          "previousBuildCommand": 86,
-          "payload": [
-            "B",
-            "descriptor",
-            "B",
-            "descriptor"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "craft",
-          "command": 90,
-          "previousBuildCommand": 74,
-          "payload": [
-            "varuint",
-            "varuint",
-            "descriptor"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "select_loadout",
-          "command": 74,
-          "previousBuildCommand": 90,
-          "payload": [
-            "B",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor",
-            "descriptor"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "equip_from_inventory",
-          "command": 42,
-          "previousBuildCommand": 31,
-          "payload": [
-            "B",
-            "descriptor"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "assign_secondary",
-          "command": 22,
-          "previousBuildCommand": 57,
-          "payload": [
-            "B",
-            "descriptor"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "leave_run",
-          "command": 57,
-          "previousBuildCommand": 23,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "unequip_to_inventory",
-          "command": 34,
-          "previousBuildCommand": 97,
-          "payload": [
-            "B",
-            "descriptor"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "ready",
-          "command": 55,
-          "previousBuildCommand": 36,
-          "payload": [
-            "B"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "initialize",
-          "command": 16,
-          "previousBuildCommand": 67,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "initialize_reply",
-          "command": 30,
-          "previousBuildCommand": 68,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "buy_talent",
-          "command": 70,
-          "previousBuildCommand": 65,
-          "payload": [
-            "varuint"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "client_environment",
-          "command": 41,
-          "previousBuildCommand": 9,
-          "payload": [
-            "B",
-            "string",
-            "string",
-            "string"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "renderer_scale",
-          "command": 13,
-          "previousBuildCommand": 38,
-          "payload": [
-            "f"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "select_map",
-          "command": 11,
-          "previousBuildCommand": 3,
-          "payload": [
-            "varuint"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "refund_talent",
-          "command": 53,
-          "previousBuildCommand": 72,
-          "payload": [
-            "varuint"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "settings",
-          "command": 68,
-          "previousBuildCommand": 51,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "input",
-          "command": 82,
-          "previousBuildCommand": 83,
-          "payload": [
-            "varuint",
-            "f",
-            "f",
-            "B",
-            "f"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "nickname",
-          "command": 2,
-          "previousBuildCommand": 25,
-          "payload": [
-            "string"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "exit_status",
-          "command": 73,
-          "previousBuildCommand": 7,
-          "payload": [
-            "B"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "fingerprint",
-          "command": 86,
-          "previousBuildCommand": 27,
-          "payload": [
-            "blob",
-            "B",
-            "varuint",
-            "d"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "continue_after_death",
-          "command": 26,
-          "previousBuildCommand": 40,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "chat",
-          "command": 62,
-          "previousBuildCommand": 94,
-          "payload": [
-            "string",
-            "varuint",
-            "string"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "reset_talents",
-          "command": 51,
-          "previousBuildCommand": 61,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "passkey_challenge",
-          "command": 99,
-          "previousBuildCommand": 70,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "passkey_create",
-          "command": 46,
-          "previousBuildCommand": 17,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "passkey_get",
-          "command": 72,
-          "previousBuildCommand": 82,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        },
-        {
-          "name": "world_loaded",
-          "command": 4,
-          "previousBuildCommand": 76,
-          "payload": [
-            "string"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "Original writers in command-facts.json"
-        }
-      ]
+      "reader": "original writer sites in client-command-candidates.json"
     },
     {
-      "id": "reliable-server-commands",
-      "direction": "S->C",
-      "opcode": 5,
-      "fields": [
-        {
-          "name": "epoch",
-          "type": "varuint"
-        },
-        {
-          "name": "records",
-          "type": "reliableBody",
-          "recordFields": [
-            "sequence:varuint",
-            "command:varuint",
-            "command-specific fields"
-          ]
-        }
+      "name": "select_loadout",
+      "command": 47,
+      "previousBuildCommand": 74,
+      "payload": [
+        "B",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor",
+        "descriptor"
       ],
-      "unknown": [
-        "Reliable ciphertext receipt is opaque, not a plaintext command ACK"
-      ],
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "identity.hpp:reliable_frame"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately",
-      "variants": [
-        {
-          "name": "identity",
-          "command": 33,
-          "previousBuildCommand": 99,
-          "payload": [
-            "string"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "profile",
-          "command": 69,
-          "previousBuildCommand": 34,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "notice",
-          "command": 60,
-          "previousBuildCommand": 13,
-          "payload": [
-            "string",
-            "rgb"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "pickup_notice",
-          "command": 27,
-          "previousBuildCommand": 88,
-          "payload": [
-            "descriptor",
-            "varuint"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "settings",
-          "command": 68,
-          "previousBuildCommand": 51,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "initialize",
-          "command": 30,
-          "previousBuildCommand": 68,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "craft_result",
-          "command": 66,
-          "previousBuildCommand": 6,
-          "payload": [
-            "B",
-            "descriptor",
-            "varuint",
-            "varuint"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "warp_start",
-          "command": 78,
-          "previousBuildCommand": 0,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160",
-          "compatibilityNote": "78 is the explicit no-payload transition branch in f2160. The previous build default alias 0 now enters an opaque multiple-string route and is not compatible."
-        },
-        {
-          "name": "warp_end",
-          "command": 20,
-          "previousBuildCommand": 24,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "lightning_arc",
-          "command": 75,
-          "previousBuildCommand": 85,
-          "payload": [
-            "f",
-            "f",
-            "f",
-            "f"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "hit_flash",
-          "command": 83,
-          "previousBuildCommand": 91,
-          "payload": [
-            "I",
-            "B"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "combat_number",
-          "command": 47,
-          "previousBuildCommand": 53,
-          "payload": [
-            "I",
-            "B",
-            "f"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "passkey_challenge",
-          "command": 40,
-          "previousBuildCommand": 20,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "passkey_unknown",
-          "command": 32,
-          "previousBuildCommand": 15,
-          "payload": [
-            "blob"
-          ],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        },
-        {
-          "name": "passkey_failed",
-          "command": 1,
-          "previousBuildCommand": 43,
-          "payload": [],
-          "source": "protocol/builds/8dc46ade.json",
-          "reader": "f2160"
-        }
-      ]
-    },
-    {
-      "id": "world-snapshot",
-      "direction": "S->C",
-      "opcode": 1,
-      "fields": [
-        {
-          "name": "epoch",
-          "type": "varuint"
-        },
-        {
-          "name": "tick",
-          "type": "varuint"
-        },
-        {
-          "name": "clientReliableAck",
-          "type": "varuint",
-          "consumer": "Original world request ACK; prunes queued C->S reliable requests <= ACK."
-        },
-        {
-          "name": "blockBytes",
-          "type": "varuint",
-          "meaning": "Byte count of deletion/entity block including u32 entity terminator; excludes snapshotTrailer and embedded commands.",
-          "consumer": "Deletion count, reserved2, deleted handles, reserved2, entities and zero handle; excludes trailer and embedded commands.",
-          "emptyBlockBytes": 9
-        },
-        {
-          "name": "deletedCount",
-          "type": "varuint"
-        },
-        {
-          "name": "deletionPrefixReserved",
-          "type": "u8[transport.snapshot_deletion_prefix_bytes]",
-          "meaning": "Two reserved bytes before deleted handles, up from one in c9b02d71.",
-          "count": 2,
-          "localValue": [
-            0,
-            0
-          ],
-          "inBlockBytes": true
-        },
-        {
-          "name": "deletedHandles",
-          "type": "u32le[deletedCount]",
-          "elementValueEncoding": "application_u32_rotl17"
-        },
-        {
-          "name": "entityPrefixReserved",
-          "type": "u8[transport.snapshot_entity_prefix_bytes]",
-          "meaning": "Two reserved bytes after deleted handles; unchanged from c9b02d71.",
-          "count": 2,
-          "localValue": [
-            0,
-            0
-          ],
-          "inBlockBytes": true,
-          "specification": "protocol/builds/8dc46ade.json#transport.snapshot_entity_prefix_bytes"
-        },
-        {
-          "name": "entities",
-          "type": "version-specific full/sparse entity records",
-          "recordHandleEncoding": "application_u32_rotl17"
-        },
-        {
-          "name": "terminator",
-          "type": "u32le",
-          "value": 0,
-          "encodingNote": "Zero is invariant under the entity-handle ROTL17/ROTR17 transform."
-        },
-        {
-          "name": "snapshotTrailer",
-          "type": "u8[transport.snapshot_trailer_bytes]",
-          "count": 2,
-          "localValue": [
-            0,
-            0
-          ],
-          "inBlockBytes": false,
-          "consumer": "f1455 advances to entity-block end +2 on both fresh and replay paths."
-        },
-        {
-          "name": "embeddedCommands",
-          "type": "sequence:varuint + command:varuint + command-specific payload; repeated until sequence0"
-        },
-        {
-          "name": "commandTrailer",
-          "type": "u8[2] + varuint",
-          "localValue": [
-            0,
-            0,
-            0
-          ],
-          "consumer": "f1455 consumes two skipped bytes and a trailing varuint after command terminator."
-        }
-      ],
-      "unknown": [
-        "Reserved-byte meaning beyond cursor advancement.",
-        "Compound full masks other than65 are rejected."
-      ],
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "projection.hpp:snapshot_frame",
-        "worldRuntime": "reference/8dc46ade/evidence/entity/world-runtime-samples.json",
-        "fields": "reference/8dc46ade/evidence/entity/projection-fields.json"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
-    },
-    {
-      "id": "world-physical-receipt",
       "direction": "C->S",
-      "opcode": 2,
-      "fields": [
-        {
-          "name": "epoch",
-          "type": "varuint"
-        },
-        {
-          "name": "worldTick",
-          "type": "varuint",
-          "meaning": "World epoch/tick copied by original physical_receive f1609 before application parsing."
-        }
-      ],
-      "unknown": [
-        "Official receipt-driven baseline retention/retry policy is not established by this observation."
-      ],
-      "localImplementation": "Matching-epoch receipt advances confirmedTick monotonically only when worldTick <= queuedTick; older/future receipts cannot roll back/advance the baseline. It never advances client request ACK.",
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "requests.hpp:parse_client_receipt"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
+      "reader": "original writer sites in client-command-candidates.json"
     },
     {
-      "id": "reliable-physical-receipt",
+      "name": "equip_from_inventory",
+      "command": 38,
+      "previousBuildCommand": 42,
+      "payload": [
+        "B",
+        "descriptor"
+      ],
       "direction": "C->S",
-      "opcode": 4,
-      "fields": [
-        {
-          "name": "epoch",
-          "type": "varuint"
-        },
-        {
-          "name": "opaqueHeaderValue",
-          "type": "varuint",
-          "meaning": "First still-XORed reliable-body varuint, not plaintext sequence."
-        }
-      ],
-      "constraints": [
-        "Do not acknowledge or discard reliable commands by comparing their plaintext sequence with this opaque value."
-      ],
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": "requests.hpp:parse_client_receipt"
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
+      "reader": "original writer sites in client-command-candidates.json"
     },
     {
-      "id": "compressed-server-frame",
+      "name": "assign_secondary",
+      "command": 33,
+      "previousBuildCommand": 22,
+      "payload": [
+        "B",
+        "descriptor"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "leave_run",
+      "command": 98,
+      "previousBuildCommand": 57,
+      "payload": [],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "unequip_to_inventory",
+      "command": 85,
+      "previousBuildCommand": 34,
+      "payload": [
+        "B",
+        "descriptor"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "ready",
+      "command": 93,
+      "previousBuildCommand": 55,
+      "payload": [
+        "B"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "initialize",
+      "command": 27,
+      "previousBuildCommand": 16,
+      "payload": [],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "initialize_reply",
+      "command": 90,
+      "previousBuildCommand": 30,
+      "payload": [
+        "blob"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "buy_talent",
+      "command": 4,
+      "previousBuildCommand": 70,
+      "payload": [
+        "varuint"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "client_environment",
+      "command": 95,
+      "previousBuildCommand": 41,
+      "payload": [
+        "B",
+        "string",
+        "string",
+        "string"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "renderer_scale",
+      "command": 87,
+      "previousBuildCommand": 13,
+      "payload": [
+        "f"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "select_map",
+      "command": 75,
+      "previousBuildCommand": 11,
+      "payload": [
+        "varuint"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "refund_talent",
+      "command": 41,
+      "previousBuildCommand": 53,
+      "payload": [
+        "varuint"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "settings",
+      "command": 43,
+      "previousBuildCommand": 68,
+      "payload": [
+        "blob"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "input",
+      "command": 73,
+      "previousBuildCommand": 82,
+      "payload": [
+        "varuint",
+        "f",
+        "f",
+        "B",
+        "f"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "nickname",
+      "command": 2,
+      "previousBuildCommand": 2,
+      "payload": [
+        "string"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "exit_status",
+      "command": 84,
+      "previousBuildCommand": 73,
+      "payload": [
+        "B"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "fingerprint",
+      "command": 9,
+      "previousBuildCommand": 86,
+      "payload": [
+        "blob",
+        "B",
+        "varuint",
+        "d"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "continue_after_death",
+      "command": 89,
+      "previousBuildCommand": 26,
+      "payload": [],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "chat",
+      "command": 16,
+      "previousBuildCommand": 62,
+      "payload": [
+        "string",
+        "varuint",
+        "string"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "reset_talents",
+      "command": 56,
+      "previousBuildCommand": 51,
+      "payload": [],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "passkey_challenge",
+      "command": 46,
+      "previousBuildCommand": 99,
+      "payload": [],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "passkey_create",
+      "command": 1,
+      "previousBuildCommand": 46,
+      "payload": [
+        "blob"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "passkey_get",
+      "command": 57,
+      "previousBuildCommand": 72,
+      "payload": [
+        "blob"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "world_loaded",
+      "command": 53,
+      "previousBuildCommand": 4,
+      "payload": [
+        "string"
+      ],
+      "direction": "C->S",
+      "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "identity",
+      "command": 91,
+      "previousBuildCommand": 33,
+      "payload": [
+        "string"
+      ],
       "direction": "S->C",
-      "opcode": 2,
-      "fields": [
-        {
-          "name": "uncompressedBytes",
-          "type": "u32le"
-        },
-        {
-          "name": "compressedBlock",
-          "type": "remaining bytes",
-          "encoding": "LZ4-style"
-        }
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "profile",
+      "command": 72,
+      "previousBuildCommand": 69,
+      "payload": [
+        "blob"
       ],
-      "localImplementation": "Not emitted; W1 uses uncompressed server frames.",
-      "unknown": [
-        "Compressed block edge cases and exact decompression limits."
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "notice",
+      "command": 78,
+      "previousBuildCommand": 60,
+      "payload": [
+        "string",
+        "rgb"
       ],
-      "source": {
-        "artifact": "reference/8dc46ade/client.wasm",
-        "evidence": "reference/8dc46ade/evidence/commands/command-facts.json",
-        "localImplementation": ""
-      },
-      "evidenceLevel": "original-Wasm static and bounded execution; actual browser validation reported separately"
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "pickup_notice",
+      "command": 70,
+      "previousBuildCommand": 27,
+      "payload": [
+        "descriptor",
+        "varuint"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "settings",
+      "command": 43,
+      "previousBuildCommand": 68,
+      "payload": [
+        "blob"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "initialize",
+      "command": 90,
+      "previousBuildCommand": 30,
+      "payload": [
+        "blob"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "craft_result",
+      "command": 45,
+      "previousBuildCommand": 66,
+      "payload": [
+        "B",
+        "descriptor",
+        "varuint",
+        "varuint"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "warp_start",
+      "command": 10,
+      "previousBuildCommand": 78,
+      "payload": [],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "warp_end",
+      "command": 6,
+      "previousBuildCommand": 20,
+      "payload": [],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "lightning_arc",
+      "command": 62,
+      "previousBuildCommand": 75,
+      "payload": [
+        "f",
+        "f",
+        "f",
+        "f"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "hit_flash",
+      "command": 97,
+      "previousBuildCommand": 83,
+      "payload": [
+        "I",
+        "B"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "combat_number",
+      "command": 5,
+      "previousBuildCommand": 47,
+      "payload": [
+        "I",
+        "B",
+        "f"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "passkey_challenge",
+      "command": 96,
+      "previousBuildCommand": 40,
+      "payload": [
+        "blob"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "passkey_unknown",
+      "command": 3,
+      "previousBuildCommand": 32,
+      "payload": [
+        "blob"
+      ],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
+    },
+    {
+      "name": "passkey_failed",
+      "command": 82,
+      "previousBuildCommand": 1,
+      "payload": [],
+      "direction": "S->C",
+      "reader": "original dispatcher branches in server-dispatcher-inventory.json"
     }
   ],
-  "releaseStatus": "Actual local verification is recorded in the build-specific migration report."
+  "content": {
+    "exportsIdentical": true,
+    "embeddedChanged": [
+      "i18n/en_US/ui.txt",
+      "i18n/ja_JP/ui.txt",
+      "i18n/pt_BR/ui.txt",
+      "i18n/ru_RU/ui.txt",
+      "i18n/vi_VN/ui.txt",
+      "i18n/zh_CN/ui.txt",
+      "i18n/zh_TW/ui.txt"
+    ]
+  },
+  "releaseStatus": "Local verification is recorded in reports/client-update-52618cae.json."
 }

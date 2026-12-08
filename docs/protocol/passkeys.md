@@ -1,8 +1,8 @@
 # Passkey 注册与登录
 
-适用原客户端 build：`8dc46ade67d906996cddb2913fa0dda2966e98be`。
+适用原客户端 build：`52618caec8c835bda88ce34c17aa6214ef3f7f84`。
 实现使用原版登录页、账户页及高等级访客的 Add a Passkey 提示，不增加画面，不修改客户端 JS/Wasm。
-本版边界见[原件探针](../../reference/8dc46ade/evidence/commands/protocol-runtime-samples.json)；[历史原件证据](passkey-evidence.md)保留当时的函数号和命令号。原件继续显示凭据保管警告及 Skip 倒计时。
+本版边界见[原件分发器证据](../../reference/52618cae/evidence/commands/server-dispatcher-inventory.json)；[历史原件证据](passkey-evidence.md)保留当时的函数号和命令号。原件继续显示凭据保管警告及 Skip 倒计时。
 
 ## 使用
 
@@ -21,31 +21,39 @@ RP ID 按原桥从主机名选择，通常为当前 hostname；原件对 `florr.
 
 ## 线协议与会话
 
-登录继续使用标准 transport 48 hello，先获得当前访客会话，再请求挑战。
+登录继续使用标准 transport 48 hello。首次身份初始化在标题页下发 profile、初始化及设置时，
+同时通过命令 96 预发 32 字节挑战，供原客户端缓存；点击 Add a Passkey 或 Sign in with Passkey 时直接使用。
+本版原件构造认证状态时把 `requested` 置 1，挑战长度为 0，因此不能等待点击后才发送挑战。
+旧版 Add 处理直接发送挑战请求，本版改为共用的缓存读取流程；见[启动与字段审计](../../reference/52618cae/evidence/protocol/passkey-flow-audit.json)。
 
 | 方向 | 命令 | 负载与行为 |
 | --- | --- | --- |
-| C→S | 99 | 无负载；为逻辑会话生成 32 字节随机挑战 |
-| S→C | 40 | `varuint(length), challenge bytes`；进入原生 create/get 桥 |
-| C→S | 46 | 长度包裹的 raw ID、ZigZag 算法、SPKI DER、clientDataJSON |
-| C→S | 72 | 长度包裹的 clientDataJSON、authenticatorData、signature、userHandle、raw ID |
-| S→C | 69 | profile v12；第四个 packed bool（mask 8）为真实 hasPasskey |
-| S→C | 33 | 验证成功后保存对应账户的访问凭据到原生 `cp6_player_id` |
-| S→C | 1 | 失败时重置原生认证状态，回到登录页，可重新尝试 |
-| C→S | 30 | 原生初始化回传的长度 blob；仅确认边界，随后挑战仍可处理 |
+| C→S | 46 | 无负载；后续需要挑战时为逻辑会话生成新的 32 字节随机挑战 |
+| S→C | 96 | `varuint(length), challenge bytes`；清除 pending 标记并缓存，认证已激活时进入原生 create/get 桥 |
+| C→S | 1 | 长度包裹的 raw ID、ZigZag 算法、SPKI DER、clientDataJSON |
+| C→S | 57 | 长度包裹的 clientDataJSON、authenticatorData、signature、userHandle、raw ID |
+| S→C | 72 | profile v12；第四个 packed bool（mask 8）为真实 hasPasskey |
+| S→C | 91 | 验证成功后保存对应账户的访问凭据到原生 `cp6_player_id` |
+| S→C | 82 | 失败时重置原生认证状态，回到登录页，可重新尝试 |
+| C→S | 27 | 原生 Play as guest 的无负载身份提交；服务器回复当前 profile 72，恢复原件登录状态 |
+| C→S | 90 | 原生初始化回传的长度 blob；仅确认边界，随后挑战仍可处理 |
 
-命令 32 是原件的 unknown credential 信号，负载为 credential ID；它不重置认证状态，本实现不发送。
+命令 3 是原件的 unknown credential 信号，负载为 credential ID；它不重置认证状态，本实现不发送。
 失败另走原生 notice 提供通用提示，不泄露账户或具体校验失败原因。
-浏览器取消系统对话框时由原客户端自身恢复，不提交 46/72。
+浏览器取消系统对话框时由原客户端自身恢复，不提交 1/57。
 
 挑战在同一逻辑会话的物理 socket 池中共享，有效期两分钟。每次回传先消费挑战，成功与失败都不能重放；
 新挑战替换旧挑战。注册和登录仅允许在标题页进行。
+物理 socket 的 resume 不重建或替换同一逻辑会话的挑战。
+本版会在用户点击 Play as guest 前建立 world 连接并接收初始账户信息。
+点击时原件可能清除账户已载入标记，再发送命令 27；必须回复当前 profile 72，
+仅确认可靠序号或重发设置初始化 90 会使原界面停在 Logging in。
 成功登录保留当前文档的可靠序号和 socket 池，切换账户数据、重建标题页投影，并恢复目标账户的设置。
 同一账户继续采用已有的最新文档控制策略。
 
 profile 第一条字符串是公开账户 handle：
 `SHA256("passkey-user/1:" + account bearer)` 的 64 字节十六进制文本。
-它用作原桥 `user.id`，不再包含访问凭据。访问凭据只通过独立命令 33 传递。
+它用作原桥 `user.id`，不再包含访问凭据。访问凭据只通过独立命令 91 传递。
 所有可发现凭据登录都必须提供与保存值一致的 userHandle。
 第二条 profile 字符串是原生 support PIN，本地未实现支持后台，保持为空；第三条才是永久昵称。
 
@@ -83,4 +91,4 @@ npm run verify:reference
 进度保持、Ready、空浏览器登录、刷新、未知凭据拒绝、失败后重试和宿主重启。
 截图与结果在 `reports/local/passkey/`；虚拟私钥只存在测试进程内存中，不写入报告。
 
-当前 build 的静态边界和原函数探针见 `reference/8dc46ade/evidence/protocol/protocol-summary.json`；本版浏览器验收见 `reports/client-update-8dc46ade.json`。
+当前 build 的静态边界见 `reference/52618cae/evidence/commands/`；本版浏览器验收见 `reports/client-update-52618cae.json`。

@@ -1,9 +1,8 @@
 # 录像 WebSocket 分析工具
 
 Python 3 标准库实现，输入为 `tools/recorder-extension` 导出的目录或 `events.ndjson`。
-不需要浏览器、录像视频、第三方 Python 包或网络连接。`versions.py` 从共享的 `protocol/builds/*.json` 读取六个 build 的
-外层 codec、可靠消息 XOR key、命令映射及实体 schema。每段连接按自身 build 选择，
-不从当前 build 推测历史格式：
+录像解码在离线运行。`versions.py` 从共享的 `protocol/builds/*.json` 读取归档规格，每条物理连接
+根据握手中的 build 选择外层 codec、可靠消息 XOR key、命令和实体字段。
 
 | 客户端 | build |
 | --- | --- |
@@ -12,12 +11,62 @@ Python 3 标准库实现，输入为 `tools/recorder-extension` 导出的目录�
 | 2026-12-06 更新 | `8446a53529c8f53465a40f7f69c48cf565c97db0` |
 | 2026-12-06 历史更新 | `4b854d78ea869acd61008ade02181ecdd4f72866` |
 | 2026-12-07 较早更新 | `c9b02d71bd011d0b9e33907249e177901f06351b` |
-| 2026-12-07 当前应用 | `8dc46ade67d906996cddb2913fa0dda2966e98be` |
+| 2026-12-07 历史更新 | `8dc46ade67d906996cddb2913fa0dda2966e98be` |
+| 2026-12-07 服务端选用版本 | `52618caec8c835bda88ce34c17aa6214ef3f7f84` |
 
 默认按每条物理连接 guest hello 中的协议、资源两个 build hash 选择版本；两者必须一致。
-只有 resume hello、缺少 guest hello 的录像须用 `--build` 明确指定，未知版本不会猜测。
+只有 resume hello 或缺少 guest hello 的录像需要显式指定 `--build` 或 `--spec`。
 
-在仓库根目录运行：
+## 从原始 Wasm 识别协议
+
+在仓库根目录运行。识别器需要 Python 3.10+ 和 WABT 的 `wasm2wat`，已验证 WABT 1.0.42。
+
+```sh
+python3 -m tools.protocol.recognize /path/to/client.wasm \
+  --strict --output /tmp/florr-protocol.json
+
+python3 -m tools.recording.analyze frames /path/to/recording \
+  --spec /tmp/florr-protocol.json --output /tmp/florr-frames.ndjson
+
+python3 -m tools.recording.analyze entities /path/to/recording \
+  --spec /tmp/florr-protocol.json --walk --output /tmp/florr-entities.ndjson
+```
+
+`recognize` 静态读取原始 Wasm，输入只需 `client.wasm`。它从当前原件定位 codec、传输帧、命令、
+实体组件与字段、最小 full 几何及 profile 读取参数。已有语义通过读取和写入位置、下游消费者、
+归一化指令样本和候选歧义检查对应到当前分支。识别过程无需 `client.js`、`runtimeLayout`、录像、
+运行客户端或读取归档 JSON。归一化样本来自六份较早的审阅归档，可以运行
+`python3 -m tools.protocol.recognizer.build_catalog` 重建。
+
+关键外层格式缺失时，命令以非零状态退出。`--strict` 另要求识别样本库中的已知语义项。
+省略时，部分规格的 `recognition.unresolved` 会列出未识别的命名项。新分支、未审阅的 full 组合
+与可选 payload 仍可能停读，即使严格识别通过。`--snapshot-date YYYY-MM-DD` 可记录采集日期。
+生成的 JSON 直接交给 `--spec`，并在 `evidence` 中记录原件 SHA-256 与关键读取函数。
+`fullGeometry` 记录最小几何，`fullComponentReaders` 按原件读序记录可组合的组件。
+七个归档版本中的 31 个 `acceptedMasks` 均可由对应的组件布局表示。
+
+`frames` 输出可靠消息和世界帧内嵌命令的 `records`。每条记录带偏移和已解出的值，
+命令区的 `complete` 表示是否读到它的边界。`entities --walk` 从实体块起点顺序读取，
+遇到未知字段或组件时保留停点及未读字节数。省略 `--walk` 时使用下面的候选扫描模式。
+
+`52618cae` 原件用于留出验证。识别结果覆盖归档中的 28 个客户端命令、15 个服务端命令、
+47 个命名 sparse 字段及 11 项 profile 参数。原件安装器初始化两个引用节点时设置
+`entity+60` 的 `0x04` 标志，归档和生成规格的 `attachment` 均为 27。此前两个版本的 `projectile_type`
+按原件的 varuint 宽度读取，包括 `367f7f58` 的字段 34 和 `8446a535` 的字段 80。
+`b7216fcf` 的 `input` 首字段也按原写入器的 varuint 宽度读取。该版服务端 opcode
+置换的固定项次序在两份规格中写法不同，原件样本验证了完整置换的等效性。
+
+| `52618cae` 实录 | 游戏二进制帧 | 完整实体块 | 完整可靠命令区 | 完整世界命令区 |
+| --- | ---: | ---: | ---: | ---: |
+| Crafting | 11,180 | 4,265 / 4,550 | 1,925 / 1,938 | 4,481 / 4,550 |
+| Hel | 23,905 | 8,048 / 8,378 | 6,964 / 7,072 | 8,250 / 8,378 |
+
+两份录像的外层解码均无错误，14 个 v12 profile 均读到 blob 末尾。实体块停点主要来自
+未覆盖的复合组件。命令停点包含少数尚无已验证正文边界的命令 ID。
+
+## 使用归档版本
+
+在仓库根目录运行。
 
 ```sh
 # 每条物理连接的方向、opcode、字节数、tick 范围和错误
@@ -62,17 +111,16 @@ npm run test:recording
 
 - `protocol.py`：有边界检查的 little-endian / u32 varuint / UTF-8 reader、双向外层
   codec、带输出大小限制的 raw LZ4、可靠消息 XOR。Python 整数计算避免 PRNG 溢出。
-  历史四个 codec 各与 476 组原 Wasm golden samples 逐字节、逐状态对照，共 1904 组。
-  历史 golden 路径固定在 reference 中，不随服务端的当前 fixture 改变。
+  七个原件的提取规格均与各自的 476 组原 Wasm 样本逐字节、逐状态对照，共 3332 组。
 - `versions.py`：共享版本定义的不可变视图；旧版四字节与新版五字节 body key 分开选择。
   `Codec(build=...)`、实体 reader 的 `build=...` 接受完整 hash 或注册的 `BuildSpec`；
   所有低层接口都要求显式 `build`，省略或未知 build 立即失败；事件分析接口从握手或
-  `--build` 确定版本。`NOV30`、`DEC04`、`DEC06` 保留历史身份；`CURRENT` 现在指向 `8dc46ade`，
-  不参与隐式选择。外层 opcode、可靠命令 ID、sparse field ID、full component mask 分开维护。
+  `--build` 或 `--spec` 确定版本。`NOV30`、`DEC04`、`DEC06` 保留历史身份。外层 opcode、
+  可靠命令 ID、sparse field ID 与 full component mask 由各自字段指定。
 - `commands.py`：按每帧 build、方向选用可靠命令 ID 和已验证的 payload 边界；
   输出 `commandName`、每条已读 record 的偏移及长度。未知命令或未确认 payload 长度时
-  保存完整不透明 tail 并停止，不扫描伪造的下一条命令。11-30 的 25/12 个 C→S/S→C 映射
-  与之后五个 build 的各 28/15 个映射独立冻结；11-30 原客户端没有之后的 Passkey JS 桥。
+  保存完整不透明 tail 并停止。生成规格还可以按已核实类型读取无名服务端命令。v12 profile 的
+  已知字段、背包和扩展随 profile 命令导出，账号标识与支持 PIN 从默认输出中省略。
 - `analyze.py`：逐行读事件；保留 `target:requestId` 物理连接身份，为每条连接独立维护
   TX/RX。握手的 wallTime/timestamp 对将 CDP 单调时钟转换为 epoch 毫秒；
   原始 `sequence`、接收时间和相对时间都保留。
@@ -83,13 +131,10 @@ npm run test:recording
   `--field-types /path/types.json` 可扩展已确认的 sparse 类型，例如 `{"16":"B"}`。
   支持类型：`B/H/I/f/d`、`varuint`、`string`、`descriptor`（type+可选 rarity）、
   `pair`（两个 varuint）、`rgb`、`bytes14`、`equipment`、`death_source` 和
-  `loot_descriptor`、`status_labels`。12-04 覆盖 44 个基础 sparse 字段（相机 X=62、Y=68）；
-  `8446a535`、`4b854d78`、`c9b02d71` 的定义保留其历史身份。当前 `8dc46ade` 覆盖47个命名字段，
-  相机X=55、Y=63；位置X=29、Y=32（由原始插值及矩阵消费者确认）；
-  health=4、shield=5、slot_health=8、slot_index=10。typed I保持ROTR17，raw mask不旋转。
-  full只接受radius1/transform7的mask65，顺序radius、flags、X、parent、angle、Y。
-  世界删除前后分别保留两个字节，空blockBytes=9，块外另有两个trailer字节。
-  新版warp_start是明确78分支，0不再具有旧兼容语义。
+  `loot_descriptor`、`status_labels`、`indexed_bytes`、`indexed_u32`、`indexed_varuint`
+  和 `indexed_string`。`52618cae` 的生成规格识别 47 个命名 sparse 字段。typed `I` 读后
+  ROTR17，原始 component mask 保持线上的位序。生成规格的 `fullComponentReaders`
+  根据原件中的组件条件和读取顺序覆盖常见的复合 full 实体。
   未知字段、未知 variant 保留已读前缀、错误和停止位置，不猜测后续边界。
 
 ## 证据边界
@@ -101,10 +146,9 @@ npm run test:recording
 已经丢失的 codec 状态。每帧保留 `buildHash`；汇总的 `buildHashes` 可包含三个版本，
 此时顶层 `buildHash` 为 null，不把混合结果标成同一版本。
 
-世界协议没有通用的实体记录长度，目前也未恢复所有 full 组件和可靠命令的长度。
-`entities` 在 snapshot 头之后搜索已知结构，其结果是候选记录，不是完整世界状态重放，
-不能据此声称没有出现某实体。未知 full 布局不会被当作空字段跳过；可靠命令只沿
-已验证的 payload 边界前进，未知长度后的正文保留为不透明数据。
+世界协议中的实体记录没有统一长度。候选扫描在 snapshot 头之后搜索已知结构，输出
+`scan-candidate`。`--walk` 输出 `entity-block-cursor` 和顺序解出的字段。两种入口都按已知
+payload 边界前进，未知长度后的正文保留为不透明数据。
 
 | 日期 | header XOR | full / arriving / skip / bitmask | 最小几何组件 | payload 顺序 |
 | --- | --- | --- | --- | --- |
@@ -112,9 +156,8 @@ npm run test:recording
 | 12-04 | 68 | 1 / 2 / 8 / 64 | `[2,7]` / `0x42` | flags, radius, x, parent, y, angle |
 | 12-06 | 87 | 64 / 8 / 128 / 4 | `[3,5]` / `0x14` | flags, radius, parent, y, angle, x |
 
-12-04 还支持已验证的 petal/mob/projectile/segment full schema，并检查下一记录边界。
-12-06 目前只支持已验证完整的 radius + transform 最小 full body；其他 mask 明确拒绝，
-不把 12-04 的多个组件 payload 顺序、mask 或 header 位套用到新版本。
+12-04 的归档读者还支持已验证的 petal、mob、projectile 和 segment full 布局。
+12-06 的归档读者还支持已验证的 slot、petal、mob 和 Web full 布局。两者均检查下一记录边界。
 
 35 个专用审计脚本统一放在 `tools/recording/audit/`，文件名去掉 `_audit` 后缀，例如：
 

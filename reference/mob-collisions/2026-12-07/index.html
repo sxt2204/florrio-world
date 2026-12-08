@@ -1,0 +1,1697 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Mob collision reference — 1..84</title>
+<style>
+body{font:15px system-ui,sans-serif;margin:24px;background:#f4f4f1;color:#202522}
+h1{font-size:24px}p{line-height:1.6}nav{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+input,select{font:inherit;padding:10px;border:1px solid #aaa;border-radius:6px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+article{background:white;border:1px solid #ddd;border-radius:10px;padding:16px}
+article[hidden]{display:none}h2{font-size:15px;margin:0}img{width:100%;aspect-ratio:1}
+pre{white-space:pre-wrap;font-size:12px}summary{cursor:pointer}a{color:#185c47}
+</style>
+<h1>Mob 新版碰撞图：1..84</h1>
+<p>2026-12-07T10:35:55+00:00 原站归档。51 个单圆、11 个单胶囊、22 个组合，共 125 个图元。
+红色为下载图中的碰撞轮廓；蓝色虚线仅作候选半径基准，其与 wire radius 的绑定尚未验证。
+参数来自圆整到 .001 的 SVG，不是原服精确常量。此页面独立于游戏客户端。</p>
+<p><a href="manifest.json">下载清单 / SHA-256</a> · <a href="geometry.json">完整几何参数</a></p>
+<nav><input id="search" placeholder="按 ID、名称搜索" aria-label="搜索怪物">
+<select id="category" aria-label="碰撞形状"><option value="">所有形状</option>
+<option value="circle">单圆</option><option value="capsule">单胶囊</option>
+<option value="compound">组合</option></select><span id="count"></span></nav>
+<main><article data-search="1 rock (rock)" data-category="circle"><h2>1 Rock (rock)</h2><a href="1.svg"><img loading="lazy" src="1.svg" alt="1 Rock (rock) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="2 cactus (cactus)" data-category="circle"><h2>2 Cactus (cactus)</h2><a href="2.svg"><img loading="lazy" src="2.svg" alt="2 Cactus (cactus) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="3 ladybug (ladybug)" data-category="circle"><h2>3 Ladybug (ladybug)</h2><a href="3.svg"><img loading="lazy" src="3.svg" alt="3 Ladybug (ladybug) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="4 bee (bee)" data-category="compound"><h2>4 Bee (bee)</h2><a href="4.svg"><img loading="lazy" src="4.svg" alt="4 Bee (bee) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.3000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 0.89997406
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.43998004,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.43998004,
+      0.0
+    ],
+    &quot;radius&quot;: 0.79396079
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.67997624,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.67997624,
+      0.0
+    ],
+    &quot;radius&quot;: 0.61998109
+  }
+]</pre></details></article>
+<article data-search="5 baby ant (ant_baby)" data-category="circle"><h2>5 Baby Ant (ant_baby)</h2><a href="5.svg"><img loading="lazy" src="5.svg" alt="5 Baby Ant (ant_baby) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="6 worker ant (ant_worker)" data-category="compound"><h2>6 Worker Ant (ant_worker)</h2><a href="6.svg"><img loading="lazy" src="6.svg" alt="6 Worker Ant (ant_worker) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;b&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;radius&quot;: 0.67500273
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.87500076
+  }
+]</pre></details></article>
+<article data-search="7 soldier ant (ant_soldier)" data-category="compound"><h2>7 Soldier Ant (ant_soldier)</h2><a href="7.svg"><img loading="lazy" src="7.svg" alt="7 Soldier Ant (ant_soldier) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;b&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;radius&quot;: 0.67500273
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.87500076
+  }
+]</pre></details></article>
+<article data-search="8 queen ant (ant_queen)" data-category="compound"><h2>8 Queen Ant (ant_queen)</h2><a href="8.svg"><img loading="lazy" src="8.svg" alt="8 Queen Ant (ant_queen) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.4625 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.62500751,
+      0.0
+    ],
+    &quot;b&quot;: [
+      -0.62500751,
+      0.0
+    ],
+    &quot;radius&quot;: 0.83751021
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 0.71252173
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.62500751,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.62500751,
+      0.0
+    ],
+    &quot;radius&quot;: 0.61250736
+  }
+]</pre></details></article>
+<article data-search="9 ant hole (ant_hole)" data-category="circle"><h2>9 Ant Hole (ant_hole)</h2><a href="9.svg"><img loading="lazy" src="9.svg" alt="9 Ant Hole (ant_hole) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;b&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="10 beetle (beetle)" data-category="capsule"><h2>10 Beetle (beetle)</h2><a href="10.svg"><img loading="lazy" src="10.svg" alt="10 Beetle (beetle) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.0875 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.25000069,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.25000069,
+      0.0
+    ],
+    &quot;radius&quot;: 0.83750295
+  }
+]</pre></details></article>
+<article data-search="11 hornet (hornet)" data-category="compound"><h2>11 Hornet (hornet)</h2><a href="11.svg"><img loading="lazy" src="11.svg" alt="11 Hornet (hornet) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.4084 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -1.2e-07,
+      -1.2e-07
+    ],
+    &quot;b&quot;: [
+      -1.2e-07,
+      -1.2e-07
+    ],
+    &quot;radius&quot;: 0.97502508
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.47667099,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.47667099,
+      0.0
+    ],
+    &quot;radius&quot;: 0.8601879
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.73668102,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.73668102,
+      0.0
+    ],
+    &quot;radius&quot;: 0.67168274
+  }
+]</pre></details></article>
+<article data-search="12 centipede (centipede)" data-category="circle"><h2>12 Centipede (centipede)</h2><a href="12.svg"><img loading="lazy" src="12.svg" alt="12 Centipede (centipede) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="13 centipede (centipede_body)" data-category="circle"><h2>13 Centipede (centipede_body)</h2><a href="13.svg"><img loading="lazy" src="13.svg" alt="13 Centipede (centipede_body) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="14 centipede (centipede_evil)" data-category="circle"><h2>14 Centipede (centipede_evil)</h2><a href="14.svg"><img loading="lazy" src="14.svg" alt="14 Centipede (centipede_evil) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="15 centipede (centipede_evil_body)" data-category="circle"><h2>15 Centipede (centipede_evil_body)</h2><a href="15.svg"><img loading="lazy" src="15.svg" alt="15 Centipede (centipede_evil_body) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="16 centipede (centipede_desert)" data-category="circle"><h2>16 Centipede (centipede_desert)</h2><a href="16.svg"><img loading="lazy" src="16.svg" alt="16 Centipede (centipede_desert) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="17 centipede (centipede_desert_body)" data-category="circle"><h2>17 Centipede (centipede_desert_body)</h2><a href="17.svg"><img loading="lazy" src="17.svg" alt="17 Centipede (centipede_desert_body) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="18 square (square)" data-category="circle"><h2>18 Square (square)</h2><a href="18.svg"><img loading="lazy" src="18.svg" alt="18 Square (square) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="19 ladybug (ladybug_dark)" data-category="circle"><h2>19 Ladybug (ladybug_dark)</h2><a href="19.svg"><img loading="lazy" src="19.svg" alt="19 Ladybug (ladybug_dark) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="20 ladybug (ladybug_shiny)" data-category="circle"><h2>20 Ladybug (ladybug_shiny)</h2><a href="20.svg"><img loading="lazy" src="20.svg" alt="20 Ladybug (ladybug_shiny) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="21 spider (spider)" data-category="circle"><h2>21 Spider (spider)</h2><a href="21.svg"><img loading="lazy" src="21.svg" alt="21 Spider (spider) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="22 scorpion (scorpion)" data-category="compound"><h2>22 Scorpion (scorpion)</h2><a href="22.svg"><img loading="lazy" src="22.svg" alt="22 Scorpion (scorpion) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.2937 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.31250324,
+      0.0
+    ],
+    &quot;b&quot;: [
+      -0.01249734,
+      0.0
+    ],
+    &quot;radius&quot;: 0.84998955
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.53750184,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.53750184,
+      0.0
+    ],
+    &quot;radius&quot;: 0.5499953
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -1.01249372,
+      0.11249154
+    ],
+    &quot;b&quot;: [
+      -1.01249372,
+      -0.11249154
+    ],
+    &quot;radius&quot;: 0.27499571
+  }
+]</pre></details></article>
+<article data-search="23 soldier fire ant (fire_ant_soldier)" data-category="compound"><h2>23 Soldier Fire Ant (fire_ant_soldier)</h2><a href="23.svg"><img loading="lazy" src="23.svg" alt="23 Soldier Fire Ant (fire_ant_soldier) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;b&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;radius&quot;: 0.67500273
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.87500076
+  }
+]</pre></details></article>
+<article data-search="24 fire ant burrow (fire_ant_burrow)" data-category="circle"><h2>24 Fire Ant Burrow (fire_ant_burrow)</h2><a href="24.svg"><img loading="lazy" src="24.svg" alt="24 Fire Ant Burrow (fire_ant_burrow) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;b&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="25 sandstorm (sandstorm)" data-category="circle"><h2>25 Sandstorm (sandstorm)</h2><a href="25.svg"><img loading="lazy" src="25.svg" alt="25 Sandstorm (sandstorm) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="26 bubble (bubble)" data-category="circle"><h2>26 Bubble (bubble)</h2><a href="26.svg"><img loading="lazy" src="26.svg" alt="26 Bubble (bubble) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      5.94e-06,
+      0.0
+    ],
+    &quot;b&quot;: [
+      5.94e-06,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="27 bumble bee (bumble_bee)" data-category="capsule"><h2>27 Bumble Bee (bumble_bee)</h2><a href="27.svg"><img loading="lazy" src="27.svg" alt="27 Bumble Bee (bumble_bee) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.1818 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.20726531,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.20726531,
+      0.0
+    ],
+    &quot;radius&quot;: 0.97453696
+  }
+]</pre></details></article>
+<article data-search="28 shell (shell)" data-category="compound"><h2>28 Shell (shell)</h2><a href="28.svg"><img loading="lazy" src="28.svg" alt="28 Shell (shell) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.0246 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.26999844,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.29267044,
+      -0.4749993
+    ],
+    &quot;radius&quot;: 0.46666422
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.26999844,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.29267044,
+      0.47499315
+    ],
+    &quot;radius&quot;: 0.46666656
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.20000294,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.20000294,
+      0.0
+    ],
+    &quot;radius&quot;: 0.78332751
+  }
+]</pre></details></article>
+<article data-search="29 starfish (starfish)" data-category="compound"><h2>29 Starfish (starfish)</h2><a href="29.svg"><img loading="lazy" src="29.svg" alt="29 Starfish (starfish) collision diagram"></a><p>compound · 5 shapes · bound ≈ 1.6750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      1.30002919,
+      0.0
+    ],
+    &quot;radius&quot;: 0.3750119
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      0.0,
+      1.005e-05
+    ],
+    &quot;b&quot;: [
+      0.40173529,
+      1.23639154
+    ],
+    &quot;radius&quot;: 0.37500927
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -1.05172978,
+      0.76413423
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 0.37501101
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -1.05172978,
+      -0.76412418
+    ],
+    &quot;b&quot;: [
+      0.0,
+      -1.005e-05
+    ],
+    &quot;radius&quot;: 0.37500288
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40173529,
+      -1.23639154
+    ],
+    &quot;radius&quot;: 0.37500772
+  }
+]</pre></details></article>
+<article data-search="30 crab (crab)" data-category="capsule"><h2>30 Crab (crab)</h2><a href="30.svg"><img loading="lazy" src="30.svg" alt="30 Crab (crab) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      0.0,
+      -0.2000023
+    ],
+    &quot;b&quot;: [
+      6e-06,
+      0.2000023
+    ],
+    &quot;radius&quot;: 0.7999882
+  }
+]</pre></details></article>
+<article data-search="31 jellyfish (jellyfish)" data-category="circle"><h2>31 Jellyfish (jellyfish)</h2><a href="31.svg"><img loading="lazy" src="31.svg" alt="31 Jellyfish (jellyfish) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      5.94e-06,
+      0.0
+    ],
+    &quot;b&quot;: [
+      5.94e-06,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="32 digger (digger)" data-category="circle"><h2>32 Digger (digger)</h2><a href="32.svg"><img loading="lazy" src="32.svg" alt="32 Digger (digger) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;b&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="33 sponge (sponge)" data-category="circle"><h2>33 Sponge (sponge)</h2><a href="33.svg"><img loading="lazy" src="33.svg" alt="33 Sponge (sponge) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="34 leech (leech)" data-category="circle"><h2>34 Leech (leech)</h2><a href="34.svg"><img loading="lazy" src="34.svg" alt="34 Leech (leech) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="35 leech (leech_body)" data-category="circle"><h2>35 Leech (leech_body)</h2><a href="35.svg"><img loading="lazy" src="35.svg" alt="35 Leech (leech_body) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="36 dandelion (dandelion)" data-category="circle"><h2>36 Dandelion (dandelion)</h2><a href="36.svg"><img loading="lazy" src="36.svg" alt="36 Dandelion (dandelion) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;b&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="37 baby fire ant (fire_ant_baby)" data-category="circle"><h2>37 Baby Fire Ant (fire_ant_baby)</h2><a href="37.svg"><img loading="lazy" src="37.svg" alt="37 Baby Fire Ant (fire_ant_baby) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="38 worker fire ant (fire_ant_worker)" data-category="compound"><h2>38 Worker Fire Ant (fire_ant_worker)</h2><a href="38.svg"><img loading="lazy" src="38.svg" alt="38 Worker Fire Ant (fire_ant_worker) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;b&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;radius&quot;: 0.67500273
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.87500076
+  }
+]</pre></details></article>
+<article data-search="39 queen fire ant (fire_ant_queen)" data-category="compound"><h2>39 Queen Fire Ant (fire_ant_queen)</h2><a href="39.svg"><img loading="lazy" src="39.svg" alt="39 Queen Fire Ant (fire_ant_queen) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.4625 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.62500751,
+      0.0
+    ],
+    &quot;b&quot;: [
+      -0.62500751,
+      0.0
+    ],
+    &quot;radius&quot;: 0.83751021
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 0.71252173
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.62500751,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.62500751,
+      0.0
+    ],
+    &quot;radius&quot;: 0.61250736
+  }
+]</pre></details></article>
+<article data-search="40 ant egg (ant_egg)" data-category="circle"><h2>40 Ant Egg (ant_egg)</h2><a href="40.svg"><img loading="lazy" src="40.svg" alt="40 Ant Egg (ant_egg) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="41 fire ant egg (fire_ant_egg)" data-category="circle"><h2>41 Fire Ant Egg (fire_ant_egg)</h2><a href="41.svg"><img loading="lazy" src="41.svg" alt="41 Fire Ant Egg (fire_ant_egg) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="42 fly (fly)" data-category="circle"><h2>42 Fly (fly)</h2><a href="42.svg"><img loading="lazy" src="42.svg" alt="42 Fly (fly) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="43 leafbug (leafbug)" data-category="compound"><h2>43 Leafbug (leafbug)</h2><a href="43.svg"><img loading="lazy" src="43.svg" alt="43 Leafbug (leafbug) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.3600 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.05000481,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000584,
+      0.0
+    ],
+    &quot;radius&quot;: 0.79000745
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.7000019,
+      1.2e-06
+    ],
+    &quot;b&quot;: [
+      0.7000019,
+      1.2e-06
+    ],
+    &quot;radius&quot;: 0.66000231
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.57501373,
+      0.0
+    ],
+    &quot;b&quot;: [
+      -0.57501373,
+      0.0
+    ],
+    &quot;radius&quot;: 0.52500601
+  }
+]</pre></details></article>
+<article data-search="44 mantis (mantis)" data-category="compound"><h2>44 Mantis (mantis)</h2><a href="44.svg"><img loading="lazy" src="44.svg" alt="44 Mantis (mantis) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.3500 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.20000513,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.15000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.84000209
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.69999364,
+      0.0
+    ],
+    &quot;b&quot;: [
+      -0.69999364,
+      0.0
+    ],
+    &quot;radius&quot;: 0.64999641
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.62500387,
+      6.5e-07
+    ],
+    &quot;b&quot;: [
+      0.62500387,
+      6.5e-07
+    ],
+    &quot;radius&quot;: 0.62500015
+  }
+]</pre></details></article>
+<article data-search="45 baby termite (termite_baby)" data-category="circle"><h2>45 Baby Termite (termite_baby)</h2><a href="45.svg"><img loading="lazy" src="45.svg" alt="45 Baby Termite (termite_baby) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="46 worker termite (termite_worker)" data-category="compound"><h2>46 Worker Termite (termite_worker)</h2><a href="46.svg"><img loading="lazy" src="46.svg" alt="46 Worker Termite (termite_worker) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;b&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;radius&quot;: 0.67500273
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.87500076
+  }
+]</pre></details></article>
+<article data-search="47 soldier termite (termite_soldier)" data-category="compound"><h2>47 Soldier Termite (termite_soldier)</h2><a href="47.svg"><img loading="lazy" src="47.svg" alt="47 Soldier Termite (termite_soldier) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;b&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;radius&quot;: 0.67500273
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.87500076
+  }
+]</pre></details></article>
+<article data-search="48 termite overmind (termite_overmind)" data-category="circle"><h2>48 Termite Overmind (termite_overmind)</h2><a href="48.svg"><img loading="lazy" src="48.svg" alt="48 Termite Overmind (termite_overmind) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="49 termite mound (termite_mound)" data-category="circle"><h2>49 Termite Mound (termite_mound)</h2><a href="49.svg"><img loading="lazy" src="49.svg" alt="49 Termite Mound (termite_mound) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;b&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="50 termite egg (termite_egg)" data-category="circle"><h2>50 Termite Egg (termite_egg)</h2><a href="50.svg"><img loading="lazy" src="50.svg" alt="50 Termite Egg (termite_egg) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="51 bush (bush)" data-category="compound"><h2>51 Bush (bush)</h2><a href="51.svg"><img loading="lazy" src="51.svg" alt="51 Bush (bush) collision diagram"></a><p>compound · 5 shapes · bound ≈ 1.1833 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.71329845,
+      0.23175951
+    ],
+    &quot;radius&quot;: 0.43333738
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.75000565
+    ],
+    &quot;radius&quot;: 0.43332966
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.71329845,
+      0.23175951
+    ],
+    &quot;b&quot;: [
+      0.0,
+      7.1e-06
+    ],
+    &quot;radius&quot;: 0.433334
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.4408415,
+      -0.60676944
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 0.4333313
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -7.1e-06,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.4408415,
+      -0.60676944
+    ],
+    &quot;radius&quot;: 0.43333417
+  }
+]</pre></details></article>
+<article data-search="52 roach (roach)" data-category="capsule"><h2>52 Roach (roach)</h2><a href="52.svg"><img loading="lazy" src="52.svg" alt="52 Roach (roach) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.2300 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.29000119,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.37498831,
+      0.0
+    ],
+    &quot;radius&quot;: 0.85499282
+  }
+]</pre></details></article>
+<article data-search="53 moth (moth)" data-category="circle"><h2>53 Moth (moth)</h2><a href="53.svg"><img loading="lazy" src="53.svg" alt="53 Moth (moth) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="54 firefly (firefly)" data-category="capsule"><h2>54 Firefly (firefly)</h2><a href="54.svg"><img loading="lazy" src="54.svg" alt="54 Firefly (firefly) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.1800 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.48000211,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.48000211,
+      0.0
+    ],
+    &quot;radius&quot;: 0.70000897
+  }
+]</pre></details></article>
+<article data-search="55 beetle (beetle_hel)" data-category="capsule"><h2>55 Beetle (beetle_hel)</h2><a href="55.svg"><img loading="lazy" src="55.svg" alt="55 Beetle (beetle_hel) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.0875 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.25000069,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.25000069,
+      0.0
+    ],
+    &quot;radius&quot;: 0.83750295
+  }
+]</pre></details></article>
+<article data-search="56 wasp (wasp)" data-category="compound"><h2>56 Wasp (wasp)</h2><a href="56.svg"><img loading="lazy" src="56.svg" alt="56 Wasp (wasp) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.4084 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -1.2e-07,
+      -1.2e-07
+    ],
+    &quot;b&quot;: [
+      -1.2e-07,
+      -1.2e-07
+    ],
+    &quot;radius&quot;: 0.97502508
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.47667099,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.47667099,
+      0.0
+    ],
+    &quot;radius&quot;: 0.8601879
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.73668102,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.73668102,
+      0.0
+    ],
+    &quot;radius&quot;: 0.67168274
+  }
+]</pre></details></article>
+<article data-search="57 target dummy (dummy)" data-category="circle"><h2>57 Target Dummy (dummy)</h2><a href="57.svg"><img loading="lazy" src="57.svg" alt="57 Target Dummy (dummy) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;b&quot;: [
+      -6e-08,
+      -6e-08
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="58 spider (spider_hel)" data-category="circle"><h2>58 Spider (spider_hel)</h2><a href="58.svg"><img loading="lazy" src="58.svg" alt="58 Spider (spider_hel) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="59 centipede (centipede_hel)" data-category="circle"><h2>59 Centipede (centipede_hel)</h2><a href="59.svg"><img loading="lazy" src="59.svg" alt="59 Centipede (centipede_hel) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="60 centipede (centipede_hel_body)" data-category="circle"><h2>60 Centipede (centipede_hel_body)</h2><a href="60.svg"><img loading="lazy" src="60.svg" alt="60 Centipede (centipede_hel_body) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="61 wasp (wasp_hel)" data-category="compound"><h2>61 Wasp (wasp_hel)</h2><a href="61.svg"><img loading="lazy" src="61.svg" alt="61 Wasp (wasp_hel) collision diagram"></a><p>compound · 4 shapes · bound ≈ 1.3673 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.45499869,
+      -0.21018493
+    ],
+    &quot;b&quot;: [
+      -0.45499049,
+      0.21016852
+    ],
+    &quot;radius&quot;: 0.68682972
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.84283173,
+      -0.14947578
+    ],
+    &quot;b&quot;: [
+      -0.84283173,
+      0.14949219
+    ],
+    &quot;radius&quot;: 0.51132694
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.18417024,
+      0.48532866
+    ],
+    &quot;b&quot;: [
+      0.16900116,
+      -0.4875027
+    ],
+    &quot;radius&quot;: 0.48100122
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.18417024,
+      -0.48532866
+    ],
+    &quot;b&quot;: [
+      0.16900116,
+      0.4875027
+    ],
+    &quot;radius&quot;: 0.48100402
+  }
+]</pre></details></article>
+<article data-search="62 trader (trader)" data-category="circle"><h2>62 Trader (trader)</h2><a href="62.svg"><img loading="lazy" src="62.svg" alt="62 Trader (trader) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="63 gambler (gambler)" data-category="circle"><h2>63 Gambler (gambler)</h2><a href="63.svg"><img loading="lazy" src="63.svg" alt="63 Gambler (gambler) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="64 oracle (oracle)" data-category="circle"><h2>64 Oracle (oracle)</h2><a href="64.svg"><img loading="lazy" src="64.svg" alt="64 Oracle (oracle) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="65 firefly (firefly_magic)" data-category="capsule"><h2>65 Firefly (firefly_magic)</h2><a href="65.svg"><img loading="lazy" src="65.svg" alt="65 Firefly (firefly_magic) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.1800 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.48000211,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.48000211,
+      0.0
+    ],
+    &quot;radius&quot;: 0.70000897
+  }
+]</pre></details></article>
+<article data-search="66 titan (titan)" data-category="circle"><h2>66 Titan (titan)</h2><a href="66.svg"><img loading="lazy" src="66.svg" alt="66 Titan (titan) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="67 beetle (beetle_nazar)" data-category="circle"><h2>67 Beetle (beetle_nazar)</h2><a href="67.svg"><img loading="lazy" src="67.svg" alt="67 Beetle (beetle_nazar) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="68 worm (worm)" data-category="circle"><h2>68 Worm (worm)</h2><a href="68.svg"><img loading="lazy" src="68.svg" alt="68 Worm (worm) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="69 worm guts (worm_guts)" data-category="circle"><h2>69 Worm guts (worm_guts)</h2><a href="69.svg"><img loading="lazy" src="69.svg" alt="69 Worm guts (worm_guts) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="70 mecha flower (mecha_flower)" data-category="circle"><h2>70 Mecha Flower (mecha_flower)</h2><a href="70.svg"><img loading="lazy" src="70.svg" alt="70 Mecha Flower (mecha_flower) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="71 wasp (wasp_mecha)" data-category="compound"><h2>71 Wasp (wasp_mecha)</h2><a href="71.svg"><img loading="lazy" src="71.svg" alt="71 Wasp (wasp_mecha) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.4084 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -1.2e-07,
+      -1.2e-07
+    ],
+    &quot;b&quot;: [
+      -1.2e-07,
+      -1.2e-07
+    ],
+    &quot;radius&quot;: 0.97502508
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.47667099,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.47667099,
+      0.0
+    ],
+    &quot;radius&quot;: 0.8601879
+  },
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.73668102,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.73668102,
+      0.0
+    ],
+    &quot;radius&quot;: 0.67168274
+  }
+]</pre></details></article>
+<article data-search="72 spider (spider_mecha)" data-category="circle"><h2>72 Spider (spider_mecha)</h2><a href="72.svg"><img loading="lazy" src="72.svg" alt="72 Spider (spider_mecha) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="73 leafbug (leafbug_shiny)" data-category="compound"><h2>73 Leafbug (leafbug_shiny)</h2><a href="73.svg"><img loading="lazy" src="73.svg" alt="73 Leafbug (leafbug_shiny) collision diagram"></a><p>compound · 3 shapes · bound ≈ 1.3600 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.05000481,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000584,
+      0.0
+    ],
+    &quot;radius&quot;: 0.79000745
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.7000019,
+      1.2e-06
+    ],
+    &quot;b&quot;: [
+      0.7000019,
+      1.2e-06
+    ],
+    &quot;radius&quot;: 0.66000231
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.57501373,
+      0.0
+    ],
+    &quot;b&quot;: [
+      -0.57501373,
+      0.0
+    ],
+    &quot;radius&quot;: 0.52500601
+  }
+]</pre></details></article>
+<article data-search="74 crab (crab_mecha)" data-category="capsule"><h2>74 Crab (crab_mecha)</h2><a href="74.svg"><img loading="lazy" src="74.svg" alt="74 Crab (crab_mecha) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      0.0,
+      -0.2000023
+    ],
+    &quot;b&quot;: [
+      6e-06,
+      0.2000023
+    ],
+    &quot;radius&quot;: 0.7999882
+  }
+]</pre></details></article>
+<article data-search="75 assembler (assembler)" data-category="circle"><h2>75 Assembler (assembler)</h2><a href="75.svg"><img loading="lazy" src="75.svg" alt="75 Assembler (assembler) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="76 barrel (barrel)" data-category="circle"><h2>76 Barrel (barrel)</h2><a href="76.svg"><img loading="lazy" src="76.svg" alt="76 Barrel (barrel) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="77 beetle (beetle_mummy)" data-category="capsule"><h2>77 Beetle (beetle_mummy)</h2><a href="77.svg"><img loading="lazy" src="77.svg" alt="77 Beetle (beetle_mummy) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.0875 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.25000069,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.25000069,
+      0.0
+    ],
+    &quot;radius&quot;: 0.83750295
+  }
+]</pre></details></article>
+<article data-search="78 beetle (beetle_pharaoh)" data-category="capsule"><h2>78 Beetle (beetle_pharaoh)</h2><a href="78.svg"><img loading="lazy" src="78.svg" alt="78 Beetle (beetle_pharaoh) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.0875 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.25000069,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.25000069,
+      0.0
+    ],
+    &quot;radius&quot;: 0.83750295
+  }
+]</pre></details></article>
+<article data-search="79 tomb (tomb)" data-category="capsule"><h2>79 Tomb (tomb)</h2><a href="79.svg"><img loading="lazy" src="79.svg" alt="79 Tomb (tomb) collision diagram"></a><p>capsule · 1 shapes · bound ≈ 1.2075 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.34749934,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.34749934,
+      0.0
+    ],
+    &quot;radius&quot;: 0.85999637
+  }
+]</pre></details></article>
+<article data-search="80 silverfish (silverfish)" data-category="compound"><h2>80 Silverfish (silverfish)</h2><a href="80.svg"><img loading="lazy" src="80.svg" alt="80 Silverfish (silverfish) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2167 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;capsule&quot;,
+    &quot;a&quot;: [
+      -0.09998703,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.36999653,
+      -7.3e-06
+    ],
+    &quot;radius&quot;: 0.82999014
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.61666088,
+      0.0
+    ],
+    &quot;b&quot;: [
+      -0.61666088,
+      0.0
+    ],
+    &quot;radius&quot;: 0.59999881
+  }
+]</pre></details></article>
+<article data-search="81 garbage (garbage)" data-category="circle"><h2>81 Garbage (garbage)</h2><a href="81.svg"><img loading="lazy" src="81.svg" alt="81 Garbage (garbage) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      5.94e-06,
+      0.0
+    ],
+    &quot;b&quot;: [
+      5.94e-06,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="82 soldier ant (ant_soldier_diver)" data-category="compound"><h2>82 Soldier Ant (ant_soldier_diver)</h2><a href="82.svg"><img loading="lazy" src="82.svg" alt="82 Soldier Ant (ant_soldier_diver) collision diagram"></a><p>compound · 2 shapes · bound ≈ 1.2750 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;b&quot;: [
+      -0.3999962,
+      1.4e-07
+    ],
+    &quot;radius&quot;: 0.67500273
+  },
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.40000385,
+      0.0
+    ],
+    &quot;radius&quot;: 0.87500076
+  }
+]</pre></details></article>
+<article data-search="83 ghost (ghost)" data-category="circle"><h2>83 Ghost (ghost)</h2><a href="83.svg"><img loading="lazy" src="83.svg" alt="83 Ghost (ghost) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article>
+<article data-search="84 crystal (crystal)" data-category="circle"><h2>84 Crystal (crystal)</h2><a href="84.svg"><img loading="lazy" src="84.svg" alt="84 Crystal (crystal) collision diagram"></a><p>circle · 1 shapes · bound ≈ 1.0000 R</p><details><summary>Diagram-relative parameters</summary><pre>[
+  {
+    &quot;kind&quot;: &quot;circle&quot;,
+    &quot;a&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;b&quot;: [
+      0.0,
+      0.0
+    ],
+    &quot;radius&quot;: 1.0
+  }
+]</pre></details></article></main>
+<script>
+const search=document.querySelector('#search'),category=document.querySelector('#category');
+function filter(){let count=0;for(const card of document.querySelectorAll('article')){
+card.hidden=!card.dataset.search.includes(search.value.toLowerCase())||
+(category.value!==''&&category.value!==card.dataset.category);if(!card.hidden)count++;}
+document.querySelector('#count').textContent=`${count} / 84`;}
+search.addEventListener('input',filter);category.addEventListener('change',filter);filter();
+</script></html>

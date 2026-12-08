@@ -1,0 +1,6584 @@
+{
+  "schemaVersion": 2,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "previousBuildHash": "8dc46ade67d906996cddb2913fa0dda2966e98be",
+  "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+  "wasmBytes": 10085026,
+  "jsSha256": "bb8c221a1c41953eb40351d2a4ee8b8eaffdba5e81a8b8c5528d0b80a40852ef",
+  "jsBytes": 133694,
+  "node": "v26.13.1",
+  "execution": "Unmodified original Wasm, initialized in standalone Node with explicitly supplied imports; no _main, browser, official account/session or network execution",
+  "method": "Resolve original utility bindings and import-table selector keys from the archived JS by source text; call original constructors and named utility functions twice per run; copy bounded NUL-terminated UTF-8, preserving bytes except a final newline if absent; execute the whole pipeline twice and require byte-identical output.",
+  "reproduction": "node reference/52618cae/evidence/content-update/export-catalog.mjs",
+  "constructor": {
+    "function": "___wasm_call_ctors",
+    "wasmExport": "Of",
+    "jsUtf8Offset": 129052,
+    "jsLine": 254,
+    "originalBinding": "___wasm_call_ctors=k.asm.Of"
+  },
+  "memoryExport": "Nf",
+  "allocate": {
+    "function": "_malloc",
+    "wasmExport": "Qf",
+    "jsUtf8Offset": 129217,
+    "jsLine": 254,
+    "originalBinding": "_malloc=k.asm.Qf"
+  },
+  "environment": {
+    "fixedUnixMilliseconds": 1796601600000,
+    "language": "en-US",
+    "environmentVariables": [],
+    "persistentStorage": {},
+    "entropyFillByte": 7,
+    "performanceClockAvailable": false
+  },
+  "allowlist": {
+    "imports": {
+      "Ja": "environSizesGet",
+      "Ia": "environGet",
+      "Ka": "memoryCopy",
+      "Ga": "entropyFill",
+      "c": "selectorDispatch",
+      "a": "selectorDispatch"
+    },
+    "selectors": {
+      "4614215": "performanceClockAvailable",
+      "4614309": "dateNow",
+      "4625006": "localStorageGet",
+      "4632807": "localStorageUnavailable",
+      "4632879": "setDocumentLanguage",
+      "4632952": "preferredLanguages",
+      "4633018": "setDocumentLanguage",
+      "4633091": "registerCustomLanguageUpload"
+    }
+  },
+  "invokedImports": [
+    "Ga",
+    "Ia",
+    "Ja",
+    "Ka",
+    "a",
+    "c"
+  ],
+  "invokedSelectors": [
+    4614215,
+    4614309,
+    4625006,
+    4632807,
+    4632952,
+    4633018,
+    4633091
+  ],
+  "unexercisedSelectors": [
+    4632879
+  ],
+  "observedArgumentStrings": [
+    "en_US",
+    "florrio_custom_changelog",
+    "florrio_lang"
+  ],
+  "selectorDerivation": {
+    "dispatchHelper": {
+      "text": "function Sc(a,b,c){b=Rc(b,c);return Tc[a].apply(null,b)}",
+      "function": "Sc",
+      "table": "Tc",
+      "jsUtf8Offset": 15792,
+      "jsLine": 33
+    },
+    "dispatchImportNames": [
+      "c",
+      "a"
+    ],
+    "selectorTableStart": {
+      "jsUtf8Offset": 38860,
+      "jsLine": 78
+    },
+    "behaviours": [
+      {
+        "behaviour": "localStorageUnavailable",
+        "source": "()=>{try{return window.localStorage,!1}catch(a){return!0}}",
+        "key": 4632807,
+        "jsUtf8Offset": 54272,
+        "jsLine": 108,
+        "matchMode": "exact",
+        "snippetAtMatch": "()=>{try{return window.localStorage,!1}catch(a){return!0}}"
+      },
+      {
+        "behaviour": "localStorageGet",
+        "source": "a=>R(window.localStorage[y(a)]||null)",
+        "key": 4625006,
+        "jsUtf8Offset": 48279,
+        "jsLine": 96,
+        "matchMode": "whitespace-insensitive",
+        "snippetAtMatch": "a=>R(window.localStorage[y(a)]||\r\nnul"
+      },
+      {
+        "behaviour": "preferredLanguages",
+        "source": "()=>R(window.navigator.languages.join(\",\"))",
+        "key": 4632952,
+        "jsUtf8Offset": 54405,
+        "jsLine": 108,
+        "matchMode": "exact",
+        "snippetAtMatch": "()=>R(window.navigator.languages.join(\",\"))"
+      },
+      {
+        "behaviour": "setDocumentLanguage",
+        "source": "a=>{document.documentElement.lang=y(a).replace(/_/g,\"-\")}",
+        "key": 4632879,
+        "jsUtf8Offset": 54339,
+        "jsLine": 108,
+        "matchMode": "exact",
+        "snippetAtMatch": "a=>{document.documentElement.lang=y(a).replace(/_/g,\"-\")}"
+      },
+      {
+        "behaviour": "setDocumentLanguage",
+        "source": "a=>{document.documentElement.lang=y(a).replace(/_/g,\"-\")}",
+        "key": 4633018,
+        "jsUtf8Offset": 54457,
+        "jsLine": 108,
+        "matchMode": "exact",
+        "snippetAtMatch": "a=>{document.documentElement.lang=y(a).replace(/_/g,\"-\")}"
+      },
+      {
+        "behaviour": "registerCustomLanguageUpload",
+        "source": "()=>{window.florrio=window.florrio||{};window.florrio.utils=window.florrio.utils||{};window.florrio.utils.uploadCustomLang=function(){",
+        "key": 4633091,
+        "jsUtf8Offset": 54523,
+        "jsLine": 108,
+        "matchMode": "exact",
+        "snippetAtMatch": "()=>{window.florrio=window.florrio||{};window.florrio.utils=window.florrio.utils||{};window.florrio.utils.uploadCustomLang=function(){"
+      },
+      {
+        "behaviour": "performanceClockAvailable",
+        "source": "()=>\"undefined\"!=typeof performance&&performance.now",
+        "key": 4614215,
+        "jsUtf8Offset": 40311,
+        "jsLine": 81,
+        "matchMode": "exact",
+        "snippetAtMatch": "()=>\"undefined\"!=typeof performance&&performance.now"
+      },
+      {
+        "behaviour": "dateNow",
+        "source": "()=>Date.now()",
+        "key": 4614309,
+        "jsUtf8Offset": 40402,
+        "jsLine": 81,
+        "matchMode": "exact",
+        "snippetAtMatch": "()=>Date.now()"
+      }
+    ]
+  },
+  "libcDerivation": [
+    {
+      "role": "environSizesGet",
+      "name": "Ja",
+      "jsUtf8Offset": 126404,
+      "jsLine": 249,
+      "marker": "Ja:function(a,b){var c=Wa();C[a>>2]=c.length;"
+    },
+    {
+      "role": "environGet",
+      "name": "Ia",
+      "jsUtf8Offset": 126239,
+      "jsLine": 248,
+      "marker": "Ia:function(a,b){var c=0;Wa().forEach"
+    },
+    {
+      "role": "memoryCopy",
+      "name": "Ka",
+      "jsUtf8Offset": 122558,
+      "jsLine": 241,
+      "marker": "Ka:function(a,b,c){P.copyWithin(a,b,b+c)}"
+    },
+    {
+      "role": "entropyFill",
+      "name": "Ga",
+      "jsUtf8Offset": 127623,
+      "jsLine": 251,
+      "marker": "Ga:mb",
+      "implementation": "function mb(a,b){mb.Rk||(mb.Rk=Mc());for(var c=0;c<b;c++)X[a+c>>0]=mb.Rk();return 0}"
+    }
+  ],
+  "limits": {
+    "maximumStringBytes": 8388608,
+    "unexpectedImports": "throw"
+  },
+  "importTraceSource": "run 1; run 2 recorded a byte-identical trace (see determinism.runsImportTraceIdentical)",
+  "importTrace": [
+    {
+      "import": "Ja",
+      "role": "environSizesGet",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11824604,
+        11824600
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ia",
+      "role": "environGet",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11824616,
+        11824632
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "a",
+      "role": null,
+      "selector": 4632807,
+      "behaviour": "localStorageUnavailable",
+      "args": [
+        4632807,
+        303300,
+        11816624
+      ],
+      "signature": "i",
+      "decodedArguments": [
+        0
+      ],
+      "argumentString": null
+    },
+    {
+      "import": "a",
+      "role": null,
+      "selector": 4625006,
+      "behaviour": "localStorageGet",
+      "args": [
+        4625006,
+        4609864,
+        11816608
+      ],
+      "signature": "i",
+      "decodedArguments": [
+        392589
+      ],
+      "argumentString": "florrio_lang"
+    },
+    {
+      "import": "a",
+      "role": null,
+      "selector": 4632952,
+      "behaviour": "preferredLanguages",
+      "args": [
+        4632952,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "a",
+      "role": null,
+      "selector": 4633018,
+      "behaviour": "setDocumentLanguage",
+      "args": [
+        4633018,
+        4609864,
+        11816656
+      ],
+      "signature": "i",
+      "decodedArguments": [
+        11816704
+      ],
+      "argumentString": "en_US"
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11934264,
+        11933296,
+        960
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11936192,
+        11934264,
+        1920
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11940040,
+        11936192,
+        3840
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11947728,
+        11940040,
+        7680
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11963096,
+        11947728,
+        15360
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12109712,
+        11963096,
+        30720
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "a",
+      "role": null,
+      "selector": 4614215,
+      "behaviour": "performanceClockAvailable",
+      "args": [
+        4614215,
+        303300,
+        11817072
+      ],
+      "signature": "i",
+      "decodedArguments": [
+        0
+      ],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "a",
+      "role": null,
+      "selector": 4625006,
+      "behaviour": "localStorageGet",
+      "args": [
+        4625006,
+        4609864,
+        11816960
+      ],
+      "signature": "i",
+      "decodedArguments": [
+        391875
+      ],
+      "argumentString": "florrio_custom_changelog"
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "a",
+      "role": null,
+      "selector": 4633091,
+      "behaviour": "registerCustomLanguageUpload",
+      "args": [
+        4633091,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11970112,
+        11998776,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11971136,
+        11969215,
+        824
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11970112,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11963528,
+        11960647,
+        677
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ga",
+      "role": "entropyFill",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11824252,
+        4
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11984592,
+        11983560,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11964431,
+        11984592,
+        1144
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11986648,
+        11961480,
+        4095
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11990822,
+        11960448,
+        827
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11971672,
+        12000208,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11991650,
+        11971672,
+        1269
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11992920,
+        11962384,
+        872
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993793,
+        11995368,
+        946
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11972744,
+        11971712,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12171160,
+        11986648,
+        8191
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12179352,
+        11972844,
+        1274
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11995840,
+        11994808,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12180627,
+        11995840,
+        1249
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11977224,
+        11976192,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12181877,
+        11977224,
+        1338
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12183726,
+        11961728,
+        957
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12184684,
+        11961480,
+        1238
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11974496,
+        11973464,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12185923,
+        11974496,
+        1620
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12187552,
+        12171160,
+        16383
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12204054,
+        11994696,
+        744
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12204799,
+        12171944,
+        921
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12205721,
+        12171680,
+        909
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12184768,
+        12183736,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12206631,
+        12184768,
+        1522
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12175600,
+        12174568,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12208154,
+        12175600,
+        1092
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12180928,
+        12179896,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12209247,
+        12180928,
+        1307
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960448,
+        12175400,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12210555,
+        11960448,
+        1775
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12212331,
+        12182480,
+        855
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12213187,
+        12171200,
+        881
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12214069,
+        12175864,
+        902
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12184896,
+        11996768,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12214972,
+        12184896,
+        1575
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993976,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12216548,
+        11993976,
+        1308
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993976,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12217857,
+        11993976,
+        1263
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12172192,
+        12171160,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12219121,
+        12172192,
+        1198
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12220328,
+        12187552,
+        32767
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12180608,
+        12179576,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12253293,
+        12180608,
+        1310
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12254604,
+        12211696,
+        939
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12180264,
+        12179232,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12255544,
+        12180264,
+        1231
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12207344,
+        12190296,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12256776,
+        12207344,
+        1220
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12171160,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12257997,
+        12171160,
+        1222
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12180440,
+        12179408,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12259220,
+        12180440,
+        1216
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12260437,
+        12190384,
+        650
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12203472,
+        12202440,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12261088,
+        12203472,
+        1290
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11992944,
+        12217016,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12262379,
+        11992944,
+        1027
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12263407,
+        11961480,
+        1026
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11974976,
+        11973944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12264434,
+        11974976,
+        1573
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960944,
+        11950016,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12266008,
+        11960944,
+        1383
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12267392,
+        11994424,
+        539
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12267932,
+        11960968,
+        924
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11977864,
+        11994944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12268857,
+        11977864,
+        1827
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11965696,
+        11949496,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12270685,
+        11965696,
+        1358
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994496,
+        11993464,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12272044,
+        11994496,
+        1446
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12273491,
+        11992944,
+        660
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12274152,
+        11980400,
+        743
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12274896,
+        11960968,
+        936
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960744,
+        11991008,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12275833,
+        11960744,
+        1790
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11965104,
+        11961552,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12277624,
+        11965104,
+        1362
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12278987,
+        11986520,
+        872
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12279860,
+        11977912,
+        663
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11970080,
+        11969048,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12280524,
+        11970080,
+        1192
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12281717,
+        11960608,
+        607
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12282325,
+        11960448,
+        900
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12000928,
+        11999896,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12283226,
+        12000928,
+        1163
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12284390,
+        11983296,
+        877
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12285268,
+        11960448,
+        595
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12285872,
+        12220328,
+        65535
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962264,
+        11961232,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12351797,
+        11962264,
+        1103
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11969504,
+        12000056,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12352901,
+        11969504,
+        1367
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11965472,
+        11961720,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12354269,
+        11965472,
+        1167
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11971296,
+        11949496,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12355437,
+        11971296,
+        1529
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11975512,
+        11950040,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12356967,
+        11975512,
+        1244
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12358212,
+        11962712,
+        741
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12358954,
+        11993464,
+        869
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994496,
+        11993464,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12359824,
+        11994496,
+        1380
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994496,
+        11993464,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12361205,
+        11994496,
+        1177
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11975384,
+        11974352,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12362383,
+        11975384,
+        1105
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11989424,
+        11988392,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12363489,
+        11989424,
+        1354
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12364844,
+        11997536,
+        900
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12366112,
+        11960448,
+        855
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11969128,
+        11968096,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12366968,
+        11969128,
+        1292
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11983672,
+        11982640,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12368261,
+        11983672,
+        1178
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12369440,
+        11980640,
+        949
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12370895,
+        12001816,
+        871
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11973240,
+        12002056,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12372257,
+        11973240,
+        1667
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11963144,
+        11990576,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12373925,
+        11963144,
+        1343
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12375269,
+        11963576,
+        782
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11985360,
+        11984328,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12376052,
+        11985360,
+        1062
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12377115,
+        11961480,
+        1780
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994496,
+        11993464,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12378896,
+        11994496,
+        1212
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994496,
+        11993464,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12380109,
+        11994496,
+        1180
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11984416,
+        11983384,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12381290,
+        11984416,
+        1265
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11963104,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11967704,
+        11963104,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12382556,
+        11967704,
+        2192
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12384749,
+        11963104,
+        849
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12385599,
+        11996520,
+        680
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12386280,
+        11994112,
+        560
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962264,
+        11961232,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12387056,
+        11962264,
+        1033
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12388090,
+        11960448,
+        953
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12389044,
+        11960968,
+        937
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11970656,
+        11969624,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12389982,
+        11970656,
+        1401
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12391384,
+        11987480,
+        874
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11971408,
+        11981456,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12392259,
+        11971408,
+        1153
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11981840,
+        11980808,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12393413,
+        11981840,
+        1502
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11977040,
+        11964640,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12394916,
+        11977040,
+        1358
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12396275,
+        11960448,
+        944
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11967600,
+        11966568,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12397220,
+        11967600,
+        1643
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12399155,
+        12001440,
+        992
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960448,
+        11998848,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12400148,
+        11960448,
+        1248
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962720,
+        12000672,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12401397,
+        11962720,
+        2011
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11967232,
+        11990208,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12403409,
+        11967232,
+        1306
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12404716,
+        11999520,
+        921
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12405638,
+        11960968,
+        962
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12406601,
+        11960448,
+        910
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11978920,
+        11993984,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12407512,
+        11978920,
+        1912
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11967192,
+        11966160,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12409425,
+        11967192,
+        1288
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12410714,
+        11961480,
+        1879
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11989824,
+        11988792,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12412782,
+        11989824,
+        1392
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12414175,
+        11992944,
+        927
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11964056,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993976,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11965393,
+        11993976,
+        710
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11966112,
+        11964056,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11968160,
+        11994687,
+        550
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11970216,
+        12001056,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11968711,
+        11970216,
+        1161
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11970216,
+        11966112,
+        4095
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11974312,
+        11962335,
+        887
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994760,
+        11993728,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11975200,
+        11994760,
+        1208
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994760,
+        11993728,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11976409,
+        11994760,
+        1187
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994760,
+        11993728,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11977597,
+        11994760,
+        810
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12171160,
+        11970216,
+        8191
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12179727,
+        11962000,
+        1178
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12180906,
+        11961480,
+        1195
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12182102,
+        11962000,
+        1169
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11973784,
+        11993736,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12183272,
+        11973784,
+        1911
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11964128,
+        11971848,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12185184,
+        11964128,
+        1189
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11986064,
+        11985032,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12186374,
+        11986064,
+        1169
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12187552,
+        12171160,
+        16383
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960448,
+        11998344,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12203960,
+        11960448,
+        1196
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12172712,
+        12171680,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12205157,
+        12172712,
+        1059
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12172192,
+        12171160,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12206217,
+        12172192,
+        1182
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12172712,
+        12171680,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12207400,
+        12172712,
+        1194
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12179984,
+        11995096,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12208595,
+        12179984,
+        1526
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960448,
+        12178672,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962504,
+        11960448,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12210122,
+        11962504,
+        2258
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12177360,
+        12176328,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12212381,
+        12177360,
+        1196
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12181504,
+        12177624,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12213819,
+        12181504,
+        1247
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12182288,
+        12181256,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12215067,
+        12182288,
+        1159
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11995048,
+        11994016,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12216227,
+        11995048,
+        1919
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12185456,
+        12184424,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12218147,
+        12185456,
+        1870
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12176656,
+        12183224,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12220328,
+        12187552,
+        32767
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12253096,
+        12176958,
+        923
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12172192,
+        12171160,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12254020,
+        12172192,
+        1179
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11976736,
+        11997912,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11978792,
+        11976736,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12255200,
+        11978792,
+        2057
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11986872,
+        11977992,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12257258,
+        11986872,
+        1198
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11979272,
+        11978240,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12258457,
+        11979272,
+        1172
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11968936,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12259630,
+        11968936,
+        1473
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11978376,
+        11988344,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11980432,
+        11978376,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12261104,
+        11980432,
+        2184
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11981344,
+        11980312,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12263289,
+        11981344,
+        1219
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993976,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12264509,
+        11993976,
+        1197
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993976,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12265707,
+        11993976,
+        1188
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12266896,
+        11961480,
+        1125
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12268022,
+        11961480,
+        1130
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962632,
+        11961600,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12269153,
+        11962632,
+        1632
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11966176,
+        11988976,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12270786,
+        11966176,
+        1181
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11963536,
+        11961480,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12271968,
+        11963536,
+        2533
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12274502,
+        11962000,
+        1519
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11983152,
+        11982120,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12276022,
+        11983152,
+        1535
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993976,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12277558,
+        11993976,
+        1524
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11989208,
+        12000944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12279083,
+        11989208,
+        1548
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11992944,
+        11988920,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12280924,
+        11992944,
+        1175
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994896,
+        11993864,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12282100,
+        11994896,
+        1305
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12283406,
+        11962000,
+        1175
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12284582,
+        11961480,
+        1159
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11977232,
+        11993520,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12285872,
+        12220328,
+        65535
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12351408,
+        11977354,
+        1850
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11985400,
+        11991080,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12353259,
+        11985400,
+        1211
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11993976,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12354471,
+        11993976,
+        1924
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12356396,
+        11962000,
+        1543
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12357940,
+        11962000,
+        1156
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11973688,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12359097,
+        11973688,
+        1927
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11966608,
+        11977024,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12361025,
+        11966608,
+        1260
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960448,
+        11977480,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12362286,
+        11960448,
+        1945
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11981088,
+        11980056,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12364232,
+        11981088,
+        1770
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12366003,
+        11961480,
+        1332
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962512,
+        11961480,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12367336,
+        11962512,
+        1253
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11994496,
+        11993464,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12368590,
+        11994496,
+        1958
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12370549,
+        11961480,
+        1360
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12371910,
+        11962000,
+        1176
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11969840,
+        12000656,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12373087,
+        11969840,
+        1732
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "c",
+      "role": null,
+      "selector": 4614309,
+      "behaviour": "dateNow",
+      "args": [
+        4614309,
+        4601969,
+        0
+      ],
+      "signature": "",
+      "decodedArguments": [],
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12374820,
+        11984976,
+        1004
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12375825,
+        11961480,
+        1531
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12000392,
+        11999360,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12377357,
+        12000392,
+        1715
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11964840,
+        11963808,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12379073,
+        11964840,
+        1677
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12000752,
+        11999720,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12380751,
+        12000752,
+        1191
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12381943,
+        11962000,
+        1175
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11961480,
+        11960448,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12383119,
+        11961480,
+        1167
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12384287,
+        11962000,
+        1164
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11962000,
+        11960968,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        12385452,
+        11962000,
+        1056
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11995840,
+        11992944,
+        1023
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11997896,
+        11995840,
+        2047
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11960448,
+        11997896,
+        4095
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    },
+    {
+      "import": "Ka",
+      "role": "memoryCopy",
+      "selector": null,
+      "behaviour": null,
+      "args": [
+        11968648,
+        11960448,
+        8191
+      ],
+      "signature": null,
+      "decodedArguments": null,
+      "argumentString": null
+    }
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "files": [
+        {
+          "path": "petals.jsonl",
+          "bytes": 129423,
+          "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549",
+          "pointers": [
+            12416952,
+            12416952
+          ]
+        },
+        {
+          "path": "mobs.jsonl",
+          "bytes": 100637,
+          "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+          "pointers": [
+            12171160,
+            12171160
+          ]
+        },
+        {
+          "path": "talents.jsonl",
+          "bytes": 11280,
+          "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+          "pointers": [
+            12271808,
+            12271808
+          ]
+        },
+        {
+          "path": "assembler-result.json",
+          "bytes": 11,
+          "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80",
+          "pointers": [
+            11934504,
+            11938400
+          ]
+        }
+      ],
+      "importCalls": 435,
+      "selectorCalls": 90
+    },
+    {
+      "run": 2,
+      "files": [
+        {
+          "path": "petals.jsonl",
+          "bytes": 129423,
+          "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549",
+          "pointers": [
+            12416952,
+            12416952
+          ]
+        },
+        {
+          "path": "mobs.jsonl",
+          "bytes": 100637,
+          "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+          "pointers": [
+            12171160,
+            12171160
+          ]
+        },
+        {
+          "path": "talents.jsonl",
+          "bytes": 11280,
+          "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+          "pointers": [
+            12271808,
+            12271808
+          ]
+        },
+        {
+          "path": "assembler-result.json",
+          "bytes": 11,
+          "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80",
+          "pointers": [
+            11934504,
+            11938400
+          ]
+        }
+      ],
+      "importCalls": 435,
+      "selectorCalls": 90
+    }
+  ],
+  "determinism": {
+    "repeatedCallsWithinRun": "byte-identical",
+    "runsByteIdentical": true,
+    "runsImportTraceIdentical": true,
+    "comparedFiles": [
+      "exports/petals.jsonl",
+      "exports/mobs.jsonl",
+      "exports/talents.jsonl",
+      "exports/assembler-result.json"
+    ]
+  },
+  "limitations": [
+    "Exported client data does not establish official server implementation or live enablement.",
+    "Exported data IDs require separate correlation with protocol entity descriptors; localization name order is not a wire-ID source.",
+    "Sparse rarity fields inherit previous complete values; whole tooltip groups replace the previous group.",
+    "Assembler export is a placeholder string, not recipes.",
+    "Supplied imports emulate an empty environment, empty storage and English locale; this is not an observation of a browser or official server session.",
+    "The two byte-identical setDocumentLanguage selector entries are both allowlisted; only one is exercised by this execution, so the allowlist cannot be narrowed to the exercised selector by source text alone."
+  ],
+  "files": [
+    {
+      "function": "_Util_GetPetals",
+      "wasmExport": "dg",
+      "jsUtf8Offset": 130756,
+      "jsLine": 257,
+      "originalBinding": "_Util_GetPetals=k.asm.dg",
+      "path": "exports/petals.jsonl",
+      "kind": "jsonl",
+      "bytes": 129423,
+      "rawBytes": 129423,
+      "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549",
+      "records": 118,
+      "finalNewlineAdded": false,
+      "repeated": true,
+      "pointers": [
+        12416952,
+        12416952
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "bytes": 129423,
+          "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549",
+          "pointers": [
+            12416952,
+            12416952
+          ]
+        },
+        {
+          "run": 2,
+          "bytes": 129423,
+          "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549",
+          "pointers": [
+            12416952,
+            12416952
+          ]
+        }
+      ],
+      "identicalToPreviousBuild": true,
+      "previousSha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549",
+      "status": "client-runtime-export"
+    },
+    {
+      "function": "_Util_GetMobs",
+      "wasmExport": "cg",
+      "jsUtf8Offset": 130671,
+      "jsLine": 257,
+      "originalBinding": "_Util_GetMobs=k.asm.cg",
+      "path": "exports/mobs.jsonl",
+      "kind": "jsonl",
+      "bytes": 100637,
+      "rawBytes": 100637,
+      "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+      "records": 73,
+      "finalNewlineAdded": false,
+      "repeated": true,
+      "pointers": [
+        12171160,
+        12171160
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "bytes": 100637,
+          "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+          "pointers": [
+            12171160,
+            12171160
+          ]
+        },
+        {
+          "run": 2,
+          "bytes": 100637,
+          "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+          "pointers": [
+            12171160,
+            12171160
+          ]
+        }
+      ],
+      "identicalToPreviousBuild": true,
+      "previousSha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+      "status": "client-runtime-export"
+    },
+    {
+      "function": "_Util_GetTalents",
+      "wasmExport": "eg",
+      "jsUtf8Offset": 130844,
+      "jsLine": 257,
+      "originalBinding": "_Util_GetTalents=k.asm.eg",
+      "path": "exports/talents.jsonl",
+      "kind": "jsonl",
+      "bytes": 11280,
+      "rawBytes": 11280,
+      "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+      "records": 96,
+      "finalNewlineAdded": false,
+      "repeated": true,
+      "pointers": [
+        12271808,
+        12271808
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "bytes": 11280,
+          "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+          "pointers": [
+            12271808,
+            12271808
+          ]
+        },
+        {
+          "run": 2,
+          "bytes": 11280,
+          "sha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+          "pointers": [
+            12271808,
+            12271808
+          ]
+        }
+      ],
+      "identicalToPreviousBuild": true,
+      "previousSha256": "a11289046356f65755bafa49a1c7751eb5460461ab0579b5da7b3991d9c9ab7e",
+      "status": "client-runtime-export"
+    },
+    {
+      "function": "_Util_GetAssemblerMatrix",
+      "wasmExport": "gg",
+      "jsUtf8Offset": 131050,
+      "jsLine": 258,
+      "originalBinding": "_Util_GetAssemblerMatrix=k.asm.gg",
+      "path": "exports/assembler-result.json",
+      "kind": "json",
+      "bytes": 11,
+      "rawBytes": 10,
+      "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80",
+      "records": 1,
+      "finalNewlineAdded": true,
+      "repeated": true,
+      "pointers": [
+        11934504,
+        11938400
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "bytes": 11,
+          "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80",
+          "pointers": [
+            11934504,
+            11938400
+          ]
+        },
+        {
+          "run": 2,
+          "bytes": 11,
+          "sha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80",
+          "pointers": [
+            11934504,
+            11938400
+          ]
+        }
+      ],
+      "identicalToPreviousBuild": true,
+      "previousSha256": "2dda16c0c124067c62a382f34e0cd70efb7921c301cd496ef176e9abb0d13c80",
+      "status": "placeholder-string-only"
+    }
+  ]
+}

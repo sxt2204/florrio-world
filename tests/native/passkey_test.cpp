@@ -113,11 +113,12 @@ struct Client {
   wire::Codec codec;
   std::uint32_t sequence{};
   std::string token;
-  explicit Client(florr::app::Sessions& sessions) : session(sessions) {
+  auth::Bytes initial_challenge;
+  explicit Client(florr::app::Sessions& sessions, std::string_view bearer = "") : session(sessions) {
     const auto hello = wire::Writer{}
                            .u8(wire::protocol::transport::guest_hello)
                            .cstring(wire::identity_build)
-                           .cstring("")
+                           .cstring(bearer)
                            .cstring(wire::identity_build)
                            .bytes;
     const auto result = session.receive(codec.encode_client(hello));
@@ -127,6 +128,19 @@ struct Client {
     (void)reader.varuint();
     require(reader.varuint() == server_command::identity, "Guest identity missing");
     token = reader.cstring(128);
+    for (const auto command : {server_command::profile, server_command::initialize,
+                               server_command::settings}) {
+      (void)reader.varuint();
+      require(reader.varuint() == command, "Initial account command missing");
+      (void)reader.take(reader.varuint());
+    }
+    (void)reader.varuint();
+    require(reader.varuint() == server_command::passkey_challenge,
+            "Initial native Passkey challenge missing");
+    const auto initial = reader.take(reader.varuint());
+    initial_challenge.assign(initial.begin(), initial.end());
+    require(initial_challenge.size() == 32 && reader.empty(),
+            "Initial native Passkey challenge has an invalid boundary");
     for (std::size_t i = 1; i < result.frames.size(); ++i) {
       (void)codec.decode_server(result.frames[i]);
     }
@@ -212,7 +226,10 @@ void session_tests(const std::filesystem::path& path) {
   Credential key(-7);
   const auto id = auth::Challenge::create().bytes;
   Client creator(sessions);
-  const auto challenge = creator.challenge();
+  require(first_command(creator.request({{client_command::initialize, {}}})) ==
+              server_command::profile,
+          "Guest login did not restore the native account profile after preconnection");
+  const auto challenge = creator.initial_challenge;
   const auto create = registration(key, id, challenge);
   require(first_command(creator.request({{client_command::passkey_create, create}})) ==
                   server_command::profile &&
@@ -221,10 +238,16 @@ void session_tests(const std::filesystem::path& path) {
   require(first_command(creator.request({{client_command::passkey_create, create}})) ==
               server_command::passkey_failed,
           "Enrollment challenge was reused");
+  Client refreshed(sessions, creator.token);
+  require(first_command(refreshed.request({{client_command::initialize, {}}})) ==
+                  server_command::profile &&
+              refreshed.session.account() == creator.session.account(),
+          "Registered guest refresh did not restore its account profile");
   Client returning(sessions);
   const auto guest_account = returning.session.account();
   const auto handle = florr::core::sha256_hex("passkey-user/1:" + creator.token);
-  auto login_challenge = returning.challenge();
+  auto login_challenge = returning.initial_challenge;
+  require(login_challenge != challenge, "Initial Passkey challenge was shared across accounts");
   const auto wrong = assertion(key, id, login_challenge, "wrong-user", 1);
   require(first_command(returning.request({{client_command::passkey_get, wrong}})) ==
                   server_command::passkey_failed &&
