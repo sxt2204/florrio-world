@@ -340,7 +340,7 @@
     "marker": 19,
     "portal": 20,
     "segment": 28,
-    "attachment": 29
+    "attachment": 27
   },
   "entityFields": {
     "health_flags": {

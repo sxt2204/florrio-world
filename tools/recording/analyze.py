@@ -12,22 +12,21 @@ import sys
 
 if __package__:
     from .commands import command_records
-    from .entities import RARITIES, scan_records, world_header
+    from .entities import RARITIES, scan_records, walk_records, world_header
     from .protocol import Codec, DecodeError, Reader, reliable_body, unpack_server
-    from .versions import (BUILDS, CLIENT_RELIABLE, GUEST_HELLO, LEGACY_BUILD,
-                           SERVER_RELIABLE, WORLD_SNAPSHOT, get_version)
+    from .versions import BUILDS, LEGACY_BUILD, get_version, load_recording_spec
 else:
     from commands import command_records
-    from entities import RARITIES, scan_records, world_header
+    from entities import RARITIES, scan_records, walk_records, world_header
     from protocol import Codec, DecodeError, Reader, reliable_body, unpack_server
-    from versions import (BUILDS, CLIENT_RELIABLE, GUEST_HELLO, LEGACY_BUILD,
-                          SERVER_RELIABLE, WORLD_SNAPSHOT, get_version)
+    from versions import BUILDS, LEGACY_BUILD, get_version, load_recording_spec
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_HASH = LEGACY_BUILD  # Compatibility for scripts importing the old constant.
 PROVENANCE = ('sequence', 'connection', 'direction', 'relativeMs', 'receivedAt',
               'wallTimeMs', 'cdpTimestamp', 'url', 'source')
 RECORD_PROVENANCE = PROVENANCE + ('buildHash',)
+GUEST_OPCODES = frozenset(spec.transport['guest_hello'] for spec in BUILDS.values())
 
 
 def read_events(path):
@@ -188,10 +187,11 @@ def decoded_frames(events, source='cdp', build=None):
         if spec:
             frame['buildHash'] = spec.build_hash
         try:
-            # Guest hello is reserved in every frozen codec, so its two NUL-terminated
-            # build strings can be verified before consuming any PRNG state.
+            # Guest hello bypasses the permutation. Verify both build strings
+            # before consuming any PRNG state.
+            hello_opcodes = (spec.transport['guest_hello'],) if spec else GUEST_OPCODES
             if (direction == 'client-to-server' and frame.get('data')
-                    and frame['data'][0] == GUEST_HELLO):
+                    and frame['data'][0] in hello_opcodes):
                 try:
                     hello = Reader(frame['data'], 1)
                     protocol_build = hello.string()
@@ -201,11 +201,14 @@ def decoded_frames(events, source='cdp', build=None):
                                  recordedResourceBuildHash=resource_build)
                     if protocol_build != resource_build:
                         raise DecodeError('recorded client build does not match its resource build')
-                    if protocol_build not in BUILDS:
-                        raise DecodeError('recorded client build does not match a supported frozen codec')
                     if spec and protocol_build != spec.build_hash:
-                        raise DecodeError('recorded client build does not match the selected frozen codec')
-                    spec = get_version(protocol_build)
+                        raise DecodeError('recorded client build does not match the selected codec')
+                    if spec is None:
+                        spec = BUILDS.get(protocol_build)
+                        if spec is None:
+                            raise DecodeError('recorded client build does not match a registered codec; specify --spec')
+                        if frame['data'][0] != spec.transport['guest_hello']:
+                            raise DecodeError('guest hello opcode does not match the recorded build')
                     frame['buildHash'] = spec.build_hash
                 except DecodeError:
                     broken.update((connection, side) for side in sides)
@@ -238,13 +241,24 @@ def decoded_frames(events, source='cdp', build=None):
         frame['codecAfter'] = codec.states.copy()
         # Decompression/application errors do not invalidate the outer codec.
         try:
-            data, layers = unpack_server(data) if direction == 'server-to-client' else (data, 0)
+            server = direction == 'server-to-client'
+            opcodes = spec.transport
+            data, layers = unpack_server(data, build=spec) if server else (data, 0)
             frame.update(decoded=True, opcode=data[0], compressionLayers=layers,
                          logicalByteLength=len(data), logical=data)
-            if direction == 'server-to-client' and data[0] == WORLD_SNAPSHOT:
+            transport_name = next((name for name in (
+                ('world_snapshot', 'server_reliable', 'connection_token', 'disconnect') if server
+                else ('client_reliable', 'guest_hello', 'resume_hello', 'client_world_receipt',
+                      'client_reliable_receipt')
+            ) if data[0] == opcodes[name]), None)
+            if transport_name:
+                frame['opcodeName'] = transport_name
+            if transport_name == 'world_snapshot':
                 frame['world'] = world_header(data, spec)
-            elif (direction == 'client-to-server' and data[0] == CLIENT_RELIABLE) or (
-                    direction == 'server-to-client' and data[0] == SERVER_RELIABLE):
+                start = frame['world']['commandOffset']
+                if start <= len(data):
+                    frame['worldCommands'] = command_records(data, spec, direction, start, terminated=True)
+            elif transport_name in ('client_reliable', 'server_reliable'):
                 epoch, body = reliable_body(data, spec.reliable_key)
                 reader = Reader(body)
                 # Retain the first-header compatibility fields and every complete
@@ -255,6 +269,15 @@ def decoded_frames(events, source='cdp', build=None):
                                      'commandName': spec.command_names(direction).get(command),
                                      'bodyHex': body.hex(),
                                      **command_records(body, spec, direction)}
+            elif transport_name in ('client_world_receipt', 'client_reliable_receipt', 'disconnect'):
+                reader = Reader(data, 1)
+                if transport_name == 'disconnect':
+                    if reader.offset < len(data):
+                        frame['transport'] = {'reason': reader.varuint()}
+                else:
+                    frame['transport'] = {'epoch': reader.varuint(), (
+                        'tick' if transport_name == 'client_world_receipt' else 'opaqueReceipt'
+                    ): reader.varuint()}
         except DecodeError as error:
             frame['error'] = str(error)
         yield frame
@@ -267,8 +290,10 @@ def public_frame(frame, include_hex=False):
             result['wireHex'] = frame['data'].hex()
         if 'logical' in frame:
             result['logicalHex'] = frame['logical'].hex()
-    elif 'reliable' in result:
-        result['reliable'] = {key: value for key, value in result['reliable'].items() if not key.endswith('Hex')}
+    else:
+        for name in ('reliable', 'worldCommands'):
+            if name in result:
+                result[name] = {key: value for key, value in result[name].items() if not key.endswith('Hex')}
     return result
 
 
@@ -322,7 +347,8 @@ def summarize(frames):
             'connections': connections, 'warnings': warnings}
 
 
-def entity_rows(frames, handles=(), field_types=None):
+def entity_rows(frames, handles=(), field_types=None, build=None, *, walk=False, include_hex=False):
+    explicit = get_version(build) if build is not None else None
     for frame in frames:
         if 'warning' in frame or 'error' in frame:
             yield ({key: frame[key] for key in RECORD_PROVENANCE if key in frame}
@@ -330,13 +356,19 @@ def entity_rows(frames, handles=(), field_types=None):
         if 'world' not in frame:
             continue
         try:
-            spec = get_version(frame.get('buildHash'))
+            identity = frame.get('buildHash')
+            spec = explicit if explicit and explicit.build_hash == identity else get_version(identity)
         except ValueError as error:
             yield ({key: frame[key] for key in RECORD_PROVENANCE if key in frame}
                    | {'diagnostic': str(error)})
             continue
-        header, records = scan_records(frame['logical'], handles, field_types, spec)
+        header = frame['world']
+        data = frame['logical']
+        records = (walk_records(data, handles, field_types, spec) if walk else
+                   scan_records(data, handles, field_types, spec)[1])
         for record in records:
+            if include_hex and 'opaqueTailOffset' in record:
+                record = record | {'opaqueTailHex': data[record['opaqueTailOffset']:header['entityEndOffset']].hex()}
             yield ({key: frame[key] for key in RECORD_PROVENANCE if key in frame}
                    | {'epoch': header['epoch'], 'tick': header['tick']} | record)
 
@@ -351,8 +383,10 @@ def radii_report(rows, mob_type):
         if 'diagnostic' in row:
             diagnostics.append(row)
         mob = row.get('mob', {})
-        if mob.get('type') == mob_type and row.get('followingBoundaryChecked'):
-            groups[mob['rarity']].append(row)
+        rarity = mob.get('rarity')
+        if (mob.get('type') == mob_type and row.get('followingBoundaryChecked')
+                and 'radius' in row and rarity in range(len(RARITIES))):
+            groups[rarity].append(row)
     tiers = []
     for rarity, samples in sorted(groups.items()):
         values = sorted(set(row['radius'] for row in samples))
@@ -390,8 +424,10 @@ def main(argv=None):
     parser.add_argument('recording', type=Path, help='export directory or events.ndjson')
     parser.add_argument('--source', choices=('cdp', 'api'), default='cdp',
                         help='API provides independent outbound evidence; never mixed with CDP sends')
-    parser.add_argument('--build', choices=tuple(BUILDS),
-                        help='frozen build for captures without a guest hello; otherwise verify both hello hashes')
+    versions = parser.add_mutually_exclusive_group()
+    versions.add_argument('--build', choices=tuple(BUILDS),
+                          help='frozen build for captures without a guest hello; otherwise verify both hello hashes')
+    versions.add_argument('--spec', type=Path, help='offline specification generated from the original Wasm')
     parser.add_argument('--connection', action='append')
     parser.add_argument('--direction', choices=('client-to-server', 'server-to-client'))
     parser.add_argument('--from-ms', type=float)
@@ -402,16 +438,20 @@ def main(argv=None):
     parser.add_argument('--field-types', type=Path, help='JSON mapping sparse field IDs to known wire types')
     parser.add_argument('--hex', action='store_true', help='include raw/logical bytes, potentially including credentials')
     parser.add_argument('--order', choices=('arrival', 'tick'), default='arrival', help='entity rows only')
+    parser.add_argument('--walk', action='store_true',
+                        help='read entities sequentially, stopping at the first unknown record boundary')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args(argv)
     source_path = (args.recording / 'events.ndjson'
                    if args.recording.is_dir() else args.recording)
-    if args.output and args.output.resolve() == source_path.resolve():
-        raise DecodeError('output must not overwrite the source events.ndjson')
+    if args.output and any(args.output.resolve() == path.resolve()
+                           for path in (source_path, args.spec, args.field_types) if path):
+        raise DecodeError('output must not overwrite an analysis input')
+    build = load_recording_spec(args.spec) if args.spec else args.build
     output = args.output.open('w', encoding='utf-8') if args.output else sys.stdout
     try:
         # Always decode from the start, then filter. A time window must not reset codec state.
-        frames = (frame for frame in decoded_frames(read_events(args.recording), args.source, args.build)
+        frames = (frame for frame in decoded_frames(read_events(args.recording), args.source, build)
                   if selected(frame, args))
         if args.command == 'summary':
             json.dump(summarize(frames), output, indent=2)
@@ -422,7 +462,7 @@ def main(argv=None):
         else:
             types = ({int(key): value for key, value in json.loads(args.field_types.read_text()).items()}
                      if args.field_types else None)
-            rows = entity_rows(frames, args.handle, types)
+            rows = entity_rows(frames, args.handle, types, build, walk=args.walk, include_hex=args.hex)
             if args.command == 'radii':
                 report = radii_report(rows, args.mob_type)
                 path = args.recording / 'events.ndjson' if args.recording.is_dir() else args.recording

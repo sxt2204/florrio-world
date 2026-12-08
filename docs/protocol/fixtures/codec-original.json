@@ -7,7 +7,7 @@
   "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
   "producer": "tools/client/codec-probe.mjs",
   "specification": "protocol/builds/52618cae.json",
-  "specSha256": "8d5b9c6c0dfd45ba89f4e3ecb1fe55683426f4abb13c5c533726291da4c4bc81",
+  "specSha256": "66d7403db103fa872ddc7f4423792e44ac4bfa41507bc453f0f4616d6ccf5cc6",
   "operations": [
     {
       "name": "encode_client",

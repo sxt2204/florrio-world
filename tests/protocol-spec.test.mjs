@@ -205,6 +205,7 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   const client = json('reference/52618cae/evidence/commands/client-commands-spec-fragment.json');
   const server = json('reference/52618cae/evidence/commands/server-commands-spec-fragment.json');
   const entity = json('reference/52618cae/evidence/entity/entity-spec-fragment.json');
+  const components = json('docs/protocol/entity-components.json');
   assert.deepEqual(spec.codec, codec.codec);
   assert.deepEqual(spec.reserved, codec.reserved);
   assert.deepEqual(spec.clientCommands, client.clientCommands);
@@ -214,7 +215,9 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   for (const name of Object.keys(spec.serverCommands))
     assert.deepEqual(spec.serverPayloads[name], server.serverPayloads[name], name);
   assert.deepEqual(spec.entityFields, entity.entityFields);
-  assert.deepEqual(spec.entityComponents, entity.entityComponents);
+  assert.equal(components.buildHash, spec.buildHash);
+  assert.deepEqual(spec.entityComponents, Object.fromEntries(components.components
+    .filter(({ name }) => name !== null).map(({ name, id }) => [name, id])));
   assert.equal(Object.keys(spec.entityFields).length, 47);
   assert.equal(Object.keys(spec.entityComponents).length, 21);
   assert.deepEqual(spec.entityHeader, { xor_mask: 203, full: 1, arriving: 128,

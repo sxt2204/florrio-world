@@ -7,18 +7,41 @@ is allowed to turn an unknown payload into guessed following commands.
 
 if __package__:
     from .entities import read_value
+    from .profile import read_profile
     from .protocol import DecodeError, Reader
     from .versions import get_version
 else:
     from entities import read_value
+    from profile import read_profile
     from protocol import DecodeError, Reader
     from versions import get_version
+
+
+def _opaque_tail(reader, result, offset):
+    result.update(opaqueTailOffset=offset, opaqueTailBytes=len(reader.data) - offset,
+                  opaqueTailHex=reader.data[offset:].hex(), endOffset=reader.offset)
+
+
+def _read_world_footer(reader, result, start):
+    result.update(terminated=True, terminatorOffset=start)
+    footer = reader.spec.transport.get('snapshot_command_footer_prefix_bytes')
+    if footer is not None:
+        try:
+            result['footerPrefix'] = list(reader.take(footer))
+            result['footerValue'] = reader.varuint()
+        except DecodeError as error:
+            result['error'] = str(error)
+    result.update(complete='error' not in result and reader.offset == len(reader.data),
+                  endOffset=reader.offset)
+    if not result['complete']:
+        _opaque_tail(reader, result, reader.offset)
 
 
 def command_records(data, build=None, direction=None, offset=0, terminated=False):
     spec = get_version(build)
     names = spec.command_names(direction)
     schemas = spec.client_payloads if direction == 'client-to-server' else spec.server_payloads
+    numeric = spec.unnamed_server_payloads if direction == 'server-to-client' else {}
     reader = Reader(data, offset, build=spec)
     result = {'records': [], 'complete': False}
     while reader.offset < len(data):
@@ -27,31 +50,41 @@ def command_records(data, build=None, direction=None, offset=0, terminated=False
         try:
             sequence = reader.varuint()
             if terminated and sequence == 0:
-                result.update(complete=True, endOffset=reader.offset, terminated=True)
+                _read_world_footer(reader, result, start)
                 return result
             row.update(sequence=sequence, command=reader.varuint())
             name = names.get(row['command'])
             row['commandName'] = name
             row['payloadOffset'] = reader.offset
-            if name not in schemas:
+            schema = schemas.get(name) if name is not None else numeric.get(row['command'])
+            if schema is None:
                 row['stopped'] = 'unknown command payload boundary'
                 result['records'].append(row)
-                result.update(opaqueTailOffset=reader.offset,
-                              opaqueTailBytes=len(data) - reader.offset,
-                              opaqueTailHex=data[reader.offset:].hex(), endOffset=reader.offset)
+                _opaque_tail(reader, result, reader.offset)
                 return result
-            for kind in schemas[name]:
-                if kind == 'blob':
-                    reader.take(reader.varuint())
+            values = []
+            for kind in schema:
+                if kind == 'packed_bool':
+                    values.append(bool(reader.number('B') & 1))
+                elif kind == 'blob':
+                    length = reader.varuint()
+                    values.append({'offset': reader.offset, 'byteLength': length})
+                    payload = reader.take(length)
+                    if name == 'profile' and direction == 'server-to-client':
+                        row['profile'] = read_profile(payload, spec)
                 else:
-                    read_value(reader, kind)
-            row.update(endOffset=reader.offset, payloadBytes=reader.offset - row['payloadOffset'])
+                    value = read_value(reader, kind)
+                    # Unnamed string commands expose their wire boundaries.
+                    # Their text can include account data with unknown meaning.
+                    redact = kind == 'string' and direction == 'server-to-client' and name in (None, 'identity')
+                    values.append(None if redact else value)
+            row.update(endOffset=reader.offset, payloadBytes=reader.offset - row['payloadOffset'],
+                       values=values)
             result['records'].append(row)
         except DecodeError as error:
             row['error'] = str(error)
             result['records'].append(row)
-            result.update(opaqueTailOffset=start, opaqueTailBytes=len(data) - start,
-                          opaqueTailHex=data[start:].hex(), endOffset=reader.offset)
+            _opaque_tail(reader, result, start)
             return result
     result.update(complete=not terminated, endOffset=reader.offset)
     return result

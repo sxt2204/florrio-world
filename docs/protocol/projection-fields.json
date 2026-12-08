@@ -1263,7 +1263,7 @@
       "wireType": "I",
       "previousBuildId": 101,
       "component": "attachment",
-      "componentId": 29,
+      "componentId": 27,
       "source": {
         "artifact": "reference/52618cae/client.wasm",
         "audit": "reference/52618cae/evidence/entity/projection-fields.json",
@@ -1291,7 +1291,7 @@
       "wireType": "I",
       "previousBuildId": 102,
       "component": "attachment",
-      "componentId": 29,
+      "componentId": 27,
       "source": {
         "artifact": "reference/52618cae/client.wasm",
         "audit": "reference/52618cae/evidence/entity/projection-fields.json",

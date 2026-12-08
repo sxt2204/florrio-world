@@ -93,13 +93,13 @@ u8 radiusFlags, f32 radius, f32 x, f32 y, typed I parentHandle, u16 angle
 | projectile_flags | 71 → 89 | B | projectile / 24 |
 | monotonic_milliseconds | 46 → 94 | d | clock / 9 |
 | unix_seconds | 48 → 92 | d | clock / 9 |
-| attached_source | 101 → 100 | I | attachment / 29 |
-| petal_owner | 102 → 101 | I | attachment / 29 |
+| attached_source | 101 → 100 | I | attachment / 27 |
+| petal_owner | 102 → 101 | I | attachment / 27 |
 | segment_leader | 65 → 102 | I | segment / 28 |
 
 `descriptor` 为type varuint及非零type的rarity u8；`projectile_type` 是varuint，尽管原件缩窄存成u8。复杂payload边界见[字段字典](projection-fields.json)与原始执行样本。
 
-health1/shield2、slot_health23/slot_index24、render_layer27/render_flags28按独立消费者区分。HUD主名name58写component+12；metadata59写+24；两者已按本版原生消费者校正。mob_state38与web_flags60属于不同组件；attached_source100和petal_owner101也不可互换。最初的顺序推断已由当前原生消费者重新核对；各项审计与执行范围见字段字典和迁移报告。
+health1/shield2、slot_health23/slot_index24、render_layer27/render_flags28按独立消费者区分。HUD主名name58写component+12；metadata59写+24；两者已按本版原生消费者校正。mob_state38与web_flags60属于不同组件；attached_source100和petal_owner101也不可互换。原件 `f2372` 安装组件 27 时设置 `entity+60` 的 `0x04` 标志，并初始化 `entity+140` 与 `entity+152` 的引用节点。各项审计与执行范围见字段字典和迁移报告。
 
 ## 坐标、相机与时钟
 

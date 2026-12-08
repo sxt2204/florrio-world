@@ -34,13 +34,19 @@ class Reader:
         return struct.unpack('<I', self.take(4))[0]
 
     def varuint(self):
+        return self._varuint(32)
+
+    def varuint64(self):
+        return self._varuint(64)
+
+    def _varuint(self, bits):
         start = self.offset
         value = 0
         try:
-            for shift in range(0, 35, 7):
+            for shift in range(0, bits, 7):
                 byte = self.number('B')
-                if shift == 28 and byte > 15:
-                    raise DecodeError(f"u32 varuint overflow at byte {start}")
+                if bits - shift < 7 and byte >= 1 << (bits - shift):
+                    raise DecodeError(f"u{bits} varuint overflow at byte {start}")
                 value |= (byte & 127) << shift
                 if byte < 128:
                     return value
@@ -50,14 +56,18 @@ class Reader:
         raise DecodeError(f"invalid varuint at byte {start}")
 
     def string(self):
+        raw = self.cstring_bytes()
+        try:
+            return raw.decode('utf-8')
+        except UnicodeDecodeError as error:
+            self.offset -= len(raw) + 1
+            raise DecodeError(str(error)) from error
+
+    def cstring_bytes(self):
         end = self.data.find(b'\0', self.offset)
         if end < 0:
             raise DecodeError(f"unterminated string at byte {self.offset}")
-        raw = self.take(end - self.offset + 1)
-        try:
-            return raw[:-1].decode('utf-8')
-        except UnicodeDecodeError as error:
-            raise DecodeError(str(error)) from error
+        return self.take(end - self.offset + 1)[:-1]
 
 
 def next_state(state, build=None):
@@ -163,9 +173,10 @@ def decompress_lz4(data, expected_size, max_bytes=16 * 1024 * 1024):
     return bytes(output)
 
 
-def unpack_server(frame, max_bytes=16 * 1024 * 1024):
+def unpack_server(frame, max_bytes=16 * 1024 * 1024, *, build=None):
+    spec = LEGACY if build is None else get_version(build)
     layers = 0
-    while frame and frame[0] == 2:
+    while frame and frame[0] == spec.server_compressed_opcode:
         if layers >= 4:
             raise DecodeError('too many nested compressed frames')
         reader = Reader(frame, 1)

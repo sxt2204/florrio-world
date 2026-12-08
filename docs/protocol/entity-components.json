@@ -306,9 +306,16 @@
     },
     {
       "id": 27,
-      "name": null,
-      "semanticStatus": "numeric-only",
-      "members": []
+      "name": "attachment",
+      "semanticStatus": "named",
+      "members": [
+        "attached_source",
+        "petal_owner"
+      ],
+      "previousBuildId": 28,
+      "installer": {
+        "function": 2372
+      }
     },
     {
       "id": 28,
@@ -324,16 +331,9 @@
     },
     {
       "id": 29,
-      "name": "attachment",
-      "semanticStatus": "named",
-      "members": [
-        "attached_source",
-        "petal_owner"
-      ],
-      "previousBuildId": 28,
-      "installer": {
-        "function": 2372
-      }
+      "name": null,
+      "semanticStatus": "numeric-only",
+      "members": []
     },
     {
       "id": 30,
