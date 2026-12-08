@@ -16,6 +16,7 @@
 本地开发使用 `localhost` 的 HTTP 安全上下文。其他主机使用 HTTPS，宿主的 `--origin`
 必须与浏览器 origin 完全一致，包括非默认端口，不能包含路径或尾随斜杠。
 Node 启动器已自动将本地 origin 传给 C++ 宿主；直接启动宿主未配置 origin 时禁用 Passkey。
+HTTP IP 页面可正常使用游客流程；Passkey 仍使用 `localhost` 或 HTTPS 域名，其签名来源不会被启动主机名适配改写。
 RP ID 按原桥从主机名选择，通常为当前 hostname；原件对 `florr.io` 及其子域使用 `florr.io`。
 端口不属于 RP ID，但属于每次响应校验的 origin。更换 RP 主机名会使已有凭据不可用。
 

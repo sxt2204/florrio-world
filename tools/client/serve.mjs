@@ -4,12 +4,14 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { root, verifyReference } from './verify.mjs';
 import { adaptClient } from './adapt.mjs';
 import { discoveryResponse } from './discovery.mjs';
 import { createNetworkFixture } from '../../tests/browser/network-fixture.mjs';
 
 export async function startWorldHost({
+  host = '127.0.0.1',
   port = 0,
   staticOnly = false,
   nativeBinary = path.join(root, 'build/world/native/world_host'),
@@ -17,6 +19,8 @@ export async function startWorldHost({
   discovery = 'normal',
   transport,
 } = {}) {
+  if (typeof host !== 'string' || (!net.isIP(host) && host !== 'localhost'))
+    throw new Error('Invalid World host; expected an IP address or localhost');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
   if (!['normal', 'offline', 'empty'].includes(discovery))
     throw new Error('Invalid discovery fixture');
@@ -31,7 +35,7 @@ export async function startWorldHost({
   const networkFixture = transport === undefined ? null : createNetworkFixture(transport);
   const csp =
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'";
-  let backendPort, child;
+  let backendPort, backendOrigin, child;
   const sockets = new Set();
   const upstreamSockets = new Set();
   const server = http.createServer(async (request, response) => {
@@ -149,15 +153,33 @@ export async function startWorldHost({
       fail('404 Not Found');
       return;
     }
-    if (request.headers.origin !== `http://localhost:${server.address().port}`) {
+    // The browser's Origin must match the address it used to load this page.
+    // In particular, a localhost page and an IP page are different origins.
+    let origin;
+    try {
+      if (!request.headers.host) throw new Error('Missing Host');
+      origin = new URL(`http://${request.headers.host}`).origin;
+    } catch {
+      fail('403 Forbidden');
+      return;
+    }
+    if (request.headers.origin !== origin) {
       fail('403 Forbidden');
       return;
     }
     socket.pause();
     const upstream = net.connect(backendPort, '127.0.0.1', () => {
       let handshake = `${request.method} ${request.url} HTTP/${request.httpVersion}\r\n`;
-      for (let i = 0; i < request.rawHeaders.length; i += 2)
-        handshake += `${request.rawHeaders[i]}: ${request.rawHeaders[i + 1]}\r\n`;
+      for (let i = 0; i < request.rawHeaders.length; i += 2) {
+        const name = request.rawHeaders[i];
+        // External origins are checked above. Keep the private host's fixed
+        // transport origin; signed Passkey clientData still verifies its real origin.
+        const value =
+          name.toLowerCase() === 'origin' && backendOrigin
+            ? backendOrigin
+            : request.rawHeaders[i + 1];
+        handshake += `${name}: ${value}\r\n`;
+      }
       upstream.write(handshake + '\r\n');
       if (networkFixture) networkFixture.pipe(socket, upstream, head);
       else {
@@ -177,9 +199,12 @@ export async function startWorldHost({
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, '127.0.0.1', resolve);
+    server.listen(port, host, resolve);
   });
-  const url = `http://localhost:${server.address().port}/`;
+  const hostname = ['127.0.0.1', '0.0.0.0', '::', 'localhost'].includes(host) ? 'localhost' : host;
+  const authority = net.isIP(hostname) === 6 ? `[${hostname}]` : hostname;
+  const url = `http://${authority}:${server.address().port}/`;
+  backendOrigin = hostname === 'localhost' ? new URL(url).origin : '';
   let nativeLog = '';
   let closePromise;
   let childExit;
@@ -206,7 +231,7 @@ export async function startWorldHost({
     if (!staticOnly) {
       child = spawn(
         nativeBinary,
-        ['--port', '0', '--database', database, '--origin', new URL(url).origin],
+        ['--port', '0', '--database', database, '--origin', backendOrigin],
         { stdio: ['ignore', 'pipe', 'pipe'] },
       );
       childExit = new Promise((resolve) => {
@@ -266,6 +291,8 @@ export async function startWorldHost({
     throw error;
   }
   return {
+    host,
+    port: server.address().port,
     url,
     manifest,
     adaptation: adapted?.audit,
@@ -278,11 +305,21 @@ export async function startWorldHost({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.WORLD_PREVIEW_PORT || 8490);
-  if (!Number.isInteger(port) || port < 0 || port > 65535)
-    throw new Error('Invalid WORLD_PREVIEW_PORT');
-  const host = await startWorldHost({ port, staticOnly: process.argv.includes('--static') });
+  const { values } = parseArgs({
+    options: {
+      host: { type: 'string', default: process.env.WORLD_PREVIEW_HOST || '127.0.0.1' },
+      port: { type: 'string', default: process.env.WORLD_PREVIEW_PORT || '8490' },
+      static: { type: 'boolean', default: false },
+    },
+  });
+  const host = await startWorldHost({
+    host: values.host,
+    port: Number(values.port),
+    staticOnly: values.static,
+  });
   console.log(`World original client: ${host.url}`);
+  const address = net.isIP(host.host) === 6 ? `[${host.host}]` : host.host;
+  console.log(`World listening on ${address}:${host.port}`);
   console.log(
     host.adaptation
       ? `Local C++ backend; runtime JS ${host.adaptation.derived.sha256}`

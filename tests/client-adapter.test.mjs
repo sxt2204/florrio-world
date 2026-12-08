@@ -24,11 +24,45 @@ test('local startup completes the tutorial before the frozen runtime loads', () 
 
 test('only the frozen JS can produce an auditable network adaptation', () => {
   const { source, audit } = adaptClient();
-  assert.equal(audit.changes.length, 2);
+  assert.equal(audit.changes.length, 3);
   assert.match(source, /new URL\(a\)\)\.hostname!=\s*\(new URL\(b.url\)\)\.hostname/);
-  const original = readFileSync(new URL(`../reference/${buildHash.slice(0, 8)}/client.js`, import.meta.url));
+  const original = readFileSync(
+    new URL(`../reference/${buildHash.slice(0, 8)}/client.js`, import.meta.url),
+  );
   original[0] ^= 1;
   assert.throws(() => adaptClient({ source: original }), /Unsupported client build/);
+});
+
+test('IP pages use their own origin while only the startup hostname bridge is normalized', () => {
+  const { source } = adaptClient();
+  const begin = source.indexOf(`${bridgeIds.startupHostname}:`);
+  const end = source.indexOf(',', begin);
+  for (const origin of [
+    'http://127.0.0.1:8490/',
+    'http://192.168.1.20:8492/',
+    'http://[::1]:8490/',
+    'http://[2001:db8::20]:8492/',
+    'https://192.168.1.20:8443/',
+  ]) {
+    const { window } = environment(origin);
+    const page = new URL(origin);
+    const methods = vm.runInNewContext('({' + source.slice(begin, end) + '})', {
+      R: (value) => value,
+      location: page,
+    });
+    assert.equal(methods[bridgeIds.startupHostname](), 'localhost');
+    assert.equal(
+      window.__worldLocal.http('https://api.n.m28.io/endpoint/florrio-map-0-green/findEach/'),
+      new URL('/world/discovery/endpoint/florrio-map-0-green/findEach/', page).href,
+    );
+    const socket = new URL('/world/socket/world-map-0', page);
+    socket.protocol = page.protocol === 'https:' ? 'wss:' : 'ws:';
+    assert.equal(window.__worldLocal.socket('ws://127.0.0.1:443/'), socket.href);
+    assert.equal(page.href, origin);
+  }
+  // This separate frozen bridge must keep the actual hostname for Passkey RP selection.
+  assert.ok(source.includes('4632611:()=>{var a=location.hostname;'));
+  assert.throws(() => environment('file:///tmp/index.html'), /requires HTTP or HTTPS/);
 });
 
 test('discovery rewrites retain region/version input and never proxy unrelated APIs', () => {

@@ -8,8 +8,8 @@
     "sha256": "bb8c221a1c41953eb40351d2a4ee8b8eaffdba5e81a8b8c5528d0b80a40852ef"
   },
   "derived": {
-    "bytes": 133748,
-    "sha256": "ddebce8dc70d511b5a4a8d4fc6957c1f71ef6400baf6abe976fee68f420026d3"
+    "bytes": 133742,
+    "sha256": "309c7de63084c5b55673f1fd20ec6b609db4122d1af3f4162b389f4afde76580"
   },
   "wasm": {
     "changed": false,
@@ -33,10 +33,17 @@
       "expectedMatches": 1,
       "matches": 1,
       "sourceUtf8Offset": 38864
+    },
+    {
+      "id": "startup-hostname",
+      "before": "4625081:()=>R(location.hostname)",
+      "after": "4625081:()=>R(\"localhost\")",
+      "purpose": "Use the supported startup hostname while retaining the real page origin and Passkey RP ID.",
+      "expectedMatches": 1,
+      "matches": 1,
+      "sourceUtf8Offset": 48319
     }
   ],
   "requiredCompanion": "web/local.js",
-  "limitations": [
-    "This adaptation does not implement or bypass any gameplay decoder."
-  ]
+  "limitations": ["This adaptation does not implement or bypass any gameplay decoder."]
 }

@@ -18,10 +18,17 @@ function maskedFrame(opcode, bytes = Buffer.alloc(0)) {
 
 function rawSocket(
   url,
-  { origin = new URL(url).origin, route = '/world/socket/world-latency', early } = {},
+  {
+    origin = new URL(url).origin,
+    authority = new URL(url).host,
+    route = '/world/socket/world-latency',
+    early,
+  } = {},
 ) {
   const parsed = new URL(url);
-  const socket = net.connect(Number(parsed.port), '127.0.0.1');
+  const hostname =
+    parsed.hostname === 'localhost' ? '127.0.0.1' : parsed.hostname.replace(/^\[|\]$/g, '');
+  const socket = net.connect(Number(parsed.port), hostname);
   const packets = [];
   let pending = Buffer.alloc(0),
     upgraded = false,
@@ -63,7 +70,7 @@ function rawSocket(
   });
   socket.once('connect', () => {
     const request = Buffer.from(
-      `GET ${route} HTTP/1.1\r\nHost: localhost:${parsed.port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nOrigin: ${origin}\r\n\r\n`,
+      `GET ${route} HTTP/1.1\r\nHost: ${authority}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nOrigin: ${origin}\r\n\r\n`,
     );
     socket.write(early ? Buffer.concat([request, early]) : request);
   });
@@ -129,6 +136,54 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
     });
     const host = await startWorldHost({ database: path.join(directory, 'production.sqlite') });
     hosts.push(host);
+    await t.test(
+      'IP aliases retain discovery, health and same-origin WebSocket access',
+      async () => {
+        const ipUrl = host.url.replace('localhost', '127.0.0.1');
+        assert.equal((await fetch(ipUrl + 'world/health')).status, 200);
+        const socket = rawSocket(ipUrl, { early: maskedFrame(2, Buffer.from([0])) });
+        try {
+          assert.equal((await socket.next()).status, 101);
+          assert.deepEqual(await socket.next(), { opcode: 2, bytes: Buffer.from([0]) });
+        } finally {
+          socket.close();
+        }
+        const mixedOrigin = rawSocket(ipUrl, { origin: new URL(host.url).origin });
+        try {
+          assert.equal((await mixedOrigin.next()).status, 403);
+        } finally {
+          mixedOrigin.close();
+        }
+      },
+    );
+    await t.test(
+      'wildcard and IPv6 listening addresses serve the same client and sockets',
+      async () => {
+        for (const address of ['0.0.0.0', '::1']) {
+          const network = await startWorldHost({
+            host: address,
+            database: path.join(directory, address === '::1' ? 'ipv6.sqlite' : 'wildcard.sqlite'),
+          });
+          hosts.push(network);
+          const url = network.url.replace('localhost', '127.0.0.1');
+          assert.equal(network.host, address);
+          if (address === '::1') assert.equal(new URL(url).hostname, '[::1]');
+          assert.equal((await fetch(url)).status, 200);
+          assert.equal((await fetch(url + 'world/health')).status, 200);
+          assert.equal((await fetch(url + 'world/discovery/server/world-map-0')).status, 200);
+          const socket = rawSocket(url, { early: maskedFrame(2, Buffer.from([0])) });
+          try {
+            assert.equal((await socket.next()).status, 101);
+            assert.deepEqual(await socket.next(), { opcode: 2, bytes: Buffer.from([0]) });
+          } finally {
+            socket.close();
+          }
+          await network.close();
+        }
+        await assert.rejects(startWorldHost({ host: '192.168.1.999' }), /Invalid World host/);
+        await assert.rejects(startWorldHost({ host: '/tmp/world.sock' }), /Invalid World host/);
+      },
+    );
     await t.test('local discovery and production routes are explicit', async () => {
       const page = await (await fetch(host.url)).text();
       assert.ok(page.indexOf('/local.js') < page.indexOf('/client.js'));
@@ -156,10 +211,7 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
         (await fetch(host.url + 'world/test/projection?step=delta', { method: 'POST' })).status,
         404,
       );
-      assert.equal(
-        (await fetch(host.url + 'world/test/notice', { method: 'POST' })).status,
-        404,
-      );
+      assert.equal((await fetch(host.url + 'world/test/notice', { method: 'POST' })).status, 404);
       assert.equal((await fetch(host.url + 'world/discovery/server/unknown')).status, 404);
       const forbidden = rawSocket(host.url, { origin: 'https://example.invalid' });
       try {

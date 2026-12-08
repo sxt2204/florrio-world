@@ -18,7 +18,7 @@
 
 ## 0.2 原件对接边界
 
-原版 WASM 和原生 UI 保持不变，运行 JS 仅在已审计的 XHR 和 WebSocket 两处构造桥改写本地 URL。当前 WebSocket 构造桥为 ASM_CONST `4612512`（关闭桥 `4613265`）；这是 JS/WASM 桥位置，不是网络 opcode。`localhost` 是原件允许的主机名，直接使用 `127.0.0.1` 不会进入正常游戏入口。
+原版 WASM 和原生 UI 保持不变，运行 JS 在已审计的 XHR 和 WebSocket 两处构造桥改写同源 URL，并通过启动主机名桥 `4625081` 返回原件支持的 `localhost`，允许页面使用实际 IPv4 / IPv6 地址。当前 WebSocket 构造桥为 ASM_CONST `4612512`（关闭桥 `4613265`）；这是 JS/WASM 桥位置，不是网络 opcode。真实页面 origin 及 Passkey RP 主机名保持不变，详见[本地网络适配](../docs/protocol/discovery.md)。
 
 本次 profile 维持 version 12，progress 后四个 packed bool 仍共用一个字节。hasPasskey 反映实际本地凭据状态。原生 Passkey 注册、登录、持久化、重启、切号和错误重试通过本地原 UI 接入，详见 [认证协议](../docs/protocol/passkeys.md)；访客继续使用原件倒计时与 Skip。
 
