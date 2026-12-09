@@ -3,6 +3,7 @@
 #include "app/startup.hpp"
 #include "catalog/build_info.hpp"
 #include "core/hash.hpp"
+#include "net/account_routes.hpp"
 #include "net/dev_routes.hpp"
 
 #include <boost/asio.hpp>
@@ -35,6 +36,7 @@ struct Host;
 struct Connection : std::enable_shared_from_this<Connection> {
   websocket::stream<beast::tcp_stream> ws;
   beast::flat_buffer buffer;
+  http::request_parser<http::string_body> parser;
   http::request<http::string_body> request;
   asio::steady_timer timer;
   asio::steady_timer write_deadline;
@@ -47,6 +49,7 @@ struct Connection : std::enable_shared_from_this<Connection> {
   std::uint64_t id;
   Connection(tcp::socket socket, Host& host, std::uint64_t id);
   void start();
+  void respond(unsigned status, std::string body);
   void read();
   void schedule();
   void deliver(florr::app::Result result);
@@ -72,6 +75,8 @@ struct Host {
   std::int64_t publish_elapsed{};
   std::uint64_t queue_overflows{}, projection_failures{};
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
+  std::size_t account_requests{};
+  asio::thread_pool account_workers{2};
   Host(const asio::ip::address& address, unsigned short port, std::filesystem::path database,
        std::string origin, const florr::app::StartupIdentity& startup)
       : listener(io, {address, port}), guests(database),
@@ -132,6 +137,7 @@ struct Host {
     });
   }
   void configure_dev_access();
+  ~Host() { account_workers.join(); }
   void schedule_world(asio::steady_timer::time_point deadline) {
     world_timer.expires_at(deadline);
     world_timer.async_wait([this, deadline](beast::error_code error) {
@@ -403,13 +409,20 @@ void Host::configure_dev_access() {
 }
 void Connection::start() {
   beast::get_lowest_layer(ws).expires_after(std::chrono::seconds(10));
+  parser.body_limit(8192);
+  parser.header_limit(16384);
   http::async_read(
-      ws.next_layer(), buffer, request,
+      ws.next_layer(), buffer, parser,
       [self = shared_from_this()](beast::error_code error, std::size_t) {
         if (error) {
-          self->stop();
+          if (error == http::error::body_limit) {
+            self->respond(413, "{\"error\":\"request-too-large\"}");
+          } else {
+            self->stop();
+          }
           return;
         }
+        self->request = self->parser.release();
         auto& request = self->request;
         const bool latency = request.target() == "/world/socket/world-latency";
         if (websocket::is_upgrade(request) &&
@@ -443,6 +456,36 @@ void Connection::start() {
           });
           return;
         }
+        if (florr::net::is_account_route(
+                std::string_view(request.target().data(), request.target().size()))) {
+          if (self->host.account_requests >= 8) {
+            self->respond(429, "{\"error\":\"too-many-requests\"}");
+            return;
+          }
+          ++self->host.account_requests;
+          // Password derivation must never block world simulation or socket I/O.
+          asio::post(self->host.account_workers, [self]() {
+            florr::net::AccountResponse result;
+            try {
+              const auto& request = self->request;
+              const auto method = request.method_string();
+              const auto target = request.target();
+              const auto type = request[http::field::content_type];
+              result = florr::net::handle_account_request(
+                  {method.data(), method.size()}, {target.data(), target.size()},
+                  {type.data(), type.size()}, request.body(), self->host.guests);
+            } catch (const std::exception&) {
+              result = {503, "{\"error\":\"account-unavailable\"}"};
+            }
+            asio::post(self->host.io, [self, result = std::move(result)]() mutable {
+              --self->host.account_requests;
+              if (!self->stopped) {
+                self->respond(result.status, std::move(result.body));
+              }
+            });
+          });
+          return;
+        }
         unsigned status = 404;
         std::string body = "{\"error\":\"Unknown local World route\"}";
         if (request.target() == "/world/health" && request.method() == http::verb::get) {
@@ -457,16 +500,22 @@ void Connection::start() {
           status = dev.status;
           body = dev.body;
         }
-        auto response = std::make_shared<http::response<http::string_body>>(http::status(status),
-                                                                            request.version());
-        response->set(http::field::content_type, "application/json");
-        response->set(http::field::cache_control, "no-store");
-        response->keep_alive(false);
-        response->body() = body;
-        response->prepare_payload();
-        http::async_write(self->ws.next_layer(), *response,
-                          [self, response](beast::error_code, std::size_t) { self->stop(); });
+        self->respond(status, std::move(body));
       });
+}
+void Connection::respond(unsigned status, std::string body) {
+  auto response =
+      std::make_shared<http::response<http::string_body>>(http::status(status), request.version());
+  response->set(http::field::content_type, "application/json");
+  response->set(http::field::cache_control, "no-store");
+  response->set("Referrer-Policy", "no-referrer");
+  response->set("X-Content-Type-Options", "nosniff");
+  response->keep_alive(false);
+  response->body() = std::move(body);
+  response->prepare_payload();
+  http::async_write(
+      ws.next_layer(), *response,
+      [self = shared_from_this(), response](beast::error_code, std::size_t) { self->stop(); });
 }
 void Connection::read() {
   ws.async_read(buffer, [self = shared_from_this()](beast::error_code error, std::size_t length) {

@@ -31,6 +31,16 @@ export async function startWorldHost({
     path: 'web/local.js',
     contentType: 'text/javascript; charset=utf-8',
   });
+  for (const [route, file, contentType] of [
+    ['/register', 'register.html', 'text/html; charset=utf-8'],
+    ['/register/', 'register.html', 'text/html; charset=utf-8'],
+    ['/register.html', 'register.html', 'text/html; charset=utf-8'],
+    ['/register.js', 'register.js', 'text/javascript; charset=utf-8'],
+    ['/register.css', 'register.css', 'text/css; charset=utf-8'],
+    ['/bootstrap.js', 'bootstrap.js', 'text/javascript; charset=utf-8'],
+  ]) {
+    resources.set(route, { path: 'web/' + file, contentType });
+  }
   const adapted = staticOnly ? null : adaptClient();
   const networkFixture = transport === undefined ? null : createNetworkFixture(transport);
   const csp =
@@ -60,7 +70,13 @@ export async function startWorldHost({
         '/world/test/clock',
         '/world/test/saturate',
       ].includes(route);
-    if (!['GET', 'HEAD'].includes(request.method) && !testPost) {
+    const accountPost =
+      !staticOnly &&
+      request.method === 'POST' &&
+      ['/world/accounts/register', '/world/accounts/token', '/world/accounts/verify'].includes(
+        route,
+      );
+    if (!['GET', 'HEAD'].includes(request.method) && !testPost && !accountPost) {
       response.writeHead(405).end();
       return;
     }
@@ -122,8 +138,8 @@ export async function startWorldHost({
           body
             .toString()
             .replace(
-              '<script src="/client.js">',
-              '<script src="/local.js"></script>\n  <script src="/client.js">',
+              '<script src="/bootstrap.js">',
+              '<script src="/local.js"></script>\n  <script src="/bootstrap.js">',
             ),
         );
       response.writeHead(200, {
@@ -132,6 +148,7 @@ export async function startWorldHost({
         'Cache-Control': 'no-store',
         'Content-Security-Policy': csp,
         'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
       });
       response.end(request.method === 'HEAD' ? undefined : body);
     } catch {

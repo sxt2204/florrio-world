@@ -70,6 +70,8 @@ add_library(
   server/app/startup.cpp
   server/catalog/package.cpp
   server/store/guests.cpp
+  server/store/password.cpp
+  server/net/account_routes.cpp
   "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.cpp"
 )
 target_link_libraries(
@@ -128,6 +130,10 @@ if(BUILD_TESTING)
   add_executable(world_store_test tests/native/store_test.cpp)
   target_link_libraries(world_store_test PRIVATE world_server)
   add_test(NAME world_store COMMAND world_store_test)
+
+  add_executable(world_account_test tests/native/account_test.cpp)
+  target_link_libraries(world_account_test PRIVATE world_server)
+  add_test(NAME world_account COMMAND world_account_test)
 
   add_executable(world_bonus_test tests/native/bonus_test.cpp)
   target_link_libraries(world_bonus_test PRIVATE world_server)

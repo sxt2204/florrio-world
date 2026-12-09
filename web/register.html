@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f6f8f5" />
+    <title>florr.io - 账号</title>
+    <link rel="icon" href="/favicon-32x32.png" sizes="32x32" />
+    <link rel="stylesheet" href="/register.css" />
+    <script src="/register.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/" aria-label="florr.io 主页">
+        <img src="/apple-touch-icon.png" alt="" width="56" height="56" />
+        <span>florr.io</span>
+      </a>
+      <h1>账号</h1>
+      <div class="tabs" role="tablist" aria-label="账号操作">
+        <button
+          id="register-tab"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="account-panel"
+          data-mode="register"
+        >
+          注册账号
+        </button>
+        <button
+          id="token-tab"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="account-panel"
+          tabindex="-1"
+          data-mode="token"
+        >
+          查询 Token
+        </button>
+      </div>
+      <section id="account-panel" role="tabpanel" aria-labelledby="register-tab">
+        <form id="account-form" action="/register" method="post">
+          <label for="username">用户名</label>
+          <input
+            id="username"
+            name="username"
+            autocomplete="username"
+            required
+            minlength="3"
+            maxlength="13"
+            pattern="[A-Za-z0-9_\-]{3,13}"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="name-rules"
+          />
+          <p class="hint" id="name-rules">
+            3–13 位英文字母、数字、_ 或 -，至少 3
+            位字母或数字，符号不能连续。用户名不区分大小写，注册后不可更改。
+          </p>
+          <label for="password">密码</label>
+          <div class="password">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              required
+              maxlength="128"
+              aria-describedby="password-rules"
+            />
+            <button id="show-password" type="button" aria-label="显示密码" aria-pressed="false">
+              显示
+            </button>
+          </div>
+          <p class="hint" id="password-rules">8–128 个 UTF-8 字节；英文字母、数字各占 1 字节。</p>
+          <p id="form-error" role="alert" hidden></p>
+          <button id="submit" class="primary" type="submit">注册账号</button>
+        </form>
+      </section>
+      <section id="result" aria-labelledby="result-title" aria-live="polite" hidden>
+        <h2 id="result-title">账号已创建</h2>
+        <p class="account-name" id="result-name"></p>
+        <label for="account-token">Account Token</label>
+        <textarea id="account-token" readonly rows="2" spellcheck="false"></textarea>
+        <label for="login-url">登录链接</label>
+        <input id="login-url" readonly type="url" />
+        <div class="actions">
+          <a id="enter-game" class="primary" href="/">进入游戏</a>
+          <button id="copy-link" type="button">复制链接</button>
+        </div>
+        <p class="hint">请妥善保管 Token 和登录链接，持有者可以登录此账号。</p>
+        <p id="copy-status" role="status"></p>
+      </section>
+      <a class="back" href="/">返回游戏主页</a>
+    </main>
+  </body>
+</html>

@@ -29,6 +29,11 @@ struct Guest {
   bool restored;
 };
 
+struct AccountResult {
+  bool success{};
+  std::string token, name, error;
+};
+
 struct Passkey {
   std::string credential_id, account, public_key, user_handle;
   std::int32_t algorithm{};
@@ -153,6 +158,10 @@ class Guests {
   Guests(const Guests&) = delete;
   Guests& operator=(const Guests&) = delete;
   Guest identify(const std::string& token);
+  AccountResult register_account(const std::string& name, const std::string& password);
+  [[nodiscard]] AccountResult account_token(const std::string& name,
+                                            const std::string& password) const;
+  [[nodiscard]] bool has_account(const std::string& token) const;
   [[nodiscard]] bool has_passkey(const std::string& token) const;
   [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
   bool add_passkey(const Passkey& credential);

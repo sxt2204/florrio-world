@@ -25,6 +25,8 @@ npm start -- --host 0.0.0.0
 
 随后在其他设备访问 `http://服务器IP:8490/`。`--host` 也可指定本机的某个 IPv4 或 IPv6 地址；默认只监听 `127.0.0.1`。客户端的发现与 WebSocket 会跟随页面地址和端口。
 
+独立账号页位于 **`/register`**：输入用户名和密码注册，或用已注册的用户名密码查询 Account Token。注册时用户名直接保存为游戏的永久昵称，返回 `/?token=...` 登录链接。打开链接会先验证账号、将 token 写入 `localStorage.cp6_player_id`，再启动原版客户端；无效链接会停止启动，避免进入其他账号。详细规则见[账号注册与登录](docs/accounts.md)。
+
 ## 主要入口
 
 - [实施计划与进度](goals/README.md)：阶段目标、任务与验收记录。
@@ -35,6 +37,7 @@ npm start -- --host 0.0.0.0
 - [52618cae 迁移验收](reports/client-update-52618cae.md)：本次变化、迁移范围及实际验证报告（[8dc46ade](reports/client-update-8dc46ade.md) 等历史报告保持原身份）。
 - [内容目录](docs/catalog.md)、[世界地图](docs/world-maps.md)、[经济与配装](docs/economy.md)：主要玩法说明。
 - [小队、公会与聊天](docs/social.md)：原生社交入口、聊天命令、保存与结算规则。
+- [账号注册与登录](docs/accounts.md)：独立注册页、密码查询 Token 与登录链接。
 - [编码规范](docs/conventions.md)：开发约定。
 - [录像分析工具](tools/recording/README.md)：录制数据与 WebSocket 分析。
 

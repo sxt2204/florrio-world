@@ -186,7 +186,7 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
     );
     await t.test('local discovery and production routes are explicit', async () => {
       const page = await (await fetch(host.url)).text();
-      assert.ok(page.indexOf('/local.js') < page.indexOf('/client.js'));
+      assert.ok(page.indexOf('/local.js') < page.indexOf('/bootstrap.js'));
       const js = await fetch(host.url + 'client.js');
       assert.equal(
         createHash('sha256')

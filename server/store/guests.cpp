@@ -2,6 +2,7 @@
 
 #include "core/hash.hpp"
 #include "core/level_stats.hpp"
+#include "store/password.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -247,6 +248,12 @@ constexpr char migration_14[] =
     "activated_at REAL NOT NULL CHECK(activated_at>=0),"
     "streak INTEGER NOT NULL CHECK(typeof(streak)='integer' AND streak BETWEEN 1 AND 7));";
 
+constexpr char migration_15[] = "CREATE TABLE account_passwords("
+                                "account TEXT PRIMARY KEY REFERENCES profiles(account),"
+                                "scheme TEXT NOT NULL CHECK(scheme='scrypt/1'),"
+                                "salt TEXT NOT NULL CHECK(length(salt)=32),"
+                                "digest TEXT NOT NULL CHECK(length(digest)=64));";
+
 Bonus read_bonus(sqlite3* db, const std::string& token) {
   Statement query(db, "SELECT activated_at,streak FROM account_bonus WHERE account=?1");
   query.text(db, 1, token);
@@ -385,7 +392,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 14) {
+    if (schema > 15) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -397,7 +404,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 14) {
+    if (schema > 15) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -469,6 +476,11 @@ Guests::Guests(const std::filesystem::path& path) {
       record_migration(db_, 14, migration_14);
       execute(db_, "PRAGMA user_version=14");
     }
+    if (schema < 15) {
+      execute(db_, migration_15);
+      record_migration(db_, 15, migration_15);
+      execute(db_, "PRAGMA user_version=15");
+    }
     migration.commit();
   } catch (...) {
     sqlite3_close(db_);
@@ -506,6 +518,79 @@ Guest Guests::identify(const std::string& token) {
   transaction.commit();
   ensure_starter_locked(guest.token);
   return guest;
+}
+
+AccountResult Guests::register_account(const std::string& value, const std::string& password) {
+  if (!valid_nickname(value)) {
+    return {false, {}, {}, "invalid-name"};
+  }
+  if (!valid_password(password)) {
+    return {false, {}, {}, "invalid-password"};
+  }
+  // Password work must happen outside the shared store lock.
+  const auto verifier = hash_password(password);
+  std::lock_guard lock(mutex_);
+  const auto token = random_token();
+  {
+    Transaction transaction(db_);
+    Statement taken(db_, "SELECT account FROM profiles WHERE name=?1 COLLATE NOCASE");
+    taken.text(db_, 1, value);
+    if (taken.step(db_) == SQLITE_ROW) {
+      return {false, {}, {}, "name-taken"};
+    }
+    Statement guest(db_, "INSERT INTO guests(token) VALUES(?1)");
+    guest.text(db_, 1, token);
+    guest.step(db_);
+    Statement profile(db_, "INSERT INTO profiles(account,name,version) VALUES(?1,?2,1)");
+    profile.text(db_, 1, token);
+    profile.text(db_, 2, value);
+    profile.step(db_);
+    Statement credential(db_, "INSERT INTO account_passwords(account,scheme,salt,digest) "
+                              "VALUES(?1,'scrypt/1',?2,?3)");
+    credential.text(db_, 1, token);
+    credential.text(db_, 2, verifier.salt);
+    credential.text(db_, 3, verifier.digest);
+    credential.step(db_);
+    transaction.commit();
+  }
+  ensure_starter_locked(token);
+  return {true, token, value, {}};
+}
+
+AccountResult Guests::account_token(const std::string& value, const std::string& password) const {
+  if (!valid_nickname(value) || !valid_password(password)) {
+    return {false, {}, {}, "invalid-credentials"};
+  }
+  AccountResult result;
+  // Unknown names take the same password derivation path as registered names.
+  PasswordHash verifier{std::string(32, '0'), std::string(64, '0')};
+  {
+    std::lock_guard lock(mutex_);
+    Statement query(db_, "SELECT p.account,p.name,a.salt,a.digest FROM profiles p "
+                         "JOIN account_passwords a ON a.account=p.account "
+                         "WHERE p.name=?1 COLLATE NOCASE AND a.scheme='scrypt/1'");
+    query.text(db_, 1, value);
+    if (query.step(db_) == SQLITE_ROW) {
+      result.token = column_text(query.value, 0);
+      result.name = column_text(query.value, 1);
+      verifier = {column_text(query.value, 2), column_text(query.value, 3)};
+    }
+  }
+  if (!verify_password(password, verifier) || result.token.empty()) {
+    return {false, {}, {}, "invalid-credentials"};
+  }
+  result.success = true;
+  return result;
+}
+
+bool Guests::has_account(const std::string& token) const {
+  if (!bounded_text(token, 128)) {
+    return false;
+  }
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT 1 FROM profiles WHERE account=?1");
+  query.text(db_, 1, token);
+  return query.step(db_) == SQLITE_ROW;
 }
 
 bool Guests::has_passkey(const std::string& token) const {
