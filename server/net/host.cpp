@@ -72,9 +72,9 @@ struct Host {
   std::int64_t publish_elapsed{};
   std::uint64_t queue_overflows{}, projection_failures{};
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
-  Host(unsigned short port, std::filesystem::path database, std::string origin,
-       const florr::app::StartupIdentity& startup)
-      : listener(io, {asio::ip::address_v4::loopback(), port}), guests(database),
+  Host(const asio::ip::address& address, unsigned short port, std::filesystem::path database,
+       std::string origin, const florr::app::StartupIdentity& startup)
+      : listener(io, {address, port}), guests(database),
         world(florr::core::WorldInstanceId(1), startup.garden, 1, startup.content),
         router(world, startup.content),
         sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router,
@@ -620,6 +620,7 @@ void Connection::stop() {
 }
 int main(int argc, char** argv) {
   try {
+    std::string listen_ip = "127.0.0.1";
     unsigned port = 8491;
     std::string database;
     std::string data = "data";
@@ -633,7 +634,9 @@ int main(int argc, char** argv) {
       if (i + 1 >= argc) {
         throw std::runtime_error("Missing option value");
       }
-      if (argument == "--port") {
+      if (argument == "--host") {
+        listen_ip = argv[++i];
+      } else if (argument == "--port") {
         port = std::stoul(argv[++i]);
       } else if (argument == "--database") {
         database = argv[++i];
@@ -648,17 +651,24 @@ int main(int argc, char** argv) {
     if (port > 65535) {
       throw std::runtime_error("Invalid port");
     }
+    beast::error_code address_error;
+    const auto address = asio::ip::make_address(listen_ip, address_error);
+    if (address_error) {
+      throw std::runtime_error("Invalid listen IP address");
+    }
     const std::filesystem::path data_root = data;
     const auto identity = florr::app::load_identity(data_root);
     if (database.empty()) {
       database = (data_root / "local" / "guests.sqlite").string();
     }
     std::cout << florr::app::startup_record(identity) << std::endl;
-    Host host(static_cast<unsigned short>(port), database, origin, identity);
+    Host host(address, static_cast<unsigned short>(port), database, origin, identity);
     asio::signal_set signals(host.io, SIGINT, SIGTERM);
     signals.async_wait([&host](beast::error_code, int) { host.io.stop(); });
     host.accept();
-    std::cout << "{\"event\":\"listening\",\"port\":" << host.listener.local_endpoint().port()
+    std::cout << "{\"event\":\"listening\",\"host\":\""
+              << host.listener.local_endpoint().address().to_string()
+              << "\",\"port\":" << host.listener.local_endpoint().port()
               << ",\"build\":\"" << identity.client.build << "\",\"revision\":\""
               << florr::catalog::build_info().revision << "\"}" << std::endl;
     host.io.run();

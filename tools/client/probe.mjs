@@ -15,7 +15,10 @@ const { values } = parseArgs({
   },
 });
 if (values.url)
-  assert.equal(new URL(values.url).hostname, 'localhost', 'The original client requires localhost');
+  assert.ok(
+    ['http:', 'https:'].includes(new URL(values.url).protocol),
+    'Client probe requires HTTP(S)',
+  );
 const manifest = await verifyReference();
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const provenance = JSON.parse(
@@ -40,7 +43,9 @@ const report = {
 let browser, host;
 try {
   if (!values.url) host = await startWorldHost({ staticOnly: true });
-  browser = await launchBrowser(values.browser);
+  browser = await launchBrowser(values.browser, {
+    allowedHosts: values.url ? [new URL(values.url).hostname] : [],
+  });
   report.browserVersion = browser.version();
   const observed = await observedPage(browser, values.url || host.url);
   const { page, context } = observed;

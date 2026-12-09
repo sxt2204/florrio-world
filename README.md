@@ -14,7 +14,16 @@ npm run build
 npm start
 ```
 
-打开 **<http://localhost:8490/>**（请使用 `localhost`，直接访问 `127.0.0.1` 会停在 Loading）。默认存档为 `data/local/guests.sqlite`，端口可通过 `WORLD_PREVIEW_PORT` 修改。
+打开 **<http://localhost:8490/>** 或 **<http://127.0.0.1:8490/>**。默认存档为 `data/local/guests.sqlite`，端口可通过 `WORLD_PREVIEW_PORT` 或 `--port` 修改。
+
+允许局域网设备通过本机 IP 访问：
+
+```sh
+npm start -- --host 0.0.0.0
+# 也可使用环境变量：WORLD_PREVIEW_HOST=0.0.0.0 npm start
+```
+
+随后在其他设备访问 `http://服务器IP:8490/`。`--host` 也可指定本机的某个 IPv4 或 IPv6 地址；默认只监听 `127.0.0.1`。客户端的发现与 WebSocket 会跟随页面地址和端口。
 
 ## 主要入口
 

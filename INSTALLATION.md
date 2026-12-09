@@ -189,12 +189,12 @@ npm start
 
 如果克隆到其他位置，请使用实际目录。启动入口会自动启动 C++ 服务端并代理客户端连接，不需要另开终端手动启动 `world_host`。编译产物必须已存在；修改 C++ 源码后先执行 `npm run build`。
 
-- **访问地址**：必须使用 `http://localhost:8490/`。直接使用 `127.0.0.1` 会因原客户端主机名检查停在 Loading；也不要双击 `web/index.html` 打开。
-- **开始游戏**：按原版客户端提示使用游客流程；如果出现 Passkey 提示，选择原生的 Skip。当前版本尚不支持 Passkey。
+- **访问地址**：本机使用 `http://localhost:8490/` 或 `http://127.0.0.1:8490/`；其他设备通过下方的监听 IP 配置访问。请通过 HTTP 服务打开，不要双击 `web/index.html`。
+- **开始游戏**：按原版客户端提示使用游客流程；如果出现 Passkey 提示，可选择原生的 Skip。Passkey 使用说明见 [Passkey 注册与登录](docs/protocol/passkeys.md)，HTTP IP 页面使用游客流程。
 - **停止服务**：在运行 `npm start` 的终端按 `Ctrl+C`，入口会关闭本地代理及其 C++ 子进程。
 - **服务端存档**：默认位于项目内的 `data/local/guests.sqlite`，首次运行会创建。备份时先停止服务，再复制整个 `data/local/` 目录。游客身份还依赖浏览器本地数据，恢复数据库后应使用原浏览器配置及相同访问地址。
 - **WSL 文件位置**：例如 Linux 中的 `~/florrio-world/data/local/`；可在该目录执行 `explorer.exe .` 用 Windows 资源管理器打开。
-- **监听范围**：Node.js 入口绑定本机回环地址，本教程用于本机运行；当前入口没有用于局域网发布的监听地址选项。
+- **监听范围**：Node.js 入口默认绑定 `127.0.0.1`；通过 `--host` 或 `WORLD_PREVIEW_HOST` 可指定监听 IP。C++ 后端由入口代理，仍使用自动分配的回环端口。
 
 ### 修改端口
 
@@ -205,6 +205,24 @@ WORLD_PREVIEW_PORT=8492 npm start
 ```
 
 随后访问 `http://localhost:8492/`。这是浏览器访问的入口端口；C++ 后端由入口自动分配本机端口，无需另行设置。
+
+### 指定监听 IP，允许局域网访问
+
+```sh
+npm start -- --host 0.0.0.0 --port 8490
+```
+
+`0.0.0.0` 表示监听所有 IPv4 网卡。假设服务器的局域网 IP 为 `192.168.1.20`，其他设备访问 `http://192.168.1.20:8490/`。也可只监听该网卡：
+
+```sh
+npm start -- --host 192.168.1.20
+# 环境变量形式；命令行参数优先
+WORLD_PREVIEW_HOST=0.0.0.0 WORLD_PREVIEW_PORT=8490 npm start
+```
+
+IPv6 示例为 `npm start -- --host ::1`，访问 `http://[::1]:8490/`；监听所有 IPv6 网卡可使用 `--host ::`。浏览器、服务发现和 WebSocket 使用相同的页面地址与端口，客户端无需另填服务器 IP。
+
+如需直接运行 C++ 主机，其监听参数同样为 `build/world/native/world_host --host 127.0.0.1 --port 8491`。日常运行仍使用 `npm start`，由 Node 入口提供原版客户端资源。
 
 ### 验证安装
 
@@ -233,7 +251,7 @@ npm run test:wire
 | Boost 下载超时或失败 | 确认能访问 `archives.boost.io` 并重试构建；也可使用下方的离线压缩包方式。 |
 | `world_host` 无法启动、提示 `ENOENT` | 确认从项目根目录运行且已成功编译，检查 `build/world/native/world_host` 是否存在；Windows 用户按 WSL 路线执行。 |
 | `EADDRINUSE` | 入口端口已被占用，停止占用程序，或用 `WORLD_PREVIEW_PORT=8492 npm start` 切换端口。 |
-| 页面一直 Loading | 确认地址使用 `localhost`，终端中服务仍在运行；检查 `verify:reference` 结果及浏览器控制台错误。 |
+| 页面一直 Loading | 确认终端中服务仍在运行，使用当前启动入口提供的客户端；检查 `verify:reference` 结果及浏览器控制台错误。 |
 | 原版资源校验失败或缺失 | 恢复同一提交中的 `reference/` 文件，重新运行 `npm run verify:reference`；不能用其他版本的 JS / WASM 替换快照。 |
 | 编译进程因内存不足退出 | 使用 `cmake --build build/world/native --parallel 1` 降低并发。 |
 | WSL 中健康检查成功，但 Windows 浏览器打不开 | 先排除 Windows 上的同端口冲突、代理和 WSL localhost 转发配置问题，参考上面的 WSL 网络文档。 |

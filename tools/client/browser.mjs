@@ -4,12 +4,14 @@ import { observeNativeUi } from './native-ui.mjs';
 export const defaultBrowser =
   process.env.WORLD_BROWSER || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-export async function launchBrowser(executablePath = defaultBrowser) {
+export async function launchBrowser(executablePath = defaultBrowser, { allowedHosts = [] } = {}) {
+  const hosts = new Set(['localhost', '127.0.0.1', '::1', ...allowedHosts]);
   return chromium.launch({
     executablePath,
     args: [
       '--no-proxy-server',
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+      '--host-resolver-rules=MAP * ~NOTFOUND, ' +
+        [...hosts].map((host) => `EXCLUDE ${host}`).join(', '),
     ],
   });
 }

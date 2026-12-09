@@ -3,7 +3,7 @@ import { codecLayout } from './runtime-layout.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { root, verifyReference } from './verify.mjs';
@@ -50,7 +50,11 @@ const report = {
   },
   release: protocolRegistry.releaseStatus,
 };
-const browser = await launchBrowser();
+const localIPv4 = Object.values(networkInterfaces())
+  .flat()
+  .filter((address) => address.family === 'IPv4' && !address.internal)
+  .map((address) => address.address);
+const browser = await launchBrowser(undefined, { allowedHosts: localIPv4 });
 report.browser = browser.version();
 const devBinary = path.join(root, 'build/world/native/world_host_dev');
 let host;
@@ -294,6 +298,47 @@ const cases = {
       );
     } finally {
       await observed.context.close();
+    }
+  },
+  async 'W1-addresses'() {
+    const lan = localIPv4[0];
+    const addresses = [
+      { bind: '127.0.0.1', hostname: '127.0.0.1', name: 'loopback-ip' },
+      { bind: '0.0.0.0', hostname: lan || '127.0.0.1', name: 'lan-ip' },
+      { bind: '::1', hostname: '[::1]', name: 'ipv6' },
+    ];
+    for (const address of addresses) {
+      host = await startWorldHost({
+        host: address.bind,
+        nativeBinary: devBinary,
+        database: path.join(temporary, `${address.name}.sqlite`),
+      });
+      const url = new URL(host.url);
+      url.hostname = address.hostname;
+      const observed = await observedPage(browser, url.href);
+      try {
+        await guest(observed);
+        await ready(observed);
+        await waitVisibleWorld(observed.page);
+        const evidence = await capture(observed, `W1-addresses-${address.name}`);
+        assert.equal(evidence.runtime.loading, false);
+        assert.deepEqual(observed.external, []);
+        const sockets = evidence.runtime.observer.events.filter(
+          (event) => event.event === 'socket-create',
+        );
+        assert.ok(sockets.some((event) => event.url.endsWith('/world/socket/world-map-0')));
+        for (const event of sockets) {
+          const socket = new URL(event.url);
+          assert.equal(socket.host, url.host);
+          assert.equal(socket.protocol, 'ws:');
+        }
+        const { session } = await nativeSession();
+        assert.equal(session.playing, true);
+        assert.equal(session.unsupportedTypes, 0);
+      } finally {
+        await observed.context.close();
+        await host.close();
+      }
     }
   },
   async 'W1-chat'() {
