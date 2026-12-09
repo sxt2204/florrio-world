@@ -95,6 +95,8 @@ struct Client {
     std::uint8_t gaze{}, render_layer{}, style_flags{}, health{}, health_flags{}, collected{}, mob_state{};
     std::uint8_t petal_slot{}, petal_health{}, petal_flags{};
     std::uint32_t actions{};
+    std::uint32_t level{1};
+    std::uint32_t player_rarity{};
     std::uint16_t angle{}, recharge_progress{}, effect_flags{};
     bool full{}, arriving{}, player{}, petal{}, drop{}, native_web{};
     wire::Equipment equipment{};
@@ -169,6 +171,12 @@ struct Client {
       }
       field += encoded ^ tags::xor_mask;
       switch (field) {
+        case entity_field::player_level:
+          entity.level = reader.varuint();
+          break;
+        case entity_field::player_rarity:
+          entity.player_rarity = reader.varuint();
+          break;
         case entity_field::flower_flags:
           entity.actions = reader.varuint();
           break;
@@ -2118,7 +2126,9 @@ void equipment_visibility(const std::filesystem::path& path) {
   w::WorldInstance world(core::WorldInstanceId(15), garden(), 53, content_catalog());
   app::Sessions sessions(guests, &world);
   Client owner(sessions), viewer(sessions);
-  owner.identify();
+  const auto identity = guests.identify("").token;
+  guests.record_mob_defeat(identity, "level-visibility-xp", 1, 0, 1000);
+  owner.identify(identity);
   owner.send(requests({{1, client_command::ready, {1}}}));
   advance(world, owner);
   viewer.identify();
@@ -2130,6 +2140,14 @@ void equipment_visibility(const std::filesystem::path& path) {
       [&](const auto& entry) { return entry.second.player && entry.first != viewer_handle; });
   require(other != viewer.entities.end() && other->second.equipment[0].type == 1,
           "Another player must initially project their saved starter equipment");
+  const auto initial_level = world.player_level(owner.session.account());
+  require(initial_level > 1 && other->second.level == initial_level,
+          "Another player's initial projection must include their saved level");
+  world.enqueue_level(owner.session.account(), initial_level + 1);
+  advance(world, owner);
+  viewer.publish();
+  require(other->second.level == initial_level + 1,
+          "Another player's level change must reach existing viewers without respawning");
   require(other->second.render_layer == 16 && viewer.entities.at(viewer_handle).render_layer == 16 &&
               std::count_if(viewer.entities.begin(), viewer.entities.end(), [&](const auto& entry) {
                 const auto& petal = entry.second;
@@ -2156,6 +2174,41 @@ void equipment_visibility(const std::filesystem::path& path) {
   require(owner.entities.at(owner_handle).talents == wire::TalentBits{} &&
               other->second.talents == wire::TalentBits{},
           "Reset must clear retained world talent bits for every viewer");
+  require(other->second.player_rarity == 0, "Starter equipment must use the Common level color");
+  require(guests.pickup(identity, "level-color-rare", 1, 2).committed &&
+              guests.pickup(identity, "level-color-legendary", 5, 4).committed &&
+              guests.pickup(identity, "level-color-reserve", 1, 7).committed,
+          "Cannot seed level color equipment");
+  owner.send(requests({{5, client_command::equip_from_inventory, {0, 1, 2}},
+                       {6, client_command::equip_from_inventory, {1, 5, 4}},
+                       {7, client_command::equip_from_inventory, {10, 1, 7}}}));
+  advance(world, owner);
+  viewer.publish();
+  require(other->second.player_rarity == 4 && owner.entities.at(owner_handle).player_rarity == 4,
+          "Level color must use the highest active equipped rarity, excluding reserve slots");
+  // A newly entering viewer must receive the same rarity in its full baseline.
+  Client newcomer(sessions);
+  newcomer.identify();
+  newcomer.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, owner);
+  newcomer.publish();
+  require(std::any_of(newcomer.entities.begin(), newcomer.entities.end(), [&](const auto& entry) {
+    return entry.second.player && entry.second.level == initial_level + 1 &&
+           entry.second.player_rarity == 4;
+  }), "A new viewer must receive the equipped level color without waiting for an equipment delta");
+  owner.send(requests({{8, client_command::unequip_to_inventory, {1, 5, 4}}}));
+  advance(world, owner);
+  viewer.publish();
+  require(other->second.player_rarity == 2, "Unequipping the highest rarity must reveal the next rarity");
+  owner.send(requests({{9, client_command::unequip_to_inventory, {0, 1, 2}},
+                       {10, client_command::unequip_to_inventory, {2, 1, 0}},
+                       {11, client_command::unequip_to_inventory, {3, 1, 0}},
+                       {12, client_command::unequip_to_inventory, {4, 1, 0}}}));
+  advance(world, owner);
+  viewer.publish();
+  require(other->second.player_rarity == 0 &&
+              owner.entities.at(owner_handle).player_rarity == 0,
+          "An empty active loadout must return to Common even with a Super petal in reserve");
 }
 
 void mob_gallery_and_progression(const std::filesystem::path& path) {
@@ -2212,6 +2265,8 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
                 world.profile(player)->max_health == w::level_base_stats(2).health &&
                 world.profile(player)->damage == w::level_base_stats(2).body_damage,
             "Committed combat XP must update authoritative level health and body damage");
+    require(winner.entities.at(winner.diagnostic().at("entityHandle").as_integer()).level == 2,
+            "Combat level-up must update the native player component");
     require(winner.gallery.at(8) == 2,
             "Two real kills did not update the native Gallery slot");
     const auto fresh = guests.identify("").token;
@@ -2232,6 +2287,8 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
           "Fresh account profile did not restore Gallery counts after host restart");
   require(reconnect.experience == 26,
           "Rejoining with the same account must restore native profile XP after host restart");
+  require(reconnect.entities.at(reconnect.diagnostic().at("entityHandle").as_integer()).level == 2,
+          "Rejoining must restore the native player component's saved level");
   const auto body = sole_player(world).body;
   require(world.player_level(sole_player(world).account) == 2 &&
               world.profile(body)->max_health == w::level_base_stats(2).health &&

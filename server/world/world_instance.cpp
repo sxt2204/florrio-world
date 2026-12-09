@@ -1660,6 +1660,16 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
         (brain->second.lay_pause_until > elapsed_ || brain->second.defensive ? 2 : 0));
   }
   const auto talent = value->kind == EntityKind::player ? talent_stats(value->owner) : TalentEffects{};
+  auto rarity = value->rarity;
+  if (player) {
+    rarity = Rarity::common;
+    if (const auto* equipped = loadout(player->account)) {
+      for (std::size_t index = 0; index < talent.slots; ++index) {
+        if ((*equipped)[index].kind != Petal::none)
+          rarity = std::max(rarity, (*equipped)[index].rarity);
+      }
+    }
+  }
   const auto ready = second_chance_ready_.find(value->owner);
   const double second_chance_cooldown = value->kind == EntityKind::player &&
           ready != second_chance_ready_.end() && talent.second_chance_seconds > 0
@@ -1681,7 +1691,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                          value->owner,
                          value->petal,
                          value->mob,
-                         value->rarity,
+                         rarity,
                          value->owner_life,
                          value->radius,
                          player && player->attack,
@@ -1709,7 +1719,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                          talent.second_chance_seconds,
                          second_chance_cooldown,
                          talent.second_chance_cooldown,
-                         value->drop_count};
+                         value->drop_count,
+                         player ? player_level(player->account) : 1};
 }
 std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;

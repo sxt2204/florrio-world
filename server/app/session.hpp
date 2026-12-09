@@ -51,7 +51,7 @@ struct LogicalSession {
   std::map<std::uint32_t, Bytes> social_projection;
   std::map<std::uint32_t, std::string> guild_tag_projection;
   std::uint32_t guild_handle{}, squad_handle{};
-  std::vector<core::AccountId> squad_accounts;
+  std::vector<core::AccountId> squad_accounts, guild_accounts;
   store::SocialSettings social_settings;
   std::string whisper_reply;
   double chat_credit{8};
@@ -221,6 +221,7 @@ class Sessions {
   void accept_squad(LogicalSession& state);
   void match_squad(LogicalSession& state);
   void leave_squad(const std::string& identity);
+  std::vector<core::AccountId> guild_map_members(const LogicalSession& state) const;
   LogicalSession::PendingProjection project_social(LogicalSession& state);
   LogicalSession::PendingProjection project_guild_tags(LogicalSession& state);
   void prune();

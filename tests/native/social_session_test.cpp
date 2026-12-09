@@ -45,6 +45,8 @@ struct TemporaryDirectory {
 struct Message {
   std::string text, sender, account, whisper_target;
   std::uint32_t channel{};
+  std::uint32_t sender_flower{}, bubble_region{}, bubble_flower{}, level{};
+  std::optional<core::Vec2> bubble_position;
   bool chat{};
 };
 struct Consumer {
@@ -59,6 +61,12 @@ struct Consumer {
   std::size_t count(std::string_view fragment) const {
     return static_cast<std::size_t>(std::count_if(messages.begin(), messages.end(),
         [&](const Message& message) { return message.text.find(fragment) != std::string::npos; }));
+  }
+  const Message& message(std::string_view text) const {
+    const auto found = std::find_if(messages.begin(), messages.end(),
+        [&](const Message& value) { return value.text == text; });
+    if (found == messages.end()) throw std::runtime_error("Missing chat message " + std::string(text));
+    return *found;
   }
   void command(std::uint32_t id, wire::Reader& reader, bool apply) {
     if (id == server_command::notice) {
@@ -76,12 +84,12 @@ struct Consumer {
       require(reader.varuint() == 0, "Player chat must use a literal sender variant");
       message.sender = reader.cstring();
       message.account = reader.cstring();
-      (void)reader.u32();
+      message.sender_flower = reader.u32();
       (void)reader.cstring();
-      if (reader.u8()) { (void)reader.f32(); (void)reader.f32(); }
-      (void)reader.u32();
-      (void)reader.u32();
-      (void)reader.varuint();
+      if (reader.u8()) message.bubble_position = core::Vec2{reader.f32(), reader.f32()};
+      message.bubble_region = reader.u32();
+      message.bubble_flower = reader.u32();
+      message.level = reader.varuint();
       message.whisper_target = reader.cstring();
       if (apply) messages.push_back(std::move(message));
     } else if (id == server_command::identity) {
@@ -361,6 +369,37 @@ void squads_and_guilds(const std::filesystem::path& path) {
   require(alice->consumer.ack == alice->sequence && bob->consumer.ack == bob->sequence &&
               fifth->consumer.ack == fifth->sequence,
           "Native social controls did not advance their cumulative request receipts");
+}
+
+void singleton_squads(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  app::Sessions sessions(guests);
+  auto alice = named(sessions, guests, "Alice");
+  auto bob = named(sessions, guests, "Bobby");
+  auto eve = named(sessions, guests, "Evelyn");
+  auto dana = named(sessions, guests, "Dana");
+  auto fifth = named(sessions, guests, "Fifth");
+  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+  bob->control(client_command::squad_accept);
+  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Dana").bytes);
+  dana->control(client_command::squad_accept);
+  // A dissolved squad must not hold its last member or any unaccepted invites.
+  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Evelyn").bytes);
+  bob->control(client_command::squad_leave);
+  dana->control(client_command::squad_leave);
+  clear({alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()});
+  alice->chat("singleton-is-solo", 1);
+  eve->control(client_command::squad_accept);
+  drain({alice.get(), eve.get()});
+  require(alice->consumer.has("Not in a squad") && eve->consumer.has("squad no longer exists"),
+          "The last squad member or an invitation retained a dissolved squad");
+  fifth->control(client_command::squad_invite, wire::Writer{}.cstring("Alice").bytes);
+  alice->control(client_command::squad_accept);
+  clear({alice.get(), fifth.get()});
+  fifth->chat("new-squad-after-dissolution", 1);
+  drain({alice.get(), fifth.get()});
+  require(alice->consumer.has("new-squad-after-dissolution"),
+          "The last former squad member could not be invited to a new squad");
 }
 
 void settings_filtering_and_restart(const std::filesystem::path& path) {
@@ -729,6 +768,11 @@ void cross_map_channels(const std::filesystem::path& path) {
   auto bob = named(sessions, guests, "Bobby");
   auto remote = named(sessions, guests, "Remote");
   router.remember(remote->session.account(), desert);
+  alice->control(client_command::ready, {1});
+  bob->control(client_command::ready, {1});
+  remote->control(client_command::ready, {1});
+  garden.step(0.05);
+  desert.step(0.05);
   clear({alice.get(), bob.get(), remote.get()});
   alice->chat("local-map-boundary");
   alice->chat("map-channel-boundary", 4);
@@ -736,36 +780,98 @@ void cross_map_channels(const std::filesystem::path& path) {
   require(bob->consumer.has("local-map-boundary") && bob->consumer.has("map-channel-boundary") &&
               !remote->consumer.has("local-map-boundary") && !remote->consumer.has("map-channel-boundary"),
           "Local or map chat leaked across world ownership");
+  const auto& nearby = bob->consumer.message("local-map-boundary");
+  require(nearby.bubble_position && nearby.bubble_region == 32771 &&
+              nearby.bubble_flower != 0 && nearby.bubble_flower == nearby.sender_flower &&
+              nearby.level > 1,
+          "Nearby chat must attach the native overhead bubble to the sender's projected flower");
+  require(alice->consumer.message("local-map-boundary").bubble_position.has_value(),
+          "The sender must also see their own native overhead bubble");
   alice->chat("global-across-maps", 5);
   alice->chat("whisper-across-maps", 3, "Remote");
   drain({bob.get(), remote.get()});
   require(remote->consumer.has("global-across-maps") && remote->consumer.has("whisper-across-maps") &&
               bob->consumer.has("global-across-maps") && !bob->consumer.has("whisper-across-maps"),
           "Global/whisper delivery did not preserve cross-map scope");
+  for (const auto text : {"global-across-maps", "whisper-across-maps"}) {
+    const auto& message = remote->consumer.message(text);
+    require(!message.bubble_position && !message.bubble_region && !message.bubble_flower,
+            "Cross-map chat must not attach a bubble to an unrelated local flower handle");
+  }
+  drain({alice.get()});
+  require(alice->consumer.message("whisper-across-maps").bubble_position.has_value(),
+          "A cross-map whisper's sender echo must retain its local overhead bubble");
 
   // The local range follows authoritative flower positions, independently of
   // sharing one map. Move Bob beyond vision and bring him back without a new
   // account, socket, or map instance.
-  alice->control(client_command::ready, {1});
-  bob->control(client_command::ready, {1});
-  garden.step(0.05);
   clear({alice.get(), bob.get(), remote.get()});
   const auto* bob_player = garden.players().find_account(bob->session.account());
   require(bob_player && bob_player->body.valid(), "Cannot spawn the local chat distance fixture");
   garden.bodies().find(bob_player->body)->position = {6500, 6500};
+  garden.step(0.05);
+  drain({alice.get(), bob.get()});
   alice->chat("far-local-filter");
   alice->chat("far-map-delivered", 4);
   drain({bob.get(), remote.get()});
   require(!bob->consumer.has("far-local-filter") && bob->consumer.has("far-map-delivered") &&
               !remote->consumer.has("far-map-delivered"),
           "Local range and map channel range were conflated");
+  require(!bob->consumer.message("far-map-delivered").bubble_position,
+          "Map chat from a flower outside the recipient's projection must not create an overhead bubble");
   const auto* alice_player = garden.players().find_account(alice->session.account());
   require(alice_player && alice_player->body.valid(), "Nearby chat sender has no authoritative flower");
   garden.bodies().find(bob_player->body)->position = garden.bodies().find(alice_player->body)->position;
+  garden.step(0.05);
+  drain({alice.get(), bob.get()});
   alice->chat("nearby-again");
   drain({bob.get()});
   require(bob->consumer.has("nearby-again"), "Nearby chat did not resume after moving back in range");
+  require(bob->consumer.message("nearby-again").bubble_position.has_value(),
+          "Overhead bubbles must resume when the sender's flower returns to the projection");
 }
+void distant_guild_members(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
+      std::filesystem::path(WORLD_SOURCE_ROOT) / "data/catalog/catalog.json"));
+  world::WorldInstance garden(core::WorldInstanceId(1), map("garden"), 1, catalog);
+  world::WorldInstance desert(core::WorldInstanceId(2), map("desert"), 2, catalog);
+  app::WorldRouter router(garden, catalog);
+  app::Sessions sessions(guests, &garden, "social-test/1", &router);
+  auto alice = named(sessions, guests, "Alice");
+  auto bob = named(sessions, guests, "Bobby");
+  alice->control(client_command::ready, {1});
+  bob->control(client_command::ready, {1});
+  garden.step(0.05);
+  const auto bob_body = garden.players().find_account(bob->session.account())->body;
+  garden.bodies().find(bob_body)->position = {6500, 6500};
+  for (unsigned step = 0; step < 80; ++step) garden.step(0.05);
+  const auto count = [&] {
+    alice->poll();
+    return core::parse_json(alice->session.diagnostic()).at("wireEntities").as_integer();
+  };
+  const auto solo_count = count();
+  require(guests.create_guild(alice->identity, "Flowers", "FL").committed &&
+              guests.invite_guild(alice->identity, bob->identity).committed &&
+              guests.accept_guild(bob->identity).committed,
+          "Cannot create distant guild fixture");
+  require(count() == solo_count + 1,
+          "A distant same-map guild member must project exactly one flower beyond vision");
+  router.remember(bob->session.account(), desert);
+  require(count() == solo_count,
+          "Guild map markers must follow authoritative map ownership before the traveler publishes");
+  router.remember(bob->session.account(), garden);
+  require(count() == solo_count + 1, "A returning guild member did not regain their map marker");
+  require(guests.leave_guild(bob->identity).committed, "Cannot leave the guild fixture");
+  require(count() == solo_count, "A former guild member retained minimap interest");
+  require(guests.invite_guild(alice->identity, bob->identity).committed &&
+              guests.accept_guild(bob->identity).committed,
+          "Cannot rejoin the guild fixture");
+  require(count() == solo_count + 1, "Rejoining the guild failed to restore its map marker");
+  bob->session.disconnect();
+  require(count() == solo_count, "An offline guild member retained a distant map marker");
+}
+
 void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
@@ -806,6 +912,36 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   router.remember(bob->session.account(), desert);
   require(sessions.reward_squad(alice->session.account()).size() == 1,
           "Reward sharing retained a squad member after authoritative map ownership changed");
+  bob->poll();
+  alice->poll();
+  require(sessions.reward_squad(alice->session.account()).empty() &&
+              sessions.reward_squad(bob->session.account()).empty(),
+          "Changing maps must remove the traveler and dissolve a one-member squad");
+  // Return and form a three-person squad. A voluntary game exit removes only
+  // its departing member; the remaining pair stays together.
+  router.remember(bob->session.account(), garden);
+  bob->poll();
+  auto eve = named(sessions, guests, "Evelyn");
+  eve->control(client_command::ready, {1});
+  garden.step(0.05);
+  garden.bodies().find(bob_body)->position = origin;
+  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+  bob->control(client_command::squad_accept);
+  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Evelyn").bytes);
+  eve->control(client_command::squad_accept);
+  require(sessions.reward_squad(alice->session.account()).size() == 3,
+          "Cannot re-form the voluntary-exit squad fixture");
+  bob->control(client_command::leave_run);
+  garden.step(0.05);
+  drain({alice.get(), bob.get(), eve.get()});
+  require(sessions.reward_squad(alice->session.account()).size() == 2 &&
+              sessions.reward_squad(bob->session.account()).empty(),
+          "Voluntarily leaving the game must remove only the departing squad member");
+  eve->control(client_command::leave_run);
+  garden.step(0.05);
+  drain({alice.get(), eve.get()});
+  require(sessions.reward_squad(alice->session.account()).empty(),
+          "Voluntarily leaving a two-member squad must free the survivor");
 
   // A map change retires the old world projection while a pooled successor
   // still needs any unread social effect, under the effect's original tick.
@@ -837,12 +973,14 @@ int main() {
     native_request_boundaries();
     channel_delivery(temporary.path / "channels.sqlite");
     squads_and_guilds(temporary.path / "groups.sqlite");
+    singleton_squads(temporary.path / "singletons.sqlite");
     settings_filtering_and_restart(temporary.path / "settings.sqlite");
     validation_and_flood(temporary.path / "validation.sqlite");
     pooled_handoff(temporary.path / "handoff.sqlite");
     replaced_document(temporary.path / "replacement.sqlite");
     automatic_squads(temporary.path / "automatic.sqlite");
     cross_map_channels(temporary.path / "maps.sqlite");
+    distant_guild_members(temporary.path / "guild-minimap.sqlite");
     distant_squad_and_transfer_replay(temporary.path / "minimap-transfer.sqlite");
     std::cout << "Social channels, membership, validation, duplicate requests and pooled replay passed\n";
   } catch (const std::exception& error) {

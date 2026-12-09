@@ -128,6 +128,20 @@ std::vector<core::AccountId> Sessions::reward_squad(core::AccountId account) con
   result.erase(std::unique(result.begin(), result.end()), result.end());
   return result;
 }
+std::vector<core::AccountId> Sessions::guild_map_members(const LogicalSession& state) const {
+  std::vector<core::AccountId> result;
+  if (!state.playing || !state.world) return result;
+  if (const auto guild = guests_.guild(state.identity)) {
+    for (const auto& member : guild->members) {
+      const auto player = online(member.account);
+      if (!player || !player->playing) continue;
+      const auto* world = router_ ? router_->world_for(player->account) : player->world;
+      if (world == state.world) result.push_back(player->account);
+    }
+  }
+  std::sort(result.begin(), result.end());
+  return result;
+}
 std::optional<std::string> Sessions::social_target(std::string_view target) const {
   target = trim(target);
   if (!target.empty() && target.front() == '@') target.remove_prefix(1);
@@ -271,7 +285,9 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
     const auto flower = recipient->world == state.world
                             ? recipient->wire_handles.find(state.body) : recipient->wire_handles.end();
     chat.sender_flower = flower == recipient->wire_handles.end() ? 0 : flower->second;
-    chat.recipient_flower = recipient->playing ? recipient->entity_handle : 0;
+    chat.bubble_position = state.playing && chat.sender_flower
+                               ? std::optional{social_position(state)} : std::nullopt;
+    chat.bubble_region = chat.bubble_position ? 32771 : 0;
     queue_social(*recipient, wire::chat_message_command(chat));
     if (channel == 3) recipient->whisper_reply = core::sha256_hex("passkey-user/1:" + state.identity);
     ++delivered;
@@ -280,7 +296,8 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
     if (!delivered) social_notice(state, "Whisper target is unavailable.");
     else {
       chat.sender_flower = state.playing ? state.entity_handle : 0;
-      chat.recipient_flower = 0;
+      chat.bubble_position = state.playing ? std::optional{social_position(state)} : std::nullopt;
+      chat.bubble_region = chat.bubble_position ? 32771 : 0;
       queue_social(state, wire::chat_message_command(chat));
     }
   }
@@ -423,7 +440,12 @@ void Sessions::leave_squad(const std::string& identity) {
     if (auto recipient = online(member)) social_notice(*recipient, guests_.name(identity) + " has left the squad.");
   }
   std::erase_if(squad_invites_, [&](const auto& entry) { return entry.second.inviter == identity; });
-  if (members.empty()) {
+  if (members.size() < 2) {
+    for (const auto& member : members) {
+      squad_members_.erase(member);
+      if (auto player = online(member))
+        player->squad_auto_after = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    }
     squads_.erase(id);
     std::erase_if(squad_invites_, [&](const auto& entry) { return entry.second.squad == id; });
   }
@@ -619,6 +641,13 @@ LogicalSession::PendingProjection Sessions::project_social(LogicalSession& state
       value.member_flags[index] = 1 | (member.account == guild->leader ? 2 : 0) | (player ? 4 | 32 : 0);
       value.member_maps[index] = player && player->world
                                     ? wire::map_resource_kind(player->world->map().map_id()) : 0;
+      if (player && state.world &&
+          std::binary_search(state.guild_accounts.begin(), state.guild_accounts.end(), player->account)) {
+        if (const auto* flower = state.world->players().find_account(player->account)) {
+          if (const auto handle = state.wire_handles.find(flower->body); handle != state.wire_handles.end())
+            value.member_flowers[index] = handle->second;
+        }
+      }
     }
     changed(22, wire::social_guild_delta(state.guild_handle, value));
   } else remove(22, state.guild_handle);
@@ -627,18 +656,20 @@ LogicalSession::PendingProjection Sessions::project_social(LogicalSession& state
     if (!state.squad_handle) state.squad_handle = state.allocate_handle();
     wire::SocialSquadProjection value;
     const auto& members = squads_.at(membership->second).members;
-    for (std::size_t index = 0; index < std::min(members.size(), wire::squad_capacity); ++index) {
-      const auto& identity = members[index];
+    std::size_t index{};
+    for (const auto& identity : members) {
+      if (identity == state.identity) continue;
+      if (index == wire::squad_capacity) break;
       auto player = online(identity);
       value.member_names[index] = player ? display_name(*player) : guests_.name(identity);
       if (const auto guild = guests_.guild(identity)) value.member_guild_tags[index] = guild->tag;
       value.member_ids[index] = social_id(identity);
       if (player && player->playing && player->world == state.world) {
-        if (identity == state.identity) value.member_flowers[index] = state.entity_handle;
-        else if (const auto flower = state.wire_handles.find(player->body); flower != state.wire_handles.end())
+        if (const auto flower = state.wire_handles.find(player->body); flower != state.wire_handles.end())
           value.member_flowers[index] = flower->second;
       }
       value.member_flags[index] = 1;
+      ++index;
     }
     changed(23, wire::social_squad_delta(state.squad_handle, value));
   } else remove(23, state.squad_handle);

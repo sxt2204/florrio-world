@@ -126,6 +126,21 @@ inline std::vector<std::uint8_t> basic_appearance_delta(const BasicEntity& entit
       .cstring(protocol::entity_field::name_metadata, "").finish();
 }
 
+// The original player component defaults to level 1 until field 4 is projected.
+inline std::vector<std::uint8_t> player_level_delta(std::uint32_t handle, std::uint32_t level) {
+  if (!handle || !level || level > 200) {
+    throw std::runtime_error("Invalid player level projection");
+  }
+  return SparseEntity(handle).varuint(protocol::entity_field::player_level, level).finish();
+}
+
+inline std::vector<std::uint8_t> player_rarity_delta(std::uint32_t handle, std::uint32_t rarity) {
+  if (!handle || rarity > 9) {
+    throw std::runtime_error("Invalid player rarity projection");
+  }
+  return SparseEntity(handle).varuint(protocol::entity_field::player_rarity, rarity).finish();
+}
+
 // The flower_flags/gaze fields update the original flower state. Its renderer
 // uses action flags (attack=1, defend=2), and converts gaze to radians using
 // 2*pi/255, independently of body rotation. Effect tints use effect_flags.

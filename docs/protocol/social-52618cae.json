@@ -80,6 +80,14 @@
     "squad": 23
   },
   "entityFields": {
+    "player_level": {
+      "id": 4,
+      "type": "varuint"
+    },
+    "player_rarity": {
+      "id": 5,
+      "type": "varuint"
+    },
     "squad_invite": {
       "id": 46,
       "type": "optional_string"
@@ -111,6 +119,10 @@
     "guild_member_maps": {
       "id": 77,
       "type": "indexed_varuint100"
+    },
+    "guild_member_flowers": {
+      "id": 79,
+      "type": "indexed_u32_100"
     },
     "guild_tag": {
       "id": 80,
@@ -157,18 +169,48 @@
         "CString sender permanent/public account name",
         "typedI sender flower handle",
         "CString raw message",
-        "bool optional-effect=false",
-        "typedI recipient flower handle",
-        "typedI reserved=0",
+        "bool overhead bubble present",
+        "if bubble present: f32 world x, f32 world y",
+        "typedI bubble map region handle (0 when absent)",
+        "typedI bubble attached sender flower handle (0 when absent)",
         "varuint sender level",
         "CString whisper target display label"
       ],
-      "booleanAlignment": "Each non-boolean reader resets the bit cursor and consumes the pending boolean byte. The two false booleans occupy separate bytes.",
+      "booleanAlignment": "Each non-boolean reader resets the bit cursor and consumes the pending boolean byte. The two optional effects occupy separate boolean bytes.",
       "variantPolicy": "Only literal tag0 is emitted; arbitrary player text is never interpreted as a localization template.",
-      "typedI": "write ROTL17(raw uint32), original reader uses ROTL15 (ROTR17)"
+      "typedI": "write ROTL17(raw uint32), original reader uses ROTL15 (ROTR17)",
+      "bubblePolicy": "Enable only when the sender is playing in the recipient's world and its flower has a recipient-local projection handle. Cross-map and unprojected senders retain ordinary chat without attaching to unrelated local entities.",
+      "bubbleConsumerEvidence": {
+        "dispatcher": "f2418 1-based instructions38849..38872 requires the optional position and matching native map-region handle; instructions38994..39004 copy the attached flower and position into the chat entry's bubble object.",
+        "renderer": "f2242 reads the chat entry bubble flag at+1628 and attached flower at+1616, resolves the flower transform/radius, and renders above its head with the original fade.",
+        "browserTest": "tools/client/social-test.mjs",
+        "browserCapture": "reports/local/social/chat-overhead.png"
+      }
     }
   },
   "fieldEvidence": {
+    "player_level": {
+      "id": 4,
+      "function": 1568,
+      "instructionStart": 28132,
+      "instructionEnd": 28458,
+      "component": 2,
+      "getter": 650,
+      "componentOffset": 12,
+      "destinationType": "u16",
+      "nativeProbe": "player-level-original-component-and-updates"
+    },
+    "player_rarity": {
+      "id": 5,
+      "function": 1568,
+      "instructionStart": 28460,
+      "instructionEnd": 28742,
+      "component": 2,
+      "getter": 650,
+      "componentOffset": 14,
+      "destinationType": "u8",
+      "nativeProbe": "player-rarity-original-component-and-updates"
+    },
     "squad_invite": {
       "id": 46,
       "function": 1568,
@@ -240,6 +282,17 @@
       "component": 22,
       "componentOffset": 2956,
       "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_member_flowers": {
+      "id": 79,
+      "function": 1568,
+      "instructionStart": 43538,
+      "instructionEnd": 44239,
+      "component": 22,
+      "componentOffset": 3568,
+      "stride": 12,
+      "destinationType": "intrusive entity reference resolved from a rotated u32 handle via f608",
+      "nativeProbe": "guild-flower-references-clear-delete-and-relink"
     },
     "guild_tag": {
       "id": 80,
@@ -428,6 +481,9 @@
     }
   },
   "uiConsumerEvidence": {
+    "player_level": "f650 initializes player+12 to1. f1247 1-based instructions797..807 reads that u16 into the native HUD level value at+56; field4 updates it for both initial projection and subsequent level changes.",
+    "player_rarity": "f1247 1-based instructions690..692 reads player+14; instructions809..823 index the RGB rarity palette4423008 with rarity*3 and copy it into appearance+68..70 for the flower's level label.",
+    "guild_member_flowers": "f2242 1-based instructions15527..15635 iterate guild+3568 with stride12 for occupied slots (flags at+2444). The resolved entity must have player+68; the followed flower is skipped, and its transform+84 is passed to f870 with the native guild marker RGB at442968.",
     "guild_name": "f3969 instruction166899 copies component+2432 to header text5990580",
     "guild_tag": "f3969 instruction166906 reads component+5168 and formats [%s] at402446 to header5990632",
     "guild_motd": "f3969 instruction167067 onwards reads component+2944, replaces <n/> with newline and writes text6223584; f3807 also gates MOTD section on its empty state",
@@ -461,21 +517,16 @@
     "flower_guild_tag": "f1247 zero-based instructions744..770 copies name component+24 (field59) to appearance+48; f1554 instructions1467..1476 passes appearance+48 through [%.*s] at402439. Send the plain guild tag to field59."
   },
   "unemittedFields": {
-    "79": {
-      "type": "compound indexed array",
-      "componentOffset": 3568,
-      "reason": "Member locations/state compound format is not recovered."
-    },
     "82": {
       "type": "string",
       "componentOffset": 6780,
       "reason": "Semantics unresolved; unused by current projection."
     }
   },
-  "lifecycle": "Guild and squad projection entities are private to each recipient. Deleting an entity removes its native component collection entry; clearing arrays leaves membership UI present. Invitations live on the existing view entity.",
+  "lifecycle": "Guild and squad projection entities are private to each recipient. The squad roster excludes the recipient, whose own HUD is drawn independently, and packs teammates into the leading slots while clearing unused slots. Leaving play or changing maps removes squad membership; fewer than two remaining members dissolves the squad and its invitations. Guild flower references include only online, playing members in the same authoritative world, retaining distant flower bodies beyond ordinary vision. Deleting a flower clears its intrusive guild reference; deleting a private social entity removes its native component collection entry. Clearing arrays alone leaves membership UI present. Invitations live on the existing view entity.",
   "limitations": [
     "Native probe executes original parsing and verifies memory plus deletion semantics. It does not establish world chat routing, persistence rules, invitations permissions, or the UI appearance; those require separate server tests/browser captures.",
     "Some member flag bits and unused guild fields remain under investigation.",
-    "No REA provider ran in this environment; the evidence is a local static extraction plus export-only execution harness."
+    "REA inspect_wasm_artifact validated the frozen artifact with WABT1.0.42 (ev_39ebec602e5a25e641dc14415ce881be44fa7b57e9cbf792e4b71fdf650054da). Semantic findings use local static extraction, the export-only execution harness, and separate original-client browser captures."
   ]
 }

@@ -389,6 +389,14 @@
     "squad": 23
   },
   "entityFields": {
+    "player_level": {
+      "id": 4,
+      "type": "varuint"
+    },
+    "player_rarity": {
+      "id": 5,
+      "type": "varuint"
+    },
     "health_flags": {
       "id": 3,
       "type": "B"
@@ -608,6 +616,10 @@
     "guild_member_maps": {
       "id": 77,
       "type": "indexed_varuint100"
+    },
+    "guild_member_flowers": {
+      "id": 79,
+      "type": "indexed_u32_100"
     },
     "guild_tag": {
       "id": 80,

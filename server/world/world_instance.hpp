@@ -308,6 +308,7 @@ struct WorldEntityView {
   double second_chance_cooldown_remaining{};
   double second_chance_cooldown_duration{};
   std::uint32_t drop_count{1};
+  std::uint32_t level{1};
 };
 
 struct PetalStateView {

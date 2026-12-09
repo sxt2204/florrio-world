@@ -510,6 +510,8 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(death_source_record(state));
     }
     if (entity.kind == Kind::player) {
+      records.push_back(wire::player_level_delta(handle, entity.level));
+      records.push_back(wire::player_rarity_delta(handle, content::client_rarity(entity.rarity)));
       if (const auto status = projected_second_chance(entity))
         records.push_back(wire::talent_status_delta(handle, 1, status));
       records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing,
@@ -533,12 +535,13 @@ double world_interest_radius(const LogicalSession& state) {
 std::vector<world::WorldEntityView> world_interest_entities(const LogicalSession& state,
                                                          core::Vec2 center) {
   auto entities = state.world->entities_in_interest(center, world_interest_radius(state));
-  // The native squad minimap resolves field83 through the flower transform,
-  // including teammates beyond ordinary vision. Keep only their flower bodies.
-  for (const auto account : state.squad_accounts) {
-    const auto* player = state.world->players().find_account(account);
-    if (player && player->body.valid()) {
-      if (auto flower = state.world->view(player->body)) entities.push_back(std::move(*flower));
+  // Native squad/guild minimap references need flower transforms beyond vision.
+  for (const auto* accounts : {&state.squad_accounts, &state.guild_accounts}) {
+    for (const auto account : *accounts) {
+      const auto* player = state.world->players().find_account(account);
+      if (player && player->body.valid()) {
+        if (auto flower = state.world->view(player->body)) entities.push_back(std::move(*flower));
+      }
     }
   }
   std::erase_if(entities, [&](const auto& entity) {
@@ -628,6 +631,12 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       continue;
     }
     if (entity.kind == world::EntityKind::player) {
+      if (last->level != entity.level) {
+        records.push_back(wire::player_level_delta(handle, entity.level));
+      }
+      if (last->rarity != entity.rarity) {
+        records.push_back(wire::player_rarity_delta(handle, content::client_rarity(entity.rarity)));
+      }
       const auto talents = projected_talents(state, entity);
       if (const auto prior = state.last_talents.find(entity.id);
           prior == state.last_talents.end() || prior->second != talents) {
@@ -1049,6 +1058,9 @@ void Session::leave_world() {
   if (state_->entity_handle > std::numeric_limits<std::uint32_t>::max() - 32768) {
     throw std::runtime_error("Player wire generation exhausted");
   }
+  sessions_.leave_squad(state_->identity);
+  state_->squad_accounts.clear();
+  state_->guild_accounts.clear();
   if (auto* world = state_->world; world != nullptr) {
     world->enqueue_leave(core::ConnectionId(state_->control_connection), sim::LeaveKind::voluntary);
     const auto spawn = world->spawn_point();
@@ -1724,6 +1736,8 @@ void Session::sync_world() {
     persist_world_progress();
     return;
   }
+  sessions_.leave_squad(state_->identity);
+  state_->squad_accounts.clear();
   if (!state_->playing) {
     for (const auto& [entity, handle] : state_->wire_handles) {
       (void)entity;
@@ -2369,6 +2383,7 @@ Result Session::tick_projection() {
   }
   sync_world();
   state_->squad_accounts = sessions_.reward_squad(state_->account);
+  state_->guild_accounts = sessions_.guild_map_members(*state_);
   if (state_->publisher_connection != connection_) {
     return resume_world();
   }

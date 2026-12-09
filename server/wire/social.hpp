@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/math.hpp"
 #include "entity_record.hpp"
 
 #include <array>
@@ -14,7 +15,8 @@ namespace florr::wire {
 struct SocialChat {
   std::uint32_t channel{};  // 0 local, 1 squad, 2 guild, 3 whisper, 4 map, 5 global.
   std::string message, sender_name, sender_account;
-  std::uint32_t sender_flower{}, recipient_flower{}, level{};
+  std::uint32_t sender_flower{}, bubble_region{}, level{};
+  std::optional<core::Vec2> bubble_position;
   std::string whisper_target;
 };
 
@@ -31,7 +33,7 @@ struct SocialSquadProjection {
 
 struct SocialGuildProjection {
   std::array<std::string, guild_capacity> member_names{}, member_accounts{};
-  std::array<std::uint32_t, guild_capacity> member_ids{};
+  std::array<std::uint32_t, guild_capacity> member_ids{}, member_flowers{};
   std::array<std::uint8_t, guild_capacity> member_flags{};
   std::array<std::uint16_t, guild_capacity> member_maps{};
   std::string name, tag, motd, leader;
@@ -111,6 +113,7 @@ inline std::vector<std::uint8_t> social_guild_delta(
                             out.varuint(map);
                           });
   });
+  social_detail::integers(entity, protocol::entity_field::guild_member_flowers, value.member_flowers);
   entity.field(protocol::entity_field::guild_leader, [&](Writer& writer) { social_detail::string(writer, value.leader); });
   social_detail::strings(entity, protocol::entity_field::guild_member_accounts, value.member_accounts);
   return entity.finish();
@@ -137,19 +140,29 @@ inline std::vector<std::uint8_t> social_invites_delta(
 // Frozen 52618cae f2418 case76 -> the native chat ring. Both variants use
 // literal-string tag0: player input must never enter the localization parser.
 // Packed booleans are aligned by the following non-boolean field. The two
-// absent optional effects therefore occupy separate bytes in this layout.
+// optional effects therefore occupy separate bytes in this layout. The second
+// effect is the overhead bubble: position, map region, then attached flower.
 inline std::vector<std::uint8_t> chat_message_command(const SocialChat& chat) {
   if (chat.channel > 5 || chat.message.size() > 512 || chat.sender_name.size() > 96 ||
       chat.sender_account.size() > 128 || chat.whisper_target.size() > 128) {
     throw std::runtime_error("Invalid social chat projection");
   }
-  return Writer{}.varuint(protocol::server_command::chat)
+  if (chat.bubble_position && (!chat.bubble_position->finite() || !chat.bubble_region)) {
+    throw std::runtime_error("Invalid social chat bubble");
+  }
+  Writer writer;
+  writer.varuint(protocol::server_command::chat)
       .u8(0).varuint(chat.channel)
       .varuint(0).cstring(chat.message)
       .varuint(0).cstring(chat.sender_name)
       .cstring(chat.sender_account).u32(chat.sender_flower)
-      .cstring(chat.message).u8(0)
-      .u32(chat.recipient_flower).u32(0)
+      .cstring(chat.message).u8(chat.bubble_position ? 1 : 0);
+  if (chat.bubble_position) {
+    writer.f32(static_cast<float>(chat.bubble_position->x))
+        .f32(static_cast<float>(chat.bubble_position->y));
+  }
+  return writer.u32(chat.bubble_region)
+      .u32(chat.bubble_position ? chat.sender_flower : 0)
       .varuint(chat.level).cstring(chat.whisper_target).bytes;
 }
 

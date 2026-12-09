@@ -156,8 +156,10 @@ await run('six-chat-channels-and-aligned-boundaries', async () => {
   for (let channel = 0; channel < 6; ++channel) {
     const message = '你好🌸 channel-' + channel;
     const expected = Buffer.concat([leb(spec.serverCommands.chat), byte(0), leb(channel), leb(0), string(message),
-      leb(0), string('Sender中文'), string('a'.repeat(64)), u32(32769), string(message), byte(0),
-      u32(channel === 3 ? 32770 : 0), u32(0), leb(25), string(channel === 3 ? 'Target中文' : '')]);
+      leb(0), string('Sender中文'), string('a'.repeat(64)), u32(32769), string(message),
+      ...(channel % 2 === 0 ? [byte(1), f32(123.25), f32(-456.75), u32(32771), u32(32769)]
+        : [byte(0), u32(0), u32(0)]),
+      leb(25), string(channel === 3 ? 'Target中文' : '')]);
     const input = writerFixtures ? cppBytes('chat' + channel) : expected;
     assert.deepEqual(input, expected, 'C++ chat writer matches the independently recovered layout');
     new Uint8Array(state.e.Nf.buffer).set(Buffer.concat([input, Buffer.from([127, 127, 127])]), inputAt);
@@ -169,6 +171,66 @@ await run('six-chat-channels-and-aligned-boundaries', async () => {
     messages.push({ channel, inputHex: input.toString('hex'), expectedConsumed: input.length, consumed, bitOffset });
   }
   return { messages };
+});
+await run('player-level-original-component-and-updates', async () => {
+  const state = await make(), handle = 32769, levels = [];
+  assert.equal(spec.entityFields.player_level.id, 4);
+  enqueue(state, snapshot([full(handle)], 1));
+  for (const [index, level] of [1, 25, 200].entries()) {
+    const expected = sparse(handle, [[4, leb(level)]]);
+    const record = writerFixtures ? cppBytes('level' + level) : expected;
+    assert.deepEqual(record, expected);
+    enqueue(state, snapshot([record], index + 2));
+    const component = get(state, pointer(state, handle) + 68);
+    assert(component, 'Original reader installed the player component');
+    const observed = view(state).getUint16(component + 12, true);
+    assert.equal(observed, level);
+    levels.push({ sent: level, observed });
+  }
+  return { component: 2, offset: 12, levels };
+});
+await run('player-rarity-original-component-and-updates', async () => {
+  const state = await make(), handle = 32769, rarities = [];
+  assert.equal(spec.entityFields.player_rarity.id, 5);
+  enqueue(state, snapshot([full(handle)], 1));
+  for (const [index, rarity] of [0, 4, 9, 0].entries()) {
+    const expected = sparse(handle, [[5, leb(rarity)]]);
+    const record = writerFixtures ? cppBytes('rarity' + rarity) : expected;
+    assert.deepEqual(record, expected);
+    enqueue(state, snapshot([record], index + 2));
+    const component = get(state, pointer(state, handle) + 68);
+    assert(component, 'Original reader installed the player component');
+    const observed = view(state).getUint8(component + 14);
+    assert.equal(observed, rarity);
+    rarities.push({ sent: rarity, observed });
+  }
+  return { component: 2, offset: 14, rarities };
+});
+await run('guild-flower-references-clear-delete-and-relink', async () => {
+  const state = await make(), handle = 32769;
+  assert.equal(spec.entityFields.guild_member_flowers.id, 79);
+  enqueue(state, snapshot([full(32771), full(32772)], 1));
+  const record = sparse(handle, [[79, indexed([[1, u32(32771)], [100, u32(32772)]])]], [22]);
+  enqueue(state, snapshot([record], 2));
+  const guild = state.e.probe_guild(pointer(state, handle));
+  const read = index => {
+    const entity = get(state, guild + 3568 + index * 12);
+    return entity ? get(state, entity + 28) : 0;
+  };
+  assert.deepEqual([read(0), read(99)], [32771, 32772]);
+  enqueue(state, snapshot([sparse(handle, [[79, indexed([[1, u32(0)]])]])], 3));
+  assert.deepEqual([read(0), read(99)], [0, 32772], 'Clearing one reference preserves other slots');
+  enqueue(state, snapshot([], 4, [32772]));
+  assert.equal(read(99), 0, 'Deleting the flower clears its native intrusive guild reference');
+  const replacement = 32772 + 32768;
+  enqueue(state, snapshot([full(replacement),
+    sparse(handle, [[79, indexed([[100, u32(replacement)]])]])], 5));
+  assert.equal(read(99), replacement, 'The guild reference can follow a new flower generation');
+  const rootPointer = get(state, pointer(state, handle));
+  enqueue(state, snapshot([], 6, [handle]));
+  assert.equal(get(state, rootPointer + 1028), 0);
+  return { component: 22, offset: 3568, stride: 12, firstLast: [32771, 32772],
+    replacement, collectionCountAfterDelete: 0 };
 });
 await run('guild-and-squad-first-last-slots-and-clear', async () => {
   const state = await make();
@@ -258,9 +320,14 @@ if (writerFixtures) await run('cpp-writers-original-native-destinations', async 
     names: firstLast(guild + 32, 12, 100, nativeString), accounts: firstLast(guild + 5180, 12, 100, nativeString),
     ids: firstLast(guild + 1632, 4, 100, get), flags: firstLast(guild + 2444, 1, 100, (s, p) => view(s).getUint8(p)),
     maps: firstLast(guild + 2956, 2, 100, (s, p) => view(s).getUint16(p, true)),
+    flowers: firstLast(guild + 3568, 12, 100, (s, p) => {
+      const entity = get(s, p);
+      return entity ? get(s, entity + 28) : 0;
+    }),
   };
   assert.deepEqual(guildValues, { name: 'Native Guild', tag: 'NT', motd: '你好<n/>World', leader: 'first-account', names: ['First-中文', 'Last🌸'],
-    accounts: ['first-account', 'last-account'], ids: [12345, 54321], flags: [39, 37], maps: [1, 2] });
+    accounts: ['first-account', 'last-account'], ids: [12345, 54321], flags: [39, 37], maps: [1, 2],
+    flowers: [32771, 32772] });
   const squadValues = {
     flowers: firstLast(squad + 12, 4, 4, get), ids: firstLast(squad + 44, 4, 4, get),
     names: firstLast(squad + 76, 12, 4, nativeString), guildTags: firstLast(squad + 140, 12, 4, nativeString),
@@ -272,9 +339,11 @@ if (writerFixtures) await run('cpp-writers-original-native-destinations', async 
   assert.equal(nativeString(state, invitation + 104), 'GuildFirst中文');
   assert.equal(nativeString(state, invitation + 116), 'GuildSecond🌸');
   assert.equal(view(state).getUint8(invitation + 52), 1); assert.equal(view(state).getUint8(invitation + 128), 1);
-  const clearPacket = snapshot([cppBytes('invites_empty')], 3);
+  const clearPacket = snapshot([cppBytes('invites_empty'), cppBytes('guild_flowers_empty')], 3);
   enqueue(state, clearPacket);
   assert.equal(view(state).getUint8(invitation + 52), 0); assert.equal(view(state).getUint8(invitation + 128), 0);
+  assert.equal(get(state, guild + 3568), 0);
+  assert.equal(get(state, guild + 3568 + 99 * 12), 0);
   return { writerSource: 'tests/native/social_wire_test.cpp', writerSourceSha256: sha(fs.readFileSync(path.join(root, 'tests/native/social_wire_test.cpp'))),
     packetHex: packet.toString('hex'), clearPacketHex: clearPacket.toString('hex'), guildValues, squadValues };
 });
@@ -284,7 +353,7 @@ const report = { schemaVersion: 1, buildHash: spec.buildHash, wasmSha256: sha(or
   cppWriterFixturesUsed: !!writerFixtures,
   limitations: ['Chat probe establishes payload boundaries, not channel routing or UI rendering.',
     'Array capacity is corroborated by constructor initialization and first/last-slot execution.',
-    'Guild field79 compound member locations is not emitted or recovered here.'],
+    'Guild flower references are executed and checked in native memory; marker rendering requires the separate browser test.'],
   passed: samples.every(sample => sample.passed) };
 const output = requestedOutput ? path.resolve(requestedOutput) : path.join(root, 'docs/protocol/social-runtime-52618cae.json');
 fs.mkdirSync(path.dirname(output), { recursive: true });

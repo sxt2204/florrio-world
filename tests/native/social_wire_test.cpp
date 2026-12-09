@@ -1,3 +1,4 @@
+#include "wire/projection.hpp"
 #include "wire/social.hpp"
 
 #include <iomanip>
@@ -56,6 +57,7 @@ void validate() {
     guild.member_maps[0] = 30;
     wire::social_guild_delta(32769, guild);
   }, "Out-of-range map would abort the native guild roster");
+  rejects([] { wire::player_rarity_delta(32769, 10); }, "Invalid player rarity accepted");
 }
 
 // The JavaScript protocol probe feeds these actual C++ writer bytes into the
@@ -76,10 +78,19 @@ void fixtures() {
     chat.sender_name = "Sender中文";
     chat.sender_account.assign(64, 'a');
     chat.sender_flower = 32769;
-    chat.recipient_flower = channel == 3 ? 32770 : 0;
+    if (channel % 2 == 0) {
+      chat.bubble_position = core::Vec2{123.25, -456.75};
+      chat.bubble_region = 32771;
+    }
     chat.level = 25;
     chat.whisper_target = channel == 3 ? "Target中文" : "";
     emit("chat" + std::to_string(channel), wire::chat_message_command(chat));
+  }
+  for (const std::uint32_t level : {1u, 25u, 200u}) {
+    emit("level" + std::to_string(level), wire::player_level_delta(32769, level));
+  }
+  for (const std::uint32_t rarity : {0u, 4u, 9u}) {
+    emit("rarity" + std::to_string(rarity), wire::player_rarity_delta(32769, rarity));
   }
   wire::SocialGuildProjection guild;
   guild.name = "Native Guild";
@@ -96,7 +107,11 @@ void fixtures() {
   guild.member_flags[99] = 37;
   guild.member_maps[0] = 1;
   guild.member_maps[99] = 2;
+  guild.member_flowers[0] = 32771;
+  guild.member_flowers[99] = 32772;
   emit("guild", wire::social_guild_delta(32769, guild));
+  guild.member_flowers = {};
+  emit("guild_flowers_empty", wire::social_guild_delta(32769, guild));
   wire::SocialSquadProjection squad;
   squad.member_flowers[0] = 32771;
   squad.member_flowers[3] = 32772;
