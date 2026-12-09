@@ -34,6 +34,8 @@
     "compile:map": "node tools/maps/compile_garden.mjs",
     "map:import": "python3 tools/maps/import.py",
     "test:maps": "python3 tests/tiled_import_test.py && python3 tests/world_maps_test.py",
+    "test:store": "python3 tests/store_grant_test.py",
+    "grant": "python3 tools/store/grant.py",
     "catalog:generate": "python3 tools/catalog/generate.py",
     "catalog:check": "python3 tools/catalog/generate.py --check",
     "behaviors:merge": "python3 tools/behaviors/merge.py",
