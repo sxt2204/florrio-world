@@ -471,8 +471,9 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       if (entity.native_web) records.push_back(wire::entity_render_flags_delta(handle, 8));
     } else if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
       records.push_back(wire::petal_appearance_delta(handle, content::client_petal(entity.petal),
-                                                     content::client_rarity(entity.rarity)));
-      if (entity.kind == Kind::petal) {
+                                                     content::client_rarity(entity.rarity),
+                                                     entity.petal_flags));
+      if (entity.owner_life.valid()) {
         const auto* owner = state.world->players().find_life(entity.owner_life);
         const auto flower = owner ? state.wire_handles.find(owner->body) : state.wire_handles.end();
         if (flower != state.wire_handles.end())
@@ -511,6 +512,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(death_source_record(state));
     }
     if (entity.kind == Kind::player) {
+      records.push_back(wire::mana_delta(handle, entity.mana, entity.max_mana));
       records.push_back(wire::player_level_delta(handle, entity.level));
       records.push_back(wire::player_rarity_delta(handle, content::client_rarity(entity.rarity)));
       if (const auto status = projected_second_chance(entity))
@@ -674,6 +676,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     if (last->effect_flags != entity.effect_flags) {
       records.push_back(wire::entity_effect_flags_delta(handle, entity.effect_flags));
     }
+    if (last->petal_flags != entity.petal_flags) {
+      records.push_back(wire::petal_flags_delta(handle, entity.petal_flags));
+    }
     if (entity.kind == world::EntityKind::player &&
         projected_second_chance(*last) != projected_second_chance(entity)) {
       records.push_back(wire::talent_status_delta(handle, 1, projected_second_chance(entity)));
@@ -692,6 +697,10 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
     }
     if (entity.kind == world::EntityKind::player && last->alive != entity.alive) {
       records.push_back(wire::entity_layer_delta(handle, entity.alive ? flower_layer : 6));
+    }
+    if (last->kind == world::EntityKind::petal &&
+        entity.kind == world::EntityKind::projectile) {
+      records.push_back(wire::entity_layer_delta(handle, 14));
     }
     if (entity.kind == world::EntityKind::player &&
         (last->attack != entity.attack || last->defend != entity.defend ||
@@ -716,6 +725,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
                                         0};
       records.push_back(wire::position_delta(projected));
     }
+    if (entity.kind == world::EntityKind::player &&
+        (last->mana != entity.mana || last->max_mana != entity.max_mana))
+      records.push_back(wire::mana_delta(handle, entity.mana, entity.max_mana));
     if (last->health != entity.health || last->max_health != entity.max_health ||
         last->shield != entity.shield || last->invulnerable != entity.invulnerable) {
       records.push_back(wire::health_delta(handle, entity.health, entity.max_health,

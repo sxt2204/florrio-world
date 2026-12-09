@@ -417,6 +417,10 @@
       "id": 8,
       "type": "varuint"
     },
+    "mana": {
+      "id": 11,
+      "type": "B"
+    },
     "talents": {
       "id": 12,
       "type": "bytes14"

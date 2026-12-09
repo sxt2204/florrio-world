@@ -95,12 +95,17 @@ void catalog_coverage() {
 void shootable_petals() {
   auto instance = make_world();
   const auto start = instance->bodies().find(player(*instance).body)->position;
-  instance->spawn_petal_from_catalog(player(*instance).life, w::Petal::missile, w::Rarity::common,
-                                     start, 65, 0);
+  const auto missile = instance->spawn_petal_from_catalog(
+      player(*instance).life, w::Petal::missile, w::Rarity::common, start, 65, 0);
   action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
   step(*instance, 14);
   check(events(*instance, "projectile-launched") == 1, "Missile launches once on attack");
-  check(events(*instance, "petal-broken") >= 1, "the launcher enters its reload");
+  const auto states = instance->petal_states();
+  check(instance->view(missile)->kind == w::EntityKind::projectile &&
+            std::ranges::any_of(states, [](const auto& slot) {
+              return slot.kind == w::Petal::missile && !slot.entity.valid();
+            }) && events(*instance, "petal-broken") == 0,
+        "the launcher enters reload while its original entity keeps flying");
   step(*instance, 60);
   check(events(*instance, "petal-recharged") >= 1, "the launcher returns after its reload");
 }
@@ -384,8 +389,11 @@ void nazar_charges() {
   loadout[0].kind = w::Petal::nazar;
   instance->enqueue_loadout(player(*instance).account, loadout);
   step(*instance, 2);
+  check(instance->absorb_charges(player(*instance).life) == 0,
+        "a swapped Nazar waits for its recharge before supplying charges");
+  step(*instance, 1200);
   check(instance->absorb_charges(player(*instance).life) >= 3,
-        "Nazar starts with three absorb charges");
+        "Nazar materializes with three absorb charges after its recharge");
 }
 
 // The Mecha Flower spins Cogwheels that hit nearby flowers.
@@ -1988,7 +1996,7 @@ void desert_test_impact(w::WorldInstance& instance, core::EntityId target, doubl
       instance.bodies().find(target)->position, .1, 1, player(instance).account,
       player(instance).life);
   auto* value = instance.profile(shot);
-  value->petal = w::Petal::missile;
+  value->petal = w::Petal::peas;
   value->damage = damage;
   value->lifetime = 1;
 }

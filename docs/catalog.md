@@ -80,6 +80,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 - `server/world/world_catalog.*` 解析目录，校验完整枚举注册表、每个 10 档、ID/sid 对应关系和身份唯一性，以及本地分类枚举值。
 - `WorldInstance` 的 `spawn_petal`、`spawn_petal_from_catalog`、`spawn_mob`、`spawn_mob_from_catalog`、`spawn_drop` 接受枚举，从目录取显示名、生命/伤害/回充/激活值；所选稀有度会保留到投影、花瓣重生和投射物。
 - `drops` 保留每项 `baseChance`。加载时按冻结客户端的默认情境计算每档概率，使用花瓣导出的 `droppable` 状态变化、怪物稀有度权重和掉落档位阈值。各掉落项独立抽取，剩余概率代表未掉落。
+- Orb 情境另按领取者主槽最高 Orb 品质构建普通/魔法混合分布；魔法版本使用自己的最低与最高掉落档位，备用槽不参与。规则及证据边界见 [magic-mimic.md](magic-mimic.md)。
 
 ## 证据边界
 

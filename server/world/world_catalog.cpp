@@ -222,15 +222,46 @@ constexpr std::array<double, rarity_count> drop_thresholds{
 constexpr std::array<double, rarity_count> mob_drop_weights{
     60000, 15000, 1500, 100, 5, 0.1, 0.000675, 0.0000025, 0.0000025, 0.0000025};
 
-void derive_drop_chances(MobDropDefinition& drop, const PetalDefinition& petal, Mob mob) {
+Petal magic_variant(Petal petal) {
+  switch (petal) {
+    case Petal::rose: return Petal::orb;
+    case Petal::peas:
+    case Petal::grapes: return Petal::blueberries;
+    case Petal::cotton: return Petal::magic_cotton;
+    case Petal::stinger:
+    case Petal::blood_stinger: return Petal::magic_stinger;
+    case Petal::leaf:
+    case Petal::golden_leaf:
+    case Petal::dead_leaf: return Petal::magic_leaf;
+    case Petal::cactus: return Petal::magic_cactus;
+    case Petal::third_eye: return Petal::magic_eye;
+    case Petal::missile:
+    case Petal::mecha_missile: return Petal::magic_missile;
+    case Petal::stick: return Petal::magic_stick;
+    case Petal::bubble: return Petal::magic_bubble;
+    default: return Petal::none;
+  }
+}
+
+void derive_drop_chances(MobDropDefinition& drop, const PetalDefinition& petal, Mob mob,
+                         const PetalDefinition* magic = nullptr,
+                         Rarity magic_cap = Rarity::unique) {
   // The default-context Orb roll is available from Magic Firefly.
   if (petal.kind == Petal::orb && mob != Mob::firefly_magic) return;
   std::array<bool, rarity_count> droppable{};
-  bool enabled = false;
+  std::array<bool, rarity_count> present{};
+  bool ordinary_enabled = false;
+  bool magic_enabled = false;
   for (const auto& tier : rarity_registry) {
     const auto& rules = petal.rarities[tier.kind];
-    if (rules && rules->has_droppable) enabled = rules->droppable;
-    droppable[tier.client_id] = enabled;
+    if (rules && rules->has_droppable) ordinary_enabled = rules->droppable;
+    if (magic) {
+      const auto& converted = magic->rarities[tier.kind];
+      if (converted && converted->has_droppable) magic_enabled = converted->droppable;
+    }
+    const bool convert = magic && tier.kind <= magic_cap;
+    droppable[tier.client_id] = convert ? magic_enabled : ordinary_enabled;
+    present[tier.client_id] = convert ? magic->rarities[tier.kind].has_value() : rules.has_value();
   }
   for (std::size_t mob_tier = 0; mob_tier < rarity_count; ++mob_tier) {
     const auto cap = mob_tier <= client_rarity(Rarity::ultra)
@@ -244,7 +275,7 @@ void derive_drop_chances(MobDropDefinition& drop, const PetalDefinition& petal, 
       // them loses agreement after the large exponents at higher rarities.
       const volatile double scaled_threshold = drop_thresholds[tier] * drop.base_chance;
       const double lower = std::pow(1 - drop.base_chance + scaled_threshold, exponent);
-      if (petal.rarities[rarity_registry[tier].kind]) {
+      if (present[tier]) {
         drop.chances[mob_tier][tier] = upper - lower;
       }
       upper = lower;
@@ -261,6 +292,22 @@ std::optional<Rarity> MobDropDefinition::roll(Rarity mob_rarity, double sample) 
     sample -= chance;
   }
   return std::nullopt;
+}
+
+std::optional<std::pair<Petal, Rarity>> MobDropDefinition::reward(
+    Rarity mob_rarity, double sample, std::optional<Rarity> magic_cap) const {
+  if (!magic_cap || !magic_min_rarity || *magic_cap < *magic_min_rarity) {
+    if (const auto rarity = roll(mob_rarity, sample)) return std::pair{petal, *rarity};
+    return {};
+  }
+  const auto& row = magic_chances.at(client_rarity(*magic_cap)).at(client_rarity(mob_rarity));
+  for (const auto& tier : rarity_registry) {
+    const double chance = row[tier.client_id];
+    if (sample < chance)
+      return std::pair{tier.kind <= *magic_cap ? magic_petal : petal, tier.kind};
+    sample -= chance;
+  }
+  return {};
 }
 
 namespace {
@@ -884,6 +931,22 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
       }
       parsed.petal = *petal;
       derive_drop_chances(parsed, result.petal(*petal), mob.kind);
+      parsed.magic_petal = magic_variant(*petal);
+      if (parsed.magic_petal != Petal::none) {
+        const auto& variant = result.petal(parsed.magic_petal);
+        bool droppable = false;
+        for (const auto& tier : rarity_registry) {
+          if (const auto& rules = variant.rarities[tier.kind]; rules && rules->has_droppable)
+            droppable = rules->droppable;
+          if (droppable && !parsed.magic_min_rarity) parsed.magic_min_rarity = tier.kind;
+        }
+        for (const auto& cap : rarity_registry) {
+          MobDropDefinition converted;
+          converted.base_chance = parsed.base_chance;
+          derive_drop_chances(converted, result.petal(*petal), mob.kind, &variant, cap.kind);
+          parsed.magic_chances[cap.client_id] = converted.chances;
+        }
+      }
       mob.drops.push_back(parsed);
     }
     const auto& rarities = entry.at("rarities");

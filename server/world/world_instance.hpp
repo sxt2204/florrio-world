@@ -309,6 +309,9 @@ struct WorldEntityView {
   double second_chance_cooldown_duration{};
   std::uint32_t drop_count{1};
   std::uint32_t level{1};
+  double mana{};
+  double max_mana{};
+  std::uint8_t petal_flags{};
 };
 
 struct PetalStateView {
@@ -463,6 +466,7 @@ struct TransferPlayer {
   TalentSet talents;
   std::uint32_t level{1};
   double second_chance_remaining{};
+  double mana{};
 };
 
 class WorldInstance {
@@ -612,6 +616,7 @@ class WorldInstance {
     core::EntityId placed{};
     core::EntityId anchor{};
     bool disabled{};
+    bool mimic{};
   };
 
   [[nodiscard]] PetalSlot* active_root(core::LifeId life);
@@ -665,8 +670,9 @@ class WorldInstance {
   void recompute_player_stats(core::LifeId life);
   void update_mana(double dt);
   void resolve_mimics(core::LifeId life);
-  [[nodiscard]] bool is_magic_petal(Petal kind) const;
   [[nodiscard]] double mana_cost(const PetalSlot& slot) const;
+  bool spend_mana(const PetalSlot& slot, double cost, std::string_view cause);
+  void configure_petal(PetalSlot& slot, Petal kind, Rarity rarity);
   void apply_petal_on_death(core::LifeId life);
   void apply_petal_on_hit(core::LifeId life, core::EntityId attacker);
   void trigger_web_contact(core::EntityId entity, EntityProfile& web, EntityProfile& other);

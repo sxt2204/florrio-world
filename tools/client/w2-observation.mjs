@@ -54,6 +54,7 @@ export async function readCombatScene(page) {
           radius: radius ? Module.HEAPF32[(radius + layout.radius.value) >>> 2] : null,
           effectFlags: effects ? Module.HEAPU16[(effects + layout.effects.flags) >>> 1] : 0,
           gaze: player ? Module.HEAPU8[player + layout.player.gaze] : null,
+          mana: player ? Module.HEAPU8[player + layout.player.mana] : null,
           actions: player ? u32(player + layout.player.flags) & 3 : null,
           faceRender: player ? {
             mouth: Module.HEAPF32[(player + layout.player.mouth) >>> 2],
@@ -85,6 +86,7 @@ export async function readCombatScene(page) {
           secondaryHealth: health ? Module.HEAPU8[health + layout.health.shield] : null,
           healthFlags: health ? Module.HEAPU8[health + layout.health.flags] : null,
           petal: petal ? {
+            flags: Module.HEAPU8[petal + layout.petal.flags],
             pointer: petal, type: Module.HEAPU8[petal + layout.petal.type],
             rarity: Module.HEAPU8[petal + layout.petal.rarity], renderer: u32(petal + layout.petal.renderer),
             owner: handleOf(petalOwner),

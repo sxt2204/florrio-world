@@ -2644,11 +2644,12 @@
    "summary": "Shootable petal that launches itself in a straight line when the flower attacks, angling slightly toward the closest mob at launch.",
    "notes": "When the flower enters the attacking position the Missile ejects from orbit and travels in a straight line until it is destroyed or its lifetime expires, then disappears. It auto-aims once at launch, selecting a horizontal angle toward the nearest mob in that direction and not tracking afterwards. While it is not a projectile its damage is reduced (the page states this as a -80% reduction), and the whole cycle is 1.5 s + 0.5 s.",
    "evidence": [
-    "reference/wiki/en/petals/Missile.md#Function"
+    "reference/wiki/en/petals/Missile.md#Function",
+    "reference/wiki/zh/petals/导弹.md"
    ],
    "unknowns": [
     "projectile speed and maximum travel time/lifetime",
-    "the exact wording of the non-projectile damage penalty is self-contradictory on the page"
+    "initial aim-assistance range and cone"
    ]
   },
   "grapes": {
@@ -2719,6 +2720,9 @@
   "pollen": {
    "ability": "contact",
    "activation": "attack_or_defend",
+   "params": {
+    "groundLifetime": 5
+   },
    "summary": "Damaging petal that drops itself on the ground for 5 seconds when the flower attacks or defends.",
    "notes": "On attack or defend the Pollen detaches and stays stationary for 5 seconds, damaging enemies and projectiles that touch it before vanishing. Rare Pollen carries two copies and Epic+ three, and the copies sit apart rather than stacked, so they tighten the gaps between other petals. Knockback is low, but repeated contact slows a pursuer's movement.",
    "evidence": [
@@ -3755,18 +3759,19 @@
     "count": 4,
     "speed": 440,
     "lifetime": 1.4,
-    "chain": 2,
     "bounces": 0
    },
    "summary": "Magic projectile petal that splits into four parts when triggered and discharges non-chaining lightning damage on impact.",
-   "notes": "Blueberries works like Peas: entering the offensive or defensive position fires its four pieces in a straight line spread over 90 degrees (72 degrees with the Duplicator talent), each dealing lightning damage when it hits something. The lightning does not bounce or chain onto other enemies, so only the piece's own target is hit. Every piece costs mana to spawn (1.2 at Common, doubling per rarity), so one trigger costs four times that amount, and a piece that hits something before being triggered only deals ordinary projectile damage.",
+   "notes": "Blueberries works like Peas: entering the offensive or defensive position fires four pieces separated by 90 degrees (five separated by 72 degrees with Duplicator). Each piece deals the exported lightning damage, keeps its durability and multihits without chaining. Mana is paid per piece on spawn and recharge, never again at launch: 1.2 at Common, doubling per rarity; the client export resolves Ultra to 76.8. The untriggered aggregate uses one projectile's lightning damage per the English wiki, without an additional 1/5 reduction from the Chinese wording.",
    "evidence": [
     "reference/wiki/en/petals/Blueberries.md",
-    "reference/wiki/en/petals/Blueberries.md#Function"
+    "reference/wiki/en/petals/Blueberries.md#Function",
+    "reference/wiki/zh/petals/蓝莓.md",
+    "reference/52618cae/exports/petals.jsonl"
    ],
    "unknowns": [
-    "Mana cost per trigger at rarities above Common (the table's Ultra 76.8 x 4 conflicts with the text's 96 x 4 = 384)",
-    "Whether the lightning damage of the four pieces is per piece or divided"
+    "Projectile speed and lifetime",
+    "Untriggered damage wording differs between the English and Chinese pages"
    ]
   },
   "magic_cotton": {
@@ -3847,7 +3852,7 @@
     "bounces": 7
    },
    "summary": "Wearable magic petal that consumes half of the flower's mana and deals lightning damage proportional to the mana spent, bouncing to further targets.",
-   "notes": "Magic Eye consumes half of the flower's current mana and deals lightning damage equal to the mana spent times a per-rarity rate (25.06 per mana at Mythic, 37.59 Ultra, 56.385 Super, 84.5775 Eternal), with the bolt able to bounce 7 times. It has to be in the offensive position to fire, and its 2 s reload is the cooldown between blasts rather than a respawn because the petal is wearable. This differs from Third Eye, which merely extends the attack range of other petals.",
+   "notes": "Magic Eye consumes half of the flower's current mana and deals lightning damage equal to the mana spent times the exported per-rarity rate, hitting up to 7 targets. It fires in the offensive position and has no physical body. The original client exports a 1 s activation interval, which takes priority over the wiki prose's 2 s cooldown. No target means no mana is consumed.",
    "evidence": [
     "reference/wiki/en/petals/Third_Eye_-_Magic.md",
     "reference/wiki/en/petals/Third_Eye_-_Magic.md#Function",
@@ -3865,8 +3870,8 @@
     "speed": 520,
     "lifetime": 1.8,
     "aimRange": 340,
-    "homing": 1,
-    "homingRange": 420
+    "aimCone": 0.85,
+    "damageMultiplier": 0.2
    },
    "summary": "Missile variant that pays a mana spawn cost instead of having a reload time, but is otherwise identical to Missile.",
    "notes": "Magic Missile is launched as a projectile in the offensive position with the same slight aim assist as Missile, but it has no reload and instead costs mana to spawn (5.4 at Common, doubling per rarity), so it can be re-fired as long as mana remains. The 0.2 s activation delay after respawning still applies before it can be fired. Nothing else about its flight differs from Missile.",
@@ -3884,11 +3889,12 @@
    "activation": "always",
    "summon": "sandstorm",
    "params": {
-    "count": 4,
+    "count": 1,
+    "maxSummons": 15,
     "durationSeconds": 20
    },
    "summary": "Mysterious Stick variant that spends mana to summon friendly Sandstorms, up to fifteen at once, which follow the player's movement.",
-   "notes": "Magic Stick summons friendly Sandstorms (30 health and 30 damage at Common, doubling per rarity) whenever the flower has enough mana, keeping up to 15 alive at once instead of the 4 of a normal Stick; each lasts 20 seconds and follows the player's current movement direction. The spawn cost is 20 mana at Common and doubles with each rarity, 160 at Epic where the petal first becomes obtainable. The petal reloads in 4 s with a 0.5 s activation delay and consumes mana per Sandstorm, so it is limited by mana regeneration.",
+   "notes": "Magic Stick summons friendly Sandstorms with 30 health and damage at Common, tripling per rarity, whenever mana suffices. The exported 0.5 s activation time controls continuous summoning; the 4 s reload applies when the Stick itself breaks. Each summon lives for 20 s and costs 20 mana at Common, doubling per rarity. The English wiki cap is 15 while Chinese says 10; use English, with a per-owner cap as a local interpretation.",
    "evidence": [
     "reference/wiki/en/petals/Mysterious_Stick_-_Magic.md",
     "reference/wiki/en/petals/Mysterious_Stick_-_Magic.md#Function",
@@ -3896,7 +3902,7 @@
    ],
    "unknowns": [
     "Whether the 15-Sandstorm cap is per petal or global",
-    "Whether summoning is automatic once mana suffices or requires an activation"
+    "Exact summoning placement and follow movement"
    ]
   },
   "coral": {
@@ -3980,9 +3986,8 @@
     "count": 1,
     "speed": 480,
     "lifetime": 2.0,
-    "aimRange": 420,
-    "homing": 1,
-    "homingRange": 520
+    "homingRange": 520,
+    "damageMultiplier": 0.2
    },
    "summary": "Missile variant that homes on the nearest enemy while a Mecha Antennae of at least the same rarity is equipped.",
    "notes": "Mecha Missile is fired like Missile in the offensive position but homes on the nearest enemy, and only while the loadout holds a Mecha Antennae of the same or higher rarity; without it the missile flies straight. It travels more slowly than both Missile and Magic Missile. It respawns in 1.5 s with a 0.5 s activation delay, and rarities below Mythic are only obtainable by assembling a Missile with a Battery.",

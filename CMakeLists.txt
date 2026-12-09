@@ -208,6 +208,13 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_behavior COMMAND world_behavior_test)
 
+  add_executable(world_magic_mimic_test tests/native/magic_mimic_test.cpp)
+  target_link_libraries(world_magic_mimic_test PRIVATE world_core)
+  target_compile_definitions(
+    world_magic_mimic_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_magic_mimic COMMAND world_magic_mimic_test)
+
   add_executable(world_petal_recording_test tests/native/petal_recording_test.cpp)
   target_link_libraries(world_petal_recording_test PRIVATE world_core)
   target_compile_definitions(

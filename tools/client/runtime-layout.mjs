@@ -125,6 +125,7 @@ export const runtimeLayout = Object.freeze({
     worldAngle: 376,
   }),
   player: Object.freeze({
+    mana: 32,
     flags: 20,
     gaze: 15,
     equipment: 52,
@@ -156,6 +157,7 @@ export const runtimeLayout = Object.freeze({
     visible: 24,
   }),
   petal: Object.freeze({
+    flags: 12,
     type: 13,
     rarity: 14,
     renderer: 24,

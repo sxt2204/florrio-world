@@ -94,6 +94,7 @@ struct Client {
     std::uint8_t mob_flags{}, projectile_type{}, shield{}, native_web_flags{};
     std::uint8_t gaze{}, render_layer{}, style_flags{}, health{}, health_flags{}, collected{}, mob_state{};
     std::uint8_t petal_slot{}, petal_health{}, petal_flags{};
+    std::uint8_t mana{}, native_petal_flags{};
     std::uint32_t actions{};
     std::uint32_t level{1};
     std::uint32_t player_rarity{};
@@ -206,6 +207,11 @@ struct Client {
           require(reader.varuint() == tags::end, "Equipment descriptor terminator changed");
           break;
         case entity_field::petal_flags:
+          entity.native_petal_flags = reader.u8();
+          break;
+        case entity_field::mana:
+          entity.mana = reader.u8();
+          break;
         case entity_field::view_flags:
           (void)reader.u8();
           break;
@@ -1186,6 +1192,68 @@ void web_flight_projection(const std::filesystem::path& path, w::Petal kind) {
               ground->second.render_layer == 2 && ground->second.style_flags == 8 &&
               std::abs(ground->second.radius - 200) < 1e-5,
           "Landed Ultra Web lost its native unfolding animation, ground component or flower source");
+}
+
+void magic_and_missile_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(39), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, actor);
+  const auto player = sole_player(world);
+  const auto flower_handle =
+      static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
+  require(actor.entities.at(flower_handle).mana == 0, "A flower without mana capacity hides its bar");
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::magic_cactus, w::Rarity::common};
+  loadout[1] = {w::Petal::mecha_missile, w::Rarity::rare};
+  loadout[2] = {w::Petal::mecha_antennae, w::Rarity::rare};
+  loadout[3] = {w::Petal::magic_leaf, w::Rarity::common};
+  world.enqueue_loadout(player.account, loadout);
+  for (unsigned tick = 0; tick < 80; ++tick) advance(world, actor);
+  require(actor.entities.at(flower_handle).mana > 1,
+          "Mana regeneration updates the native player's field 11");
+  const auto orbiting = std::ranges::find_if(actor.entities, [](const auto& entry) {
+    return entry.second.petal_type == w::client_petal(w::Petal::mecha_missile);
+  });
+  require(orbiting != actor.entities.end() && orbiting->second.native_petal_flags == 0,
+          "An orbiting Mecha Missile uses the native gray tracking dot");
+  const auto handle = orbiting->first;
+  actor.send(requests({{2, client_command::input, input(0, 0, 5)}}));
+  advance(world, actor);
+  require(actor.entities.contains(handle) && actor.entities.at(handle).render_layer == 14 &&
+              actor.entities.at(handle).native_petal_flags == 1 &&
+              actor.entities.at(handle).petal_owner == flower_handle &&
+              actor.entities.at(handle).style_flags == 0,
+          "Missile launch preserves its native handle and owner while updating layer and red dot");
+  Client observer(sessions);
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, observer);
+  const auto launched = std::ranges::find_if(observer.entities, [](const auto& entry) {
+    return entry.second.petal_type == w::client_petal(w::Petal::mecha_missile) &&
+           entry.second.native_petal_flags == 1;
+  });
+  require(launched != observer.entities.end() && launched->second.render_layer == 14 &&
+              launched->second.petal_owner &&
+              observer.entities.at(launched->second.petal_owner).mana > 1,
+          "A new observer receives the flying Missile's owner, guidance and mana in its full baseline");
+  loadout[2] = {};
+  world.enqueue_loadout(player.account, loadout);
+  actor.send(requests({{3, client_command::input, input(0, 0, 4)}}));
+  advance(world, actor);
+  require(actor.entities.at(handle).native_petal_flags == 0,
+          "Removing Mecha Antennae clears the native red dot on an existing projectile");
+  world.enqueue_loadout(player.account, {});
+  advance(world, actor);
+  require(actor.entities.at(flower_handle).mana == 0,
+          "Removing all mana capacity hides the original client's mana bar");
 }
 
 void ant_hole_overlap_layers(const std::filesystem::path& path) {
@@ -2343,6 +2411,7 @@ int main() {
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
     web_flight_projection(temporary.path / "web-flight.sqlite", w::Petal::web);
     web_flight_projection(temporary.path / "electric-web-flight.sqlite", w::Petal::electric_web);
+    magic_and_missile_projection(temporary.path / "magic-missile.sqlite");
     ant_hole_overlap_layers(temporary.path / "ant-hole-layers.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
     shovel_effect_projection(temporary.path / "shovel.sqlite");

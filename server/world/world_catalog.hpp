@@ -64,8 +64,14 @@ struct MobDropDefinition {
   double base_chance{};
   Petal petal{Petal::none};
   std::array<std::array<double, rarity_count>, rarity_count> chances{};
+  Petal magic_petal{Petal::none};
+  std::optional<Rarity> magic_min_rarity;
+  std::array<std::array<std::array<double, rarity_count>, rarity_count>, rarity_count>
+      magic_chances{};
 
   [[nodiscard]] std::optional<Rarity> roll(Rarity mob_rarity, double sample) const;
+  [[nodiscard]] std::optional<std::pair<Petal, Rarity>> reward(
+      Rarity mob_rarity, double sample, std::optional<Rarity> magic_cap = {}) const;
 };
 
 struct MobDefinition {

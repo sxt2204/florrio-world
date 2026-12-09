@@ -292,7 +292,10 @@ void catalog_spawns_every_entity() {
     const auto entity =
         instance.spawn_petal_from_catalog(life, definition.kind, w::Rarity::common, start, 65, 0);
     const auto* profile = instance.profile(entity);
-    check(profile && profile->petal == definition.kind && profile->name == definition.name,
+    const bool waiting = definition.kind == w::Petal::mimic ||
+        definition.rarities[w::Rarity::common]->spawn_mana_cost.value_or(0) > 0;
+    check(waiting ? !entity.valid() && instance.petal_states().back().kind == definition.kind
+                  : profile && profile->petal == definition.kind && profile->name == definition.name,
           "catalog petal spawns with its identity and name: " + std::string(w::petal_sid(definition.kind)));
     ++petals;
   }

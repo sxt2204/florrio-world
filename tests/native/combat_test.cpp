@@ -101,11 +101,11 @@ void catalog_enum_rarity_lifecycle() {
     launched |= entity.kind == w::EntityKind::projectile &&
                 entity.petal == w::Petal::missile && entity.rarity == w::Rarity::rare;
   }
-  check(launched && !instance->bodies().find(missile),
-        "launch copies petal enum and rarity into the projectile");
+  check(launched && instance->view(missile)->kind == w::EntityKind::projectile,
+        "launch preserves the petal entity, enum and rarity in the projectile");
 
   action(*instance, 2, sim::input_baseline_bit);
-  check(!instance->bodies().find(missile) &&
+  check(instance->view(missile)->kind == w::EntityKind::projectile &&
             events(*instance, "petal-recharged") == 0,
         "a higher-rarity missile waits for its inherited recharge duration");
   step(*instance, static_cast<unsigned>(

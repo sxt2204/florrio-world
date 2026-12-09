@@ -227,11 +227,13 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   assert.deepEqual(spec.serverCommands, { ...server.serverCommands, ...social.serverCommands });
   for (const name of Object.keys(spec.serverCommands))
     assert.deepEqual(spec.serverPayloads[name], server.serverPayloads[name], name);
-  assert.deepEqual(spec.entityFields, { ...entity.entityFields, ...social.entityFields });
+  assert.deepEqual(spec.entityFields, {
+    ...entity.entityFields, mana: { id: 11, type: 'B' }, ...social.entityFields,
+  });
   assert.equal(components.buildHash, spec.buildHash);
   assert.deepEqual(spec.entityComponents, { ...Object.fromEntries(components.components
     .filter(({ name }) => name !== null).map(({ name, id }) => [name, id])), ...social.entityComponents });
-  assert.equal(Object.keys(spec.entityFields).length, 47 + Object.keys(social.entityFields).length);
+  assert.equal(Object.keys(spec.entityFields).length, 48 + Object.keys(social.entityFields).length);
   assert.equal(Object.keys(spec.entityComponents).length, 23);
   assert.deepEqual(spec.entityHeader, { xor_mask: 203, full: 1, arriving: 128,
     skip_component_list: 64, component_bitmask: 16, extended: 2 });
@@ -247,7 +249,7 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   assert.deepEqual([previous.transport.snapshot_deletion_prefix_bytes,
     previous.transport.snapshot_entity_prefix_bytes], [2, 2]);
   for (const [name, identity] of Object.entries({ health: 1, shield: 2, health_flags: 3, render_layer: 27, render_flags: 28,
-    gaze: 6, flower_flags: 8, position_x: 29, position_y: 30, angle: 32,
+    gaze: 6, flower_flags: 8, mana: 11, position_x: 29, position_y: 30, angle: 32,
     camera_x: 47, camera_y: 50, view_zoom: 51, view_flags: 52, view_follow: 44,
     name: 58, name_metadata: 59, unix_seconds: 92, monotonic_milliseconds: 94,
     attached_source: 100, petal_owner: 101, web_flags: 60, mob_state: 38 }))

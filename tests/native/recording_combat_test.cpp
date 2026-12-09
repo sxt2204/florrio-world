@@ -182,7 +182,7 @@ void damaged_petal_projectile() {
   auto* source = world->profile(equipped(*world, 0));
   source->health = source->max_health * .4;
   const double damage = source->damage * .4;
-  const auto target = dummy(*world, center(*world) + core::Vec2{300, 0}, 1000);
+  const auto target = dummy(*world, center(*world) + core::Vec2{1000, 1000}, 1000);
   world->profile(target)->armor = 3;
   world->enqueue_input(core::ConnectionId(1), player(*world).life,
                        {1, sim::input_baseline_bit | sim::input_attack_bit, 0, 0, 255, 1});
@@ -191,15 +191,19 @@ void damaged_petal_projectile() {
     world->step(.05);
     for (const auto& entity : world->visible_entities()) {
       if (entity.kind != w::EntityKind::projectile || entity.petal != w::Petal::missile) continue;
-      launched = true;
       const auto* projectile = world->profile(entity.id);
       check(near(projectile->health / projectile->max_health, .4),
             "launched petals preserve their remaining health fraction");
+      if (!launched) {
+        world->bodies().find(target)->position =
+            entity.position + core::normalized_or(projectile->velocity, {1, 0}, 1e-9) * 70;
+      }
+      launched = true;
     }
   }
-  check(launched && near(world->profile(target)->health, 1000 - std::max(0.0, damage - 3)),
-        "a damaged Missile applies scaled damage and target armor when its projectile hits: expected " +
-            std::to_string(1000 - std::max(0.0, damage - 3)) + ", got " +
+  check(launched && near(world->profile(target)->health, 1000 - 10 * std::max(0.0, damage - 3)),
+        "a damaged Missile applies scaled damage and armor to each of ten contacts: expected " +
+            std::to_string(1000 - 10 * std::max(0.0, damage - 3)) + ", got " +
             std::to_string(world->profile(target)->health));
 }
 
