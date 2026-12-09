@@ -1,0 +1,481 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+  "status": "Supplemental protocol recoveries; original reference evidence remains immutable.",
+  "source": {
+    "binary": "reference/52618cae/client.wasm",
+    "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+    "staticWat": "reference/52618cae/evidence/protocol/new.wat.gz",
+    "instructionConvention": "fieldEvidence ranges use 1-based Module.functions instruction numbers; clientWriterEvidence uses 0-based indexes. These are function-local instructions, not gzip file lines.",
+    "readerFunctions": [
+      2418,
+      1568,
+      682,
+      899,
+      729,
+      971,
+      2366,
+      2372,
+      2154,
+      2155,
+      869
+    ],
+    "nativeProbe": "tools/client/social-protocol-probe.mjs",
+    "nativeSamples": "docs/protocol/social-runtime-52618cae.json",
+    "runCommands": [
+      "c++ -std=c++20 -Iserver tests/native/social_wire_test.cpp -o /tmp/florr-social-wire-test",
+      "node tools/client/social-protocol-probe.mjs --writer-fixtures /tmp/florr-social-wire-test"
+    ],
+    "nativeMethod": "Supplemental original Wasm execution with export-only instrumentation; code/data/import/table sections have unchanged SHA256. Cross-checks actual C++ writer output against original native destination memory."
+  },
+  "serverCommands": {
+    "chat": 76
+  },
+  "clientCommands": {
+    "chat_command": 51,
+    "guild_create": 69,
+    "guild_invite": 42,
+    "guild_transfer": 81,
+    "guild_motd": 21,
+    "squad_invite": 48,
+    "squad_leave": 22,
+    "guild_accept": 15,
+    "guild_kick": 64,
+    "guild_leave": 35,
+    "squad_accept": 54,
+    "squad_ignore": 49
+  },
+  "clientPayloads": {
+    "chat_command": [
+      "string"
+    ],
+    "guild_create": [
+      "string",
+      "string"
+    ],
+    "guild_invite": [
+      "string"
+    ],
+    "guild_transfer": [
+      "string"
+    ],
+    "guild_motd": [
+      "string"
+    ],
+    "squad_invite": [
+      "string"
+    ],
+    "squad_leave": [],
+    "guild_accept": [],
+    "guild_kick": [
+      "string"
+    ],
+    "guild_leave": [],
+    "squad_accept": [],
+    "squad_ignore": []
+  },
+  "entityComponents": {
+    "guild": 22,
+    "squad": 23
+  },
+  "entityFields": {
+    "squad_invite": {
+      "id": 46,
+      "type": "optional_string"
+    },
+    "guild_invite": {
+      "id": 49,
+      "type": "optional_string_pair"
+    },
+    "guild_member_names": {
+      "id": 72,
+      "type": "indexed_strings100"
+    },
+    "guild_member_ids": {
+      "id": 73,
+      "type": "indexed_u32_100"
+    },
+    "guild_name": {
+      "id": 74,
+      "type": "string"
+    },
+    "guild_member_flags": {
+      "id": 75,
+      "type": "indexed_u8_100"
+    },
+    "guild_motd": {
+      "id": 76,
+      "type": "string"
+    },
+    "guild_member_maps": {
+      "id": 77,
+      "type": "indexed_varuint100"
+    },
+    "guild_tag": {
+      "id": 80,
+      "type": "string"
+    },
+    "guild_member_accounts": {
+      "id": 81,
+      "type": "indexed_strings100"
+    },
+    "squad_member_flowers": {
+      "id": 83,
+      "type": "indexed_u32_4"
+    },
+    "squad_member_ids": {
+      "id": 84,
+      "type": "indexed_u32_4"
+    },
+    "squad_member_names": {
+      "id": 85,
+      "type": "indexed_strings4"
+    },
+    "squad_member_flags": {
+      "id": 87,
+      "type": "indexed_u8_4"
+    },
+    "squad_member_guild_tags": {
+      "id": 86,
+      "type": "indexed_strings4"
+    },
+    "guild_leader": {
+      "id": 78,
+      "type": "string"
+    }
+  },
+  "serverPayloadDescriptions": {
+    "chat": {
+      "function": 2418,
+      "case": 76,
+      "supportedProjection": [
+        "bool optional-effect=false",
+        "varuint channel (0 local,1 squad,2 guild,3 whisper,4 map,5 global)",
+        "variant tag0 + CString message",
+        "variant tag0 + CString sender display name",
+        "CString sender permanent/public account name",
+        "typedI sender flower handle",
+        "CString raw message",
+        "bool optional-effect=false",
+        "typedI recipient flower handle",
+        "typedI reserved=0",
+        "varuint sender level",
+        "CString whisper target display label"
+      ],
+      "booleanAlignment": "Each non-boolean reader resets the bit cursor and consumes the pending boolean byte. The two false booleans occupy separate bytes.",
+      "variantPolicy": "Only literal tag0 is emitted; arbitrary player text is never interpreted as a localization template.",
+      "typedI": "write ROTL17(raw uint32), original reader uses ROTL15 (ROTR17)"
+    }
+  },
+  "fieldEvidence": {
+    "squad_invite": {
+      "id": 46,
+      "function": 1568,
+      "instructionStart": 34869,
+      "instructionEnd": 34876,
+      "component": 13,
+      "componentOffset": 40,
+      "nativeProbe": "view-component-social-invitations-and-clear"
+    },
+    "guild_invite": {
+      "id": 49,
+      "function": 1568,
+      "instructionStart": 35521,
+      "instructionEnd": 35528,
+      "component": 13,
+      "componentOffset": 104,
+      "nativeProbe": "view-component-social-invitations-and-clear"
+    },
+    "guild_member_names": {
+      "id": 72,
+      "function": 1568,
+      "instructionStart": 40521,
+      "instructionEnd": 41191,
+      "component": 22,
+      "componentOffset": 32,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_member_ids": {
+      "id": 73,
+      "function": 1568,
+      "instructionStart": 41192,
+      "instructionEnd": 41725,
+      "component": 22,
+      "componentOffset": 1632,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_name": {
+      "id": 74,
+      "function": 1568,
+      "instructionStart": 41726,
+      "instructionEnd": 41958,
+      "component": 22,
+      "componentOffset": 2432,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_member_flags": {
+      "id": 75,
+      "function": 1568,
+      "instructionStart": 41959,
+      "instructionEnd": 42443,
+      "component": 22,
+      "componentOffset": 2444,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_motd": {
+      "id": 76,
+      "function": 1568,
+      "instructionStart": 42444,
+      "instructionEnd": 42676,
+      "component": 22,
+      "componentOffset": 2944,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_member_maps": {
+      "id": 77,
+      "function": 1568,
+      "instructionStart": 42677,
+      "instructionEnd": 43302,
+      "component": 22,
+      "componentOffset": 2956,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_tag": {
+      "id": 80,
+      "function": 1568,
+      "instructionStart": 44240,
+      "instructionEnd": 44472,
+      "component": 22,
+      "componentOffset": 5168,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_member_accounts": {
+      "id": 81,
+      "function": 1568,
+      "instructionStart": 44473,
+      "instructionEnd": 45143,
+      "component": 22,
+      "componentOffset": 5180,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "squad_member_flowers": {
+      "id": 83,
+      "function": 1568,
+      "instructionStart": 45377,
+      "instructionEnd": 45910,
+      "component": 23,
+      "componentOffset": 12,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "squad_member_ids": {
+      "id": 84,
+      "function": 1568,
+      "instructionStart": 45911,
+      "instructionEnd": 46444,
+      "component": 23,
+      "componentOffset": 44,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "squad_member_names": {
+      "id": 85,
+      "function": 1568,
+      "instructionStart": 46445,
+      "instructionEnd": 47115,
+      "component": 23,
+      "componentOffset": 76,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "squad_member_flags": {
+      "id": 87,
+      "function": 1568,
+      "instructionStart": 47787,
+      "instructionEnd": 48271,
+      "component": 23,
+      "componentOffset": 204,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "squad_member_guild_tags": {
+      "id": 86,
+      "function": 1568,
+      "instructionStart": 47116,
+      "instructionEnd": 47786,
+      "component": 23,
+      "componentOffset": 140,
+      "nativeProbe": "guild-and-squad-first-last-slots-and-clear"
+    },
+    "guild_leader": {
+      "id": 78,
+      "function": 1568,
+      "component": 22,
+      "componentOffset": 3556,
+      "nativeProbe": "cpp-writers-original-native-destinations"
+    }
+  },
+  "componentEvidence": {
+    "guild": {
+      "id": 22,
+      "getter": 682,
+      "rootCountOffset": 1028,
+      "rootPointersOffset": 1036,
+      "capacity": 100,
+      "constructorEvidence": "f682 initializes 100 strings at component+32 and +5180, each with stride12; per-field dirty state is separate.",
+      "installerEvidence": "f2372 tests bit5 of mask>>16 then calls682"
+    },
+    "squad": {
+      "id": 23,
+      "getter": 899,
+      "rootCountOffset": 1096,
+      "rootPointersOffset": 1104,
+      "capacity": 4,
+      "constructorEvidence": "f899 calls f2287 on +76 and +140; f2287 explicitly initializes four strings at offsets0,12,24,36. Fixed arrays have four values and four dirty-state words.",
+      "installerEvidence": "f2372 tests bit6 of mask>>16 then calls899"
+    },
+    "viewInvitations": {
+      "id": 13,
+      "getter": 729,
+      "rootCountOffset": 576,
+      "rootPointersOffset": 584,
+      "squad": {
+        "field": 46,
+        "reader": 971,
+        "valueOffset": 40,
+        "presentOffset": 52
+      },
+      "guild": {
+        "field": 49,
+        "reader": 2366,
+        "firstOffset": 104,
+        "secondOffset": 116,
+        "presentOffset": 128,
+        "firstMeaning": "guild tag",
+        "secondMeaning": "guild name"
+      }
+    }
+  },
+  "clientWriterEvidence": {
+    "guild_create": {
+      "function": 3662,
+      "instructionStart": 213,
+      "instructionEnd": 264,
+      "indexBase": 0
+    },
+    "guild_invite": {
+      "function": 3531,
+      "instructionStart": 151,
+      "instructionEnd": 181,
+      "indexBase": 0
+    },
+    "guild_transfer": {
+      "function": 3466,
+      "instructionStart": 151,
+      "instructionEnd": 181,
+      "indexBase": 0
+    },
+    "guild_motd": {
+      "function": 3393,
+      "instructionStart": 167,
+      "instructionEnd": 195,
+      "indexBase": 0
+    },
+    "squad_invite": {
+      "function": 1591,
+      "instructionStart": 20,
+      "instructionEnd": 48,
+      "indexBase": 0
+    },
+    "squad_leave": {
+      "function": 3071,
+      "instructionStart": 90,
+      "instructionEnd": 94,
+      "indexBase": 0
+    },
+    "chat_command": {
+      "function": 1961,
+      "instructionStart": 315,
+      "instructionEnd": 345,
+      "indexBase": 0
+    },
+    "guild_accept": {
+      "function": 3807,
+      "instructionStart": 2483,
+      "instructionEnd": 2487,
+      "indexBase": 0
+    },
+    "guild_kick": {
+      "function": 3807,
+      "instructionStart": 12131,
+      "instructionEnd": 12251,
+      "indexBase": 0
+    },
+    "guild_leave": {
+      "function": 3969,
+      "instructionStart": 174769,
+      "instructionEnd": 183089,
+      "indexBase": 0
+    },
+    "squad_accept": {
+      "function": 2242,
+      "instructionStart": 29959,
+      "instructionEnd": 29961,
+      "indexBase": 0
+    },
+    "squad_ignore": {
+      "function": 2242,
+      "instructionStart": 30684,
+      "instructionEnd": 30686,
+      "indexBase": 0
+    }
+  },
+  "uiConsumerEvidence": {
+    "guild_name": "f3969 instruction166899 copies component+2432 to header text5990580",
+    "guild_tag": "f3969 instruction166906 reads component+5168 and formats [%s] at402446 to header5990632",
+    "guild_motd": "f3969 instruction167067 onwards reads component+2944, replaces <n/> with newline and writes text6223584; f3807 also gates MOTD section on its empty state",
+    "guild_member_accounts": "f3807 instruction12131 reads component+5180+12*selectedIndex and emits64+CString for kick; compares these names with local permanent account name5650736",
+    "guild_member_ids": "f3807 instruction10125 compares component+1632+4*i with squad component+44,+48,+52,+56",
+    "squad_member_flowers": "f2242 instructions15668..15703 resolves component+12 through ECS chunk table using handle>>7 and handle&511, verifies entity+28, reads entity+68",
+    "guild_member_flags": {
+      "occupied": 1,
+      "leader": 2,
+      "online": 4,
+      "can_squad": 32,
+      "source": "f3969 zero-based instructions166923..166934 counts100 slots using bit0; f3807 instructions9511..9520 uses bit1 for Leader label, 8191..8208 uses bit2 for the online dot color, and10084..10096 uses bit5 for Squad action."
+    },
+    "settings": {
+      "autoJoinSquads": 6,
+      "receiveSquadInvites": 8,
+      "source": "f2242 auto-join variable6245042/settings slot926; receive-invites variable6245046/settings slot930; Join54 and Ignore49 are independently recovered from manual buttons and matching auto-join/blocked branches"
+    },
+    "guild_invite": "f2154 zero-based instructions5..28 reads view+104,89..95 formats [%s] with18px. f2155 instructions0..35 reads view+116,80..83 copies the text and86..93 uses22px. Native optional pair order is (tag,name).",
+    "squad_member_names": "f2242 zero-based instructions21111..21141 passes field85 component+76 as (ptr,len) argument4 to f869; f869 instructions42..131 renders it as the primary text, falling back to Player #%zu (string366782) when empty.",
+    "squad_member_guild_tags": "f2242 instructions21142..21181 passes field86 component+140 as (ptr,len) arguments5/6 to f869; f869 instructions256..269 formats it with [%.*s] (string402439) as secondary text.",
+    "squad_member_flags": {
+      "occupied": 1,
+      "source": "f2242 instructions16906..16924 and f869 instructions38..42 gate member rendering on bit0.",
+      "unresolved": {
+        "4": "f869 instructions504..557 uses bit2 when the flower entity is missing to select a special flower drawing; exact gameplay meaning is unresolved."
+      }
+    },
+    "guild_member_maps": "f2146 zero-based instructions87..106 reads component+2956+2*i, requires map<30, then resolves map string through table4611024. This is a map index, never a player level. Table indices match map_resource_kind.",
+    "guild_leader": "f1479 instructions44..112, f2162 instructions44..104 and f3606 instructions40..81 compare component+3556 with the local public account name5650736 to authorize native leader controls.",
+    "flower_guild_tag": "f1247 zero-based instructions744..770 copies name component+24 (field59) to appearance+48; f1554 instructions1467..1476 passes appearance+48 through [%.*s] at402439. Send the plain guild tag to field59."
+  },
+  "unemittedFields": {
+    "79": {
+      "type": "compound indexed array",
+      "componentOffset": 3568,
+      "reason": "Member locations/state compound format is not recovered."
+    },
+    "82": {
+      "type": "string",
+      "componentOffset": 6780,
+      "reason": "Semantics unresolved; unused by current projection."
+    }
+  },
+  "lifecycle": "Guild and squad projection entities are private to each recipient. Deleting an entity removes its native component collection entry; clearing arrays leaves membership UI present. Invitations live on the existing view entity.",
+  "limitations": [
+    "Native probe executes original parsing and verifies memory plus deletion semantics. It does not establish world chat routing, persistence rules, invitations permissions, or the UI appearance; those require separate server tests/browser captures.",
+    "Some member flag bits and unused guild fields remain under investigation.",
+    "No REA provider ran in this environment; the evidence is a local static extraction plus export-only execution harness."
+  ]
+}

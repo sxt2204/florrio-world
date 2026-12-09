@@ -560,6 +560,9 @@ void chat_session(florr::app::Sessions& sessions) {
   require(client.send(batch(0, {{1, client_command::chat, chat}, {2, client_command::input, aim}}))
               .frames.empty(),
           "Known chat request emitted the unsupported-action notice");
+  const auto delivered = client.consume(client.session.tick());
+  require(delivered.size() == 2,
+          "Chat must be delivered through its native snapshot command");
   require(client.tick_ack() == 2 &&
               client.session.diagnostic().find("\"unsupportedTypes\":0") != std::string::npos,
           "Known chat request was not cumulatively acknowledged");

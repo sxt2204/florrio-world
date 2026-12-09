@@ -1233,6 +1233,7 @@ void WorldInstance::collect_drops() {
       continue;
     }
     for (const auto& [account, player] : players_.records()) {
+      if (drop.owner.valid() && drop.owner != player.life) continue;
       const auto* body = store_.find(player.body);
       if (player.phase != sim::PlayerPhase::alive || !body || !body->alive ||
           (body->position - drop.position).length() >

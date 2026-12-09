@@ -38,6 +38,8 @@
     "behaviors:check": "python3 tools/behaviors/merge.py --check",
     "test:name": "node tools/client/name-test.mjs",
     "test:passkey": "node tools/client/passkey-test.mjs",
+    "test:social": "node tools/client/social-test.mjs",
+    "probe:social": "node tools/client/social-protocol-probe.mjs --writer-fixtures build/world/native/world_social_wire_test",
     "protocol:generate": "node tools/protocol/generate.mjs",
     "protocol:check": "node tools/protocol/generate.mjs --check",
     "test:protocol": "node --test tests/protocol-spec.test.mjs"

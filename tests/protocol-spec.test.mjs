@@ -23,7 +23,11 @@ test('selected fields agree with the independently reviewed original Wasm consum
   const audit = JSON.parse(readFileSync(new URL(
     '../docs/protocol/projection-fields.json', import.meta.url)));
   assert.equal(currentSpec.buildHash, audit.buildHash);
-  assert.deepEqual(Object.fromEntries(audit.fields.map(field => [field.name, field.id])), protocol.entity_field);
+  const social = JSON.parse(readFileSync(new URL(
+    '../docs/protocol/social-52618cae.json', import.meta.url)));
+  assert.deepEqual({ ...Object.fromEntries(audit.fields.map(field => [field.name, field.id])),
+    ...Object.fromEntries(Object.entries(social.entityFields).map(([name, field]) => [name, field.id])) },
+  protocol.entity_field);
 });
 
 test('c9b02d71 retains its original codec, reordered geometry and consumer roles', async () => {
@@ -206,20 +210,23 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   const server = json('reference/52618cae/evidence/commands/server-commands-spec-fragment.json');
   const entity = json('reference/52618cae/evidence/entity/entity-spec-fragment.json');
   const components = json('docs/protocol/entity-components.json');
+  const social = json('docs/protocol/social-52618cae.json');
+  assert.equal(social.buildHash, spec.buildHash);
+  assert.equal(social.wasmSha256, codec.wasmSha256 ?? social.source.wasmSha256);
   assert.deepEqual(spec.codec, codec.codec);
   assert.deepEqual(spec.reserved, codec.reserved);
-  assert.deepEqual(spec.clientCommands, client.clientCommands);
+  assert.deepEqual(spec.clientCommands, { ...client.clientCommands, ...social.clientCommands });
   for (const name of Object.keys(spec.clientCommands))
-    assert.deepEqual(spec.clientPayloads[name], client.clientPayloads[name], name);
-  assert.deepEqual(spec.serverCommands, server.serverCommands);
+    assert.deepEqual(spec.clientPayloads[name], social.clientPayloads[name] ?? client.clientPayloads[name], name);
+  assert.deepEqual(spec.serverCommands, { ...server.serverCommands, ...social.serverCommands });
   for (const name of Object.keys(spec.serverCommands))
     assert.deepEqual(spec.serverPayloads[name], server.serverPayloads[name], name);
-  assert.deepEqual(spec.entityFields, entity.entityFields);
+  assert.deepEqual(spec.entityFields, { ...entity.entityFields, ...social.entityFields });
   assert.equal(components.buildHash, spec.buildHash);
-  assert.deepEqual(spec.entityComponents, Object.fromEntries(components.components
-    .filter(({ name }) => name !== null).map(({ name, id }) => [name, id])));
-  assert.equal(Object.keys(spec.entityFields).length, 47);
-  assert.equal(Object.keys(spec.entityComponents).length, 21);
+  assert.deepEqual(spec.entityComponents, { ...Object.fromEntries(components.components
+    .filter(({ name }) => name !== null).map(({ name, id }) => [name, id])), ...social.entityComponents });
+  assert.equal(Object.keys(spec.entityFields).length, 47 + Object.keys(social.entityFields).length);
+  assert.equal(Object.keys(spec.entityComponents).length, 23);
   assert.deepEqual(spec.entityHeader, { xor_mask: 203, full: 1, arriving: 128,
     skip_component_list: 64, component_bitmask: 16, extended: 2 });
   assert.deepEqual(spec.fullGeometry.components, [4, 7]);

@@ -73,6 +73,16 @@ struct PlayerSettings {
   std::optional<std::uint32_t> selected_loadout;
 };
 
+struct SocialSettings {
+  bool auto_join_squads{false};
+  bool receive_squad_invites{true};
+  bool local_chat{true};
+  bool whispers{true};
+  bool squad_chat{true};
+  bool guild_chat{true};
+  bool operator==(const SocialSettings&) const = default;
+};
+
 struct EconomyResult {
   bool committed{}, replayed{}, success{};
   std::uint64_t version{};
@@ -109,6 +119,21 @@ struct NameResult {
   std::string error;
 };
 
+// Accounts below are internal store keys. Project public IDs before sending
+// members or block lists to a client; these keys are guest bearer credentials.
+struct GuildMember {
+  std::string account, name;
+  std::int64_t experience{};
+};
+struct Guild {
+  std::string id, name, tag, motd, leader;
+  std::vector<GuildMember> members;
+};
+struct SocialResult {
+  bool committed{};
+  std::string error;
+};
+
 class Guests {
  public:
   explicit Guests(const std::filesystem::path& path);
@@ -136,6 +161,8 @@ class Guests {
   EconomyResult save_settings(const std::string& token, const std::string& key,
                               const std::vector<SavedLoadout>& loadouts,
                               std::optional<bool> auto_save = std::nullopt);
+  [[nodiscard]] SocialSettings social_settings(const std::string& token) const;
+  bool save_social_settings(const std::string& token, const SocialSettings& settings);
   EconomyResult craft(const std::string& token, const std::string& key, std::uint32_t type,
                       int rarity, std::uint32_t selected, std::uint32_t observed_count,
                       const std::function<CraftRoll()>& next_roll);
@@ -168,6 +195,23 @@ class Guests {
   [[nodiscard]] std::optional<WorldProgress> world_progress(const std::string& token) const;
   [[nodiscard]] std::vector<std::string> visited_maps(const std::string& token) const;
   void save_world_progress(const std::string& token, const WorldProgress& progress);
+  [[nodiscard]] std::optional<std::string> account_by_name(const std::string& name) const;
+  [[nodiscard]] std::optional<std::string> account_by_public_id(const std::string& id) const;
+  [[nodiscard]] std::optional<Guild> guild(const std::string& token) const;
+  [[nodiscard]] std::optional<Guild> guild_invite(const std::string& token) const;
+  SocialResult create_guild(const std::string& actor, const std::string& name,
+                            const std::string& tag);
+  // Lifetime is a server policy, independently of the persisted absolute expiry.
+  SocialResult invite_guild(const std::string& actor, const std::string& target,
+                            std::int64_t lifetime_seconds = 60);
+  SocialResult accept_guild(const std::string& actor);
+  SocialResult leave_guild(const std::string& actor);
+  SocialResult kick_guild(const std::string& actor, const std::string& target);
+  SocialResult transfer_guild(const std::string& actor, const std::string& target);
+  SocialResult set_guild_motd(const std::string& actor, const std::string& text);
+  [[nodiscard]] std::vector<std::string> blocked_accounts(const std::string& actor) const;
+  SocialResult set_blocked(const std::string& actor, const std::string& target, bool blocked);
+  std::size_t clear_blocks(const std::string& actor);
 
  private:
   sqlite3* db_{};

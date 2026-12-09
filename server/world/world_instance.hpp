@@ -511,6 +511,8 @@ class WorldInstance {
   void set_mob_defeat_handler(MobDefeatHandler handler) {
     mob_defeat_handler_ = std::move(handler);
   }
+  using SquadHandler = std::function<std::vector<core::AccountId>(core::AccountId)>;
+  void set_squad_handler(SquadHandler handler) { squad_handler_ = std::move(handler); }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
   // A host supplies a fresh namespace for drop and defeat keys on each boot. Tests use the
@@ -754,6 +756,7 @@ class WorldInstance {
   std::map<core::EntityId, DamageEvent> last_damage_;
   PickupHandler pickup_handler_;
   MobDefeatHandler mob_defeat_handler_;
+  SquadHandler squad_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;
   double next_defeat_commit_{};
   std::string drop_epoch_;

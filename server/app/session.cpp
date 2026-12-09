@@ -179,6 +179,13 @@ wire::PlayerSettings stored_settings(store::Guests& guests, const LogicalSession
   const auto saved = guests.settings(state.identity);
   wire::PlayerSettings result;
   result.auto_save = saved.auto_save;
+  const auto social = guests.social_settings(state.identity);
+  result.auto_join_squads = social.auto_join_squads;
+  result.receive_squad_invites = social.receive_squad_invites;
+  result.local_chat = social.local_chat;
+  result.whispers = social.whispers;
+  result.squad_chat = social.squad_chat;
+  result.guild_chat = social.guild_chat;
   for (const auto& preset : saved.loadouts) {
     wire::SavedLoadout loadout;
     loadout.index = preset.index;
@@ -265,7 +272,8 @@ std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
       wire::view_delta(view_handle, state.entity_handle, 0),
   };
 }
-std::vector<Bytes> start_page_records(const LogicalSession& state) {
+std::vector<Bytes> start_page_records(LogicalSession& state) {
+  state.social_projection.erase(13);
   return {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
@@ -275,7 +283,8 @@ std::vector<Bytes> start_page_records(const LogicalSession& state) {
       wire::view_delta(view_handle, 0, ready_view_flags),
   };
 }
-std::vector<Bytes> current_world_records(const LogicalSession& state) {
+std::vector<Bytes> current_world_records(LogicalSession& state) {
+  state.social_projection.erase(13);
   // The start page owns the region and view but no player: the original
   // client's Ready button is drawn from that state, and its click is request
   // 25. A spawned session keeps the full player projection below.
@@ -309,18 +318,7 @@ std::vector<Bytes> world_region_records(const LogicalSession& state) {
   };
 }
 std::uint32_t allocate_wire_handle(LogicalSession& state) {
-  std::uint32_t handle;
-  if (!state.reusable_handles.empty()) {
-    handle = state.reusable_handles.back();
-    state.reusable_handles.pop_back();
-  } else {
-    if (state.next_handle > 65535) {
-      throw std::runtime_error("Projection entity slots exhausted");
-    }
-    handle = state.next_handle++;
-  }
-  state.allocated_handles.insert(handle);
-  return handle;
+  return state.allocate_handle();
 }
 void recycle_wire_handles(LogicalSession& state, std::span<const std::uint32_t> deleted) {
   for (const auto handle : deleted) {
@@ -528,9 +526,34 @@ double world_interest_radius(const LogicalSession& state) {
   // authoritative scale for selection so Antennae never reveal an empty ring.
   return 4096 * (1 + state.world->player_stats(state.life).vision_delta);
 }
+std::vector<world::WorldEntityView> world_interest_entities(const LogicalSession& state,
+                                                         core::Vec2 center) {
+  auto entities = state.world->entities_in_interest(center, world_interest_radius(state));
+  // The native squad minimap resolves field83 through the flower transform,
+  // including teammates beyond ordinary vision. Keep only their flower bodies.
+  for (const auto account : state.squad_accounts) {
+    const auto* player = state.world->players().find_account(account);
+    if (player && player->body.valid()) {
+      if (auto flower = state.world->view(player->body)) entities.push_back(std::move(*flower));
+    }
+  }
+  std::erase_if(entities, [&](const auto& entity) {
+    return entity.kind == world::EntityKind::drop && entity.owner_life.valid() &&
+           entity.owner_life != state.life;
+  });
+  std::sort(entities.begin(), entities.end(), [](const auto& first, const auto& second) {
+    return first.id < second.id;
+  });
+  entities.erase(std::unique(entities.begin(), entities.end(), [](const auto& first, const auto& second) {
+    return first.id == second.id;
+  }), entities.end());
+  return entities;
+}
 std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_region = false) {
+  state.guild_tag_projection.clear();
   std::vector<Bytes> records;
   if (include_region) {
+    state.social_projection.erase(13);  // Invitation fields live on the recreated view.
     records = world_region_records(state);
   }
   const auto* world = state.world;
@@ -541,7 +564,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   append_map_portals(state, records);
   const auto* player_body = player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world->entities_in_interest(center, world_interest_radius(state));
+  const auto entities = world_interest_entities(state, center);
   // Allocate only entities actually selected for this view, before resolving
   // owner/source links. Reused lower slots can precede their spawning mob.
   for (const auto& entity : entities) (void)handle_for(state, entity.id);
@@ -570,7 +593,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto player_position =
       player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world->entities_in_interest(player_position, world_interest_radius(state));
+  const auto entities = world_interest_entities(state, player_position);
   // Allocate handles for the entire view before emitting references between
   // entities. The interest query supplies unique entities in identity order.
   struct Projection {
@@ -791,6 +814,17 @@ std::string random_connection_token() {
   }
   return token;
 }
+void discard_world_projection(LogicalSession& state) {
+  // Social effects retain their original ticks across a map transfer. Private
+  // roster entities are map-independent; invitations on the old view are
+  // rebuilt with the destination view. Combat/source-map records are retired.
+  std::erase_if(state.pending, [](const auto& entry) { return !entry.social; });
+  for (auto& entry : state.pending) {
+    std::erase_if(entry.records, [](const auto& record) {
+      return wire::Reader(record).u32() == view_handle;
+    });
+  }
+}
 }  // namespace
 void Sessions::prune() {
   const auto oldest = std::chrono::steady_clock::now() - std::chrono::minutes(5);
@@ -801,11 +835,20 @@ void Sessions::prune() {
     if (entry.second->world != nullptr && entry.second->account.valid() && current(entry.second)) {
       entry.second->world->enqueue_expire(entry.second->account);
     }
+    if (current(entry.second)) leave_squad(entry.second->identity);
     return true;
   });
 }
 void Sessions::bind_identity(LogicalSession& state, const std::string& identity) {
+  if (!state.identity.empty() && state.identity != identity) {
+    leave_squad(state.identity);
+    state.social_outbox.clear();
+    state.social_projection.clear();
+    state.guild_tag_projection.clear();
+    state.whisper_reply.clear();
+  }
   state.identity = identity;
+  state.social_settings = guests_.social_settings(identity);
   state.name = guests_.name(identity);
   state.account = account_from_token(identity);
   state.equipment = {};
@@ -1285,6 +1328,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           if (request.command == client_command::renderer_scale) {
             ++state_->scale_telemetry_requests;
           }
+          sessions_.receive_social(*state_, request.command, request.payload);
           if (request.command == client_command::input) {
             ++state_->input_requests;
             wire::Reader fields(request.payload);
@@ -1349,6 +1393,24 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           }
           if (request.command == client_command::settings) {
             const auto settings = wire::parse_player_settings(request.payload);
+            auto social = state_->social_settings;
+            const auto merge = [](bool& value, const std::optional<bool>& update) {
+              if (update) value = *update;
+            };
+            merge(social.auto_join_squads, settings.auto_join_squads);
+            merge(social.receive_squad_invites, settings.receive_squad_invites);
+            merge(social.local_chat, settings.local_chat);
+            merge(social.whispers, settings.whispers);
+            merge(social.squad_chat, settings.squad_chat);
+            merge(social.guild_chat, settings.guild_chat);
+            if (settings.auto_join_squads || settings.receive_squad_invites ||
+                settings.local_chat || settings.whispers || settings.squad_chat || settings.guild_chat) {
+              if (sessions_.guests_.save_social_settings(state_->identity, social)) {
+                state_->social_settings = social;
+                if (!social.receive_squad_invites) sessions_.squad_invites_.erase(state_->identity);
+                settings_changed = true;
+              }
+            }
             std::vector<store::SavedLoadout> loadouts;
             bool valid = true;
             for (const auto& saved : settings.loadouts) {
@@ -1659,7 +1721,7 @@ void Session::sync_world() {
     state_->last_equipment.clear();
     state_->last_talents.clear();
     state_->retiring_entities.clear();
-    state_->pending.clear();
+    discard_world_projection(*state_);
     state_->pending_input.reset();
     state_->world_baseline = false;
     state_->world = destination;
@@ -1751,7 +1813,7 @@ void Session::sync_world() {
       state_->pending_deletions.end());
   // Never replay source-map state into the new map or authorize it with an old
   // receipt. Tick and reliable command sequence remain monotonic on the socket.
-  state_->pending.clear();
+  discard_world_projection(*state_);
   state_->last_confirmed_tick = 0;
   // Departure receipts must not authorize destination input or close
   // the operation. Install the real floor when publishing its baseline.
@@ -2178,7 +2240,16 @@ Result Session::resume_world() {
       const bool reset_transition = state_->transfer_pending ||
           std::any_of(state_->pending.begin(), state_->pending.end(),
                       [](const auto& entry) { return !entry.commands.empty(); });
+      // Deliver missed social effects with their original ticks before the
+      // rebuild advances the consumer. Already-read ticks remain no-ops.
+      for (const auto& entry : state_->pending) {
+        if (entry.social) {
+          replay.push_back(wire::snapshot_frame(state_->epoch, entry.tick, state_->request_ack,
+                                                {}, {}, entry.commands));
+        }
+      }
       state_->pending.clear();
+      state_->social_projection.clear();
       // current_world_records already installs the spawned player when
       // the session crossed Ready, so a queued spawn must not duplicate
       // that full record on the next publisher tick.
@@ -2190,6 +2261,9 @@ Result Session::resume_world() {
       state_->last_projection_tick = next_tick();
       std::vector<std::uint32_t> rebuild_deleted{32769, 65537, 32770, 32771,
                                                  state_->entity_handle};
+      if (state_->guild_handle) rebuild_deleted.push_back(state_->guild_handle);
+      if (state_->squad_handle) rebuild_deleted.push_back(state_->squad_handle);
+      state_->guild_handle = state_->squad_handle = 0;
       rebuild_deleted.insert(rebuild_deleted.end(), state_->pending_deletions.begin(),
                              state_->pending_deletions.end());
       state_->pending_deletions.clear();
@@ -2250,7 +2324,7 @@ bool Session::publishes() const {
   return identified_ && !closed_ && !state_->connections.empty() &&
          *state_->connections.begin() == connection_;
 }
-Result Session::tick() {
+Result Session::tick_projection() {
   // Only one socket publishes this group's ordered world stream. Other open
   // sockets still accept the client's round-robin reliable requests.
   if (!publishes()) {
@@ -2271,6 +2345,7 @@ Result Session::tick() {
             {}};
   }
   sync_world();
+  state_->squad_accounts = sessions_.reward_squad(state_->account);
   if (state_->publisher_connection != connection_) {
     return resume_world();
   }
@@ -2342,6 +2417,38 @@ Result Session::tick() {
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, {}, {})));
   sent_ += frames.size();
   return {std::move(frames), false, {}};
+}
+Result Session::tick() {
+  auto result = tick_projection();
+  if (result.close || !publishes() || !sessions_.current(state_)) return result;
+  // Respect the same bounded projection credit as the world. Slow consumers
+  // retain an ordered backlog; roster state is recomputed when credit returns.
+  if (state_->pending.size() >= 32) return result;
+  const auto append = [&](LogicalSession::PendingProjection projection) {
+    if (projection.commands.empty() && projection.records.empty() && projection.deleted.empty()) return;
+    if (state_->world_tick >= std::numeric_limits<std::uint32_t>::max() - 1) {
+      disconnect();
+      result.close = true;
+      result.reason = "World tick exhausted";
+      return;
+    }
+    const auto tick = ++state_->world_tick;
+    state_->last_projection_tick = tick;
+    projection.tick = tick;
+    recycle_wire_handles(*state_, projection.deleted);
+    result.frames.push_back(codec_.encode_server(
+        wire::snapshot_frame(state_->epoch, tick, state_->request_ack,
+                             projection.deleted, projection.records, projection.commands)));
+    state_->pending.push_back(std::move(projection));
+    ++sent_;
+  };
+  // Name tags target map-owned flower handles and retire with world records.
+  append(sessions_.project_guild_tags(*state_));
+  if (result.close || state_->pending.size() >= 32) return result;
+  auto social = sessions_.project_social(*state_);
+  social.social = true;
+  append(std::move(social));
+  return result;
 }
 Result Session::notice(std::string message) {
   if (!publishes()) {

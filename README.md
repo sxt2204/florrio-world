@@ -34,6 +34,7 @@ npm start -- --host 0.0.0.0
 - [协议版本层](protocol/README.md)：共享 build 定义、生成绑定与后续升级步骤。
 - [52618cae 迁移验收](reports/client-update-52618cae.md)：本次变化、迁移范围及实际验证报告（[8dc46ade](reports/client-update-8dc46ade.md) 等历史报告保持原身份）。
 - [内容目录](docs/catalog.md)、[世界地图](docs/world-maps.md)、[经济与配装](docs/economy.md)：主要玩法说明。
+- [小队、公会与聊天](docs/social.md)：原生社交入口、聊天命令、保存与结算规则。
 - [编码规范](docs/conventions.md)：开发约定。
 - [录像分析工具](tools/recording/README.md)：录制数据与 WebSocket 分析。
 

@@ -65,6 +65,7 @@ add_library(
   world_server STATIC
   server/auth/passkey.cpp
   server/app/session.cpp
+  server/app/social.cpp
   server/app/world_router.cpp
   server/app/startup.cpp
   server/catalog/package.cpp
@@ -127,6 +128,28 @@ if(BUILD_TESTING)
   add_executable(world_store_test tests/native/store_test.cpp)
   target_link_libraries(world_store_test PRIVATE world_server)
   add_test(NAME world_store COMMAND world_store_test)
+
+  add_executable(world_social_store_test tests/native/social_store_test.cpp)
+  target_link_libraries(world_social_store_test PRIVATE world_server)
+  add_test(NAME world_social_store COMMAND world_social_store_test)
+
+  add_executable(world_social_wire_test tests/native/social_wire_test.cpp)
+  target_link_libraries(world_social_wire_test PRIVATE world_server)
+  add_test(NAME world_social_wire COMMAND world_social_wire_test)
+
+  add_executable(world_social_session_test tests/native/social_session_test.cpp)
+  target_link_libraries(world_social_session_test PRIVATE world_server)
+  target_compile_definitions(
+    world_social_session_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_social_session COMMAND world_social_session_test)
+
+  add_executable(world_social_rewards_test tests/native/social_rewards_test.cpp)
+  target_link_libraries(world_social_rewards_test PRIVATE world_core)
+  target_compile_definitions(
+    world_social_rewards_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_social_rewards COMMAND world_social_rewards_test)
 
   add_executable(world_passkey_test tests/native/passkey_test.cpp)
   target_link_libraries(world_passkey_test PRIVATE world_server)

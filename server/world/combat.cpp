@@ -2220,51 +2220,77 @@ void WorldInstance::settle_deaths() {
     }
     record("death", id, life, position, 0, detail.cause, detail.attacker, detail.owner,
            detail.attacker_life);
-    core::AccountId winner;
-    double highest{};
-    for (const auto& [account, contribution] : contributions_[id]) {
+    const auto active_player = [&](core::AccountId account) -> const sim::PlayerRecord* {
+      const auto* player = players_.find_account(account);
+      const auto* player_body = player ? store_.find(player->body) : nullptr;
+      const auto* player_profile = player ? profile(player->body) : nullptr;
+      return player && player->phase == sim::PlayerPhase::alive && player->controller.valid() &&
+                     player_body && player_body->alive && player_profile && player_profile->health > 0
+                 ? player
+                 : nullptr;
+    };
+    std::map<std::vector<core::AccountId>, double> groups;
+    const auto& contributions = contributions_[id];
+    for (const auto& [account, contribution] : contributions) {
       record("reward-contribution", id, life, position, contribution, "mob-damage", {}, account);
-      if (contribution > highest) {
-        winner = account;
-        highest = contribution;
-      }
+      if (!active_player(account) || contribution <= 0) continue;
+      auto members = squad_handler_ ? squad_handler_(account) : std::vector<core::AccountId>{};
+      members.push_back(account);
+      std::erase_if(members, [&](auto member) { return !active_player(member); });
+      std::sort(members.begin(), members.end());
+      members.erase(std::unique(members.begin(), members.end()), members.end());
+      groups[std::move(members)] += contribution;
     }
-    core::LifeId winner_life;
-    if (const auto* player = players_.find_account(winner)) {
-      winner_life = player->life;
+    std::vector<std::pair<core::AccountId, core::LifeId>> recipients;
+    double highest{};
+    for (const auto& [members, contribution] : groups) {
+      // Local squad policy: compare average damage across the active members
+      // in this world, then give each winning member full XP and independent loot.
+      const double average = contribution / static_cast<double>(members.size());
+      if (average <= highest) continue;
+      highest = average;
+      recipients.clear();
+      for (const auto member : members) recipients.emplace_back(member, active_player(member)->life);
     }
     const auto mob = value->mob;
     const auto rarity = value->rarity;
     const auto& definition = mob_definition(mob);
-    if (winner.valid() && mob_defeat_handler_) {
-      pending_mob_defeats_.push_back({
-          winner,
-          mob,
-          rarity,
-          drop_epoch_ + ":" + std::to_string(id_.value()) + ":defeat:" + std::to_string(id.slot) +
-              ":" + std::to_string(id.generation),
-          mob_experience(definition, rarity),
-      });
+    if (mob_defeat_handler_) {
+      for (const auto& [account, recipient_life] : recipients) {
+        (void)recipient_life;
+        pending_mob_defeats_.push_back({
+            account,
+            mob,
+            rarity,
+            drop_epoch_ + ":" + std::to_string(id_.value()) + ":defeat:" + std::to_string(id.slot) +
+                ":" + std::to_string(id.generation) + ":account:" + std::to_string(account.value()),
+            mob_experience(definition, rarity),
+        });
+      }
     }
+    // Unattributed environmental deaths retain their single public loot roll.
+    // Damage belonging only to departed/dead players must not become public loot.
+    if (contributions.empty()) recipients.emplace_back();
     erase_entity(id);
     std::size_t dropped = 0;
-    for (const auto& loot : definition.drops) {
-      const double extra = stats_.empty() ? 0.0 : 0.0;
-      (void)extra;
-      const auto reward_rarity = loot.roll(rarity, rng_.unit(core::RngStream::effects));
-      if (!reward_rarity) {
-        continue;
+    bool capacity_reached{};
+    for (const auto& [account, recipient_life] : recipients) {
+      for (const auto& loot : definition.drops) {
+        const auto reward_rarity = loot.roll(rarity, rng_.unit(core::RngStream::effects));
+        if (!reward_rarity) continue;
+        if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
+          record("drop-capacity", id, life, position, 0, "mob-death");
+          capacity_reached = true;
+          break;
+        }
+        const double angle = static_cast<double>(dropped++) * 2.4;
+        const auto nearby = position + core::Vec2{std::cos(angle), std::sin(angle)} * 24;
+        const auto drop_position = dropped == 1 || map_->blocked(nearby, 12) ? position : nearby;
+        const auto drop = spawn_drop(loot.petal, *reward_rarity, drop_position, recipient_life);
+        profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
+        record("drop-created", drop, recipient_life, drop_position, 1, "mob-death", id, account);
       }
-      if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
-        record("drop-capacity", id, life, position, 0, "mob-death");
-        break;
-      }
-      const double angle = static_cast<double>(dropped++) * 2.4;
-      const auto nearby = position + core::Vec2{std::cos(angle), std::sin(angle)} * 24;
-      const auto drop_position = dropped == 1 || map_->blocked(nearby, 12) ? position : nearby;
-      const auto drop = spawn_drop(loot.petal, *reward_rarity, drop_position, winner_life);
-      profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
-      record("drop-created", drop, winner_life, drop_position, 1, "mob-death", id, winner);
+      if (capacity_reached) break;
     }
   }
 }

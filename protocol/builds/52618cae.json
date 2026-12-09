@@ -96,6 +96,7 @@
     "u32DecodeRotateRight": 17
   },
   "clientCommands": {
+    "chat_command": 51,
     "renderer_state": 68,
     "swap_equipment": 31,
     "craft": 67,
@@ -123,9 +124,21 @@
     "passkey_challenge": 46,
     "passkey_create": 1,
     "passkey_get": 57,
-    "world_loaded": 53
+    "world_loaded": 53,
+    "guild_create": 69,
+    "guild_invite": 42,
+    "guild_transfer": 81,
+    "guild_motd": 21,
+    "squad_invite": 48,
+    "squad_leave": 22,
+    "guild_accept": 15,
+    "guild_kick": 64,
+    "guild_leave": 35,
+    "squad_accept": 54,
+    "squad_ignore": 49
   },
   "serverCommands": {
+    "chat": 76,
     "identity": 91,
     "profile": 72,
     "notice": 78,
@@ -143,6 +156,9 @@
     "passkey_failed": 82
   },
   "clientPayloads": {
+    "chat_command": [
+      "string"
+    ],
     "renderer_state": [
       "I",
       "B"
@@ -257,7 +273,31 @@
     ],
     "world_loaded": [
       "string"
-    ]
+    ],
+    "guild_create": [
+      "string",
+      "string"
+    ],
+    "guild_invite": [
+      "string"
+    ],
+    "guild_transfer": [
+      "string"
+    ],
+    "guild_motd": [
+      "string"
+    ],
+    "squad_invite": [
+      "string"
+    ],
+    "squad_leave": [],
+    "guild_accept": [],
+    "guild_kick": [
+      "string"
+    ],
+    "guild_leave": [],
+    "squad_accept": [],
+    "squad_ignore": []
   },
   "serverPayloads": {
     "identity": [
@@ -340,7 +380,9 @@
     "marker": 19,
     "portal": 20,
     "segment": 28,
-    "attachment": 27
+    "attachment": 27,
+    "guild": 22,
+    "squad": 23
   },
   "entityFields": {
     "health_flags": {
@@ -530,6 +572,70 @@
     "segment_leader": {
       "id": 102,
       "type": "I"
+    },
+    "squad_invite": {
+      "id": 46,
+      "type": "optional_string"
+    },
+    "guild_invite": {
+      "id": 49,
+      "type": "optional_string_pair"
+    },
+    "guild_member_names": {
+      "id": 72,
+      "type": "indexed_strings100"
+    },
+    "guild_member_ids": {
+      "id": 73,
+      "type": "indexed_u32_100"
+    },
+    "guild_name": {
+      "id": 74,
+      "type": "string"
+    },
+    "guild_member_flags": {
+      "id": 75,
+      "type": "indexed_u8_100"
+    },
+    "guild_motd": {
+      "id": 76,
+      "type": "string"
+    },
+    "guild_member_maps": {
+      "id": 77,
+      "type": "indexed_varuint100"
+    },
+    "guild_tag": {
+      "id": 80,
+      "type": "string"
+    },
+    "guild_member_accounts": {
+      "id": 81,
+      "type": "indexed_strings100"
+    },
+    "squad_member_ids": {
+      "id": 84,
+      "type": "indexed_u32_4"
+    },
+    "squad_member_names": {
+      "id": 85,
+      "type": "indexed_strings4"
+    },
+    "squad_member_flags": {
+      "id": 87,
+      "type": "indexed_u8_4"
+    },
+    "squad_member_flowers": {
+      "id": 83,
+      "type": "indexed_u32_4"
+    },
+    "squad_member_guild_tags": {
+      "id": 86,
+      "type": "indexed_strings4"
+    },
+    "guild_leader": {
+      "id": 78,
+      "type": "string"
     }
   },
   "unnamedFieldTypes": {},
