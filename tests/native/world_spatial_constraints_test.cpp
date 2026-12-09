@@ -340,14 +340,20 @@ void growth_near_walls() {
   auto instance = world();
   const auto* owner = instance->players().find_account(core::AccountId(1));
   instance->bodies().find(owner->body)->position = {25, 200};
+  const auto petal = instance->spawn_petal(owner->life, w::Petal::basic, {25, 200},
+                                         10, 100, 65, 0);
   w::Loadout equipment{};
   equipment[0] = {w::Petal::air, w::Rarity::common};
   instance->enqueue_loadout(core::AccountId(1), equipment);
   instance->step(0.05);
   check(instance->profile(owner->body)->radius == 25, "growth embeds a flower in a wall");
+  check(instance->profile(petal)->orbit_radius == 65,
+        "petal orbit expands before collision-delayed flower growth");
   instance->bodies().find(owner->body)->position = {300, 200};
   instance->step(0.05);
-  check(instance->profile(owner->body)->radius > 25, "growth does not resume on open ground");
+  check(instance->profile(owner->body)->radius == 33, "growth does not resume on open ground");
+  check(instance->profile(petal)->orbit_radius == 73,
+        "petal orbit does not expand when flower growth resumes");
   check_geometry(*instance);
 }
 

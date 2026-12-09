@@ -440,7 +440,8 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
                                     wire_angle(entity),
                                     entity.name,
                                     0};
-  const auto arriving = entity.kind == world::EntityKind::drop;
+  // The native Web renderer uses the arrival bit to unfold a newly placed net.
+  const auto arriving = entity.kind == world::EntityKind::drop || entity.native_web;
   std::vector<Bytes> records{wire::full_transform_entity(projected, parent, arriving)};
   if (appearance) {
     using Kind = world::EntityKind;

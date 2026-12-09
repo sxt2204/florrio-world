@@ -340,6 +340,8 @@ void WorldInstance::update_petals(double dt) {
           slot.active_seconds * behavior_value.param("oscillationSpeed", 5.0));
       value->orbit_radius += behavior_value.param("oscillationRange", 400.0) * wave;
     }
+    // Air/Soil push petals outward only after the larger flower fits.
+    value->orbit_radius += owner_profile->radius - player_radius;
     value->orbit_phase = slot.phase;
     // Sewers free-flight inversion matches the preceding flower endpoint
     // (median radius residual .00265), while the new endpoint misses by 6.65.
