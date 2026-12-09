@@ -2275,6 +2275,19 @@ void WorldInstance::settle_deaths() {
     std::size_t dropped = 0;
     bool capacity_reached{};
     for (const auto& [account, recipient_life] : recipients) {
+      std::uint32_t quantity = 1;
+      if (account.valid()) {
+        if (client_rarity(rarity) <= client_rarity(Rarity::ultra) && drop_multiplier_handler_) {
+          quantity = std::clamp(drop_multiplier_handler_(account), 1u, 3u);
+        }
+        // Legendary Clover rolls once per rewarded mob and adds one copy to
+        // each successful drop, including when the daily Bonus is active.
+        const auto extra_chance = player_stats(recipient_life).extra_drop_chance;
+        if (extra_chance > 0 &&
+            rng_.unit(core::RngStream::effects) < std::clamp(extra_chance, 0.0, 1.0)) {
+          ++quantity;
+        }
+      }
       for (const auto& loot : definition.drops) {
         const auto reward_rarity = loot.roll(rarity, rng_.unit(core::RngStream::effects));
         if (!reward_rarity) continue;
@@ -2286,9 +2299,9 @@ void WorldInstance::settle_deaths() {
         const double angle = static_cast<double>(dropped++) * 2.4;
         const auto nearby = position + core::Vec2{std::cos(angle), std::sin(angle)} * 24;
         const auto drop_position = dropped == 1 || map_->blocked(nearby, 12) ? position : nearby;
-        const auto drop = spawn_drop(loot.petal, *reward_rarity, drop_position, recipient_life);
+        const auto drop = spawn_drop(loot.petal, *reward_rarity, drop_position, recipient_life, quantity);
         profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
-        record("drop-created", drop, recipient_life, drop_position, 1, "mob-death", id, account);
+        record("drop-created", drop, recipient_life, drop_position, quantity, "mob-death", id, account);
       }
       if (capacity_reached) break;
     }

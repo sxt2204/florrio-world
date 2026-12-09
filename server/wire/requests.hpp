@@ -119,6 +119,7 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         (void)reader.u8();
         break;
       case protocol::client_command::initialize:  // f1521: empty guest initialization request.
+      case protocol::client_command::activate_bonus:  // f3766/f3969: manual and automatic activation.
         break;
       case protocol::client_command::buy_talent:  // f2018: one varuint talent ID for each purchased
                                                   // node.

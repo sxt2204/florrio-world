@@ -84,6 +84,8 @@
     "talents": 1,
     "gallery": 2,
     "visited_maps": 6,
+    "bonus_activated_at": 11,
+    "bonus_streak": 12,
     "tag_xor": 1,
     "tag_end": 1,
     "inventory_count": 1190,
@@ -107,6 +109,7 @@
     "unequip_to_inventory": 85,
     "ready": 93,
     "initialize": 27,
+    "activate_bonus": 11,
     "initialize_reply": 90,
     "buy_talent": 4,
     "client_environment": 95,
@@ -214,6 +217,7 @@
       "B"
     ],
     "initialize": [],
+    "activate_bonus": [],
     "initialize_reply": [
       "blob"
     ],

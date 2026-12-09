@@ -71,6 +71,18 @@ struct PlayerSettings {
   std::vector<SavedLoadout> loadouts;
   bool auto_save{true};
   std::optional<std::uint32_t> selected_loadout;
+  bool auto_activate_bonus{true};
+};
+
+struct Bonus {
+  static constexpr double duration = 3600;
+  static constexpr double cooldown = 82800;
+  static constexpr double streak_expiry = 165600;
+  std::optional<double> activated_at;
+  // Completed activations in the seven-bonus cycle (1..7); zero before the first.
+  std::uint32_t streak{};
+  [[nodiscard]] bool available(double now) const;
+  [[nodiscard]] std::uint32_t multiplier(double now) const;
 };
 
 struct SocialSettings {
@@ -160,7 +172,10 @@ class Guests {
   // A saved descriptor can outlive ownership; applying it still validates inventory.
   EconomyResult save_settings(const std::string& token, const std::string& key,
                               const std::vector<SavedLoadout>& loadouts,
-                              std::optional<bool> auto_save = std::nullopt);
+                              std::optional<bool> auto_save = std::nullopt,
+                              std::optional<bool> auto_activate_bonus = std::nullopt);
+  [[nodiscard]] Bonus bonus(const std::string& token) const;
+  EconomyResult activate_bonus(const std::string& token, const std::string& key, double now);
   [[nodiscard]] SocialSettings social_settings(const std::string& token) const;
   bool save_social_settings(const std::string& token, const SocialSettings& settings);
   EconomyResult craft(const std::string& token, const std::string& key, std::uint32_t type,

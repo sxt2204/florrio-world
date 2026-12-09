@@ -1708,7 +1708,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                              ? std::max(0.0, value->status.second_chance_until - elapsed_) : 0,
                          talent.second_chance_seconds,
                          second_chance_cooldown,
-                         talent.second_chance_cooldown};
+                         talent.second_chance_cooldown,
+                         value->drop_count};
 }
 std::vector<PetalStateView> WorldInstance::petal_states() const {
   std::vector<PetalStateView> result;
@@ -2081,10 +2082,11 @@ core::EntityId WorldInstance::spawn_petal_from_catalog(core::LifeId owner_life, 
   return entity;
 }
 core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 position,
-                                         core::LifeId owner) {
+                                         core::LifeId owner, std::uint64_t count) {
   const auto& definition = petal_definition(kind);
   (void)client_rarity(rarity);
-  if (drops_.size() >= maximum_drops || !position.finite() ||
+  if (drops_.size() >= maximum_drops || !position.finite() || count == 0 ||
+      count > std::numeric_limits<std::uint32_t>::max() ||
       drop_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::invalid_argument("Invalid or saturated world drop");
   }
@@ -2092,12 +2094,13 @@ core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 p
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
   value.petal = definition.kind;
+  value.drop_count = static_cast<std::uint32_t>(count);
   // Leave time for the native arrival animation before proximity collection.
   // A drop created by settle_deaths must survive this tick's pickup phase.
   value.next_action_time = elapsed_ + 0.3;
   const auto key =
       drop_epoch_ + ":" + std::to_string(id_.value()) + ":drop:" + std::to_string(++drop_sequence_);
-  drops_.push_back({entity, value.name, rarity, position, owner, key, kind, 1});
+  drops_.push_back({entity, value.name, rarity, position, owner, key, kind, count});
   return entity;
 }
 bool WorldInstance::erase_entity(core::EntityId entity) {

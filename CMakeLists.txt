@@ -129,6 +129,13 @@ if(BUILD_TESTING)
   target_link_libraries(world_store_test PRIVATE world_server)
   add_test(NAME world_store COMMAND world_store_test)
 
+  add_executable(world_bonus_test tests/native/bonus_test.cpp)
+  target_link_libraries(world_bonus_test PRIVATE world_server)
+  target_compile_definitions(
+    world_bonus_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_bonus COMMAND world_bonus_test)
+
   add_executable(world_social_store_test tests/native/social_store_test.cpp)
   target_link_libraries(world_social_store_test PRIVATE world_server)
   add_test(NAME world_social_store COMMAND world_social_store_test)

@@ -211,13 +211,19 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   const entity = json('reference/52618cae/evidence/entity/entity-spec-fragment.json');
   const components = json('docs/protocol/entity-components.json');
   const social = json('docs/protocol/social-52618cae.json');
+  const bonus = json('docs/protocol/bonus-52618cae.json');
   assert.equal(social.buildHash, spec.buildHash);
   assert.equal(social.wasmSha256, codec.wasmSha256 ?? social.source.wasmSha256);
   assert.deepEqual(spec.codec, codec.codec);
   assert.deepEqual(spec.reserved, codec.reserved);
-  assert.deepEqual(spec.clientCommands, { ...client.clientCommands, ...social.clientCommands });
+  assert.equal(bonus.buildHash, spec.buildHash);
+  assert.equal(bonus.wasmSha256, social.wasmSha256);
+  assert.deepEqual(spec.clientCommands, { ...client.clientCommands, ...social.clientCommands,
+    ...bonus.clientCommands });
   for (const name of Object.keys(spec.clientCommands))
-    assert.deepEqual(spec.clientPayloads[name], social.clientPayloads[name] ?? client.clientPayloads[name], name);
+    assert.deepEqual(spec.clientPayloads[name],
+      bonus.clientPayloads[name] ?? social.clientPayloads[name] ?? client.clientPayloads[name], name);
+  for (const [name, id] of Object.entries(bonus.profile)) assert.equal(spec.profile[name], id);
   assert.deepEqual(spec.serverCommands, { ...server.serverCommands, ...social.serverCommands });
   for (const name of Object.keys(spec.serverCommands))
     assert.deepEqual(spec.serverPayloads[name], server.serverPayloads[name], name);

@@ -239,6 +239,25 @@ constexpr char migration_13[] =
     "squad_chat INTEGER NOT NULL DEFAULT 1 CHECK(squad_chat IN(0,1)),"
     "guild_chat INTEGER NOT NULL DEFAULT 1 CHECK(guild_chat IN(0,1)));";
 
+constexpr char migration_14[] =
+    "ALTER TABLE player_settings ADD COLUMN auto_activate_bonus INTEGER NOT NULL DEFAULT 1 "
+    "CHECK(auto_activate_bonus IN(0,1));"
+    "CREATE TABLE account_bonus("
+    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
+    "activated_at REAL NOT NULL CHECK(activated_at>=0),"
+    "streak INTEGER NOT NULL CHECK(typeof(streak)='integer' AND streak BETWEEN 1 AND 7));";
+
+Bonus read_bonus(sqlite3* db, const std::string& token) {
+  Statement query(db, "SELECT activated_at,streak FROM account_bonus WHERE account=?1");
+  query.text(db, 1, token);
+  Bonus result;
+  if (query.step(db) == SQLITE_ROW) {
+    result.activated_at = sqlite3_column_double(query.value, 0);
+    result.streak = static_cast<std::uint32_t>(sqlite3_column_int(query.value, 1));
+  }
+  return result;
+}
+
 core::TalentSet read_talents(sqlite3* db, const std::string& token) {
   Statement query(db, "SELECT id FROM talents WHERE account=?1 ORDER BY id");
   query.text(db, 1, token);
@@ -366,7 +385,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 13) {
+    if (schema > 14) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -378,7 +397,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 13) {
+    if (schema > 14) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -444,6 +463,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_13);
       record_migration(db_, 13, migration_13);
       execute(db_, "PRAGMA user_version=13");
+    }
+    if (schema < 14) {
+      execute(db_, migration_14);
+      record_migration(db_, 14, migration_14);
+      execute(db_, "PRAGMA user_version=14");
     }
     migration.commit();
   } catch (...) {
@@ -812,13 +836,15 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
 PlayerSettings Guests::settings(const std::string& token) const {
   std::lock_guard lock(mutex_);
   PlayerSettings result;
-  Statement settings(db_, "SELECT auto_save,selected_loadout FROM player_settings WHERE account=?1");
+  Statement settings(db_, "SELECT auto_save,selected_loadout,auto_activate_bonus "
+                          "FROM player_settings WHERE account=?1");
   settings.text(db_, 1, token);
   if (settings.step(db_) == SQLITE_ROW) {
     result.auto_save = sqlite3_column_int(settings.value, 0) != 0;
     if (sqlite3_column_type(settings.value, 1) != SQLITE_NULL) {
       result.selected_loadout = static_cast<std::uint32_t>(sqlite3_column_int(settings.value, 1));
     }
+    result.auto_activate_bonus = sqlite3_column_int(settings.value, 2) != 0;
   }
   Statement loadouts(db_, "SELECT loadout_index,zoom FROM saved_loadouts "
                           "WHERE account=?1 ORDER BY loadout_index");
@@ -838,6 +864,62 @@ PlayerSettings Guests::settings(const std::string& token) const {
     }
     result.loadouts.push_back(std::move(loadout));
   }
+  return result;
+}
+
+bool Bonus::available(double now) const {
+  return std::isfinite(now) && now >= 0 && (!activated_at || now >= *activated_at + cooldown);
+}
+
+std::uint32_t Bonus::multiplier(double now) const {
+  if (!activated_at || !std::isfinite(now) || now < *activated_at ||
+      now >= *activated_at + duration) {
+    return 1;
+  }
+  return streak != 0 && streak % 7 == 0 ? 3 : 2;
+}
+
+Bonus Guests::bonus(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  return read_bonus(db_, token);
+}
+
+EconomyResult Guests::activate_bonus(const std::string& token, const std::string& key, double now) {
+  if (!bounded_text(key, 256) || !std::isfinite(now) || now < 0) {
+    return {false, false, false, 0, 0, 0, "invalid-bonus"};
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  constexpr auto fingerprint = "activate-bonus/1";
+  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
+    return *replay;
+  }
+  Statement profile(db_, "SELECT 1 FROM profiles WHERE account=?1");
+  profile.text(db_, 1, token);
+  if (profile.step(db_) != SQLITE_ROW) {
+    return {false, false, false, 0, 0, 0, "unknown-account"};
+  }
+  const auto previous = read_bonus(db_, token);
+  EconomyResult result;
+  result.success = previous.available(now);
+  if (result.success) {
+    const auto streak = previous.activated_at && now < *previous.activated_at + Bonus::streak_expiry
+                            ? previous.streak % 7 + 1
+                            : 1;
+    Statement update(db_, "INSERT INTO account_bonus(account,activated_at,streak) VALUES(?1,?2,?3) "
+                          "ON CONFLICT(account) DO UPDATE SET activated_at=excluded.activated_at,"
+                          "streak=excluded.streak");
+    update.text(db_, 1, token);
+    update.real(db_, 2, now);
+    update.integer(db_, 3, streak);
+    update.step(db_);
+  } else {
+    result.error = "bonus-unavailable";
+  }
+  // Rejected activations are durable too: retrying that request after the
+  // cooldown must not turn it into a new activation.
+  finish_economy(db_, token, key, fingerprint, result);
+  transaction.commit();
   return result;
 }
 
@@ -885,8 +967,10 @@ bool Guests::save_social_settings(const std::string& token, const SocialSettings
 
 EconomyResult Guests::save_settings(const std::string& token, const std::string& key,
                                     const std::vector<SavedLoadout>& loadouts,
-                                    std::optional<bool> auto_save) {
-  if (!bounded_text(key, 256) || loadouts.size() > 20 || (loadouts.empty() && !auto_save)) {
+                                    std::optional<bool> auto_save,
+                                    std::optional<bool> auto_activate_bonus) {
+  if (!bounded_text(key, 256) || loadouts.size() > 20 ||
+      (loadouts.empty() && !auto_save && !auto_activate_bonus)) {
     return {false, false, false, 0, 0, 0, "invalid-settings"};
   }
   auto normalized = loadouts;
@@ -894,6 +978,9 @@ EconomyResult Guests::save_settings(const std::string& token, const std::string&
             [](const auto& left, const auto& right) { return left.index < right.index; });
   std::string fingerprint = "settings/1:auto=" +
                             (auto_save ? std::to_string(*auto_save) : std::string("unchanged"));
+  if (auto_activate_bonus) {
+    fingerprint += ":bonus=" + std::to_string(*auto_activate_bonus);
+  }
   std::optional<std::uint32_t> previous;
   for (auto& loadout : normalized) {
     if (loadout.index >= 20 || previous == loadout.index || !std::isfinite(loadout.zoom) ||
@@ -934,6 +1021,14 @@ EconomyResult Guests::save_settings(const std::string& token, const std::string&
                           "ON CONFLICT(account) DO UPDATE SET auto_save=excluded.auto_save");
     update.text(db_, 1, token);
     update.integer(db_, 2, *auto_save);
+    update.step(db_);
+  }
+  if (auto_activate_bonus) {
+    Statement update(db_, "INSERT INTO player_settings(account,auto_activate_bonus) VALUES(?1,?2) "
+                          "ON CONFLICT(account) DO UPDATE SET "
+                          "auto_activate_bonus=excluded.auto_activate_bonus");
+    update.text(db_, 1, token);
+    update.integer(db_, 2, *auto_activate_bonus);
     update.step(db_);
   }
   for (const auto& loadout : normalized) {

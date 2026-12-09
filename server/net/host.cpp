@@ -125,6 +125,8 @@ struct Host {
     instance.set_mob_defeat_handler(
         [this](const auto& defeat) { return sessions.commit_mob_defeat(defeat); });
     instance.set_squad_handler([this](auto account) { return sessions.reward_squad(account); });
+    instance.set_drop_multiplier_handler(
+        [this](auto account) { return sessions.drop_multiplier(account); });
     instance.set_checkpoint_handler([this](auto account, const auto& progress) {
       return sessions.commit_checkpoint(account, progress);
     });

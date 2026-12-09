@@ -437,6 +437,12 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
         }
       } else if (tag == wire::protocol::profile::visited_maps) {
         result.visited_main_maps = extension.u16();
+      } else if (tag == wire::protocol::profile::bonus_activated_at) {
+        if (extension.u8()) {
+          result.bonus_activated_at = extension.f64();
+        }
+      } else if (tag == wire::protocol::profile::bonus_streak) {
+        result.bonus_streak = extension.varuint();
       }
       require(extension.empty(), "Profile extension has unconsumed fields");
     }

@@ -701,6 +701,12 @@ void updated_identity_layout() {
   require(body.varuint() == ((protocol::profile::visited_maps - protocol::profile::talents) ^
                               protocol::tags::xor_mask) &&
               body.varuint() == 2 && body.u16() == 0 &&
+              body.varuint() == ((protocol::profile::bonus_activated_at -
+                                 protocol::profile::visited_maps) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.u8() == 0 &&
+              body.varuint() == ((protocol::profile::bonus_streak -
+                                 protocol::profile::bonus_activated_at) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.varuint() == 0 &&
               body.varuint() == protocol::tags::end && body.empty(),
           "Profile extensions moved after the Passkey flag");
   const std::array<wire::ReliableCommand, 1> commands{{{1, wire::identity_command("guest")}}};

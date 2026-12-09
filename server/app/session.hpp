@@ -1,6 +1,7 @@
 #pragma once
 
 #include "auth/passkey.hpp"
+#include "core/clock.hpp"
 #include "core/id.hpp"
 #include "sim/player_input.hpp"
 #include "store/guests.hpp"
@@ -165,9 +166,9 @@ class Sessions {
  public:
   explicit Sessions(store::Guests& guests, world::WorldInstance* world = nullptr,
                     std::string rules_version = "w2-local-pickup/1", WorldRouter* router = nullptr,
-                    auth::PasskeyConfig passkeys = {})
+                    auth::PasskeyConfig passkeys = {}, const core::WallClock* clock = nullptr)
       : guests_(guests), rules_version_(std::move(rules_version)), world_(world), router_(router),
-        passkeys_(std::move(passkeys)) {}
+        passkeys_(std::move(passkeys)), clock_(clock) {}
   [[nodiscard]] world::WorldInstance* world() const { return world_; }
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
@@ -175,6 +176,7 @@ class Sessions {
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
   bool commit_mob_defeat(const world::MobDefeat& defeat);
   [[nodiscard]] std::vector<core::AccountId> reward_squad(core::AccountId account) const;
+  [[nodiscard]] std::uint32_t drop_multiplier(core::AccountId account) const;
 
  private:
   friend class Session;
@@ -183,6 +185,11 @@ class Sessions {
   world::WorldInstance* world_{};
   WorldRouter* router_{};
   auth::PasskeyConfig passkeys_;
+  const core::WallClock* clock_{};
+  [[nodiscard]] double unix_seconds() const {
+    const core::SystemWallClock system;
+    return static_cast<double>((clock_ ? clock_ : &system)->unix_milliseconds()) / 1000;
+  }
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   // A queued defeat can still commit after its logical session expires.

@@ -150,6 +150,9 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
   result.nickname = state.name;
   result.has_passkey = guests.has_passkey(state.identity);
   result.experience = guests.experience(state.identity);
+  const auto bonus = guests.bonus(state.identity);
+  result.bonus_activated_at = bonus.activated_at;
+  result.bonus_streak = bonus.streak;
   for (const auto id : guests.talents(state.identity)) {
     result.talents.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
   }
@@ -179,6 +182,7 @@ wire::PlayerSettings stored_settings(store::Guests& guests, const LogicalSession
   const auto saved = guests.settings(state.identity);
   wire::PlayerSettings result;
   result.auto_save = saved.auto_save;
+  result.auto_activate_bonus = saved.auto_activate_bonus;
   const auto social = guests.social_settings(state.identity);
   result.auto_join_squads = social.auto_join_squads;
   result.receive_squad_invites = social.receive_squad_invites;
@@ -495,7 +499,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
     } else if (entity.kind == Kind::drop) {
       records.push_back(wire::drop_appearance_delta(handle, content::client_petal(entity.petal),
                                                     content::client_rarity(entity.rarity)));
-      records.push_back(wire::drop_state_delta(handle, false));
+      records.push_back(wire::drop_state_delta(handle, false, entity.drop_count));
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          entity.kind == Kind::player ? (entity.alive ? 3 : 2)
@@ -742,7 +746,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
         if (pickup_target.valid()) {
           const auto target = state.wire_handles.find(pickup_target);
           if (target != state.wire_handles.end()) {
-            records.push_back(wire::drop_state_delta(it->second, true));
+            records.push_back(wire::drop_state_delta(it->second, true, cached->second.drop_count));
           } else {
             records.push_back(wire::entity_render_flags_delta(it->second, 1));
           }
@@ -965,6 +969,11 @@ bool Sessions::commit_pickup(core::AccountId account, const world::DroppedItem& 
     }
   }
   return false;
+}
+std::uint32_t Sessions::drop_multiplier(core::AccountId account) const {
+  const auto identity = known_accounts_.find(account);
+  return identity == known_accounts_.end() ? 1
+                                         : guests_.bonus(identity->second).multiplier(unix_seconds());
 }
 bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
   const auto identity = known_accounts_.find(defeat.account);
@@ -1391,6 +1400,19 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                    wire::notice_command("Action rejected: " + error)});
             }
           }
+          if (request.command == client_command::activate_bonus) {
+            const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
+            const auto outcome =
+                sessions_.guests_.activate_bonus(state_->identity, key, sessions_.unix_seconds());
+            // Both manual and native auto activation use opcode 11. Re-send
+            // the authoritative profile even if another socket already activated it.
+            economy_changed = true;
+            if (!outcome.committed) {
+              economy_feedback.push_back(
+                  {++state_->reliable_sequence,
+                   wire::notice_command("Action rejected: " + outcome.error)});
+            }
+          }
           if (request.command == client_command::settings) {
             const auto settings = wire::parse_player_settings(request.payload);
             auto social = state_->social_settings;
@@ -1431,12 +1453,13 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               }
               loadouts.push_back(std::move(loadout));
             }
-            if (!loadouts.empty() || settings.auto_save) {
+            if (!loadouts.empty() || settings.auto_save || settings.auto_activate_bonus) {
               store::EconomyResult outcome;
               if (valid) {
                 const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
                 outcome = sessions_.guests_.save_settings(state_->identity, key, loadouts,
-                                                         settings.auto_save);
+                                                         settings.auto_save,
+                                                         settings.auto_activate_bonus);
               } else {
                 outcome.error = "invalid-loadout";
               }

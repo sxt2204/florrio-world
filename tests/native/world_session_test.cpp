@@ -465,6 +465,12 @@ struct Client {
         }
       } else if (tag == wire::protocol::profile::visited_maps) {
         visited_main_maps = extension.u16();
+      } else if (tag == wire::protocol::profile::bonus_activated_at) {
+        if (extension.u8()) {
+          (void)extension.f64();
+        }
+      } else if (tag == wire::protocol::profile::bonus_streak) {
+        (void)extension.varuint();
       }
       require(extension.empty(), "Profile extension length mismatch");
     }
@@ -1549,7 +1555,8 @@ void abandon_and_reenter(const std::filesystem::path& path) {
           "A retransmitted Abandon retired the new life");
 }
 
-void replacement_pickup_resume(const std::filesystem::path& path, std::string& identity) {
+void replacement_pickup_resume(const std::filesystem::path& path, std::string& identity,
+                               std::uint32_t quantity = 1) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(11), garden(), 37, content_catalog());
   world.set_drop_epoch("integration-first-boot");
@@ -1596,7 +1603,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
 
   const auto position = world.bodies().find(body)->position;
   const auto drop = world.spawn_drop(w::Petal::basic, w::Rarity::unusual,
-                                      position + core::Vec2{20, 0});
+                                      position + core::Vec2{20, 0}, {}, quantity);
   advance(world, current);
   require(guests.pickup_count() == 0 && world.view(drop).has_value(),
           "A newly landed drop must appear before proximity pickup");
@@ -1604,12 +1611,13 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
     return entry.second.drop;
   });
   require(visible_drop != current.entities.end() && visible_drop->second.collected == 0 &&
-              visible_drop->second.render_layer == 10 && visible_drop->second.drop_count == 1,
+              visible_drop->second.render_layer == 10 && visible_drop->second.drop_count == quantity,
           "The original drop must be projected on the ground layer before pickup");
   const auto drop_handle = visible_drop->first;
   for (int i = 0; i < 6; ++i) world.step(0.05);
   require(guests.pickup_count() == 1 && guests.inventory(identity).size() == 3 &&
-              guests.inventory(identity)[1].count == 1 && guests.pending_pickups(identity).size() == 1 &&
+              guests.inventory(identity)[1].count == quantity &&
+              guests.pending_pickups(identity).size() == 1 &&
               world.drops().empty(),
           "Real world proximity did not commit a unique pickup before removing the drop");
   const auto confirmed_before_profile = current.tick;
@@ -1617,15 +1625,16 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   current.publish(false);
   require(current.entities.contains(drop_handle) &&
               current.entities.at(drop_handle).collected == 1 &&
-              current.entities.at(drop_handle).drop_count == 1 &&
+              current.entities.at(drop_handle).drop_count == quantity &&
               current.entities.at(drop_handle).x ==
                   static_cast<float>(world.bodies().find(body)->position.x) &&
               current.entities.at(drop_handle).y ==
                   static_cast<float>(world.bodies().find(body)->position.y),
           "Committed loot must retain its native flight toward the collector before deletion");
   // Frozen type-major inventory layout: Basic(type 1), Unusual(rarity 1) is slot 11.
-  require(current.profiles == profiles_before + 1 && current.inventory[11] == 1 &&
-              std::accumulate(current.inventory.begin(), current.inventory.end(), std::uint64_t{}) == 7 &&
+  require(current.profiles == profiles_before + 1 && current.inventory[11] == quantity &&
+              std::accumulate(current.inventory.begin(), current.inventory.end(), std::uint64_t{}) ==
+                  6 + quantity &&
               guests.pending_pickups(identity).size() == 1,
           "Post-commit profile must contain absolute inventory, with outbox pending until receipt");
   current.receipt(confirmed_before_profile);
@@ -1647,7 +1656,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
       "Current physical session could not resume");
   advance(world, resumed);
   require(sole_player(world).life == life && sole_player(world).body == body &&
-              world.players().live_count() == 1 && guests.inventory(identity)[1].count == 1 &&
+              world.players().live_count() == 1 && guests.inventory(identity)[1].count == quantity &&
               guests.inventory(identity)[0].count == 5,
           "Physical recovery changed life ownership or duplicated an already committed pickup");
 }
@@ -2254,6 +2263,8 @@ int main() {
     const auto database = temporary.path / "world.sqlite";
     std::string identity;
     replacement_pickup_resume(database, identity);
+    std::string bonus_identity;
+    replacement_pickup_resume(temporary.path / "bonus-pickup.sqlite", bonus_identity, 3);
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
     petal_damage_feedback(temporary.path / "petal-damage-feedback.sqlite");
     recorded_damage_feedback(temporary.path);

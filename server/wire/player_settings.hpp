@@ -25,6 +25,7 @@ struct PlayerSettings {
   std::optional<bool> whispers;
   std::optional<bool> squad_chat;
   std::optional<bool> guild_chat;
+  std::optional<bool> auto_activate_bonus;
 };
 
 // Frozen original settings command uses length-prefixed fields with cumulative XOR-1
@@ -68,6 +69,7 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
     } else {
       std::optional<bool>* flag{};
       switch (tag) {
+        case 1: flag = &result.auto_activate_bonus; break;
         case 6: flag = &result.auto_join_squads; break;
         case 8: flag = &result.receive_squad_invites; break;
         case 14: flag = &result.local_chat; break;
@@ -91,6 +93,12 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
 inline std::vector<std::uint8_t> player_settings_command(const PlayerSettings& settings) {
   Writer fields;
   std::uint32_t tag{};
+  const auto boolean = [&](std::uint32_t next, std::optional<bool> value) {
+    if (!value.has_value()) return;
+    fields.varuint((next - tag) xor protocol::tags::xor_mask).varuint(1).u8(*value ? 1 : 0);
+    tag = next;
+  };
+  boolean(1, settings.auto_activate_bonus);
   if (!settings.loadouts.empty()) {
     Writer loadouts;
     std::uint32_t previous{};
@@ -108,15 +116,10 @@ inline std::vector<std::uint8_t> player_settings_command(const PlayerSettings& s
       previous = next;
     }
     loadouts.varuint(protocol::tags::end);
-    fields.varuint(2u xor protocol::tags::xor_mask).varuint(static_cast<std::uint32_t>(loadouts.bytes.size()))
+    fields.varuint((2u - tag) xor protocol::tags::xor_mask).varuint(static_cast<std::uint32_t>(loadouts.bytes.size()))
         .append(loadouts.bytes);
     tag = 2;
   }
-  const auto boolean = [&](std::uint32_t next, std::optional<bool> value) {
-    if (!value.has_value()) return;
-    fields.varuint((next - tag) xor protocol::tags::xor_mask).varuint(1).u8(*value ? 1 : 0);
-    tag = next;
-  };
   boolean(6, settings.auto_join_squads);
   boolean(8, settings.receive_squad_invites);
   boolean(14, settings.local_chat);

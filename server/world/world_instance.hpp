@@ -175,6 +175,7 @@ struct EntityProfile {
   // Set by the router only for an armed source entrance. Arrival portals must
   // not pull a new life back into another transfer.
   std::optional<core::Vec2> portal_center;
+  std::uint32_t drop_count{1};
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -306,6 +307,7 @@ struct WorldEntityView {
   double second_chance_active_duration{};
   double second_chance_cooldown_remaining{};
   double second_chance_cooldown_duration{};
+  std::uint32_t drop_count{1};
 };
 
 struct PetalStateView {
@@ -513,6 +515,10 @@ class WorldInstance {
   }
   using SquadHandler = std::function<std::vector<core::AccountId>(core::AccountId)>;
   void set_squad_handler(SquadHandler handler) { squad_handler_ = std::move(handler); }
+  using DropMultiplierHandler = std::function<std::uint32_t(core::AccountId)>;
+  void set_drop_multiplier_handler(DropMultiplierHandler handler) {
+    drop_multiplier_handler_ = std::move(handler);
+  }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
   // A host supplies a fresh namespace for drop and defeat keys on each boot. Tests use the
@@ -562,7 +568,7 @@ class WorldInstance {
                                           core::Vec2 position, double orbit_radius,
                                           double orbit_phase);
   core::EntityId spawn_drop(Petal kind, Rarity rarity, core::Vec2 position,
-                            core::LifeId owner = {});
+                            core::LifeId owner = {}, std::uint64_t count = 1);
   bool erase_entity(core::EntityId entity);
   void ensure_dev_fixture(core::Vec2 spawn);
 
@@ -757,6 +763,7 @@ class WorldInstance {
   PickupHandler pickup_handler_;
   MobDefeatHandler mob_defeat_handler_;
   SquadHandler squad_handler_;
+  DropMultiplierHandler drop_multiplier_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;
   double next_defeat_commit_{};
   std::string drop_epoch_;
