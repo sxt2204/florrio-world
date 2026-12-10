@@ -22,6 +22,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -499,6 +500,12 @@ class WorldInstance {
   [[nodiscard]] const std::vector<DroppedItem>& drops() const { return drops_; }
   [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
   [[nodiscard]] double elapsed() const { return elapsed_; }
+  // A dispatcher must complete the call (or rethrow its exception) before
+  // returning. The router uses it to keep external handlers on its own thread.
+  using CallbackDispatcher = std::function<void(std::function<void()>)>;
+  void set_callback_dispatcher(CallbackDispatcher dispatcher) {
+    callback_dispatcher_ = std::move(dispatcher);
+  }
   [[nodiscard]] std::vector<PetalStateView> petal_states() const;
   [[nodiscard]] std::array<PetalSlotStatus, active_loadout_slots>
   petal_slot_status(core::LifeId life) const;
@@ -593,6 +600,16 @@ class WorldInstance {
   [[nodiscard]] std::vector<SpawnAreaStatus> spawn_area_status() const;
 
  private:
+  template <typename Callback>
+  auto external_call(Callback&& callback) const {
+    if (!callback_dispatcher_) {
+      return callback();
+    }
+    std::optional<std::invoke_result_t<Callback>> result;
+    callback_dispatcher_([&] { result.emplace(callback()); });
+    return std::move(*result);
+  }
+
   [[nodiscard]] std::uint32_t base_drop_multiplier() const;
   const PetalDefinition& petal_definition(Petal kind) const;
   const MobDefinition& mob_definition(Mob kind) const;
@@ -748,6 +765,7 @@ class WorldInstance {
   sim::LifeAuthority authority_;
   sim::PlayerRegistry players_;
   core::RngStreams rng_;
+  CallbackDispatcher callback_dispatcher_;
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
   std::map<core::EntityId, MobBrain> mob_brains_;

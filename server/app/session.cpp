@@ -1028,7 +1028,11 @@ bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
     for (const auto& [token, state] : sessions_) {
       (void)token;
       if (state->account == defeat.account && state->world && current(state)) {
-        state->world->enqueue_level(defeat.account, level);
+        if (router_) {
+          router_->enqueue_level(defeat.account, level);
+        } else {
+          state->world->enqueue_level(defeat.account, level);
+        }
       }
     }
     return true;

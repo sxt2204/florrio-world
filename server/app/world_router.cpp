@@ -4,9 +4,145 @@
 
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
+#include <exception>
+#include <mutex>
 #include <stdexcept>
+#include <thread>
 
 namespace florr::app {
+class WorldRouter::Workers {
+ public:
+  ~Workers() {
+    {
+      std::lock_guard lock(mutex_);
+      stopping_ = true;
+    }
+    work_ready_.notify_all();
+    threads_.clear();
+  }
+
+  std::size_t size() const { return threads_.size(); }
+
+  void step(const std::map<std::string, world::WorldInstance*>& worlds, double dt,
+            std::size_t limit) {
+    const auto count = std::min(worlds.size(), limit);
+    while (threads_.size() < count) {
+      threads_.emplace_back([this] { work(); });
+    }
+    std::vector<std::unique_ptr<Job>> jobs;
+    jobs.reserve(worlds.size());
+    for (const auto& [name, instance] : worlds) {
+      (void)name;
+      // Navigation is lazily mutable even through a const map reference.
+      instance->map().prepare_navigation();
+      auto job = std::make_unique<Job>();
+      job->instance = instance;
+      jobs.push_back(std::move(job));
+    }
+    // Install every dispatcher before waking any worker. Roll back even if a
+    // function allocation fails partway through installation.
+    try {
+      for (const auto& job : jobs) {
+        job->instance->set_callback_dispatcher(
+            [this, task = job.get()](std::function<void()> callback) {
+              std::unique_lock lock(mutex_);
+              task->callback = std::move(callback);
+              task->waiting = true;
+              state_changed_.notify_one();
+              callback_done_.wait(lock, [&] { return !task->waiting; });
+              if (task->callback_error) {
+                std::rethrow_exception(task->callback_error);
+              }
+            });
+      }
+    } catch (...) {
+      for (const auto& job : jobs) {
+        job->instance->set_callback_dispatcher({});
+      }
+      throw;
+    }
+    {
+      std::lock_guard lock(mutex_);
+      jobs_ = std::move(jobs);
+      next_ = 0;
+      dt_ = dt;
+    }
+    work_ready_.notify_all();
+    std::exception_ptr error;
+    // Drain in map order, including when a step fails. No worker may outlive
+    // this call, and external effects keep the serial router's ordering.
+    for (const auto& job : jobs_) {
+      std::unique_lock lock(mutex_);
+      for (;;) {
+        state_changed_.wait(lock, [&] { return job->done || job->waiting; });
+        if (job->done) {
+          break;
+        }
+        auto callback = std::move(job->callback);
+        lock.unlock();
+        std::exception_ptr callback_error;
+        try {
+          callback();
+        } catch (...) {
+          callback_error = std::current_exception();
+        }
+        lock.lock();
+        job->callback_error = callback_error;
+        job->waiting = false;
+        callback_done_.notify_all();
+      }
+      if (!error && job->error) {
+        error = job->error;
+      }
+    }
+    for (const auto& job : jobs_) {
+      job->instance->set_callback_dispatcher({});
+    }
+    if (error) {
+      std::rethrow_exception(error);
+    }
+  }
+
+ private:
+  struct Job {
+    world::WorldInstance* instance{};
+    std::function<void()> callback;
+    std::exception_ptr callback_error, error;
+    bool waiting{}, done{};
+  };
+  void work() {
+    for (;;) {
+      std::unique_lock lock(mutex_);
+      work_ready_.wait(lock, [&] { return stopping_ || next_ < jobs_.size(); });
+      if (stopping_) {
+        return;
+      }
+      auto& job = *jobs_[next_++];
+      const double dt = dt_;
+      lock.unlock();
+      std::exception_ptr error;
+      try {
+        job.instance->step(dt);
+      } catch (...) {
+        error = std::current_exception();
+      }
+      lock.lock();
+      job.error = error;
+      job.done = true;
+      state_changed_.notify_one();
+    }
+  }
+
+  std::mutex mutex_;
+  std::condition_variable work_ready_, state_changed_, callback_done_;
+  std::vector<std::unique_ptr<Job>> jobs_;
+  std::size_t next_{};
+  double dt_{};
+  bool stopping_{};
+  std::vector<std::jthread> threads_;
+};
+
 const char* transfer_phase_name(TransferPhase phase) {
   switch (phase) {
     case TransferPhase::requested:
@@ -27,9 +163,20 @@ const char* transfer_phase_name(TransferPhase phase) {
   return "unknown";
 }
 WorldRouter::WorldRouter(world::WorldInstance& primary,
-                         std::shared_ptr<const world::WorldCatalog> catalog)
-    : primary_(primary), catalog_(std::move(catalog)), next_instance_(primary.id().value() + 1) {
+                         std::shared_ptr<const world::WorldCatalog> catalog,
+                         std::size_t simulation_threads)
+    : primary_(primary), catalog_(std::move(catalog)), next_instance_(primary.id().value() + 1),
+      simulation_threads_(simulation_threads == 0
+                              ? std::clamp(std::thread::hardware_concurrency(), 1u, 64u)
+                              : simulation_threads) {
+  if (simulation_threads_ > 64) {
+    throw std::invalid_argument("World thread limit exceeds 64");
+  }
   worlds_.emplace(primary.map().map_id(), &primary);
+}
+WorldRouter::~WorldRouter() = default;
+std::size_t WorldRouter::worker_threads() const {
+  return workers_ ? workers_->size() : 0;
 }
 void WorldRouter::register_map(std::shared_ptr<const world::GardenMap> map) {
   if (!map || map->map_id().empty() || maps_.contains(map->map_id())) {
@@ -253,10 +400,34 @@ void WorldRouter::confirm_projection(core::AccountId account,
   }
 }
 void WorldRouter::step(double dt) {
+  if (!(dt > 0) || !std::isfinite(dt) || dt > 1.0 || stepping_) {
+    throw std::invalid_argument("Router step requires a bounded interval and no active step");
+  }
   // No observers are needed for a world's clock or ecology to keep advancing.
-  for (const auto& [name, instance] : worlds_) {
-    (void)name;
-    instance->step(dt);
+  stepping_ = true;
+  std::exception_ptr error;
+  try {
+    if (simulation_threads_ > 1 && worlds_.size() > 1) {
+      if (!workers_) {
+        workers_ = std::make_unique<Workers>();
+      }
+      workers_->step(worlds_, dt, simulation_threads_);
+    } else {
+      for (const auto& [name, instance] : worlds_) {
+        (void)name;
+        instance->step(dt);
+      }
+    }
+  } catch (...) {
+    error = std::current_exception();
+  }
+  stepping_ = false;
+  for (const auto& [account, level] : pending_levels_) {
+    world_for(account)->enqueue_level(account, level);
+  }
+  pending_levels_.clear();
+  if (error) {
+    std::rethrow_exception(error);
   }
   struct Trigger {
     core::AccountId account;
@@ -336,6 +507,16 @@ void WorldRouter::step(double dt) {
     }
     warp_ingress_.erase(trigger.account);
     warp_armed_[trigger.account] = false;
+  }
+}
+void WorldRouter::enqueue_level(core::AccountId account, std::uint32_t level) {
+  if (!account.valid() || level < 1 || level > 200) {
+    throw std::invalid_argument("Invalid player level");
+  }
+  if (stepping_) {
+    pending_levels_[account] = level;
+  } else {
+    world_for(account)->enqueue_level(account, level);
   }
 }
 bool WorldRouter::position_at_warp(core::AccountId account, std::uint32_t object_id) {

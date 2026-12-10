@@ -2259,7 +2259,8 @@ void WorldInstance::settle_deaths() {
     for (const auto& [account, contribution] : contributions) {
       record("reward-contribution", id, life, position, contribution, "mob-damage", {}, account);
       if (!active_player(account) || contribution <= 0) continue;
-      auto members = squad_handler_ ? squad_handler_(account) : std::vector<core::AccountId>{};
+      auto members = squad_handler_ ? external_call([&] { return squad_handler_(account); })
+                                    : std::vector<core::AccountId>{};
       members.push_back(account);
       std::erase_if(members, [&](auto member) { return !active_player(member); });
       std::sort(members.begin(), members.end());
@@ -2304,7 +2305,8 @@ void WorldInstance::settle_deaths() {
       std::uint32_t multiplier = 1;
       if (account.valid()) {
         if (client_rarity(rarity) <= client_rarity(Rarity::ultra) && drop_multiplier_handler_) {
-          multiplier = std::clamp(drop_multiplier_handler_(account), 1u, 3u);
+          multiplier =
+              std::clamp(external_call([&] { return drop_multiplier_handler_(account); }), 1u, 3u);
         }
         // Legendary Clover rolls once per rewarded mob and adds one attempt
         // per base copy, alongside the daily Bonus.

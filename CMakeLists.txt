@@ -267,7 +267,7 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_sewers_behavior COMMAND world_sewers_behavior_test)
 
-  foreach(world_case IN ITEMS continuity transfer route_session spatial_constraints)
+  foreach(world_case IN ITEMS continuity transfer route_session spatial_constraints parallel)
     add_executable(world_${world_case}_test tests/native/world_${world_case}_test.cpp)
     target_link_libraries(world_${world_case}_test PRIVATE world_server)
     target_compile_definitions(
@@ -275,6 +275,7 @@ if(BUILD_TESTING)
     )
     add_test(NAME world_${world_case} COMMAND world_${world_case}_test)
   endforeach()
+  set_tests_properties(world_parallel PROPERTIES TIMEOUT 60)
 
   add_executable(world_layering_test tests/native/layering_test.cpp)
   target_link_libraries(world_layering_test PRIVATE world_core)

@@ -79,10 +79,11 @@ struct Host {
   std::size_t account_requests{};
   asio::thread_pool account_workers{2};
   Host(const asio::ip::address& address, unsigned short port, std::filesystem::path database,
-       std::string origin, const florr::app::StartupIdentity& startup)
+       std::string origin, const florr::app::StartupIdentity& startup,
+       std::size_t world_threads = 0)
       : listener(io, {address, port}), guests(database),
         world(florr::core::WorldInstanceId(1), startup.garden, 1, startup.content),
-        router(world, startup.content),
+        router(world, startup.content, world_threads),
         sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router,
                  florr::auth::PasskeyConfig::for_origin(origin)),
         world_timer(io), startup(startup), intervals(startup.intervals), origin(std::move(origin)) {
@@ -698,6 +699,7 @@ int main(int argc, char** argv) {
     std::string database;
     std::string data = "data";
     std::string origin;
+    std::size_t world_threads{};
     bool manual_clock{};
     std::int64_t publish_elapsed{};
     std::uint64_t queue_overflows{}, projection_failures{};
@@ -717,6 +719,13 @@ int main(int argc, char** argv) {
         data = argv[++i];
       } else if (argument == "--origin") {
         origin = argv[++i];
+      } else if (argument == "--world-threads") {
+        const std::string value = argv[++i];
+        std::size_t end{};
+        world_threads = std::stoul(value, &end);
+        if (end != value.size() || world_threads > 64) {
+          throw std::runtime_error("World threads must be in 0..64");
+        }
       } else {
         throw std::runtime_error("Unknown host option");
       }
@@ -735,15 +744,17 @@ int main(int argc, char** argv) {
       database = (data_root / "local" / "guests.sqlite").string();
     }
     std::cout << florr::app::startup_record(identity) << std::endl;
-    Host host(address, static_cast<unsigned short>(port), database, origin, identity);
+    Host host(address, static_cast<unsigned short>(port), database, origin, identity,
+              world_threads);
     asio::signal_set signals(host.io, SIGINT, SIGTERM);
     signals.async_wait([&host](beast::error_code, int) { host.io.stop(); });
     host.accept();
     std::cout << "{\"event\":\"listening\",\"host\":\""
               << host.listener.local_endpoint().address().to_string()
-              << "\",\"port\":" << host.listener.local_endpoint().port()
-              << ",\"build\":\"" << identity.client.build << "\",\"revision\":\""
-              << florr::catalog::build_info().revision << "\"}" << std::endl;
+              << "\",\"port\":" << host.listener.local_endpoint().port() << ",\"build\":\""
+              << identity.client.build << "\",\"revision\":\""
+              << florr::catalog::build_info().revision
+              << "\",\"worldThreads\":" << host.router.simulation_threads() << "}" << std::endl;
     host.io.run();
   } catch (const std::exception& error) {
     std::cerr << error.what() << std::endl;

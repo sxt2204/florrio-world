@@ -2,6 +2,7 @@
 #include "app/startup.hpp"
 #include "app/world_router.hpp"
 #include "core/json.hpp"
+#include "core/hash.hpp"
 #include "wire/identity.hpp"
 #include "wire/protocol.hpp"
 
@@ -35,6 +36,7 @@ namespace {
 struct Options {
   std::string map = "all";
   std::size_t players = 0, ticks = 1000, warmup = 200;
+  std::size_t world_threads = 0;
   std::uint64_t seed = 1;
   std::uint64_t step_ms = 0;
   double minimum_seconds = 0;
@@ -76,6 +78,8 @@ Options options(int argc, char** argv) {
         result.warmup = integer(value);
       } else if (arg == "--seed") {
         result.seed = integer(value);
+      } else if (arg == "--world-threads") {
+        result.world_threads = integer(value);
       } else if (arg == "--step-ms") {
         result.step_ms = integer(value);
         if (!result.step_ms || result.step_ms > 1000) {
@@ -94,7 +98,7 @@ Options options(int argc, char** argv) {
     }
   }
   if (result.players > 256 || result.ticks == 0 || result.ticks > 10'000'000 ||
-      result.warmup > 1'000'000 || result.minimum_seconds > 3600 ||
+      result.warmup > 1'000'000 || result.minimum_seconds > 3600 || result.world_threads > 64 ||
       (result.all_worlds && result.map == "all")) {
     throw std::invalid_argument("Invalid workload bounds; --all-worlds requires one --map");
   }
@@ -236,8 +240,8 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   map->prepare_navigation();
   world::WorldInstance primary(core::WorldInstanceId(1), map, opts.seed, identity.content);
   florr::store::Guests guests(":memory:");
-  app::Sessions sessions(guests, &primary, identity.rules.identity().version);
-  app::WorldRouter router(primary, identity.content);
+  app::WorldRouter router(primary, identity.content, opts.world_threads);
+  app::Sessions sessions(guests, &primary, identity.rules.identity().version, &router);
   const auto rules = combat_rules(identity);
   const auto configure = [&](world::WorldInstance& instance) {
     instance.set_combat_rules(rules);
@@ -266,8 +270,9 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
       }
     }
   }
-  const double dt = opts.step_ms ? static_cast<double>(opts.step_ms) / 1000
-                                 : static_cast<double>(identity.intervals.simulation_step) / 1e9;
+  const auto step_ns = opts.step_ms ? core::milliseconds(static_cast<std::int64_t>(opts.step_ms))
+                                    : identity.intervals.simulation_step;
+  const double dt = static_cast<double>(step_ns) / 1e9;
   const double budget_ms = dt * 1000;
   const auto simulate = [&] {
     if (opts.all_worlds) {
@@ -285,7 +290,8 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   }
   std::vector<app::Result> projections;
   projections.reserve(opts.players);
-  std::uint64_t respawns{}, alive_samples{};
+  std::uint64_t respawns{}, alive_samples{}, publishes{};
+  core::Nanoseconds publish_elapsed{};
   Distribution simulation, projection, receive, total;
   std::vector<SlowTick> slowest;
   const auto entity_count = [&] {
@@ -329,13 +335,20 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     simulate();
     const auto simulation_end = Clock::now();
     projections.clear();
-    for (auto& client : clients) {
-      projections.push_back(client->session.tick());
+    publish_elapsed += step_ns;
+    const bool publish = publish_elapsed >= identity.intervals.publish;
+    if (publish) {
+      publish_elapsed %= identity.intervals.publish;
+      for (auto& client : clients) {
+        projections.push_back(client->session.tick());
+      }
     }
     const auto projection_end = Clock::now();
     for (std::size_t i = 0; i < clients.size(); ++i) {
-      clients[i]->observe(projections[i]);
-      clients[i]->acknowledge();
+      if (publish) {
+        clients[i]->observe(projections[i]);
+        clients[i]->acknowledge();
+      }
       receive_time += clients[i]->receive_elapsed;
     }
     const auto end = Clock::now();
@@ -372,6 +385,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
         alive_samples += player && player->phase == sim::PlayerPhase::alive;
       }
       ++measured;
+      publishes += publish;
       if (measured >= opts.ticks &&
           std::chrono::duration<double>(end - measurement_start).count() >= opts.minimum_seconds) {
         break;
@@ -386,11 +400,15 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   std::cout << std::fixed << std::setprecision(6) << "{\"map\":" << std::quoted(map_id)
             << ",\"allWorlds\":" << (opts.all_worlds ? "true" : "false")
             << ",\"worlds\":" << router.worlds().size() << ",\"players\":" << opts.players
+            << ",\"worldThreads\":" << router.simulation_threads()
+            << ",\"workerThreads\":" << router.worker_threads()
             << ",\"moving\":" << (opts.moving ? "true" : "false") << ",\"seed\":" << opts.seed
             << ",\"warmup\":" << opts.warmup << ",\"ticks\":" << measured
             << ",\"rulesVersion\":" << std::quoted(identity.rules.identity().version)
             << ",\"rulesSha256\":" << std::quoted(identity.rules.identity().sha256)
-            << ",\"budgetMs\":" << budget_ms << ",\"firstStepMs\":" << first_ms
+            << ",\"budgetMs\":" << budget_ms
+            << ",\"publishMs\":" << static_cast<double>(identity.intervals.publish) / 1e6
+            << ",\"publishes\":" << publishes << ",\"firstStepMs\":" << first_ms
             << ",\"beginEntities\":" << begin_entities << ",\"endEntities\":" << entity_count()
             << ",\"maxEntities\":" << max_entities << ",\"respawns\":" << respawns
             << ",\"aliveFraction\":"
@@ -424,7 +442,16 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     }
     std::cout << "}}";
   }
-  std::cout << "]}\n" << std::flush;
+  std::cout << "],\"worldDigests\":{";
+  bool first_world = true;
+  for (const auto& [name, instance] : router.worlds()) {
+    if (!first_world) {
+      std::cout << ',';
+    }
+    first_world = false;
+    std::cout << std::quoted(name) << ':' << std::quoted(core::sha256_hex(instance->digest()));
+  }
+  std::cout << "}}\n" << std::flush;
 }
 }  // namespace
 
@@ -432,7 +459,8 @@ int main(int argc, char** argv) {
   try {
     if (argc == 2 && std::string(argv[1]) == "--help") {
       std::cout << "world_benchmark [--map all|MAP] [--players 0..256] [--ticks N] "
-                   "[--warmup N] [--seed N] [--step-ms 1..1000] [--min-seconds N] "
+                   "[--warmup N] [--seed N] [--world-threads 0..64] "
+                   "[--step-ms 1..1000] [--min-seconds N] "
                    "[--all-worlds] [--moving]\n";
       return 0;
     }

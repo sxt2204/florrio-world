@@ -18,10 +18,13 @@ export async function startWorldHost({
   database = path.join(root, 'data/local/guests.sqlite'),
   discovery = 'normal',
   transport,
+  worldThreads = 0,
 } = {}) {
   if (typeof host !== 'string' || (!net.isIP(host) && host !== 'localhost'))
     throw new Error('Invalid World host; expected an IP address or localhost');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
+  if (!Number.isInteger(worldThreads) || worldThreads < 0 || worldThreads > 64)
+    throw new Error('World threads must be in 0..64');
   if (!['normal', 'offline', 'empty'].includes(discovery))
     throw new Error('Invalid discovery fixture');
   const manifest = await verifyReference();
@@ -272,7 +275,16 @@ export async function startWorldHost({
     if (!staticOnly) {
       child = spawn(
         nativeBinary,
-        ['--port', '0', '--database', database, '--origin', backendOrigin],
+        [
+          '--port',
+          '0',
+          '--database',
+          database,
+          '--origin',
+          backendOrigin,
+          '--world-threads',
+          String(worldThreads),
+        ],
         { stdio: ['ignore', 'pipe', 'pipe'] },
       );
       childExit = new Promise((resolve) => {
@@ -351,12 +363,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       host: { type: 'string', default: process.env.WORLD_PREVIEW_HOST || '127.0.0.1' },
       port: { type: 'string', default: process.env.WORLD_PREVIEW_PORT || '8490' },
       static: { type: 'boolean', default: false },
+      'world-threads': { type: 'string', default: '0' },
     },
   });
   const host = await startWorldHost({
     host: values.host,
     port: Number(values.port),
     staticOnly: values.static,
+    worldThreads: Number(values['world-threads']),
   });
   console.log(`World original client: ${host.url}`);
   const address = net.isIP(host.host) === 6 ? `[${host.host}]` : host.host;

@@ -150,15 +150,21 @@ void hash_contract() {
 void clock_contract() {
   core::FixedScheduler defaults;
   (void)defaults.advance(0);
-  auto default_result = defaults.advance(core::milliseconds(59));
+  auto default_result = defaults.advance(core::milliseconds(29));
   check(default_result.steps == 0 && !default_result.publish,
-        "default scheduler waits for the full 60 ms interval");
+        "default scheduler waits for the full 30 ms interval");
+  default_result = defaults.advance(core::milliseconds(30));
+  check(default_result.steps == 1 && !default_result.publish,
+        "default scheduler simulates at 30 ms before publishing");
   default_result = defaults.advance(core::milliseconds(60));
   check(default_result.steps == 1 && default_result.publish,
-        "default scheduler simulates and publishes together at 60 ms");
+        "default scheduler publishes after two 30 ms simulation steps");
+  default_result = defaults.advance(core::milliseconds(90));
+  check(default_result.steps == 1 && !default_result.publish,
+        "default scheduler keeps simulation and publishing independent");
   default_result = defaults.advance(core::milliseconds(120));
   check(default_result.steps == 1 && default_result.publish,
-        "default scheduler keeps the 60 ms simulation and publish cadence");
+        "default scheduler keeps the 60 ms publish cadence");
 
   core::Intervals intervals;
   intervals.simulation_step = core::milliseconds(50);

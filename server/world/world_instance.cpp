@@ -109,7 +109,8 @@ void WorldInstance::set_catalog(std::shared_ptr<const WorldCatalog> catalog) {
   catalog_ = std::move(catalog);
 }
 std::uint32_t WorldInstance::base_drop_multiplier() const {
-  return base_drop_multiplier_handler_ ? std::max(1u, base_drop_multiplier_handler_()) : 1u;
+  return base_drop_multiplier_handler_ ? std::max(1u, external_call(base_drop_multiplier_handler_))
+                                       : 1u;
 }
 const PetalDefinition& WorldInstance::petal_definition(Petal kind) const {
   if (!catalog_) {
@@ -306,7 +307,7 @@ void WorldInstance::update_checkpoints() {
       bool committed = true;
       try {
         if (checkpoint_handler_) {
-          committed = checkpoint_handler_(account, next);
+          committed = external_call([&] { return checkpoint_handler_(account, next); });
         }
       } catch (const std::exception&) {
         committed = false;
@@ -639,7 +640,7 @@ void WorldInstance::apply_death(core::LifeId life) {
       bool committed = true;
       try {
         if (checkpoint_handler_) {
-          committed = checkpoint_handler_(player->account, next);
+          committed = external_call([&] { return checkpoint_handler_(player->account, next); });
         }
       } catch (const std::exception&) {
         committed = false;
@@ -1274,7 +1275,7 @@ void WorldInstance::commit_mob_defeats() {
     return;
   }
   while (!pending_mob_defeats_.empty()) {
-    if (!mob_defeat_handler_(pending_mob_defeats_.front())) {
+    if (!external_call([&] { return mob_defeat_handler_(pending_mob_defeats_.front()); })) {
       next_defeat_commit_ = elapsed_ + 0.5;
       return;
     }
@@ -1349,7 +1350,7 @@ void WorldInstance::collect_drops() {
       // A retry must retain the same quantity under its durable pickup key.
       drop.pickup_attempted = true;
       try {
-        committed = pickup_handler_(account, drop);
+        committed = external_call([&] { return pickup_handler_(account, drop); });
       } catch (const std::exception&) {
         committed = false;
       }

@@ -1,7 +1,7 @@
 {
   "schema": "world.rules/1",
   "packageId": "world-rules",
-  "version": "2026.12.10-performance",
+  "version": "2026.12.10-parallel-30ms",
   "description": "Local development rules package. Every numeric value states its evidence status; UNKNOWN values are intentionally null and must not be replaced by a guess.",
   "parameters": {
     "craft.materialCount": {
@@ -29,18 +29,18 @@
       "note": "Upper loss bound of the implemented local normal-craft policy; no official server algorithm is claimed."
     },
     "simulation.stepMs": {
-      "value": 60,
+      "value": 30,
       "unit": "ms",
       "status": "LOCAL-CHOICE",
-      "note": "Fixed 60 ms local cadence selected for the current performance budget, replacing the previous 30 ms approximation. This is not a measured original-server interval; the original variable scheduling policy is not recovered. The nonlinear petal spring executes once per simulation step, so its fixed-step path changes with this cadence.",
-      "evidence": "docs/simulation-contract.md; reports/world-performance-fixes-2026-12-10.md"
+      "note": "Restore the local fixed simulation step to 30 ms after introducing parallel map simulation; publishing remains independently configured at 60 ms. This is not a measured original-server interval. The nonlinear petal spring executes once per simulation step, so its fixed-step path changes with this cadence.",
+      "evidence": "docs/simulation-contract.md; reports/world-30ms-compiler-performance-2026-12-10.md"
     },
     "publish.intervalMs": {
       "value": 60,
       "unit": "ms",
       "status": "LOCAL-CHOICE",
-      "note": "Publish each 60 ms local simulation step. This shares the current simulation cadence and performance budget; it does not claim an exact original scheduling policy.",
-      "evidence": "docs/simulation-contract.md; reports/world-performance-fixes-2026-12-10.md"
+      "note": "Publish every 60 ms, independently of the 30 ms simulation step, to retain the current projection and network budget. This is a local choice, not a recovered original scheduling policy.",
+      "evidence": "docs/simulation-contract.md; reports/world-30ms-compiler-performance-2026-12-10.md"
     },
     "ai.intervalMs": {
       "value": 100,
@@ -207,7 +207,7 @@
     }
   },
   "unknowns": [
-    "the original variable simulation and publish scheduling policy; fixed 60 ms is a local performance choice, not an observed original-server constant",
+    "the original variable simulation and publish scheduling policy; fixed 30 ms simulation and 60 ms publishing are local choices, not observed original-server constants",
     "camera and screen projection semantics, including zoom",
     "movement stop threshold and the unit of a client input distance",
     "session expiry and wall-clock rotation rules",

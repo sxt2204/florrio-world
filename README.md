@@ -25,6 +25,12 @@ npm start -- --host 0.0.0.0
 
 随后在其他设备访问 `http://服务器IP:8490/`。`--host` 也可指定本机的某个 IPv4 或 IPv6 地址；默认只监听 `127.0.0.1`。客户端的发现与 WebSocket 会跟随页面地址和端口。
 
+已激活地图默认使用常驻线程池并行模拟，单地图仍在调用线程执行。可通过
+`npm start -- --world-threads 4` 限制工作线程，`--world-threads 1` 切回串行；
+默认值 `0` 根据硬件核数和已激活地图数选择，显式上限为 64。
+各图完成同一 tick 后统一处理转图与投影。性能对照见[并行模拟实测](reports/world-parallel-performance-2026-12-10.md)。
+当前模拟间隔为 30 ms，发布间隔为 60 ms；最新复测见[30 ms 性能记录](reports/world-30ms-compiler-performance-2026-12-10.md)。
+
 独立账号页位于 **`/register`**：输入用户名和密码注册，或用已注册的用户名密码查询 Account Token。注册时用户名直接保存为游戏的永久昵称，返回 `/?token=...` 登录链接。打开链接会先验证账号、将 token 写入 `localStorage.cp6_player_id`，再启动原版客户端；无效链接会停止启动，避免进入其他账号。详细规则见[账号注册与登录](docs/accounts.md)。
 
 管理员页面位于 **`/admin`**，使用游戏同源登录状态。管理员由数据库 `guests.is_admin` 设置，可查看用户在线状态、地图和公会，修改库存、等级及全局初始花瓣。设置方式见[管理页面](docs/admin.md)。

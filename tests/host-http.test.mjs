@@ -8,6 +8,12 @@ import { createHash } from 'node:crypto';
 import { startWorldHost } from '../tools/client/serve.mjs';
 import { root } from '../tools/client/verify.mjs';
 
+test('World simulation thread limits reject invalid values before starting a host', async () => {
+  for (const worldThreads of [-1, 65, 1.5, NaN, '4']) {
+    await assert.rejects(startWorldHost({ worldThreads }), /World threads must be in 0\.\.64/);
+  }
+});
+
 function maskedFrame(opcode, bytes = Buffer.alloc(0)) {
   assert.ok(bytes.length < 126);
   const key = Buffer.from([0x41, 0x23, 0x85, 0x67]);
