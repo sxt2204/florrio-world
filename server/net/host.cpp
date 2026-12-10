@@ -4,6 +4,7 @@
 #include "catalog/build_info.hpp"
 #include "core/hash.hpp"
 #include "net/account_routes.hpp"
+#include "net/admin_routes.hpp"
 #include "net/dev_routes.hpp"
 
 #include <boost/asio.hpp>
@@ -409,7 +410,7 @@ void Host::configure_dev_access() {
 }
 void Connection::start() {
   beast::get_lowest_layer(ws).expires_after(std::chrono::seconds(10));
-  parser.body_limit(8192);
+  parser.body_limit(131072);
   parser.header_limit(16384);
   http::async_read(
       ws.next_layer(), buffer, parser,
@@ -454,6 +455,24 @@ void Connection::start() {
               self->schedule();
             }
           });
+          return;
+        }
+        if (florr::net::is_admin_route(
+                std::string_view(request.target().data(), request.target().size()))) {
+          try {
+            const auto method = request.method_string();
+            const auto target = request.target();
+            const auto authorization = request[http::field::authorization];
+            const auto type = request[http::field::content_type];
+            auto result = florr::net::handle_admin_request(
+                {method.data(), method.size()}, {target.data(), target.size()},
+                {authorization.data(), authorization.size()}, {type.data(), type.size()},
+                request.body(), self->host.guests, self->host.sessions,
+                *self->host.startup.content);
+            self->respond(result.status, std::move(result.body));
+          } catch (const std::exception&) {
+            self->respond(503, "{\"error\":\"admin-unavailable\"}");
+          }
           return;
         }
         if (florr::net::is_account_route(

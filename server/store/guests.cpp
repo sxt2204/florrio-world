@@ -254,6 +254,37 @@ constexpr char migration_15[] = "CREATE TABLE account_passwords("
                                 "salt TEXT NOT NULL CHECK(length(salt)=32),"
                                 "digest TEXT NOT NULL CHECK(length(digest)=64));";
 
+constexpr char migration_16[] =
+    "ALTER TABLE guests ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0 CHECK(is_admin IN(0,1));"
+    "CREATE TABLE starter_grant("
+    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
+    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
+    "count INTEGER NOT NULL CHECK(typeof(count)='integer' AND count BETWEEN 1 AND 4294967295),"
+    "PRIMARY KEY(type,rarity));"
+    "INSERT INTO starter_grant(type,rarity,count) VALUES(1,0,5),(5,0,1);"
+    "CREATE TABLE starter_grant_config("
+    "id INTEGER PRIMARY KEY CHECK(id=1),"
+    "version INTEGER NOT NULL CHECK(typeof(version)='integer' AND version>=0));"
+    "INSERT INTO starter_grant_config(id,version) VALUES(1,0);";
+
+bool administrator(sqlite3* db, const std::string& token) {
+  Statement query(db, "SELECT is_admin FROM guests WHERE token=?1");
+  query.text(db, 1, token);
+  return query.step(db) == SQLITE_ROW && sqlite3_column_int(query.value, 0) == 1;
+}
+
+bool valid_admin_inventory(const std::vector<InventoryEntry>& inventory) {
+  std::set<std::pair<std::uint32_t, int>> seen;
+  for (const auto& item : inventory) {
+    if (item.type < 1 || item.type > 118 || item.rarity < 0 || item.rarity > 9 || item.count < 0 ||
+        item.count > std::numeric_limits<std::uint32_t>::max() ||
+        !seen.emplace(item.type, item.rarity).second) {
+      return false;
+    }
+  }
+  return true;
+}
+
 Bonus read_bonus(sqlite3* db, const std::string& token) {
   Statement query(db, "SELECT activated_at,streak FROM account_bonus WHERE account=?1");
   query.text(db, 1, token);
@@ -392,7 +423,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 15) {
+    if (schema > 16) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -404,7 +435,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 15) {
+    if (schema > 16) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -480,6 +511,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_15);
       record_migration(db_, 15, migration_15);
       execute(db_, "PRAGMA user_version=15");
+    }
+    if (schema < 16) {
+      execute(db_, migration_16);
+      record_migration(db_, 16, migration_16);
+      execute(db_, "PRAGMA user_version=16");
     }
     migration.commit();
   } catch (...) {
@@ -688,39 +724,200 @@ bool Guests::ensure_starter_locked(const std::string& token) {
   if (version == std::numeric_limits<std::int64_t>::max()) {
     throw std::overflow_error("Starter profile version overflow");
   }
-  // Petal IDs follow the frozen current client registry: Basic=1, Rose=5.
-  for (const auto& [type, quantity] : {std::pair{1, 5}, std::pair{5, 1}}) {
+  Statement grant(db_, "SELECT type,rarity,count FROM starter_grant ORDER BY type,rarity");
+  int slot = 0;
+  while (grant.step(db_) == SQLITE_ROW) {
+    const auto type = sqlite3_column_int64(grant.value, 0);
+    const auto rarity = sqlite3_column_int(grant.value, 1);
+    const auto quantity = sqlite3_column_int64(grant.value, 2);
     std::int64_t current{};
     {
       Statement select(db_,
-                       "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=0");
+                       "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3");
       select.text(db_, 1, token);
       select.integer(db_, 2, type);
+      select.integer(db_, 3, rarity);
       if (select.step(db_) == SQLITE_ROW) {
         current = sqlite3_column_int64(select.value, 0);
       }
     }
-    if (current > std::numeric_limits<std::int64_t>::max() - quantity) {
+    if (current > std::numeric_limits<std::uint32_t>::max() - quantity) {
       throw std::overflow_error("Starter inventory overflow");
     }
-    Statement insert(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,0,?3) "
+    Statement insert(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
                           "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
     insert.text(db_, 1, token);
     insert.integer(db_, 2, type);
-    insert.integer(db_, 3, current + quantity);
+    insert.integer(db_, 3, rarity);
+    insert.integer(db_, 4, current + quantity);
     insert.step(db_);
-  }
-  for (int slot = 0; slot < 5; ++slot) {
-    Statement equip(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,1,0)");
-    equip.text(db_, 1, token);
-    equip.integer(db_, 2, slot);
-    equip.step(db_);
+    for (std::int64_t copy = 0; copy < quantity && slot < 5; ++copy, ++slot) {
+      Statement equip(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
+      equip.text(db_, 1, token);
+      equip.integer(db_, 2, slot);
+      equip.integer(db_, 3, type);
+      equip.integer(db_, 4, rarity);
+      equip.step(db_);
+    }
   }
   Statement update(db_, "UPDATE profiles SET starter_granted=1,version=version+1 WHERE account=?1");
   update.text(db_, 1, token);
   update.step(db_);
   transaction.commit();
   return true;
+}
+
+bool Guests::is_admin(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  return administrator(db_, token);
+}
+
+std::vector<AdminUser> Guests::admin_users() const {
+  std::lock_guard lock(mutex_);
+  Statement query(
+      db_,
+      "SELECT g.token,COALESCE(p.name,''),g.created_at,COALESCE(w.map_id,''),"
+      "COALESCE(c.id,''),COALESCE(c.name,''),COALESCE(c.tag,''),p.experience,p.version,g.is_admin "
+      "FROM guests g JOIN profiles p ON p.account=g.token "
+      "LEFT JOIN world_progress w ON w.account=g.token "
+      "LEFT JOIN guild_members m ON m.account=g.token "
+      "LEFT JOIN guilds c ON c.id=m.guild_id ORDER BY g.created_at DESC,g.token");
+  std::vector<AdminUser> users;
+  while (query.step(db_) == SQLITE_ROW) {
+    users.push_back({column_text(query.value, 0), column_text(query.value, 1),
+                     column_text(query.value, 2), column_text(query.value, 3),
+                     column_text(query.value, 4), column_text(query.value, 5),
+                     column_text(query.value, 6), sqlite3_column_int64(query.value, 7),
+                     static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 8)),
+                     sqlite3_column_int(query.value, 9) != 0});
+  }
+  return users;
+}
+
+StarterGrant Guests::starter_grant() const {
+  std::lock_guard lock(mutex_);
+  StarterGrant result;
+  Statement version(db_, "SELECT version FROM starter_grant_config WHERE id=1");
+  version.step(db_);
+  result.version = static_cast<std::uint64_t>(sqlite3_column_int64(version.value, 0));
+  Statement query(db_, "SELECT type,rarity,count FROM starter_grant ORDER BY type,rarity");
+  while (query.step(db_) == SQLITE_ROW) {
+    result.inventory.push_back({static_cast<std::uint32_t>(sqlite3_column_int(query.value, 0)),
+                                sqlite3_column_int(query.value, 1),
+                                sqlite3_column_int64(query.value, 2)});
+  }
+  return result;
+}
+
+AdminResult Guests::admin_update_starter(const std::string& actor, std::uint64_t version,
+                                         const std::vector<InventoryEntry>& inventory) {
+  if (!valid_admin_inventory(inventory)) {
+    return {false, "invalid-inventory"};
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (!administrator(db_, actor)) {
+    return {false, "admin-required"};
+  }
+  Statement advance(db_, "UPDATE starter_grant_config SET version=version+1 WHERE id=1 "
+                         "AND version=?1 AND version<9223372036854775807");
+  advance.integer(db_, 1, static_cast<std::int64_t>(version));
+  advance.step(db_);
+  if (sqlite3_changes(db_) != 1) {
+    return {false, "version-conflict"};
+  }
+  execute(db_, "DELETE FROM starter_grant");
+  for (const auto& item : inventory) {
+    if (item.count == 0) {
+      continue;
+    }
+    Statement insert(db_, "INSERT INTO starter_grant(type,rarity,count) VALUES(?1,?2,?3)");
+    insert.integer(db_, 1, item.type);
+    insert.integer(db_, 2, item.rarity);
+    insert.integer(db_, 3, item.count);
+    insert.step(db_);
+  }
+  transaction.commit();
+  return {true, {}};
+}
+
+AdminResult Guests::admin_update_user(const std::string& actor, const std::string& account,
+                                      std::uint64_t version,
+                                      const std::vector<InventoryEntry>& inventory,
+                                      std::optional<std::uint32_t> level) {
+  if (!valid_admin_inventory(inventory) ||
+      (level && (*level < 1 || *level > core::level_experience_thresholds.size()))) {
+    return {false, "invalid-profile"};
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (!administrator(db_, actor)) {
+    return {false, "admin-required"};
+  }
+  Statement profile(db_, "SELECT version,experience FROM profiles WHERE account=?1");
+  profile.text(db_, 1, account);
+  if (profile.step(db_) != SQLITE_ROW) {
+    return {false, "unknown-user"};
+  }
+  if (static_cast<std::uint64_t>(sqlite3_column_int64(profile.value, 0)) != version ||
+      version >= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+    return {false, "version-conflict"};
+  }
+  const auto previous_level = core::level_from_experience(sqlite3_column_int64(profile.value, 1));
+  const auto before_talents = read_talents(db_, account);
+  const auto old_slots = core::talent_effects(before_talents).slots;
+  auto new_slots = old_slots;
+  if (level && *level < previous_level) {
+    std::uint32_t spent{};
+    for (const auto id : before_talents) {
+      spent += core::talent_definition(id)->cost;
+    }
+    const auto earned = *level - 1 + *level / 5 + 8 * (*level / 10);
+    if (spent > earned) {
+      Statement clear(db_, "DELETE FROM talents WHERE account=?1");
+      clear.text(db_, 1, account);
+      clear.step(db_);
+      new_slots = core::talent_effects({}).slots;
+    }
+  }
+  for (const auto& item : inventory) {
+    Statement update(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
+                          "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
+    update.text(db_, 1, account);
+    update.integer(db_, 2, item.type);
+    update.integer(db_, 3, item.rarity);
+    update.integer(db_, 4, item.count);
+    update.step(db_);
+  }
+  const auto equipped = read_equipment(db_, account);
+  Statement clear(db_, "DELETE FROM equipment WHERE account=?1");
+  clear.text(db_, 1, account);
+  clear.step(db_);
+  std::map<std::pair<std::uint32_t, int>, std::int64_t> used;
+  for (const auto& item : equipped) {
+    const bool reserve = item.slot >= old_slots;
+    const auto index = reserve ? item.slot - old_slots : item.slot;
+    if (index >= new_slots ||
+        ++used[{item.type, item.rarity}] > owned(db_, account, item.type, item.rarity)) {
+      continue;
+    }
+    Statement insert(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
+    insert.text(db_, 1, account);
+    insert.integer(db_, 2, index + (reserve ? new_slots : 0));
+    insert.integer(db_, 3, item.type);
+    insert.integer(db_, 4, item.rarity);
+    insert.step(db_);
+  }
+  Statement update(db_, "UPDATE profiles SET version=version+1,experience=?2 WHERE account=?1");
+  update.text(db_, 1, account);
+  // Saving inventory alone preserves progress within the current level.
+  update.integer(db_, 2,
+                 level && *level != previous_level
+                     ? core::level_experience_thresholds.at(*level - 1)
+                     : sqlite3_column_int64(profile.value, 1));
+  update.step(db_);
+  transaction.commit();
+  return {true, {}};
 }
 
 std::vector<EquipmentEntry> Guests::equipment(const std::string& token) const {

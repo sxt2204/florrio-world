@@ -177,6 +177,8 @@ class Sessions {
   bool commit_mob_defeat(const world::MobDefeat& defeat);
   [[nodiscard]] std::vector<core::AccountId> reward_squad(core::AccountId account) const;
   [[nodiscard]] std::uint32_t drop_multiplier(core::AccountId account) const;
+  [[nodiscard]] std::optional<std::string> online_map(const std::string& identity) const;
+  void refresh_admin_profile(const std::string& identity);
 
  private:
   friend class Session;

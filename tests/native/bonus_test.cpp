@@ -162,7 +162,9 @@ void upgrade_thirteen(const std::filesystem::path& path) {
     require(guests.save_settings(account, "preset", {{2, {{0, 1, 0}}, .5f}}, false).success,
             "Cannot prepare migration settings");
   }
-  execute(path, "DROP TABLE account_passwords; DROP TABLE account_bonus;"
+  execute(path, "DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
+                "ALTER TABLE guests DROP COLUMN is_admin;"
+                "DROP TABLE account_passwords; DROP TABLE account_bonus;"
                 "ALTER TABLE player_settings DROP COLUMN auto_activate_bonus;"
                 "DELETE FROM schema_migrations WHERE version>=14; PRAGMA user_version=13;");
   {

@@ -72,6 +72,7 @@ add_library(
   server/store/guests.cpp
   server/store/password.cpp
   server/net/account_routes.cpp
+  server/net/admin_routes.cpp
   "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.cpp"
 )
 target_link_libraries(

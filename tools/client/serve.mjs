@@ -38,6 +38,11 @@ export async function startWorldHost({
     ['/register.js', 'register.js', 'text/javascript; charset=utf-8'],
     ['/register.css', 'register.css', 'text/css; charset=utf-8'],
     ['/bootstrap.js', 'bootstrap.js', 'text/javascript; charset=utf-8'],
+    ['/admin', 'admin.html', 'text/html; charset=utf-8'],
+    ['/admin/', 'admin.html', 'text/html; charset=utf-8'],
+    ['/admin.html', 'admin.html', 'text/html; charset=utf-8'],
+    ['/admin.js', 'admin.js', 'text/javascript; charset=utf-8'],
+    ['/admin.css', 'admin.css', 'text/css; charset=utf-8'],
   ]) {
     resources.set(route, { path: 'web/' + file, contentType });
   }
@@ -76,7 +81,9 @@ export async function startWorldHost({
       ['/world/accounts/register', '/world/accounts/token', '/world/accounts/verify'].includes(
         route,
       );
-    if (!['GET', 'HEAD'].includes(request.method) && !testPost && !accountPost) {
+    const adminWrite =
+      !staticOnly && ['PATCH', 'PUT'].includes(request.method) && route.startsWith('/world/admin/');
+    if (!['GET', 'HEAD'].includes(request.method) && !testPost && !accountPost && !adminWrite) {
       response.writeHead(405).end();
       return;
     }

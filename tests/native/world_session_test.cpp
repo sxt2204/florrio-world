@@ -2392,6 +2392,67 @@ void restart_profile(const std::filesystem::path& path, const std::string& ident
               guests.pending_pickups(identity).empty(),
           "Restart did not restore the committed inventory through the actual profile protocol");
 }
+
+void admin_profile_refresh(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto admin = guests.identify("").token;
+  sqlite3* fixture{};
+  require(sqlite3_open(path.string().c_str(), &fixture) == SQLITE_OK,
+          "Cannot open administrator fixture");
+  const auto configured =
+      sqlite3_exec(fixture, "UPDATE guests SET is_admin=1", nullptr, nullptr, nullptr);
+  sqlite3_close(fixture);
+  require(configured == SQLITE_OK, "Cannot configure database administrator");
+  w::WorldInstance world(core::WorldInstanceId(33), garden(), 43, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  require(sessions.online_map(client.identity) == std::optional<std::string>{"garden"},
+          "An identified client must appear online before Ready");
+  client.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, client);
+  const auto account = sole_player(world).account;
+  const auto handle =
+      static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+  require(guests
+              .admin_update_user(admin, client.identity, guests.profile_version(client.identity),
+                                 {{1, 0, 2}}, 20)
+              .committed,
+          "Administrator profile update failed");
+  sessions.refresh_admin_profile(client.identity);
+  advance(world, client);
+  require(world.player_level(account) == 20 && client.entities.at(handle).level == 20 &&
+              client.inventory[10] == 2 && client.entities.at(handle).equipment[1].type == 1 &&
+              client.entities.at(handle).equipment[2].type == 0,
+          "Admin changes must update world level, native profile and surplus equipment together");
+
+  const auto connection_token = client.connection_token;
+  client.session.disconnect();
+  world.step(0.05);
+  require(!sessions.online_map(client.identity), "A disconnected logical session must be offline");
+  require(guests
+              .admin_update_user(admin, client.identity, guests.profile_version(client.identity),
+                                 {{1, 0, 0}}, 3)
+              .committed,
+          "Offline administrator profile update failed");
+  sessions.refresh_admin_profile(client.identity);
+  Client resumed(sessions);
+  resumed.identity = client.identity;
+  resumed.entities = client.entities;
+  resumed.tick = client.tick;
+  resumed.inventory = client.inventory;
+  require(!resumed.send(wire::Writer{}.u8(transport::resume_hello).cstring(connection_token).bytes)
+               .close,
+          "Admin edit prevented physical session recovery");
+  advance(world, resumed);
+  require(world.player_level(account) == 3 &&
+              world.loadout(account)->at(0).kind == w::Petal::none && resumed.inventory[10] == 0 &&
+              resumed.entities.at(handle).equipment[0].type == 0 &&
+              sessions.online_map(client.identity).has_value(),
+          "A retained offline session must resume with the edited profile and loadout");
+}
 }  // namespace
 
 int main() {
@@ -2419,6 +2480,7 @@ int main() {
     sewers_damage_feedback(temporary.path / "sewers-damage.sqlite");
     sewers_miss_and_evade_projection(temporary.path / "miss-evade.sqlite");
     restart_profile(database, identity);
+    admin_profile_refresh(temporary.path / "admin-profile.sqlite");
     equipment_lifecycle(temporary.path / "equipment.sqlite");
     saved_loadout_switches(temporary.path / "saved-loadouts.sqlite");
     antennae_visibility(temporary.path / "antennae.sqlite");

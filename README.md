@@ -27,6 +27,8 @@ npm start -- --host 0.0.0.0
 
 独立账号页位于 **`/register`**：输入用户名和密码注册，或用已注册的用户名密码查询 Account Token。注册时用户名直接保存为游戏的永久昵称，返回 `/?token=...` 登录链接。打开链接会先验证账号、将 token 写入 `localStorage.cp6_player_id`，再启动原版客户端；无效链接会停止启动，避免进入其他账号。详细规则见[账号注册与登录](docs/accounts.md)。
 
+管理员页面位于 **`/admin`**，使用游戏同源登录状态。管理员由数据库 `guests.is_admin` 设置，可查看用户在线状态、地图和公会，修改库存、等级及全局初始花瓣。设置方式见[管理页面](docs/admin.md)。
+
 ## 主要入口
 
 - [实施计划与进度](goals/README.md)：阶段目标、任务与验收记录。
@@ -38,6 +40,7 @@ npm start -- --host 0.0.0.0
 - [内容目录](docs/catalog.md)、[世界地图](docs/world-maps.md)、[经济与配装](docs/economy.md)：主要玩法说明。
 - [小队、公会与聊天](docs/social.md)：原生社交入口、聊天命令、保存与结算规则。
 - [账号注册与登录](docs/accounts.md)：独立注册页、密码查询 Token 与登录链接。
+- [管理页面](docs/admin.md)：数据库管理员权限、用户存档及全局初始花瓣。
 - [编码规范](docs/conventions.md)：开发约定。
 - [录像分析工具](tools/recording/README.md)：录制数据与 WebSocket 分析。
 

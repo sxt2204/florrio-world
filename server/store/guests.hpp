@@ -52,6 +52,23 @@ struct InventoryEntry {
   std::int64_t count{};
 };
 
+struct AdminUser {
+  std::string account, name, created_at, map_id, guild_id, guild_name, guild_tag;
+  std::int64_t experience{};
+  std::uint64_t version{};
+  bool administrator{};
+};
+
+struct StarterGrant {
+  std::uint64_t version{};
+  std::vector<InventoryEntry> inventory;
+};
+
+struct AdminResult {
+  bool committed{};
+  std::string error;
+};
+
 struct MobDefeatCount {
   std::uint32_t type{};
   std::uint8_t rarity{};
@@ -162,6 +179,14 @@ class Guests {
   [[nodiscard]] AccountResult account_token(const std::string& name,
                                             const std::string& password) const;
   [[nodiscard]] bool has_account(const std::string& token) const;
+  [[nodiscard]] bool is_admin(const std::string& token) const;
+  [[nodiscard]] std::vector<AdminUser> admin_users() const;
+  [[nodiscard]] StarterGrant starter_grant() const;
+  AdminResult admin_update_user(const std::string& actor, const std::string& account,
+                                std::uint64_t version, const std::vector<InventoryEntry>& inventory,
+                                std::optional<std::uint32_t> level);
+  AdminResult admin_update_starter(const std::string& actor, std::uint64_t version,
+                                   const std::vector<InventoryEntry>& inventory);
   [[nodiscard]] bool has_passkey(const std::string& token) const;
   [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
   bool add_passkey(const Passkey& credential);

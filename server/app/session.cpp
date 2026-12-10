@@ -1122,6 +1122,36 @@ void Session::refresh_equipment() {
     state_->world->enqueue_loadout(state_->account, world_loadout(state_->equipment));
   }
 }
+
+std::optional<std::string> Sessions::online_map(const std::string& identity) const {
+  const auto state = online(identity);
+  if (!state) {
+    return std::nullopt;
+  }
+  return state->world ? state->world->map().map_id() : std::string{};
+}
+
+void Sessions::refresh_admin_profile(const std::string& identity) {
+  const auto found = by_identity_.find(identity);
+  const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
+  if (!state) {
+    return;
+  }
+  state->equipment = {};
+  for (const auto& item : guests_.equipment(identity)) {
+    state->equipment.at(item.slot) = {item.type, static_cast<std::uint8_t>(item.rarity)};
+  }
+  state->last_equipment.erase(state->body);
+  state->last_talents.erase(state->body);
+  if (state->world) {
+    state->world->enqueue_talents(state->account, guests_.talents(identity));
+    state->world->enqueue_level(state->account,
+                                world::level_from_experience(guests_.experience(identity)));
+    if (state->world->catalog()) {
+      state->world->enqueue_loadout(state->account, world_loadout(state->equipment));
+    }
+  }
+}
 std::string Session::select_start_map(std::uint32_t selector) {
   if (state_->playing) return "map-selection-requires-home";
   if (!sessions_.router_ || selector >= main_maps.size()) return "map-unavailable";

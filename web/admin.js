@@ -1,0 +1,396 @@
+const $ = (id) => document.getElementById(id);
+const rarities = [
+  'Common',
+  'Unusual',
+  'Rare',
+  'Epic',
+  'Legendary',
+  'Mythic',
+  'Ultra',
+  'Super',
+  'Eternal',
+  'Unique',
+];
+const state = {
+  users: [],
+  catalog: [],
+  user: null,
+  starter: null,
+  authorized: false,
+  loading: false,
+  saving: false,
+};
+const errors = {
+  'invalid-token': '当前账号未登录或已失效，请先在同一地址登录游戏。',
+  'admin-required': '当前账号没有管理员权限。',
+  'version-conflict': '存档已发生变化。请重新载入后再修改，当前草稿尚未保存。',
+  'invalid-request': '花瓣或数量无效，请检查输入。',
+  'invalid-profile': '库存包含重复花瓣或无效数量。',
+  'invalid-inventory': '初始花瓣包含重复项或无效数量。',
+  'invalid-level': '等级超出可用范围。',
+  'unknown-user': '用户不存在。',
+  'admin-unavailable': '管理服务暂时不可用，请重试。',
+};
+
+function message(id, text, error = false) {
+  const node = $(id);
+  node.textContent = text;
+  node.classList.toggle('error', error);
+  node.hidden = !text;
+}
+
+function deny(text, retry = false) {
+  state.authorized = false;
+  $('console').hidden = true;
+  $('access').hidden = false;
+  $('access-title').textContent = retry ? '连接失败' : '无法进入管理页';
+  $('access-message').textContent = text;
+  $('login-link').hidden = retry;
+  $('retry-access').hidden = !retry;
+}
+
+async function api(route, options = {}) {
+  let token;
+  try {
+    token = localStorage.getItem('cp6_player_id');
+  } catch {}
+  if (!token) {
+    deny(errors['invalid-token']);
+    throw new Error(errors['invalid-token']);
+  }
+  const response = await fetch('/world/admin/' + route, {
+    ...options,
+    cache: 'no-store',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const text = errors[result.error] || `请求失败（${response.status}），请重试。`;
+    if (response.status === 401 || response.status === 403) deny(text);
+    throw new Error(text);
+  }
+  return result;
+}
+
+function cell(row, text, className = '') {
+  const node = document.createElement('td');
+  node.textContent = text;
+  node.className = className;
+  row.append(node);
+  return node;
+}
+
+function renderUsers() {
+  const query = $('search').value.trim().toLowerCase();
+  const filtered = state.users.filter(
+    (user) =>
+      (!$('online-only').checked || user.online) &&
+      [user.name, user.id, user.map, user.guild?.name || '', user.guild?.tag || ''].some((value) =>
+        value.toLowerCase().includes(query),
+      ),
+  );
+  $('total-count').textContent = state.users.length;
+  $('online-count').textContent = state.users.filter((user) => user.online).length;
+  $('users').replaceChildren();
+  for (const user of filtered) {
+    const row = document.createElement('tr');
+    row.classList.toggle('selected', state.user?.id === user.id);
+    const name = cell(row, '');
+    const title = document.createElement('span');
+    title.className = 'user-name';
+    title.textContent = user.name || '未命名用户';
+    if (user.isAdmin) {
+      const mark = document.createElement('span');
+      mark.className = 'admin-mark';
+      mark.textContent = '管理员';
+      title.append(mark);
+    }
+    const id = document.createElement('span');
+    id.className = 'user-id';
+    id.textContent = user.id.slice(0, 12);
+    id.title = user.id;
+    name.append(title, id);
+    const status = cell(row, '', user.online ? '' : 'offline');
+    const dot = document.createElement('i');
+    dot.className = 'dot';
+    status.append(dot, user.online ? '在线' : '离线');
+    const map = cell(row, user.map || '—');
+    if (!user.online) map.title = '最后所在地图';
+    cell(row, user.guild ? `[${user.guild.tag}] ${user.guild.name}` : '—');
+    cell(row, user.level, 'number');
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.disabled = state.saving;
+    edit.textContent = '编辑';
+    edit.setAttribute('aria-label', `编辑 ${user.name || user.id.slice(0, 12)}`);
+    edit.addEventListener('click', () => loadUser(user.id));
+    cell(row, '').append(edit);
+    $('users').append(row);
+  }
+  $('empty-users').hidden = filtered.length > 0;
+  $('result-count').textContent = `${filtered.length} / ${state.users.length} 位用户`;
+}
+
+function dirty(kind) {
+  $(`${kind}-dirty`).textContent = '有未保存修改';
+  message(`${kind}-status`, '');
+}
+
+function option(value, text) {
+  const node = document.createElement('option');
+  node.value = value;
+  node.textContent = text;
+  return node;
+}
+
+function addRow(kind, item = { type: 1, rarity: 0, count: 1 }, mark = true) {
+  const row = document.createElement('div');
+  row.className = 'inventory-row';
+  const type = document.createElement('select');
+  type.setAttribute('aria-label', '花瓣');
+  for (const petal of state.catalog)
+    type.append(option(petal.type, `${petal.name} #${petal.type}`));
+  type.value = item.type;
+  const rarity = document.createElement('select');
+  rarity.setAttribute('aria-label', '稀有度');
+  function updateRarities(selected) {
+    rarity.replaceChildren();
+    const definition = state.catalog.find((petal) => petal.type === Number(type.value));
+    const supported = new Set(definition?.rarities || []);
+    // Retain a historical entry so an administrator can remove it.
+    if (selected !== undefined) supported.add(Number(selected));
+    for (const value of [...supported].sort((a, b) => a - b))
+      rarity.append(option(value, rarities[value]));
+    if (selected !== undefined) rarity.value = selected;
+  }
+  updateRarities(item.rarity);
+  type.addEventListener('change', () => updateRarities());
+  const count = document.createElement('input');
+  count.type = 'number';
+  count.min = '0';
+  count.max = '4294967295';
+  count.step = '1';
+  count.required = true;
+  count.value = item.count;
+  count.setAttribute('aria-label', '数量');
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = '×';
+  remove.title = '移除花瓣';
+  remove.setAttribute('aria-label', '移除花瓣');
+  remove.addEventListener('click', () => {
+    row.remove();
+    dirty(kind);
+  });
+  row.append(type, rarity, count, remove);
+  row.addEventListener('input', () => dirty(kind));
+  row.addEventListener('change', () => dirty(kind));
+  $(`${kind}-inventory`).append(row);
+  if (mark) dirty(kind);
+}
+
+function renderInventory(kind, items) {
+  const labels = document.createElement('div');
+  labels.className = 'inventory-labels';
+  for (const text of ['花瓣', '稀有度', '数量', '']) {
+    const label = document.createElement('span');
+    label.textContent = text;
+    labels.append(label);
+  }
+  $(`${kind}-inventory`).replaceChildren(labels);
+  for (const item of items.filter((item) => item.count > 0)) addRow(kind, item, false);
+  $(`${kind}-dirty`).textContent = '';
+}
+
+function inventoryInput(kind) {
+  const result = [];
+  const seen = new Set();
+  for (const row of $(`${kind}-inventory`).querySelectorAll('.inventory-row')) {
+    const [type, rarity] = row.querySelectorAll('select');
+    const count = row.querySelector('input');
+    const item = {
+      type: Number(type.value),
+      rarity: Number(rarity.value),
+      count: Number(count.value),
+    };
+    if (!count.checkValidity() || !Number.isInteger(item.count) || !type.value || !rarity.value) {
+      throw new Error('请填写有效的花瓣、稀有度和整数数量。');
+    }
+    const key = `${item.type}:${item.rarity}`;
+    if (seen.has(key)) throw new Error('同一种花瓣和稀有度只能保留一行。');
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
+}
+
+let selection = 0;
+async function loadUser(id) {
+  const request = ++selection;
+  $('user-fields').disabled = true;
+  message('user-status', '');
+  try {
+    const user = await api('users/' + id);
+    if (request !== selection) return;
+    state.user = user;
+    $('editor-placeholder').hidden = true;
+    $('editor-content').hidden = false;
+    $('editor-name').textContent = user.name || '未命名用户';
+    $('editor-id').textContent = user.id;
+    $('editor-meta').textContent =
+      `${user.online ? '在线' : '离线'} · ${user.map || '无地图'} · ${user.guild?.name || '无公会'}`;
+    $('level').value = user.level;
+    $('experience').textContent = `${user.experience.toLocaleString()} XP`;
+    renderInventory('user', user.inventory);
+    renderUsers();
+  } catch (error) {
+    message('global-status', error.message, true);
+  } finally {
+    if (request === selection) $('user-fields').disabled = false;
+  }
+}
+
+async function loadStarter() {
+  $('starter-fields').disabled = true;
+  try {
+    state.starter = await api('starter-grant');
+    renderInventory('starter', state.starter.inventory);
+    message('starter-status', '');
+  } catch (error) {
+    message('starter-status', error.message, true);
+  } finally {
+    $('starter-fields').disabled = false;
+  }
+}
+
+async function refreshUsers() {
+  if (state.loading) return;
+  state.loading = true;
+  $('refresh').disabled = true;
+  try {
+    const result = await api('users');
+    state.users = result.users;
+    renderUsers();
+    $('sync-time').textContent =
+      '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    message('global-status', '');
+  } catch (error) {
+    message('global-status', error.message, true);
+  } finally {
+    state.loading = false;
+    $('refresh').disabled = false;
+  }
+}
+
+$('user-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const user = state.user;
+  if (!user) return;
+  state.saving = true;
+  $('close-editor').disabled = true;
+  renderUsers();
+  $('user-fields').disabled = true;
+  try {
+    const inventory = inventoryInput('user');
+    const before = new Map(user.inventory.map((item) => [`${item.type}:${item.rarity}`, item]));
+    const after = new Map(inventory.map((item) => [`${item.type}:${item.rarity}`, item]));
+    const changes = inventory.filter(
+      (item) => (before.get(`${item.type}:${item.rarity}`)?.count || 0) !== item.count,
+    );
+    for (const [key, item] of before)
+      if (item.count && !after.has(key)) changes.push({ ...item, count: 0 });
+    const level = Number($('level').value);
+    if (!changes.length && level === user.level) {
+      message('user-status', '没有需要保存的修改。');
+      return;
+    }
+    const body = { version: user.version, inventory: changes };
+    if (level !== user.level) body.level = level;
+    await api('users/' + user.id, { method: 'PATCH', body: JSON.stringify(body) });
+    await loadUser(user.id);
+    message('user-status', '已保存，在线玩家已同步。');
+    await refreshUsers();
+  } catch (error) {
+    message('user-status', error.message, true);
+  } finally {
+    state.saving = false;
+    $('close-editor').disabled = false;
+    $('user-fields').disabled = false;
+    renderUsers();
+  }
+});
+
+$('starter-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!state.starter) return;
+  $('starter-fields').disabled = true;
+  try {
+    const inventory = inventoryInput('starter');
+    await api('starter-grant', {
+      method: 'PUT',
+      body: JSON.stringify({ version: state.starter.version, inventory }),
+    });
+    await loadStarter();
+    message('starter-status', '全局初始花瓣已保存。');
+  } catch (error) {
+    message('starter-status', error.message, true);
+  } finally {
+    $('starter-fields').disabled = false;
+  }
+});
+
+function switchTab(starter) {
+  $('users-view').hidden = starter;
+  $('starter-view').hidden = !starter;
+  $('users-tab').setAttribute('aria-pressed', String(!starter));
+  $('starter-tab').setAttribute('aria-pressed', String(starter));
+  if (starter && !state.starter) loadStarter();
+}
+$('users-tab').addEventListener('click', () => switchTab(false));
+$('starter-tab').addEventListener('click', () => switchTab(true));
+$('search').addEventListener('input', renderUsers);
+$('online-only').addEventListener('change', renderUsers);
+$('refresh').addEventListener('click', refreshUsers);
+$('reload-user').addEventListener('click', () => state.user && loadUser(state.user.id));
+$('reload-starter').addEventListener('click', loadStarter);
+$('add-user-item').addEventListener('click', () => addRow('user'));
+$('add-starter-item').addEventListener('click', () => addRow('starter'));
+$('level').addEventListener('input', () => dirty('user'));
+$('close-editor').addEventListener('click', () => {
+  ++selection;
+  state.user = null;
+  $('editor-content').hidden = true;
+  $('editor-placeholder').hidden = false;
+  renderUsers();
+});
+async function start() {
+  $('retry-access').hidden = true;
+  try {
+    const result = await api('catalog');
+    state.catalog = result.petals.sort((a, b) => a.type - b.type);
+    $('level').max = result.maxLevel;
+    state.authorized = true;
+    $('access').hidden = true;
+    $('console').hidden = false;
+    await refreshUsers();
+  } catch (error) {
+    if (!$('retry-access').hidden || $('access-title').textContent === '无法进入管理页') return;
+    deny('无法连接管理服务，请稍后重试。', true);
+  }
+}
+$('retry-access').addEventListener('click', start);
+window.addEventListener('storage', (event) => {
+  if (event.key === 'cp6_player_id' || event.key === null) location.reload();
+});
+window.addEventListener('beforeunload', (event) => {
+  if ($('user-dirty').textContent || $('starter-dirty').textContent) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
+setInterval(() => {
+  if (state.authorized && !document.hidden) refreshUsers();
+}, 5000);
+start();

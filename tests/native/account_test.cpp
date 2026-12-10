@@ -169,7 +169,9 @@ void migration(const std::filesystem::path& path) {
     token = guests.identify("").token;
     require(guests.set_name(token, "OldAccount").committed, "Cannot prepare old profile");
   }
-  execute(path, "DROP TABLE account_passwords; DELETE FROM schema_migrations WHERE version=15;"
+  execute(path, "DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
+                "ALTER TABLE guests DROP COLUMN is_admin;"
+                "DROP TABLE account_passwords; DELETE FROM schema_migrations WHERE version>=15;"
                 "PRAGMA user_version=14;");
   {
     florr::store::Guests guests(path);
@@ -177,7 +179,7 @@ void migration(const std::filesystem::path& path) {
                 guests.inventory(token).size() == 2 && guests.equipment(token).size() == 5 &&
                 !guests.account_token("OldAccount", "example-password").success &&
                 guests.register_account("NewAccount", "example-password").success &&
-                scalar(path, "PRAGMA user_version") == 15 &&
+                scalar(path, "PRAGMA user_version") == 16 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
             "Schema 14 migration must preserve existing accounts without inventing passwords");
   }
