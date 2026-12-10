@@ -66,6 +66,7 @@ add_library(
   server/auth/passkey.cpp
   server/app/session.cpp
   server/app/social.cpp
+  server/app/runtime_info.cpp
   server/app/world_router.cpp
   server/app/startup.cpp
   server/catalog/package.cpp
@@ -73,8 +74,9 @@ add_library(
   server/store/password.cpp
   server/net/account_routes.cpp
   server/net/admin_routes.cpp
-  "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.cpp"
+  "${WORLD_BUILD_INFO_SOURCE}"
 )
+add_dependencies(world_server world_build_identity)
 target_link_libraries(
   world_server
   PUBLIC world_core SQLite::SQLite3 Threads::Threads OpenSSL::Crypto

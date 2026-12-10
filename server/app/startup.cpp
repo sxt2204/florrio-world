@@ -1,5 +1,6 @@
 #include "app/startup.hpp"
 
+#include "app/runtime_info.hpp"
 #include "catalog/build_info.hpp"
 #include "core/clock.hpp"
 #include "core/json.hpp"
@@ -196,8 +197,28 @@ std::string startup_record(const StartupIdentity& identity) {
 
 std::string health_record(const StartupIdentity& identity) {
   const auto& build = catalog::build_info();
+  const auto& runtime = runtime_info();
   std::ostringstream out;
   out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W3.1-W3.6\""
+      << ",\"buildTime\":" << quote(build.build_time)
+      << ",\"buildType\":" << quote(build.build_type) << ",\"compiler\":" << quote(build.compiler)
+      << ",\"sourceSha256\":{";
+  bool first = true;
+  for (const auto& source : build.source_sha256) {
+    if (!first) {
+      out << ',';
+    }
+    first = false;
+    out << quote(source.path) << ':' << quote(source.sha256);
+  }
+  out << "},\"environment\":{\"os\":" << quote(runtime.os)
+      << ",\"osRelease\":" << quote(runtime.os_release)
+      << ",\"osVersion\":" << quote(runtime.os_version)
+      << ",\"architecture\":" << quote(runtime.architecture)
+      << "},\"cpu\":{\"model\":" << quote(runtime.cpu_model) << ",\"logicalCores\":"
+      << (runtime.logical_cores ? std::to_string(runtime.logical_cores) : "null")
+      << ",\"physicalCores\":"
+      << (runtime.physical_cores ? std::to_string(runtime.physical_cores) : "null") << '}'
       << ",\"worldMaps\":{\"index\":" << quote(identity.world_index_path.string())
       << ",\"sha256\":" << quote(identity.world_index_sha256)
       << ",\"gardenCompiledSha256\":" << quote(identity.runtime_map_sha256)

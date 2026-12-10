@@ -2,12 +2,17 @@
 
 namespace florr::catalog {
 namespace {
+constexpr SourceDigest kSources[]{
+@WORLD_SOURCE_SHA256@};
+
 constexpr BuildInfo kIdentity{
     "@WORLD_SERVER_REVISION@",
     @WORLD_SERVER_DIRTY@,
     "@WORLD_REVISION_SOURCE@",
     "@WORLD_BUILD_TYPE@",
     "@WORLD_COMPILER@",
+    "@WORLD_BUILD_TIME@",
+    kSources,
 };
 }  // namespace
 

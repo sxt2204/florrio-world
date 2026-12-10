@@ -2,12 +2,75 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import net from 'node:net';
 import path from 'node:path';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cpus, machine, release, tmpdir, type, version } from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { startWorldHost } from '../tools/client/serve.mjs';
 import { root } from '../tools/client/verify.mjs';
+
+test('health exposes embedded build source hashes and the current runtime and CPU', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'world-health-'));
+  let host;
+  try {
+    host = await startWorldHost({ database: path.join(directory, 'guests.sqlite') });
+    const response = await fetch(host.url + 'world/health');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const health = await response.json();
+    assert.match(health.buildTime, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    assert.ok(Number.isFinite(Date.parse(health.buildTime)));
+    assert.ok(health.buildType.length > 0);
+    assert.ok(health.compiler.length > 0);
+    for (const source of [
+      'CMakeLists.txt',
+      'cmake/BuildIdentity.cmake',
+      'cmake/GenerateBuildIdentity.cmake',
+      'cmake/dependencies.lock.json',
+      'server/app/startup.cpp',
+      'server/catalog/build_info.hpp',
+      'server/net/host.cpp',
+    ]) {
+      assert.ok(Object.hasOwn(health.sourceSha256, source), source);
+    }
+    const sources = Object.keys(health.sourceSha256);
+    assert.deepEqual(sources, [...sources].sort());
+    for (const [source, digest] of Object.entries(health.sourceSha256)) {
+      assert.equal(path.isAbsolute(source), false);
+      assert.match(digest, /^[a-f0-9]{64}$/);
+      assert.equal(
+        digest,
+        createHash('sha256')
+          .update(await readFile(path.join(root, source)))
+          .digest('hex'),
+        source,
+      );
+    }
+    assert.deepEqual(health.environment, {
+      os: type(),
+      osRelease: release(),
+      osVersion: version(),
+      architecture: machine(),
+    });
+    assert.ok(health.cpu.model.length > 0);
+    assert.equal(health.cpu.logicalCores, cpus().length);
+    if (process.platform === 'darwin') {
+      assert.equal(health.cpu.model, cpus()[0].model);
+      assert.ok(health.cpu.physicalCores > 0);
+    }
+    if (health.cpu.physicalCores !== null) {
+      assert.ok(health.cpu.physicalCores > 0);
+      assert.ok(health.cpu.physicalCores <= health.cpu.logicalCores);
+    }
+    assert.equal(
+      (await (await fetch(host.url + 'world/health')).json()).buildTime,
+      health.buildTime,
+    );
+  } finally {
+    await host?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test('World simulation thread limits reject invalid values before starting a host', async () => {
   for (const worldThreads of [-1, 65, 1.5, NaN, '4']) {

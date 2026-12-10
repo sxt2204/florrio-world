@@ -245,7 +245,14 @@ npm run verify:reference
 curl --fail http://localhost:8490/world/health
 ```
 
-第二条命令要求服务正在运行；修改过端口时也要修改这里的地址。应返回服务端健康信息 JSON。需要进一步验证时：
+第二条命令要求服务正在运行；修改过端口时也要修改这里的地址。应返回服务端健康信息 JSON，其中：
+
+- `buildTime`：本次服务端构建的 UTC 时间（ISO 8601），同时提供 `buildType` 和 `compiler`。
+- `sourceSha256`：按仓库相对路径列出的逐文件 SHA256，覆盖 `server/` 的 C++ 源码与头文件、CMake 配置和依赖锁文件。构建时嵌入二进制，运行时不依赖源码目录；增量构建会刷新，源码和构建身份未变时保留原构建时间。设置 `SOURCE_DATE_EPOCH` 时按该时间生成，以支持可复现构建。
+- `environment`：当前运行系统、内核发行版本、内核版本详情和 CPU 架构。
+- `cpu`：CPU 型号、逻辑核心数和物理核心数；无法探测的型号为 `unknown`，核心数为 `null`。支持 macOS 和 Linux（含 WSL2）。
+
+需要进一步验证时：
 
 ```sh
 npm run test:unit
