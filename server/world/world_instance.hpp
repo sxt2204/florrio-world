@@ -643,6 +643,7 @@ class WorldInstance {
     int charges{};
     core::EntityId placed{};
     core::EntityId anchor{};
+    std::vector<core::EntityId> summons;
     bool disabled{};
     bool mimic{};
   };
@@ -664,6 +665,7 @@ class WorldInstance {
   void space_equipped_petals(core::LifeId life, double phase);
   core::EntityId materialize_petal(PetalSlot& slot);
   void break_petal(core::EntityId entity, std::string cause, core::QuadTree* placement = nullptr);
+  void remove_petal_summons(PetalSlot& slot);
   void remove_owned_entities(core::LifeId life);
   void release_petal_effects(core::EntityId entity);
   void remove_orphans();

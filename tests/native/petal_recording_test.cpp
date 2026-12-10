@@ -75,6 +75,209 @@ double attribute(w::Petal kind, w::Rarity rarity, const char* key) {
   return catalog()->petal(kind).rarities[rarity]->attributes.at(key);
 }
 
+std::vector<core::EntityId> owned_summons(const w::WorldInstance& world) {
+  std::vector<core::EntityId> result;
+  for (const auto& body : world.bodies().snapshot()) {
+    const auto* value = world.profile(body.id);
+    if (value && value->kind == w::EntityKind::mob &&
+        value->owner == core::AccountId(1)) result.push_back(body.id);
+  }
+  return result;
+}
+
+void egg_summons_hold_slots_until_death() {
+  for (const auto kind : {w::Petal::beetle_egg, w::Petal::ant_egg}) {
+    w::Loadout loadout{};
+    loadout[0] = {kind, w::Rarity::common};
+    auto world = make_world(loadout);
+    const auto life = player(*world).life;
+    const auto eggs = world->petal_states();
+    const auto copies = kind == w::Petal::ant_egg ? 4u : 1u;
+    check(eggs.size() == copies, "each Egg copy starts with its own shell");
+    for (const auto& egg : eggs) world->profile(egg.entity)->health = 0;
+    world->step(.05);
+    const auto summons = owned_summons(*world);
+    check(summons.size() == copies, "each broken shell hatches exactly one owned mob");
+    if (summons.size() != copies) continue;
+    for (const auto id : summons) {
+      auto* value = world->profile(id);
+      value->health = value->max_health * .5;
+    }
+    auto status = world->petal_slot_status(life)[0];
+    check(near(status.health_fraction, .5) && near(status.recharge_progress, 1),
+          "a hatched Egg displays its summons' health without entering recharge");
+    for (const auto& egg : world->petal_states()) {
+      check(!egg.entity.valid() && near(egg.reload_remaining, 0),
+            "a living hatchling occupies its shell's slot without a reload timer");
+    }
+    world->enqueue_talents(core::AccountId(1), {27, 32});
+    world->step(.05);
+    check(near(world->petal_slot_status(life)[0].health_fraction, .5),
+          "Summoner stat changes preserve the Egg slot's displayed health fraction");
+    const auto reload = *catalog()->petal(kind).rarities[w::Rarity::common]->reload_seconds *
+                        world->player_stats(life).reload_multiplier;
+    const auto reload_steps = static_cast<unsigned>(std::lround(reload / .05));
+    steps(*world, reload_steps + 20);
+    check(owned_summons(*world) == summons &&
+              std::ranges::none_of(world->petal_states(),
+                  [](const auto& egg) { return egg.entity.valid(); }),
+          "living hatchlings prevent shells or extra summons from respawning after a full cooldown");
+    world->profile(summons.front())->health = 0;
+    world->step(.05);
+    auto states = world->petal_states();
+    check(std::ranges::count_if(states, [&](const auto& egg) {
+            return near(egg.reload_remaining, reload);
+          }) == 1,
+          "only the dead hatchling's shell begins its full recharge at death");
+    status = world->petal_slot_status(life)[0];
+    check(near(status.recharge_progress, 1 - 1.0 / copies) &&
+              near(status.health_fraction, .5 * (copies - 1) / copies),
+          "Ant Egg aggregates health and independent recharge across its hatchlings");
+    check(world->drops().empty(), "a dead hatchling cannot create wild-mob drops");
+    steps(*world, reload_steps - 1);
+    check(std::ranges::none_of(world->petal_states(),
+              [](const auto& egg) { return egg.entity.valid(); }),
+          "a dead hatchling's shell cannot reappear before its entire cooldown");
+    world->step(.05);
+    states = world->petal_states();
+    check(std::ranges::count_if(states,
+              [](const auto& egg) { return egg.entity.valid(); }) == 1 &&
+              owned_summons(*world).size() == copies - 1,
+          "one full death cooldown restores only the corresponding unhatched shell");
+  }
+}
+
+void summon_cleanup_follows_equipped_slots() {
+  for (const auto kind : {w::Petal::beetle_egg, w::Petal::ant_egg, w::Petal::stick}) {
+    w::Loadout loadout{};
+    loadout[0] = loadout[1] = {kind, w::Rarity::common};
+    auto world = make_world(loadout);
+    const auto copies = kind == w::Petal::ant_egg ? 4u : 1u;
+    if (kind == w::Petal::stick) {
+      steps(*world, 100);
+    } else {
+      for (const auto& egg : world->petal_states()) world->profile(egg.entity)->health = 0;
+      world->step(.05);
+    }
+    check(owned_summons(*world).size() == copies * 2,
+          "two equal-rarity summoning petals maintain separate offspring");
+    if (kind == w::Petal::stick) {
+      for (const auto& slot : world->petal_states()) {
+        if (slot.loadout_slot == 0) world->profile(slot.entity)->health = 0;
+      }
+      world->step(.05);
+      check(owned_summons(*world).size() == copies * 2,
+            "ordinary Stick breakage keeps its existing summons until source removal or expiry");
+    }
+    loadout[0] = {};
+    world->enqueue_loadout(core::AccountId(1), loadout);
+    world->step(.05);
+    check(owned_summons(*world).size() == copies,
+          "unequipping one source removes only that slot's summons");
+    world->profile(player(*world).body)->status.burrow_until = world->elapsed() + 10;
+    world->step(.05);
+    check(owned_summons(*world).empty(), "suppression removes already-hatched and continuous summons");
+    steps(*world, 20);
+    check(owned_summons(*world).empty() && world->drops().empty(),
+          "disabled summoning petals cannot leave offspring, hatch new eggs or grant drops");
+    world->profile(player(*world).body)->status.burrow_until = 0;
+    world->step(.05);
+    check(owned_summons(*world).empty() &&
+              near(world->petal_slot_status(player(*world).life)[1].recharge_progress, 0),
+          "re-enabling a summoning petal begins full recharge without restoring its old summons");
+  }
+}
+
+void mimic_reconfiguration_removes_its_summons() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::ultra};
+  loadout[1] = {w::Petal::mimic, w::Rarity::ultra};
+  auto world = make_world(loadout);
+  steps(*world, 601);
+  for (const auto& egg : world->petal_states()) {
+    if (egg.entity.valid()) world->profile(egg.entity)->health = 0;
+  }
+  world->step(.05);
+  check(owned_summons(*world).size() == 2, "an Egg and its Mimic each hatch a separate Beetle");
+  loadout[0] = {};
+  world->enqueue_loadout(core::AccountId(1), loadout);
+  world->step(.05);
+  check(owned_summons(*world).empty(),
+        "removing the Egg also removes offspring of a Mimic whose copied identity disappears");
+}
+
+void removed_egg_copies_clear_their_hatchlings() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::ant_egg, w::Rarity::common};
+  auto world = make_world(loadout);
+  world->enqueue_talents(core::AccountId(1), {85});
+  world->step(.05);
+  for (const auto& egg : world->petal_states()) world->profile(egg.entity)->health = 0;
+  world->step(.05);
+  check(owned_summons(*world).size() == 5, "Duplicator supplies its own independent hatchling");
+  world->enqueue_talents(core::AccountId(1), {});
+  world->step(.05);
+  check(owned_summons(*world).size() == 4 &&
+            near(world->petal_slot_status(player(*world).life)[0].recharge_progress, 1),
+        "removing Duplicator clears only the removed copy's hatchling without reloading the others");
+}
+
+void psionic_disabling_clears_summons_without_hatching_shells() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::common};
+  loadout[1] = {w::Petal::ant_egg, w::Rarity::common};
+  loadout[2] = {w::Petal::stick, w::Rarity::common};
+  auto world = make_world(loadout);
+  steps(*world, 100);
+  for (const auto& egg : world->petal_states()) {
+    if (egg.loadout_slot == 0 || (egg.loadout_slot == 1 &&
+        std::ranges::none_of(owned_summons(*world), [&](const auto id) {
+          return world->profile(id)->mob == w::Mob::ant_soldier;
+        }))) {
+      world->profile(egg.entity)->health = 0;
+      world->step(.05);
+    }
+  }
+  check(owned_summons(*world).size() == 3, "psionic fixture contains hatchlings and a Sandstorm");
+  const auto origin = world->bodies().find(player(*world).body)->position;
+  const auto gambler = world->spawn_mob(w::Mob::gambler, origin + core::Vec2{250, 0}, 20, 1000000);
+  world->profile(gambler)->damage = 0;
+  const auto cursor = world->event_cursor();
+  bool disabled = false;
+  for (unsigned tick = 0; tick < 60 && !disabled; ++tick) {
+    world->step(.05);
+    disabled = std::any_of(world->events_after(cursor), world->events().end(),
+        [](const auto& event) { return event.type == "petal-disabled"; });
+  }
+  check(disabled && owned_summons(*world).empty(),
+        "a mob's psionic disable removes every summon belonging to the affected petals");
+  check(std::none_of(world->events_after(cursor), world->events().end(),
+            [](const auto& event) { return event.type == "petal-summon"; }),
+        "psionic deletion of unhatched shells cannot trigger their hatch effects");
+}
+
+void summoned_mob_deaths_do_not_roll_loot() {
+  auto world = make_world();
+  world->set_base_drop_multiplier_handler([] { return 32u; });
+  for (const auto kind : {w::Mob::beetle, w::Mob::ant_soldier, w::Mob::sandstorm}) {
+    const auto id = world->spawn_mob_from_catalog(kind, w::Rarity::common, {4500, 4500});
+    auto* value = world->profile(id);
+    value->owner = core::AccountId(1);
+    value->owner_life = player(*world).life;
+    value->health = 0;
+    world->step(.05);
+    check(!world->profile(id) && world->drops().empty(),
+          "health-depleted owned Beetles, Soldier Ants and Sandstorms die without drops");
+    check(std::ranges::any_of(world->events(), [&](const auto& event) {
+            return event.entity == id && event.type == "death";
+          }), "summon death still records the native death event");
+  }
+  const auto wild = world->spawn_mob_from_catalog(w::Mob::beetle, w::Rarity::common, {4500, 4500});
+  world->profile(wild)->health = 0;
+  world->step(.05);
+  check(!world->drops().empty(), "wild mobs retain their normal environmental-death loot rolls");
+}
+
 void leaf_rate_and_owner() {
   for (const auto rarity : {w::Rarity::common, w::Rarity::ultra}) {
     auto world = make_world();
@@ -1224,6 +1427,12 @@ void honey_ground_lure() {
 }  // namespace
 
 int main() {
+  egg_summons_hold_slots_until_death();
+  summon_cleanup_follows_equipped_slots();
+  mimic_reconfiguration_removes_its_summons();
+  removed_egg_copies_clear_their_hatchlings();
+  psionic_disabling_clears_summons_without_hatching_shells();
+  summoned_mob_deaths_do_not_roll_loot();
   leaf_rate_and_owner();
   basil_passive_healing_recipients();
   disc_collision_damage_resistance();

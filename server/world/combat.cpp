@@ -2245,6 +2245,10 @@ void WorldInstance::settle_deaths() {
     }
     record("death", id, life, position, 0, detail.cause, detail.attacker, detail.owner,
            detail.attacker_life);
+    if (value->owner.valid()) {
+      erase_entity(id);
+      continue;
+    }
     const auto active_player = [&](core::AccountId account) -> const sim::PlayerRecord* {
       const auto* player = players_.find_account(account);
       const auto* player_body = player ? store_.find(player->body) : nullptr;

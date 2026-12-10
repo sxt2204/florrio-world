@@ -1125,13 +1125,21 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
             if (slot.owner_life != player.life) {
               continue;
             }
+            remove_petal_summons(slot);
             if (slot.reload_remaining > 0) {
               continue;
             }
             slot.reload_remaining = std::max(slot.reload_seconds, 2.0);
             slot.reload_duration = slot.reload_remaining;
             if (slot.entity.valid()) {
-              break_petal(slot.entity, "psionic", placement.ready ? &entity_index_ : nullptr);
+              if (slot.behavior && slot.behavior->ability == PetalAbility::summon &&
+                  slot.behavior->activation == PetalActivation::on_break) {
+                erase_entity(slot.entity);
+                slot.entity = {};
+                slot.active_seconds = 0;
+              } else {
+                break_petal(slot.entity, "psionic", placement.ready ? &entity_index_ : nullptr);
+              }
             }
             record("petal-disabled", {}, player.life, player_body->position, 0, "psionic");
           }

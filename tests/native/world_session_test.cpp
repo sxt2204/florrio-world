@@ -1814,6 +1814,57 @@ void drop_merge_projection(const std::filesystem::path& path) {
           "Merge and pickup between projections must retain the final native and durable quantity");
 }
 
+void egg_summon_slot_projection(const std::filesystem::path& path, w::Petal kind) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(47), garden(), 43, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions);
+  client.identify();
+  const auto type = w::client_petal(kind);
+  require(guests.pickup(client.identity, "egg", type, 0, 1).committed, "Cannot seed Egg equipment");
+  const auto equipment = wire::Writer{}.u8(0).varuint(type).u8(0).bytes;
+  client.send(requests({{1, client_command::equip_from_inventory, equipment},
+                        {2, client_command::ready, {1}}}));
+  advance(world, client);
+  const auto life = sole_player(world).life;
+  for (const auto& egg : world.petal_states()) {
+    if (egg.loadout_slot == 0) world.profile(egg.entity)->health = 0;
+  }
+  advance(world, client);
+  std::vector<core::EntityId> summons;
+  for (const auto& entity : world.visible_entities()) {
+    auto* value = world.profile(entity.id);
+    if (value->kind == w::EntityKind::mob && value->owner_life == life) {
+      summons.push_back(entity.id);
+      value->health = value->max_health * .5;
+    }
+  }
+  require(summons.size() == (kind == w::Petal::ant_egg ? 4u : 1u), "Egg projection lacks hatchlings");
+  advance(world, client);
+  const auto slot = std::find_if(client.entities.begin(), client.entities.end(),
+      [](const auto& entry) {
+        return entry.second.petal_slot == 0 && entry.second.petal_health == 128;
+      });
+  require(slot != client.entities.end() && slot->second.recharge_progress == 65535,
+          "The original slot protocol must show hatchling health with a full ready mask");
+  const auto handle = slot->first;
+  for (const auto id : summons) world.profile(id)->health = 0;
+  advance(world, client);
+  require(client.entities.at(handle).recharge_progress == 0 && world.drops().empty(),
+          "Hatchling death must start native slot recharge without creating drops");
+  advance(world, client);
+  require(client.entities.at(handle).recharge_progress > 0 &&
+              client.entities.at(handle).recharge_progress < 65535,
+          "Native Egg recharge must advance only after hatchling death");
+  client.send(requests({{3, client_command::unequip_to_inventory, equipment}}));
+  advance(world, client);
+  require(client.entities.at(handle).petal_health == 255 &&
+              client.entities.at(handle).recharge_progress == 65535,
+          "Unequipping must clear the retained native Egg health and recharge state");
+}
+
 void equipment_lifecycle(const std::filesystem::path& path) {
   std::string identity;
   {
@@ -2546,6 +2597,8 @@ int main() {
     restart_profile(database, identity);
     admin_profile_refresh(temporary.path / "admin-profile.sqlite");
     equipment_lifecycle(temporary.path / "equipment.sqlite");
+    egg_summon_slot_projection(temporary.path / "beetle-egg.sqlite", w::Petal::beetle_egg);
+    egg_summon_slot_projection(temporary.path / "ant-egg.sqlite", w::Petal::ant_egg);
     saved_loadout_switches(temporary.path / "saved-loadouts.sqlite");
     antennae_visibility(temporary.path / "antennae.sqlite");
     antennae_slow_consumer(temporary.path / "antennae-slow-consumer.sqlite");

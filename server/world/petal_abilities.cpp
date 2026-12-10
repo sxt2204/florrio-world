@@ -125,6 +125,7 @@ void WorldInstance::update_petals(double dt) {
     slot.disabled = true;
     // Disabling is not a petal death: Egg summons and break explosions must
     // not trigger when entering a shortcut or suppressing a redundant copy.
+    remove_petal_summons(slot);
     erase_entity(slot.entity);
     slot.entity = {};
     slot.active_seconds = 0;
@@ -232,6 +233,10 @@ void WorldInstance::update_petals(double dt) {
       continue;
     }
     if (!body) {
+      if (behavior_value.ability == PetalAbility::summon &&
+          behavior_value.activation == PetalActivation::on_break && !slot.summons.empty()) {
+        continue;
+      }
       // A placed (ground) petal keeps the slot occupied without recharging.
       if (slot.placed.valid() && store_.find(slot.placed)) {
         continue;
@@ -828,6 +833,7 @@ void WorldInstance::update_petals(double dt) {
             if (const double duration = attribute("duration", 0); duration > 0) {
               summoned_profile.lifetime = elapsed_ + duration;
             }
+            slot.summons.push_back(summoned);
             record("petal-summon", summoned, slot.owner_life, spawn_position, 1,
                    std::string(mob_sid(behavior_value.summon_kind)));
           }

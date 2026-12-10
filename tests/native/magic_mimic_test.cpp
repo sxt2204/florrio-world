@@ -322,6 +322,13 @@ void eye_stick_and_bubble() {
   check(oldest.valid(), "Magic Stick created owned Sandstorms");
   while (stick->elapsed() < 20.6) stick->step(.05);
   check(!stick->profile(oldest), "each summoned Sandstorm expires after twenty seconds");
+  loadout[1] = {};
+  stick->enqueue_loadout(core::AccountId(1), loadout);
+  stick->step(.05);
+  check(std::ranges::none_of(stick->visible_entities(), [&](const auto& entity) {
+          const auto* value = stick->profile(entity.id);
+          return value->kind == w::EntityKind::mob && value->petal == w::Petal::magic_stick;
+        }), "unequipping Magic Stick clears all Sandstorms belonging to its slot");
 
   loadout[0].rarity = w::Rarity::common;
   loadout[1] = {w::Petal::magic_bubble, w::Rarity::common};

@@ -106,8 +106,13 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
   继承伤害、穿透、弹跳、链电、毒、追踪与击退载荷；`web` 在飞行结束处生成地面蛛网。
 * **治疗**：`heal_burst`（Rose/Dahlia）等待 catalog 激活时间，再寻向受伤花朵并在接触时治疗，优先使用者；
   `heal_aura`（Leaf/Starfish/Monstera/Totem/Yucca）按秒治疗半径内受伤的花。
-* **召唤**：Ant Egg / Beetle Egg / Stick / Pharaoh's Crown 等按 `summon` + `count` 生成友方怪物，
-  `owner` 归属召唤者。
+* **召唤**：Ant Egg / Beetle Egg / Stick / Pharaoh's Crown 等生成带 `owner` 的友方怪物，
+  每个装备槽的每颗花瓣分别记录自己的召唤物。两种 Egg 每次破壳生成一只；召唤物存活时占住原蛋的位置，
+  不开始装填，也不补出新蛋；死亡后才按当前 Reload 倍率开始该颗蛋的完整装填。
+  Egg 原生槽位血量取蛋壳或对应召唤物的血量比例，多颗蛋按颗数平均血量与装填进度。
+  Stick 每 5 s 生成一只 Sandstorm，Magic Stick 每 0.5 s 尝试一次并逐只耗蓝；每只独立存活 20 s。
+  禁用（含 psionic）、撤下、Mimic 改变复制对象或天赋移除花瓣实例时，删除对应实例的召唤物。
+  召唤物死亡保留死亡事件，但不结算野生怪物的掉落和击杀奖励。
 * **位移**：Bubble 在防御时把花朝花瓣朝向的反方向弹开；Shovel 在防御时钻地 2 s（无敌）。
 * **死亡交互**：`explode_on_break`（Broccoli/Coral）碎裂成子弹；`revive`（Yggdrasil）在死亡前原地复活；
   `undead`（Bandage）把致命伤延迟为 0 血不死状态并减免 75% 身体伤害；
@@ -196,6 +201,8 @@ Mecha Flower 齿轮光环、Silverfish 携带/逃跑/重拾。`world_combat` / `
 Magic Eye 冷却与连锁、Magic Stick 上限/寿命、Magic Bubble、私有魔法掉落及 Mimic 换装、回绕和自身品质。
 同一专项还覆盖 Pollen 的独立轨道、攻防落地及 5 秒寿命，移动中 Rose / Dahlia 的吸收，
 三种 Missile 的径向发射、起射辅助瞄准、耐久交换和 Mecha Antennae 门控。
+`world_petal_recording` 覆盖 Egg 孵化后的占槽、死亡后独立装填、同类花瓣按槽清理、禁用与 Mimic/天赋清理，
+以及召唤物无死亡掉落；`world_world_session` 验证 Egg 召唤物血量和死亡装填通过原生槽位协议同步。
 `W2-magic-petals` 用原客户端验证原生 mana 条、Pollen 地面生命周期和三种 Missile 的投影。
 
 ## 8. 证据索引
