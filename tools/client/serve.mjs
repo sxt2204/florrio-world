@@ -19,12 +19,22 @@ export async function startWorldHost({
   discovery = 'normal',
   transport,
   worldThreads = 0,
+  tickMs,
+  publishMs,
 } = {}) {
   if (typeof host !== 'string' || (!net.isIP(host) && host !== 'localhost'))
     throw new Error('Invalid World host; expected an IP address or localhost');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
   if (!Number.isInteger(worldThreads) || worldThreads < 0 || worldThreads > 64)
     throw new Error('World threads must be in 0..64');
+  for (const [option, value] of [
+    ['tick-ms', tickMs],
+    ['publish-ms', publishMs],
+  ]) {
+    if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 86_400_000)) {
+      throw new Error(`--${option} must be a whole millisecond value in 1..86400000`);
+    }
+  }
   if (!['normal', 'offline', 'empty'].includes(discovery))
     throw new Error('Invalid discovery fixture');
   const manifest = await verifyReference();
@@ -284,6 +294,8 @@ export async function startWorldHost({
           backendOrigin,
           '--world-threads',
           String(worldThreads),
+          ...(tickMs === undefined ? [] : ['--tick-ms', String(tickMs)]),
+          ...(publishMs === undefined ? [] : ['--publish-ms', String(publishMs)]),
         ],
         { stdio: ['ignore', 'pipe', 'pipe'] },
       );
@@ -364,6 +376,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       port: { type: 'string', default: process.env.WORLD_PREVIEW_PORT || '8490' },
       static: { type: 'boolean', default: false },
       'world-threads': { type: 'string', default: '0' },
+      'tick-ms': { type: 'string' },
+      'publish-ms': { type: 'string' },
     },
   });
   const host = await startWorldHost({
@@ -371,6 +385,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     port: Number(values.port),
     staticOnly: values.static,
     worldThreads: Number(values['world-threads']),
+    tickMs: values['tick-ms'] === undefined ? undefined : Number(values['tick-ms']),
+    publishMs: values['publish-ms'] === undefined ? undefined : Number(values['publish-ms']),
   });
   console.log(`World original client: ${host.url}`);
   const address = net.isIP(host.host) === 6 ? `[${host.host}]` : host.host;

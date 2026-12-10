@@ -29,7 +29,15 @@ npm start -- --host 0.0.0.0
 `npm start -- --world-threads 4` 限制工作线程，`--world-threads 1` 切回串行；
 默认值 `0` 根据硬件核数和已激活地图数选择，显式上限为 64。
 各图完成同一 tick 后统一处理转图与投影。性能对照见[并行模拟实测](reports/world-parallel-performance-2026-12-10.md)。
-当前模拟间隔为 30 ms，发布间隔为 60 ms；最新复测见[30 ms 性能记录](reports/world-30ms-compiler-performance-2026-12-10.md)。
+模拟间隔（tick）和发布间隔（publish）默认均为 30 ms，每次启动可独立修改：
+
+```sh
+npm start -- --tick-ms 30 --publish-ms 60
+```
+
+省略的参数沿用默认值，启动参数只对本次运行生效。两者均须为正整数毫秒；
+发布在模拟步结束时检查，实际频率不会高于 tick 频率。
+30/60 ms 配置的实测见[30 ms 性能记录](reports/world-30ms-compiler-performance-2026-12-10.md)。
 
 独立账号页位于 **`/register`**：输入用户名和密码注册，或用已注册的用户名密码查询 Account Token。注册时用户名直接保存为游戏的永久昵称，返回 `/?token=...` 登录链接。打开链接会先验证账号、将 token 写入 `localStorage.cp6_player_id`，再启动原版客户端；无效链接会停止启动，避免进入其他账号。详细规则见[账号注册与登录](docs/accounts.md)。
 

@@ -5,12 +5,38 @@ import path from 'node:path';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { startWorldHost } from '../tools/client/serve.mjs';
 import { root } from '../tools/client/verify.mjs';
 
 test('World simulation thread limits reject invalid values before starting a host', async () => {
   for (const worldThreads of [-1, 65, 1.5, NaN, '4']) {
     await assert.rejects(startWorldHost({ worldThreads }), /World threads must be in 0\.\.64/);
+  }
+});
+
+test('World runtime cadences reject invalid values before starting a host', async () => {
+  for (const option of ['tickMs', 'publishMs']) {
+    for (const value of [0, -1, 1.5, 86_400_001, NaN, Infinity, '30', null]) {
+      await assert.rejects(
+        startWorldHost({ [option]: value }),
+        /must be a whole millisecond value in 1\.\.86400000/,
+      );
+    }
+  }
+});
+
+test('native host validates runtime cadence arguments before startup', () => {
+  for (const option of ['--tick-ms', '--publish-ms']) {
+    for (const value of ['0', '-1', '1.5', '86400001', '30ms', '99999999999999999999']) {
+      const result = spawnSync(path.join(root, 'build/world/native/world_host'), [option, value], {
+        encoding: 'utf8',
+        timeout: 3000,
+      });
+      assert.equal(result.status, 1, `${option} ${value}: ${result.stderr}`);
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /must be a whole millisecond value in 1\.\.86400000/);
+    }
   }
 });
 
@@ -196,6 +222,36 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
     });
     const host = await startWorldHost({ database: path.join(directory, 'production.sqlite') });
     hosts.push(host);
+    await t.test('simulation and publishing default to 30 ms', () => {
+      const startup = JSON.parse(
+        host.nativeLog.split('\n').find((line) => line.startsWith('{"event":"startup"')),
+      );
+      assert.equal(startup.simulation.stepMs, 30);
+      assert.equal(startup.simulation.publishMs, 30);
+    });
+    await t.test(
+      'runtime cadence overrides are forwarded independently to the native host',
+      async () => {
+        for (const options of [{ tickMs: 20 }, { publishMs: 45 }, { tickMs: 20, publishMs: 50 }]) {
+          const configured = await startWorldHost({
+            database: path.join(directory, 'cadence.sqlite'),
+            ...options,
+          });
+          hosts.push(configured);
+          try {
+            const startup = JSON.parse(
+              configured.nativeLog
+                .split('\n')
+                .find((line) => line.startsWith('{"event":"startup"')),
+            );
+            assert.equal(startup.simulation.stepMs, options.tickMs ?? 30);
+            assert.equal(startup.simulation.publishMs, options.publishMs ?? 30);
+          } finally {
+            await configured.close();
+          }
+        }
+      },
+    );
     await t.test(
       'IP aliases retain discovery, health and same-origin WebSocket access',
       async () => {

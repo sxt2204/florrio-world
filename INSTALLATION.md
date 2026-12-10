@@ -224,6 +224,18 @@ IPv6 示例为 `npm start -- --host ::1`，访问 `http://[::1]:8490/`；监听�
 
 如需直接运行 C++ 主机，其监听参数同样为 `build/world/native/world_host --host 127.0.0.1 --port 8491`。日常运行仍使用 `npm start`，由 Node 入口提供原版客户端资源。
 
+### 修改模拟与发布间隔
+
+tick 和 publish 默认均为 30 ms，可在每次启动时独立指定：
+
+```sh
+npm start -- --tick-ms 30 --publish-ms 60
+```
+
+`--tick-ms` 是模拟步长，`--publish-ms` 是向客户端发布世界状态的间隔，均为正整数毫秒。
+省略的参数沿用默认值，设置仅对本次运行生效。发布在模拟步结束时检查，实际频率不会高于 tick 频率。
+直接运行 C++ 主机时同样支持这两个参数；启动日志 `simulation.stepMs/publishMs` 记录实际生效值。
+
 ### 验证安装
 
 可在另一个终端中，从项目根目录执行：

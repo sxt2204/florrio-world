@@ -73,7 +73,7 @@ class ManualWallClock final : public WallClock {
 // recovered; the rules package marks each one with its status.
 struct Intervals {
   Nanoseconds simulation_step{milliseconds(30)};
-  Nanoseconds publish{milliseconds(60)};
+  Nanoseconds publish{milliseconds(30)};
   Nanoseconds ai{milliseconds(100)};
   Nanoseconds save_batch{milliseconds(5000)};
 };

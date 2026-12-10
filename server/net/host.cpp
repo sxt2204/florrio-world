@@ -11,6 +11,7 @@
 #include <boost/beast.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <deque>
 #include <filesystem>
@@ -700,6 +701,7 @@ int main(int argc, char** argv) {
     std::string data = "data";
     std::string origin;
     std::size_t world_threads{};
+    std::optional<std::int64_t> tick_ms, publish_ms;
     bool manual_clock{};
     std::int64_t publish_elapsed{};
     std::uint64_t queue_overflows{}, projection_failures{};
@@ -719,6 +721,16 @@ int main(int argc, char** argv) {
         data = argv[++i];
       } else if (argument == "--origin") {
         origin = argv[++i];
+      } else if (argument == "--tick-ms" || argument == "--publish-ms") {
+        const std::string_view value = argv[++i];
+        std::int64_t parsed{};
+        const auto [end, error] =
+            std::from_chars(value.data(), value.data() + value.size(), parsed);
+        if (error != std::errc{} || end != value.data() + value.size() || parsed < 1 ||
+            parsed > 86'400'000) {
+          throw std::runtime_error(argument + " must be a whole millisecond value in 1..86400000");
+        }
+        (argument == "--tick-ms" ? tick_ms : publish_ms) = parsed;
       } else if (argument == "--world-threads") {
         const std::string value = argv[++i];
         std::size_t end{};
@@ -739,7 +751,14 @@ int main(int argc, char** argv) {
       throw std::runtime_error("Invalid listen IP address");
     }
     const std::filesystem::path data_root = data;
-    const auto identity = florr::app::load_identity(data_root);
+    auto identity = florr::app::load_identity(data_root);
+    if (tick_ms) {
+      identity.intervals.simulation_step = florr::core::milliseconds(*tick_ms);
+    }
+    if (publish_ms) {
+      identity.intervals.publish = florr::core::milliseconds(*publish_ms);
+    }
+    (void)florr::core::FixedScheduler(identity.intervals, identity.max_catch_up_steps);
     if (database.empty()) {
       database = (data_root / "local" / "guests.sqlite").string();
     }
