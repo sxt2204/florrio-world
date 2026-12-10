@@ -46,6 +46,7 @@
         <nav class="tabs" aria-label="管理视图">
           <button id="users-tab" type="button" aria-pressed="true">用户</button>
           <button id="starter-tab" type="button" aria-pressed="false">初始花瓣</button>
+          <button id="settings-tab" type="button" aria-pressed="false">全局设置</button>
         </nav>
         <p id="global-status" class="message" role="status" hidden></p>
         <section id="users-view">
@@ -150,6 +151,22 @@
             </fieldset>
           </form>
           <p id="starter-status" class="message" role="status" hidden></p>
+        </section>
+        <section id="settings-view" hidden>
+          <h2>全局设置</h2>
+          <form id="settings-form">
+            <fieldset id="settings-fields" disabled>
+              <label class="checkbox guest-setting">
+                <input id="allow-guests" type="checkbox" />是否允许游客
+              </label>
+              <div class="save-row">
+                <span id="settings-dirty" class="muted"></span>
+                <button id="reload-settings" type="button">重新载入</button>
+                <button id="save-settings" class="primary" type="submit">保存全局设置</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="settings-status" class="message" role="status" hidden></p>
         </section>
       </div>
     </main>

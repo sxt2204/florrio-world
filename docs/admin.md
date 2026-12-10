@@ -4,7 +4,7 @@
 
 ## 设置管理员
 
-启动一次新版服务，数据库会自动迁移到 schema 16。默认所有账号都是普通用户；在数据库中显式设置管理员：
+启动一次新版服务，数据库会自动迁移到 schema 17。默认所有账号都是普通用户；在数据库中显式设置管理员：
 
 ```sh
 sqlite3 data/local/guests.sqlite \
@@ -19,8 +19,9 @@ sqlite3 data/local/guests.sqlite \
 - 编辑库存按花瓣种类、稀有度、数量保存，数量包含已装备的副本。数量设为 `0` 或移除行会清空对应库存；未修改的种类保持原值。数量范围为 `0..4294967295`，仅允许当前目录中存在的花瓣及稀有度。
 - 等级范围为当前客户端的 `1..200`。更改等级将经验设为目标等级的起点；仅改库存不改变经验。降级后若已有天赋的消耗超过新等级可用点数，则退款全部天赋。超出库存数量或新槽位上限的装备自动卸下，花瓣不会额外消耗。在线玩家会通过原生 profile、配装和世界属性投影同步。
 - 全局 `starter_grant` 表替代写死的初始花瓣，迁移默认仍为 Common Basic ×5、Common Rose ×1。修改后仅影响尚未首次领取的账号，已有账号不会重复领取。首次发放会按 type、rarity 排序，将前五个副本装备到初始主动槽位；可配置空发放。
+- 「全局设置」中的「是否允许游客」默认开启，保存到 `world_settings` 表。关闭后，下次进入或刷新游戏会在 bootstrap 阶段验证 `localStorage.cp6_player_id`；缺失、格式错误或数据库中不存在的 token 跳转 `/register`，原客户端不会启动。登录链接中的 token 同样受校验。已有有效 token（包括原有游客存档）继续使用原存档；开关不踢出已在线玩家。配置或验证服务异常时显示错误，刷新可重试。
 
-存档和初始花瓣配置均使用事务及版本检查，冲突返回 `409` 并保留页面草稿；重新载入后再修改。管理接口只返回公开用户 ID，不返回其他用户的登录 token。
+存档、初始花瓣和全局设置均使用事务及版本检查，冲突返回 `409` 并保留页面草稿；重新载入后再修改。管理接口只返回公开用户 ID，不返回其他用户的登录 token。
 
 ## HTTP 接口
 
@@ -34,6 +35,10 @@ sqlite3 data/local/guests.sqlite \
 | GET | `/world/admin/catalog` | 当前可用花瓣、稀有度及最大等级 |
 | GET | `/world/admin/starter-grant` | 全局配置及 version |
 | PUT | `/world/admin/starter-grant` | `{"version":"0","inventory":[{"type":1,"rarity":0,"count":5},{"type":5,"rarity":0,"count":1}]}`，整体替换 |
+| GET | `/world/admin/settings` | 全局设置 `{"version":"0","allowGuests":true}` |
+| PUT | `/world/admin/settings` | `{"version":"0","allowGuests":false}` |
+
+bootstrap 使用公开的 `GET /world/accounts/policy` 获取 `{"allowGuests":true}`，无需管理员身份，不返回其他配置或用户数据。
 
 ## 验证
 

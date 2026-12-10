@@ -233,6 +233,93 @@ try {
   await adminPage.screenshot({ path: path.join(output, 'starter-desktop.png'), fullPage: true });
   checks.push('desktop and mobile controls fit; global starter form changes the next registration');
 
+  await adminPage.locator('#settings-tab').click();
+  await adminPage.locator('#settings-fields:not([disabled])').waitFor();
+  assert.ok(await adminPage.locator('#allow-guests').isChecked());
+  await adminPage.locator('#allow-guests').uncheck();
+  withDatabase((db) => db.exec('UPDATE world_settings SET version=version+1'));
+  await adminPage.locator('#save-settings').click();
+  await adminPage.locator('#settings-status.error').waitFor();
+  assert.equal(await adminPage.locator('#allow-guests').isChecked(), false);
+  assert.equal(
+    withDatabase((db) => db.prepare('SELECT allow_guests FROM world_settings').get().allow_guests),
+    1,
+  );
+  await adminPage.locator('#reload-settings').click();
+  await until(
+    () => adminPage.locator('#allow-guests').isChecked(),
+    Boolean,
+    'Reload guest policy conflict',
+  );
+  await adminPage.locator('#allow-guests').uncheck();
+  await adminPage.locator('#save-settings').click();
+  await adminPage.getByText('全局设置已保存。', { exact: true }).waitFor();
+  for (const width of [1440, 390, 360]) {
+    await adminPage.setViewportSize({ width, height: 900 });
+    await assertLayout();
+    await adminPage.screenshot({
+      path: path.join(output, `settings-${width}.png`),
+      fullPage: true,
+    });
+  }
+  const accountCount = () =>
+    withDatabase((db) => db.prepare('SELECT count(*) AS n FROM guests').get().n);
+  const beforeRedirects = accountCount();
+  for (const { savedToken, query } of [
+    {},
+    { savedToken: 'malformed' },
+    { savedToken: 'a'.repeat(64) },
+    { savedToken: player.token, query: '?token=invalid' },
+    { savedToken: player.token, query: '?token=' + 'a'.repeat(64) },
+  ]) {
+    const visitor = await browser.newContext();
+    try {
+      if (savedToken) {
+        await visitor.addInitScript(
+          (token) => localStorage.setItem('cp6_player_id', token),
+          savedToken,
+        );
+      }
+      const page = await visitor.newPage();
+      const clientRequests = [];
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname === '/client.js') clientRequests.push(request.url());
+      });
+      await page.goto(host.url + (query || ''));
+      await page.waitForURL(host.url + 'register');
+      assert.deepEqual(clientRequests, [], 'Redirected visits must never load the original client');
+    } finally {
+      await visitor.close();
+    }
+  }
+  assert.equal(accountCount(), beforeRedirects, 'Redirects must not allocate guest accounts');
+  const beforeReload = observed.requests.length;
+  await observed.page.reload();
+  await until(
+    () => observed.page.evaluate(() => Boolean(window.Module?.calledRun)),
+    Boolean,
+    'Original runtime after policy verification',
+  );
+  assert.equal(observed.page.url(), host.url);
+  const startupPaths = observed.requests
+    .slice(beforeReload)
+    .map((request) => new URL(request.url).pathname);
+  assert.ok(
+    startupPaths.indexOf('/world/accounts/policy') < startupPaths.indexOf('/world/accounts/verify'),
+  );
+  assert.ok(startupPaths.indexOf('/world/accounts/verify') < startupPaths.indexOf('/client.js'));
+  checks.push(
+    'disabled guests redirect missing, malformed and unknown tokens before client load; valid stored account starts after verification',
+  );
+  await adminPage.locator('#allow-guests').check();
+  await adminPage.locator('#save-settings').click();
+  await adminPage.getByText('全局设置已保存。', { exact: true }).waitFor();
+  const guest = await observedPage(browser, host.url);
+  await guest.context.close();
+  checks.push(
+    'guest setting handles conflicts, fits desktop and mobile, and re-enables anonymous startup',
+  );
+
   await observed.context.close();
   await adminPage.locator('#users-tab').click();
   await adminPage.locator('#refresh').click();

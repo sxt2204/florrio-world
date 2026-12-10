@@ -2,11 +2,38 @@
 (() => {
   'use strict';
   async function start() {
+    const policyResponse = await window.fetch('/world/accounts/policy', {
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    });
+    if (!policyResponse.ok) {
+      throw new Error('Account policy unavailable. Please reload to retry.');
+    }
+    const policy = await policyResponse.json();
+    if (typeof policy.allowGuests !== 'boolean') {
+      throw new Error('Account policy unavailable. Please reload to retry.');
+    }
     const url = new URL(window.location.href);
-    if (url.searchParams.has('token')) {
+    const linked = url.searchParams.has('token');
+    let token;
+    let valid;
+    if (linked) {
       const tokens = url.searchParams.getAll('token');
-      const token = tokens[0];
-      if (tokens.length !== 1 || !/^[0-9a-f]{64}$/.test(token)) {
+      token = tokens[0];
+      valid = tokens.length === 1 && /^[0-9a-f]{64}$/.test(token);
+    } else if (!policy.allowGuests) {
+      try {
+        token = window.localStorage.getItem('cp6_player_id');
+      } catch {}
+      valid = typeof token === 'string' && /^[0-9a-f]{64}$/.test(token);
+    }
+    if (linked || !policy.allowGuests) {
+      if (!valid) {
+        if (!policy.allowGuests) {
+          window.location.replace('/register');
+          return;
+        }
         throw new Error('Invalid account token.');
       }
       const response = await window.fetch('/world/accounts/verify', {
@@ -18,18 +45,28 @@
         referrerPolicy: 'no-referrer',
       });
       if (!response.ok) {
+        if (response.status === 401 && !policy.allowGuests) {
+          window.location.replace('/register');
+          return;
+        }
         throw new Error(
           response.status === 401
             ? 'Account token not found. Get your login link from /register.'
             : 'Account verification unavailable. Please reload to retry.',
         );
       }
-      window.localStorage.setItem('cp6_player_id', token);
-      if (window.localStorage.getItem('cp6_player_id') !== token) {
-        throw new Error('Unable to save your account token. Please allow local storage.');
+      if (linked) {
+        try {
+          window.localStorage.setItem('cp6_player_id', token);
+          if (window.localStorage.getItem('cp6_player_id') !== token) {
+            throw new Error('Storage write failed');
+          }
+        } catch {
+          throw new Error('Unable to save your account token. Please allow local storage.');
+        }
+        url.searchParams.delete('token');
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
-      url.searchParams.delete('token');
-      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     const script = window.document.createElement('script');
     script.src = '/client.js';

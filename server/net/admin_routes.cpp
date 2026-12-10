@@ -131,6 +131,11 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
   }
   const auto route = target.substr(0, target.find('?'));
   if (method == "GET") {
+    if (route == "/world/admin/settings") {
+      const auto settings = guests.world_settings();
+      return {200, "{\"version\":" + quote(std::to_string(settings.version)) +
+                       ",\"allowGuests\":" + (settings.allow_guests ? "true" : "false") + "}"};
+    }
     if (route == "/world/admin/users") {
       std::string result = "{\"users\":[";
       for (const auto& user : guests.admin_users()) {
@@ -196,6 +201,10 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
   try {
     const auto input = core::parse_json(body);
     const auto version = version_of(input);
+    if (route == "/world/admin/settings" && method == "PUT") {
+      return mutation_result(
+          guests.admin_update_settings(actor, version, input.at("allowGuests").as_bool()));
+    }
     if (route == "/world/admin/starter-grant" && method == "PUT") {
       return mutation_result(guests.admin_update_starter(
           actor, version, inventory_of(input.at("inventory"), catalog)));

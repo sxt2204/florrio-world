@@ -16,6 +16,7 @@ const state = {
   catalog: [],
   user: null,
   starter: null,
+  settings: null,
   authorized: false,
   loading: false,
   saving: false,
@@ -23,8 +24,8 @@ const state = {
 const errors = {
   'invalid-token': '当前账号未登录或已失效，请先在同一地址登录游戏。',
   'admin-required': '当前账号没有管理员权限。',
-  'version-conflict': '存档已发生变化。请重新载入后再修改，当前草稿尚未保存。',
-  'invalid-request': '花瓣或数量无效，请检查输入。',
+  'version-conflict': '数据已发生变化。请重新载入后再修改，当前草稿尚未保存。',
+  'invalid-request': '输入无效，请检查后重试。',
   'invalid-profile': '库存包含重复花瓣或无效数量。',
   'invalid-inventory': '初始花瓣包含重复项或无效数量。',
   'invalid-level': '等级超出可用范围。',
@@ -265,6 +266,22 @@ async function loadStarter() {
   }
 }
 
+async function loadSettings() {
+  $('settings-fields').disabled = true;
+  try {
+    state.settings = await api('settings');
+    $('allow-guests').checked = state.settings.allowGuests;
+    $('settings-dirty').textContent = '';
+    message('settings-status', '');
+    return true;
+  } catch (error) {
+    message('settings-status', error.message, true);
+    return false;
+  } finally {
+    $('settings-fields').disabled = false;
+  }
+}
+
 async function refreshUsers() {
   if (state.loading) return;
   state.loading = true;
@@ -341,20 +358,44 @@ $('starter-form').addEventListener('submit', async (event) => {
   }
 });
 
-function switchTab(starter) {
-  $('users-view').hidden = starter;
-  $('starter-view').hidden = !starter;
-  $('users-tab').setAttribute('aria-pressed', String(!starter));
-  $('starter-tab').setAttribute('aria-pressed', String(starter));
-  if (starter && !state.starter) loadStarter();
+$('settings-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!state.settings) return;
+  $('settings-fields').disabled = true;
+  try {
+    await api('settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        version: state.settings.version,
+        allowGuests: $('allow-guests').checked,
+      }),
+    });
+    if (await loadSettings()) message('settings-status', '全局设置已保存。');
+  } catch (error) {
+    message('settings-status', error.message, true);
+  } finally {
+    $('settings-fields').disabled = false;
+  }
+});
+
+function switchTab(view) {
+  for (const name of ['users', 'starter', 'settings']) {
+    $(`${name}-view`).hidden = name !== view;
+    $(`${name}-tab`).setAttribute('aria-pressed', String(name === view));
+  }
+  if (view === 'starter' && !state.starter) loadStarter();
+  if (view === 'settings' && !state.settings) loadSettings();
 }
-$('users-tab').addEventListener('click', () => switchTab(false));
-$('starter-tab').addEventListener('click', () => switchTab(true));
+$('users-tab').addEventListener('click', () => switchTab('users'));
+$('starter-tab').addEventListener('click', () => switchTab('starter'));
+$('settings-tab').addEventListener('click', () => switchTab('settings'));
 $('search').addEventListener('input', renderUsers);
 $('online-only').addEventListener('change', renderUsers);
 $('refresh').addEventListener('click', refreshUsers);
 $('reload-user').addEventListener('click', () => state.user && loadUser(state.user.id));
 $('reload-starter').addEventListener('click', loadStarter);
+$('reload-settings').addEventListener('click', loadSettings);
+$('allow-guests').addEventListener('change', () => dirty('settings'));
 $('add-user-item').addEventListener('click', () => addRow('user'));
 $('add-starter-item').addEventListener('click', () => addRow('starter'));
 $('level').addEventListener('input', () => dirty('user'));
@@ -385,7 +426,7 @@ window.addEventListener('storage', (event) => {
   if (event.key === 'cp6_player_id' || event.key === null) location.reload();
 });
 window.addEventListener('beforeunload', (event) => {
-  if ($('user-dirty').textContent || $('starter-dirty').textContent) {
+  if (['user', 'starter', 'settings'].some((kind) => $(`${kind}-dirty`).textContent)) {
     event.preventDefault();
     event.returnValue = '';
   }

@@ -27,7 +27,7 @@ function sql(database, query, values = []) {
 }
 
 test(
-  'admin HTTP authorization, profile edits and global starter grants',
+  'admin HTTP authorization, profile edits, starter grants and guest policy',
   { timeout: 60000 },
   async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'world-admin-http-'));
@@ -61,6 +61,13 @@ test(
     };
     try {
       host = await startWorldHost({ database });
+      const policy = async () => {
+        const response = await fetch(host.url + 'world/accounts/policy');
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+        return response.json();
+      };
+      assert.deepEqual(await policy(), { allowGuests: true });
       for (const route of ['admin', 'admin/', 'admin.html', 'admin.js', 'admin.css']) {
         const response = await fetch(host.url + route);
         assert.equal(response.status, 200);
@@ -72,13 +79,60 @@ test(
       const id = createHash('sha256')
         .update('passkey-user/1:' + player.token)
         .digest('hex');
-      for (const route of ['users', 'catalog', 'starter-grant', 'users/' + id]) {
+      for (const route of ['users', 'catalog', 'starter-grant', 'settings', 'users/' + id]) {
         assert.equal((await request(route, { token: '' })).status, 401);
         assert.equal((await request(route, { token: 'a'.repeat(64) })).status, 401);
         assert.equal((await request(route)).status, 403);
       }
       assert.equal((await request('starter-grant', { method: 'PUT', body: {} })).status, 403);
+      assert.equal(
+        (await request('settings', { method: 'PUT', body: { version: '0', allowGuests: false } }))
+          .status,
+        403,
+      );
       sql(database, 'UPDATE guests SET is_admin=1 WHERE token=?', [admin.token]);
+      const initialSettings = await (await request('settings')).json();
+      assert.deepEqual(initialSettings, { version: '0', allowGuests: true });
+      assert.equal(
+        (
+          await request('settings', {
+            method: 'PUT',
+            body: { version: initialSettings.version, allowGuests: false },
+          })
+        ).status,
+        200,
+      );
+      const settings = await (await request('settings')).json();
+      assert.deepEqual(settings, { version: '1', allowGuests: false });
+      assert.deepEqual(await policy(), { allowGuests: false });
+      assert.equal(
+        (await request('settings', { method: 'PUT', body: initialSettings })).status,
+        409,
+      );
+      for (const body of [
+        '{',
+        {},
+        { version: settings.version },
+        { version: settings.version, allowGuests: 'false' },
+        { version: settings.version, allowGuests: 0 },
+        { version: settings.version, allowGuests: null },
+        { version: 1, allowGuests: true },
+        { version: '-1', allowGuests: true },
+        { version: '9223372036854775807', allowGuests: true },
+      ]) {
+        assert.equal((await request('settings', { method: 'PUT', body })).status, 400);
+      }
+      assert.equal(
+        (
+          await request('settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'text/plain' },
+            body: settings,
+          })
+        ).status,
+        415,
+      );
+      assert.deepEqual(await (await request('settings')).json(), settings);
       sql(database, 'INSERT INTO guilds(id,name,tag,leader) VALUES(?,?,?,?)', [
         'test-guild',
         'Flowers',
@@ -209,6 +263,8 @@ test(
       );
       await host.close();
       host = await startWorldHost({ database });
+      assert.deepEqual(await (await request('settings')).json(), settings);
+      assert.deepEqual(await policy(), { allowGuests: false });
       grant = await (await request('starter-grant')).json();
       assert.deepEqual(grant.inventory, updatedGrant);
       assert.equal((await profile(id)).level, 1);
@@ -237,6 +293,8 @@ test(
       );
       sql(database, 'UPDATE guests SET is_admin=0 WHERE token=?', [admin.token]);
       assert.equal((await request('users')).status, 403);
+      assert.equal((await request('settings', { method: 'PUT', body: settings })).status, 403);
+      assert.deepEqual(await policy(), { allowGuests: false });
       assert.equal(
         (await request('users/' + id, { method: 'PATCH', body: { version: '0', level: 2 } }))
           .status,

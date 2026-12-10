@@ -15,7 +15,7 @@ AccountResponse error(unsigned status, const std::string& code) {
 bool is_account_route(std::string_view target) {
   const auto path = route(target);
   return path == "/world/accounts/register" || path == "/world/accounts/token" ||
-         path == "/world/accounts/verify";
+         path == "/world/accounts/verify" || path == "/world/accounts/policy";
 }
 
 AccountResponse handle_account_request(std::string_view method, std::string_view target,
@@ -23,6 +23,13 @@ AccountResponse handle_account_request(std::string_view method, std::string_view
                                        store::Guests& guests) {
   if (!is_account_route(target)) {
     return error(404, "unknown-route");
+  }
+  if (route(target) == "/world/accounts/policy") {
+    if (method != "GET") {
+      return error(405, "method-not-allowed");
+    }
+    return {200, std::string("{\"allowGuests\":") +
+                     (guests.world_settings().allow_guests ? "true" : "false") + "}"};
   }
   if (method != "POST") {
     return error(405, "method-not-allowed");

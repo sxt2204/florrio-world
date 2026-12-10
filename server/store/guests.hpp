@@ -64,6 +64,11 @@ struct StarterGrant {
   std::vector<InventoryEntry> inventory;
 };
 
+struct WorldSettings {
+  std::uint64_t version{};
+  bool allow_guests{true};
+};
+
 struct AdminResult {
   bool committed{};
   std::string error;
@@ -182,11 +187,14 @@ class Guests {
   [[nodiscard]] bool is_admin(const std::string& token) const;
   [[nodiscard]] std::vector<AdminUser> admin_users() const;
   [[nodiscard]] StarterGrant starter_grant() const;
+  [[nodiscard]] WorldSettings world_settings() const;
   AdminResult admin_update_user(const std::string& actor, const std::string& account,
                                 std::uint64_t version, const std::vector<InventoryEntry>& inventory,
                                 std::optional<std::uint32_t> level);
   AdminResult admin_update_starter(const std::string& actor, std::uint64_t version,
                                    const std::vector<InventoryEntry>& inventory);
+  AdminResult admin_update_settings(const std::string& actor, std::uint64_t version,
+                                    bool allow_guests);
   [[nodiscard]] bool has_passkey(const std::string& token) const;
   [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
   bool add_passkey(const Passkey& credential);

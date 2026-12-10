@@ -443,9 +443,13 @@ fieldset {
   border-left-color: #b4444b;
   background: #fbefef;
 }
-#starter-view {
+#starter-view,
+#settings-view {
   max-width: 840px;
   padding: 28px 0;
+}
+.guest-setting {
+  margin-top: 24px;
 }
 .starter-heading p {
   margin: 9px 0 20px;
