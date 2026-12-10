@@ -102,6 +102,60 @@ function rawSocket(
   };
 }
 
+test('client.wasm caches by content identity and revalidates without a download', async () => {
+  const host = await startWorldHost({ staticOnly: true });
+  try {
+    const original = host.manifest.files.find((file) => file.serveAt === '/client.wasm');
+    const wasm = await fetch(host.url + 'client.wasm');
+    assert.equal(wasm.status, 200);
+    assert.equal(wasm.headers.get('content-type'), 'application/wasm');
+    assert.equal(wasm.headers.get('content-length'), String(original.bytes));
+    const policy = wasm.headers.get('cache-control');
+    assert.equal(policy, 'public, max-age=0, must-revalidate');
+    const etag = wasm.headers.get('etag');
+    assert.equal(etag, `"${original.sha256}"`);
+    assert.equal(
+      createHash('sha256')
+        .update(Buffer.from(await wasm.arrayBuffer()))
+        .digest('hex'),
+      original.sha256,
+    );
+    for (const method of ['GET', 'HEAD']) {
+      for (const validator of [etag, `W/${etag}`, `"old-build", W/${etag}`, '*']) {
+        const cached = await fetch(host.url + 'client.wasm', {
+          method,
+          headers: { 'If-None-Match': validator },
+        });
+        assert.equal(cached.status, 304);
+        assert.equal(cached.headers.get('etag'), etag);
+        assert.equal(cached.headers.get('cache-control'), policy);
+        assert.equal((await cached.arrayBuffer()).byteLength, 0);
+      }
+    }
+    const outdated = await fetch(host.url + 'client.wasm', {
+      headers: { 'If-None-Match': '"old-build"' },
+    });
+    assert.equal(outdated.status, 200);
+    assert.equal(outdated.headers.get('etag'), etag);
+    assert.equal(
+      createHash('sha256')
+        .update(Buffer.from(await outdated.arrayBuffer()))
+        .digest('hex'),
+      original.sha256,
+    );
+    for (const route of ['', 'client.js', 'bootstrap.js']) {
+      const response = await fetch(host.url + route, {
+        headers: { 'If-None-Match': '*' },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      await response.arrayBuffer();
+    }
+  } finally {
+    await host.close();
+  }
+});
+
 test('World resource host and native socket boundaries', { timeout: 30000 }, async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'world-host-test-'));
   const hosts = [];

@@ -136,6 +136,25 @@ export async function startWorldHost({
       return;
     }
     try {
+      const headers = {
+        'Content-Type': resource.contentType,
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': csp,
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      };
+      if (route === '/client.wasm') {
+        const etag = `"${resource.sha256}"`;
+        headers['Cache-Control'] = 'public, max-age=0, must-revalidate';
+        headers.ETag = etag;
+        const validators = (request.headers['if-none-match'] ?? '')
+          .split(',')
+          .map((value) => value.trim().replace(/^W\//, ''));
+        if (validators.includes('*') || validators.includes(etag)) {
+          response.writeHead(304, headers).end();
+          return;
+        }
+      }
       let body =
         route === '/client.js' && adapted
           ? Buffer.from(adapted.source)
@@ -150,12 +169,8 @@ export async function startWorldHost({
             ),
         );
       response.writeHead(200, {
-        'Content-Type': resource.contentType,
+        ...headers,
         'Content-Length': body.length,
-        'Cache-Control': 'no-store',
-        'Content-Security-Policy': csp,
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
       });
       response.end(request.method === 'HEAD' ? undefined : body);
     } catch {
