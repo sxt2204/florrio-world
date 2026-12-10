@@ -353,6 +353,9 @@ struct DroppedItem {
   std::string key;
   Petal kind{Petal::none};
   std::uint64_t count{1};
+  core::Vec2 destination;
+  double next_merge_time{};
+  bool pickup_attempted{};
 };
 
 // One queued damage application. Mitigation (armor, evasion, shield, status)
@@ -701,6 +704,7 @@ class WorldInstance {
   void apply_health_changes();
   void settle_deaths();
   void commit_mob_defeats();
+  void update_drops(double dt);
   void collect_drops();
   void update_spawn_areas();
   void update_checkpoints();

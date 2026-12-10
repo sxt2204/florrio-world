@@ -1,0 +1,386 @@
+{
+  "schema": "world.drop-layout-evidence/1",
+  "build": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "captures": {
+    "Garden": {
+      "path": "data/local/recording/Garden",
+      "eventsSha256": "b281319751e16337a1a8971a995f2d8d2c2dd3af71e6ce96ad851176d82f8732",
+      "stats": {
+        "worldFrames": 6233,
+        "full": 2368,
+        "sparse": 27300
+      },
+      "uniqueHandles": 452,
+      "radiusCounts": {
+        "35.0": 2368
+      },
+      "matchedMergePairs": 3,
+      "layout": [
+        {
+          "tick": 51941198,
+          "orderedTypes": [
+            6,
+            14
+          ],
+          "births": [
+            {
+              "seq": 3848,
+              "ms": 72981,
+              "wallTimeMs": 1796282465339.2087,
+              "epoch": 1,
+              "tick": 51941198,
+              "connection": "page:64574.66",
+              "h": 254171424,
+              "x": 28716.125,
+              "y": 33311.27734375,
+              "radius": 35.0,
+              "type": 6,
+              "rarity": 0,
+              "count": 1,
+              "collected": 0,
+              "arriving": true,
+              "offset": 960,
+              "end": 995,
+              "raw": "2059260f794a0002000000000c420b800000471f02474058e0460000000a0006000001"
+            },
+            {
+              "seq": 3848,
+              "ms": 72981,
+              "wallTimeMs": 1796282465339.2087,
+              "epoch": 1,
+              "tick": 51941198,
+              "connection": "page:64574.66",
+              "h": 526563494,
+              "x": 28716.125,
+              "y": 33311.27734375,
+              "radius": 35.0,
+              "type": 14,
+              "rarity": 1,
+              "count": 1,
+              "collected": 0,
+              "arriving": true,
+              "offset": 600,
+              "end": 635,
+              "raw": "a6b8621f794a0002000000000c420b800000471f02474058e0460000000a000e010001"
+            }
+          ],
+          "endpoints": [
+            {
+              "tick": 51941223,
+              "x": 28813.37890625,
+              "y": 33335.53125,
+              "type": 6,
+              "rarity": 0,
+              "count": 1,
+              "collected": 0
+            },
+            {
+              "tick": 51941223,
+              "x": 28663.48046875,
+              "y": 33335.53125,
+              "type": 14,
+              "rarity": 1,
+              "count": 1,
+              "collected": 0
+            }
+          ],
+          "centroid": [
+            28738.4296875,
+            33335.53125
+          ],
+          "radii": [
+            74.94921875,
+            74.94921875
+          ],
+          "pairDistances": [
+            149.8984375
+          ]
+        },
+        {
+          "tick": 51941532,
+          "orderedTypes": [
+            9,
+            50,
+            17
+          ],
+          "births": [
+            {
+              "seq": 5591,
+              "ms": 85084,
+              "wallTimeMs": 1796282477441.9717,
+              "epoch": 1,
+              "tick": 51941532,
+              "connection": "page:64574.65",
+              "h": 526877828,
+              "x": 23133.765625,
+              "y": 37448.1796875,
+              "radius": 35.0,
+              "type": 9,
+              "rarity": 2,
+              "count": 1,
+              "collected": 0,
+              "arriving": true,
+              "offset": 75,
+              "end": 110,
+              "raw": "8484671f794a0002000000000c420b8000002e48124788bbb4460000000a0009020001"
+            },
+            {
+              "seq": 5591,
+              "ms": 85084,
+              "wallTimeMs": 1796282477441.9717,
+              "epoch": 1,
+              "tick": 51941532,
+              "connection": "page:64574.65",
+              "h": 523113365,
+              "x": 23133.765625,
+              "y": 37448.1796875,
+              "radius": 35.0,
+              "type": 50,
+              "rarity": 1,
+              "count": 1,
+              "collected": 0,
+              "arriving": true,
+              "offset": 273,
+              "end": 308,
+              "raw": "95132e1f794a0002000000000c420b8000002e48124788bbb4460000000a0032010001"
+            },
+            {
+              "seq": 5591,
+              "ms": 85084,
+              "wallTimeMs": 1796282477441.9717,
+              "epoch": 1,
+              "tick": 51941532,
+              "connection": "page:64574.65",
+              "h": 481938222,
+              "x": 23133.765625,
+              "y": 37448.1796875,
+              "radius": 35.0,
+              "type": 17,
+              "rarity": 2,
+              "count": 1,
+              "collected": 0,
+              "arriving": true,
+              "offset": 1118,
+              "end": 1153,
+              "raw": "2ecbb91c794a0002000000000c420b8000002e48124788bbb4460000000a0011020001"
+            }
+          ],
+          "endpoints": [
+            {
+              "tick": 51941557,
+              "x": 23186.583984375,
+              "y": 37441.4921875,
+              "type": 9,
+              "rarity": 2,
+              "count": 1,
+              "collected": 0
+            },
+            {
+              "tick": 51941557,
+              "x": 23074.19921875,
+              "y": 37506.3828125,
+              "type": 50,
+              "rarity": 1,
+              "count": 1,
+              "collected": 0
+            },
+            {
+              "tick": 51941557,
+              "x": 23074.19921875,
+              "y": 37376.60546875,
+              "type": 17,
+              "rarity": 2,
+              "count": 1,
+              "collected": 0
+            }
+          ],
+          "centroid": [
+            23111.660807291668,
+            37441.493489583336
+          ],
+          "radii": [
+            74.92317709464652,
+            74.92659637704324,
+            74.92546872547837
+          ],
+          "pairDistances": [
+            129.7733746092657,
+            129.7714214098304,
+            129.77734375
+          ]
+        }
+      ]
+    },
+    "Ant-Hell-2": {
+      "path": "data/local/recording/Ant-Hell-2",
+      "eventsSha256": "ae6752a064b11deecaf3bc406e23d3ec06f944a409e1e8448c00ef3710866219",
+      "stats": {
+        "worldFrames": 7739,
+        "full": 2695,
+        "sparse": 17251,
+        "rejectedFullCandidates": 1
+      },
+      "uniqueHandles": 427,
+      "radiusCounts": {
+        "35.0": 2695
+      },
+      "matchedMergePairs": 31,
+      "mergeWitnesses": [
+        {
+          "epoch": 1,
+          "tick": 45678227,
+          "target": 1033148495,
+          "source": 1032175837,
+          "before": {
+            "x": 9922.3173828125,
+            "y": 18778.654296875,
+            "type": 46,
+            "rarity": 3,
+            "count": 1,
+            "collected": 0
+          },
+          "after": {
+            "x": 9921.8662109375,
+            "y": 18778.693359375,
+            "type": 46,
+            "rarity": 3,
+            "count": 2,
+            "collected": 0
+          },
+          "donorBefore": {
+            "x": 9925.8349609375,
+            "y": 18853.091796875,
+            "type": 46,
+            "rarity": 3,
+            "count": 1,
+            "collected": 0
+          },
+          "donorAfter": {
+            "x": 9922.3173828125,
+            "y": 18778.654296875,
+            "type": 46,
+            "rarity": 3,
+            "count": 1,
+            "collected": 1
+          },
+          "distanceBefore": 74.52056603458858,
+          "targetSeq": 24224,
+          "sourceSeq": 24224
+        },
+        {
+          "epoch": 1,
+          "tick": 45678227,
+          "target": 1089867448,
+          "source": 1067524253,
+          "before": {
+            "x": 10069.55859375,
+            "y": 18778.654296875,
+            "type": 79,
+            "rarity": 3,
+            "count": 1,
+            "collected": 0
+          },
+          "after": {
+            "x": 10069.953125,
+            "y": 18778.693359375,
+            "type": 79,
+            "rarity": 3,
+            "count": 2,
+            "collected": 0
+          },
+          "donorBefore": {
+            "x": 10075.8349609375,
+            "y": 18853.091796875,
+            "type": 79,
+            "rarity": 3,
+            "count": 1,
+            "collected": 0
+          },
+          "donorAfter": {
+            "x": 10069.55859375,
+            "y": 18778.654296875,
+            "type": 79,
+            "rarity": 3,
+            "count": 1,
+            "collected": 1
+          },
+          "distanceBefore": 74.70163446218781,
+          "targetSeq": 24224,
+          "sourceSeq": 24224
+        },
+        {
+          "epoch": 1,
+          "tick": 45680987,
+          "target": 1037846069,
+          "source": 952914645,
+          "before": {
+            "x": 24248.2421875,
+            "y": 9121.3603515625,
+            "type": 46,
+            "rarity": 3,
+            "count": 1,
+            "collected": 0
+          },
+          "after": {
+            "x": 24247.716796875,
+            "y": 9121.2333984375,
+            "type": 46,
+            "rarity": 3,
+            "count": 2,
+            "collected": 0
+          },
+          "donorBefore": {
+            "x": 24162.6328125,
+            "y": 9010.83203125,
+            "type": 46,
+            "rarity": 3,
+            "count": 1,
+            "collected": 0
+          },
+          "donorAfter": {
+            "x": 24248.0078125,
+            "y": 9121.3408203125,
+            "type": 46,
+            "rarity": 3,
+            "count": 1,
+            "collected": 1
+          },
+          "distanceBefore": 139.80513108964644,
+          "targetSeq": 39922,
+          "sourceSeq": 39922
+        }
+      ],
+      "countDeltaSample": {
+        "seq": 24224,
+        "ms": 225580,
+        "wallTimeMs": 1796299974828.0828,
+        "epoch": 1,
+        "tick": 45678227,
+        "connection": "page:62344.93",
+        "h": 1033148495,
+        "fields": {
+          "23": 18778.693359375,
+          "24": 9921.8662109375,
+          "61": 2
+        },
+        "offset": 809,
+        "end": 827,
+        "raw": "4f98943d1a1663b592460077071b46240201"
+      }
+    }
+  },
+  "observations": [
+    "All checked full loot records use radius35 and native ground layer10.",
+    "One batch shares its birth position. Two cards separate horizontally to150; three form a radius75 equilateral triangle, in successful drop-table order.",
+    "A merge increments the retained handle count. The donor receives collected=1 and the retained card previous position. No new inventory claim is inferred.",
+    "Matched merges include pre-update separations74.52,108.34 and139.81; nearby different types and rarities remain distinct."
+  ],
+  "limitations": [
+    "Exact mask0x2004a and variant0 only; following boundaries are checked. Sparse reads require an already confirmed full handle. This is not a full replay.",
+    "Server ticks merge observer sockets; repeated full/arrival records are not new drops.",
+    "Radius75 and catalog order are supported by the selected two/three-card witnesses. Higher counts generalize the same polygon locally.",
+    "Merge radius150, a0.5-second search interval and exponential easing9/s are local fits; the official server constants, survivor selection and expiry policy are not recovered.",
+    "The common drift of a batch center in the capture is not modeled; the reconstruction anchors the polygon at the mob death position.",
+    "Ownership isolation and frozen quantity after a pickup attempt protect local durable claims; these are not claims about unobserved official inventory transactions."
+  ]
+}

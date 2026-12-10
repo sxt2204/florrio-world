@@ -1751,6 +1751,69 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
           "Physical recovery changed life ownership or duplicated an already committed pickup");
 }
 
+void drop_merge_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(25), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  world.set_pickup_handler([&](auto account, const auto& drop) {
+    return sessions.commit_pickup(account, drop);
+  });
+  Client client(sessions);
+  client.identify();
+  client.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, client);
+  const auto player = sole_player(world);
+  const auto origin = world.bodies().find(player.body)->position + core::Vec2{300, 0};
+  const auto source = world.spawn_drop(w::Petal::basic, w::Rarity::unusual, origin, player.life);
+  const auto target = world.spawn_drop(w::Petal::basic, w::Rarity::unusual,
+                                       origin + core::Vec2{80, 0}, player.life, 2);
+  advance(world, client);
+  const auto handle_at = [&](core::Vec2 position) {
+    const auto found = std::ranges::find_if(client.entities, [&](const auto& entry) {
+      return entry.second.drop && entry.second.x == static_cast<float>(position.x) &&
+          entry.second.y == static_cast<float>(position.y);
+    });
+    require(found != client.entities.end(), "Cannot find the native ground card");
+    return found->first;
+  };
+  const auto source_handle = handle_at(origin);
+  const auto target_handle = handle_at(origin + core::Vec2{80, 0});
+  world.step(.6);
+  client.publish();
+  require(!world.view(source) && world.view(target)->drop_count == 3 &&
+              client.entities.at(target_handle).drop_count == 3 &&
+              client.entities.at(source_handle).collected == 1 &&
+              client.entities.at(source_handle).x == client.entities.at(target_handle).x &&
+              client.entities.at(source_handle).y == client.entities.at(target_handle).y &&
+              guests.pickup_count() == 0,
+          "Merging must publish a count delta and native card flight without an inventory claim");
+  world.bodies().find(player.body)->position = world.view(target)->position;
+  advance(world, client);
+  require(guests.pickup_count() == 1 && world.drops().empty() &&
+              client.entities.at(target_handle).collected == 1 &&
+              client.entities.at(target_handle).drop_count == 3 &&
+              client.entities.at(source_handle).collected == 1,
+          "Collecting a merge target during its source's flight must credit the stack exactly once");
+  require(client.inventory[11] == 3, "The durable inventory must contain all merged copies");
+
+  const auto next_origin = world.bodies().find(player.body)->position + core::Vec2{300, 0};
+  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, next_origin, player.life, 2);
+  const auto next_target = world.spawn_drop(w::Petal::basic, w::Rarity::unusual,
+      next_origin + core::Vec2{80, 0}, player.life, 4);
+  advance(world, client);
+  const auto next_handle = handle_at(next_origin + core::Vec2{80, 0});
+  world.step(.6);
+  world.bodies().find(player.body)->position = world.view(next_target)->position;
+  world.step(.05);
+  client.publish();
+  require(client.entities.at(next_handle).collected == 1 &&
+              client.entities.at(next_handle).drop_count == 6 &&
+              client.inventory[11] == 9 && guests.pickup_count() == 2,
+          "Merge and pickup between projections must retain the final native and durable quantity");
+}
+
 void equipment_lifecycle(const std::filesystem::path& path) {
   std::string identity;
   {
@@ -2465,6 +2528,7 @@ int main() {
     replacement_pickup_resume(database, identity);
     std::string bonus_identity;
     replacement_pickup_resume(temporary.path / "bonus-pickup.sqlite", bonus_identity, 3);
+    drop_merge_projection(temporary.path / "drop-merge.sqlite");
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
     petal_damage_feedback(temporary.path / "petal-damage-feedback.sqlite");
     recorded_damage_feedback(temporary.path);

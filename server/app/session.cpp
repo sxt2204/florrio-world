@@ -739,6 +739,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
         records.push_back(death_source_record(state));
       }
     }
+    if (entity.kind == world::EntityKind::drop && last->drop_count != entity.drop_count) {
+      records.push_back(wire::drop_state_delta(handle, false, entity.drop_count));
+    }
     *last = entity;
   }
   // Every selected entity has a handle, so the sorted view and handle map can
@@ -751,24 +754,30 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       if (retiring == state.retiring_entities.end() && cached != state.last_entities.end() &&
           cached->second.kind != world::EntityKind::player && !world->view(it->first)) {
         core::EntityId pickup_target;
+        std::optional<core::Vec2> pickup_position;
+        auto pickup_count = cached->second.drop_count;
         for (auto event = world->events_after(state.event_cursor); event != world->events().end();
              ++event) {
-          if (event->entity == it->first && event->type == "pickup") {
+          if (event->entity == it->first &&
+              (event->type == "pickup" || event->type == "drop-merged")) {
             pickup_target = event->attacker;
+            pickup_count = static_cast<std::uint32_t>(event->value);
+            if (event->type == "drop-merged") pickup_position = event->position;
             break;
           }
         }
         retiring = state.retiring_entities
                        .emplace(it->first, LogicalSession::RetiringEntity{world->elapsed() + 0.4,
-                                                                          pickup_target})
+                                                                          pickup_target,
+                                                                          pickup_position})
                        .first;
         // Health rendering has an independent native pass. Clear it in the
         // death update instead of leaving the last living bar during the fade.
         records.push_back(wire::health_delta(it->second, 0, cached->second.max_health));
         if (pickup_target.valid()) {
           const auto target = state.wire_handles.find(pickup_target);
-          if (target != state.wire_handles.end()) {
-            records.push_back(wire::drop_state_delta(it->second, true, cached->second.drop_count));
+          if (target != state.wire_handles.end() || pickup_position) {
+            records.push_back(wire::drop_state_delta(it->second, true, pickup_count));
           } else {
             records.push_back(wire::entity_render_flags_delta(it->second, 1));
           }
@@ -779,13 +788,19 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       if (retiring != state.retiring_entities.end() &&
           world->elapsed() < retiring->second.expires) {
         if (retiring->second.pickup_target.valid()) {
-          if (const auto target = world->view(retiring->second.pickup_target)) {
+          auto position = retiring->second.pickup_position;
+          if (!position) {
+            if (const auto target = world->view(retiring->second.pickup_target)) {
+              position = target->position;
+            }
+          }
+          if (position) {
             // Recorded collected drops keep receiving coordinates as they fly.
             // Retain the real native transform and let its interpolation move
-            // toward the collecting flower while component 17 shrinks the card.
+            // toward the flower or retained card while the native loot renderer shrinks it.
             records.push_back(wire::position_delta(
-                {it->second, static_cast<float>(target->position.x),
-                 static_cast<float>(target->position.y), 12, 0, "", 0}));
+                {it->second, static_cast<float>(position->x),
+                 static_cast<float>(position->y), 35, 0, "", 0}));
           }
         }
         ++it;

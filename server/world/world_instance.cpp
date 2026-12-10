@@ -1282,9 +1282,51 @@ void WorldInstance::commit_mob_defeats() {
   }
 }
 
+void WorldInstance::update_drops(double dt) {
+  // Garden/Ant-Hell-2: cards share a birth position, then ease into their
+  // polygon. Merge searches are delayed so the initial spread remains visible.
+  for (auto& drop : drops_) {
+    auto* body = store_.find(drop.entity);
+    if (!body) continue;
+    drop.destination += body->position - drop.position;
+    drop.position = body->position;
+    const auto movement = (drop.destination - drop.position) * -std::expm1(-9 * dt);
+    drop.position = map_->resolve_move(drop.position, movement, 35);
+    body->position = drop.position;
+  }
+  std::set<core::EntityId> merged;
+  for (auto target = drops_.rbegin(); target != drops_.rend(); ++target) {
+    auto* target_profile = profile(target->entity);
+    if (merged.contains(target->entity) || target->pickup_attempted || !target_profile ||
+        (target_profile->lifetime > 0 && elapsed_ >= target_profile->lifetime) ||
+        elapsed_ < target->next_merge_time) continue;
+    target->next_merge_time = elapsed_ + 0.5;
+    for (const auto& source : drops_) {
+      const auto* source_profile = profile(source.entity);
+      if (source.entity == target->entity || merged.contains(source.entity) ||
+          source.pickup_attempted || !source_profile ||
+          (source_profile->lifetime > 0 && elapsed_ >= source_profile->lifetime) ||
+          source.owner != target->owner || source.kind != target->kind ||
+          source.rarity != target->rarity ||
+          (source.position - target->position).length() > 150 ||
+          source.count > std::numeric_limits<std::uint32_t>::max() - target->count) continue;
+      target->count += source.count;
+      target_profile->drop_count = static_cast<std::uint32_t>(target->count);
+      if (target_profile->lifetime > 0) {
+        target_profile->lifetime = source_profile->lifetime > 0
+            ? std::max(target_profile->lifetime, source_profile->lifetime) : 0;
+      }
+      record("drop-merged", source.entity, source.owner, target->position,
+             static_cast<double>(source.count), target->key, target->entity);
+      merged.insert(source.entity);
+    }
+  }
+  for (const auto entity : merged) erase_entity(entity);
+}
+
 void WorldInstance::collect_drops() {
   std::vector<core::EntityId> collected;
-  for (const auto& drop : drops_) {
+  for (auto& drop : drops_) {
     auto* value = profile(drop.entity);
     if (value && value->lifetime > 0 && elapsed_ >= value->lifetime) {
       collected.push_back(drop.entity);
@@ -1304,6 +1346,8 @@ void WorldInstance::collect_drops() {
         continue;
       }
       bool committed{};
+      // A retry must retain the same quantity under its durable pickup key.
+      drop.pickup_attempted = true;
       try {
         committed = pickup_handler_(account, drop);
       } catch (const std::exception&) {
@@ -1696,6 +1740,7 @@ void WorldInstance::step(double dt) {
   update_checkpoints();
   resolve_contacts(dt);
   apply_health_changes();
+  update_drops(dt);
   settle_deaths();
   commit_mob_defeats();
   collect_drops();
@@ -2138,7 +2183,7 @@ core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 p
       drop_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::invalid_argument("Invalid or saturated world drop");
   }
-  const auto entity = spawn_entity(EntityKind::drop, definition.name, position, 12, 1, {}, owner);
+  const auto entity = spawn_entity(EntityKind::drop, definition.name, position, 35, 1, {}, owner);
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
   value.petal = definition.kind;
@@ -2148,7 +2193,8 @@ core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 p
   value.next_action_time = elapsed_ + 0.3;
   const auto key =
       drop_epoch_ + ":" + std::to_string(id_.value()) + ":drop:" + std::to_string(++drop_sequence_);
-  drops_.push_back({entity, value.name, rarity, position, owner, key, kind, count});
+  drops_.push_back(
+      {entity, value.name, rarity, position, owner, key, kind, count, position, elapsed_ + 0.5});
   return entity;
 }
 bool WorldInstance::erase_entity(core::EntityId entity) {

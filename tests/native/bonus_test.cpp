@@ -405,6 +405,15 @@ std::shared_ptr<w::WorldCatalog> reward_catalog() {
   return content;
 }
 
+template <typename Predicate>
+std::uint64_t drop_quantity(const w::WorldInstance& world, Predicate matches) {
+  std::uint64_t count{};
+  for (const auto& drop : world.drops()) {
+    if (matches(drop)) count += drop.count;
+  }
+  return count;
+}
+
 void reward_rolls() {
   const auto content = reward_catalog();
   for (const auto rarity : {w::Rarity::common, w::Rarity::ultra, w::Rarity::super}) {
@@ -417,17 +426,15 @@ void reward_rolls() {
       bonus.kill(rarity);
     }
     for (const auto account : {1u, 2u}) {
-      const auto count = std::count_if(bonus.world.drops().begin(), bonus.world.drops().end(),
+      const auto count = drop_quantity(bonus.world,
           [&](const auto& drop) { return drop.owner == bonus.life(account); });
       require(count == (account == 1 && rarity != w::Rarity::super ? 48 : 16),
               "Bonus must add independent rolls for its owner within the normal rarity range");
     }
-    require(std::all_of(bonus.world.drops().begin(), bonus.world.drops().end(),
-                [](const auto& drop) { return drop.count == 1; }) &&
-                plain.defeats.size() == bonus.defeats.size() &&
+    require(plain.defeats.size() == bonus.defeats.size() &&
                 std::equal(plain.defeats.begin(), plain.defeats.end(), bonus.defeats.begin(),
                     [](const auto& a, const auto& b) { return a.experience == b.experience; }),
-            "Bonus must produce individual drops and preserve every recipient's normal XP");
+            "Bonus must preserve every recipient's normal XP");
   }
 
   // Force Clover and both drop types to succeed so the interaction is exact.
@@ -451,14 +458,13 @@ void reward_rolls() {
   clover_bonus.world.set_drop_multiplier_handler([](auto) { return 2u; });
   clover_bonus.kill(w::Rarity::common);
   for (const auto account : {1u, 2u}) {
-    const auto count = std::count_if(clover_bonus.world.drops().begin(), clover_bonus.world.drops().end(),
+    const auto count = drop_quantity(clover_bonus.world,
         [&](const auto& drop) { return drop.owner == clover_bonus.life(account); });
     require(count == (account == 1 ? 18 : 12),
             "Clover must add one independent roll per base copy alongside the 2x Bonus");
   }
-  require(std::all_of(clover_bonus.world.drops().begin(), clover_bonus.world.drops().end(),
-              [](const auto& drop) { return drop.count == 1; }),
-          "Clover and Bonus must not clone the rarity of a single successful roll");
+  require(clover_bonus.world.drops().size() == 4,
+          "Clover and Bonus must combine identical results before spawning private stacks");
 }
 
 void base_drop_rolls() {
@@ -473,18 +479,18 @@ void base_drop_rolls() {
     plain.kill(rarity);
     multiplied.kill(rarity);
     require(plain.world.drops().size() == 4 &&
-                multiplied.world.drops().size() == multiplier * (rarity == w::Rarity::super ? 4 : 8),
+                drop_quantity(multiplied.world, [](const auto&) { return true; }) ==
+                    multiplier * (rarity == w::Rarity::super ? 4 : 8),
             "Every petal type must roll base times the recipient's Bonus independently");
     using Key = std::pair<core::LifeId, w::Petal>;
-    std::map<Key, std::size_t> counts;
+    std::map<Key, std::uint64_t> counts;
     std::map<Key, std::set<w::Rarity>> rarities;
     std::set<std::string> keys;
     for (const auto& drop : multiplied.world.drops()) {
       const Key key{drop.owner, drop.kind};
-      ++counts[key];
+      counts[key] += drop.count;
       rarities[key].insert(drop.rarity);
       keys.insert(drop.key);
-      require(drop.count == 1, "Base times Bonus must create individual independent drops");
     }
     require(counts.size() == 4 && keys.size() == multiplied.world.drops().size(),
             "Independent base drops must keep private ownership and distinct pickup keys");
@@ -503,10 +509,11 @@ void base_drop_rolls() {
   live.world.set_base_drop_multiplier_handler([&] { return configured; });
   live.world.set_drop_multiplier_handler([](auto) { return 2u; });
   live.kill(w::Rarity::common);
-  require(live.world.drops().size() == 40, "5x base and 2x Bonus must roll ten times per petal");
+  require(drop_quantity(live.world, [](const auto&) { return true; }) == 40,
+          "5x base and 2x Bonus must roll ten times per petal");
   configured = 1;
   live.kill(w::Rarity::common);
-  require(live.world.drops().size() == 48,
+  require(drop_quantity(live.world, [](const auto&) { return true; }) == 48,
           "Changing the base multiplier must take effect on the next death");
 
   auto& rock = const_cast<w::MobDefinition&>(content->mob(w::Mob::rock));
@@ -521,7 +528,7 @@ void base_drop_rolls() {
   misses.kill(w::Rarity::common);
   for (const auto account : {1u, 2u}) {
     for (const auto kind : {w::Petal::basic, w::Petal::rose}) {
-      const auto count = std::count_if(misses.world.drops().begin(), misses.world.drops().end(),
+      const auto count = drop_quantity(misses.world,
           [&](const auto& drop) { return drop.owner == misses.life(account) && drop.kind == kind; });
       require(count > 0 && count < multiplier,
               "Each base roll must retain its independent chance to miss");
@@ -534,10 +541,146 @@ void base_drop_rolls() {
   environmental.world.step(.05);
   require(!environmental.world.drops().empty() &&
               std::all_of(environmental.world.drops().begin(), environmental.world.drops().end(),
-                  [](const auto& drop) { return !drop.owner.valid() && drop.count == 1; }),
+                  [](const auto& drop) { return !drop.owner.valid(); }),
           "Environmental loot must use independent public base rolls");
-  require(environmental.world.drops().size() > 2,
+  require(drop_quantity(environmental.world, [](const auto&) { return true; }) > 2,
           "The global multiplier must also affect unattributed public loot");
+}
+
+void drop_layout_and_merging() {
+  const std::array layout_kinds{w::Petal::rose, w::Petal::basic, w::Petal::light};
+  for (const auto kinds : {1u, 2u, 3u}) {
+    auto content = reward_catalog();
+    auto& rock = const_cast<w::MobDefinition&>(content->mob(w::Mob::rock));
+    rock.drops.resize(kinds);
+    for (unsigned index = 0; index < kinds; ++index) {
+      rock.drops[index].petal = layout_kinds[index];
+      for (auto& row : rock.drops[index].chances) {
+        row.fill(0);
+        row[0] = 1;
+      }
+    }
+    RewardFixture fixture(content);
+    fixture.kill(w::Rarity::common);
+    require(fixture.world.drops().size() == 2 * kinds, "Layout fixture lost private loot");
+    for (std::size_t index = 0; index < fixture.world.drops().size(); ++index) {
+      const auto& drop = fixture.world.drops()[index];
+      const double angle = 2 * std::acos(-1.0) * static_cast<double>(index % kinds) / kinds;
+      const auto expected = core::Vec2{4096, 4096} +
+          core::Vec2{std::cos(angle), std::sin(angle)} * (kinds == 1 ? 0 : 75);
+      require(drop.kind == layout_kinds[index % kinds] &&
+                  drop.position == core::Vec2{4096, 4096} &&
+                  (drop.destination - expected).length() < 1e-9 &&
+                  fixture.world.profile(drop.entity)->radius == 35,
+              "Each private batch must start at the death center in drop-table polygon order");
+    }
+    for (unsigned tick = 0; tick < 10; ++tick) fixture.world.step(.05);
+    for (const auto& drop : fixture.world.drops()) {
+      require((drop.position - drop.destination).length() < 1 &&
+                  fixture.world.bodies().find(drop.entity)->position == drop.position,
+              "Native transforms and authoritative pickup positions must follow the spreading cards");
+    }
+  }
+
+  RewardFixture rolled(reward_catalog());
+  rolled.world.set_base_drop_multiplier_handler([] { return 256u; });
+  rolled.world.set_drop_multiplier_handler([](auto) { return 3u; });
+  rolled.kill(w::Rarity::common);
+  using Key = std::tuple<core::LifeId, w::Petal, w::Rarity>;
+  const auto quantities = [](const auto& drops) {
+    std::map<Key, std::uint64_t> result;
+    for (const auto& drop : drops) result[{drop.owner, drop.kind, drop.rarity}] += drop.count;
+    return result;
+  };
+  const auto before = quantities(rolled.world.drops());
+  require(before.size() == 8 && rolled.world.drops().size() == 8 &&
+              drop_quantity(rolled.world, [](const auto&) { return true; }) == 3072,
+          "Independent rolls must spawn combined stacks without losing copies to entity capacity");
+  RewardFixture base_only(reward_catalog());
+  base_only.world.set_base_drop_multiplier_handler([] { return 768u; });
+  base_only.kill(w::Rarity::common);
+  require(quantities(base_only.world.drops()) == before,
+          "256 base times 3 Bonus must match 768 independent rolls, including each rarity total");
+  for (std::size_t index = 0; index < rolled.world.drops().size(); ++index) {
+    const auto& drop = rolled.world.drops()[index];
+    const double angle = 2 * std::acos(-1.0) * static_cast<double>(index % 4) / 4;
+    const auto expected = core::Vec2{4096, 4096} +
+        core::Vec2{std::cos(angle), std::sin(angle)} * 75;
+    require(drop.count > 1 && drop.position == core::Vec2{4096, 4096} &&
+                (drop.destination - expected).length() < 1e-9 &&
+                rolled.world.view(drop.entity)->drop_count == drop.count,
+            "Each owner's combined stacks must immediately use their final count and polygon");
+  }
+  for (unsigned tick = 0; tick < 20; ++tick) rolled.world.step(.05);
+  require(quantities(rolled.world.drops()) == before && rolled.world.drops().size() == 8,
+          "Combined stacks must retain rarity totals and private owners after spreading");
+  for (const auto& drop : rolled.world.drops()) {
+    require(rolled.world.view(drop.entity)->drop_count == drop.count,
+            "A merged quantity must be visible to the native projection");
+  }
+
+  auto single_content = reward_catalog();
+  auto& single_rock = const_cast<w::MobDefinition&>(single_content->mob(w::Mob::rock));
+  single_rock.drops.resize(1);
+  for (auto& row : single_rock.drops.front().chances) {
+    row.fill(0);
+    row[0] = 1;
+  }
+  // Repeated table entries must join the same stack too.
+  single_rock.drops.push_back(single_rock.drops.front());
+  RewardFixture single(single_content);
+  single.world.set_base_drop_multiplier_handler([] { return 5u; });
+  single.world.set_drop_multiplier_handler([](auto) { return 2u; });
+  single.kill(w::Rarity::common);
+  require(single.world.drops().size() == 2 &&
+              std::all_of(single.world.drops().begin(), single.world.drops().end(),
+                  [&](const auto& drop) {
+                    return drop.count == 20 && drop.position == core::Vec2{4096, 4096} &&
+                        drop.destination == drop.position &&
+                        single.world.view(drop.entity)->drop_count == 20;
+                  }),
+          "A single combined stack per owner must spawn at the center with its full quantity");
+
+  RewardFixture separated;
+  auto& world = separated.world;
+  const auto first = world.spawn_drop(w::Petal::basic, w::Rarity::common, {4096, 4096},
+                                     separated.life(1), 2);
+  const auto survivor = world.spawn_drop(w::Petal::basic, w::Rarity::common, {4176, 4096},
+                                        separated.life(1), 3);
+  const auto other_owner = world.spawn_drop(w::Petal::basic, w::Rarity::common, {4176, 4096},
+                                          separated.life(2));
+  const auto public_drop = world.spawn_drop(w::Petal::basic, w::Rarity::common, {4176, 4096});
+  const auto other_rarity = world.spawn_drop(w::Petal::basic, w::Rarity::unusual, {4176, 4096},
+                                           separated.life(1));
+  const auto other_kind = world.spawn_drop(w::Petal::rose, w::Rarity::common, {4176, 4096},
+                                         separated.life(1));
+  const auto distant = world.spawn_drop(w::Petal::basic, w::Rarity::common, {4400, 4096},
+                                      separated.life(1));
+  const auto full = world.spawn_drop(w::Petal::light, w::Rarity::common, {4176, 4096},
+                                   separated.life(1), std::numeric_limits<std::uint32_t>::max());
+  const auto overflow = world.spawn_drop(w::Petal::light, w::Rarity::common, {4176, 4096},
+                                       separated.life(1));
+  world.step(.6);
+  require(!world.view(first) && world.view(survivor)->drop_count == 5 &&
+              world.drops().size() == 8,
+          "Only nearby matching kind, rarity and owner may merge");
+  for (const auto entity : {other_owner, public_drop, other_rarity, other_kind, distant, overflow}) {
+    require(world.view(entity)->drop_count == 1, "Merging crossed an ownership or item boundary");
+  }
+  require(world.view(full)->drop_count == std::numeric_limits<std::uint32_t>::max(),
+          "A native stack count must not overflow");
+
+  RewardFixture pending;
+  const auto failed = pending.world.spawn_drop(w::Petal::basic, w::Rarity::common, {512, 512},
+                                               pending.life(1));
+  const auto nearby = pending.world.spawn_drop(w::Petal::basic, w::Rarity::common, {612, 512},
+                                               pending.life(1));
+  pending.world.set_pickup_handler([](auto, const auto&) { return false; });
+  pending.world.step(.35);
+  pending.world.step(.2);
+  require(pending.world.view(failed)->drop_count == 1 &&
+              pending.world.view(nearby)->drop_count == 1,
+          "A failed pickup's durable key must retain its original quantity during retries");
 }
 
 void account_rewards(const std::filesystem::path& path) {
@@ -605,6 +748,7 @@ int main(int argc, char** argv) {
     session_activation(temporary.path / "session.sqlite");
     reward_rolls();
     base_drop_rolls();
+    drop_layout_and_merging();
     account_rewards(temporary.path / "rewards.sqlite");
     std::cout << "Bonus store, wire, session and reward tests passed\n";
     return 0;

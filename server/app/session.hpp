@@ -89,6 +89,7 @@ struct LogicalSession {
   struct RetiringEntity {
     double expires{};
     core::EntityId pickup_target;
+    std::optional<core::Vec2> pickup_position;
   };
   std::map<core::EntityId, RetiringEntity> retiring_entities;
   std::uint64_t profile_version{}, sent_profile_version{}, event_cursor{};

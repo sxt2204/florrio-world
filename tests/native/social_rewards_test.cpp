@@ -287,7 +287,9 @@ void reward_capacities() {
   drops.squad({1, 2, 3, 4});
   drops.world.set_base_drop_multiplier_handler([] { return 5u; });
   for (std::size_t index = 0; index + 1 < w::maximum_drops; ++index)
-    drops.world.spawn_drop(w::Petal::basic, w::Rarity::common, {6000, 6000});
+    drops.world.spawn_drop(w::Petal::basic, w::Rarity::common,
+        {100 + static_cast<double>(index % 32) * 200,
+         100 + static_cast<double>(index / 32) * 200});
   for (unsigned kill = 0; kill < 24; ++kill) drops.damage(1, drops.mob(), 100);
   require(drops.world.drops().size() == w::maximum_drops && drops.defeats.size() == 96,
           "Squad loot exceeded drop capacity or prevented XP when the drop pool was full");

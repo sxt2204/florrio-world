@@ -2294,10 +2294,10 @@ void WorldInstance::settle_deaths() {
     // Damage belonging only to departed/dead players must not become public loot.
     if (contributions.empty()) recipients.emplace_back();
     erase_entity(id);
-    std::size_t dropped = 0;
     bool capacity_reached{};
     const auto base_rolls = base_drop_multiplier();
     for (const auto& [account, recipient_life] : recipients) {
+      const auto first_drop = drops_.size();
       std::uint32_t multiplier = 1;
       if (account.valid()) {
         if (client_rarity(rarity) <= client_rarity(Rarity::ultra) && drop_multiplier_handler_) {
@@ -2318,25 +2318,50 @@ void WorldInstance::settle_deaths() {
             petal_enabled(slot) && (!magic_cap || slot.rarity > *magic_cap))
           magic_cap = slot.rarity;
       }
+      if (!definition.drops.empty() &&
+          (drops_.size() >= maximum_drops || store_.size() >= maximum_entities)) {
+        record("drop-capacity", id, life, position, 0, "mob-death");
+        break;
+      }
+      std::map<std::pair<Petal, Rarity>, std::uint64_t> quantities;
+      std::vector<std::pair<Petal, Rarity>> reward_order;
       for (const auto& loot : definition.drops) {
         // Base multiplier and personal Bonus both add independent rolls,
         // including misses, rarity selection and Orb conversions.
         for (std::uint64_t roll = 0; roll < rolls; ++roll) {
+          const auto reward = loot.reward(rarity, rng_.unit(core::RngStream::effects), magic_cap);
+          if (!reward) continue;
+          const auto [quantity, inserted] = quantities.try_emplace(*reward, 0);
+          if (inserted) reward_order.push_back(*reward);
+          ++quantity->second;
+        }
+      }
+      // Preserve first-success order while spawning already combined stacks.
+      for (const auto& reward : reward_order) {
+        auto remaining = quantities.at(reward);
+        while (remaining > 0) {
           if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
             record("drop-capacity", id, life, position, 0, "mob-death");
             capacity_reached = true;
             break;
           }
-          const auto reward = loot.reward(rarity, rng_.unit(core::RngStream::effects), magic_cap);
-          if (!reward) continue;
-          const double angle = static_cast<double>(dropped++) * 2.4;
-          const auto nearby = position + core::Vec2{std::cos(angle), std::sin(angle)} * 24;
-          const auto drop_position = dropped == 1 || map_->blocked(nearby, 12) ? position : nearby;
-          const auto drop = spawn_drop(reward->first, reward->second, drop_position, recipient_life);
+          const auto count = std::min(
+              remaining, static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max()));
+          const auto drop = spawn_drop(reward.first, reward.second, position, recipient_life, count);
           profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
-          record("drop-created", drop, recipient_life, drop_position, 1, "mob-death", id, account);
+          record("drop-created", drop, recipient_life, position, static_cast<double>(count),
+                 "mob-death", id, account);
+          remaining -= count;
         }
         if (capacity_reached) break;
+      }
+      const auto count = drops_.size() - first_drop;
+      if (count > 1) {
+        for (std::size_t index = 0; index < count; ++index) {
+          const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
+          drops_[first_drop + index].destination = map_->resolve_move(
+              position, core::Vec2{std::cos(angle), std::sin(angle)} * 75, 35);
+        }
       }
       if (capacity_reached) break;
     }
