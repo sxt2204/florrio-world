@@ -179,6 +179,7 @@ class Sessions {
   [[nodiscard]] std::uint32_t drop_multiplier(core::AccountId account) const;
   [[nodiscard]] std::optional<std::string> online_map(const std::string& identity) const;
   void refresh_admin_profile(const std::string& identity);
+  std::size_t broadcast_notice(std::string_view message, std::array<std::uint8_t, 3> color);
 
  private:
   friend class Session;

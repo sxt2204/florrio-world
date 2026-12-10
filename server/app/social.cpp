@@ -166,6 +166,21 @@ void Sessions::social_notice(LogicalSession& state, std::string_view message) {
   queue_social(state, wire::notice_command(message));
 }
 
+std::size_t Sessions::broadcast_notice(std::string_view message, std::array<std::uint8_t, 3> color) {
+  if (!valid_message(message, 512, 512, true) || trim(message).empty()) {
+    throw std::invalid_argument("Invalid system notice");
+  }
+  const auto command = wire::notice_command(message, color);
+  std::size_t recipients{};
+  for (const auto& [identity, weak] : by_identity_) {
+    if (auto state = weak.lock(); state && !state->connections.empty()) {
+      queue_social(*state, command);
+      ++recipients;
+    }
+  }
+  return recipients;
+}
+
 void Sessions::receive_social(LogicalSession& state, std::uint32_t command,
                                std::span<const std::uint8_t> payload) {
   namespace client = wire::protocol::client_command;

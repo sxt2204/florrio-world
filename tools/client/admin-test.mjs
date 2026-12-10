@@ -49,7 +49,7 @@ async function assertLayout() {
   const layout = await adminPage.evaluate(() => {
     const controls = [
       ...document.querySelectorAll(
-        '#user-editor input, #user-editor select, #user-editor button, #starter-view input, #starter-view select, #starter-view button, .filters input',
+        '#user-editor input, #user-editor select, #user-editor button, #starter-view input, #starter-view select, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, .filters input',
       ),
     ];
     return {
@@ -232,6 +232,64 @@ try {
   await assertLayout();
   await adminPage.screenshot({ path: path.join(output, 'starter-desktop.png'), fullPage: true });
   checks.push('desktop and mobile controls fit; global starter form changes the next registration');
+
+  await adminPage.locator('#notices-tab').click();
+  assert.ok(await adminPage.locator('#send-notice').isDisabled());
+  await adminPage.locator('#notice-message').fill('中'.repeat(171));
+  assert.equal(await adminPage.locator('#notice-length').innerText(), '513 / 512 字节');
+  assert.ok(await adminPage.locator('#send-notice').isDisabled());
+  const notice = 'Admin notice 中文';
+  await adminPage.locator('#notice-message').fill(notice);
+  await adminPage.locator('#notice-color').fill('#ff6633');
+  assert.equal(await adminPage.locator('#notice-color-hex').inputValue(), '#ff6633');
+  await adminPage.locator('#notice-color-hex').fill('#12abef');
+  assert.equal(await adminPage.locator('#notice-color').inputValue(), '#12abef');
+  assert.equal(
+    await adminPage.locator('#notice-preview').evaluate((node) => getComputedStyle(node).color),
+    'rgb(18, 171, 239)',
+  );
+  await observed.page.evaluate((target) => {
+    window.__adminNoticeColors = [];
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (String(text).includes(target)) window.__adminNoticeColors.push(this.fillStyle);
+      return fillText.call(this, text, ...args);
+    };
+  }, notice);
+  for (const width of [1440, 390, 360]) {
+    await adminPage.setViewportSize({ width, height: 900 });
+    await assertLayout();
+    await adminPage.screenshot({
+      path: path.join(output, `notices-${width}.png`),
+      fullPage: true,
+    });
+  }
+  await adminPage.locator('#send-notice').click();
+  await adminPage.getByText('已发送至 1 位在线玩家。', { exact: true }).waitFor();
+  assert.equal(await adminPage.locator('#notice-message').inputValue(), '');
+  await until(
+    () => readNativeUi(observed.page),
+    (labels) => labels.some((label) => label.text === notice),
+    'Native system notice',
+  );
+  assert.deepEqual(
+    await observed.page.evaluate(() => [...new Set(window.__adminNoticeColors)]),
+    ['#12abef'],
+    'The original canvas must draw the notice in the selected RGB color',
+  );
+  await observed.page.screenshot({ path: path.join(output, 'native-system-notice.png') });
+  await adminPage.locator('#notice-message').fill('保留失败草稿');
+  await adminPage.route('**/world/admin/notices', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"admin-unavailable"}' }),
+    { times: 1 },
+  );
+  await adminPage.locator('#send-notice').click();
+  await adminPage.locator('#notice-status.error').waitFor();
+  assert.equal(await adminPage.locator('#notice-message').inputValue(), '保留失败草稿');
+  assert.ok(await adminPage.locator('#send-notice').isEnabled());
+  checks.push(
+    'global notices validate UTF-8 byte length, sync color controls, fit mobile, preserve failed drafts and render in the selected color in the original client',
+  );
 
   await adminPage.locator('#settings-tab').click();
   await adminPage.locator('#settings-fields:not([disabled])').waitFor();

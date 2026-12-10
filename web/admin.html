@@ -46,6 +46,7 @@
         <nav class="tabs" aria-label="管理视图">
           <button id="users-tab" type="button" aria-pressed="true">用户</button>
           <button id="starter-tab" type="button" aria-pressed="false">初始花瓣</button>
+          <button id="notices-tab" type="button" aria-pressed="false">系统通知</button>
           <button id="settings-tab" type="button" aria-pressed="false">全局设置</button>
         </nav>
         <p id="global-status" class="message" role="status" hidden></p>
@@ -151,6 +152,45 @@
             </fieldset>
           </form>
           <p id="starter-status" class="message" role="status" hidden></p>
+        </section>
+        <section id="notices-view" hidden>
+          <h2>全局系统通知</h2>
+          <p class="muted">发送范围：全部在线玩家 · 所有地图</p>
+          <form id="notice-form">
+            <fieldset id="notice-fields">
+              <div class="notice-content">
+                <label for="notice-message">通知内容</label>
+                <textarea
+                  id="notice-message"
+                  rows="5"
+                  maxlength="512"
+                  required
+                  aria-describedby="notice-length"
+                ></textarea>
+                <span id="notice-length" class="muted">0 / 512 字节</span>
+              </div>
+              <div class="notice-colors">
+                <label for="notice-color">文字颜色</label>
+                <input id="notice-color" type="color" value="#ffd278" />
+                <input
+                  id="notice-color-hex"
+                  type="text"
+                  value="#ffd278"
+                  pattern="#[0-9a-fA-F]{6}"
+                  maxlength="7"
+                  required
+                  spellcheck="false"
+                  aria-label="十六进制颜色"
+                />
+              </div>
+              <label for="notice-preview">预览</label>
+              <div id="notice-preview">通知预览</div>
+              <div class="save-row">
+                <button id="send-notice" class="primary" type="submit" disabled>发送通知</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="notice-status" class="message" role="status" hidden></p>
         </section>
         <section id="settings-view" hidden>
           <h2>全局设置</h2>

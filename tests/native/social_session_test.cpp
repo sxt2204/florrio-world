@@ -44,6 +44,7 @@ struct TemporaryDirectory {
 };
 struct Message {
   std::string text, sender, account, whisper_target;
+  std::array<std::uint8_t, 3> color{};
   std::uint32_t channel{};
   std::uint32_t sender_flower{}, bubble_region{}, bubble_flower{}, level{};
   std::optional<core::Vec2> bubble_position;
@@ -72,7 +73,7 @@ struct Consumer {
     if (id == server_command::notice) {
       Message message;
       message.text = reader.cstring();
-      (void)reader.take(3);
+      for (auto& component : message.color) component = reader.u8();
       if (apply) messages.push_back(std::move(message));
     } else if (id == 76) {
       Message message;
@@ -829,6 +830,34 @@ void cross_map_channels(const std::filesystem::path& path) {
   require(bob->consumer.has("nearby-again"), "Nearby chat did not resume after moving back in range");
   require(bob->consumer.message("nearby-again").bubble_position.has_value(),
           "Overhead bubbles must resume when the sender's flower returns to the projection");
+
+  auto offline = named(sessions, guests, "Offline");
+  offline->session.disconnect();
+  Client pooled(sessions);
+  pooled.resume(alice->connection_token);
+  clear({alice.get(), bob.get(), remote.get()});
+  const std::string notice = "global-system-notice 中文\nsecond line";
+  const std::array<std::uint8_t, 3> color{18, 171, 239};
+  require(sessions.broadcast_notice(notice, color) == 3,
+          "A global notice must count online logical clients, excluding offline and pooled sockets");
+  pooled.poll();
+  require(!pooled.consumer.has(notice), "A pooled non-publisher received a duplicate notice");
+  alice->poll(false);
+  drain({bob.get(), remote.get()});
+  for (const auto* client : {alice.get(), bob.get(), remote.get()}) {
+    const auto& message = client->consumer.message(notice);
+    require(client->consumer.count(notice) == 1 && !message.chat && message.color == color,
+            "Opcode 78 lost its RGB bytes or failed to reach a different map exactly once");
+  }
+  pooled.consumer = alice->consumer;
+  alice->session.disconnect();
+  pooled.poll();
+  require(pooled.consumer.count(notice) == 1,
+          "Publisher handoff displayed an already consumed system notice again");
+  Client returned(sessions);
+  returned.identify(offline->identity);
+  returned.poll();
+  require(!returned.consumer.has(notice), "A global notice was retained for an offline account");
 }
 void distant_guild_members(const std::filesystem::path& path) {
   florr::store::Guests guests(path);

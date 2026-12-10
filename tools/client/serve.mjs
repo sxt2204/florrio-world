@@ -82,7 +82,9 @@ export async function startWorldHost({
         route,
       );
     const adminWrite =
-      !staticOnly && ['PATCH', 'PUT'].includes(request.method) && route.startsWith('/world/admin/');
+      !staticOnly &&
+      ['PATCH', 'PUT', 'POST'].includes(request.method) &&
+      route.startsWith('/world/admin/');
     if (!['GET', 'HEAD'].includes(request.method) && !testPost && !accountPost && !adminWrite) {
       response.writeHead(405).end();
       return;

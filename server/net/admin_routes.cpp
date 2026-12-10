@@ -189,7 +189,8 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     }
     return error(404, "unknown-route");
   }
-  if (method != "PATCH" && method != "PUT") {
+  const bool notice = route == "/world/admin/notices" && method == "POST";
+  if (method != "PATCH" && method != "PUT" && !notice) {
     return error(405, "method-not-allowed");
   }
   if (body.size() > 131072) {
@@ -200,6 +201,26 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
   }
   try {
     const auto input = core::parse_json(body);
+    if (notice) {
+      const auto& message = input.at("message").as_string();
+      const auto& color = input.at("color").as_string();
+      if (color.size() != 7 || color.front() != '#') {
+        return error(400, "invalid-color");
+      }
+      std::uint32_t rgb{};
+      const auto [end, ec] = std::from_chars(color.data() + 1, color.data() + color.size(), rgb, 16);
+      if (ec != std::errc{} || end != color.data() + color.size()) {
+        return error(400, "invalid-color");
+      }
+      try {
+        const auto recipients = sessions.broadcast_notice(
+            message, {static_cast<std::uint8_t>(rgb >> 16),
+                      static_cast<std::uint8_t>(rgb >> 8), static_cast<std::uint8_t>(rgb)});
+        return {200, "{\"recipients\":" + std::to_string(recipients) + "}"};
+      } catch (const std::invalid_argument&) {
+        return error(400, "invalid-notice");
+      }
+    }
     const auto version = version_of(input);
     if (route == "/world/admin/settings" && method == "PUT") {
       return mutation_result(

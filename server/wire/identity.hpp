@@ -150,13 +150,13 @@ inline std::vector<std::uint8_t> profile_command(std::string_view token,
 }
 
 // f2357 command notice: original system-message consumer (UTF-8 C string + RGB).
-// Used for explicit feedback on requests outside the W1 implementation.
-inline std::vector<std::uint8_t> notice_command(std::string_view message) {
-  if (message.size() > 512) {
-    throw std::runtime_error("Oversized server notice");
+inline std::vector<std::uint8_t> notice_command(
+    std::string_view message, std::array<std::uint8_t, 3> color = {255, 210, 120}) {
+  if (message.size() > 512 || message.find('\0') != std::string_view::npos) {
+    throw std::runtime_error("Invalid server notice");
   }
   return Writer{}.varuint(protocol::server_command::notice)
-      .cstring(message).u8(255).u8(210).u8(120).bytes;
+      .cstring(message).u8(color[0]).u8(color[1]).u8(color[2]).bytes;
 }
 
 // f4902 transport disconnect + reason. 4 is kProtocolError. Restrict to reasons which

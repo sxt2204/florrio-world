@@ -90,7 +90,52 @@ test(
           .status,
         403,
       );
+      const notice = { message: '全局通知\nAdmin announcement', color: '#12AbEf' };
+      for (const [token, status] of [['', 401], ['a'.repeat(64), 401], [admin.token, 403]]) {
+        assert.equal(
+          (await request('notices', { method: 'POST', body: notice, token })).status,
+          status,
+        );
+      }
       sql(database, 'UPDATE guests SET is_admin=1 WHERE token=?', [admin.token]);
+      for (const body of [notice, { ...notice, message: 'a'.repeat(512), color: '#000000' }]) {
+        const response = await request('notices', { method: 'POST', body });
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { recipients: 0 });
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+      }
+      for (const body of [
+        '{',
+        {},
+        { message: 'missing color' },
+        { color: '#ffffff' },
+        { ...notice, message: '' },
+        { ...notice, message: ' \n ' },
+        { ...notice, message: 'a'.repeat(513) },
+        { ...notice, message: '中'.repeat(171) },
+        { ...notice, message: 'before\0after' },
+        { ...notice, message: 'before\u001bafter' },
+        { ...notice, message: '\ud800' },
+        { ...notice, message: 42 },
+        { ...notice, color: '#12345g' },
+        { ...notice, color: '#fff' },
+        { ...notice, color: '123456' },
+        { ...notice, color: '#1234567' },
+        { ...notice, color: [18, 171, 239] },
+      ]) {
+        assert.equal((await request('notices', { method: 'POST', body })).status, 400);
+      }
+      assert.equal(
+        (
+          await request('notices', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: notice,
+          })
+        ).status,
+        415,
+      );
+      assert.equal((await request('settings', { method: 'POST', body: {} })).status, 405);
       const initialSettings = await (await request('settings')).json();
       assert.deepEqual(initialSettings, { version: '0', allowGuests: true });
       assert.equal(
@@ -293,6 +338,7 @@ test(
       );
       sql(database, 'UPDATE guests SET is_admin=0 WHERE token=?', [admin.token]);
       assert.equal((await request('users')).status, 403);
+      assert.equal((await request('notices', { method: 'POST', body: notice })).status, 403);
       assert.equal((await request('settings', { method: 'PUT', body: settings })).status, 403);
       assert.deepEqual(await policy(), { allowGuests: false });
       assert.equal(

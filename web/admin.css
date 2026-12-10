@@ -102,7 +102,8 @@ p {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 button {
@@ -138,7 +139,8 @@ button.icon {
   flex: 0 0 36px;
 }
 input,
-select {
+select,
+textarea {
   border: 1px solid #cbd3ce;
   background: white;
   border-radius: 4px;
@@ -148,8 +150,15 @@ select {
   min-width: 0;
   max-width: 100%;
 }
+textarea {
+  height: auto;
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.6;
+}
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid #bb9535;
@@ -160,6 +169,7 @@ input:invalid:not(:placeholder-shown) {
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 28px;
   border-bottom: 1px solid #d9dfdb;
 }
@@ -444,9 +454,45 @@ fieldset {
   background: #fbefef;
 }
 #starter-view,
+#notices-view,
 #settings-view {
   max-width: 840px;
   padding: 28px 0;
+}
+.notice-content {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+#notice-length {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.notice-colors {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+#notice-color {
+  width: 48px;
+  padding: 3px;
+  cursor: pointer;
+}
+#notice-color-hex {
+  width: 106px;
+  font-family: ui-monospace, monospace;
+}
+#notice-preview {
+  min-height: 80px;
+  padding: 16px;
+  margin-top: 8px;
+  background: #303431;
+  color: #ffd278;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
 }
 .guest-setting {
   margin-top: 24px;
@@ -510,6 +556,9 @@ fieldset {
   }
   main {
     padding: 24px 14px;
+  }
+  .tabs {
+    gap: 16px;
   }
   .sync {
     gap: 6px;

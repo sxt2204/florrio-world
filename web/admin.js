@@ -20,6 +20,7 @@ const state = {
   authorized: false,
   loading: false,
   saving: false,
+  sendingNotice: false,
 };
 const errors = {
   'invalid-token': '当前账号未登录或已失效，请先在同一地址登录游戏。',
@@ -31,6 +32,8 @@ const errors = {
   'invalid-level': '等级超出可用范围。',
   'unknown-user': '用户不存在。',
   'admin-unavailable': '管理服务暂时不可用，请重试。',
+  'invalid-notice': '通知须为 1 至 512 字节的有效文本，不能只含空白或包含控制字符。',
+  'invalid-color': '请填写 #RRGGBB 格式的颜色。',
 };
 
 function message(id, text, error = false) {
@@ -378,8 +381,68 @@ $('settings-form').addEventListener('submit', async (event) => {
   }
 });
 
+function updateNotice() {
+  const text = $('notice-message').value;
+  const bytes = new TextEncoder().encode(text).length;
+  const invalidText = !text.trim() || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(text);
+  const validColor = /^#[0-9a-fA-F]{6}$/.test($('notice-color-hex').value);
+  $('notice-length').textContent = `${bytes} / 512 字节`;
+  $('notice-message').setCustomValidity(
+    bytes > 512 || (text && invalidText) ? errors['invalid-notice'] : '',
+  );
+  $('notice-preview').textContent = text || '通知预览';
+  $('notice-preview').style.color = $('notice-color').value;
+  $('send-notice').disabled = state.sendingNotice || invalidText || bytes > 512 || !validColor;
+}
+$('notice-message').addEventListener('input', () => {
+  message('notice-status', '');
+  updateNotice();
+});
+$('notice-color').addEventListener('input', () => {
+  $('notice-color-hex').value = $('notice-color').value;
+  message('notice-status', '');
+  updateNotice();
+});
+$('notice-color-hex').addEventListener('input', () => {
+  const color = $('notice-color-hex').value;
+  if (/^#[0-9a-fA-F]{6}$/.test(color)) $('notice-color').value = color;
+  message('notice-status', '');
+  updateNotice();
+});
+$('notice-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (state.sendingNotice || !$('notice-form').reportValidity()) return;
+  state.sendingNotice = true;
+  $('notice-fields').disabled = true;
+  updateNotice();
+  message('notice-status', '');
+  try {
+    const result = await api('notices', {
+      method: 'POST',
+      body: JSON.stringify({
+        message: $('notice-message').value,
+        color: $('notice-color-hex').value,
+      }),
+    });
+    message(
+      'notice-status',
+      result.recipients
+        ? `已发送至 ${result.recipients} 位在线玩家。`
+        : '当前没有在线玩家，未发送通知。',
+    );
+    if (result.recipients) $('notice-message').value = '';
+  } catch (error) {
+    message('notice-status', error.message, true);
+  } finally {
+    state.sendingNotice = false;
+    $('notice-fields').disabled = false;
+    updateNotice();
+  }
+});
+updateNotice();
+
 function switchTab(view) {
-  for (const name of ['users', 'starter', 'settings']) {
+  for (const name of ['users', 'starter', 'notices', 'settings']) {
     $(`${name}-view`).hidden = name !== view;
     $(`${name}-tab`).setAttribute('aria-pressed', String(name === view));
   }
@@ -388,6 +451,7 @@ function switchTab(view) {
 }
 $('users-tab').addEventListener('click', () => switchTab('users'));
 $('starter-tab').addEventListener('click', () => switchTab('starter'));
+$('notices-tab').addEventListener('click', () => switchTab('notices'));
 $('settings-tab').addEventListener('click', () => switchTab('settings'));
 $('search').addEventListener('input', renderUsers);
 $('online-only').addEventListener('change', renderUsers);
