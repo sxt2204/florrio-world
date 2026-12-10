@@ -772,9 +772,10 @@ void WorldInstance::update_petals(double dt) {
             if ((other_body->position - owner->position).length() > radius) {
               continue;
             }
-            spawn_drop(Petal::basic, Rarity::super, other_body->position, other.life);
+            const auto quantity = base_drop_multiplier();
+            spawn_drop(Petal::basic, Rarity::super, other_body->position, other.life, quantity);
             ++granted;
-            record("champion-grant", slot.entity, slot.owner_life, other_body->position, 1,
+            record("champion-grant", slot.entity, slot.owner_life, other_body->position, quantity,
                    "champion-crown");
           }
           slot.attack_timer = elapsed_ + 60.0;

@@ -108,6 +108,9 @@ void WorldInstance::set_catalog(std::shared_ptr<const WorldCatalog> catalog) {
   }
   catalog_ = std::move(catalog);
 }
+std::uint32_t WorldInstance::base_drop_multiplier() const {
+  return base_drop_multiplier_handler_ ? std::max(1u, base_drop_multiplier_handler_()) : 1u;
+}
 const PetalDefinition& WorldInstance::petal_definition(Petal kind) const {
   if (!catalog_) {
     throw std::logic_error("WorldInstance has no content catalog");

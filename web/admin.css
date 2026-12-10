@@ -497,6 +497,12 @@ fieldset {
 .guest-setting {
   margin-top: 24px;
 }
+#settings-fields .level-row {
+  margin-top: 24px;
+}
+#base-drop-multiplier {
+  width: 140px;
+}
 .starter-heading p {
   margin: 9px 0 20px;
 }

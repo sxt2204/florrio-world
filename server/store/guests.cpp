@@ -274,6 +274,10 @@ constexpr char migration_17[] =
     "allow_guests INTEGER NOT NULL CHECK(allow_guests IN(0,1)));"
     "INSERT INTO world_settings(id,version,allow_guests) VALUES(1,0,1);";
 
+constexpr char migration_18[] =
+    "ALTER TABLE world_settings ADD COLUMN base_drop_multiplier INTEGER NOT NULL DEFAULT 1 "
+    "CHECK(typeof(base_drop_multiplier)='integer' AND base_drop_multiplier BETWEEN 1 AND 4294967295);";
+
 bool administrator(sqlite3* db, const std::string& token) {
   Statement query(db, "SELECT is_admin FROM guests WHERE token=?1");
   query.text(db, 1, token);
@@ -430,7 +434,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 17) {
+    if (schema > 18) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -442,7 +446,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 17) {
+    if (schema > 18) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -528,6 +532,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_17);
       record_migration(db_, 17, migration_17);
       execute(db_, "PRAGMA user_version=17");
+    }
+    if (schema < 18) {
+      execute(db_, migration_18);
+      record_migration(db_, 18, migration_18);
+      execute(db_, "PRAGMA user_version=18");
     }
     migration.commit();
   } catch (...) {
@@ -823,25 +832,33 @@ StarterGrant Guests::starter_grant() const {
 
 WorldSettings Guests::world_settings() const {
   std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT version,allow_guests FROM world_settings WHERE id=1");
+  Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier "
+                       "FROM world_settings WHERE id=1");
   if (query.step(db_) != SQLITE_ROW) {
     throw std::runtime_error("Missing world settings");
   }
   return {static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 0)),
-          sqlite3_column_int(query.value, 1) != 0};
+          sqlite3_column_int(query.value, 1) != 0,
+          static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 2))};
 }
 
 AdminResult Guests::admin_update_settings(const std::string& actor, std::uint64_t version,
-                                          bool allow_guests) {
+                                          bool allow_guests, std::int64_t base_drop_multiplier) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   if (!administrator(db_, actor)) {
     return {false, "admin-required"};
   }
-  Statement update(db_, "UPDATE world_settings SET allow_guests=?1,version=version+1 WHERE id=1 "
-                        "AND version=?2 AND version<9223372036854775807");
+  if (base_drop_multiplier < 1 ||
+      base_drop_multiplier > std::numeric_limits<std::uint32_t>::max()) {
+    return {false, "invalid-drop-multiplier"};
+  }
+  Statement update(db_, "UPDATE world_settings SET allow_guests=?1,base_drop_multiplier=?2,"
+                        "version=version+1 WHERE id=1 "
+                        "AND version=?3 AND version<9223372036854775807");
   update.integer(db_, 1, allow_guests);
-  update.integer(db_, 2, static_cast<std::int64_t>(version));
+  update.integer(db_, 2, base_drop_multiplier);
+  update.integer(db_, 3, static_cast<std::int64_t>(version));
   update.step(db_);
   if (sqlite3_changes(db_) != 1) {
     return {false, "version-conflict"};

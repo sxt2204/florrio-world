@@ -49,7 +49,7 @@ async function assertLayout() {
   const layout = await adminPage.evaluate(() => {
     const controls = [
       ...document.querySelectorAll(
-        '#user-editor input, #user-editor select, #user-editor button, #starter-view input, #starter-view select, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, .filters input',
+        '#user-editor input, #user-editor select, #user-editor button, #starter-view input, #starter-view select, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, #settings-view input, #settings-view button, .filters input',
       ),
     ];
     return {
@@ -294,13 +294,28 @@ try {
   await adminPage.locator('#settings-tab').click();
   await adminPage.locator('#settings-fields:not([disabled])').waitFor();
   assert.ok(await adminPage.locator('#allow-guests').isChecked());
+  const multiplierInput = adminPage.locator('#base-drop-multiplier');
+  assert.equal(await multiplierInput.inputValue(), '1');
+  for (const invalid of ['', '0', '-1', '1.5', '4294967296']) {
+    await multiplierInput.fill(invalid);
+    assert.equal(await multiplierInput.evaluate((input) => input.checkValidity()), false);
+  }
+  await multiplierInput.fill('5');
+  assert.equal(await adminPage.locator('#settings-dirty').innerText(), '有未保存修改');
   await adminPage.locator('#allow-guests').uncheck();
   withDatabase((db) => db.exec('UPDATE world_settings SET version=version+1'));
   await adminPage.locator('#save-settings').click();
   await adminPage.locator('#settings-status.error').waitFor();
   assert.equal(await adminPage.locator('#allow-guests').isChecked(), false);
+  assert.equal(await multiplierInput.inputValue(), '5');
   assert.equal(
     withDatabase((db) => db.prepare('SELECT allow_guests FROM world_settings').get().allow_guests),
+    1,
+  );
+  assert.equal(
+    withDatabase(
+      (db) => db.prepare('SELECT base_drop_multiplier FROM world_settings').get().base_drop_multiplier,
+    ),
     1,
   );
   await adminPage.locator('#reload-settings').click();
@@ -309,9 +324,18 @@ try {
     Boolean,
     'Reload guest policy conflict',
   );
+  assert.equal(await multiplierInput.inputValue(), '1');
   await adminPage.locator('#allow-guests').uncheck();
+  await multiplierInput.fill('5');
   await adminPage.locator('#save-settings').click();
   await adminPage.getByText('全局设置已保存。', { exact: true }).waitFor();
+  assert.equal(await multiplierInput.inputValue(), '5');
+  assert.equal(
+    withDatabase(
+      (db) => db.prepare('SELECT base_drop_multiplier FROM world_settings').get().base_drop_multiplier,
+    ),
+    5,
+  );
   for (const width of [1440, 390, 360]) {
     await adminPage.setViewportSize({ width, height: 900 });
     await assertLayout();
@@ -375,7 +399,7 @@ try {
   const guest = await observedPage(browser, host.url);
   await guest.context.close();
   checks.push(
-    'guest setting handles conflicts, fits desktop and mobile, and re-enables anonymous startup',
+    'global settings validate and persist the base drop multiplier, preserve conflicted drafts, fit desktop and mobile, and re-enable anonymous startup',
   );
 
   await observed.context.close();

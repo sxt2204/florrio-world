@@ -34,6 +34,7 @@ const errors = {
   'admin-unavailable': '管理服务暂时不可用，请重试。',
   'invalid-notice': '通知须为 1 至 512 字节的有效文本，不能只含空白或包含控制字符。',
   'invalid-color': '请填写 #RRGGBB 格式的颜色。',
+  'invalid-drop-multiplier': '掉落基础倍率须为至少 1 的整数。',
 };
 
 function message(id, text, error = false) {
@@ -274,6 +275,7 @@ async function loadSettings() {
   try {
     state.settings = await api('settings');
     $('allow-guests').checked = state.settings.allowGuests;
+    $('base-drop-multiplier').value = state.settings.baseDropMultiplier;
     $('settings-dirty').textContent = '';
     message('settings-status', '');
     return true;
@@ -371,6 +373,7 @@ $('settings-form').addEventListener('submit', async (event) => {
       body: JSON.stringify({
         version: state.settings.version,
         allowGuests: $('allow-guests').checked,
+        baseDropMultiplier: Number($('base-drop-multiplier').value),
       }),
     });
     if (await loadSettings()) message('settings-status', '全局设置已保存。');
@@ -460,6 +463,7 @@ $('reload-user').addEventListener('click', () => state.user && loadUser(state.us
 $('reload-starter').addEventListener('click', loadStarter);
 $('reload-settings').addEventListener('click', loadSettings);
 $('allow-guests').addEventListener('change', () => dirty('settings'));
+$('base-drop-multiplier').addEventListener('input', () => dirty('settings'));
 $('add-user-item').addEventListener('click', () => addRow('user'));
 $('add-starter-item').addEventListener('click', () => addRow('starter'));
 $('level').addEventListener('input', () => dirty('user'));

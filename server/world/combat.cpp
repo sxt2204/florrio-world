@@ -2296,20 +2296,22 @@ void WorldInstance::settle_deaths() {
     erase_entity(id);
     std::size_t dropped = 0;
     bool capacity_reached{};
+    const auto base_rolls = base_drop_multiplier();
     for (const auto& [account, recipient_life] : recipients) {
-      std::uint32_t quantity = 1;
+      std::uint32_t multiplier = 1;
       if (account.valid()) {
         if (client_rarity(rarity) <= client_rarity(Rarity::ultra) && drop_multiplier_handler_) {
-          quantity = std::clamp(drop_multiplier_handler_(account), 1u, 3u);
+          multiplier = std::clamp(drop_multiplier_handler_(account), 1u, 3u);
         }
-        // Legendary Clover rolls once per rewarded mob and adds one copy to
-        // each successful drop, including when the daily Bonus is active.
+        // Legendary Clover rolls once per rewarded mob and adds one attempt
+        // per base copy, alongside the daily Bonus.
         const auto extra_chance = player_stats(recipient_life).extra_drop_chance;
         if (extra_chance > 0 &&
             rng_.unit(core::RngStream::effects) < std::clamp(extra_chance, 0.0, 1.0)) {
-          ++quantity;
+          ++multiplier;
         }
       }
+      const auto rolls = static_cast<std::uint64_t>(base_rolls) * multiplier;
       std::optional<Rarity> magic_cap;
       for (const auto& slot : petal_slots_) {
         if (slot.owner_life == recipient_life && slot.kind == Petal::orb &&
@@ -2317,19 +2319,24 @@ void WorldInstance::settle_deaths() {
           magic_cap = slot.rarity;
       }
       for (const auto& loot : definition.drops) {
-        const auto reward = loot.reward(rarity, rng_.unit(core::RngStream::effects), magic_cap);
-        if (!reward) continue;
-        if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
-          record("drop-capacity", id, life, position, 0, "mob-death");
-          capacity_reached = true;
-          break;
+        // Base multiplier and personal Bonus both add independent rolls,
+        // including misses, rarity selection and Orb conversions.
+        for (std::uint64_t roll = 0; roll < rolls; ++roll) {
+          if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
+            record("drop-capacity", id, life, position, 0, "mob-death");
+            capacity_reached = true;
+            break;
+          }
+          const auto reward = loot.reward(rarity, rng_.unit(core::RngStream::effects), magic_cap);
+          if (!reward) continue;
+          const double angle = static_cast<double>(dropped++) * 2.4;
+          const auto nearby = position + core::Vec2{std::cos(angle), std::sin(angle)} * 24;
+          const auto drop_position = dropped == 1 || map_->blocked(nearby, 12) ? position : nearby;
+          const auto drop = spawn_drop(reward->first, reward->second, drop_position, recipient_life);
+          profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
+          record("drop-created", drop, recipient_life, drop_position, 1, "mob-death", id, account);
         }
-        const double angle = static_cast<double>(dropped++) * 2.4;
-        const auto nearby = position + core::Vec2{std::cos(angle), std::sin(angle)} * 24;
-        const auto drop_position = dropped == 1 || map_->blocked(nearby, 12) ? position : nearby;
-        const auto drop = spawn_drop(reward->first, reward->second, drop_position, recipient_life, quantity);
-        profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
-        record("drop-created", drop, recipient_life, drop_position, quantity, "mob-death", id, account);
+        if (capacity_reached) break;
       }
       if (capacity_reached) break;
     }

@@ -199,6 +199,18 @@
               <label class="checkbox guest-setting">
                 <input id="allow-guests" type="checkbox" />是否允许游客
               </label>
+              <div class="level-row">
+                <label for="base-drop-multiplier">掉落基础倍率</label>
+                <input
+                  id="base-drop-multiplier"
+                  type="number"
+                  min="1"
+                  max="4294967295"
+                  step="1"
+                  value="1"
+                  required
+                />
+              </div>
               <div class="save-row">
                 <span id="settings-dirty" class="muted"></span>
                 <button id="reload-settings" type="button">重新载入</button>

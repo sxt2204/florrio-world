@@ -133,6 +133,8 @@ struct Host {
     instance.set_squad_handler([this](auto account) { return sessions.reward_squad(account); });
     instance.set_drop_multiplier_handler(
         [this](auto account) { return sessions.drop_multiplier(account); });
+    instance.set_base_drop_multiplier_handler(
+        [this] { return guests.world_settings().base_drop_multiplier; });
     instance.set_checkpoint_handler([this](auto account, const auto& progress) {
       return sessions.commit_checkpoint(account, progress);
     });

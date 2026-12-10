@@ -27,7 +27,7 @@ function sql(database, query, values = []) {
 }
 
 test(
-  'admin HTTP authorization, profile edits, starter grants and guest policy',
+  'admin HTTP authorization, profile edits, starter grants, guest policy and drop multiplier',
   { timeout: 60000 },
   async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'world-admin-http-'));
@@ -137,18 +137,22 @@ test(
       );
       assert.equal((await request('settings', { method: 'POST', body: {} })).status, 405);
       const initialSettings = await (await request('settings')).json();
-      assert.deepEqual(initialSettings, { version: '0', allowGuests: true });
+      assert.deepEqual(initialSettings, {
+        version: '0',
+        allowGuests: true,
+        baseDropMultiplier: 1,
+      });
       assert.equal(
         (
           await request('settings', {
             method: 'PUT',
-            body: { version: initialSettings.version, allowGuests: false },
+            body: { version: initialSettings.version, allowGuests: false, baseDropMultiplier: 5 },
           })
         ).status,
         200,
       );
       const settings = await (await request('settings')).json();
-      assert.deepEqual(settings, { version: '1', allowGuests: false });
+      assert.deepEqual(settings, { version: '1', allowGuests: false, baseDropMultiplier: 5 });
       assert.deepEqual(await policy(), { allowGuests: false });
       assert.equal(
         (await request('settings', { method: 'PUT', body: initialSettings })).status,
@@ -164,6 +168,9 @@ test(
         { version: 1, allowGuests: true },
         { version: '-1', allowGuests: true },
         { version: '9223372036854775807', allowGuests: true },
+        ...[undefined, null, false, '2', 0, -1, 1.5, 4294967296, 1e100, [], {}].map(
+          (baseDropMultiplier) => ({ ...settings, allowGuests: true, baseDropMultiplier }),
+        ),
       ]) {
         assert.equal((await request('settings', { method: 'PUT', body })).status, 400);
       }

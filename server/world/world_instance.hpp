@@ -524,6 +524,10 @@ class WorldInstance {
   void set_drop_multiplier_handler(DropMultiplierHandler handler) {
     drop_multiplier_handler_ = std::move(handler);
   }
+  using BaseDropMultiplierHandler = std::function<std::uint32_t()>;
+  void set_base_drop_multiplier_handler(BaseDropMultiplierHandler handler) {
+    base_drop_multiplier_handler_ = std::move(handler);
+  }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
   // A host supplies a fresh namespace for drop and defeat keys on each boot. Tests use the
@@ -583,6 +587,7 @@ class WorldInstance {
   [[nodiscard]] std::vector<SpawnAreaStatus> spawn_area_status() const;
 
  private:
+  [[nodiscard]] std::uint32_t base_drop_multiplier() const;
   const PetalDefinition& petal_definition(Petal kind) const;
   const MobDefinition& mob_definition(Mob kind) const;
   [[nodiscard]] const PetalRarityRules* definition_for_rarity(Petal kind, Rarity rarity) const;
@@ -771,6 +776,7 @@ class WorldInstance {
   MobDefeatHandler mob_defeat_handler_;
   SquadHandler squad_handler_;
   DropMultiplierHandler drop_multiplier_handler_;
+  BaseDropMultiplierHandler base_drop_multiplier_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;
   double next_defeat_commit_{};
   std::string drop_epoch_;

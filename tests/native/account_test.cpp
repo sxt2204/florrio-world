@@ -180,7 +180,9 @@ void migration(const std::filesystem::path& path) {
                 guests.inventory(token).size() == 2 && guests.equipment(token).size() == 5 &&
                 !guests.account_token("OldAccount", "example-password").success &&
                 guests.register_account("NewAccount", "example-password").success &&
-                guests.world_settings().allow_guests && scalar(path, "PRAGMA user_version") == 17 &&
+                guests.world_settings().allow_guests &&
+                guests.world_settings().base_drop_multiplier == 1 &&
+                scalar(path, "PRAGMA user_version") == 18 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
             "Schema 14 migration must preserve existing accounts without inventing passwords");
   }
@@ -189,6 +191,61 @@ void migration(const std::filesystem::path& path) {
               scalar(path, "SELECT count(*) FROM pragma_foreign_key_check") == 0 &&
               scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
           "Password migration must be durable and idempotent");
+}
+void drop_settings_migration(const std::filesystem::path& path) {
+  std::string account;
+  {
+    florr::store::Guests guests(path);
+    account = guests.identify("").token;
+    require(guests.world_settings().base_drop_multiplier == 1 &&
+                guests.admin_update_settings(account, 0, false, 5).error == "admin-required",
+            "Drop settings must default to one and require an administrator");
+    execute(path, "UPDATE guests SET is_admin=1");
+    require(guests.admin_update_settings(account, 0, false, 5).committed &&
+                guests.world_settings().base_drop_multiplier == 5 &&
+                !guests.world_settings().allow_guests &&
+                guests.admin_update_settings(account, 0, true, 2).error == "version-conflict",
+            "Global drop settings must share the policy's atomic version check");
+    for (const std::int64_t invalid : {-1LL, 0LL, 4294967296LL}) {
+      require(guests.admin_update_settings(account, 1, true, invalid).error ==
+                  "invalid-drop-multiplier" &&
+                  guests.world_settings().version == 1 &&
+                  guests.world_settings().base_drop_multiplier == 5 &&
+                  !guests.world_settings().allow_guests,
+              "Invalid multipliers must preserve the entire settings row");
+    }
+    for (const auto* invalid : {"0", "-1", "1.5", "NULL", "4294967296"}) {
+      bool rejected{};
+      try {
+        execute(path, (std::string("UPDATE world_settings SET base_drop_multiplier=") + invalid).c_str());
+      } catch (const std::runtime_error&) {
+        rejected = true;
+      }
+      require(rejected && guests.world_settings().base_drop_multiplier == 5,
+              "The database must enforce positive integer drop multipliers");
+    }
+  }
+  execute(path, "ALTER TABLE world_settings DROP COLUMN base_drop_multiplier;"
+                "DELETE FROM schema_migrations WHERE version=18; PRAGMA user_version=17;");
+  {
+    florr::store::Guests migrated(path);
+    require(migrated.has_account(account) && migrated.is_admin(account) &&
+                migrated.world_settings().version == 1 &&
+                !migrated.world_settings().allow_guests &&
+                migrated.world_settings().base_drop_multiplier == 1 &&
+                scalar(path, "PRAGMA user_version") == 18 &&
+                scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
+            "Schema 17 upgrades must default to 1x and preserve policy, version and accounts");
+    require(migrated.admin_update_settings(account, 1, false, 4294967295LL).committed &&
+                migrated.world_settings().base_drop_multiplier == 4294967295u &&
+                migrated.admin_update_settings(account, 2, false, 7).committed,
+            "Drop multipliers must retain their full unsigned range without truncation");
+  }
+  florr::store::Guests reopened(path);
+  require(reopened.world_settings().base_drop_multiplier == 7 &&
+              reopened.world_settings().version == 3 && !reopened.world_settings().allow_guests &&
+              scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
+          "Drop settings must persist across an idempotent reopen");
 }
 void routes(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
@@ -237,6 +294,7 @@ int main() {
     registration(temporary.path / "registration.sqlite");
     concurrent_registration(temporary.path / "race.sqlite");
     migration(temporary.path / "migration.sqlite");
+    drop_settings_migration(temporary.path / "drop-settings.sqlite");
     routes(temporary.path / "routes.sqlite");
     std::cout << "Account registration, passwords, token lookup and migration passed\n";
   } catch (const std::exception& error) {

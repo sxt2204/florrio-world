@@ -13,6 +13,8 @@
 #include <filesystem>
 #include <iostream>
 #include <limits>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <thread>
 
@@ -387,37 +389,57 @@ struct RewardFixture {
     require(!world.profile(target), "Reward test mob did not die");
   }
 };
-void reward_quantities() {
-  RewardFixture plain, bonus;
-  bonus.world.set_drop_multiplier_handler([](auto account) {
-    return account == core::AccountId(1) ? 3u : 1u;
-  });
-  std::size_t checked{};
+std::shared_ptr<w::WorldCatalog> reward_catalog() {
+  auto content = std::make_shared<w::WorldCatalog>(*catalog());
+  auto& rock = const_cast<w::MobDefinition&>(content->mob(w::Mob::rock));
+  rock.drops.clear();
+  for (const auto kind : {w::Petal::basic, w::Petal::rose}) {
+    w::MobDropDefinition loot;
+    loot.petal = kind;
+    for (auto& row : loot.chances) {
+      row[0] = .5;
+      row[1] = .5;
+    }
+    rock.drops.push_back(loot);
+  }
+  return content;
+}
+
+void reward_rolls() {
+  const auto content = reward_catalog();
   for (const auto rarity : {w::Rarity::common, w::Rarity::ultra, w::Rarity::super}) {
+    RewardFixture plain(content), bonus(content);
+    bonus.world.set_drop_multiplier_handler([](auto account) {
+      return account == core::AccountId(1) ? 3u : 1u;
+    });
     for (int kill = 0; kill < 8; ++kill) {
       plain.kill(rarity);
       bonus.kill(rarity);
-      require(plain.world.drops().size() == bonus.world.drops().size(),
-              "Bonus must multiply quantities without adding loot rolls");
-      for (; checked < plain.world.drops().size(); ++checked) {
-        const auto& a = plain.world.drops()[checked];
-        const auto& b = bonus.world.drops()[checked];
-        require(a.kind == b.kind && a.rarity == b.rarity && a.owner == b.owner &&
-                    b.count == (rarity != w::Rarity::super && b.owner == bonus.life(1) ? 3u : 1u),
-                "Bonus changed loot rarity/rolls, affected Super mobs or leaked to a squad member");
-      }
     }
+    for (const auto account : {1u, 2u}) {
+      const auto count = std::count_if(bonus.world.drops().begin(), bonus.world.drops().end(),
+          [&](const auto& drop) { return drop.owner == bonus.life(account); });
+      require(count == (account == 1 && rarity != w::Rarity::super ? 48 : 16),
+              "Bonus must add independent rolls for its owner within the normal rarity range");
+    }
+    require(std::all_of(bonus.world.drops().begin(), bonus.world.drops().end(),
+                [](const auto& drop) { return drop.count == 1; }) &&
+                plain.defeats.size() == bonus.defeats.size() &&
+                std::equal(plain.defeats.begin(), plain.defeats.end(), bonus.defeats.begin(),
+                    [](const auto& a, const auto& b) { return a.experience == b.experience; }),
+            "Bonus must produce individual drops and preserve every recipient's normal XP");
   }
-  require(checked > 0 && plain.defeats.size() == bonus.defeats.size() &&
-              std::equal(plain.defeats.begin(), plain.defeats.end(), bonus.defeats.begin(),
-                  [](const auto& a, const auto& b) { return a.experience == b.experience; }),
-          "Bonus must preserve every recipient's normal XP");
 
-  // Force the catalog's existing Legendary Clover probability to one so the
-  // interaction test does not depend on a lucky random sample.
-  auto content = std::make_shared<w::WorldCatalog>(*catalog());
+  // Force Clover and both drop types to succeed so the interaction is exact.
   auto& clover = const_cast<w::PetalDefinition&>(content->petal(w::Petal::clover));
   clover.rarities[w::Rarity::legendary]->attributes["extra_drop_chance"] = 1;
+  auto& rock = const_cast<w::MobDefinition&>(content->mob(w::Mob::rock));
+  for (auto& loot : rock.drops) {
+    for (auto& row : loot.chances) {
+      row.fill(0);
+      row[0] = 1;
+    }
+  }
   RewardFixture clover_bonus(content);
   w::Loadout loadout{};
   loadout[0] = {w::Petal::clover, w::Rarity::legendary};
@@ -425,17 +447,97 @@ void reward_quantities() {
   clover_bonus.world.step(.05);
   require(clover_bonus.world.player_stats(clover_bonus.life(1)).extra_drop_chance == 1,
           "Clover test probability did not take effect");
+  clover_bonus.world.set_base_drop_multiplier_handler([] { return 3u; });
   clover_bonus.world.set_drop_multiplier_handler([](auto) { return 2u; });
-  bool checked_clover{};
-  for (int kill = 0; kill < 8; ++kill) {
-    clover_bonus.kill(w::Rarity::common);
+  clover_bonus.kill(w::Rarity::common);
+  for (const auto account : {1u, 2u}) {
+    const auto count = std::count_if(clover_bonus.world.drops().begin(), clover_bonus.world.drops().end(),
+        [&](const auto& drop) { return drop.owner == clover_bonus.life(account); });
+    require(count == (account == 1 ? 18 : 12),
+            "Clover must add one independent roll per base copy alongside the 2x Bonus");
   }
-  for (const auto& drop : clover_bonus.world.drops()) {
-    const auto owner = drop.owner == clover_bonus.life(1);
-    require(drop.count == (owner ? 3u : 2u), "Clover must add one copy to a 2x Bonus");
-    checked_clover |= owner;
+  require(std::all_of(clover_bonus.world.drops().begin(), clover_bonus.world.drops().end(),
+              [](const auto& drop) { return drop.count == 1; }),
+          "Clover and Bonus must not clone the rarity of a single successful roll");
+}
+
+void base_drop_rolls() {
+  auto content = reward_catalog();
+  constexpr std::uint32_t multiplier = 64;
+  for (const auto rarity : {w::Rarity::common, w::Rarity::ultra, w::Rarity::super}) {
+    RewardFixture plain(content), multiplied(content);
+    multiplied.world.set_base_drop_multiplier_handler([] { return multiplier; });
+    multiplied.world.set_drop_multiplier_handler([](auto account) {
+      return account == core::AccountId(1) ? 3u : 1u;
+    });
+    plain.kill(rarity);
+    multiplied.kill(rarity);
+    require(plain.world.drops().size() == 4 &&
+                multiplied.world.drops().size() == multiplier * (rarity == w::Rarity::super ? 4 : 8),
+            "Every petal type must roll base times the recipient's Bonus independently");
+    using Key = std::pair<core::LifeId, w::Petal>;
+    std::map<Key, std::size_t> counts;
+    std::map<Key, std::set<w::Rarity>> rarities;
+    std::set<std::string> keys;
+    for (const auto& drop : multiplied.world.drops()) {
+      const Key key{drop.owner, drop.kind};
+      ++counts[key];
+      rarities[key].insert(drop.rarity);
+      keys.insert(drop.key);
+      require(drop.count == 1, "Base times Bonus must create individual independent drops");
+    }
+    require(counts.size() == 4 && keys.size() == multiplied.world.drops().size(),
+            "Independent base drops must keep private ownership and distinct pickup keys");
+    for (const auto& [key, count] : counts) {
+      const auto bonus = rarity != w::Rarity::super && key.first == multiplied.life(1) ? 3u : 1u;
+      require(count == multiplier * bonus && rarities.at(key).size() == 2,
+              "Each petal must roll independent rarities instead of cloning one sampled rarity");
+    }
+    require(plain.defeats.size() == multiplied.defeats.size() &&
+                std::equal(plain.defeats.begin(), plain.defeats.end(), multiplied.defeats.begin(),
+                    [](const auto& a, const auto& b) { return a.experience == b.experience; }),
+            "Base drop multipliers must preserve normal mob XP and defeat counts");
   }
-  require(checked_clover, "No Clover reward was checked");
+  RewardFixture live(content);
+  std::uint32_t configured = 5;
+  live.world.set_base_drop_multiplier_handler([&] { return configured; });
+  live.world.set_drop_multiplier_handler([](auto) { return 2u; });
+  live.kill(w::Rarity::common);
+  require(live.world.drops().size() == 40, "5x base and 2x Bonus must roll ten times per petal");
+  configured = 1;
+  live.kill(w::Rarity::common);
+  require(live.world.drops().size() == 48,
+          "Changing the base multiplier must take effect on the next death");
+
+  auto& rock = const_cast<w::MobDefinition&>(content->mob(w::Mob::rock));
+  for (auto& loot : rock.drops) {
+    for (auto& row : loot.chances) {
+      row[0] = .25;
+      row[1] = .25;
+    }
+  }
+  RewardFixture misses(content);
+  misses.world.set_base_drop_multiplier_handler([] { return multiplier; });
+  misses.kill(w::Rarity::common);
+  for (const auto account : {1u, 2u}) {
+    for (const auto kind : {w::Petal::basic, w::Petal::rose}) {
+      const auto count = std::count_if(misses.world.drops().begin(), misses.world.drops().end(),
+          [&](const auto& drop) { return drop.owner == misses.life(account) && drop.kind == kind; });
+      require(count > 0 && count < multiplier,
+              "Each base roll must retain its independent chance to miss");
+    }
+  }
+  RewardFixture environmental(content);
+  environmental.world.set_base_drop_multiplier_handler([] { return multiplier; });
+  const auto target = environmental.world.spawn_mob(w::Mob::rock, {4096, 4096}, 30, 100);
+  environmental.world.profile(target)->health = 0;
+  environmental.world.step(.05);
+  require(!environmental.world.drops().empty() &&
+              std::all_of(environmental.world.drops().begin(), environmental.world.drops().end(),
+                  [](const auto& drop) { return !drop.owner.valid() && drop.count == 1; }),
+          "Environmental loot must use independent public base rolls");
+  require(environmental.world.drops().size() > 2,
+          "The global multiplier must also affect unattributed public loot");
 }
 
 void account_rewards(const std::filesystem::path& path) {
@@ -501,7 +603,8 @@ int main(int argc, char** argv) {
     upgrade_thirteen(temporary.path / "migration.sqlite");
     wire_boundaries();
     session_activation(temporary.path / "session.sqlite");
-    reward_quantities();
+    reward_rolls();
+    base_drop_rolls();
     account_rewards(temporary.path / "rewards.sqlite");
     std::cout << "Bonus store, wire, session and reward tests passed\n";
     return 0;

@@ -285,6 +285,7 @@ void retry_keys_and_overlapping_pickups() {
 void reward_capacities() {
   Fixture drops{1, 2, 3, 4};
   drops.squad({1, 2, 3, 4});
+  drops.world.set_base_drop_multiplier_handler([] { return 5u; });
   for (std::size_t index = 0; index + 1 < w::maximum_drops; ++index)
     drops.world.spawn_drop(w::Petal::basic, w::Rarity::common, {6000, 6000});
   for (unsigned kill = 0; kill < 24; ++kill) drops.damage(1, drops.mob(), 100);
@@ -296,6 +297,7 @@ void reward_capacities() {
 
   Fixture entities{1, 2, 3, 4};
   entities.squad({1, 2, 3, 4});
+  entities.world.set_base_drop_multiplier_handler([] { return 5u; });
   const auto target = entities.mob();
   entities.damage(1, target, 1);
   while (entities.world.bodies().size() < w::maximum_entities)

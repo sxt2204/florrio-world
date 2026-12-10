@@ -67,6 +67,7 @@ struct StarterGrant {
 struct WorldSettings {
   std::uint64_t version{};
   bool allow_guests{true};
+  std::uint32_t base_drop_multiplier{1};
 };
 
 struct AdminResult {
@@ -194,7 +195,7 @@ class Guests {
   AdminResult admin_update_starter(const std::string& actor, std::uint64_t version,
                                    const std::vector<InventoryEntry>& inventory);
   AdminResult admin_update_settings(const std::string& actor, std::uint64_t version,
-                                    bool allow_guests);
+                                    bool allow_guests, std::int64_t base_drop_multiplier);
   [[nodiscard]] bool has_passkey(const std::string& token) const;
   [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
   bool add_passkey(const Passkey& credential);
