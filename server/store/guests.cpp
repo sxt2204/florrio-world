@@ -1812,6 +1812,9 @@ std::string member_guild(sqlite3* db, const std::string& account) {
   return query.step(db) == SQLITE_ROW ? column_text(query.value, 0) : std::string{};
 }
 std::optional<Guild> read_guild(sqlite3* db, const std::string& id) {
+  if (id.empty()) {
+    return std::nullopt;
+  }
   Statement query(db, "SELECT id,name,tag,motd,leader FROM guilds WHERE id=?1");
   query.text(db, 1, id);
   if (query.step(db) != SQLITE_ROW) return std::nullopt;
@@ -1907,6 +1910,17 @@ std::optional<Guild> Guests::guild(const std::string& token) const {
   std::lock_guard lock(mutex_);
   return read_guild(db_, member_guild(db_, token));
 }
+std::string Guests::guild_tag(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT g.tag FROM guild_members m JOIN guilds g ON g.id=m.guild_id "
+                       "WHERE m.account=?1");
+  query.text(db_, 1, token);
+  return query.step(db_) == SQLITE_ROW ? column_text(query.value, 0) : std::string{};
+}
+std::uint64_t Guests::guild_revision() const {
+  std::lock_guard lock(mutex_);
+  return guild_revision_;
+}
 std::optional<Guild> Guests::guild_invite(const std::string& token) const {
   std::lock_guard lock(mutex_);
   Statement query(db_, "SELECT guild_id FROM guild_invites WHERE account=?1 AND "
@@ -1937,6 +1951,7 @@ SocialResult Guests::create_guild(const std::string& actor, const std::string& n
   Statement clear(db_, "DELETE FROM guild_invites WHERE account=?1");
   clear.text(db_, 1, actor); clear.step(db_);
   transaction.commit();
+  ++guild_revision_;
   return {true, {}};
 }
 SocialResult Guests::invite_guild(const std::string& actor, const std::string& target,
@@ -1986,6 +2001,7 @@ SocialResult Guests::accept_guild(const std::string& actor) {
   Statement clear(db_, "DELETE FROM guild_invites WHERE account=?1");
   clear.text(db_, 1, actor); clear.step(db_);
   transaction.commit();
+  ++guild_revision_;
   return {true, {}};
 }
 SocialResult Guests::leave_guild(const std::string& actor) {
@@ -2002,6 +2018,7 @@ SocialResult Guests::leave_guild(const std::string& actor) {
     erase.text(db_, 1, actor); erase.step(db_);
   }
   transaction.commit();
+  ++guild_revision_;
   return {true, {}};
 }
 SocialResult Guests::kick_guild(const std::string& actor, const std::string& target) {
@@ -2015,6 +2032,7 @@ SocialResult Guests::kick_guild(const std::string& actor, const std::string& tar
   Statement erase(db_, "DELETE FROM guild_members WHERE account=?1");
   erase.text(db_, 1, target); erase.step(db_);
   transaction.commit();
+  ++guild_revision_;
   return {true, {}};
 }
 SocialResult Guests::transfer_guild(const std::string& actor, const std::string& target) {

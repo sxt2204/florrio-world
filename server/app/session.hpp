@@ -198,6 +198,11 @@ class Sessions {
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   // A queued defeat can still commit after its logical session expires.
   std::map<core::AccountId, std::string> known_accounts_;
+  struct GuildTagCache {
+    std::uint64_t tick{}, revision{};
+    std::map<std::string, std::string> tags;
+  };
+  std::map<core::WorldInstanceId, GuildTagCache> guild_tag_cache_;
   std::uint64_t next_connection_{1}, next_group_{1};
   struct Squad {
     std::uint64_t id{};

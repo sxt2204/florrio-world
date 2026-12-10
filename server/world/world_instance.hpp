@@ -112,6 +112,8 @@ struct EntityProfile {
   // excluded when recovering control velocity for the next contact impulse.
   core::Vec2 knockback_displacement;
   core::Vec2 previous_position;
+  core::Vec2 reachable_position;
+  double reachable_radius{-1};
   double lifetime{};
   double next_action_time{};
   std::optional<std::pair<Mob, Rarity>> killer_mob;
@@ -225,6 +227,7 @@ struct MobBrain {
   // Wild summons belong to one spawning mob, independently of petal owners.
   core::EntityId summoner;
   Mob summoner_kind{Mob::none};
+  std::vector<core::EntityId> summons;
   double hatch_at{};
   double hatch_time{};
   double lay_pause_until{};

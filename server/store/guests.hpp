@@ -256,6 +256,8 @@ class Guests {
   [[nodiscard]] std::optional<std::string> account_by_name(const std::string& name) const;
   [[nodiscard]] std::optional<std::string> account_by_public_id(const std::string& id) const;
   [[nodiscard]] std::optional<Guild> guild(const std::string& token) const;
+  [[nodiscard]] std::string guild_tag(const std::string& token) const;
+  [[nodiscard]] std::uint64_t guild_revision() const;
   [[nodiscard]] std::optional<Guild> guild_invite(const std::string& token) const;
   SocialResult create_guild(const std::string& actor, const std::string& name,
                             const std::string& tag);
@@ -274,6 +276,7 @@ class Guests {
  private:
   sqlite3* db_{};
   mutable std::mutex mutex_;
+  std::uint64_t guild_revision_{};
   bool ensure_starter_locked(const std::string& token);
 };
 }  // namespace florr::store

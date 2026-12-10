@@ -2215,7 +2215,12 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
       }
     }
   }
-  mob_brains_.erase(entity);
+  if (const auto brain = mob_brains_.find(entity); brain != mob_brains_.end()) {
+    if (const auto parent = mob_brains_.find(brain->second.summoner); parent != mob_brains_.end()) {
+      std::erase(parent->second.summons, entity);
+    }
+    mob_brains_.erase(brain);
+  }
   interest_index_state_ = InterestIndex::unavailable;
   if (const auto found = profiles_.find(entity); found != profiles_.end()) {
     const auto& value = found->second;

@@ -119,13 +119,24 @@ void WorldInstance::resolve_body_collisions(double dt) {
   const double retained_per_travel = std::exp(exponent) / (.125 * -std::expm1(exponent));
   // Repair external attachment/teleport writes independently of contact response.
   std::vector<core::EntityId> misplaced;
-  for (const auto& [id, value] : profiles_) {
+  for (auto& [id, value] : profiles_) {
     if (!solid(value) || value.projectile_attached) {
       continue;
     }
     const auto* body = store_.find(id);
-    if (body && body->alive && !map_->reachable(body->position, value.radius)) {
+    if (!body || !body->alive) {
+      continue;
+    }
+    // The map is immutable. Stationary bodies with unchanged clearance do not
+    // need the same navigation and wall sweeps on every tick.
+    if (value.reachable_radius == value.radius && value.reachable_position == body->position) {
+      continue;
+    }
+    if (!map_->reachable(body->position, value.radius)) {
       misplaced.push_back(id);
+    } else {
+      value.reachable_position = body->position;
+      value.reachable_radius = value.radius;
     }
   }
   // Only a repair needs an index of all solids, including bodies excluded
@@ -149,6 +160,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
                                      mob_underground(id))) {
       value->knockback_displacement += *point - body->position;
       body->position = *point;
+      value->reachable_position = *point;
+      value->reachable_radius = value->radius;
       entity_index_.update(id.slot, core::aabb_around(*point, value->radius));
     } else if (value->kind == EntityKind::mob) {
       erase_entity(id);
@@ -409,9 +422,12 @@ std::uint32_t WorldInstance::flower_appearance(core::LifeId life) const {
   // Frozen f874 -> f633 uses component 1 +12, independently of the loadout
   // descriptors. f633's factories identify these masks (e.g. 4 -> type 17,
   // 16 -> type 43, 16384 -> type 100). See combat-projection.md.
+  if (petals_disabled(life)) {
+    return 0;
+  }
   std::uint32_t flags = 0;
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || !petal_enabled(slot) || petals_disabled(life)) {
+    if (slot.owner_life != life || !petal_enabled(slot)) {
       continue;
     }
     switch (slot.kind) {

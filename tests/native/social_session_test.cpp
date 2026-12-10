@@ -859,6 +859,85 @@ void cross_map_channels(const std::filesystem::path& path) {
   returned.poll();
   require(!returned.consumer.has(notice), "A global notice was retained for an offline account");
 }
+std::vector<std::string> guild_tag_updates(const std::vector<Bytes>& frames) {
+  std::vector<std::string> result;
+  for (const auto& frame : frames) {
+    wire::Reader reader(frame);
+    if (reader.u8() != transport::world_snapshot) {
+      continue;
+    }
+    (void)reader.varuint();
+    (void)reader.varuint();
+    (void)reader.varuint();
+    wire::Reader projection(reader.take(reader.varuint()));
+    const auto deleted = projection.varuint();
+    (void)projection.take(transport::snapshot_deletion_prefix_bytes + deleted * 4 +
+                          transport::snapshot_entity_prefix_bytes);
+    const auto first = projection.u32();
+    if (!first || projection.u8() != wire::protocol::entity_header::xor_mask ||
+        projection.varuint() != wire::protocol::tags::end ||
+        (projection.varuint() ^ wire::protocol::tags::xor_mask) !=
+            wire::protocol::entity_field::name_metadata) {
+      continue;
+    }
+    // Guild tags have their own snapshot, containing only metadata updates.
+    for (;;) {
+      result.push_back(projection.cstring());
+      require(projection.varuint() == wire::protocol::tags::end, "Guild tag has extra fields");
+      if (!projection.u32()) {
+        break;
+      }
+      require(projection.u8() == wire::protocol::entity_header::xor_mask &&
+                  projection.varuint() == wire::protocol::tags::end &&
+                  (projection.varuint() ^ wire::protocol::tags::xor_mask) ==
+                      wire::protocol::entity_field::name_metadata,
+              "Guild tag snapshot contains another component");
+    }
+    require(projection.empty(), "Guild tag snapshot contains trailing bytes");
+  }
+  return result;
+}
+
+void guild_tag_cache_invalidation(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
+      std::filesystem::path(WORLD_SOURCE_ROOT) / "data/catalog/catalog.json"));
+  world::WorldInstance garden(core::WorldInstanceId(1), map("garden"), 1, catalog);
+  app::Sessions sessions(guests, &garden);
+  auto alice = named(sessions, guests, "Alice");
+  auto bob = named(sessions, guests, "Bobby");
+  alice->control(client_command::ready, {1});
+  bob->control(client_command::ready, {1});
+  garden.enqueue_fixture("empty");
+  garden.step(.06);
+  alice->poll();
+  bob->poll();
+  const auto tick = garden.tick();
+  const auto expect = [&](const std::string& tag) {
+    for (auto* client : {alice.get(), bob.get()}) {
+      require(guild_tag_updates(client->poll()) == std::vector<std::string>{tag},
+              "Every observer must receive the changed guild tag in the same simulation tick");
+    }
+  };
+  require(guests.create_guild(alice->identity, "Flowers", "FL").committed, "Tag create fixture");
+  expect("FL");
+  require(guests.invite_guild(alice->identity, bob->identity).committed &&
+              guests.accept_guild(bob->identity).committed,
+          "Tag join fixture");
+  expect("FL");
+  require(guests.kick_guild(alice->identity, bob->identity).committed, "Tag kick fixture");
+  expect("");
+  require(guests.leave_guild(alice->identity).committed, "Tag dissolve fixture");
+  expect("");
+  require(garden.tick() == tick, "Guild tag invalidation must not rely on advancing the world");
+  // Another connection has no shared in-memory revision. The next tick must
+  // still refresh both positive and absent cached memberships.
+  florr::store::Guests other(path);
+  require(other.create_guild(bob->identity, "Others", "OT").committed, "External tag fixture");
+  garden.step(.06);
+  expect("OT");
+}
+
 void distant_guild_members(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
@@ -1009,6 +1088,7 @@ int main() {
     replaced_document(temporary.path / "replacement.sqlite");
     automatic_squads(temporary.path / "automatic.sqlite");
     cross_map_channels(temporary.path / "maps.sqlite");
+    guild_tag_cache_invalidation(temporary.path / "guild-tags.sqlite");
     distant_guild_members(temporary.path / "guild-minimap.sqlite");
     distant_squad_and_transfer_replay(temporary.path / "minimap-transfer.sqlite");
     std::cout << "Social channels, membership, validation, duplicate requests and pooled replay passed\n";

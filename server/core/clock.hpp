@@ -72,8 +72,8 @@ class ManualWallClock final : public WallClock {
 // engineering default until the matching original-server behaviour is
 // recovered; the rules package marks each one with its status.
 struct Intervals {
-  Nanoseconds simulation_step{milliseconds(50)};
-  Nanoseconds publish{milliseconds(100)};
+  Nanoseconds simulation_step{milliseconds(60)};
+  Nanoseconds publish{milliseconds(60)};
   Nanoseconds ai{milliseconds(100)};
   Nanoseconds save_batch{milliseconds(5000)};
 };

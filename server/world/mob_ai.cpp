@@ -296,6 +296,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     }
     child_brain.summoner = entity;
     child_brain.summoner_kind = mob.mob;
+    brain.summons.push_back(spawned);
     child_brain.attack_timer = elapsed_ + 0.6;
     child_brain.trail_timer = elapsed_ + 0.5;
     child_brain.summon_timer = elapsed_ + 1.0;
@@ -356,10 +357,9 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     }
     if (released < total) return;
     bool alive = false;
-    for (const auto& [child_id, child_brain] : mob_brains_) {
+    for (const auto child_id : brain.summons) {
       const auto* child = profile(child_id);
-      if (child && child->mob == Mob::fire_ant_soldier && child->health > 0 &&
-          child_brain.summoner == entity) {
+      if (child && child->mob == Mob::fire_ant_soldier && child->health > 0) {
         alive = true;
         break;
       }
@@ -391,10 +391,11 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     } else if (!dead && elapsed_ + 1e-9 >= brain.summon_timer) {
       brain.summon_timer = elapsed_ + brain.behavior->mechanic("flySpawnIntervalSeconds", 10);
       int alive = 0;
-      for (const auto& [child_id, child_brain] : mob_brains_) {
+      for (const auto child_id : brain.summons) {
         const auto* child = profile(child_id);
-        if (child && child->health > 0 && child->mob == Mob::fly &&
-            child_brain.summoner == entity) ++alive;
+        if (child && child->health > 0 && child->mob == Mob::fly) {
+          ++alive;
+        }
       }
       if (alive < brain.behavior->mechanic("maxConcurrentFlies", 3) &&
           released < brain.behavior->mechanic("maxTotalFlies", 6) &&
@@ -472,12 +473,13 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     // Only workers from this hole answer damage to it; unrelated wild workers
     // and the population belonging to another hole stay neutral.
     if (brain.target.valid() && elapsed_ - brain.last_damage_time < 0.25) {
-      for (auto& [child_id, child_brain] : mob_brains_) {
+      for (const auto child_id : brain.summons) {
         const auto* child = profile(child_id);
-        if (child && child->mob == Mob::ant_worker && child_brain.summoner == entity) {
-          child_brain.target = brain.target;
-          child_brain.aggro = true;
-          child_brain.memory_until = elapsed_ + default_aggro_memory;
+        const auto child_brain = mob_brains_.find(child_id);
+        if (child && child->mob == Mob::ant_worker && child_brain != mob_brains_.end()) {
+          child_brain->second.target = brain.target;
+          child_brain->second.aggro = true;
+          child_brain->second.memory_until = elapsed_ + default_aggro_memory;
         }
       }
     }
@@ -491,8 +493,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
   if (summon->summon_kind == Mob::none) {
     return;
   }
-  // A capped mother still waits for the next laying attempt. Otherwise every
-  // capped Queen scans the entire mob population on each simulation tick.
+  // A capped mother still waits for the next laying attempt.
   if (!brain.egg_pending) {
     brain.summon_timer =
         elapsed_ + std::max(1.0, summon->interval_seconds > 0
@@ -519,11 +520,13 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
           ? summon->maximum
           : std::max(1, static_cast<int>(brain.behavior->mechanic("maxSummons", 4)));
   int alive = 0;
-  for (const auto& [child_id, child_brain] : mob_brains_) {
+  for (const auto child_id : brain.summons) {
     const auto* child = profile(child_id);
-    if (child && child->health > 0 && child_brain.summoner == entity &&
+    if (child && child->health > 0 &&
         (child->mob == summon->summon_kind ||
-         (mob.mob == Mob::ant_queen && child->mob == Mob::ant_soldier))) ++alive;
+         (mob.mob == Mob::ant_queen && child->mob == Mob::ant_soldier))) {
+      ++alive;
+    }
   }
   if (alive >= maximum) {
     brain.egg_pending = false;
@@ -581,6 +584,9 @@ bool WorldInstance::hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placeme
   brain.behavior = &catalog_->mob_behavior(Mob::ant_soldier);
   brain.summoner = parent;
   brain.summoner_kind = Mob::ant_queen;
+  if (const auto mother = mob_brains_.find(parent); mother != mob_brains_.end()) {
+    mother->second.summons.push_back(soldier);
+  }
   brain.home = home;
   brain.hatch_time = elapsed_;
   erase_entity(egg);

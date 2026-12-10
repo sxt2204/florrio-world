@@ -599,6 +599,12 @@ void Sessions::chat_command(LogicalSession& state, std::string_view message) {
 
 LogicalSession::PendingProjection Sessions::project_guild_tags(LogicalSession& state) {
   LogicalSession::PendingProjection result;
+  auto& cache = guild_tag_cache_[state.world ? state.world->id() : core::WorldInstanceId{}];
+  const auto tick = state.world ? state.world->tick() : 0;
+  const auto revision = guests_.guild_revision();
+  if (cache.tick != tick || cache.revision != revision) {
+    cache = {tick, revision, {}};
+  }
   std::set<std::uint32_t> visible;
   for (const auto& [entity, value] : state.last_entities) {
     if (value.kind != world::EntityKind::player) continue;
@@ -606,8 +612,13 @@ LogicalSession::PendingProjection Sessions::project_guild_tags(LogicalSession& s
     const auto handle = state.wire_handles.find(entity);
     if (identity == known_accounts_.end() || handle == state.wire_handles.end()) continue;
     visible.insert(handle->second);
-    const auto guild = guests_.guild(identity->second);
-    const std::string tag = guild ? guild->tag : "";
+    // Include absent guilds: crowded views otherwise repeat the same SQL read
+    // once per observer. Membership writes invalidate this publish-tick cache.
+    auto tag_entry = cache.tags.find(identity->second);
+    if (tag_entry == cache.tags.end()) {
+      tag_entry = cache.tags.emplace(identity->second, guests_.guild_tag(identity->second)).first;
+    }
+    const auto& tag = tag_entry->second;
     const auto previous = state.guild_tag_projection.find(handle->second);
     if ((previous != state.guild_tag_projection.end() && previous->second != tag) ||
         (previous == state.guild_tag_projection.end() && !tag.empty())) {

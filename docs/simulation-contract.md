@@ -72,11 +72,16 @@ G2 已恢复两个比例（`data/rules/rules.json`）：
 
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
-| `simulation.stepMs` | 50 | 沿用 W1 宿主计时器 |
-| `publish.intervalMs` | 100 | W1 投影节奏 |
+| `simulation.stepMs` | 60 | 2026-12-10 按性能预算调整的本地固定步长 |
+| `publish.intervalMs` | 60 | 每个模拟步发布一次 |
 | `ai.intervalMs` | 100 | G2 生态占位节奏 |
 | `save.batchIntervalMs` | 5000 | W5 才定义真正事务边界 |
 | `simulation.maxCatchUpSteps` | 8 | 单次最多追赶 8 步 |
+
+60 ms 是当前性能配置，不是恢复出的原服常数。非线性花瓣弹簧每个模拟步执行一次，
+改变步长会改变固定步长轨迹；录像回归仍采用捕获的原生 dt，不以 60 ms 替换。
+此前 Desert 校准文档中的 30/30 ms 启动证据描述当时配置。变更与复测见
+[性能修复记录](../reports/world-performance-fixes-2026-12-10.md)。
 
 ## 4. 数值
 

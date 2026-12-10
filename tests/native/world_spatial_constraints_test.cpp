@@ -233,10 +233,20 @@ void small_mobs_keep_their_wall_clearance() {
   instance->step(.03);
   check(instance->map().reachable(instance->bodies().find(sealed)->position, 14),
         "actual inaccessible placements still receive repair");
+  instance->bodies().find(fly)->position = {800, 500};
+  instance->step(.06);
+  check(instance->map().reachable(instance->bodies().find(fly)->position, 14),
+        "an external teleport invalidates stationary-body clearance");
+  instance->bodies().find(fly)->position = legal;
+  instance->step(.06);
+  instance->profile(fly)->radius = 25;
+  instance->step(.06);
+  check(instance->map().reachable(instance->bodies().find(fly)->position, 25),
+        "growing a stationary body invalidates its previous clearance");
 }
 
 void steering_uses_retained_contact_velocity() {
-  for (const double dt : {.015, .03, .05}) {
+  for (const double dt : {.015, .03, .05, .06}) {
     auto instance = world();
     const auto* owner = instance->players().find_account(core::AccountId(1));
     instance->enqueue_loadout(owner->account, {});

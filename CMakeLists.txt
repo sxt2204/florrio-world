@@ -98,6 +98,15 @@ add_executable(
 target_compile_definitions(world_host_dev PRIVATE WORLD_DEVELOPMENT=1)
 target_link_libraries(world_host_dev PRIVATE world_server world_boost_headers)
 
+option(WORLD_BUILD_BENCHMARKS "Build the native world performance benchmark" OFF)
+if(WORLD_BUILD_BENCHMARKS)
+  add_executable(world_benchmark tools/performance/world_benchmark.cpp)
+  target_link_libraries(world_benchmark PRIVATE world_server)
+  target_compile_definitions(
+    world_benchmark PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
   add_executable(world_core_test tests/native/core_test.cpp)

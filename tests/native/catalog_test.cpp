@@ -234,9 +234,9 @@ int main() {
 
     // The rules package must declare every cadence it is used for, and unknown
     // values must stay explicitly absent instead of becoming zero.
-    check(identity.intervals.simulation_step == core::milliseconds(30),
+    check(identity.intervals.simulation_step == core::milliseconds(60),
           "simulation step from rules");
-    check(identity.intervals.publish == core::milliseconds(30), "publish cadence from rules");
+    check(identity.intervals.publish == core::milliseconds(60), "publish cadence from rules");
     check(identity.rules.numeric_parameter("combat.attack_radius") == 130,
           "host rules retain the calibrated Desert attack radius");
     check(identity.intervals.save_batch == core::milliseconds(5000), "save cadence from rules");
@@ -275,8 +275,9 @@ int main() {
           "startup record collision count");
     check(startup.at("coordinateScale").at("tileToSimulation").as_string() == "MEASURED",
           "startup record records the measured coordinate scale");
-    check(startup.at("simulation").at("stepMs").as_integer() == 30,
-          "startup record cadence");
+    check(startup.at("simulation").at("stepMs").as_integer() == 60 &&
+              startup.at("simulation").at("publishMs").as_integer() == 60,
+          "startup record simulation and publish cadence");
     check(startup.at("client").at("manifestSha256").as_string() ==
               identity.client.manifest_sha256,
           "startup record client manifest digest");

@@ -1892,14 +1892,17 @@ void WorldInstance::apply_health_changes() {
                                : value->mob == Mob::ant_queen ? Mob::ant_soldier
                                                             : Mob::none;
           if (defender != Mob::none) {
-            for (auto& [child_id, child_brain] : mob_brains_) {
+            for (const auto child_id : brain.summons) {
               const auto* child = profile(child_id);
+              const auto child_brain = mob_brains_.find(child_id);
               if (!child || child->mob != defender || child->health <= 0 ||
-                  child_brain.summoner != target->id) continue;
-              child_brain.aggro = true;
-              child_brain.provoked = true;
-              child_brain.memory_until = elapsed_ + aggro_memory_seconds;
-              child_brain.target = provoker;
+                  child_brain == mob_brains_.end()) {
+                continue;
+              }
+              child_brain->second.aggro = true;
+              child_brain->second.provoked = true;
+              child_brain->second.memory_until = elapsed_ + aggro_memory_seconds;
+              child_brain->second.target = provoker;
             }
           }
         }

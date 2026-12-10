@@ -538,6 +538,7 @@ double world_interest_radius(const LogicalSession& state) {
 std::vector<world::WorldEntityView> world_interest_entities(const LogicalSession& state,
                                                          core::Vec2 center) {
   auto entities = state.world->entities_in_interest(center, world_interest_radius(state));
+  const auto interest_count = entities.size();
   // Native squad/guild minimap references need flower transforms beyond vision.
   for (const auto* accounts : {&state.squad_accounts, &state.guild_accounts}) {
     for (const auto account : *accounts) {
@@ -547,16 +548,19 @@ std::vector<world::WorldEntityView> world_interest_entities(const LogicalSession
       }
     }
   }
+  const bool added_flowers = entities.size() != interest_count;
   std::erase_if(entities, [&](const auto& entity) {
     return entity.kind == world::EntityKind::drop && entity.owner_life.valid() &&
            entity.owner_life != state.life;
   });
-  std::sort(entities.begin(), entities.end(), [](const auto& first, const auto& second) {
-    return first.id < second.id;
-  });
-  entities.erase(std::unique(entities.begin(), entities.end(), [](const auto& first, const auto& second) {
-    return first.id == second.id;
-  }), entities.end());
+  if (added_flowers) {
+    std::sort(entities.begin(), entities.end(),
+              [](const auto& first, const auto& second) { return first.id < second.id; });
+    entities.erase(
+        std::unique(entities.begin(), entities.end(),
+                    [](const auto& first, const auto& second) { return first.id == second.id; }),
+        entities.end());
+  }
   return entities;
 }
 std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_region = false) {
