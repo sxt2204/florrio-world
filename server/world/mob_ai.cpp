@@ -1217,14 +1217,7 @@ void WorldInstance::update_mobs(double dt) {
   for (const auto egg : hatchlings) {
     hatch_ant_egg(egg, &placement);
   }
-  const auto hostile_target = [&](const EntityProfile& candidate) {
-    if (!is_hostile_mob_body(candidate)) return false;
-    if (candidate.mob != Mob::none) {
-      const auto allegiance = catalog_->mob_behavior(candidate.mob).aggro;
-      if (allegiance == MobAggro::ally || allegiance == MobAggro::npc) return false;
-    }
-    return true;
-  };
+  std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
   std::vector<core::EntityId> summoned_targets;
   std::vector<core::EntityId> honey_targets;
   for (const auto& [entity, candidate] : profiles_) {
@@ -1425,7 +1418,7 @@ void WorldInstance::update_mobs(double dt) {
       const auto* target_profile = profile(brain.target);
       const bool valid = target_profile && target_profile->health > 0 &&
                          visible_target(brain.target, *target_profile) &&
-                         (friendly ? hostile_target(*target_profile)
+                         (friendly ? summon_target(mob, *target_profile, summon_squads)
                                    : target_profile->kind == EntityKind::player ||
                                          (target_profile->kind == EntityKind::mob &&
                                           target_profile->owner.valid()) ||
@@ -1548,7 +1541,7 @@ void WorldInstance::update_mobs(double dt) {
         }
         const auto* candidate_profile = profile(other.id);
         if (!candidate_profile || candidate_profile->health <= 0 ||
-            !hostile_target(*candidate_profile)) {
+            !summon_target(mob, *candidate_profile, summon_squads)) {
           return;
         }
         const double distance = (other.position - body->position).length();

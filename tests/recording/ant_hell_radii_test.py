@@ -1,7 +1,9 @@
 """Sanitized real Ant-Hell full records, independent of local capture files."""
 
 import json
+import math
 from pathlib import Path
+import struct
 import unittest
 
 from tools.recording.entities import full_record
@@ -38,8 +40,8 @@ class AntHellRadiiTest(unittest.TestCase):
             with self.subTest(sid=sample['sid'], rarity=sample['rarity']):
                 simulation = mobs[sample['mobType']]['simulation']
                 scale = multipliers[sample['rarity']]
-                if sample['mobFlags'] & 1:
-                    scale *= 0.25
+                if sample['mobFlags'] & 1 and sample['mobType'] != 18:
+                    scale = struct.unpack('<f', struct.pack('<f', math.cbrt(scale)))[0]
                 if sample['mobType'] == 1:
                     self.assertGreaterEqual(sample['expectedRadius'], simulation['radiusMin'] * scale)
                     self.assertLessEqual(sample['expectedRadius'], simulation['radiusMax'] * scale)

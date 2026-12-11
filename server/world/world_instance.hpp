@@ -644,6 +644,8 @@ class WorldInstance {
     core::EntityId placed{};
     core::EntityId anchor{};
     std::vector<core::EntityId> summons;
+    // Keep an existing petal as the phase anchor when an Egg shell returns.
+    bool entering_orbit{};
     bool disabled{};
     bool mimic{};
   };
@@ -662,7 +664,7 @@ class WorldInstance {
                   core::Vec2 position, bool swapped);
   [[nodiscard]] unsigned petal_copies(core::LifeId life, Petal kind, Rarity rarity,
                                        std::size_t slot) const;
-  void space_equipped_petals(core::LifeId life, double phase);
+  void space_equipped_petals(core::LifeId life, double phase, bool preserve_phase = false);
   core::EntityId materialize_petal(PetalSlot& slot);
   void break_petal(core::EntityId entity, std::string cause, core::QuadTree* placement = nullptr);
   void remove_petal_summons(PetalSlot& slot);
@@ -722,6 +724,9 @@ class WorldInstance {
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,
                     double radius, bool force);
   void update_knockback(double dt);
+  [[nodiscard]] bool summon_target(
+      const EntityProfile& summon, const EntityProfile& candidate,
+      std::map<core::AccountId, std::vector<core::AccountId>>& squads) const;
   void resolve_contacts(double dt);
   void apply_health_changes();
   void settle_deaths();

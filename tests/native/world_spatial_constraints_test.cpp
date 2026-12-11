@@ -177,6 +177,143 @@ void body_contact_response() {
         "legacy impulse does not continue through the movement integrator");
 }
 
+void summon_body_contacts() {
+  const auto ready = [] {
+    auto instance = world();
+    instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+    instance->step(.001);
+    instance->enqueue_loadout(core::AccountId(1), {});
+    instance->enqueue_loadout(core::AccountId(2), {});
+    instance->step(.001);
+    for (const auto account : {core::AccountId(1), core::AccountId(2)}) {
+      const auto* player = instance->players().find_account(account);
+      instance->bodies().find(player->body)->position = {100, account.value() == 1 ? 100.0 : 600.0};
+      instance->profile(player->body)->knockback = {};
+    }
+    return instance;
+  };
+  const auto add = [](w::WorldInstance& instance, w::Mob kind, core::Vec2 position,
+                      double radius, core::AccountId account) {
+    const auto entity = instance.spawn_mob(kind, position, radius, 1000000);
+    auto* profile = instance.profile(entity);
+    profile->owner = account;
+    if (account.valid()) {
+      profile->owner_life = instance.players().find_account(account)->life;
+    }
+    profile->damage = 0;
+    profile->status.shock_until = instance.elapsed() + 100;
+    return entity;
+  };
+  // Ordinary siblings meet at their collision radii in Garden-3 and Ant-Hell.
+  // The native changelog exempts mobs belonging to other squad members.
+  for (const double dt : {.015, .03, .05, .06}) {
+    for (const auto kind : {w::Mob::beetle, w::Mob::ant_soldier, w::Mob::square}) {
+      for (int relation = 0; relation < 4; ++relation) {
+        auto instance = ready();
+        const auto other_owner = relation == 0 ? core::AccountId(1)
+                                 : relation == 3 ? core::AccountId{} : core::AccountId(2);
+        if (relation == 2) {
+          instance->set_squad_handler([](core::AccountId) {
+            return std::vector{core::AccountId(1), core::AccountId(2)};
+          });
+        }
+        const auto first = add(*instance, w::Mob::beetle, {300, 300}, 10, core::AccountId(1));
+        const auto second = add(*instance, kind, {325, 300}, 20, other_owner);
+        instance->profile(first)->knockback = {100, 0};
+        instance->step(dt);
+        const double retained = 100 * std::pow(.992, 1000 * dt);
+        const auto a = instance->profile(first)->knockback;
+        const auto b = instance->profile(second)->knockback;
+        if (relation == 2) {
+          check((instance->bodies().find(first)->position -
+                 core::Vec2{300 + .125 * (100 - retained), 300}).length() < 1e-8 &&
+                    instance->bodies().find(second)->position == core::Vec2{325, 300} &&
+                    (a - core::Vec2{retained, 0}).length() < 1e-8 && b == core::Vec2{},
+                "other squad members' summons must phase without exchanging velocity");
+        } else {
+          check(std::abs((instance->bodies().find(second)->position -
+                          instance->bodies().find(first)->position).length() - 30) < 1e-8 &&
+                    a.x < 0 && b.x > 0 && a.y == 0 && b.y == 0,
+                "ordinary summons must separate from siblings, other owners and wild mobs");
+          check(std::abs(100 * a.x + 400 * b.x - 100 * retained) < 1e-8 &&
+                    std::abs(100 * a.squared_length() + 400 * b.squared_length() -
+                             100 * retained * retained) < 1e-6,
+                "summon impacts must preserve radius-squared momentum and energy");
+        }
+      }
+    }
+  }
+  for (const auto kind :
+       {w::Mob::beetle, w::Mob::ant_soldier, w::Mob::square, w::Mob::sandstorm}) {
+    auto instance = ready();
+    const auto* owner = instance->players().find_account(core::AccountId(1));
+    const auto summon = add(*instance, kind, {110, 100}, 30, owner->account);
+    instance->step(.03);
+    check(instance->bodies().find(owner->body)->position == core::Vec2{100, 100} &&
+              instance->profile(owner->body)->knockback == core::Vec2{} &&
+              instance->bodies().find(summon)->position == core::Vec2{110, 100} &&
+              instance->profile(summon)->knockback == core::Vec2{},
+          "summons must cross their own flower without position or impulse response");
+  }
+
+  const auto launch = [](w::WorldInstance& instance) {
+    const auto* owner = instance.players().find_account(core::AccountId(1));
+    const auto petal = instance.spawn_petal(owner->life, w::Petal::basic, {350, 300},
+                                           10, 1000000, 65, 0);
+    instance.bodies().find(petal)->position = {350, 300};
+    instance.profile(petal)->orbit_velocity = {2, .5};
+    return petal;
+  };
+  auto control = ready();
+  const auto control_petal = launch(*control);
+  control->step(.04);
+  const auto endpoint = control->bodies().find(control_petal)->position;
+  const auto velocity = control->profile(control_petal)->orbit_velocity;
+  for (const auto kind :
+       {w::Mob::beetle, w::Mob::ant_soldier, w::Mob::square, w::Mob::sandstorm}) {
+    auto instance = ready();
+    const auto petal = launch(*instance);
+    const auto summon = add(*instance, kind, endpoint + core::Vec2{10, 0}, 30, core::AccountId(1));
+    instance->step(.04);
+    check(instance->bodies().find(petal)->position == endpoint &&
+              instance->profile(petal)->orbit_velocity == velocity &&
+              instance->bodies().find(summon)->position == endpoint + core::Vec2{10, 0} &&
+              instance->profile(summon)->knockback == core::Vec2{},
+          "own petals must cross summons without disrupting either body's motion");
+  }
+
+  // Native en_US/changelog.txt, February 6th 2025: every non-flower
+  // entity phases through Sandstorms, including other Sandstorms.
+  for (const auto first_owner : {core::AccountId{}, core::AccountId(1)}) {
+    for (const auto second_owner : {core::AccountId{}, core::AccountId(1), core::AccountId(2)}) {
+      for (const auto kind : {w::Mob::beetle, w::Mob::ant_soldier, w::Mob::square,
+                              w::Mob::sandstorm, w::Mob::rock}) {
+        auto instance = ready();
+        const auto first = add(*instance, w::Mob::sandstorm, {300, 300}, 10, first_owner);
+        const auto second = add(*instance, kind, {325, 300}, 20, second_owner);
+        instance->profile(first)->knockback = {100, 0};
+        instance->step(.03);
+        const double retained = 100 * std::pow(.992, 30);
+        check((instance->bodies().find(first)->position -
+               core::Vec2{300 + .125 * (100 - retained), 300}).length() < 1e-8 &&
+                  instance->bodies().find(second)->position == core::Vec2{325, 300} &&
+                  (instance->profile(first)->knockback -
+                   core::Vec2{retained, 0}).length() < 1e-8 &&
+                  instance->profile(second)->knockback == core::Vec2{},
+              "Sandstorms must phase through non-flower bodies independently of ownership");
+      }
+    }
+  }
+  auto instance = ready();
+  const auto* other = instance->players().find_account(core::AccountId(2));
+  const auto sandstorm = add(*instance, w::Mob::sandstorm, {125, 600}, 10, core::AccountId(1));
+  instance->step(.03);
+  check(std::abs((instance->bodies().find(sandstorm)->position -
+                  instance->bodies().find(other->body)->position).length() - 35) < 1e-8 &&
+            instance->profile(other->body)->knockback.x < 0,
+        "Sandstorms must retain physical contact with other flowers");
+}
+
 void petal_contact_units() {
   const auto launch = [](w::WorldInstance& instance) {
     const auto* owner = instance.players().find_account(core::AccountId(1));
@@ -535,6 +672,7 @@ int main() {
     recorded_flower_movement();
     crowds_and_walls();
     body_contact_response();
+    summon_body_contacts();
     petal_contact_units();
     small_mobs_keep_their_wall_clearance();
     steering_uses_retained_contact_velocity();

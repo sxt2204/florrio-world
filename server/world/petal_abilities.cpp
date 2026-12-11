@@ -163,6 +163,9 @@ void WorldInstance::update_petals(double dt) {
     }
   }
 
+  std::vector<std::pair<PetalSlot*, const PetalBehavior*>> active_petals;
+  active_petals.reserve(petal_slots_.size());
+  // Finish shell breaks and reloads before deriving the shared orbit layout.
   for (auto& slot : petal_slots_) {
     if (slot.kind == Petal::none) {
       continue;
@@ -293,7 +296,32 @@ void WorldInstance::update_petals(double dt) {
     if (value->web_flight) {
       continue;  // The slot reloads only when this same petal lands or breaks.
     }
+    active_petals.emplace_back(&slot, &behavior_value);
+  }
 
+  for (const auto& [account, player] : players_.records()) {
+    (void)account;
+    if (player.phase == sim::PlayerPhase::alive) {
+      space_equipped_petals(player.life, 0, true);
+    }
+  }
+
+  for (const auto& [active, behavior] : active_petals) {
+    auto& slot = *active;
+    const auto* player = players_.find_life(slot.owner_life);
+    auto* owner = player ? store_.find(player->body) : nullptr;
+    const auto* owner_profile = player ? profile(player->body) : nullptr;
+    auto* body = store_.find(slot.entity);
+    auto* value = profile(slot.entity);
+    if (!player || !owner || !owner_profile || !body || !value) continue;
+    if (value->health <= 0) {
+      break_petal(slot.entity, "health-depleted");
+      continue;
+    }
+    const auto& behavior_value = *behavior;
+    const auto& life_stats = stats(player->life);
+    const auto talents = talent_stats(player->account);
+    const bool wearable = petal_definition(slot.kind).passive;
     const auto& rules = petal_definition(slot.kind).rarities[slot.rarity];
     const auto attribute = [&](std::string_view key, double fallback) {
       if (!rules) {
@@ -813,7 +841,7 @@ void WorldInstance::update_petals(double dt) {
                 owner->position + core::Vec2{std::cos(angle), std::sin(angle)} * 60;
             const auto summoned =
                 spawn_mob_near(behavior_value.summon_kind, slot.rarity, spawn_position,
-                               summoned_mob_radius_scale(behavior_value.summon_kind));
+                               summoned_mob_radius_scale(behavior_value.summon_kind, slot.rarity));
             if (!summoned.valid()) {
               continue;
             }

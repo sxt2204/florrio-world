@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -85,6 +86,75 @@ std::vector<core::EntityId> owned_summons(const w::WorldInstance& world) {
   return result;
 }
 
+void recorded_summon_radii() {
+  struct EggSample {
+    w::Petal petal;
+    w::Rarity rarity;
+    double wire_radius;
+    double wild_radius;
+  };
+  // Independent wire witnesses across Ant-Hell(-2), Sewers-Battery and
+  // Petal-Attraction-2; Ultra alone cannot distinguish the old quarter rule.
+  for (const auto& sample : {
+           EggSample{w::Petal::ant_egg, w::Rarity::rare, 22.894285202026367, 30},
+           EggSample{w::Petal::ant_egg, w::Rarity::epic, 24.77124786376953, 38},
+           EggSample{w::Petal::ant_egg, w::Rarity::mythic, 34.199520111083984, 100},
+           EggSample{w::Petal::ant_egg, w::Rarity::ultra, 40, 160},
+           EggSample{w::Petal::beetle_egg, w::Rarity::epic, 49.54249572753906, 76},
+           EggSample{w::Petal::beetle_egg, w::Rarity::mythic, 68.39904022216797, 200},
+           EggSample{w::Petal::beetle_egg, w::Rarity::ultra, 80, 320}}) {
+    w::Loadout loadout{};
+    loadout[0] = {sample.petal, sample.rarity};
+    auto world = make_world(loadout);
+    for (const auto& egg : world->petal_states()) world->profile(egg.entity)->health = 0;
+    world->step(.05);
+    const auto active = owned_summons(*world);
+    check(active.size() == (sample.petal == w::Petal::ant_egg ? 4u : 1u),
+          "recorded size regression hatches every actual Egg copy");
+    for (const auto id : active) {
+      const auto* value = world->profile(id);
+      const auto view = world->view(id);
+      check(static_cast<float>(value->radius) == sample.wire_radius &&
+                value->display_radius == value->radius && view &&
+                view->collision_radius == value->radius &&
+                static_cast<float>(view->radius) == sample.wire_radius,
+            "hatched mob collision and native wire size reproduce recorded f32 radii");
+    }
+    const auto wild = world->spawn_mob_from_catalog(
+        sample.petal == w::Petal::ant_egg ? w::Mob::ant_soldier : w::Mob::beetle,
+        sample.rarity, {600, 600});
+    check(near(world->profile(wild)->radius, sample.wild_radius),
+          "player summon sizing does not shrink wild mobs of the same species and tier");
+  }
+
+  struct StormSample {
+    w::Rarity rarity;
+    double multiplier;
+    double factor;
+  };
+  for (const auto& sample : {
+           StormSample{w::Rarity::epic, 1.9, 1.2385623455047607},
+           StormSample{w::Rarity::legendary, 3, 1.4422495365142822},
+           StormSample{w::Rarity::mythic, 5, 1.7099759578704834}}) {
+    auto world = make_world();
+    spawn(*world, w::Petal::stick, sample.rarity);
+    steps(*world, 100);
+    const auto active = owned_summons(*world);
+    check(active.size() == 1, "size regression uses Stick's actual timed summon path");
+    if (active.size() != 1) continue;
+    const auto* value = world->profile(active.front());
+    const auto view = world->view(active.front());
+    check(value->radius >= 50 * sample.factor && value->radius <= 75 * sample.factor &&
+              view && view->radius == value->radius && view->collision_radius == value->radius,
+          "Epic/Legendary/Mythic Sandstorms retain Common variation with recorded tier scaling");
+    auto control = make_world();
+    const auto wild = control->spawn_mob_from_catalog(w::Mob::sandstorm, sample.rarity, {600, 600});
+    check(near(value->radius / sample.factor,
+               control->profile(wild)->radius / sample.multiplier),
+          "summon placement and body reuse one random Common radius without resampling");
+  }
+}
+
 void egg_summons_hold_slots_until_death() {
   for (const auto kind : {w::Petal::beetle_egg, w::Petal::ant_egg}) {
     w::Loadout loadout{};
@@ -145,6 +215,215 @@ void egg_summons_hold_slots_until_death() {
               owned_summons(*world).size() == copies - 1,
           "one full death cooldown restores only the corresponding unhatched shell");
   }
+}
+
+void hatched_eggs_release_orbit_positions() {
+  constexpr double tau = 2 * std::numbers::pi;
+  const auto gap = [&](const auto& states, w::Petal first, w::Petal second) {
+    const auto a = std::ranges::find_if(states, [&](const auto& state) {
+      return state.kind == first;
+    });
+    const auto b = std::ranges::find_if(states, [&](const auto& state) {
+      return state.kind == second;
+    });
+    return a != states.end() && b != states.end()
+        ? std::abs(std::remainder(a->phase - b->phase, tau)) : -1.0;
+  };
+  for (const auto kind : {w::Petal::beetle_egg, w::Petal::ant_egg}) {
+    w::Loadout loadout{};
+    loadout[0] = {kind, w::Rarity::common};
+    loadout[1] = {w::Petal::basic, w::Rarity::common};
+    loadout[2] = {w::Petal::rock, w::Rarity::common};
+    auto world = make_world(loadout);
+    const unsigned copies = kind == w::Petal::ant_egg ? 4 : 1;
+    auto states = world->petal_states();
+    check(near(gap(states, w::Petal::basic, w::Petal::rock), tau / (copies + 2)),
+          "unhatched Egg copies each reserve their normal orbit position");
+    world->profile(states.front().entity)->health = 0;
+    world->step(.05);
+    states = world->petal_states();
+    check(near(gap(states, w::Petal::basic, w::Petal::rock), tau / (copies + 1)),
+          "one hatched Egg immediately releases just its own orbit position");
+    for (const auto& state : states) {
+      if (state.kind == kind && state.entity.valid()) world->profile(state.entity)->health = 0;
+    }
+    world->step(.05);
+    states = world->petal_states();
+    check(near(gap(states, w::Petal::basic, w::Petal::rock), std::numbers::pi),
+          "all hatched Eggs leave the remaining petals evenly opposed");
+    const auto basic = std::ranges::find_if(states, [](const auto& state) {
+      return state.kind == w::Petal::basic;
+    })->entity;
+    const double before = world->profile(basic)->orbit_phase;
+    world->step(.05);
+    check(near(std::remainder(world->profile(basic)->orbit_phase - before, tau), .125),
+          "re-spacing preserves the normal continuous rotation speed");
+    world->enqueue_talents(core::AccountId(1), {27});
+    world->enqueue_loadout(core::AccountId(1), loadout);
+    world->step(.05);
+    check(near(gap(world->petal_states(), w::Petal::basic, w::Petal::rock), std::numbers::pi),
+          "talent and loadout refreshes do not restore hatched Egg gaps");
+    const auto summons = owned_summons(*world);
+    check(summons.size() == copies, "orbit layout fixture has all expected living hatchlings");
+    if (summons.empty()) continue;
+    world->profile(summons.front())->health = 0;
+    world->step(.05);
+    check(near(gap(world->petal_states(), w::Petal::basic, w::Petal::rock), std::numbers::pi),
+          "a dead hatchling's recharging shell remains outside the orbit layout");
+    const double reload = world->petal_states().front().reload_seconds;
+    steps(*world, static_cast<unsigned>(std::lround(reload / .05)) - 1);
+    const double before_return = world->profile(basic)->orbit_phase;
+    world->step(.05);
+    states = world->petal_states();
+    check(std::ranges::count_if(states, [&](const auto& state) {
+            return state.kind == kind && state.entity.valid();
+          }) == 1 && near(gap(states, w::Petal::basic, w::Petal::rock), tau / 3),
+          "only the restored shell reclaims its orbit position after recharge");
+    check(near(std::remainder(world->profile(basic)->orbit_phase - before_return, tau), .125),
+          "a returning shell preserves the existing petal's phase");
+    world->profile(basic)->health = 0;
+    world->step(.05);
+    check(near(gap(world->petal_states(), w::Petal::basic, w::Petal::rock), tau / 3),
+          "ordinary broken petals retain their existing orbit gaps");
+  }
+}
+
+void egg_spacing_handles_swap_and_yin_yang() {
+  constexpr double tau = 2 * std::numbers::pi;
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::common};
+  loadout[1] = {w::Petal::basic, w::Rarity::common};
+  loadout[2] = {w::Petal::rock, w::Rarity::common};
+  auto world = make_world();
+  world->enqueue_loadout(core::AccountId(1), loadout);
+  world->step(.05);
+  auto states = world->petal_states();
+  check(!states[0].entity.valid() && near(
+            std::abs(std::remainder(states[1].phase - states[2].phase, tau)), std::numbers::pi),
+        "an Egg's initial swap recharge does not reserve an orbit position");
+  loadout[0] = {w::Petal::square, w::Rarity::common};
+  world = make_world();
+  world->enqueue_loadout(core::AccountId(1), loadout);
+  world->step(.05);
+  states = world->petal_states();
+  check(!states[0].entity.valid() && near(
+            std::abs(std::remainder(states[1].phase - states[2].phase, tau)), tau / 3),
+        "Square retains its orbit position during the same swap recharge");
+
+  loadout[0] = {w::Petal::ant_egg, w::Rarity::common};
+  loadout[3] = loadout[4] = {w::Petal::yin_yang, w::Rarity::common};
+  world = make_world(loadout);
+  states = world->petal_states();
+  for (const auto& state : states) {
+    if (state.kind == w::Petal::ant_egg) world->profile(state.entity)->health = 0;
+  }
+  world->step(.05);
+  states = world->petal_states();
+  const auto basic = std::ranges::find_if(states, [](const auto& state) {
+    return state.kind == w::Petal::basic;
+  });
+  const auto rock = std::ranges::find_if(states, [](const auto& state) {
+    return state.kind == w::Petal::rock;
+  });
+  check(near(std::abs(std::remainder(basic->phase - rock->phase, tau)), std::numbers::pi),
+        "Yin Yang columns count only the orbit positions remaining after hatching");
+
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::ultra};
+  loadout[3] = {w::Petal::mimic, w::Rarity::ultra};
+  loadout[4] = {};
+  // Mimic copies the preceding active slot.
+  std::swap(loadout[1], loadout[3]);
+  world = make_world(loadout);
+  states = world->petal_states();
+  for (const auto& state : states) {
+    if (state.kind == w::Petal::beetle_egg && state.entity.valid())
+      world->profile(state.entity)->health = 0;
+  }
+  world->step(.05);
+  states = world->petal_states();
+  const auto mimic_basic = std::ranges::find_if(states, [](const auto& state) {
+    return state.kind == w::Petal::basic;
+  });
+  const auto mimic_rock = std::ranges::find_if(states, [](const auto& state) {
+    return state.kind == w::Petal::rock;
+  });
+  check(owned_summons(*world).size() == 2 &&
+            near(std::abs(std::remainder(mimic_basic->phase - mimic_rock->phase, tau)),
+                 std::numbers::pi),
+        "a Mimic copied as an Egg also releases its hatched shell's orbit position");
+}
+
+void egg_spacing_updates_with_rotation() {
+  constexpr double tau = 2 * std::numbers::pi;
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::common};
+  loadout[1] = {w::Petal::basic, w::Rarity::common};
+  loadout[2] = {w::Petal::rock, w::Rarity::common};
+  auto world = make_world(loadout);
+  const auto center = world->bodies().find(player(*world).body)->position;
+  for (const auto& state : world->petal_states()) {
+    world->bodies().find(state.entity)->position = center;
+    world->profile(state.entity)->orbit_velocity = {};
+    if (state.kind == w::Petal::beetle_egg) world->profile(state.entity)->health = 0;
+  }
+  world->step(.05);
+  for (const auto& state : world->petal_states()) {
+    if (!state.entity.valid()) continue;
+    const auto direction = core::normalized_or(
+        world->bodies().find(state.entity)->position - center, {}, 1e-9);
+    check((direction - core::Vec2{std::cos(state.phase), std::sin(state.phase)}).length() < 1e-6,
+          "petal movement uses the new spacing in the same rotation update");
+  }
+
+  world = make_world(loadout);
+  steps(*world, 30);
+  auto states = world->petal_states();
+  const auto contact = world->spawn_mob(w::Mob::rock,
+      world->bodies().find(states[0].entity)->position, 1, 1e9);
+  world->profile(contact)->damage = 1e6;
+  world->step(.001);
+  states = world->petal_states();
+  check(!states[0].entity.valid() && owned_summons(*world).size() == 1,
+        "contact damage breaks the shell after this tick's rotation update");
+  check(near(std::abs(std::remainder(states[1].phase - states[2].phase, tau)), tau / 3),
+        "a later contact does not change phases after petal movement");
+  world->erase_entity(contact);
+  const double before = states[1].phase;
+  world->step(.05);
+  states = world->petal_states();
+  check(near(std::abs(std::remainder(states[1].phase - states[2].phase, tau)), tau / 2) &&
+            near(std::remainder(states[1].phase - before, tau), .125),
+        "the next rotation derives the missing shell's gap and advances exactly once");
+
+  loadout[0] = {};
+  world = make_world(loadout);
+  for (const auto& state : world->petal_states()) world->profile(state.entity)->health = 0;
+  world->step(.05);
+  states = world->petal_states();
+  const double cooling_phase = states.front().phase;
+  world->step(.05);
+  states = world->petal_states();
+  check(std::ranges::none_of(states, [](const auto& state) { return state.entity.valid(); }) &&
+            near(std::remainder(states.front().phase - cooling_phase, tau), .125),
+        "an orbit with every petal cooling keeps advancing without a live phase anchor");
+
+  loadout[0] = {w::Petal::ant_egg, w::Rarity::common};
+  loadout[3] = {w::Petal::cog, w::Rarity::common};
+  loadout[4] = {w::Petal::yin_yang, w::Rarity::common};
+  world = make_world(loadout);
+  states = world->petal_states();
+  const double cog_phase = states[4].phase;
+  for (const auto& state : states) {
+    if (state.kind == w::Petal::ant_egg) world->profile(state.entity)->health = 0;
+  }
+  world->step(.05);
+  states = world->petal_states();
+  check(near(states[4].phase, cog_phase) &&
+            near(std::abs(std::remainder(states[4].phase - states[5].phase, tau)), tau / 4),
+        "simultaneous shell breaks change spacing while Cog holds the orbit still");
+  steps(*world, 6);
+  check(near(std::remainder(world->petal_states()[4].phase - cog_phase, tau), -1),
+        "spacing recomputation retains Cog's one-radian step and Yin Yang's reverse direction");
 }
 
 void summon_cleanup_follows_equipped_slots() {
@@ -1359,8 +1638,8 @@ void desert_stick_sequential_summons_and_lifetime() {
   check(near(value->health, attribute(w::Petal::stick, w::Rarity::legendary, "mob_health")) &&
             near(value->damage, attribute(w::Petal::stick, w::Rarity::legendary, "mob_damage")),
         "allied Sandstorm health and damage use Stick attributes rather than wild mob stats");
-  check(value->radius >= 72 && value->radius <= 108,
-        "Legendary allied Sandstorm uses Desert's observed72..108 radius range");
+  check(value->radius >= 72.11247 && value->radius <= 108.16873,
+        "Legendary allied Sandstorm uses Common50..75 times cbrt3");
   steps(*world, 99);
   check(summons(*world).size() == 1, "Stick never emits a second summon before the next five-second cycle");
   world->step(.05);
@@ -1427,7 +1706,11 @@ void honey_ground_lure() {
 }  // namespace
 
 int main() {
+  recorded_summon_radii();
   egg_summons_hold_slots_until_death();
+  hatched_eggs_release_orbit_positions();
+  egg_spacing_handles_swap_and_yin_yang();
+  egg_spacing_updates_with_rotation();
   summon_cleanup_follows_equipped_slots();
   mimic_reconfiguration_removes_its_summons();
   removed_egg_copies_clear_their_hatchlings();

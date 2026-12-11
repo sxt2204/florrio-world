@@ -992,11 +992,13 @@ void WorldInstance::resolve_mimics(core::LifeId life) {
     space_equipped_petals(life, first == petal_slots_.end() ? 0 : first->phase);
   }
 }
-void WorldInstance::space_equipped_petals(core::LifeId life, double phase) {
+void WorldInstance::space_equipped_petals(core::LifeId life, double phase, bool preserve_phase) {
   std::map<std::size_t, std::vector<PetalSlot*>> equipped;
   for (auto& slot : petal_slots_) {
     if (slot.owner_life == life && slot.loadout_slot < active_loadout_slots &&
-        !petal_definition(slot.kind).passive) {
+        !petal_definition(slot.kind).passive &&
+        !((slot.kind == Petal::beetle_egg || slot.kind == Petal::ant_egg) &&
+          !store_.find(slot.entity))) {
       equipped[slot.loadout_slot].push_back(&slot);
     }
   }
@@ -1015,7 +1017,27 @@ void WorldInstance::space_equipped_petals(core::LifeId life, double phase) {
   const auto minimum_layers = static_cast<std::size_t>(yin_yangs / 2 + 1);
   const auto columns = std::max<std::size_t>(1, orbit_positions / minimum_layers);
   const double step = tau / static_cast<double>(columns);
-  const double initial_phase = phase;
+  double initial_phase = preserve_phase ? equipped.begin()->second.front()->phase : phase;
+  if (preserve_phase) {
+    std::size_t orbit_index = 0;
+    bool anchored = false;
+    for (const auto& [index, slots] : equipped) {
+      (void)index;
+      const bool separate = slots.front()->kind == Petal::light ||
+                            slots.front()->kind == Petal::ant_egg ||
+                            slots.front()->kind == Petal::pollen;
+      for (const auto* slot : slots) {
+        if (!slot->entering_orbit && store_.find(slot->entity)) {
+          initial_phase = slot->phase - step * static_cast<double>(orbit_index % columns);
+          anchored = true;
+          break;
+        }
+        if (separate) ++orbit_index;
+      }
+      if (anchored) break;
+      if (!separate) ++orbit_index;
+    }
+  }
   std::size_t orbit_index = 0;
   for (auto& [index, slots] : equipped) {
     (void)index;
@@ -1024,6 +1046,8 @@ void WorldInstance::space_equipped_petals(core::LifeId life, double phase) {
                           slots.front()->kind == Petal::pollen;
     for (auto* slot : slots) {
       slot->phase = std::fmod(initial_phase + step * static_cast<double>(orbit_index % columns), tau);
+      if (auto* value = profile(slot->entity)) value->orbit_phase = slot->phase;
+      slot->entering_orbit = false;
       if (separate) ++orbit_index;
     }
     if (!separate) ++orbit_index;
@@ -1104,6 +1128,9 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
     value.slow_seconds = behavior_value.param("slowSeconds", 1.0);
   }
   slot.entity = entity;
+  if (slot.kind == Petal::beetle_egg || slot.kind == Petal::ant_egg) {
+    slot.entering_orbit = true;
+  }
   slot.reload_remaining = 0;
   slot.swapped_reload = false;
   slot.active_seconds = 0;
@@ -1170,7 +1197,7 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
     const auto life = value->owner_life;
     const auto rarity = value->rarity;
     summoned = spawn_mob_near(ability.summon_kind, rarity, position,
-                             summoned_mob_radius_scale(ability.summon_kind), placement);
+                             summoned_mob_radius_scale(ability.summon_kind, rarity), placement);
     if (summoned.valid()) {
       auto& minion = profiles_.at(summoned);
       minion.petal = value->petal;

@@ -298,6 +298,7 @@ void WorldInstance::resolve_body_collisions(double dt) {
     }
     return kick;
   };
+  std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
   for (std::size_t first = 0; first < bodies.size(); ++first) {
     auto& left = bodies[first];
     for (std::size_t cursor = offsets[first]; cursor < offsets[first + 1]; ++cursor) {
@@ -305,7 +306,23 @@ void WorldInstance::resolve_body_collisions(double dt) {
       auto& a = *left.profile;
       auto& b = *right.profile;
       if (left.underground != right.underground || (!left.dynamic && !right.dynamic)) continue;
-      if (a.owner.valid() && a.owner == b.owner) continue;
+      // Native en_US/changelog.txt, February 6th 2025: Sandstorms phase
+      // through non-flower entities while retaining their contact damage.
+      if ((a.mob == Mob::sandstorm && b.kind != EntityKind::player) ||
+          (b.mob == Mob::sandstorm && a.kind != EntityKind::player)) continue;
+      // Garden-3 Soldier Ants and Ant-Hell Beetles meet their own siblings
+      // at the sum of their radii, but cross their owner's flower and petals.
+      if (a.owner.valid() && a.owner == b.owner &&
+          (a.kind != EntityKind::mob || b.kind != EntityKind::mob)) continue;
+      // The native changelog separately exempts other squad members' mobs.
+      if (a.kind == EntityKind::mob && b.kind == EntityKind::mob &&
+          a.owner.valid() && b.owner.valid() && a.owner != b.owner && squad_handler_) {
+        auto [entry, inserted] = summon_squads.try_emplace(a.owner);
+        if (inserted) {
+          entry->second = external_call([&] { return squad_handler_(a.owner); });
+        }
+        if (std::ranges::find(entry->second, b.owner) != entry->second.end()) continue;
+      }
       // Garden-3 pins flower contacts to holeRadius + flowerRadius. Wild
       // mobs, including the hole's centre-spawned ants, share its allegiance
       // and can cross it; a summoned enemy mob still meets the solid rim.
@@ -326,8 +343,6 @@ void WorldInstance::resolve_body_collisions(double dt) {
       if ((!solid(a) || !solid(b)) && !hits(a, b) && !hits(b, a)) continue;
       if (a.projectile_source == right.body->id || b.projectile_source == left.body->id ||
           a.ignore == right.body->id || b.ignore == left.body->id) continue;
-      if ((a.mob == Mob::sandstorm && b.kind == EntityKind::petal) ||
-          (b.mob == Mob::sandstorm && a.kind == EntityKind::petal)) continue;
       if (maternal_egg(left, right) || maternal_egg(right, left)) continue;
       // Recorded Flies cross their own living Garbage, while siblings and
       // unrelated Garbage still meet at the sum of their collision radii.

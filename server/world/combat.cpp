@@ -1021,11 +1021,32 @@ void WorldInstance::explode_petal(core::EntityId entity, EntityProfile& petal,
   record("petal-explode", entity, petal.owner_life, position, count, "explode");
 }
 
+bool WorldInstance::summon_target(
+    const EntityProfile& summon, const EntityProfile& candidate,
+    std::map<core::AccountId, std::vector<core::AccountId>>& squads) const {
+  if (candidate.kind != EntityKind::mob) return false;
+  if (candidate.owner.valid()) {
+    if (!summon.owner.valid() || summon.owner == candidate.owner) return false;
+    if (squad_handler_) {
+      auto [entry, inserted] = squads.try_emplace(summon.owner);
+      if (inserted) {
+        entry->second = external_call([&] { return squad_handler_(summon.owner); });
+      }
+      if (std::ranges::find(entry->second, candidate.owner) != entry->second.end()) return false;
+    }
+    return true;
+  }
+  if (candidate.mob == Mob::none) return true;
+  const auto allegiance = catalog_->mob_behavior(candidate.mob).aggro;
+  return allegiance != MobAggro::ally && allegiance != MobAggro::npc;
+}
+
 void WorldInstance::resolve_contacts(double dt) {
   std::vector<std::size_t> candidates;
   std::vector<core::EntityId> spent_projectiles;
   std::vector<core::EntityId> broken_petals;
   std::vector<core::EntityId> lightning_hits;
+  std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
   bool indexed = false;
 
   for (auto& [entity, value] : profiles_) {
@@ -1041,7 +1062,13 @@ void WorldInstance::resolve_contacts(double dt) {
                                 !first_profile->orbit && first_profile->petal == Petal::uranium &&
                                 first_profile->lifetime > elapsed_;
     const bool projectile = first_profile->kind == EntityKind::projectile;
-    const bool petal_projectile = projectile && first_profile->owner_life.valid() &&
+    const auto* projectile_source = projectile ? profile(first_profile->projectile_source) : nullptr;
+    const bool summon_projectile = projectile && first_profile->owner.valid() &&
+        (first_profile->native_projectile_type != 0 ||
+         (projectile_source && projectile_source->kind == EntityKind::mob &&
+          projectile_source->owner == first_profile->owner));
+    const bool petal_projectile = projectile && !summon_projectile &&
+        first_profile->owner_life.valid() &&
         (first_profile->petal == Petal::missile || first_profile->petal == Petal::magic_missile ||
          first_profile->petal == Petal::mecha_missile || first_profile->petal == Petal::blueberries);
     const bool player = first_profile->kind == EntityKind::player;
@@ -1132,9 +1159,10 @@ void WorldInstance::resolve_contacts(double dt) {
         valid_target = is_hostile_mob_body(*second_profile) ||
                        (second_profile->kind == EntityKind::projectile && second_profile->hostile &&
                         second_profile->health > 0 && !second_profile->native_web);
-        if (summon && valid_target && second_profile->mob != Mob::none) {
-          const auto allegiance = catalog_->mob_behavior(second_profile->mob).aggro;
-          valid_target = allegiance != MobAggro::ally && allegiance != MobAggro::npc;
+        if ((summon || summon_projectile) && second_profile->kind == EntityKind::mob) {
+          valid_target = summon_target(*first_profile, *second_profile, summon_squads);
+          // Each contact already queues both sides of the damage exchange.
+          if (summon && second_profile->owner.valid() && target < entity) continue;
         }
       }
       if (!valid_target) {
@@ -1258,7 +1286,9 @@ void WorldInstance::resolve_contacts(double dt) {
             (ground_pollen && second_profile->damage > 0)) {
           retaliation.target = first->id;
           retaliation.attacker = second->id;
-          retaliation.attacker_life = second->life;
+          retaliation.owner = second_profile->owner;
+          retaliation.attacker_life = second_profile->owner_life.valid()
+                                         ? second_profile->owner_life : second->life;
           retaliation.amount = -contact_damage(*second_profile, second_profile->damage);
           retaliation.kind = second_profile->mob == Mob::jellyfish
                                  ? DamageKind::lightning : DamageKind::physical;
