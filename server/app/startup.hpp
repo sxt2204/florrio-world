@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/performance.hpp"
+#include "app/runtime_info.hpp"
 #include "catalog/package.hpp"
 #include "world/garden_map.hpp"
 #include "world/world_catalog.hpp"
@@ -35,6 +37,17 @@ struct StartupIdentity {
 [[nodiscard]] StartupIdentity load_identity(const std::filesystem::path& data_root);
 
 [[nodiscard]] std::string startup_record(const StartupIdentity& identity);
-[[nodiscard]] std::string health_record(const StartupIdentity& identity);
+
+struct HealthMetrics {
+  std::size_t world_threads{}, world_worker_threads{};
+  CpuUsage cpu;
+};
+
+[[nodiscard]] std::string health_record(const StartupIdentity& identity,
+                                        const HealthMetrics& metrics = {});
+
+[[nodiscard]] std::string performance_record(const HealthMetrics& metrics,
+                                             const TimingSummary& tick,
+                                             const TimingSummary& publish);
 
 }  // namespace florr::app

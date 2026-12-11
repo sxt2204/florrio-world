@@ -66,6 +66,7 @@ add_library(
   server/auth/passkey.cpp
   server/app/session.cpp
   server/app/social.cpp
+  server/app/performance.cpp
   server/app/runtime_info.cpp
   server/app/world_router.cpp
   server/app/startup.cpp
@@ -131,6 +132,14 @@ if(BUILD_TESTING)
     world_catalog_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
   )
   add_test(NAME world_catalog COMMAND world_catalog_test)
+
+  add_executable(world_runtime_info_test tests/native/runtime_info_test.cpp)
+  target_link_libraries(world_runtime_info_test PRIVATE world_server)
+  add_test(NAME world_runtime_info COMMAND world_runtime_info_test)
+
+  add_executable(world_performance_test tests/native/performance_test.cpp)
+  target_link_libraries(world_performance_test PRIVATE world_server)
+  add_test(NAME world_performance COMMAND world_performance_test)
 
   add_executable(world_wire_test tests/native/wire_test.cpp)
   target_link_libraries(world_wire_test PRIVATE world_core)

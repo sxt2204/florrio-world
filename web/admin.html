@@ -48,6 +48,7 @@
           <button id="starter-tab" type="button" aria-pressed="false">初始花瓣</button>
           <button id="notices-tab" type="button" aria-pressed="false">系统通知</button>
           <button id="settings-tab" type="button" aria-pressed="false">全局设置</button>
+          <button id="performance-tab" type="button" aria-pressed="false">性能</button>
         </nav>
         <p id="global-status" class="message" role="status" hidden></p>
         <section id="users-view">
@@ -219,6 +220,88 @@
             </fieldset>
           </form>
           <p id="settings-status" class="message" role="status" hidden></p>
+        </section>
+        <section id="performance-view" hidden>
+          <div class="section-heading performance-heading">
+            <h2>性能</h2>
+            <span id="performance-window" class="muted">最近 60 秒</span>
+          </div>
+          <p id="performance-status" class="message" role="status" hidden></p>
+          <dl class="performance-overview">
+            <div>
+              <dt>世界模拟线程上限</dt>
+              <dd id="performance-world-threads">—</dd>
+            </div>
+            <div>
+              <dt>模拟工作线程</dt>
+              <dd id="performance-worker-threads">—</dd>
+              <span id="performance-thread-mode" class="muted"></span>
+            </div>
+            <div>
+              <dt>物理 / 逻辑核心</dt>
+              <dd id="performance-core-count">—</dd>
+            </div>
+            <div>
+              <dt>主机 CPU 整体利用率</dt>
+              <dd id="performance-cpu-usage">—</dd>
+            </div>
+          </dl>
+          <section class="performance-section" aria-labelledby="timings-title">
+            <h3 id="timings-title">执行耗时</h3>
+            <div class="table-scroll">
+              <table class="performance-table">
+                <caption class="sr-only">
+                  最近统计窗口内的执行耗时，单位为毫秒。超预算比例为执行耗时严格大于对应预算的样本比例。
+                </caption>
+                <thead>
+                  <tr>
+                    <th>阶段</th>
+                    <th class="number">预算</th>
+                    <th class="number">p50</th>
+                    <th class="number">p95</th>
+                    <th class="number">p99</th>
+                    <th class="number" title="执行耗时大于预算的样本比例">超预算比例</th>
+                    <th class="number">样本数</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr id="performance-tick">
+                    <th scope="row">Tick <span class="muted">世界模拟</span></th>
+                    <td class="number" data-metric="budgetMs" data-label="预算">—</td>
+                    <td class="number" data-metric="p50Ms" data-label="p50">—</td>
+                    <td class="number" data-metric="p95Ms" data-label="p95">—</td>
+                    <td class="number" data-metric="p99Ms" data-label="p99">—</td>
+                    <td class="number" data-metric="overBudgetPercent" data-label="超预算比例">
+                      —
+                    </td>
+                    <td class="number" data-metric="samples" data-label="样本数">—</td>
+                  </tr>
+                  <tr id="performance-publish">
+                    <th scope="row">Publish <span class="muted">状态投影与入队</span></th>
+                    <td class="number" data-metric="budgetMs" data-label="预算">—</td>
+                    <td class="number" data-metric="p50Ms" data-label="p50">—</td>
+                    <td class="number" data-metric="p95Ms" data-label="p95">—</td>
+                    <td class="number" data-metric="p99Ms" data-label="p99">—</td>
+                    <td class="number" data-metric="overBudgetPercent" data-label="超预算比例">
+                      —
+                    </td>
+                    <td class="number" data-metric="samples" data-label="样本数">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section class="performance-section" aria-labelledby="cpu-title">
+            <div class="section-heading cpu-heading">
+              <div>
+                <h3 id="cpu-title">主机 CPU</h3>
+                <p id="performance-cpu-model" class="muted">—</p>
+              </div>
+              <span id="performance-cpu-sample" class="muted"></span>
+            </div>
+            <div id="performance-cpu-cores" class="cpu-cores"></div>
+            <p id="performance-cpu-empty" class="muted">暂无核心采样</p>
+          </section>
         </section>
       </div>
     </main>

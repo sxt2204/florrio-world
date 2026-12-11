@@ -21,6 +21,9 @@ const state = {
   loading: false,
   saving: false,
   sendingNotice: false,
+  view: 'users',
+  performanceLoading: false,
+  syncedAt: { users: '', performance: '' },
 };
 const errors = {
   'invalid-token': '当前账号未登录或已失效，请先在同一地址登录游戏。',
@@ -290,19 +293,110 @@ async function loadSettings() {
 async function refreshUsers() {
   if (state.loading) return;
   state.loading = true;
-  $('refresh').disabled = true;
+  updateRefresh();
   try {
     const result = await api('users');
     state.users = result.users;
     renderUsers();
-    $('sync-time').textContent =
-      '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    state.syncedAt.users = '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
     message('global-status', '');
   } catch (error) {
     message('global-status', error.message, true);
   } finally {
     state.loading = false;
-    $('refresh').disabled = false;
+    updateRefresh();
+  }
+}
+
+function updateRefresh() {
+  const performance = state.view === 'performance';
+  const label = performance ? '刷新性能数据' : '刷新用户列表';
+  $('refresh').disabled = performance ? state.performanceLoading : state.loading;
+  $('refresh').title = label;
+  $('refresh').setAttribute('aria-label', label);
+  $('sync-time').textContent = state.syncedAt[performance ? 'performance' : 'users'];
+}
+
+function metric(value, suffix = '', digits = 1) {
+  return Number.isFinite(value) ? value.toFixed(digits) + suffix : '—';
+}
+
+function renderPerformance(data) {
+  $('performance-world-threads').textContent = data.worldThreads ?? '—';
+  $('performance-worker-threads').textContent = data.worldWorkerThreads ?? '—';
+  $('performance-thread-mode').textContent =
+    data.worldWorkerThreads === 0 ? '主事件线程执行模拟' : '';
+  $('performance-window').textContent = `最近 ${data.windowMs / 1000} 秒`;
+  for (const name of ['tick', 'publish']) {
+    const summary = data[name];
+    for (const node of $(`performance-${name}`).querySelectorAll('[data-metric]')) {
+      const key = node.dataset.metric;
+      node.textContent =
+        key === 'samples'
+          ? summary.samples.toLocaleString('zh-CN')
+          : key === 'overBudgetPercent'
+            ? metric(summary[key], '%', 3)
+            : metric(summary[key], ' ms', 3);
+      node.classList.toggle(
+        'over-budget',
+        key === 'overBudgetPercent' && summary.overBudgetPercent > 0,
+      );
+      node.title =
+        key === 'overBudgetPercent'
+          ? `${summary.overBudgetSamples} / ${summary.samples} 个样本超预算`
+          : '';
+    }
+  }
+  const cpu = data.cpu;
+  $('performance-core-count').textContent =
+    `${cpu.physicalCores ?? '—'} / ${cpu.logicalCores ?? '—'}`;
+  $('performance-cpu-model').textContent = cpu.model === 'unknown' ? 'CPU 型号不可用' : cpu.model;
+  $('performance-cpu-usage').textContent = metric(cpu.usagePercent, '%');
+  $('performance-cpu-sample').textContent =
+    Number.isFinite(cpu.sampleWindowMs) && Number.isFinite(cpu.sampleAgeMs)
+      ? `采样窗口 ${metric(cpu.sampleWindowMs / 1000, ' s')} · 样本年龄 ${metric(cpu.sampleAgeMs / 1000, ' s')}`
+      : '等待 CPU 采样';
+  const cores = document.createDocumentFragment();
+  for (const core of cpu.cores) {
+    const item = document.createElement('div');
+    const available = Number.isFinite(core.usagePercent);
+    item.className = available ? 'cpu-core' : 'cpu-core pending';
+    const label = document.createElement('span');
+    label.textContent = `CPU ${core.id}`;
+    const usage = document.createElement('span');
+    usage.textContent = metric(core.usagePercent, '%');
+    const meter = document.createElement('meter');
+    meter.min = 0;
+    meter.max = 100;
+    meter.low = 70;
+    meter.high = 90;
+    meter.optimum = 0;
+    meter.value = available ? core.usagePercent : 0;
+    meter.hidden = !available;
+    meter.setAttribute('aria-label', `CPU ${core.id} 利用率`);
+    item.append(label, usage, meter);
+    cores.append(item);
+  }
+  $('performance-cpu-cores').replaceChildren(cores);
+  $('performance-cpu-empty').hidden = cpu.cores.length > 0;
+}
+
+async function refreshPerformance() {
+  if (state.performanceLoading || !state.authorized || document.hidden) return;
+  state.performanceLoading = true;
+  updateRefresh();
+  try {
+    const result = await api('performance', { signal: AbortSignal.timeout(10000) });
+    if (!state.authorized) return;
+    renderPerformance(result);
+    state.syncedAt.performance =
+      '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    message('performance-status', '');
+  } catch (error) {
+    message('performance-status', '性能数据更新失败：' + error.message, true);
+  } finally {
+    state.performanceLoading = false;
+    updateRefresh();
   }
 }
 
@@ -445,20 +539,26 @@ $('notice-form').addEventListener('submit', async (event) => {
 updateNotice();
 
 function switchTab(view) {
-  for (const name of ['users', 'starter', 'notices', 'settings']) {
+  state.view = view;
+  for (const name of ['users', 'starter', 'notices', 'settings', 'performance']) {
     $(`${name}-view`).hidden = name !== view;
     $(`${name}-tab`).setAttribute('aria-pressed', String(name === view));
   }
   if (view === 'starter' && !state.starter) loadStarter();
   if (view === 'settings' && !state.settings) loadSettings();
+  if (view === 'performance') refreshPerformance();
+  updateRefresh();
 }
 $('users-tab').addEventListener('click', () => switchTab('users'));
 $('starter-tab').addEventListener('click', () => switchTab('starter'));
 $('notices-tab').addEventListener('click', () => switchTab('notices'));
 $('settings-tab').addEventListener('click', () => switchTab('settings'));
+$('performance-tab').addEventListener('click', () => switchTab('performance'));
 $('search').addEventListener('input', renderUsers);
 $('online-only').addEventListener('change', renderUsers);
-$('refresh').addEventListener('click', refreshUsers);
+$('refresh').addEventListener('click', () =>
+  state.view === 'performance' ? refreshPerformance() : refreshUsers(),
+);
 $('reload-user').addEventListener('click', () => state.user && loadUser(state.user.id));
 $('reload-starter').addEventListener('click', loadStarter);
 $('reload-settings').addEventListener('click', loadSettings);
@@ -500,6 +600,12 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 setInterval(() => {
-  if (state.authorized && !document.hidden) refreshUsers();
+  if (state.authorized && !document.hidden && state.view !== 'performance') refreshUsers();
 }, 5000);
+setInterval(() => {
+  if (state.view === 'performance') refreshPerformance();
+}, 2000);
+document.addEventListener('visibilitychange', () => {
+  if (state.view === 'performance' && !document.hidden) refreshPerformance();
+});
 start();

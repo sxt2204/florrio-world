@@ -67,6 +67,9 @@ struct Host {
   florr::app::WorldRouter router;
   florr::app::Sessions sessions;
   asio::steady_timer world_timer;
+  asio::steady_timer cpu_timer;
+  florr::app::CpuUsageSampler cpu_usage;
+  florr::app::TimingWindow tick_timings, publish_timings;
   const florr::app::StartupIdentity& startup;
   florr::core::Intervals intervals;
   florr::net::DevAccess dev;
@@ -87,7 +90,8 @@ struct Host {
         router(world, startup.content, world_threads),
         sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router,
                  florr::auth::PasskeyConfig::for_origin(origin)),
-        world_timer(io), startup(startup), intervals(startup.intervals), origin(std::move(origin)) {
+        world_timer(io), cpu_timer(io), startup(startup), intervals(startup.intervals),
+        origin(std::move(origin)) {
     if (!startup.garden) {
       throw std::runtime_error("The host requires a compiled Garden map");
     }
@@ -116,6 +120,8 @@ struct Host {
     });
     configure_instance(world, combat_rules);
     configure_dev_access();
+    cpu_usage.sample();
+    schedule_cpu();
     schedule_world(asio::steady_timer::clock_type::now() +
                    std::chrono::nanoseconds(intervals.simulation_step));
   }
@@ -143,6 +149,16 @@ struct Host {
   }
   void configure_dev_access();
   ~Host() { account_workers.join(); }
+  void schedule_cpu() {
+    cpu_timer.expires_after(std::chrono::seconds(1));
+    cpu_timer.async_wait([this](beast::error_code error) {
+      if (error) {
+        return;
+      }
+      cpu_usage.sample();
+      schedule_cpu();
+    });
+  }
   void schedule_world(asio::steady_timer::time_point deadline) {
     world_timer.expires_at(deadline);
     world_timer.async_wait([this, deadline](beast::error_code error) {
@@ -162,12 +178,16 @@ struct Host {
   }
   void advance_world(std::size_t steps) {
     for (std::size_t step = 0; step < steps; ++step) {
+      const auto tick_start = std::chrono::steady_clock::now();
       router.step(static_cast<double>(intervals.simulation_step) / 1e9);
+      const auto tick_end = std::chrono::steady_clock::now();
+      tick_timings.record(tick_end - tick_start, tick_end);
       publish_elapsed += intervals.simulation_step;
       if (publish_elapsed < intervals.publish) {
         continue;
       }
       publish_elapsed %= intervals.publish;
+      const auto publish_start = std::chrono::steady_clock::now();
       const auto snapshot = connections;
       for (const auto& connection : snapshot) {
         if (!connection->upgraded || connection->latency || connection->stopped ||
@@ -181,6 +201,8 @@ struct Host {
           connection->deliver({{}, true, "World projection failed"});
         }
       }
+      const auto publish_end = std::chrono::steady_clock::now();
+      publish_timings.record(publish_end - publish_start, publish_end);
     }
   }
   void accept() {
@@ -471,8 +493,17 @@ void Connection::start() {
             auto result = florr::net::handle_admin_request(
                 {method.data(), method.size()}, {target.data(), target.size()},
                 {authorization.data(), authorization.size()}, {type.data(), type.size()},
-                request.body(), self->host.guests, self->host.sessions,
-                *self->host.startup.content);
+                request.body(), self->host.guests, self->host.sessions, *self->host.startup.content,
+                [&host = self->host] {
+                  const auto now = std::chrono::steady_clock::now();
+                  return florr::app::performance_record(
+                      {host.router.simulation_threads(), host.router.worker_threads(),
+                       host.cpu_usage.usage()},
+                      host.tick_timings.summarize(
+                          std::chrono::nanoseconds(host.intervals.simulation_step), now),
+                      host.publish_timings.summarize(
+                          std::chrono::nanoseconds(host.intervals.publish), now));
+                });
             self->respond(result.status, std::move(result.body));
           } catch (const std::exception&) {
             self->respond(503, "{\"error\":\"admin-unavailable\"}");
@@ -513,7 +544,10 @@ void Connection::start() {
         std::string body = "{\"error\":\"Unknown local World route\"}";
         if (request.target() == "/world/health" && request.method() == http::verb::get) {
           status = 200;
-          body = florr::app::health_record(self->host.startup);
+          body =
+              florr::app::health_record(self->host.startup, {self->host.router.simulation_threads(),
+                                                             self->host.router.worker_threads(),
+                                                             self->host.cpu_usage.usage()});
         }
         const std::string_view method(request.method_string().data(),
                                       request.method_string().size());

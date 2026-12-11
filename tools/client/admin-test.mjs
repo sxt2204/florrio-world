@@ -158,6 +158,129 @@ try {
   await assertLayout();
   checks.push('live original-client presence, current map and guild appear once per user');
 
+  async function checkPerformance() {
+    let performanceRequests = 0;
+    adminPage.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/world/admin/performance') performanceRequests++;
+    });
+    await adminPage.locator('#performance-tab').click();
+    await until(
+      () => adminPage.locator('#performance-tick [data-metric="p50Ms"]').innerText(),
+      (text) => /^\d+\.\d{3} ms$/.test(text),
+      'Live tick timing',
+    );
+    await until(
+      () => adminPage.locator('#performance-cpu-usage').innerText(),
+      (text) => /^\d+\.\d%$/.test(text),
+      'CPU sample',
+    );
+    const performanceResponse = await fetch(host.url + 'world/admin/performance', {
+      headers: { Authorization: 'Bearer ' + admin.token },
+    });
+    assert.equal(performanceResponse.status, 200);
+    const performance = await performanceResponse.json();
+    assert.equal(
+      await adminPage.locator('#performance-world-threads').innerText(),
+      String(performance.worldThreads),
+    );
+    assert.equal(
+      await adminPage.locator('#performance-cpu-cores .cpu-core').count(),
+      performance.cpu.cores.length,
+    );
+    assert.equal(
+      await adminPage.locator('#performance-cpu-model').innerText(),
+      performance.cpu.model,
+    );
+    assert.match(await adminPage.locator('#performance-publish').innerText(), /ms[\s\S]*%/);
+    const firstPerformanceRequests = performanceRequests;
+    await until(
+      () => performanceRequests,
+      (count) => count > firstPerformanceRequests,
+      'Performance polling',
+    );
+    for (const width of [1440, 390, 360]) {
+      await adminPage.setViewportSize({ width, height: 980 });
+      await assertLayout();
+      await adminPage.screenshot({
+        path: path.join(output, `performance-${width}.png`),
+        fullPage: true,
+      });
+    }
+    const emptyTiming = {
+      budgetMs: 30,
+      samples: 0,
+      overBudgetSamples: 0,
+      p50Ms: null,
+      p95Ms: null,
+      p99Ms: null,
+      overBudgetPercent: null,
+    };
+    let performanceFailure = false;
+    await adminPage.route('**/world/admin/performance', (route) =>
+      route.fulfill({
+        status: performanceFailure ? 503 : 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          performanceFailure
+            ? { error: 'admin-unavailable' }
+            : {
+                ...performance,
+                tick: emptyTiming,
+                publish: emptyTiming,
+                cpu: {
+                  ...performance.cpu,
+                  usagePercent: null,
+                  sampleWindowMs: null,
+                  sampleAgeMs: null,
+                  cores: [
+                    { id: 0, usagePercent: null },
+                    { id: 7, usagePercent: 0 },
+                    { id: 12, usagePercent: 100 },
+                  ],
+                },
+              },
+        ),
+      }),
+    );
+    await adminPage.locator('#refresh').click();
+    await until(
+      () => adminPage.locator('#performance-cpu-usage').innerText(),
+      (text) => text === '—',
+      'Pending CPU sample',
+    );
+    assert.equal(
+      await adminPage.locator('#performance-tick [data-metric="p99Ms"]').innerText(),
+      '—',
+    );
+    assert.equal(await adminPage.locator('#performance-cpu-cores meter:visible').count(), 2);
+    assert.match(await adminPage.locator('#performance-cpu-cores').innerText(), /CPU 7\s+0\.0%/);
+    assert.match(await adminPage.locator('#performance-cpu-cores').innerText(), /CPU 12\s+100\.0%/);
+    await assertLayout();
+    performanceFailure = true;
+    await adminPage.locator('#refresh').click();
+    await adminPage.locator('#performance-status.error').waitFor();
+    assert.equal(await adminPage.locator('#performance-cpu-cores .cpu-core').count(), 3);
+    await adminPage.unroute('**/world/admin/performance');
+    await adminPage.locator('#refresh').click();
+    await until(
+      () => adminPage.locator('#performance-status').isHidden(),
+      Boolean,
+      'Performance recovery',
+    );
+    await adminPage.locator('#users-tab').click();
+    const stoppedPerformanceRequests = performanceRequests;
+    await new Promise((resolve) => setTimeout(resolve, 2200));
+    assert.equal(
+      performanceRequests,
+      stoppedPerformanceRequests,
+      'Inactive performance tab must not poll',
+    );
+    await adminPage.setViewportSize({ width: 1440, height: 980 });
+    checks.push(
+      'performance shows live thread/CPU/timing data, polls only while active, fits desktop/mobile, preserves unknown versus zero, and recovers from errors',
+    );
+  }
+
   await adminPage.locator('#level').fill('5');
   await adminPage.locator('#user-inventory .inventory-row').nth(0).locator('input').fill('2');
   await adminPage.locator('#user-inventory .inventory-row').nth(1).locator('input').fill('7');
@@ -279,8 +402,14 @@ try {
   );
   await observed.page.screenshot({ path: path.join(output, 'native-system-notice.png') });
   await adminPage.locator('#notice-message').fill('保留失败草稿');
-  await adminPage.route('**/world/admin/notices', (route) =>
-    route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"admin-unavailable"}' }),
+  await adminPage.route(
+    '**/world/admin/notices',
+    (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: '{"error":"admin-unavailable"}',
+      }),
     { times: 1 },
   );
   await adminPage.locator('#send-notice').click();
@@ -314,7 +443,8 @@ try {
   );
   assert.equal(
     withDatabase(
-      (db) => db.prepare('SELECT base_drop_multiplier FROM world_settings').get().base_drop_multiplier,
+      (db) =>
+        db.prepare('SELECT base_drop_multiplier FROM world_settings').get().base_drop_multiplier,
     ),
     1,
   );
@@ -332,7 +462,8 @@ try {
   assert.equal(await multiplierInput.inputValue(), '5');
   assert.equal(
     withDatabase(
-      (db) => db.prepare('SELECT base_drop_multiplier FROM world_settings').get().base_drop_multiplier,
+      (db) =>
+        db.prepare('SELECT base_drop_multiplier FROM world_settings').get().base_drop_multiplier,
     ),
     5,
   );
@@ -410,6 +541,7 @@ try {
     (value) => value === '0',
     'Offline roster',
   );
+  await checkPerformance();
   withDatabase((db) => db.prepare('UPDATE guests SET is_admin=0 WHERE token=?').run(admin.token));
   await adminPage.locator('#refresh').click();
   await adminPage

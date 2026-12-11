@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { cpus, machine, release, tmpdir, type, version } from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { startWorldHost } from '../tools/client/serve.mjs';
 import { root } from '../tools/client/verify.mjs';
 
@@ -54,6 +55,8 @@ test('health exposes embedded build source hashes and the current runtime and CP
     });
     assert.ok(health.cpu.model.length > 0);
     assert.equal(health.cpu.logicalCores, cpus().length);
+    assert.equal(health.worldThreads, Math.max(1, Math.min(64, cpus().length)));
+    assert.equal(health.worldWorkerThreads, 0, 'one loaded world runs on the event loop');
     if (process.platform === 'darwin') {
       assert.equal(health.cpu.model, cpus()[0].model);
       assert.ok(health.cpu.physicalCores > 0);
@@ -62,12 +65,51 @@ test('health exposes embedded build source hashes and the current runtime and CP
       assert.ok(health.cpu.physicalCores > 0);
       assert.ok(health.cpu.physicalCores <= health.cpu.logicalCores);
     }
-    assert.equal(
-      (await (await fetch(host.url + 'world/health')).json()).buildTime,
-      health.buildTime,
-    );
+    let sampled = health;
+    const deadline = Date.now() + 6000;
+    while (sampled.cpu.usagePercent === null && Date.now() < deadline) {
+      await delay(100);
+      sampled = await (await fetch(host.url + 'world/health')).json();
+    }
+    const checkPercent = (value) => {
+      assert.equal(typeof value, 'number');
+      assert.ok(Number.isFinite(value) && value >= 0 && value <= 100, String(value));
+    };
+    checkPercent(sampled.cpu.usagePercent);
+    assert.ok(sampled.cpu.sampleWindowMs > 0);
+    assert.ok(sampled.cpu.sampleAgeMs >= 0 && sampled.cpu.sampleAgeMs < 6000);
+    assert.equal(sampled.cpu.cores.length, cpus().length);
+    assert.equal(new Set(sampled.cpu.cores.map((core) => core.id)).size, cpus().length);
+    for (const core of sampled.cpu.cores) {
+      assert.ok(Number.isInteger(core.id) && core.id >= 0);
+      checkPercent(core.usagePercent);
+    }
+    assert.equal(sampled.buildTime, health.buildTime);
   } finally {
     await host?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('health reports effective world thread overrides and actual worker counts', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'world-health-threads-'));
+  try {
+    for (const worldThreads of [1, 3]) {
+      const host = await startWorldHost({
+        database: path.join(directory, `${worldThreads}.sqlite`),
+        worldThreads,
+      });
+      try {
+        const response = await fetch(host.url + 'world/health');
+        assert.equal(response.status, 200);
+        const health = await response.json();
+        assert.equal(health.worldThreads, worldThreads);
+        assert.equal(health.worldWorkerThreads, 0, 'workers are created only for multiple worlds');
+      } finally {
+        await host.close();
+      }
+    }
+  } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });

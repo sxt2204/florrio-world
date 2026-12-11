@@ -115,7 +115,8 @@ bool is_admin_route(std::string_view target) {
 AccountResponse handle_admin_request(std::string_view method, std::string_view target,
                                      std::string_view authorization, std::string_view content_type,
                                      std::string_view body, store::Guests& guests,
-                                     app::Sessions& sessions, const world::WorldCatalog& catalog) {
+                                     app::Sessions& sessions, const world::WorldCatalog& catalog,
+                                     const std::function<std::string()>& performance) {
   if (!is_admin_route(target)) {
     return error(404, "unknown-route");
   }
@@ -130,13 +131,16 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     return error(403, "admin-required");
   }
   const auto route = target.substr(0, target.find('?'));
+  if (route == "/world/admin/performance") {
+    return method == "GET" ? AccountResponse{200, performance()} : error(405, "method-not-allowed");
+  }
   if (method == "GET") {
     if (route == "/world/admin/settings") {
       const auto settings = guests.world_settings();
       return {200, "{\"version\":" + quote(std::to_string(settings.version)) +
                        ",\"allowGuests\":" + (settings.allow_guests ? "true" : "false") +
-                       ",\"baseDropMultiplier\":" +
-                       std::to_string(settings.base_drop_multiplier) + "}"};
+                       ",\"baseDropMultiplier\":" + std::to_string(settings.base_drop_multiplier) +
+                       "}"};
     }
     if (route == "/world/admin/users") {
       std::string result = "{\"users\":[";
@@ -210,14 +214,15 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
         return error(400, "invalid-color");
       }
       std::uint32_t rgb{};
-      const auto [end, ec] = std::from_chars(color.data() + 1, color.data() + color.size(), rgb, 16);
+      const auto [end, ec] =
+          std::from_chars(color.data() + 1, color.data() + color.size(), rgb, 16);
       if (ec != std::errc{} || end != color.data() + color.size()) {
         return error(400, "invalid-color");
       }
       try {
         const auto recipients = sessions.broadcast_notice(
-            message, {static_cast<std::uint8_t>(rgb >> 16),
-                      static_cast<std::uint8_t>(rgb >> 8), static_cast<std::uint8_t>(rgb)});
+            message, {static_cast<std::uint8_t>(rgb >> 16), static_cast<std::uint8_t>(rgb >> 8),
+                      static_cast<std::uint8_t>(rgb)});
         return {200, "{\"recipients\":" + std::to_string(recipients) + "}"};
       } catch (const std::invalid_argument&) {
         return error(400, "invalid-notice");
@@ -225,9 +230,9 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     }
     const auto version = version_of(input);
     if (route == "/world/admin/settings" && method == "PUT") {
-      return mutation_result(guests.admin_update_settings(
-          actor, version, input.at("allowGuests").as_bool(),
-          input.at("baseDropMultiplier").as_integer()));
+      return mutation_result(
+          guests.admin_update_settings(actor, version, input.at("allowGuests").as_bool(),
+                                       input.at("baseDropMultiplier").as_integer()));
     }
     if (route == "/world/admin/starter-grant" && method == "PUT") {
       return mutation_result(guests.admin_update_starter(

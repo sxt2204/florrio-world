@@ -4,6 +4,8 @@
 #include "net/account_routes.hpp"
 #include "world/world_catalog.hpp"
 
+#include <functional>
+#include <string>
 #include <string_view>
 
 namespace florr::net {
@@ -14,6 +16,7 @@ namespace florr::net {
                                                    std::string_view content_type,
                                                    std::string_view body, store::Guests& guests,
                                                    app::Sessions& sessions,
-                                                   const world::WorldCatalog& catalog);
+                                                   const world::WorldCatalog& catalog,
+                                                   const std::function<std::string()>& performance);
 
 }  // namespace florr::net

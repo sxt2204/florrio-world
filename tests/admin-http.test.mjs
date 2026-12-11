@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { startWorldHost } from '../tools/client/serve.mjs';
 
 function sql(database, query, values = []) {
@@ -79,7 +80,15 @@ test(
       const id = createHash('sha256')
         .update('passkey-user/1:' + player.token)
         .digest('hex');
-      for (const route of ['users', 'catalog', 'starter-grant', 'settings', 'users/' + id]) {
+      for (const route of [
+        'users',
+        'catalog',
+        'starter-grant',
+        'settings',
+        'performance',
+        'performance?fresh=1',
+        'users/' + id,
+      ]) {
         assert.equal((await request(route, { token: '' })).status, 401);
         assert.equal((await request(route, { token: 'a'.repeat(64) })).status, 401);
         assert.equal((await request(route)).status, 403);
@@ -91,7 +100,11 @@ test(
         403,
       );
       const notice = { message: '全局通知\nAdmin announcement', color: '#12AbEf' };
-      for (const [token, status] of [['', 401], ['a'.repeat(64), 401], [admin.token, 403]]) {
+      for (const [token, status] of [
+        ['', 401],
+        ['a'.repeat(64), 401],
+        [admin.token, 403],
+      ]) {
         assert.equal(
           (await request('notices', { method: 'POST', body: notice, token })).status,
           status,
@@ -360,3 +373,94 @@ test(
     }
   },
 );
+
+test('admin performance measures actual tick/publish cadences and reuses host CPU samples', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'world-admin-performance-'));
+  const database = path.join(directory, 'accounts.sqlite');
+  let host;
+  try {
+    host = await startWorldHost({
+      database,
+      nativeBinary: path.resolve('build/world/native/world_host_dev'),
+      worldThreads: 3,
+      tickMs: 20,
+      publishMs: 50,
+    });
+    const registered = await fetch(host.url + 'world/accounts/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'PerfAdmin', password: 'test-password' }),
+    });
+    assert.equal(registered.status, 201);
+    const { token } = await registered.json();
+    sql(database, 'UPDATE guests SET is_admin=1 WHERE token=?', [token]);
+    const headers = { Authorization: 'Bearer ' + token };
+    const performance = async () => {
+      const response = await fetch(host.url + 'world/admin/performance?fresh=1', { headers });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      return response.json();
+    };
+    const clock = async (query) => {
+      const response = await fetch(host.url + 'world/test/clock?' + query, { method: 'POST' });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    await clock('mode=manual');
+    const before = await performance();
+    await clock('mode=step&steps=10');
+    let result = await performance();
+    assert.equal(result.tick.samples - before.tick.samples, 10);
+    assert.equal(result.publish.samples - before.publish.samples, 4);
+    assert.equal(result.windowMs, 60000);
+    assert.equal(result.sampleLimit, 65536);
+    assert.equal(result.worldThreads, 3);
+    assert.equal(result.worldWorkerThreads, 0);
+    for (const [name, budget] of [
+      ['tick', 20],
+      ['publish', 50],
+    ]) {
+      const summary = result[name];
+      assert.equal(summary.budgetMs, budget);
+      assert.ok(summary.samples > 0 && summary.samples <= result.sampleLimit);
+      for (const key of ['p50Ms', 'p95Ms', 'p99Ms']) {
+        assert.ok(Number.isFinite(summary[key]) && summary[key] >= 0, `${name}.${key}`);
+      }
+      assert.ok(summary.p50Ms <= summary.p95Ms && summary.p95Ms <= summary.p99Ms);
+      assert.ok(summary.overBudgetSamples >= 0 && summary.overBudgetSamples <= summary.samples);
+      assert.ok(
+        Math.abs(summary.overBudgetPercent - (100 * summary.overBudgetSamples) / summary.samples) <
+          1e-9,
+      );
+    }
+    const deadline = Date.now() + 5000;
+    while (result.cpu.usagePercent === null && Date.now() < deadline) {
+      await delay(100);
+      result = await performance();
+    }
+    const health = await (await fetch(host.url + 'world/health')).json();
+    assert.equal(result.cpu.model, health.cpu.model);
+    assert.equal(result.cpu.logicalCores, health.cpu.logicalCores);
+    assert.equal(result.cpu.physicalCores, health.cpu.physicalCores);
+    assert.deepEqual(
+      result.cpu.cores.map((core) => core.id),
+      health.cpu.cores.map((core) => core.id),
+    );
+    assert.ok(Number.isFinite(result.cpu.usagePercent));
+    for (const core of result.cpu.cores) {
+      assert.ok(core.usagePercent >= 0 && core.usagePercent <= 100);
+    }
+    assert.ok(result.cpu.sampleWindowMs > 0 && result.cpu.sampleAgeMs >= 0);
+    for (const method of ['POST', 'PUT', 'PATCH']) {
+      assert.equal(
+        (await fetch(host.url + 'world/admin/performance', { method, headers })).status,
+        405,
+      );
+    }
+    sql(database, 'UPDATE guests SET is_admin=0 WHERE token=?', [token]);
+    assert.equal((await fetch(host.url + 'world/admin/performance', { headers })).status, 403);
+  } finally {
+    await host?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
