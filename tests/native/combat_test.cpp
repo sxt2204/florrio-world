@@ -3,6 +3,7 @@
 #include "world/world_instance.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -101,11 +102,11 @@ void catalog_enum_rarity_lifecycle() {
     launched |= entity.kind == w::EntityKind::projectile &&
                 entity.petal == w::Petal::missile && entity.rarity == w::Rarity::rare;
   }
-  check(launched && !instance->bodies().find(missile),
-        "launch copies petal enum and rarity into the projectile");
+  check(launched && instance->view(missile)->kind == w::EntityKind::projectile,
+        "launch preserves the petal entity, enum and rarity in the projectile");
 
   action(*instance, 2, sim::input_baseline_bit);
-  check(!instance->bodies().find(missile) &&
+  check(instance->view(missile)->kind == w::EntityKind::projectile &&
             events(*instance, "petal-recharged") == 0,
         "a higher-rarity missile waits for its inherited recharge duration");
   step(*instance, static_cast<unsigned>(
@@ -580,6 +581,9 @@ void summon_body_contacts() {
         "summon kills preserve owner attribution and applied-damage contribution");
 
   auto peaceful = make_world();
+  peaceful->set_squad_handler([](core::AccountId) {
+    return std::vector{core::AccountId(1), core::AccountId(2)};
+  });
   peaceful->enqueue_join(core::AccountId(2), core::ConnectionId(2));
   peaceful->enqueue_fixture("empty");
   peaceful->step(0.05);
@@ -624,7 +628,7 @@ void summon_body_contacts() {
     }
     for (const auto ally : friends) {
       check(peaceful->profile(ally)->health == 100,
-            "summons sharing or differing in owner do not damage each other");
+            "summons sharing an owner or squad do not damage each other");
     }
     for (std::size_t index = 0; index < wild.size(); ++index) {
       check(peaceful->profile(wild[index])->health == 100,
@@ -636,6 +640,173 @@ void summon_body_contacts() {
   check((peaceful->bodies().find(wild[0])->position -
          peaceful->bodies().find(wild[1])->position).length() >= 60,
         "wild mobs fully separate over successive ticks");
+}
+
+void opposing_summon_contacts_and_targets() {
+  for (const bool reverse : {false, true}) {
+    auto instance = make_world();
+    instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+    instance->enqueue_fixture("empty");
+    instance->step(0.05);
+    const auto center = instance->spawn_point();
+    std::array<core::EntityId, 2> summons;
+    for (unsigned order = 0; order < summons.size(); ++order) {
+      const unsigned index = reverse ? 1 - order : order;
+      const auto account = core::AccountId(index + 1);
+      const auto* owner = instance->players().find_account(account);
+      const auto entity = instance->spawn_mob(w::Mob::ant_soldier, center, 30, 100);
+      auto* value = instance->profile(entity);
+      value->owner = account;
+      value->owner_life = owner->life;
+      value->damage = index == 0 ? 15 : 7;
+      value->armor = 0;
+      value->status.shock_until = instance->elapsed() + 2;
+      summons[index] = entity;
+    }
+    instance->step(0.05);
+    check(instance->profile(summons[0])->health == 93 &&
+              instance->profile(summons[1])->health == 85,
+          "opposing summons exchange body damage once in either entity order");
+    for (unsigned index = 0; index < summons.size(); ++index) {
+      const auto account = core::AccountId(index + 1);
+      const auto* owner = instance->players().find_account(account);
+      const auto target = summons[1 - index];
+      const auto damage = index == 0 ? 15 : 7;
+      check(std::ranges::count_if(instance->events(), [&](const auto& event) {
+              return event.type == "health-change" && event.entity == target &&
+                     event.attacker == summons[index] && event.owner == account &&
+                     event.attacker_life == owner->life && event.value == -damage;
+            }) == 1,
+            "each side of opposing summon contact retains its own owner attribution");
+      check(instance->profile(owner->body)->health == 200,
+            "opposing summons do not damage either flower");
+    }
+  }
+
+  auto instance = make_world();
+  instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  instance->enqueue_fixture("empty");
+  instance->step(0.05);
+  bool allied = false;
+  unsigned squad_queries = 0;
+  instance->set_squad_handler([&](core::AccountId) {
+    ++squad_queries;
+    return allied ? std::vector{core::AccountId(1), core::AccountId(2)}
+                  : std::vector<core::AccountId>{};
+  });
+  const auto origin = instance->spawn_point() + core::Vec2{300, 0};
+  const auto seeker = instance->spawn_mob(w::Mob::ant_soldier, origin, 30, 100);
+  const auto opponent = instance->spawn_mob(
+      w::Mob::ant_soldier, origin + core::Vec2{0, 200}, 30, 100);
+  for (const auto& [entity, account] :
+       {std::pair{seeker, core::AccountId(1)}, std::pair{opponent, core::AccountId(2)}}) {
+    auto* value = instance->profile(entity);
+    value->owner = account;
+    value->owner_life = instance->players().find_account(account)->life;
+    value->damage = 0;
+  }
+  instance->profile(opponent)->status.shock_until = instance->elapsed() + 2;
+  instance->step(0.05);
+  const auto acquired = instance->bodies().find(seeker)->position;
+  check(acquired.y > origin.y + 0.01 && std::abs(acquired.x - origin.x) < 0.01,
+        "summon acquires and pursues another player's summon");
+  instance->step(0.05);
+  const auto retained = instance->bodies().find(seeker)->position;
+  check(retained.y > acquired.y + 0.01,
+        "summon retains an opposing summon as its target on the next tick");
+  allied = true;
+  squad_queries = 0;
+  instance->step(0.05);
+  const auto disengaged = instance->bodies().find(seeker)->position;
+  check(disengaged.x < retained.x - 0.01 && disengaged.y < retained.y,
+        "joining the target owner's squad invalidates a retained summon target");
+  check(squad_queries <= 4,
+        "squad membership queries are bounded by owners across AI and contact passes");
+}
+
+void summoned_projectile_contacts() {
+  for (const bool allied : {false, true}) {
+    auto instance = make_world();
+    instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+    instance->enqueue_fixture("empty");
+    instance->step(0.05);
+    if (allied) {
+      instance->set_squad_handler([](core::AccountId) {
+        return std::vector{core::AccountId(1), core::AccountId(2)};
+      });
+    }
+    const auto owner_life = player(*instance).life;
+    const auto center = instance->spawn_point() + core::Vec2{400, 0};
+    const auto source = instance->spawn_mob(
+        w::Mob::ant_soldier, center + core::Vec2{500, 0}, 30, 100);
+    instance->profile(source)->owner = core::AccountId(1);
+    instance->profile(source)->owner_life = owner_life;
+    instance->profile(source)->damage = 0;
+    instance->profile(source)->status.shock_until = instance->elapsed() + 2;
+    const auto target = instance->spawn_mob(w::Mob::ant_soldier, center, 30, 100);
+    instance->profile(target)->owner = core::AccountId(2);
+    instance->profile(target)->owner_life =
+        instance->players().find_account(core::AccountId(2))->life;
+    instance->profile(target)->damage = 0;
+    instance->profile(target)->armor = 0;
+    instance->profile(target)->status.shock_until = instance->elapsed() + 2;
+    const auto ordinary = instance->spawn_entity(w::EntityKind::projectile, "Flower missile",
+        center, 4, 100, core::AccountId(1), owner_life);
+    instance->profile(ordinary)->petal = w::Petal::missile;
+    instance->profile(ordinary)->damage = 9;
+    instance->profile(ordinary)->lifetime = 1;
+    instance->step(0.05);
+    check(instance->profile(target)->health == 100 && instance->profile(ordinary),
+          "ordinary flower missiles still pass through another player's summon");
+    instance->erase_entity(ordinary);
+    const auto shot = instance->spawn_entity(w::EntityKind::projectile, "Summoned missile",
+        center, 4, 100, core::AccountId(1), owner_life);
+    auto* missile = instance->profile(shot);
+    missile->petal = w::Petal::missile;
+    missile->projectile_source = source;
+    missile->native_projectile_type = 2;
+    missile->damage = 9;
+    missile->lifetime = 1;
+    // Native projectile identity survives the mob that launched it.
+    instance->erase_entity(source);
+    instance->step(0.05);
+    check(instance->profile(target)->health == (allied ? 100 : 91),
+          "summoned missile hits an opponent once and spares squad summons");
+    check((instance->profile(shot) != nullptr) == allied,
+          "summoned missile is consumed only by a hostile contact");
+    if (!allied) {
+      check(std::ranges::count_if(instance->events(), [&](const auto& event) {
+              return event.type == "health-change" && event.entity == target &&
+                     event.attacker == shot && event.owner == core::AccountId(1) &&
+                     event.attacker_life == owner_life && event.value == -9;
+            }) == 1,
+            "summoned missile damage preserves owner attribution after its source dies");
+    }
+  }
+}
+
+void sandstorm_phase_retains_contact_damage() {
+  auto instance = make_world();
+  const auto center = instance->spawn_point() + core::Vec2{300, 0};
+  const auto sandstorm = instance->spawn_mob(w::Mob::sandstorm, center, 30, 1000);
+  instance->profile(sandstorm)->owner = player(*instance).account;
+  instance->profile(sandstorm)->owner_life = player(*instance).life;
+  instance->profile(sandstorm)->damage = 15;
+  const auto target = instance->spawn_mob(w::Mob::ant_worker, center, 30, 1000);
+  instance->profile(target)->damage = 7;
+  for (const auto entity : {sandstorm, target}) {
+    instance->profile(entity)->armor = 0;
+    instance->profile(entity)->status.shock_until = instance->elapsed() + 2;
+  }
+  for (unsigned tick = 1; tick <= 4; ++tick) {
+    instance->step(0.05);
+    check(instance->bodies().find(sandstorm)->position == center &&
+              instance->bodies().find(target)->position == center,
+          "Sandstorm keeps phasing through a stationary non-flower contact");
+    check(instance->profile(sandstorm)->health == 1000 - 7 * tick &&
+              instance->profile(target)->health == 1000 - 15 * tick,
+          "phasing Sandstorm and wild mob retain one damage exchange per touching tick");
+  }
 }
 
 void retaliation_targets_current_owner() {
@@ -751,6 +922,9 @@ int main() {
     sparse_equipment_orbit();
     continuous_contacts_knockback_and_death_life();
     summon_body_contacts();
+    opposing_summon_contacts_and_targets();
+    summoned_projectile_contacts();
+    sandstorm_phase_retains_contact_damage();
     retaliation_targets_current_owner();
     pursuit_determinism_and_event_bounds();
   } catch (const std::exception& error) {

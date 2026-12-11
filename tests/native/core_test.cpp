@@ -148,6 +148,17 @@ void hash_contract() {
 }
 
 void clock_contract() {
+  core::FixedScheduler defaults;
+  (void)defaults.advance(0);
+  auto default_result = defaults.advance(core::milliseconds(29));
+  check(default_result.steps == 0 && !default_result.publish,
+        "default scheduler waits for the full 30 ms interval");
+  for (const int elapsed : {30, 60, 90, 120}) {
+    default_result = defaults.advance(core::milliseconds(elapsed));
+    check(default_result.steps == 1 && default_result.publish,
+          "default scheduler simulates and publishes every 30 ms");
+  }
+
   core::Intervals intervals;
   intervals.simulation_step = core::milliseconds(50);
   intervals.publish = core::milliseconds(100);

@@ -194,11 +194,11 @@ void healing_summons_reload_and_pickup() {
   collector->spawn_drop(w::Petal::basic, w::Rarity::common, center + core::Vec2{900, 0});
   steps(*collector, 7);
   check(picked && collector->drops().empty(), "magnetism extends authoritative pickup range");
-  auto summoner = make_world({27});
+  w::Loadout egg_loadout{};
+  egg_loadout[0] = {w::Petal::beetle_egg, w::Rarity::common};
+  auto summoner = make_world({27}, egg_loadout);
   const auto life = player(*summoner).life;
-  const auto spawn = summoner->bodies().find(player(*summoner).body)->position;
-  const auto egg = summoner->spawn_petal_from_catalog(life, w::Petal::beetle_egg, w::Rarity::common,
-                                                      spawn, 65, 0);
+  const auto egg = summoner->petal_states()[0].entity;
   summoner->profile(egg)->health = 0;
   summoner->enqueue_input(core::ConnectionId(1), life,
                           {1, sim::input_baseline_bit | sim::input_attack_bit, 0, 0, 255, 1});
@@ -220,7 +220,8 @@ void healing_summons_reload_and_pickup() {
   summoner->profile(minion)->health = summoner->profile(minion)->max_health / 2;
   summoner->enqueue_talents(core::AccountId(1), {});
   summoner->step(.05);
-  check(near(summoner->profile(minion)->max_health, minion_base_health) &&
+  check(summoner->profile(minion) &&
+            near(summoner->profile(minion)->max_health, minion_base_health) &&
             near(summoner->profile(minion)->health, minion_base_health / 2),
         "reset removes existing summon bonus without healing its injury");
 }

@@ -368,15 +368,17 @@
     "move": "",
     "attack": "",
     "summary": "Magic projectile petal that splits into four parts when triggered and discharges non-chaining lightning damage on impact.",
-    "notes": "Blueberries works like Peas: entering the offensive or defensive position fires its four pieces in a straight line spread over 90 degrees (72 degrees with the Duplicator talent), each dealing lightning damage when it hits something. The lightning does not bounce or chain onto other enemies, so only the piece's own target is hit. Every piece costs mana to spawn (1.2 at Common, doubling per rarity), so one trigger costs four times that amount, and a piece that hits something before being triggered only deals ordinary projectile damage.",
+    "notes": "Blueberries works like Peas: entering the offensive or defensive position fires four pieces separated by 90 degrees (five separated by 72 degrees with Duplicator). Each piece deals the exported lightning damage, keeps its durability and multihits without chaining. Mana is paid per piece on spawn and recharge, never again at launch: 1.2 at Common, doubling per rarity; the client export resolves Ultra to 76.8. The untriggered aggregate uses one projectile's lightning damage per the English wiki, without an additional 1/5 reduction from the Chinese wording.",
     "rarityGates": [],
     "unknowns": [
-      "Mana cost per trigger at rarities above Common (the table's Ultra 76.8 x 4 conflicts with the text's 96 x 4 = 384)",
-      "Whether the lightning damage of the four pieces is per piece or divided"
+      "Projectile speed and lifetime",
+      "Untriggered damage wording differs between the English and Chinese pages"
     ],
     "evidence": [
       "reference/wiki/en/petals/Blueberries.md",
-      "reference/wiki/en/petals/Blueberries.md#Function"
+      "reference/wiki/en/petals/Blueberries.md#Function",
+      "reference/wiki/zh/petals/蓝莓.md",
+      "reference/52618cae/exports/petals.jsonl"
     ],
     "ability": "multi_projectile",
     "activation": "attack_or_defend",
@@ -599,7 +601,7 @@
     "move": "",
     "attack": "",
     "summary": "Wearable magic petal that consumes half of the flower's mana and deals lightning damage proportional to the mana spent, bouncing to further targets.",
-    "notes": "Magic Eye consumes half of the flower's current mana and deals lightning damage equal to the mana spent times a per-rarity rate (25.06 per mana at Mythic, 37.59 Ultra, 56.385 Super, 84.5775 Eternal), with the bolt able to bounce 7 times. It has to be in the offensive position to fire, and its 2 s reload is the cooldown between blasts rather than a respawn because the petal is wearable. This differs from Third Eye, which merely extends the attack range of other petals.",
+    "notes": "Magic Eye consumes half of the flower's current mana and deals lightning damage equal to the mana spent times the exported per-rarity rate, hitting up to 7 targets. It fires in the offensive position and has no physical body. The original client exports a 1 s activation interval, which takes priority over the wiki prose's 2 s cooldown. No target means no mana is consumed.",
     "rarityGates": [
       {
         "minRarity": "mythic",
@@ -681,11 +683,11 @@
     "move": "",
     "attack": "",
     "summary": "Mysterious Stick variant that spends mana to summon friendly Sandstorms, up to fifteen at once, which follow the player's movement.",
-    "notes": "Magic Stick summons friendly Sandstorms (30 health and 30 damage at Common, doubling per rarity) whenever the flower has enough mana, keeping up to 15 alive at once instead of the 4 of a normal Stick; each lasts 20 seconds and follows the player's current movement direction. The spawn cost is 20 mana at Common and doubles with each rarity, 160 at Epic where the petal first becomes obtainable. The petal reloads in 4 s with a 0.5 s activation delay and consumes mana per Sandstorm, so it is limited by mana regeneration.",
+    "notes": "Magic Stick summons friendly Sandstorms with 30 health and damage at Common, tripling per rarity, whenever mana suffices. The exported 0.5 s activation time controls continuous summoning; the 4 s reload applies when the Stick itself breaks. Each summon lives for 20 s and costs 20 mana at Common, doubling per rarity. The English wiki cap is 15 while Chinese says 10; use English, with a per-owner cap as a local interpretation.",
     "rarityGates": [],
     "unknowns": [
       "Whether the 15-Sandstorm cap is per petal or global",
-      "Whether summoning is automatic once mana suffices or requires an activation"
+      "Exact summoning placement and follow movement"
     ],
     "evidence": [
       "reference/wiki/en/petals/Mysterious_Stick_-_Magic.md",

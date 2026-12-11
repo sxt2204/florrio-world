@@ -67,7 +67,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
   `data/behaviors/behaviors.json` 驱动（见 [behaviors.md](behaviors.md)），这两个字段不再决定行为。
 - 每个条目的 `simulation.radius` 是 Common 碰撞/显示基础半径，不是 tooltip 导出字段。Ant-Hell 录制（含前段 Garden）的 4,252 条通过布局与下一记录边界检查的 full 记录覆盖 17 种 Mob，现按实测修正 Bee 25、Baby Ant 17.5、Worker/Soldier Ant 20、Queen Ant/Ant Hole 40、Centipede 及身体 35、Spider 17、Ant Egg 30；Ladybug、Hornet、Bumble Bee、Dandelion、Worm 的 30 与录制一致。
 - Rock 在同稀有度下有不同半径；`simulation.radiusMin/Max` 的 Common 范围 25–50 与均匀抽样是录制分布支持的本地拟合，未声称官方精确端点。每次出生只消耗一次种子 RNG，空间预检与最终碰撞/显示使用同一半径。
-- 录制中的 Ultra 友军 Soldier Ant 半径 40、Beetle 半径 80，均带 mob flag 1。召唤这两个物种使用野生半径的 0.25；Beetle 的 Common 40 由这一策略反推，录制未直接测到野生 Beetle。其他召唤物不外推此比例。Common–Super 使用 Target Dummy 的 `1/1.2/1.5/1.9/3/5/8/13` 倍率；未录到的物种/档位仍属本地规则，Eternal/Unique 保留原规则。完整原始值、偏移、handle、事件号和推断边界见 [Ant-Hell 半径证据](protocol/evidence/ant-hell-radii.json)。
+- Common–Super 普通野生实体使用 `1/1.2/1.5/1.9/3/5/8/13` 尺寸倍率。2026-12-11 全录像校准后，玩家 Soldier Ant、Beetle、Sandstorm 改为 Common 基础半径乘该倍率的立方根，中间倍率按 float32 舍入；Square 和野生子代保留完整倍率。Desert 野生 Beetle Common40..Ultra320 提供独立基础半径对照，原来的固定0.25召唤缩放只匹配Ultra。固定尺寸75个记录精确匹配，沙暴216个记录符合随机范围；未观察档位仍为外推，Eternal/Unique 保留已有野生回退倍率。见[全录像尺寸证据](recording/summon-sizes.md)及原 [Ant-Hell 半径证据](protocol/evidence/ant-hell-radii.json)。
 
 这些字段让 118/83 个条目都能被目录驱动地创建、查询和投影。W4 已把 118/118 花瓣、
 83/83 怪物的机理记录进 `data/behaviors/behaviors.json`，由 `mob_ai.cpp`、`petal_abilities.cpp`
@@ -80,6 +80,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 - `server/world/world_catalog.*` 解析目录，校验完整枚举注册表、每个 10 档、ID/sid 对应关系和身份唯一性，以及本地分类枚举值。
 - `WorldInstance` 的 `spawn_petal`、`spawn_petal_from_catalog`、`spawn_mob`、`spawn_mob_from_catalog`、`spawn_drop` 接受枚举，从目录取显示名、生命/伤害/回充/激活值；所选稀有度会保留到投影、花瓣重生和投射物。
 - `drops` 保留每项 `baseChance`。加载时按冻结客户端的默认情境计算每档概率，使用花瓣导出的 `droppable` 状态变化、怪物稀有度权重和掉落档位阈值。各掉落项独立抽取，剩余概率代表未掉落。
+- Orb 情境另按领取者主槽最高 Orb 品质构建普通/魔法混合分布；魔法版本使用自己的最低与最高掉落档位，备用槽不参与。规则及证据边界见 [magic-mimic.md](magic-mimic.md)。
 
 ## 证据边界
 

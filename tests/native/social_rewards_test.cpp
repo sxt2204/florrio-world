@@ -1,0 +1,329 @@
+#include "world/world_instance.hpp"
+#include "world/combat_math.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace core = florr::core;
+namespace sim = florr::sim;
+namespace w = florr::world;
+
+namespace {
+void require(bool condition, const std::string& message) {
+  if (!condition) throw std::runtime_error(message);
+}
+std::shared_ptr<const w::WorldCatalog> catalog() {
+  static const auto value = std::make_shared<const w::WorldCatalog>(
+      w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return value;
+}
+w::GardenMap map() {
+  return w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"garden",
+    "source":{"sha256":"social-rewards-test"},
+    "grid":{"width":128,"height":128,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":8192,"maxY":8192},
+    "playableRegion":{"minX":0,"minY":0,"maxX":8192,"maxY":8192},
+    "spawn":[512,512],"collision":[],"spawnAreas":[],
+    "checkpoints":[],"warps":[],"respawnAreas":[]})");
+}
+struct Fixture {
+  w::WorldInstance world{core::WorldInstanceId(1), map(), 42, catalog()};
+  std::vector<w::MobDefeat> defeats;
+  std::map<core::AccountId, std::vector<core::AccountId>> squads;
+
+  explicit Fixture(std::initializer_list<std::uint64_t> accounts) {
+    for (const auto value : accounts) {
+      const core::AccountId account(value);
+      world.enqueue_loadout(account, w::Loadout{});
+      world.enqueue_join(account, core::ConnectionId(value));
+    }
+    world.step(.05);
+    for (const auto& [account, player] : world.players().records()) {
+      world.bodies().find(player.body)->position = {512 + account.value() * 64.0, 512};
+    }
+    world.set_mob_defeat_handler([this](const auto& defeat) {
+      defeats.push_back(defeat);
+      return true;
+    });
+  }
+  const sim::PlayerRecord& player(std::uint64_t account) const {
+    const auto* result = world.players().find_account(core::AccountId(account));
+    require(result != nullptr, "Reward fixture player is missing");
+    return *result;
+  }
+  void social() {
+    world.set_squad_handler([this](core::AccountId account) {
+      const auto found = squads.find(account);
+      return found == squads.end() ? std::vector<core::AccountId>{} : found->second;
+    });
+  }
+  void squad(std::initializer_list<std::uint64_t> members) {
+    std::vector<core::AccountId> accounts;
+    for (const auto member : members) accounts.emplace_back(member);
+    for (const auto account : accounts) squads[account] = accounts;
+    social();
+  }
+  core::EntityId mob() {
+    const auto result = world.spawn_mob(w::Mob::rock, {4096, 4096}, 30, 100);
+    world.profile(result)->damage = 0;
+    world.profile(result)->armor = 0;
+    return result;
+  }
+  void damage(std::uint64_t account, core::EntityId target, double amount) {
+    const auto* body = world.bodies().find(target);
+    require(body != nullptr, "Reward fixture target is missing");
+    const auto shot = world.spawn_entity(w::EntityKind::projectile, "Reward test",
+        body->position, 1, 1, core::AccountId(account), player(account).life);
+    world.profile(shot)->damage = amount;
+    world.profile(shot)->lifetime = 1;
+    world.step(.05);
+  }
+  std::set<std::uint64_t> rewarded() const {
+    std::set<std::uint64_t> result;
+    for (const auto& defeat : defeats) result.insert(defeat.account.value());
+    return result;
+  }
+};
+using Loot = std::vector<std::pair<w::Petal, w::Rarity>>;
+Loot loot_since(const Fixture& fixture, std::size_t start, core::LifeId life) {
+  Loot result;
+  for (std::size_t index = start; index < fixture.world.drops().size(); ++index) {
+    const auto& drop = fixture.world.drops()[index];
+    if (drop.owner == life) result.emplace_back(drop.kind, drop.rarity);
+  }
+  return result;
+}
+void average_damage_and_nonattacking_member() {
+  Fixture contested{1, 2, 3};
+  contested.squad({1, 2});
+  const auto target = contested.mob();
+  contested.damage(1, target, 30);
+  contested.damage(2, target, 30);
+  contested.damage(3, target, 40);
+  require(!contested.world.bodies().find(target), "Contributed damage did not kill the mob");
+  require(contested.rewarded() == std::set<std::uint64_t>{3},
+          "A squad's larger damage total incorrectly defeated a higher solo average");
+
+  Fixture shared{1, 2, 3};
+  shared.squad({1, 2});
+  const auto shared_target = shared.mob();
+  shared.damage(1, shared_target, 80);
+  shared.damage(3, shared_target, 20);
+  require(shared.rewarded() == std::set<std::uint64_t>({1, 2}) && shared.defeats.size() == 2,
+          "A living nonattacking member missed its squad's winning reward");
+  const auto full_xp = w::mob_experience(catalog()->mob(w::Mob::rock), w::Rarity::common);
+  require(full_xp > 0 && std::all_of(shared.defeats.begin(), shared.defeats.end(),
+              [&](const auto& defeat) { return defeat.experience == full_xp; }),
+          "Local squad policy must grant the full mob XP and gallery event to each winner");
+  require(shared.defeats[0].key != shared.defeats[1].key,
+          "Two squad rewards shared a durable defeat key");
+
+  Fixture normalized{1, 2, 3};
+  normalized.squads[core::AccountId(1)] = {core::AccountId(2), core::AccountId(1), core::AccountId(2)};
+  normalized.squads[core::AccountId(2)] = {core::AccountId(1), core::AccountId(2), core::AccountId(1)};
+  normalized.social();
+  const auto normalized_target = normalized.mob();
+  normalized.damage(1, normalized_target, 40);
+  normalized.damage(2, normalized_target, 40);
+  normalized.damage(3, normalized_target, 20);
+  require(normalized.rewarded() == std::set<std::uint64_t>({1, 2}) &&
+              normalized.defeats.size() == 2,
+          "Duplicate or differently ordered squad rosters split contribution groups");
+}
+void current_active_world_members() {
+  Fixture fixture{1, 2, 3, 4, 5};
+  Fixture other_world{99};
+  fixture.squad({1, 2, 3, 4, 99});
+  fixture.world.enqueue_leave(core::ConnectionId(3), sim::LeaveKind::disconnected);
+  fixture.world.enqueue_kill(fixture.player(4).life);
+  fixture.world.step(.05);
+  require(!fixture.player(3).controller.valid() &&
+              fixture.player(4).phase == sim::PlayerPhase::dead &&
+              other_world.player(99).phase == sim::PlayerPhase::alive,
+          "Reward eligibility fixture did not establish offline, dead and other-world members");
+  const auto target = fixture.mob();
+  fixture.damage(1, target, 80);
+  fixture.damage(5, target, 20);
+  require(fixture.rewarded() == std::set<std::uint64_t>({1, 2}) && fixture.defeats.size() == 2,
+          "Dead, offline or other-world members diluted or received the winning reward");
+
+  Fixture leaving{1, 2, 3};
+  leaving.squad({1, 2});
+  const auto pending = leaving.mob();
+  leaving.damage(1, pending, 55);
+  leaving.squads.clear();
+  leaving.damage(3, pending, 45);
+  require(leaving.rewarded() == std::set<std::uint64_t>{1},
+          "Settlement used historical squad membership after a member left");
+
+  Fixture disconnected{1, 2};
+  disconnected.squad({1, 2});
+  const auto damaged = disconnected.mob();
+  disconnected.damage(1, damaged, 60);
+  disconnected.world.enqueue_leave(core::ConnectionId(1), sim::LeaveKind::disconnected);
+  disconnected.world.step(.05);
+  disconnected.damage(2, damaged, 40);
+  require(disconnected.rewarded() == std::set<std::uint64_t>{2},
+          "An offline contributor received a squad reward");
+
+  Fixture dead_contributor{1};
+  const auto abandoned = dead_contributor.mob();
+  dead_contributor.damage(1, abandoned, 60);
+  dead_contributor.world.enqueue_kill(dead_contributor.player(1).life);
+  dead_contributor.world.step(.05);
+  dead_contributor.world.profile(abandoned)->health = 0;
+  dead_contributor.world.step(.05);
+  require(dead_contributor.defeats.empty() && dead_contributor.world.drops().empty(),
+          "A dead contributor's private rewards became unowned public loot");
+}
+void independent_private_rolls_and_solo_compatibility() {
+  Fixture squad{1, 2};
+  squad.squad({1, 2});
+  std::size_t first_drops{}, second_drops{};
+  bool independent{};
+  std::set<std::string> drop_keys;
+  for (unsigned kill = 0; kill < 24; ++kill) {
+    const auto start = squad.world.drops().size();
+    squad.damage(1, squad.mob(), 100);
+    const auto first = loot_since(squad, start, squad.player(1).life);
+    const auto second = loot_since(squad, start, squad.player(2).life);
+    first_drops += first.size();
+    second_drops += second.size();
+    independent |= first != second;
+    for (std::size_t index = start; index < squad.world.drops().size(); ++index) {
+      const auto& drop = squad.world.drops()[index];
+      require(drop.owner == squad.player(1).life || drop.owner == squad.player(2).life,
+              "A winning squad's generated drop had no private recipient");
+      require(drop_keys.insert(drop.key).second, "Independent rolls reused a durable pickup key");
+    }
+  }
+  std::set<std::string> defeat_keys;
+  const auto full_xp = w::mob_experience(catalog()->mob(w::Mob::rock), w::Rarity::common);
+  for (const auto& defeat : squad.defeats) {
+    require(defeat_keys.insert(defeat.key).second && defeat.experience == full_xp,
+            "Repeated mob deaths reused reward keys or divided per-member XP");
+  }
+  require(first_drops > 0 && second_drops > 0 && independent && squad.defeats.size() == 48,
+          "Fixed-seed squad kills did not produce independent private rolls and full member credit");
+
+  Fixture original{1, 2}, empty_roster{1, 2}, single_roster{1, 2};
+  empty_roster.social();
+  single_roster.squad({1});
+  for (unsigned kill = 0; kill < 24; ++kill) {
+    for (auto* fixture : {&original, &empty_roster, &single_roster}) {
+      const auto target = fixture->mob();
+      fixture->damage(1, target, 60);
+      fixture->damage(2, target, 40);
+    }
+    require(loot_since(original, 0, original.player(1).life) ==
+                loot_since(empty_roster, 0, empty_roster.player(1).life) &&
+                loot_since(original, 0, original.player(1).life) ==
+                loot_since(single_roster, 0, single_roster.player(1).life),
+            "Installing a squad provider changed solo RNG or drop behavior");
+  }
+  require(original.rewarded() == std::set<std::uint64_t>{1} && original.defeats.size() == 24,
+          "Solo settlement no longer picks the highest damage contributor");
+
+  Fixture public_loot{};
+  for (unsigned kill = 0; kill < 24; ++kill) {
+    public_loot.world.profile(public_loot.mob())->health = 0;
+    public_loot.world.step(.05);
+  }
+  require(!public_loot.world.drops().empty() && public_loot.defeats.empty() &&
+              std::all_of(public_loot.world.drops().begin(), public_loot.world.drops().end(),
+                          [](const auto& drop) { return !drop.owner.valid(); }),
+          "Unattributed environmental deaths lost their existing public roll");
+}
+void retry_keys_and_overlapping_pickups() {
+  Fixture fixture{1, 2};
+  fixture.squad({1, 2});
+  std::vector<w::MobDefeat> attempts;
+  fixture.world.set_mob_defeat_handler([&](const auto& defeat) {
+    attempts.push_back(defeat);
+    return attempts.size() != 1;
+  });
+  fixture.damage(1, fixture.mob(), 100);
+  require(attempts.size() == 1, "A failed reward commit did not pause its queue");
+  fixture.world.step(.5);
+  require(attempts.size() == 3 && attempts[0].key == attempts[1].key &&
+              attempts[1].key != attempts[2].key &&
+              attempts[1].account == core::AccountId(1) &&
+              attempts[2].account == core::AccountId(2),
+          "Retry changed the reward key or dropped the next squad member's credit");
+  fixture.world.step(.5);
+  require(attempts.size() == 3, "A committed squad reward remained queued");
+
+  // Lowest AccountId is examined first. Put account 2's drop first so the
+  // ownership check must skip account 1 before invoking the commit handler.
+  Fixture pickup{1, 2};
+  const core::Vec2 same_point{1024, 1024};
+  for (const auto account : {1u, 2u})
+    pickup.world.bodies().find(pickup.player(account).body)->position = same_point;
+  pickup.world.spawn_drop(w::Petal::basic, w::Rarity::common, same_point, pickup.player(2).life);
+  pickup.world.spawn_drop(w::Petal::light, w::Rarity::common, same_point, pickup.player(1).life);
+  std::vector<core::AccountId> received;
+  pickup.world.set_pickup_handler([&](auto account, const auto& drop) {
+    require(drop.owner == pickup.world.players().find_account(account)->life,
+            "A private drop reached another member's inventory commit handler");
+    received.push_back(account);
+    return true;
+  });
+  pickup.world.step(.5);
+  require(received == std::vector<core::AccountId>({core::AccountId(2), core::AccountId(1)}) &&
+              pickup.world.drops().empty(),
+          "Overlapping members did not each collect their own private drop");
+}
+void reward_capacities() {
+  Fixture drops{1, 2, 3, 4};
+  drops.squad({1, 2, 3, 4});
+  drops.world.set_base_drop_multiplier_handler([] { return 5u; });
+  for (std::size_t index = 0; index + 1 < w::maximum_drops; ++index)
+    drops.world.spawn_drop(w::Petal::basic, w::Rarity::common,
+        {100 + static_cast<double>(index % 32) * 200,
+         100 + static_cast<double>(index / 32) * 200});
+  for (unsigned kill = 0; kill < 24; ++kill) drops.damage(1, drops.mob(), 100);
+  require(drops.world.drops().size() == w::maximum_drops && drops.defeats.size() == 96,
+          "Squad loot exceeded drop capacity or prevented XP when the drop pool was full");
+  require(std::any_of(drops.world.events().begin(), drops.world.events().end(),
+                      [](const auto& event) { return event.type == "drop-capacity"; }),
+          "Saturated squad loot did not report capacity");
+
+  Fixture entities{1, 2, 3, 4};
+  entities.squad({1, 2, 3, 4});
+  entities.world.set_base_drop_multiplier_handler([] { return 5u; });
+  const auto target = entities.mob();
+  entities.damage(1, target, 1);
+  while (entities.world.bodies().size() < w::maximum_entities)
+    entities.world.spawn_entity(w::EntityKind::drop, "Entity capacity", {6000, 6000}, 1, 1);
+  entities.world.profile(target)->health = 0;
+  entities.world.step(.05);
+  require(entities.world.bodies().size() == w::maximum_entities &&
+              entities.world.drops().size() == 1 && entities.defeats.size() == 4 &&
+              std::any_of(entities.world.events().begin(), entities.world.events().end(),
+                          [](const auto& event) { return event.type == "drop-capacity"; }),
+          "Independent squad rolls exceeded entity capacity or lost member defeat credit");
+}
+}  // namespace
+
+int main() {
+  try {
+    average_damage_and_nonattacking_member();
+    current_active_world_members();
+    independent_private_rolls_and_solo_compatibility();
+    retry_keys_and_overlapping_pickups();
+    reward_capacities();
+  } catch (const std::exception& error) {
+    std::cerr << "FAIL " << error.what() << '\n';
+    return 1;
+  }
+  std::cout << "Squad reward checks passed\n";
+}

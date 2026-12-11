@@ -1,5 +1,6 @@
 #include "app/startup.hpp"
 
+#include "app/runtime_info.hpp"
 #include "catalog/build_info.hpp"
 #include "core/clock.hpp"
 #include "core/json.hpp"
@@ -70,6 +71,46 @@ std::string number(double value) {
 
 std::string milliseconds_field(core::Nanoseconds value) {
   return number(static_cast<double>(value) / 1'000'000.0);
+}
+
+std::string cpu_record(const CpuUsage& cpu) {
+  const auto& runtime = runtime_info();
+  std::ostringstream out;
+  out << "{\"model\":" << quote(runtime.cpu_model) << ",\"logicalCores\":"
+      << (runtime.logical_cores ? std::to_string(runtime.logical_cores) : "null")
+      << ",\"physicalCores\":"
+      << (runtime.physical_cores ? std::to_string(runtime.physical_cores) : "null")
+      << ",\"usagePercent\":" << (cpu.usage_percent ? number(*cpu.usage_percent) : "null")
+      << ",\"sampleWindowMs\":"
+      << (cpu.sample_window_ms > 0 ? number(cpu.sample_window_ms) : "null") << ",\"sampleAgeMs\":"
+      << (cpu.sample_window_ms > 0 ? number(std::chrono::duration<double, std::milli>(
+                                                std::chrono::steady_clock::now() - cpu.sampled_at)
+                                                .count())
+                                   : "null")
+      << ",\"cores\":[";
+  bool first = true;
+  for (const auto& core : cpu.cores) {
+    if (!first) {
+      out << ',';
+    }
+    first = false;
+    out << "{\"id\":" << core.id
+        << ",\"usagePercent\":" << (core.usage_percent ? number(*core.usage_percent) : "null")
+        << '}';
+  }
+  out << "]}";
+  return out.str();
+}
+
+std::string timing_record(const TimingSummary& summary) {
+  return "{\"budgetMs\":" + number(summary.budget_ms) +
+         ",\"samples\":" + std::to_string(summary.samples) +
+         ",\"p50Ms\":" + (summary.p50_ms ? number(*summary.p50_ms) : "null") +
+         ",\"p95Ms\":" + (summary.p95_ms ? number(*summary.p95_ms) : "null") +
+         ",\"p99Ms\":" + (summary.p99_ms ? number(*summary.p99_ms) : "null") +
+         ",\"overBudgetSamples\":" + std::to_string(summary.over_budget_samples) +
+         ",\"overBudgetPercent\":" +
+         (summary.over_budget_percent ? number(*summary.over_budget_percent) : "null") + "}";
 }
 }  // namespace
 
@@ -194,10 +235,29 @@ std::string startup_record(const StartupIdentity& identity) {
   return out.str();
 }
 
-std::string health_record(const StartupIdentity& identity) {
+std::string health_record(const StartupIdentity& identity, const HealthMetrics& metrics) {
   const auto& build = catalog::build_info();
+  const auto& runtime = runtime_info();
   std::ostringstream out;
   out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W3.1-W3.6\""
+      << ",\"buildTime\":" << quote(build.build_time)
+      << ",\"buildType\":" << quote(build.build_type) << ",\"compiler\":" << quote(build.compiler)
+      << ",\"sourceSha256\":{";
+  bool first = true;
+  for (const auto& source : build.source_sha256) {
+    if (!first) {
+      out << ',';
+    }
+    first = false;
+    out << quote(source.path) << ':' << quote(source.sha256);
+  }
+  out << "},\"environment\":{\"os\":" << quote(runtime.os)
+      << ",\"osRelease\":" << quote(runtime.os_release)
+      << ",\"osVersion\":" << quote(runtime.os_version)
+      << ",\"architecture\":" << quote(runtime.architecture)
+      << "},\"cpu\":" << cpu_record(metrics.cpu) << ",\"worldThreads\":"
+      << (metrics.world_threads ? std::to_string(metrics.world_threads) : "null")
+      << ",\"worldWorkerThreads\":" << metrics.world_worker_threads
       << ",\"worldMaps\":{\"index\":" << quote(identity.world_index_path.string())
       << ",\"sha256\":" << quote(identity.world_index_sha256)
       << ",\"gardenCompiledSha256\":" << quote(identity.runtime_map_sha256)
@@ -218,6 +278,18 @@ std::string health_record(const StartupIdentity& identity) {
       << ",\"petals\":" << identity.content->petal_count()
       << ",\"mobs\":" << identity.content->mob_count() << "}}";
   return out.str();
+}
+
+std::string performance_record(const HealthMetrics& metrics, const TimingSummary& tick,
+                               const TimingSummary& publish) {
+  return "{\"windowMs\":" +
+         std::to_string(
+             std::chrono::duration_cast<std::chrono::milliseconds>(TimingWindow::window).count()) +
+         ",\"sampleLimit\":" + std::to_string(TimingWindow::sample_limit) + ",\"worldThreads\":" +
+         (metrics.world_threads ? std::to_string(metrics.world_threads) : "null") +
+         ",\"worldWorkerThreads\":" + std::to_string(metrics.world_worker_threads) +
+         ",\"cpu\":" + cpu_record(metrics.cpu) + ",\"tick\":" + timing_record(tick) +
+         ",\"publish\":" + timing_record(publish) + "}";
 }
 
 }  // namespace florr::app

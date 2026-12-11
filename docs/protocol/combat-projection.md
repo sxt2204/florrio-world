@@ -11,6 +11,7 @@ A sparse record is `typed_u32(handle), u8(203), varuint(1), fields..., varuint(1
 | Constant / field | Current ID | Payload and role |
 | --- | ---: | --- |
 | flower_flags / gaze | 8 / 6 | appearance varuint / gaze u8; independent action flags and eye direction |
+| mana | 11 | player component2 +32, normalized u8; native blue bar above health |
 | slot_flags / slot_recharge / slot_health / slot_index | 25 / 22 / 23 / 24 | u8 / varuint / u8 / u8; preserve health, recharge and disabled semantics |
 | petal_descriptor / petal_flags | 18 / 17 | packed type/rarity / u8 |
 | health / shield / health_flags | 1 / 2 / 3 | health/shield are normalized u8 fractions; flags mask `0x02` enables native mob health and rarity labels |
@@ -25,6 +26,8 @@ A sparse record is `typed_u32(handle), u8(203), varuint(1), fields..., varuint(1
 Use `entity_style_delta`, `basic_appearance_delta`, `player_face_delta`, `mob_appearance_delta`, `petal_appearance_delta` and the health/slot helpers. Flower-shaped mobs require the original flower component as well as their mob descriptor. Passive wearables are drawn by the native flower appearance flags and do not create extra orbit sprites. Dead flowers use layer6, drops10, mobs12, petals15 and living flowers16.
 
 Health presentation uses independently reviewed original consumer meanings: fields1/2/3 are normalized health, normalized shield and health flags. The current [entity audit](../../reference/52618cae/evidence/entity/projection-fields.json) records the new instruction ranges and types. The runtime observer follows the separately reviewed current component offsets. Native bytes and original-reader samples are distinct from actual UI acceptance; the current browser report determines whether labels, shields and shrinking bars pass.
+
+Mana field11 is independently traced through f1247 to health appearance+28 and f1554's native blue fill. Field9 drives a separate full-screen effect. Capacity zero sends0; positive capacity sends1–255 so an empty mana pool remains visible. The current audit and its static/runtime boundary are recorded in [magic-mimic.md](../magic-mimic.md#原客户端法力条).
 
 ## Inventory and visible events
 

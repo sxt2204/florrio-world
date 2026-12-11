@@ -12,6 +12,9 @@ WIRE_TYPES = frozenset({
     'B', 'H', 'I', 'f', 'd', 'varuint', 'string', 'descriptor', 'rgb', 'pair',
     'bytes14', 'equipment', 'indexed_handles8', 'death_source', 'loot_descriptor',
     'status_labels', 'indexed_bytes', 'indexed_u32', 'indexed_varuint', 'indexed_string',
+    'indexed_strings100', 'indexed_u32_100', 'indexed_u8_100', 'indexed_varuint100',
+    'indexed_strings4', 'indexed_u32_4', 'indexed_u8_4',
+    'optional_string', 'optional_string_pair',
 })
 GEOMETRY_TYPES = {'radius_flags': 'B', 'radius': 'f', 'parent': 'I',
                   'x': 'f', 'y': 'f', 'angle': 'H'}

@@ -3,12 +3,15 @@
 #include "app/startup.hpp"
 #include "catalog/build_info.hpp"
 #include "core/hash.hpp"
+#include "net/account_routes.hpp"
+#include "net/admin_routes.hpp"
 #include "net/dev_routes.hpp"
 
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <deque>
 #include <filesystem>
@@ -35,6 +38,7 @@ struct Host;
 struct Connection : std::enable_shared_from_this<Connection> {
   websocket::stream<beast::tcp_stream> ws;
   beast::flat_buffer buffer;
+  http::request_parser<http::string_body> parser;
   http::request<http::string_body> request;
   asio::steady_timer timer;
   asio::steady_timer write_deadline;
@@ -47,6 +51,7 @@ struct Connection : std::enable_shared_from_this<Connection> {
   std::uint64_t id;
   Connection(tcp::socket socket, Host& host, std::uint64_t id);
   void start();
+  void respond(unsigned status, std::string body);
   void read();
   void schedule();
   void deliver(florr::app::Result result);
@@ -62,6 +67,9 @@ struct Host {
   florr::app::WorldRouter router;
   florr::app::Sessions sessions;
   asio::steady_timer world_timer;
+  asio::steady_timer cpu_timer;
+  florr::app::CpuUsageSampler cpu_usage;
+  florr::app::TimingWindow tick_timings, publish_timings;
   const florr::app::StartupIdentity& startup;
   florr::core::Intervals intervals;
   florr::net::DevAccess dev;
@@ -72,14 +80,18 @@ struct Host {
   std::int64_t publish_elapsed{};
   std::uint64_t queue_overflows{}, projection_failures{};
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
+  std::size_t account_requests{};
+  asio::thread_pool account_workers{2};
   Host(const asio::ip::address& address, unsigned short port, std::filesystem::path database,
-       std::string origin, const florr::app::StartupIdentity& startup)
+       std::string origin, const florr::app::StartupIdentity& startup,
+       std::size_t world_threads = 0)
       : listener(io, {address, port}), guests(database),
         world(florr::core::WorldInstanceId(1), startup.garden, 1, startup.content),
-        router(world, startup.content),
+        router(world, startup.content, world_threads),
         sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router,
                  florr::auth::PasskeyConfig::for_origin(origin)),
-        world_timer(io), startup(startup), intervals(startup.intervals), origin(std::move(origin)) {
+        world_timer(io), cpu_timer(io), startup(startup), intervals(startup.intervals),
+        origin(std::move(origin)) {
     if (!startup.garden) {
       throw std::runtime_error("The host requires a compiled Garden map");
     }
@@ -108,6 +120,8 @@ struct Host {
     });
     configure_instance(world, combat_rules);
     configure_dev_access();
+    cpu_usage.sample();
+    schedule_cpu();
     schedule_world(asio::steady_timer::clock_type::now() +
                    std::chrono::nanoseconds(intervals.simulation_step));
   }
@@ -124,11 +138,27 @@ struct Host {
         [this](auto account, const auto& drop) { return sessions.commit_pickup(account, drop); });
     instance.set_mob_defeat_handler(
         [this](const auto& defeat) { return sessions.commit_mob_defeat(defeat); });
+    instance.set_squad_handler([this](auto account) { return sessions.reward_squad(account); });
+    instance.set_drop_multiplier_handler(
+        [this](auto account) { return sessions.drop_multiplier(account); });
+    instance.set_base_drop_multiplier_handler(
+        [this] { return guests.world_settings().base_drop_multiplier; });
     instance.set_checkpoint_handler([this](auto account, const auto& progress) {
       return sessions.commit_checkpoint(account, progress);
     });
   }
   void configure_dev_access();
+  ~Host() { account_workers.join(); }
+  void schedule_cpu() {
+    cpu_timer.expires_after(std::chrono::seconds(1));
+    cpu_timer.async_wait([this](beast::error_code error) {
+      if (error) {
+        return;
+      }
+      cpu_usage.sample();
+      schedule_cpu();
+    });
+  }
   void schedule_world(asio::steady_timer::time_point deadline) {
     world_timer.expires_at(deadline);
     world_timer.async_wait([this, deadline](beast::error_code error) {
@@ -148,12 +178,16 @@ struct Host {
   }
   void advance_world(std::size_t steps) {
     for (std::size_t step = 0; step < steps; ++step) {
+      const auto tick_start = std::chrono::steady_clock::now();
       router.step(static_cast<double>(intervals.simulation_step) / 1e9);
+      const auto tick_end = std::chrono::steady_clock::now();
+      tick_timings.record(tick_end - tick_start, tick_end);
       publish_elapsed += intervals.simulation_step;
       if (publish_elapsed < intervals.publish) {
         continue;
       }
       publish_elapsed %= intervals.publish;
+      const auto publish_start = std::chrono::steady_clock::now();
       const auto snapshot = connections;
       for (const auto& connection : snapshot) {
         if (!connection->upgraded || connection->latency || connection->stopped ||
@@ -167,6 +201,8 @@ struct Host {
           connection->deliver({{}, true, "World projection failed"});
         }
       }
+      const auto publish_end = std::chrono::steady_clock::now();
+      publish_timings.record(publish_end - publish_start, publish_end);
     }
   }
   void accept() {
@@ -400,13 +436,20 @@ void Host::configure_dev_access() {
 }
 void Connection::start() {
   beast::get_lowest_layer(ws).expires_after(std::chrono::seconds(10));
+  parser.body_limit(131072);
+  parser.header_limit(16384);
   http::async_read(
-      ws.next_layer(), buffer, request,
+      ws.next_layer(), buffer, parser,
       [self = shared_from_this()](beast::error_code error, std::size_t) {
         if (error) {
-          self->stop();
+          if (error == http::error::body_limit) {
+            self->respond(413, "{\"error\":\"request-too-large\"}");
+          } else {
+            self->stop();
+          }
           return;
         }
+        self->request = self->parser.release();
         auto& request = self->request;
         const bool latency = request.target() == "/world/socket/world-latency";
         if (websocket::is_upgrade(request) &&
@@ -440,11 +483,71 @@ void Connection::start() {
           });
           return;
         }
+        if (florr::net::is_admin_route(
+                std::string_view(request.target().data(), request.target().size()))) {
+          try {
+            const auto method = request.method_string();
+            const auto target = request.target();
+            const auto authorization = request[http::field::authorization];
+            const auto type = request[http::field::content_type];
+            auto result = florr::net::handle_admin_request(
+                {method.data(), method.size()}, {target.data(), target.size()},
+                {authorization.data(), authorization.size()}, {type.data(), type.size()},
+                request.body(), self->host.guests, self->host.sessions, *self->host.startup.content,
+                [&host = self->host] {
+                  const auto now = std::chrono::steady_clock::now();
+                  return florr::app::performance_record(
+                      {host.router.simulation_threads(), host.router.worker_threads(),
+                       host.cpu_usage.usage()},
+                      host.tick_timings.summarize(
+                          std::chrono::nanoseconds(host.intervals.simulation_step), now),
+                      host.publish_timings.summarize(
+                          std::chrono::nanoseconds(host.intervals.publish), now));
+                });
+            self->respond(result.status, std::move(result.body));
+          } catch (const std::exception&) {
+            self->respond(503, "{\"error\":\"admin-unavailable\"}");
+          }
+          return;
+        }
+        if (florr::net::is_account_route(
+                std::string_view(request.target().data(), request.target().size()))) {
+          if (self->host.account_requests >= 8) {
+            self->respond(429, "{\"error\":\"too-many-requests\"}");
+            return;
+          }
+          ++self->host.account_requests;
+          // Password derivation must never block world simulation or socket I/O.
+          asio::post(self->host.account_workers, [self]() {
+            florr::net::AccountResponse result;
+            try {
+              const auto& request = self->request;
+              const auto method = request.method_string();
+              const auto target = request.target();
+              const auto type = request[http::field::content_type];
+              result = florr::net::handle_account_request(
+                  {method.data(), method.size()}, {target.data(), target.size()},
+                  {type.data(), type.size()}, request.body(), self->host.guests);
+            } catch (const std::exception&) {
+              result = {503, "{\"error\":\"account-unavailable\"}"};
+            }
+            asio::post(self->host.io, [self, result = std::move(result)]() mutable {
+              --self->host.account_requests;
+              if (!self->stopped) {
+                self->respond(result.status, std::move(result.body));
+              }
+            });
+          });
+          return;
+        }
         unsigned status = 404;
         std::string body = "{\"error\":\"Unknown local World route\"}";
         if (request.target() == "/world/health" && request.method() == http::verb::get) {
           status = 200;
-          body = florr::app::health_record(self->host.startup);
+          body =
+              florr::app::health_record(self->host.startup, {self->host.router.simulation_threads(),
+                                                             self->host.router.worker_threads(),
+                                                             self->host.cpu_usage.usage()});
         }
         const std::string_view method(request.method_string().data(),
                                       request.method_string().size());
@@ -454,16 +557,22 @@ void Connection::start() {
           status = dev.status;
           body = dev.body;
         }
-        auto response = std::make_shared<http::response<http::string_body>>(http::status(status),
-                                                                            request.version());
-        response->set(http::field::content_type, "application/json");
-        response->set(http::field::cache_control, "no-store");
-        response->keep_alive(false);
-        response->body() = body;
-        response->prepare_payload();
-        http::async_write(self->ws.next_layer(), *response,
-                          [self, response](beast::error_code, std::size_t) { self->stop(); });
+        self->respond(status, std::move(body));
       });
+}
+void Connection::respond(unsigned status, std::string body) {
+  auto response =
+      std::make_shared<http::response<http::string_body>>(http::status(status), request.version());
+  response->set(http::field::content_type, "application/json");
+  response->set(http::field::cache_control, "no-store");
+  response->set("Referrer-Policy", "no-referrer");
+  response->set("X-Content-Type-Options", "nosniff");
+  response->keep_alive(false);
+  response->body() = std::move(body);
+  response->prepare_payload();
+  http::async_write(
+      ws.next_layer(), *response,
+      [self = shared_from_this(), response](beast::error_code, std::size_t) { self->stop(); });
 }
 void Connection::read() {
   ws.async_read(buffer, [self = shared_from_this()](beast::error_code error, std::size_t length) {
@@ -625,6 +734,8 @@ int main(int argc, char** argv) {
     std::string database;
     std::string data = "data";
     std::string origin;
+    std::size_t world_threads{};
+    std::optional<std::int64_t> tick_ms, publish_ms;
     bool manual_clock{};
     std::int64_t publish_elapsed{};
     std::uint64_t queue_overflows{}, projection_failures{};
@@ -644,6 +755,23 @@ int main(int argc, char** argv) {
         data = argv[++i];
       } else if (argument == "--origin") {
         origin = argv[++i];
+      } else if (argument == "--tick-ms" || argument == "--publish-ms") {
+        const std::string_view value = argv[++i];
+        std::int64_t parsed{};
+        const auto [end, error] =
+            std::from_chars(value.data(), value.data() + value.size(), parsed);
+        if (error != std::errc{} || end != value.data() + value.size() || parsed < 1 ||
+            parsed > 86'400'000) {
+          throw std::runtime_error(argument + " must be a whole millisecond value in 1..86400000");
+        }
+        (argument == "--tick-ms" ? tick_ms : publish_ms) = parsed;
+      } else if (argument == "--world-threads") {
+        const std::string value = argv[++i];
+        std::size_t end{};
+        world_threads = std::stoul(value, &end);
+        if (end != value.size() || world_threads > 64) {
+          throw std::runtime_error("World threads must be in 0..64");
+        }
       } else {
         throw std::runtime_error("Unknown host option");
       }
@@ -657,20 +785,29 @@ int main(int argc, char** argv) {
       throw std::runtime_error("Invalid listen IP address");
     }
     const std::filesystem::path data_root = data;
-    const auto identity = florr::app::load_identity(data_root);
+    auto identity = florr::app::load_identity(data_root);
+    if (tick_ms) {
+      identity.intervals.simulation_step = florr::core::milliseconds(*tick_ms);
+    }
+    if (publish_ms) {
+      identity.intervals.publish = florr::core::milliseconds(*publish_ms);
+    }
+    (void)florr::core::FixedScheduler(identity.intervals, identity.max_catch_up_steps);
     if (database.empty()) {
       database = (data_root / "local" / "guests.sqlite").string();
     }
     std::cout << florr::app::startup_record(identity) << std::endl;
-    Host host(address, static_cast<unsigned short>(port), database, origin, identity);
+    Host host(address, static_cast<unsigned short>(port), database, origin, identity,
+              world_threads);
     asio::signal_set signals(host.io, SIGINT, SIGTERM);
     signals.async_wait([&host](beast::error_code, int) { host.io.stop(); });
     host.accept();
     std::cout << "{\"event\":\"listening\",\"host\":\""
               << host.listener.local_endpoint().address().to_string()
-              << "\",\"port\":" << host.listener.local_endpoint().port()
-              << ",\"build\":\"" << identity.client.build << "\",\"revision\":\""
-              << florr::catalog::build_info().revision << "\"}" << std::endl;
+              << "\",\"port\":" << host.listener.local_endpoint().port() << ",\"build\":\""
+              << identity.client.build << "\",\"revision\":\""
+              << florr::catalog::build_info().revision
+              << "\",\"worldThreads\":" << host.router.simulation_threads() << "}" << std::endl;
     host.io.run();
   } catch (const std::exception& error) {
     std::cerr << error.what() << std::endl;

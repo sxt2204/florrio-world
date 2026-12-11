@@ -3,6 +3,7 @@
 #include "world/catalog_types.hpp"
 
 #include <array>
+#include <cmath>
 
 namespace florr::world {
 
@@ -22,12 +23,15 @@ inline constexpr std::array<double, 8> recorded_radius_multipliers{1.0, 1.2, 1.5
   return common_radius * (1.0 + 0.15 * tier);
 }
 
-// Ant-Hell records Ultra allied Soldier Ants at radius 40 and Beetles at 80.
-// Desert: 199 Legendary allied Sandstorms have radii72.3195..107.7472,
-// matching the wild Common50..75 range times Legendary3 and summon0.48.
-[[nodiscard]] inline double summoned_mob_radius_scale(Mob kind) {
-  if (kind == Mob::ant_soldier || kind == Mob::beetle) return 0.25;
-  return kind == Mob::sandstorm ? 0.48 : 1.0;
+// Player Ant/Beetle recordings fit common radius * cbrt(wild multiplier).
+// Sandstorm preserves its Common50..75 variation under the same rule; Square
+// retains wild sizing. See docs/recording/summon-sizes.md for observed tiers.
+[[nodiscard]] inline double summoned_mob_radius_scale(Mob kind, Rarity rarity) {
+  if (kind != Mob::ant_soldier && kind != Mob::beetle && kind != Mob::sandstorm) return 1.0;
+  const double multiplier = radius_for_rarity(1.0, rarity);
+  // Rounding the factor to f32 also reproduces Epic Ant/Beetle wire radii.
+  const double summoned_multiplier = static_cast<float>(std::cbrt(multiplier));
+  return summoned_multiplier / multiplier;
 }
 
 }  // namespace florr::world

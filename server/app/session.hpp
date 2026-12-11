@@ -1,6 +1,7 @@
 #pragma once
 
 #include "auth/passkey.hpp"
+#include "core/clock.hpp"
 #include "core/id.hpp"
 #include "sim/player_input.hpp"
 #include "store/guests.hpp"
@@ -10,11 +11,13 @@
 
 #include <array>
 #include <chrono>
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include <utility>
@@ -42,6 +45,19 @@ struct LogicalSession {
   // several physical World sockets that all resume into this one world state.
   std::uint64_t group{};
   std::string identity, connection_token, name;
+  // Social delivery belongs to the logical group, independently of the socket
+  // which accepted the request. Embedded snapshot commands survive pool handoff.
+  std::deque<Bytes> social_outbox;
+  std::map<std::uint32_t, Bytes> social_projection;
+  std::map<std::uint32_t, std::string> guild_tag_projection;
+  std::uint32_t guild_handle{}, squad_handle{};
+  std::vector<core::AccountId> squad_accounts, guild_accounts;
+  store::SocialSettings social_settings;
+  std::string whisper_reply;
+  double chat_credit{8};
+  std::chrono::steady_clock::time_point chat_refilled{std::chrono::steady_clock::now()};
+  std::chrono::steady_clock::time_point squad_auto_after{};
+  std::uint64_t chat_messages{}, social_dropped{};
   auth::Challenge passkey_challenge;
   std::uint32_t epoch{}, world_tick{}, last_confirmed_tick{}, request_ack{}, reliable_sequence{2};
   std::uint32_t last_projection_tick{};
@@ -73,6 +89,7 @@ struct LogicalSession {
   struct RetiringEntity {
     double expires{};
     core::EntityId pickup_target;
+    std::optional<core::Vec2> pickup_position;
   };
   std::map<core::EntityId, RetiringEntity> retiring_entities;
   std::uint64_t profile_version{}, sent_profile_version{}, event_cursor{};
@@ -106,6 +123,18 @@ struct LogicalSession {
   std::uint32_t next_handle{32772};
   std::vector<std::uint32_t> reusable_handles;
   std::set<std::uint32_t> allocated_handles;
+  std::uint32_t allocate_handle() {
+    std::uint32_t handle;
+    if (!reusable_handles.empty()) {
+      handle = reusable_handles.back();
+      reusable_handles.pop_back();
+    } else {
+      if (next_handle > 65535) throw std::runtime_error("Projection entity slots exhausted");
+      handle = next_handle++;
+    }
+    allocated_handles.insert(handle);
+    return handle;
+  }
   std::vector<std::uint32_t> pending_deletions;
   std::uint32_t entity_handle{32769};
   // Projections committed to this world but not yet acknowledged by a client
@@ -120,6 +149,7 @@ struct LogicalSession {
     std::vector<std::uint32_t> deleted;
     std::uint32_t tick{};
     std::vector<Bytes> commands{};
+    bool social{};
   };
   std::vector<PendingProjection> pending;
   // Center of Garden's embedded respawn_area rectangle, a local W1 fixture.
@@ -137,15 +167,20 @@ class Sessions {
  public:
   explicit Sessions(store::Guests& guests, world::WorldInstance* world = nullptr,
                     std::string rules_version = "w2-local-pickup/1", WorldRouter* router = nullptr,
-                    auth::PasskeyConfig passkeys = {})
+                    auth::PasskeyConfig passkeys = {}, const core::WallClock* clock = nullptr)
       : guests_(guests), rules_version_(std::move(rules_version)), world_(world), router_(router),
-        passkeys_(std::move(passkeys)) {}
+        passkeys_(std::move(passkeys)), clock_(clock) {}
   [[nodiscard]] world::WorldInstance* world() const { return world_; }
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
   bool commit_checkpoint(core::AccountId account, const world::CheckpointProgress& progress);
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
   bool commit_mob_defeat(const world::MobDefeat& defeat);
+  [[nodiscard]] std::vector<core::AccountId> reward_squad(core::AccountId account) const;
+  [[nodiscard]] std::uint32_t drop_multiplier(core::AccountId account) const;
+  [[nodiscard]] std::optional<std::string> online_map(const std::string& identity) const;
+  void refresh_admin_profile(const std::string& identity);
+  std::size_t broadcast_notice(std::string_view message, std::array<std::uint8_t, 3> color);
 
  private:
   friend class Session;
@@ -154,11 +189,50 @@ class Sessions {
   world::WorldInstance* world_{};
   WorldRouter* router_{};
   auth::PasskeyConfig passkeys_;
+  const core::WallClock* clock_{};
+  [[nodiscard]] double unix_seconds() const {
+    const core::SystemWallClock system;
+    return static_cast<double>((clock_ ? clock_ : &system)->unix_milliseconds()) / 1000;
+  }
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   // A queued defeat can still commit after its logical session expires.
   std::map<core::AccountId, std::string> known_accounts_;
+  struct GuildTagCache {
+    std::uint64_t tick{}, revision{};
+    std::map<std::string, std::string> tags;
+  };
+  std::map<core::WorldInstanceId, GuildTagCache> guild_tag_cache_;
   std::uint64_t next_connection_{1}, next_group_{1};
+  struct Squad {
+    std::uint64_t id{};
+    std::vector<std::string> members;
+  };
+  struct SquadInvite {
+    std::uint64_t squad{};
+    std::string inviter;
+    std::chrono::steady_clock::time_point expires;
+  };
+  std::map<std::uint64_t, Squad> squads_;
+  std::map<std::string, std::uint64_t> squad_members_;
+  std::map<std::string, SquadInvite> squad_invites_;
+  std::uint64_t next_squad_{1};
+  std::shared_ptr<LogicalSession> online(const std::string& identity) const;
+  std::optional<std::string> social_target(std::string_view target) const;
+  void queue_social(LogicalSession& state, Bytes command);
+  void social_notice(LogicalSession& state, std::string_view message);
+  void receive_social(LogicalSession& state, std::uint32_t command,
+                      std::span<const std::uint8_t> payload);
+  void chat_message(LogicalSession& state, std::string message, std::uint32_t channel,
+                    std::string target = {});
+  void chat_command(LogicalSession& state, std::string_view message);
+  bool invite_squad(LogicalSession& state, const std::string& target);
+  void accept_squad(LogicalSession& state);
+  void match_squad(LogicalSession& state);
+  void leave_squad(const std::string& identity);
+  std::vector<core::AccountId> guild_map_members(const LogicalSession& state) const;
+  LogicalSession::PendingProjection project_social(LogicalSession& state);
+  LogicalSession::PendingProjection project_guild_tags(LogicalSession& state);
   void prune();
   std::shared_ptr<LogicalSession> create(const std::string& account_token);
   void bind_identity(LogicalSession& state, const std::string& identity);
@@ -201,6 +275,7 @@ class Session {
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
   Result tick_world();
+  Result tick_projection();
   Result resume_world();
   void append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick);
   void refresh_equipment();

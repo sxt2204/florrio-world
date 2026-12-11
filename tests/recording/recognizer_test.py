@@ -32,6 +32,17 @@ class RecognitionTests(unittest.TestCase):
         extracted = json.loads(output)
         archived = read_json(f'protocol/builds/{BUILD}.json')
         archived['transport'].update(server_compressed=2, snapshot_command_footer_prefix_bytes=1)
+        # Social names are independently reviewed native UI consumer mappings;
+        # the structural recognizer retains its own baseline vocabulary. Compare
+        # their merged result without weakening any original group equality.
+        social = read_json(f'docs/protocol/social-{BUILD}.json')
+        self.assertEqual(social['buildHash'], extracted['buildHash'])
+        self.assertEqual(social['source']['wasmSha256'], extracted['evidence']['wasmSha256'])
+        for group in ('clientCommands', 'clientPayloads', 'serverCommands',
+                      'entityFields', 'entityComponents'):
+            extracted[group].update(social[group])
+        for field in social['entityFields'].values():
+            extracted['unnamedFieldTypes'].pop(str(field['id']), None)
         self.assertEqual(extracted['recognition']['unresolved'], {})
         for group in ('buildHash', 'snapshotDate', 'codec', 'reserved', 'transport', 'tags',
                       'reliableKeyHex', 'reliableKeySha256', 'fixedInteger', 'clientCommands',

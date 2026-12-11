@@ -18,10 +18,23 @@ export async function startWorldHost({
   database = path.join(root, 'data/local/guests.sqlite'),
   discovery = 'normal',
   transport,
+  worldThreads = 0,
+  tickMs,
+  publishMs,
 } = {}) {
   if (typeof host !== 'string' || (!net.isIP(host) && host !== 'localhost'))
     throw new Error('Invalid World host; expected an IP address or localhost');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
+  if (!Number.isInteger(worldThreads) || worldThreads < 0 || worldThreads > 64)
+    throw new Error('World threads must be in 0..64');
+  for (const [option, value] of [
+    ['tick-ms', tickMs],
+    ['publish-ms', publishMs],
+  ]) {
+    if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 86_400_000)) {
+      throw new Error(`--${option} must be a whole millisecond value in 1..86400000`);
+    }
+  }
   if (!['normal', 'offline', 'empty'].includes(discovery))
     throw new Error('Invalid discovery fixture');
   const manifest = await verifyReference();
@@ -31,6 +44,21 @@ export async function startWorldHost({
     path: 'web/local.js',
     contentType: 'text/javascript; charset=utf-8',
   });
+  for (const [route, file, contentType] of [
+    ['/register', 'register.html', 'text/html; charset=utf-8'],
+    ['/register/', 'register.html', 'text/html; charset=utf-8'],
+    ['/register.html', 'register.html', 'text/html; charset=utf-8'],
+    ['/register.js', 'register.js', 'text/javascript; charset=utf-8'],
+    ['/register.css', 'register.css', 'text/css; charset=utf-8'],
+    ['/bootstrap.js', 'bootstrap.js', 'text/javascript; charset=utf-8'],
+    ['/admin', 'admin.html', 'text/html; charset=utf-8'],
+    ['/admin/', 'admin.html', 'text/html; charset=utf-8'],
+    ['/admin.html', 'admin.html', 'text/html; charset=utf-8'],
+    ['/admin.js', 'admin.js', 'text/javascript; charset=utf-8'],
+    ['/admin.css', 'admin.css', 'text/css; charset=utf-8'],
+  ]) {
+    resources.set(route, { path: 'web/' + file, contentType });
+  }
   const adapted = staticOnly ? null : adaptClient();
   const networkFixture = transport === undefined ? null : createNetworkFixture(transport);
   const csp =
@@ -60,7 +88,17 @@ export async function startWorldHost({
         '/world/test/clock',
         '/world/test/saturate',
       ].includes(route);
-    if (!['GET', 'HEAD'].includes(request.method) && !testPost) {
+    const accountPost =
+      !staticOnly &&
+      request.method === 'POST' &&
+      ['/world/accounts/register', '/world/accounts/token', '/world/accounts/verify'].includes(
+        route,
+      );
+    const adminWrite =
+      !staticOnly &&
+      ['PATCH', 'PUT', 'POST'].includes(request.method) &&
+      route.startsWith('/world/admin/');
+    if (!['GET', 'HEAD'].includes(request.method) && !testPost && !accountPost && !adminWrite) {
       response.writeHead(405).end();
       return;
     }
@@ -113,6 +151,25 @@ export async function startWorldHost({
       return;
     }
     try {
+      const headers = {
+        'Content-Type': resource.contentType,
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': csp,
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      };
+      if (route === '/client.wasm') {
+        const etag = `"${resource.sha256}"`;
+        headers['Cache-Control'] = 'public, max-age=0, must-revalidate';
+        headers.ETag = etag;
+        const validators = (request.headers['if-none-match'] ?? '')
+          .split(',')
+          .map((value) => value.trim().replace(/^W\//, ''));
+        if (validators.includes('*') || validators.includes(etag)) {
+          response.writeHead(304, headers).end();
+          return;
+        }
+      }
       let body =
         route === '/client.js' && adapted
           ? Buffer.from(adapted.source)
@@ -122,16 +179,13 @@ export async function startWorldHost({
           body
             .toString()
             .replace(
-              '<script src="/client.js">',
-              '<script src="/local.js"></script>\n  <script src="/client.js">',
+              '<script src="/bootstrap.js">',
+              '<script src="/local.js"></script>\n  <script src="/bootstrap.js">',
             ),
         );
       response.writeHead(200, {
-        'Content-Type': resource.contentType,
+        ...headers,
         'Content-Length': body.length,
-        'Cache-Control': 'no-store',
-        'Content-Security-Policy': csp,
-        'X-Content-Type-Options': 'nosniff',
       });
       response.end(request.method === 'HEAD' ? undefined : body);
     } catch {
@@ -231,7 +285,18 @@ export async function startWorldHost({
     if (!staticOnly) {
       child = spawn(
         nativeBinary,
-        ['--port', '0', '--database', database, '--origin', backendOrigin],
+        [
+          '--port',
+          '0',
+          '--database',
+          database,
+          '--origin',
+          backendOrigin,
+          '--world-threads',
+          String(worldThreads),
+          ...(tickMs === undefined ? [] : ['--tick-ms', String(tickMs)]),
+          ...(publishMs === undefined ? [] : ['--publish-ms', String(publishMs)]),
+        ],
         { stdio: ['ignore', 'pipe', 'pipe'] },
       );
       childExit = new Promise((resolve) => {
@@ -310,12 +375,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       host: { type: 'string', default: process.env.WORLD_PREVIEW_HOST || '127.0.0.1' },
       port: { type: 'string', default: process.env.WORLD_PREVIEW_PORT || '8490' },
       static: { type: 'boolean', default: false },
+      'world-threads': { type: 'string', default: '0' },
+      'tick-ms': { type: 'string' },
+      'publish-ms': { type: 'string' },
     },
   });
   const host = await startWorldHost({
     host: values.host,
     port: Number(values.port),
     staticOnly: values.static,
+    worldThreads: Number(values['world-threads']),
+    tickMs: values['tick-ms'] === undefined ? undefined : Number(values['tick-ms']),
+    publishMs: values['publish-ms'] === undefined ? undefined : Number(values['publish-ms']),
   });
   console.log(`World original client: ${host.url}`);
   const address = net.isIP(host.host) === 6 ? `[${host.host}]` : host.host;

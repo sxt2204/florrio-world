@@ -41,7 +41,12 @@ struct TransferOperation {
 class WorldRouter {
  public:
   explicit WorldRouter(world::WorldInstance& primary,
-                       std::shared_ptr<const world::WorldCatalog> catalog = nullptr);
+                       std::shared_ptr<const world::WorldCatalog> catalog = nullptr,
+                       std::size_t simulation_threads = 0);
+  ~WorldRouter();
+  // Zero selects the hardware limit; one keeps all simulation on the caller.
+  [[nodiscard]] std::size_t simulation_threads() const { return simulation_threads_; }
+  [[nodiscard]] std::size_t worker_threads() const;
   void load_maps(const std::filesystem::path& index);
   void register_map(std::shared_ptr<const world::GardenMap> map);
   void set_initializer(std::function<void(world::WorldInstance&)> initializer);
@@ -55,6 +60,9 @@ class WorldRouter {
   // The authenticated start-page session checks discovery and idle state.
   bool select_start_map(core::AccountId account, const std::string& map);
   void step(double dt);
+  // External handlers may run while other maps are simulating. Apply their
+  // level changes only after the barrier, before transfers and projection.
+  void enqueue_level(core::AccountId account, std::uint32_t level);
   TransferOperation transfer(core::AccountId account, core::ConnectionId connection,
                              core::LifeId expected_life, std::string destination,
                              std::string destination_point, std::string key = {});
@@ -65,6 +73,7 @@ class WorldRouter {
   bool position_at_warp(core::AccountId account, std::uint32_t object_id);
 
  private:
+  class Workers;
   world::WorldInstance* ensure_world(const std::string& map);
   static std::optional<core::Vec2> safe_point(const world::GardenMap& map, core::Vec2 origin);
   world::WorldInstance& primary_;
@@ -84,6 +93,10 @@ class WorldRouter {
   };
   std::map<core::AccountId, WarpIngress> warp_ingress_;
   std::uint64_t next_instance_{2}, next_operation_{1};
+  std::size_t simulation_threads_;
+  std::unique_ptr<Workers> workers_;
+  bool stepping_{};
+  std::map<core::AccountId, std::uint32_t> pending_levels_;
 };
 
 }  // namespace florr::app

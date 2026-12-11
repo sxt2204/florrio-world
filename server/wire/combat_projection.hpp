@@ -136,6 +136,15 @@ inline std::vector<std::uint8_t> health_delta(std::uint32_t handle, double healt
       .u8(protocol::entity_field::health_flags, flags).finish();
 }
 
+inline std::vector<std::uint8_t> mana_delta(std::uint32_t handle, double mana, double maximum) {
+  if (!handle || !std::isfinite(mana) || !std::isfinite(maximum) || mana < 0 || maximum < 0)
+    throw std::runtime_error("Invalid mana projection");
+  // Zero hides the native bar. One keeps an empty, positive-capacity pool visible.
+  const auto amount = static_cast<std::uint8_t>(
+      maximum > 0 ? std::clamp(std::round(mana / maximum * 255), 1.0, 255.0) : 0);
+  return SparseEntity(handle).u8(protocol::entity_field::mana, amount).finish();
+}
+
 // The death UI reads death_source from view state. Variant 1 is a mob descriptor;
 // an empty variant 0 string uses the localized fallback. Sewers seq64911 uses
 // variant 2 / value 0 for Poison, consumed by the original death-source enum parser.
@@ -297,15 +306,21 @@ inline std::vector<std::uint8_t> damage_number_command(std::uint32_t handle,
 // petal_descriptor reads the current petal ID as varuint (stored u8), then
 // rarity as u8. It selects the original petal renderer. Use after entity style.
 inline std::vector<std::uint8_t> petal_appearance_delta(std::uint32_t handle, std::uint32_t type,
-                                                        std::uint8_t rarity = 0) {
+                                                        std::uint8_t rarity = 0,
+                                                        std::uint8_t flags = 0) {
   if (!handle || type == 0 || type > 118 || rarity >= 10) {
     throw std::runtime_error("Invalid petal appearance projection");
   }
   return SparseEntity(handle)
-      .u8(protocol::entity_field::petal_flags, 0)
+      .u8(protocol::entity_field::petal_flags, flags)
       .field(protocol::entity_field::petal_descriptor, [type, rarity](Writer& writer) {
         writer.varuint(type).u8(rarity);
       }).finish();
+}
+
+inline std::vector<std::uint8_t> petal_flags_delta(std::uint32_t handle, std::uint8_t flags) {
+  if (!handle) throw std::runtime_error("Invalid petal flags projection");
+  return SparseEntity(handle).u8(protocol::entity_field::petal_flags, flags).finish();
 }
 
 // projectile_type selects the native projectile renderer:

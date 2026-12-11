@@ -275,8 +275,9 @@ int main() {
           "startup record collision count");
     check(startup.at("coordinateScale").at("tileToSimulation").as_string() == "MEASURED",
           "startup record records the measured coordinate scale");
-    check(startup.at("simulation").at("stepMs").as_integer() == 30,
-          "startup record cadence");
+    check(startup.at("simulation").at("stepMs").as_integer() == 30 &&
+              startup.at("simulation").at("publishMs").as_integer() == 30,
+          "startup record simulation and publish cadence");
     check(startup.at("client").at("manifestSha256").as_string() ==
               identity.client.manifest_sha256,
           "startup record client manifest digest");

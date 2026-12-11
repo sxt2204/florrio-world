@@ -104,10 +104,15 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
   `activation_seconds`（A+B 中的 B）；`on_hit` / `on_break` / `on_death` 由对应事件驱动。
 * **弹道**：`projectile` / `multi_projectile` / `bouncing_projectile` 生成真实的 `projectile` 实体，
   继承伤害、穿透、弹跳、链电、毒、追踪与击退载荷；`web` 在飞行结束处生成地面蛛网。
-* **治疗**：`heal_burst`（Rose/Dahlia）先绕行 `activation × 0.6`，再飞向最需要治疗的花并一次性治疗；
+* **治疗**：`heal_burst`（Rose/Dahlia）等待 catalog 激活时间，再寻向受伤花朵并在接触时治疗，优先使用者；
   `heal_aura`（Leaf/Starfish/Monstera/Totem/Yucca）按秒治疗半径内受伤的花。
-* **召唤**：Ant Egg / Beetle Egg / Stick / Pharaoh's Crown 等按 `summon` + `count` 生成友方怪物，
-  `owner` 归属召唤者。
+* **召唤**：Ant Egg / Beetle Egg / Stick / Pharaoh's Crown 等生成带 `owner` 的友方怪物，
+  每个装备槽的每颗花瓣分别记录自己的召唤物。两种 Egg 每次破壳生成一只；召唤物存活时占住原蛋的位置，
+  不开始装填，也不补出新蛋；死亡后才按当前 Reload 倍率开始该颗蛋的完整装填。
+  Egg 原生槽位血量取蛋壳或对应召唤物的血量比例，多颗蛋按颗数平均血量与装填进度。
+  Stick 每 5 s 生成一只 Sandstorm，Magic Stick 每 0.5 s 尝试一次并逐只耗蓝；每只独立存活 20 s。
+  禁用（含 psionic）、撤下、Mimic 改变复制对象或天赋移除花瓣实例时，删除对应实例的召唤物。
+  召唤物死亡保留死亡事件，但不结算野生怪物的掉落和击杀奖励。
 * **位移**：Bubble 在防御时把花朝花瓣朝向的反方向弹开；Shovel 在防御时钻地 2 s（无敌）。
 * **死亡交互**：`explode_on_break`（Broccoli/Coral）碎裂成子弹；`revive`（Yggdrasil）在死亡前原地复活；
   `undead`（Bandage）把致命伤延迟为 0 血不死状态并减免 75% 身体伤害；
@@ -126,8 +131,8 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
 | 冲刺/钻地/传送节奏 | `dash*`、`burrow*`、`teleportInterval` | 0.35–3.5 s |
 | 蛛网减速 | `web_slow_factor` | 同级 1.0，低 1 级 0.65、2 级 0.50、3 级 0.35、4 级 0.20、≥5 级 0.10 |
 | 闪电链衰减 | `spawn_lightning` | 每跳 ×0.85 |
-| 治疗起手 | `windupScale` | `activation × 0.6` |
-| 魔法花瓣耗蓝 | `mana_cost` | 优先 catalog `spawn_mana_cost`，缺省 20 |
+| 治疗起手 | catalog `activation_seconds` | Rose / Dahlia 使用导出的 1.5 秒激活等待 |
+| 魔法花瓣耗蓝 | `mana_cost` / `spend_mana` | 使用 catalog 导出的生成成本；无成本字段不扣蓝，Magic Stick 按单只召唤成本结算 |
 | Orb 单次回蓝 | `mana` 属性 | 8.25（Common，按 catalog） |
 | Nazar 充能间隔 | `recompute_player_stats` | 60 s（catalog 未给逐级值） |
 | Silverfish 携带半径/转速 | `update_mobs` | 半径 +14、1.1 rad/s |
@@ -137,11 +142,13 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
 
 ## 6. 已知近似（记录在 `unknowns`）
 
-* **法系**：Mana 池、Orb 消耗回蓝、Magic Leaf 回蓝、魔法花瓣消耗与不足时等待已接线；
-  Battery 的 `charges` 逐级数值、魔法花瓣掉落转换（Orb `allows_finding_magic_petals`）仍未接入掉落表。
+* **法系**：生成时耗蓝、Orb / Magic Leaf 回蓝、Magic Cotton 吸伤、Magic Eye 闪电、
+  Magic Stick 连续召唤和原客户端法力条已接线。已知证据边界及中英文冲突见
+  [magic-mimic.md](magic-mimic.md)；基础容量的多来源合并及召唤上限归属仍有本地解释。
 * **Relic**：2000 半径内 100% 伤害分摊已实现（`relic-split`）；Termite Overmind 的连接仍只做禁槽近似。
-* **Mimic**：按"复制前一个槽位、最左回绕到最右"实现并重新实体化；"同/高稀有度不可叠放花瓣使 Mimic 失效"
-  与 Duplicator 加成未实现。
+* **Mimic**：仅复制直接左邻槽，最左回绕到最后一个已解锁主槽；保留 Mimic 的库存身份和自身品质，
+  复制完整属性、能力、成本与 Duplicator 数量。空槽、其他 Mimic 和 Corruption 不可复制。
+  不可叠加花瓣同品质时实体优先，更高品质 Mimic 则禁用实体。
 * **Yin-Yang**：偶数顺时针、奇数逆时针的轨道方向已接线；层数与列数（1 + floor(count/2)）未做布局。
 * **Moon**：作为轨道锚点已实现（花瓣绕 Moon 而非花旋转，Moon 自身不旋转）。
 * **Card**：每次回充变成同稀有度的随机花瓣（`card-transform`）。
@@ -166,8 +173,9 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
 * **Silverfish**：已实现"出生携带同稀有度 Garbage（`carry-acquired`）→ Garbage 被毁后逃跑 4 s
   （`carry-lost`）→ 在 320 半径内寻找并重新拾取 Garbage"。携带物按 1.1 rad/s 绕携带者旋转，
   期间不独立行动；携带物跟随/旋转的具体半径与速度为 LOCAL-CHOICE。
-* **魔法花瓣掉落**：catalog 掉落表不含任何 magic 花瓣，因此无需额外门控；Orb 的
-  `allows_finding_magic_petals` 仍是未接线的掉落加成。
+* **魔法花瓣掉落**：按每名领取者已装备 Orb 的最高品质，替换可转换且不高于该品质的掉落；
+  使用魔法版本自己的 `droppable` 档位，包含低档 Golden Leafbug / Mecha Wasp / Diver Ant。
+  备用槽不参与，Orb 回充期间仍参与；Magic Firefly 直接掉 Orb。
 * **环境交互**：Digger/Shovel 的"仅 Worm/Desert Centipede 可命中"、Fire Ant Burrow 的钻地细节、
   Hel 区域限制等区域规则未接线。
 * **原客户端投影**：field 53（component 14 的 `flags & 3`）在原版里由服务端置零；分节/钻地/冲刺的
@@ -181,6 +189,7 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
 python3 tools/behaviors/merge.py --check   # 行为表与 raw 分片一致
 npm run build                              # world_core 重新编译
 ctest --test-dir build/world/native -R world_behavior --output-on-failure
+ctest --test-dir build/world/native -R world_magic_mimic --output-on-failure
 ctest --test-dir build/world/native --output-on-failure
 ```
 
@@ -188,6 +197,13 @@ ctest --test-dir build/world/native --output-on-failure
 冲刺、钻地、花瓣属性折算、怪物防御、法力循环、Mimic 复制、Moon 锚点、Nazar 充能、Sacrifice 死亡召唤、
 Mecha Flower 齿轮光环、Silverfish 携带/逃跑/重拾。`world_combat` / `world_world` 继续覆盖伤害结算、
 死亡、拾取与生态生成。
+`world_magic_mimic` 另覆盖生成/重生耗蓝、逐颗 Blueberries 的连续命中与耐久交换、法力来源和容量、Magic Cotton 吸伤顺序、
+Magic Eye 冷却与连锁、Magic Stick 上限/寿命、Magic Bubble、私有魔法掉落及 Mimic 换装、回绕和自身品质。
+同一专项还覆盖 Pollen 的独立轨道、攻防落地及 5 秒寿命，移动中 Rose / Dahlia 的吸收，
+三种 Missile 的径向发射、起射辅助瞄准、耐久交换和 Mecha Antennae 门控。
+`world_petal_recording` 覆盖 Egg 孵化后的占槽、死亡后独立装填、同类花瓣按槽清理、禁用与 Mimic/天赋清理，
+以及召唤物无死亡掉落；`world_world_session` 验证 Egg 召唤物血量和死亡装填通过原生槽位协议同步。
+`W2-magic-petals` 用原客户端验证原生 mana 条、Pollen 地面生命周期和三种 Missile 的投影。
 
 ## 8. 证据索引
 

@@ -181,7 +181,11 @@ ffprobe -v error -select_streams v:0 -show_frames -show_streams \
 
 Stick 的 extended-effect full 不能用普通 mob full reader 代替。使用已验证的窄布局、owner37791491 和 descriptor flag1，五个 socket 共取得995次完整观察，去重为 **199个己方 Sandstorm handle**。195个正常连续出生间隔的中位数为 **5.000142秒**；六条满血后约20秒直接进入HP0的链为 **20.007373–20.024814秒**。这些证据与客户端 activation5、duration20 相符。
 
-Legendary 召唤物半径观测为 **72.3195–107.7472**，采用尺寸系数0.48后模型范围为72–108；HP2430/damage2430来自 Stick 自身导出，不能借用普通野生 Legendary Sandstorm 表。未观察的 rarity 尺寸沿用属于外推。精确出生偏移、随机运动/姿态控制、换装后存续仍未恢复。
+Legendary 召唤物半径观测为 **72.3195–107.7472**。早期用野生半径乘0.48近似；
+2026-12-11 [全录像尺寸校准](summon-sizes.md)加入 Epic/Mythic 后，改用 Common
+随机半径50–75乘稀有度倍率的立方根，Legendary 模型范围为72.11248–108.16872。
+HP2430/damage2430来自 Stick 自身导出，不能借用普通野生 Legendary Sandstorm 表。
+未观察的 rarity 仍属外推。精确出生偏移、随机运动/姿态控制、换装后存续仍未恢复。
 
 Shovel 以 field50 bit3 确认地下状态，12条完整地上→地下→地上链的中位数为 **1.988937秒**。相邻启动间隔的中位数 **4.205157秒**，符合本局 `2 + 5.25×0.419904 = 4.204496秒`。Reload 缩短装填，不能顺带缩短2秒地下持续时间。
 

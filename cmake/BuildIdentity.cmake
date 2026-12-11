@@ -1,42 +1,38 @@
-find_package(Git QUIET)
+# Include headers and build recipes so edits outside translation units also change the embedded
+# source identity.
+file(
+  GLOB_RECURSE WORLD_BUILD_SOURCES CONFIGURE_DEPENDS
+  LIST_DIRECTORIES FALSE
+  RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/server/*.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/server/*.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/server/*.inc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/server/*.inl"
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/*.cmake"
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/*.in"
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/*.json"
+)
+list(APPEND WORLD_BUILD_SOURCES CMakeLists.txt)
+list(SORT WORLD_BUILD_SOURCES)
 
-set(WORLD_SERVER_REVISION "unversioned")
-set(WORLD_REVISION_SOURCE "export")
-set(WORLD_SERVER_DIRTY "false")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/build_sources.cmake" CONTENT
+     "set(WORLD_BUILD_SOURCES [==[@WORLD_BUILD_SOURCES@]==])\n" @ONLY
+)
+set(WORLD_BUILD_INFO_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>/build_info.cpp")
 
-if(GIT_FOUND)
-  execute_process(
-    COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse --short=12 HEAD
-    OUTPUT_VARIABLE WORLD_GIT_REVISION
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    RESULT_VARIABLE WORLD_GIT_RESULT
-    ERROR_QUIET
-  )
-  if(WORLD_GIT_RESULT EQUAL 0 AND WORLD_GIT_REVISION)
-    set(WORLD_SERVER_REVISION "${WORLD_GIT_REVISION}")
-    set(WORLD_REVISION_SOURCE "git")
-    execute_process(
-      COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" status --porcelain
-              --untracked-files=no
-      OUTPUT_VARIABLE WORLD_GIT_STATUS
-      RESULT_VARIABLE WORLD_GIT_STATUS_RESULT
-      ERROR_QUIET
-    )
-    if(WORLD_GIT_STATUS_RESULT EQUAL 0 AND NOT WORLD_GIT_STATUS STREQUAL "")
-      set(WORLD_SERVER_DIRTY "true")
-    endif()
-  endif()
-endif()
-
-if(CMAKE_BUILD_TYPE)
-  set(WORLD_BUILD_TYPE "${CMAKE_BUILD_TYPE}")
-else()
-  set(WORLD_BUILD_TYPE "unknown")
-endif()
-set(WORLD_COMPILER "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
-
-configure_file(
-  "${CMAKE_CURRENT_LIST_DIR}/build_info.cpp.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.cpp"
-  @ONLY
+# Check on every build, including builds without a configure step. The generator preserves the
+# output and its timestamp when the identity has not changed.
+add_custom_target(
+  world_build_identity
+  COMMAND
+    "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+    "-DOUTPUT=${WORLD_BUILD_INFO_SOURCE}"
+    "-DINPUT_LIST=${CMAKE_CURRENT_BINARY_DIR}/generated/build_sources.cmake"
+    "-DBUILD_CACHE=${CMAKE_CURRENT_BINARY_DIR}/CMakeCache.txt" "-DBUILD_TYPE=$<CONFIG>"
+    "-DCOMPILER=${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}" -P
+    "${CMAKE_CURRENT_LIST_DIR}/GenerateBuildIdentity.cmake"
+  BYPRODUCTS "${WORLD_BUILD_INFO_SOURCE}"
+  COMMENT "Checking server build time and source SHA256 identities"
+  VERBATIM
 )

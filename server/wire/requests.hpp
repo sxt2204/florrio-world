@@ -119,6 +119,7 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         (void)reader.u8();
         break;
       case protocol::client_command::initialize:  // f1521: empty guest initialization request.
+      case protocol::client_command::activate_bonus:  // f3766/f3969: manual and automatic activation.
         break;
       case protocol::client_command::buy_talent:  // f2018: one varuint talent ID for each purchased
                                                   // node.
@@ -200,6 +201,24 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         (void)reader.cstring();
         (void)reader.varuint();
         (void)reader.cstring();
+        break;
+      case protocol::client_command::chat_command:  // f1961: server slash command, including '/'.
+      case protocol::client_command::guild_invite:
+      case protocol::client_command::guild_kick:
+      case protocol::client_command::guild_transfer:
+      case protocol::client_command::guild_motd:
+      case protocol::client_command::squad_invite:
+        (void)reader.cstring();
+        break;
+      case protocol::client_command::guild_create:
+        (void)reader.cstring();
+        (void)reader.cstring();
+        break;
+      case protocol::client_command::squad_leave:
+      case protocol::client_command::squad_accept:
+      case protocol::client_command::squad_ignore:
+      case protocol::client_command::guild_accept:
+      case protocol::client_command::guild_leave:
         break;
       case protocol::client_command::world_loaded:  // f1554: native world-load C string.
         (void)reader.cstring();

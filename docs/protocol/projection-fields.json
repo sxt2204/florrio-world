@@ -7,7 +7,7 @@
   "watSha256": "0361364933d2619569c106bb68c18b1e54d78359f4edbe75440b8b362d1535f5",
   "specification": "protocol/builds/52618cae.json",
   "evidence": "reference/52618cae/evidence/entity/projection-fields.json",
-  "scope": "47 named application fields; the minimal radius+transform full layout only. Other native branches remain unclaimed.",
+  "scope": "48 named application fields; the minimal radius+transform full layout only. Mana is independently traced statically; the original runtime audit covers the preceding 47 fields. Other native branches remain unclaimed.",
   "tagEncoding": {
     "kind": "positive delta XOR1 varuint",
     "xor": 1,
@@ -203,6 +203,26 @@
       "consumerEvidence": "reference/52618cae/evidence/entity/player-recharge-audit.json",
       "decoderStatus": "original-runtime-proved",
       "runtimeEvidence": "reference/52618cae/evidence/entity/world-runtime-samples.json#all-47-sparse-fields-distinct-destinations"
+    },
+    {
+      "name": "mana",
+      "id": 11,
+      "wireType": "B",
+      "component": "player",
+      "componentId": 2,
+      "source": {
+        "artifact": "reference/52618cae/client.wasm",
+        "audit": "docs/magic-mimic.md#原客户端法力条",
+        "reader": {
+          "function": 1568
+        },
+        "getter": 650,
+        "destinationOffset": 32,
+        "destinationBase": "component"
+      },
+      "confidence": "native-consumer-proved",
+      "consumerEvidence": "docs/magic-mimic.md#原客户端法力条",
+      "decoderStatus": "static-decoder-proved"
     },
     {
       "name": "talents",

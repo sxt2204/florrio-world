@@ -1,7 +1,7 @@
 {
   "schema": "world.rules/1",
   "packageId": "world-rules",
-  "version": "2026.12.06-desert",
+  "version": "2026.12.10-runtime-intervals",
   "description": "Local development rules package. Every numeric value states its evidence status; UNKNOWN values are intentionally null and must not be replaced by a guess.",
   "parameters": {
     "craft.materialCount": {
@@ -32,15 +32,15 @@
       "value": 30,
       "unit": "ms",
       "status": "LOCAL-CHOICE",
-      "note": "Fixed 30 ms reconstruction cadence approximates Desert's native field85 intervals (median 28.650 ms, observed 24.270–52.318 ms). This replaces the W1 50 ms default; the original variable scheduling policy is not recovered. The nonlinear petal spring executes once per simulation step.",
-      "evidence": "docs/recording/desert-physics.md; docs/recording/evidence/desert-physics.json#clocks"
+      "note": "Default local fixed simulation step of 30 ms; --tick-ms overrides it for one host run. This is not a measured original-server interval. The nonlinear petal spring executes once per simulation step, so its fixed-step path changes with this cadence.",
+      "evidence": "docs/simulation-contract.md"
     },
     "publish.intervalMs": {
       "value": 30,
       "unit": "ms",
       "status": "LOCAL-CHOICE",
-      "note": "Publish each 30 ms reconstruction step, approximating the consecutive native world snapshots in Desert. This replaces the W1 100 ms projection interval, and does not claim an exact original scheduling policy.",
-      "evidence": "docs/recording/desert-physics.md; docs/recording/evidence/desert-physics.json#clocks"
+      "note": "Default local publish interval of 30 ms, configured independently of the simulation step; --publish-ms overrides it for one host run. This is a local choice, not a recovered original scheduling policy.",
+      "evidence": "docs/simulation-contract.md"
     },
     "ai.intervalMs": {
       "value": 100,
@@ -207,7 +207,7 @@
     }
   },
   "unknowns": [
-    "the original variable simulation and publish scheduling policy; fixed 30 ms is a local approximation to observed Desert intervals",
+    "the original variable simulation and publish scheduling policy; default 30 ms simulation and 30 ms publishing, including per-run overrides, are local choices, not observed original-server constants",
     "camera and screen projection semantics, including zoom",
     "movement stop threshold and the unit of a client input distance",
     "session expiry and wall-clock rotation rules",

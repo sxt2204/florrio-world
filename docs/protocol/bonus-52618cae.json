@@ -1,0 +1,30 @@
+{
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+  "clientCommands": {
+    "activate_bonus": 11
+  },
+  "clientPayloads": {
+    "activate_bonus": []
+  },
+  "profile": {
+    "bonus_activated_at": 11,
+    "bonus_streak": 12
+  },
+  "settings": {
+    "auto_activate_bonus": 1
+  },
+  "timingSeconds": {
+    "active": 3600,
+    "availableAfterActivation": 82800,
+    "streakExpiresAfterActivation": 165600
+  },
+  "evidence": {
+    "manualWriter": "f3766:1117-1143",
+    "automaticWriter": "f3969:127971-128120",
+    "profileReader": "f2545:5921-5929,6906-6909; f1282:436-506; f2541",
+    "settingsWriter": "f2421:92-239",
+    "timingConsumer": "f2114:41-59,150-173,276-300",
+    "streakConsumer": "f878:90-120,249-270,301-335; f3766:4408-4484"
+  }
+}

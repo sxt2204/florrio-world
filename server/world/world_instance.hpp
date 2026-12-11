@@ -22,6 +22,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -112,6 +113,8 @@ struct EntityProfile {
   // excluded when recovering control velocity for the next contact impulse.
   core::Vec2 knockback_displacement;
   core::Vec2 previous_position;
+  core::Vec2 reachable_position;
+  double reachable_radius{-1};
   double lifetime{};
   double next_action_time{};
   std::optional<std::pair<Mob, Rarity>> killer_mob;
@@ -175,6 +178,7 @@ struct EntityProfile {
   // Set by the router only for an armed source entrance. Arrival portals must
   // not pull a new life back into another transfer.
   std::optional<core::Vec2> portal_center;
+  std::uint32_t drop_count{1};
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -224,6 +228,7 @@ struct MobBrain {
   // Wild summons belong to one spawning mob, independently of petal owners.
   core::EntityId summoner;
   Mob summoner_kind{Mob::none};
+  std::vector<core::EntityId> summons;
   double hatch_at{};
   double hatch_time{};
   double lay_pause_until{};
@@ -306,6 +311,11 @@ struct WorldEntityView {
   double second_chance_active_duration{};
   double second_chance_cooldown_remaining{};
   double second_chance_cooldown_duration{};
+  std::uint32_t drop_count{1};
+  std::uint32_t level{1};
+  double mana{};
+  double max_mana{};
+  std::uint8_t petal_flags{};
 };
 
 struct PetalStateView {
@@ -347,6 +357,9 @@ struct DroppedItem {
   std::string key;
   Petal kind{Petal::none};
   std::uint64_t count{1};
+  core::Vec2 destination;
+  double next_merge_time{};
+  bool pickup_attempted{};
 };
 
 // One queued damage application. Mitigation (armor, evasion, shield, status)
@@ -460,6 +473,7 @@ struct TransferPlayer {
   TalentSet talents;
   std::uint32_t level{1};
   double second_chance_remaining{};
+  double mana{};
 };
 
 class WorldInstance {
@@ -486,6 +500,12 @@ class WorldInstance {
   [[nodiscard]] const std::vector<DroppedItem>& drops() const { return drops_; }
   [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
   [[nodiscard]] double elapsed() const { return elapsed_; }
+  // A dispatcher must complete the call (or rethrow its exception) before
+  // returning. The router uses it to keep external handlers on its own thread.
+  using CallbackDispatcher = std::function<void(std::function<void()>)>;
+  void set_callback_dispatcher(CallbackDispatcher dispatcher) {
+    callback_dispatcher_ = std::move(dispatcher);
+  }
   [[nodiscard]] std::vector<PetalStateView> petal_states() const;
   [[nodiscard]] std::array<PetalSlotStatus, active_loadout_slots>
   petal_slot_status(core::LifeId life) const;
@@ -510,6 +530,16 @@ class WorldInstance {
   using MobDefeatHandler = std::function<bool(const MobDefeat&)>;
   void set_mob_defeat_handler(MobDefeatHandler handler) {
     mob_defeat_handler_ = std::move(handler);
+  }
+  using SquadHandler = std::function<std::vector<core::AccountId>(core::AccountId)>;
+  void set_squad_handler(SquadHandler handler) { squad_handler_ = std::move(handler); }
+  using DropMultiplierHandler = std::function<std::uint32_t(core::AccountId)>;
+  void set_drop_multiplier_handler(DropMultiplierHandler handler) {
+    drop_multiplier_handler_ = std::move(handler);
+  }
+  using BaseDropMultiplierHandler = std::function<std::uint32_t()>;
+  void set_base_drop_multiplier_handler(BaseDropMultiplierHandler handler) {
+    base_drop_multiplier_handler_ = std::move(handler);
   }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
@@ -560,7 +590,7 @@ class WorldInstance {
                                           core::Vec2 position, double orbit_radius,
                                           double orbit_phase);
   core::EntityId spawn_drop(Petal kind, Rarity rarity, core::Vec2 position,
-                            core::LifeId owner = {});
+                            core::LifeId owner = {}, std::uint64_t count = 1);
   bool erase_entity(core::EntityId entity);
   void ensure_dev_fixture(core::Vec2 spawn);
 
@@ -570,6 +600,17 @@ class WorldInstance {
   [[nodiscard]] std::vector<SpawnAreaStatus> spawn_area_status() const;
 
  private:
+  template <typename Callback>
+  auto external_call(Callback&& callback) const {
+    if (!callback_dispatcher_) {
+      return callback();
+    }
+    std::optional<std::invoke_result_t<Callback>> result;
+    callback_dispatcher_([&] { result.emplace(callback()); });
+    return std::move(*result);
+  }
+
+  [[nodiscard]] std::uint32_t base_drop_multiplier() const;
   const PetalDefinition& petal_definition(Petal kind) const;
   const MobDefinition& mob_definition(Mob kind) const;
   [[nodiscard]] const PetalRarityRules* definition_for_rarity(Petal kind, Rarity rarity) const;
@@ -602,7 +643,11 @@ class WorldInstance {
     int charges{};
     core::EntityId placed{};
     core::EntityId anchor{};
+    std::vector<core::EntityId> summons;
+    // Keep an existing petal as the phase anchor when an Egg shell returns.
+    bool entering_orbit{};
     bool disabled{};
+    bool mimic{};
   };
 
   [[nodiscard]] PetalSlot* active_root(core::LifeId life);
@@ -619,9 +664,10 @@ class WorldInstance {
                   core::Vec2 position, bool swapped);
   [[nodiscard]] unsigned petal_copies(core::LifeId life, Petal kind, Rarity rarity,
                                        std::size_t slot) const;
-  void space_equipped_petals(core::LifeId life, double phase);
+  void space_equipped_petals(core::LifeId life, double phase, bool preserve_phase = false);
   core::EntityId materialize_petal(PetalSlot& slot);
   void break_petal(core::EntityId entity, std::string cause, core::QuadTree* placement = nullptr);
+  void remove_petal_summons(PetalSlot& slot);
   void remove_owned_entities(core::LifeId life);
   void release_petal_effects(core::EntityId entity);
   void remove_orphans();
@@ -656,8 +702,9 @@ class WorldInstance {
   void recompute_player_stats(core::LifeId life);
   void update_mana(double dt);
   void resolve_mimics(core::LifeId life);
-  [[nodiscard]] bool is_magic_petal(Petal kind) const;
   [[nodiscard]] double mana_cost(const PetalSlot& slot) const;
+  bool spend_mana(const PetalSlot& slot, double cost, std::string_view cause);
+  void configure_petal(PetalSlot& slot, Petal kind, Rarity rarity);
   void apply_petal_on_death(core::LifeId life);
   void apply_petal_on_hit(core::LifeId life, core::EntityId attacker);
   void trigger_web_contact(core::EntityId entity, EntityProfile& web, EntityProfile& other);
@@ -681,10 +728,14 @@ class WorldInstance {
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,
                     double radius, bool force);
   void update_knockback(double dt);
+  [[nodiscard]] bool summon_target(
+      const EntityProfile& summon, const EntityProfile& candidate,
+      std::map<core::AccountId, std::vector<core::AccountId>>& squads) const;
   void resolve_contacts(double dt);
   void apply_health_changes();
   void settle_deaths();
   void commit_mob_defeats();
+  void update_drops(double dt);
   void collect_drops();
   void update_spawn_areas();
   void update_checkpoints();
@@ -725,6 +776,7 @@ class WorldInstance {
   sim::LifeAuthority authority_;
   sim::PlayerRegistry players_;
   core::RngStreams rng_;
+  CallbackDispatcher callback_dispatcher_;
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
   std::map<core::EntityId, MobBrain> mob_brains_;
@@ -758,6 +810,9 @@ class WorldInstance {
   std::map<core::EntityId, DamageEvent> last_damage_;
   PickupHandler pickup_handler_;
   MobDefeatHandler mob_defeat_handler_;
+  SquadHandler squad_handler_;
+  DropMultiplierHandler drop_multiplier_handler_;
+  BaseDropMultiplierHandler base_drop_multiplier_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;
   double next_defeat_commit_{};
   std::string drop_epoch_;

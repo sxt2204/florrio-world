@@ -3,7 +3,7 @@ import struct
 import unittest
 
 from tools.recording.audit.sewers_wire import world_commands
-from tools.recording.entities import full_record, scan_records, sparse_record, world_header
+from tools.recording.entities import full_record, read_value, scan_records, sparse_record, world_header
 from tools.recording.protocol import DecodeError, Reader, unpack_server
 from tools.recording.versions import get_version
 
@@ -82,16 +82,18 @@ class Build52618caeTests(unittest.TestCase):
                          {'health': 1, 'shield': 2, 'health_flags': 3, 'web_flags': 60,
                           'mob_state': 38, 'name': 58, 'name_metadata': 59, 'unix_seconds': 92,
                           'monotonic_milliseconds': 94})
-        self.assertEqual(set(payloads), set(BUILD.entity_fields))
+        self.assertEqual(len(payloads), 47)
+        self.assertTrue(set(payloads).issubset(BUILD.entity_fields))
         data, previous = wire_u32(32769) + bytes([203, 1]), 0
-        for name, (identity, _) in sorted(BUILD.entity_fields.items(), key=lambda item: item[1][0]):
+        fields = {name: BUILD.entity_fields[name] for name in payloads}
+        for name, (identity, _) in sorted(fields.items(), key=lambda item: item[1][0]):
             data += vu((identity - previous) ^ 1) + payloads[name]
             previous = identity
         data += b'\x01'
         row = sparse_record(data, 0, build=BUILD)
         self.assertNotIn('error', row)
         self.assertEqual(row['endOffset'], len(data))
-        values = {name: row['fields'][str(identity)] for name, (identity, _) in BUILD.entity_fields.items()}
+        values = {name: row['fields'][str(identity)] for name, (identity, _) in fields.items()}
         for names, expected in [
             (('position_x', 'position_y'), (101.25, -50.5)),
             (('camera_x', 'camera_y'), (4.75, -20.125)),
@@ -106,6 +108,26 @@ class Build52618caeTests(unittest.TestCase):
             self.assertEqual(tuple(values[name] for name in names), expected)
         self.assertEqual(values['projectile_type'], 200)  # Wire varuint, despite native u8 storage.
         self.assertEqual(values['slot_petals'], {'1': 11, '3': 33})
+
+    def test_social_arrays_use_index_deltas_and_bounded_four_or_hundred_slots(self):
+        # The original reader probe independently updates and clears both end
+        # slots. Zero strings/handles/flags must survive as explicit removals.
+        for kind, capacity, first, last, expected in [
+                ('indexed_strings100', 100, '花🌻\0'.encode(), b'\0', '花🌻'),
+                ('indexed_u32_100', 100, wire_u32(0x12345678), wire_u32(0), 0x12345678),
+                ('indexed_u8_100', 100, b'\x23', b'\0', 35),
+                ('indexed_varuint100', 100, vu(65535), vu(0), 65535),
+                ('indexed_strings4', 4, '花🌻\0'.encode(), b'\0', '花🌻'),
+                ('indexed_u32_4', 4, wire_u32(32769), wire_u32(0), 32769),
+                ('indexed_u8_4', 4, b'\x01', b'\0', 1)]:
+            packet = b'\0' + first + vu((capacity - 1) ^ 1) + last + b'\x01'
+            reader = Reader(packet, build=BUILD)
+            values = read_value(reader, kind)
+            self.assertEqual(values['1'], expected)
+            self.assertEqual(values[str(capacity)], '' if 'strings' in kind else 0)
+            self.assertEqual(reader.offset, len(packet))
+            with self.assertRaisesRegex(DecodeError, 'social array index'):
+                read_value(Reader(vu((capacity + 1) ^ 1) + first + b'\x01', build=BUILD), kind)
 
     def test_snapshot_prefixes_and_original_deletion_padding(self):
         # One named handle, distinct reserved bytes, single-byte prefixes.

@@ -296,6 +296,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     }
     child_brain.summoner = entity;
     child_brain.summoner_kind = mob.mob;
+    brain.summons.push_back(spawned);
     child_brain.attack_timer = elapsed_ + 0.6;
     child_brain.trail_timer = elapsed_ + 0.5;
     child_brain.summon_timer = elapsed_ + 1.0;
@@ -356,10 +357,9 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     }
     if (released < total) return;
     bool alive = false;
-    for (const auto& [child_id, child_brain] : mob_brains_) {
+    for (const auto child_id : brain.summons) {
       const auto* child = profile(child_id);
-      if (child && child->mob == Mob::fire_ant_soldier && child->health > 0 &&
-          child_brain.summoner == entity) {
+      if (child && child->mob == Mob::fire_ant_soldier && child->health > 0) {
         alive = true;
         break;
       }
@@ -391,10 +391,11 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     } else if (!dead && elapsed_ + 1e-9 >= brain.summon_timer) {
       brain.summon_timer = elapsed_ + brain.behavior->mechanic("flySpawnIntervalSeconds", 10);
       int alive = 0;
-      for (const auto& [child_id, child_brain] : mob_brains_) {
+      for (const auto child_id : brain.summons) {
         const auto* child = profile(child_id);
-        if (child && child->health > 0 && child->mob == Mob::fly &&
-            child_brain.summoner == entity) ++alive;
+        if (child && child->health > 0 && child->mob == Mob::fly) {
+          ++alive;
+        }
       }
       if (alive < brain.behavior->mechanic("maxConcurrentFlies", 3) &&
           released < brain.behavior->mechanic("maxTotalFlies", 6) &&
@@ -472,12 +473,13 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     // Only workers from this hole answer damage to it; unrelated wild workers
     // and the population belonging to another hole stay neutral.
     if (brain.target.valid() && elapsed_ - brain.last_damage_time < 0.25) {
-      for (auto& [child_id, child_brain] : mob_brains_) {
+      for (const auto child_id : brain.summons) {
         const auto* child = profile(child_id);
-        if (child && child->mob == Mob::ant_worker && child_brain.summoner == entity) {
-          child_brain.target = brain.target;
-          child_brain.aggro = true;
-          child_brain.memory_until = elapsed_ + default_aggro_memory;
+        const auto child_brain = mob_brains_.find(child_id);
+        if (child && child->mob == Mob::ant_worker && child_brain != mob_brains_.end()) {
+          child_brain->second.target = brain.target;
+          child_brain->second.aggro = true;
+          child_brain->second.memory_until = elapsed_ + default_aggro_memory;
         }
       }
     }
@@ -491,8 +493,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
   if (summon->summon_kind == Mob::none) {
     return;
   }
-  // A capped mother still waits for the next laying attempt. Otherwise every
-  // capped Queen scans the entire mob population on each simulation tick.
+  // A capped mother still waits for the next laying attempt.
   if (!brain.egg_pending) {
     brain.summon_timer =
         elapsed_ + std::max(1.0, summon->interval_seconds > 0
@@ -519,11 +520,13 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
           ? summon->maximum
           : std::max(1, static_cast<int>(brain.behavior->mechanic("maxSummons", 4)));
   int alive = 0;
-  for (const auto& [child_id, child_brain] : mob_brains_) {
+  for (const auto child_id : brain.summons) {
     const auto* child = profile(child_id);
-    if (child && child->health > 0 && child_brain.summoner == entity &&
+    if (child && child->health > 0 &&
         (child->mob == summon->summon_kind ||
-         (mob.mob == Mob::ant_queen && child->mob == Mob::ant_soldier))) ++alive;
+         (mob.mob == Mob::ant_queen && child->mob == Mob::ant_soldier))) {
+      ++alive;
+    }
   }
   if (alive >= maximum) {
     brain.egg_pending = false;
@@ -581,6 +584,9 @@ bool WorldInstance::hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placeme
   brain.behavior = &catalog_->mob_behavior(Mob::ant_soldier);
   brain.summoner = parent;
   brain.summoner_kind = Mob::ant_queen;
+  if (const auto mother = mob_brains_.find(parent); mother != mob_brains_.end()) {
+    mother->second.summons.push_back(soldier);
+  }
   brain.home = home;
   brain.hatch_time = elapsed_;
   erase_entity(egg);
@@ -1119,13 +1125,21 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
             if (slot.owner_life != player.life) {
               continue;
             }
+            remove_petal_summons(slot);
             if (slot.reload_remaining > 0) {
               continue;
             }
             slot.reload_remaining = std::max(slot.reload_seconds, 2.0);
             slot.reload_duration = slot.reload_remaining;
             if (slot.entity.valid()) {
-              break_petal(slot.entity, "psionic", placement.ready ? &entity_index_ : nullptr);
+              if (slot.behavior && slot.behavior->ability == PetalAbility::summon &&
+                  slot.behavior->activation == PetalActivation::on_break) {
+                erase_entity(slot.entity);
+                slot.entity = {};
+                slot.active_seconds = 0;
+              } else {
+                break_petal(slot.entity, "psionic", placement.ready ? &entity_index_ : nullptr);
+              }
             }
             record("petal-disabled", {}, player.life, player_body->position, 0, "psionic");
           }
@@ -1203,14 +1217,7 @@ void WorldInstance::update_mobs(double dt) {
   for (const auto egg : hatchlings) {
     hatch_ant_egg(egg, &placement);
   }
-  const auto hostile_target = [&](const EntityProfile& candidate) {
-    if (!is_hostile_mob_body(candidate)) return false;
-    if (candidate.mob != Mob::none) {
-      const auto allegiance = catalog_->mob_behavior(candidate.mob).aggro;
-      if (allegiance == MobAggro::ally || allegiance == MobAggro::npc) return false;
-    }
-    return true;
-  };
+  std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
   std::vector<core::EntityId> summoned_targets;
   std::vector<core::EntityId> honey_targets;
   for (const auto& [entity, candidate] : profiles_) {
@@ -1411,7 +1418,7 @@ void WorldInstance::update_mobs(double dt) {
       const auto* target_profile = profile(brain.target);
       const bool valid = target_profile && target_profile->health > 0 &&
                          visible_target(brain.target, *target_profile) &&
-                         (friendly ? hostile_target(*target_profile)
+                         (friendly ? summon_target(mob, *target_profile, summon_squads)
                                    : target_profile->kind == EntityKind::player ||
                                          (target_profile->kind == EntityKind::mob &&
                                           target_profile->owner.valid()) ||
@@ -1534,7 +1541,7 @@ void WorldInstance::update_mobs(double dt) {
         }
         const auto* candidate_profile = profile(other.id);
         if (!candidate_profile || candidate_profile->health <= 0 ||
-            !hostile_target(*candidate_profile)) {
+            !summon_target(mob, *candidate_profile, summon_squads)) {
           return;
         }
         const double distance = (other.position - body->position).length();

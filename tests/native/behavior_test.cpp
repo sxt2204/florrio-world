@@ -95,12 +95,17 @@ void catalog_coverage() {
 void shootable_petals() {
   auto instance = make_world();
   const auto start = instance->bodies().find(player(*instance).body)->position;
-  instance->spawn_petal_from_catalog(player(*instance).life, w::Petal::missile, w::Rarity::common,
-                                     start, 65, 0);
+  const auto missile = instance->spawn_petal_from_catalog(
+      player(*instance).life, w::Petal::missile, w::Rarity::common, start, 65, 0);
   action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
   step(*instance, 14);
   check(events(*instance, "projectile-launched") == 1, "Missile launches once on attack");
-  check(events(*instance, "petal-broken") >= 1, "the launcher enters its reload");
+  const auto states = instance->petal_states();
+  check(instance->view(missile)->kind == w::EntityKind::projectile &&
+            std::ranges::any_of(states, [](const auto& slot) {
+              return slot.kind == w::Petal::missile && !slot.entity.valid();
+            }) && events(*instance, "petal-broken") == 0,
+        "the launcher enters reload while its original entity keeps flying");
   step(*instance, 60);
   check(events(*instance, "petal-recharged") >= 1, "the launcher returns after its reload");
 }
@@ -246,6 +251,53 @@ void petal_buffs() {
         "derived maximum health reaches the body profile");
 }
 
+void flower_growth_expands_petal_orbits() {
+  auto instance = make_world();
+  const auto life = player(*instance).life;
+  const auto start = instance->bodies().find(player(*instance).body)->position;
+  const auto basic = instance->spawn_petal_from_catalog(
+      life, w::Petal::basic, w::Rarity::common, start, 65, 0);
+  const auto rose = instance->spawn_petal_from_catalog(
+      life, w::Petal::rose, w::Rarity::common, start, 65, 1);
+  const auto expect_orbits = [&](double body_radius, double basic_radius, double rose_radius,
+                                 const std::string& state) {
+    check(instance->profile(player(*instance).body)->radius == body_radius,
+          state + ": flower radius");
+    check(instance->profile(basic)->orbit_radius == basic_radius, state + ": Basic orbit");
+    check(instance->profile(rose)->orbit_radius == rose_radius, state + ": Rose orbit");
+  };
+  step(*instance, 1);
+  expect_orbits(25, 65, 65, "bare flower");
+
+  w::Loadout equipment{};
+  equipment[0] = {w::Petal::soil, w::Rarity::common};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  step(*instance, 1);
+  expect_orbits(35, 75, 75, "Soil growth");
+
+  equipment[1] = {w::Petal::air, w::Rarity::ultra};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  step(*instance, 1);
+  expect_orbits(91, 131, 131, "stacked Air and Soil growth");
+
+  action(*instance, 1, sim::input_baseline_bit | sim::input_attack_bit);
+  step(*instance, 1);
+  expect_orbits(91, 196, 131, "attack preserves Rose's neutral extension");
+  action(*instance, 2, sim::input_baseline_bit | sim::input_defend_bit);
+  step(*instance, 1);
+  expect_orbits(91, 106, 106, "defend growth");
+
+  equipment[1] = {};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  step(*instance, 1);
+  expect_orbits(35, 50, 50, "removing Air retracts defensive orbits");
+  equipment[0] = {};
+  instance->enqueue_loadout(core::AccountId(1), equipment);
+  action(*instance, 3, sim::input_baseline_bit);
+  step(*instance, 1);
+  expect_orbits(25, 65, 65, "removing all growth restores neutral orbits");
+}
+
 // Mob defenses come from the wiki record, not from ad-hoc code.
 void mob_defenses() {
   auto instance = make_world();
@@ -337,8 +389,11 @@ void nazar_charges() {
   loadout[0].kind = w::Petal::nazar;
   instance->enqueue_loadout(player(*instance).account, loadout);
   step(*instance, 2);
+  check(instance->absorb_charges(player(*instance).life) == 0,
+        "a swapped Nazar waits for its recharge before supplying charges");
+  step(*instance, 1200);
   check(instance->absorb_charges(player(*instance).life) >= 3,
-        "Nazar starts with three absorb charges");
+        "Nazar materializes with three absorb charges after its recharge");
 }
 
 // The Mecha Flower spins Cogwheels that hit nearby flowers.
@@ -1941,7 +1996,7 @@ void desert_test_impact(w::WorldInstance& instance, core::EntityId target, doubl
       instance.bodies().find(target)->position, .1, 1, player(instance).account,
       player(instance).life);
   auto* value = instance.profile(shot);
-  value->petal = w::Petal::missile;
+  value->petal = w::Petal::peas;
   value->damage = damage;
   value->lifetime = 1;
 }
@@ -2151,6 +2206,7 @@ int main() {
     dash_family();
     burrow_family();
     petal_buffs();
+    flower_growth_expands_petal_orbits();
     mob_defenses();
     mana_loop();
     mimic_copy();

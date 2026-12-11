@@ -311,10 +311,11 @@
     "rarityGates": [],
     "unknowns": [
       "projectile speed and maximum travel time/lifetime",
-      "the exact wording of the non-projectile damage penalty is self-contradictory on the page"
+      "initial aim-assistance range and cone"
     ],
     "evidence": [
-      "reference/wiki/en/petals/Missile.md#Function"
+      "reference/wiki/en/petals/Missile.md#Function",
+      "reference/wiki/zh/petals/导弹.md"
     ],
     "ability": "projectile",
     "activation": "attack",

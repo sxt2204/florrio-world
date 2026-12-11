@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>florr.io · 管理</title>
+    <link rel="icon" href="/favicon-32x32.png" />
+    <link rel="stylesheet" href="/admin.css" />
+    <script src="/admin.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><img src="/favicon-32x32.png" width="32" height="32" alt="" />florr.io</a
+      >
+      <span class="header-label">管理控制台</span>
+      <a class="game-link" href="/">返回游戏 &#8599;</a>
+    </header>
+    <main>
+      <section id="access" aria-live="polite">
+        <h1 id="access-title">验证管理员身份</h1>
+        <p id="access-message">正在连接服务器…</p>
+        <a id="login-link" href="/register" hidden>前往账号页</a>
+        <button id="retry-access" type="button" hidden>重试</button>
+      </section>
+      <div id="console" hidden>
+        <div class="heading">
+          <div>
+            <p class="eyebrow">WORLD / ADMIN</p>
+            <h1>世界管理</h1>
+          </div>
+          <div class="sync">
+            <span id="sync-time"></span
+            ><button
+              id="refresh"
+              class="icon"
+              type="button"
+              aria-label="刷新用户列表"
+              title="刷新用户列表"
+            >
+              &#8635;
+            </button>
+          </div>
+        </div>
+        <nav class="tabs" aria-label="管理视图">
+          <button id="users-tab" type="button" aria-pressed="true">用户</button>
+          <button id="starter-tab" type="button" aria-pressed="false">初始花瓣</button>
+          <button id="notices-tab" type="button" aria-pressed="false">系统通知</button>
+          <button id="settings-tab" type="button" aria-pressed="false">全局设置</button>
+          <button id="performance-tab" type="button" aria-pressed="false">性能</button>
+        </nav>
+        <p id="global-status" class="message" role="status" hidden></p>
+        <section id="users-view">
+          <div class="summary">
+            <span>全部用户 <strong id="total-count">0</strong></span
+            ><span><i class="dot"></i>在线 <strong id="online-count">0</strong></span>
+          </div>
+          <div class="workspace">
+            <section class="roster" aria-label="用户列表">
+              <div class="filters">
+                <input
+                  id="search"
+                  type="search"
+                  placeholder="搜索昵称、ID、公会或地图"
+                  aria-label="搜索用户"
+                />
+                <label class="checkbox"><input id="online-only" type="checkbox" />仅在线</label>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>用户</th>
+                      <th>状态</th>
+                      <th>地图</th>
+                      <th>公会</th>
+                      <th class="number">等级</th>
+                      <th><span class="sr-only">操作</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="users"></tbody>
+                </table>
+                <p id="empty-users" class="empty" hidden>没有符合条件的用户</p>
+              </div>
+              <p id="result-count" class="result-count"></p>
+            </section>
+            <aside id="user-editor" aria-label="用户存档">
+              <div id="editor-placeholder" class="empty">
+                <h2>用户存档</h2>
+                <p>尚未选择用户</p>
+              </div>
+              <div id="editor-content" hidden>
+                <div class="section-heading">
+                  <h2 id="editor-name"></h2>
+                  <button
+                    id="close-editor"
+                    class="icon"
+                    type="button"
+                    aria-label="关闭用户存档"
+                    title="关闭用户存档"
+                  >
+                    &#215;
+                  </button>
+                </div>
+                <p id="editor-id" class="mono"></p>
+                <p id="editor-meta" class="muted"></p>
+                <form id="user-form">
+                  <fieldset id="user-fields">
+                    <div class="level-row">
+                      <label for="level">等级</label
+                      ><input id="level" type="number" min="1" max="200" step="1" required /><span
+                        id="experience"
+                        class="muted"
+                      ></span>
+                    </div>
+                    <div class="section-heading inventory-heading">
+                      <h3>Inventory <span class="muted">含装备</span></h3>
+                      <button id="add-user-item" type="button">+ 添加花瓣</button>
+                    </div>
+                    <div id="user-inventory" class="inventory"></div>
+                    <div class="save-row">
+                      <span id="user-dirty" class="muted"></span
+                      ><button id="reload-user" type="button">重新载入</button
+                      ><button id="save-user" class="primary" type="submit">保存修改</button>
+                    </div>
+                  </fieldset>
+                </form>
+                <p id="user-status" class="message" role="status" hidden></p>
+              </div>
+            </aside>
+          </div>
+        </section>
+        <section id="starter-view" hidden>
+          <div class="section-heading starter-heading">
+            <div>
+              <h2>初始花瓣</h2>
+              <p class="muted">全局 · 仅对之后首次领取的账号生效</p>
+            </div>
+          </div>
+          <form id="starter-form">
+            <fieldset id="starter-fields">
+              <div class="section-heading inventory-heading">
+                <h3>Starter Grant</h3>
+                <button id="add-starter-item" type="button">+ 添加花瓣</button>
+              </div>
+              <div id="starter-inventory" class="inventory"></div>
+              <div class="save-row">
+                <span id="starter-dirty" class="muted"></span
+                ><button id="reload-starter" type="button">重新载入</button
+                ><button id="save-starter" class="primary" type="submit">保存全局配置</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="starter-status" class="message" role="status" hidden></p>
+        </section>
+        <section id="notices-view" hidden>
+          <h2>全局系统通知</h2>
+          <p class="muted">发送范围：全部在线玩家 · 所有地图</p>
+          <form id="notice-form">
+            <fieldset id="notice-fields">
+              <div class="notice-content">
+                <label for="notice-message">通知内容</label>
+                <textarea
+                  id="notice-message"
+                  rows="5"
+                  maxlength="512"
+                  required
+                  aria-describedby="notice-length"
+                ></textarea>
+                <span id="notice-length" class="muted">0 / 512 字节</span>
+              </div>
+              <div class="notice-colors">
+                <label for="notice-color">文字颜色</label>
+                <input id="notice-color" type="color" value="#ffd278" />
+                <input
+                  id="notice-color-hex"
+                  type="text"
+                  value="#ffd278"
+                  pattern="#[0-9a-fA-F]{6}"
+                  maxlength="7"
+                  required
+                  spellcheck="false"
+                  aria-label="十六进制颜色"
+                />
+              </div>
+              <label for="notice-preview">预览</label>
+              <div id="notice-preview">通知预览</div>
+              <div class="save-row">
+                <button id="send-notice" class="primary" type="submit" disabled>发送通知</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="notice-status" class="message" role="status" hidden></p>
+        </section>
+        <section id="settings-view" hidden>
+          <h2>全局设置</h2>
+          <form id="settings-form">
+            <fieldset id="settings-fields" disabled>
+              <label class="checkbox guest-setting">
+                <input id="allow-guests" type="checkbox" />是否允许游客
+              </label>
+              <div class="level-row">
+                <label for="base-drop-multiplier">掉落基础倍率</label>
+                <input
+                  id="base-drop-multiplier"
+                  type="number"
+                  min="1"
+                  max="4294967295"
+                  step="1"
+                  value="1"
+                  required
+                />
+              </div>
+              <div class="save-row">
+                <span id="settings-dirty" class="muted"></span>
+                <button id="reload-settings" type="button">重新载入</button>
+                <button id="save-settings" class="primary" type="submit">保存全局设置</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="settings-status" class="message" role="status" hidden></p>
+        </section>
+        <section id="performance-view" hidden>
+          <div class="section-heading performance-heading">
+            <h2>性能</h2>
+            <span id="performance-window" class="muted">最近 60 秒</span>
+          </div>
+          <p id="performance-status" class="message" role="status" hidden></p>
+          <dl class="performance-overview">
+            <div>
+              <dt>世界模拟线程上限</dt>
+              <dd id="performance-world-threads">—</dd>
+            </div>
+            <div>
+              <dt>模拟工作线程</dt>
+              <dd id="performance-worker-threads">—</dd>
+              <span id="performance-thread-mode" class="muted"></span>
+            </div>
+            <div>
+              <dt>物理 / 逻辑核心</dt>
+              <dd id="performance-core-count">—</dd>
+            </div>
+            <div>
+              <dt>主机 CPU 整体利用率</dt>
+              <dd id="performance-cpu-usage">—</dd>
+            </div>
+          </dl>
+          <section class="performance-section" aria-labelledby="timings-title">
+            <h3 id="timings-title">执行耗时</h3>
+            <div class="table-scroll">
+              <table class="performance-table">
+                <caption class="sr-only">
+                  最近统计窗口内的执行耗时，单位为毫秒。超预算比例为执行耗时严格大于对应预算的样本比例。
+                </caption>
+                <thead>
+                  <tr>
+                    <th>阶段</th>
+                    <th class="number">预算</th>
+                    <th class="number">p50</th>
+                    <th class="number">p95</th>
+                    <th class="number">p99</th>
+                    <th class="number" title="执行耗时大于预算的样本比例">超预算比例</th>
+                    <th class="number">样本数</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr id="performance-tick">
+                    <th scope="row">Tick <span class="muted">世界模拟</span></th>
+                    <td class="number" data-metric="budgetMs" data-label="预算">—</td>
+                    <td class="number" data-metric="p50Ms" data-label="p50">—</td>
+                    <td class="number" data-metric="p95Ms" data-label="p95">—</td>
+                    <td class="number" data-metric="p99Ms" data-label="p99">—</td>
+                    <td class="number" data-metric="overBudgetPercent" data-label="超预算比例">
+                      —
+                    </td>
+                    <td class="number" data-metric="samples" data-label="样本数">—</td>
+                  </tr>
+                  <tr id="performance-publish">
+                    <th scope="row">Publish <span class="muted">状态投影与入队</span></th>
+                    <td class="number" data-metric="budgetMs" data-label="预算">—</td>
+                    <td class="number" data-metric="p50Ms" data-label="p50">—</td>
+                    <td class="number" data-metric="p95Ms" data-label="p95">—</td>
+                    <td class="number" data-metric="p99Ms" data-label="p99">—</td>
+                    <td class="number" data-metric="overBudgetPercent" data-label="超预算比例">
+                      —
+                    </td>
+                    <td class="number" data-metric="samples" data-label="样本数">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section class="performance-section" aria-labelledby="cpu-title">
+            <div class="section-heading cpu-heading">
+              <div>
+                <h3 id="cpu-title">主机 CPU</h3>
+                <p id="performance-cpu-model" class="muted">—</p>
+              </div>
+              <span id="performance-cpu-sample" class="muted"></span>
+            </div>
+            <div id="performance-cpu-cores" class="cpu-cores"></div>
+            <p id="performance-cpu-empty" class="muted">暂无核心采样</p>
+          </section>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

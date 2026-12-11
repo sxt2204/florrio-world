@@ -43,6 +43,13 @@ def read_value(reader, kind):
         return reader.varuint()
     if kind == 'string':
         return reader.string()
+    if kind in ('optional_string', 'optional_string_pair'):
+        present = reader.number('B')
+        if present not in (0, 1):
+            raise DecodeError('invalid optional social string flag')
+        if not present:
+            return None
+        return reader.string() if kind == 'optional_string' else [reader.string(), reader.string()]
     if kind == 'descriptor':
         value = reader.varuint()
         return {'type': value, 'rarity': reader.number('B')} if value else {'type': 0}
@@ -64,6 +71,24 @@ def read_value(reader, kind):
             if not 1 <= index <= size:
                 raise DecodeError(f'equipment index {index} exceeds 1..{size} at byte {reader.offset}')
             equipment[str(index)] = read_value(reader, 'descriptor')
+    social_arrays = {
+        'indexed_strings100': ('string', 100), 'indexed_u32_100': ('I', 100),
+        'indexed_u8_100': ('B', 100), 'indexed_varuint100': ('varuint', 100),
+        'indexed_strings4': ('string', 4), 'indexed_u32_4': ('I', 4),
+        'indexed_u8_4': ('B', 4),
+    }
+    if kind in social_arrays:
+        element, capacity = social_arrays[kind]
+        values, index = {}, 0
+        while delta := _tag_delta(reader):
+            index += delta
+            if not 1 <= index <= capacity:
+                raise DecodeError(f'social array index {index} exceeds 1..{capacity}')
+            value = read_value(reader, element)
+            if kind == 'indexed_varuint100' and value > 65535:
+                raise DecodeError('guild member map index exceeds u16')
+            values[str(index)] = value
+        return values
     if kind in ('indexed_bytes', 'indexed_u32', 'indexed_varuint', 'indexed_string'):
         element = {'indexed_bytes': 'B', 'indexed_u32': 'I', 'indexed_varuint': 'varuint',
                    'indexed_string': 'string'}[kind]

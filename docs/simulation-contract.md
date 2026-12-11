@@ -10,7 +10,9 @@
 | `LOCAL-CHOICE` | 工程默认值，用于让本地闭环可运行 | 必须附 `note` 说明理由，报告不计为同版校准 |
 | `UNKNOWN` | 当前证据不足 | `value` 必须为 `null`；转换函数返回“无值” |
 
-规则包 `data/rules/rules.json` 是这些参数的唯一来源；宿主启动时加载并在 `startup` 记录里回显 `id/version/sha256` 与每个参数的 `value/unit/status`。
+规则包 `data/rules/rules.json` 提供这些参数的默认值；宿主启动时加载并在 `startup` 记录里回显 `id/version/sha256` 与每个参数的 `value/unit/status`。
+模拟与发布间隔允许通过本次启动的 `--tick-ms`、`--publish-ms` 独立覆盖；
+`startup.simulation.stepMs/publishMs` 回显实际生效值，规则包文件及其身份保持不变。
 
 ## 1. 身份
 
@@ -72,11 +74,20 @@ G2 已恢复两个比例（`data/rules/rules.json`）：
 
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
-| `simulation.stepMs` | 50 | 沿用 W1 宿主计时器 |
-| `publish.intervalMs` | 100 | W1 投影节奏 |
+| `simulation.stepMs` | 30 | 本地固定步长，启动时可用 `--tick-ms` 覆盖 |
+| `publish.intervalMs` | 30 | 独立配置，启动时可用 `--publish-ms` 覆盖 |
 | `ai.intervalMs` | 100 | G2 生态占位节奏 |
 | `save.batchIntervalMs` | 5000 | W5 才定义真正事务边界 |
 | `simulation.maxCatchUpSteps` | 8 | 单次最多追赶 8 步 |
+
+30/30 ms 是当前默认模拟/发布配置，不是恢复出的原服常数。启动参数只对本次运行生效，
+要求正整数毫秒，并在监听前验证调度器的追赶窗口上限。发布在模拟步结束时检查，
+实际频率不会高于模拟频率；间隔不是步长整数倍时沿用累计余量调度。
+非线性花瓣弹簧每个模拟步执行一次，
+改变步长会改变固定步长轨迹；录像回归仍采用捕获的原生 dt。
+此前 Desert 校准文档中的 30/30 ms 启动证据，以及性能修复记录中的 60/60 ms，
+都描述当时配置。此前 30/60 ms 与编译选项实测见
+[30 ms 性能记录](../reports/world-30ms-compiler-performance-2026-12-10.md)。
 
 ## 4. 数值
 

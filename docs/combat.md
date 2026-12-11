@@ -44,6 +44,12 @@ Basic 接触伤害 10、生命 10。Rose 接触伤害/生命均 5；主人受伤
 怪物死亡时独立抽取目录中的每一项掉落，使用从 `baseChance` 推导的花瓣稀有度分布。
 掉落在地图上保留 90 秒，由最先成功提交的玩家拾取。同 tick 多人竞争按 AccountId 排序。
 
+每位领取者的独立 roll 结果先按花瓣种类和稀有度汇总，再直接生成带总数量的堆叠。
+多堆掉落从死亡点展开，按首次成功顺序排列在半径75的圆上；
+附近同种、同稀有度、同归属掉落会合并数量，并使用原生 collected 动画飞向保留卡。
+倍率和 Bonus 先增加独立 roll 次数，合并不改变各稀有度的抽取结果。
+录像依据、拟合常量与边界见[掉落排列与合并](protocol/drop-layout.md)。
+
 `set_pickup_handler(bool(AccountId,const DroppedItem&))` 是唯一入库边界。每个掉落带 `key/type/rarity/count`；宿主必须在首个掉落前调用 `set_drop_epoch`，为每次启动分配新的持久唯一命名空间，key 为 `epoch:world:drop:sequence`。默认 replay epoch 只供确定性原生测试，不能让不同宿主重启共用。handler 先完成 SQLite 唯一 claim、operation、库存和 outbox 的 COMMIT，再返回 true。世界不会在失败/异常时删除掉落或提前播放 pickup。
 
 ## 开发场景和原生验收

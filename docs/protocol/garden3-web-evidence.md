@@ -68,6 +68,15 @@ v *= r
 地面使用原客户端已有的 mask `0x846a`、style `[2,8]`、owner52303023、attachment0、Web byte1。
 录像中 Spider 自身蛛网 byte0，其他玩家 Electric Web byte3；应继续使用这些原生实体和显示逻辑。
 
+地面网的 full header 还必须携带 `arriving`，否则会直接显示完整蛛网。当前应用 build `52618cae`
+的原始 WAT（`reference/52618cae/evidence/protocol/new.wat.gz`）中，f1568 将该标志记录到
+entity+56 bit0；f1558 的 Web 分支在未设置时直接把 Web+20 的展开进度设为1，设置时才逐帧趋近1。
+对 SHA-256 `049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42`
+的原 Wasm 执行解码与绘制函数，Web byte0/1/3 均得到相同结果：无 arriving 的前五帧为
+`1/1/1/1/1`，有 arriving、每帧16ms时为 `0.290/0.496/0.642/0.746/0.820`。
+该隔离执行只增加内存中的函数导出并提供离屏绘制环境，不改写原函数，也不代替浏览器像素验收。
+`world_session_test.cpp` 同时检查弹射期间坐标连续更新、落地前没有地面网，以及落地时的原生 arrival 标志。
+
 确认观察到完整生命期的六张地面蛛网为9.9769–10.0125s，即10秒附近一个 tick 内。
 三次弹射生成的是10.0038–10.0125s，三次换装生成的是9.9769–9.9829s，可能反映同 tick 生成/计时扣减阶段不同。
 另外三张离开视野，不能据此算提前消失。

@@ -65,12 +65,19 @@ add_library(
   world_server STATIC
   server/auth/passkey.cpp
   server/app/session.cpp
+  server/app/social.cpp
+  server/app/performance.cpp
+  server/app/runtime_info.cpp
   server/app/world_router.cpp
   server/app/startup.cpp
   server/catalog/package.cpp
   server/store/guests.cpp
-  "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.cpp"
+  server/store/password.cpp
+  server/net/account_routes.cpp
+  server/net/admin_routes.cpp
+  "${WORLD_BUILD_INFO_SOURCE}"
 )
+add_dependencies(world_server world_build_identity)
 target_link_libraries(
   world_server
   PUBLIC world_core SQLite::SQLite3 Threads::Threads OpenSSL::Crypto
@@ -93,6 +100,15 @@ add_executable(
 )
 target_compile_definitions(world_host_dev PRIVATE WORLD_DEVELOPMENT=1)
 target_link_libraries(world_host_dev PRIVATE world_server world_boost_headers)
+
+option(WORLD_BUILD_BENCHMARKS "Build the native world performance benchmark" OFF)
+if(WORLD_BUILD_BENCHMARKS)
+  add_executable(world_benchmark tools/performance/world_benchmark.cpp)
+  target_link_libraries(world_benchmark PRIVATE world_server)
+  target_compile_definitions(
+    world_benchmark PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
@@ -117,6 +133,14 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_catalog COMMAND world_catalog_test)
 
+  add_executable(world_runtime_info_test tests/native/runtime_info_test.cpp)
+  target_link_libraries(world_runtime_info_test PRIVATE world_server)
+  add_test(NAME world_runtime_info COMMAND world_runtime_info_test)
+
+  add_executable(world_performance_test tests/native/performance_test.cpp)
+  target_link_libraries(world_performance_test PRIVATE world_server)
+  add_test(NAME world_performance COMMAND world_performance_test)
+
   add_executable(world_wire_test tests/native/wire_test.cpp)
   target_link_libraries(world_wire_test PRIVATE world_core)
   target_compile_definitions(
@@ -127,6 +151,39 @@ if(BUILD_TESTING)
   add_executable(world_store_test tests/native/store_test.cpp)
   target_link_libraries(world_store_test PRIVATE world_server)
   add_test(NAME world_store COMMAND world_store_test)
+
+  add_executable(world_account_test tests/native/account_test.cpp)
+  target_link_libraries(world_account_test PRIVATE world_server)
+  add_test(NAME world_account COMMAND world_account_test)
+
+  add_executable(world_bonus_test tests/native/bonus_test.cpp)
+  target_link_libraries(world_bonus_test PRIVATE world_server)
+  target_compile_definitions(
+    world_bonus_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_bonus COMMAND world_bonus_test)
+
+  add_executable(world_social_store_test tests/native/social_store_test.cpp)
+  target_link_libraries(world_social_store_test PRIVATE world_server)
+  add_test(NAME world_social_store COMMAND world_social_store_test)
+
+  add_executable(world_social_wire_test tests/native/social_wire_test.cpp)
+  target_link_libraries(world_social_wire_test PRIVATE world_server)
+  add_test(NAME world_social_wire COMMAND world_social_wire_test)
+
+  add_executable(world_social_session_test tests/native/social_session_test.cpp)
+  target_link_libraries(world_social_session_test PRIVATE world_server)
+  target_compile_definitions(
+    world_social_session_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_social_session COMMAND world_social_session_test)
+
+  add_executable(world_social_rewards_test tests/native/social_rewards_test.cpp)
+  target_link_libraries(world_social_rewards_test PRIVATE world_core)
+  target_compile_definitions(
+    world_social_rewards_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_social_rewards COMMAND world_social_rewards_test)
 
   add_executable(world_passkey_test tests/native/passkey_test.cpp)
   target_link_libraries(world_passkey_test PRIVATE world_server)
@@ -172,6 +229,13 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_behavior COMMAND world_behavior_test)
 
+  add_executable(world_magic_mimic_test tests/native/magic_mimic_test.cpp)
+  target_link_libraries(world_magic_mimic_test PRIVATE world_core)
+  target_compile_definitions(
+    world_magic_mimic_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_magic_mimic COMMAND world_magic_mimic_test)
+
   add_executable(world_petal_recording_test tests/native/petal_recording_test.cpp)
   target_link_libraries(world_petal_recording_test PRIVATE world_core)
   target_compile_definitions(
@@ -214,7 +278,7 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_sewers_behavior COMMAND world_sewers_behavior_test)
 
-  foreach(world_case IN ITEMS continuity transfer route_session spatial_constraints)
+  foreach(world_case IN ITEMS continuity transfer route_session spatial_constraints parallel)
     add_executable(world_${world_case}_test tests/native/world_${world_case}_test.cpp)
     target_link_libraries(world_${world_case}_test PRIVATE world_server)
     target_compile_definitions(
@@ -222,6 +286,7 @@ if(BUILD_TESTING)
     )
     add_test(NAME world_${world_case} COMMAND world_${world_case}_test)
   endforeach()
+  set_tests_properties(world_parallel PROPERTIES TIMEOUT 60)
 
   add_executable(world_layering_test tests/native/layering_test.cpp)
   target_link_libraries(world_layering_test PRIVATE world_core)

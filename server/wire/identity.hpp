@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -67,6 +68,8 @@ struct GuestProfile {
   std::array<std::uint32_t, gallery_species * gallery_rarities> mob_defeats{};
   std::uint16_t visited_main_maps{};
   bool has_passkey{};
+  std::optional<double> bonus_activated_at;
+  std::uint32_t bonus_streak{};
 };
 
 // f2357 command profile -> length-prefixed blob -> f2594 full account.
@@ -120,6 +123,17 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   // The visited_maps extension is the native home-map picker's bitset.
   body.varuint((protocol::profile::visited_maps - extension) ^ protocol::tags::xor_mask)
       .varuint(2).u16(profile.visited_main_maps);
+  // f2545 tags 11/12 feed the existing Bonus panel. f1282 reads an optional f64.
+  Writer activation;
+  activation.u8(profile.bonus_activated_at ? 1 : 0);
+  if (profile.bonus_activated_at) activation.f64(*profile.bonus_activated_at);
+  const auto streak = Writer{}.varuint(profile.bonus_streak).bytes;
+  body.varuint((protocol::profile::bonus_activated_at - protocol::profile::visited_maps) ^
+               protocol::tags::xor_mask)
+      .varuint(static_cast<std::uint32_t>(activation.bytes.size())).append(activation.bytes);
+  body.varuint((protocol::profile::bonus_streak - protocol::profile::bonus_activated_at) ^
+               protocol::tags::xor_mask)
+      .varuint(static_cast<std::uint32_t>(streak.size())).append(streak);
   body.varuint(protocol::tags::end);
   Writer result;
   result.varuint(protocol::server_command::profile)
@@ -136,13 +150,13 @@ inline std::vector<std::uint8_t> profile_command(std::string_view token,
 }
 
 // f2357 command notice: original system-message consumer (UTF-8 C string + RGB).
-// Used for explicit feedback on requests outside the W1 implementation.
-inline std::vector<std::uint8_t> notice_command(std::string_view message) {
-  if (message.size() > 512) {
-    throw std::runtime_error("Oversized server notice");
+inline std::vector<std::uint8_t> notice_command(
+    std::string_view message, std::array<std::uint8_t, 3> color = {255, 210, 120}) {
+  if (message.size() > 512 || message.find('\0') != std::string_view::npos) {
+    throw std::runtime_error("Invalid server notice");
   }
   return Writer{}.varuint(protocol::server_command::notice)
-      .cstring(message).u8(255).u8(210).u8(120).bytes;
+      .cstring(message).u8(color[0]).u8(color[1]).u8(color[2]).bytes;
 }
 
 // f4902 transport disconnect + reason. 4 is kProtocolError. Restrict to reasons which

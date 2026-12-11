@@ -1,0 +1,230 @@
+#include "app/world_router.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace app = florr::app;
+namespace core = florr::core;
+namespace world = florr::world;
+
+namespace {
+void check(bool condition, const std::string& message) {
+  if (!condition) {
+    throw std::runtime_error(message);
+  }
+}
+
+std::shared_ptr<const world::WorldCatalog> catalog() {
+  static const auto value = std::make_shared<const world::WorldCatalog>(
+      world::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return value;
+}
+
+world::GardenMap map(const std::string& name) {
+  return world::GardenMap::load_from_text(R"({"schema":"world.compiled-map/1","mapId":")" + name +
+                                          R"(",
+    "source":{"sha256":"fixture"},
+    "grid":{"width":8,"height":8,"tileWidth":512},
+    "bounds":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+    "playableRegion":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+    "spawn":[512,512],"collision":[],
+    "spawnAreas":[{"id":"ecology","points":[[2500,2500],[3500,2500],[3500,3500],[2500,3500]],
+      "mobs":"ant_baby","density":2,"difficulty":0,"team":0,"extraSpawnDelay":0,"forceRarity":0}],
+    "checkpoints":[{"id":"checkpoint","x":256,"y":256,"width":512,"height":512,
+      "center":[512,512],"level":1}],"warps":[],"respawnAreas":[]})");
+}
+
+struct Fixture {
+  world::WorldInstance primary{core::WorldInstanceId(1), map("a"), 1, catalog()};
+  app::WorldRouter router;
+  const std::thread::id owner{std::this_thread::get_id()};
+  std::vector<std::string> calls;
+  std::map<std::string, unsigned> attempts;
+  std::map<std::string, core::AccountId> accounts;
+  unsigned defeats{}, pickups{}, checkpoints{};
+
+  explicit Fixture(std::size_t threads) : router(primary, catalog(), threads) {
+    configure(primary);
+    add("a");
+    for (const std::string name : {"b", "c", "d", "e"}) {
+      add(name);
+    }
+  }
+
+  void called(const std::string& name, const std::string& kind) {
+    check(std::this_thread::get_id() == owner, "external handler ran on a worker");
+    calls.push_back(name + ":" + kind);
+  }
+
+  void configure(world::WorldInstance& instance) {
+    const auto name = instance.map().map_id();
+    instance.set_checkpoint_handler([&, name](auto, const auto&) {
+      called(name, "checkpoint");
+      ++checkpoints;
+      return ++attempts[name + ":checkpoint"] > 1;
+    });
+    instance.set_pickup_handler([&, name](auto, const auto& drop) {
+      called(name, "pickup");
+      check(instance.profile(drop.entity) != nullptr, "drop removed before durable commit");
+      if (++attempts[drop.key] == 1) {
+        throw std::runtime_error("retry pickup");
+      }
+      ++pickups;
+      return true;
+    });
+    instance.set_squad_handler([&, name](auto) {
+      called(name, "squad");
+      return std::vector<core::AccountId>{};
+    });
+    instance.set_drop_multiplier_handler([&, name](auto) {
+      called(name, "bonus");
+      return 2u;
+    });
+    instance.set_base_drop_multiplier_handler([&, name] {
+      called(name, "base");
+      return 1u;
+    });
+    instance.set_mob_defeat_handler([&, name](const auto&) {
+      called(name, "defeat");
+      if (++attempts[name + ":defeat"] == 1) {
+        return false;
+      }
+      ++defeats;
+      // This destination may be running on a different worker.
+      router.enqueue_level(accounts.at("e"), 7);
+      return true;
+    });
+  }
+
+  void add(const std::string& name) {
+    if (name != "a") {
+      router.register_map(std::make_shared<const world::GardenMap>(map(name)));
+    }
+    const core::AccountId account(accounts.size() + 1);
+    check(router.restore_map(account, name), "could not activate fixture map");
+    auto& instance = *router.world_for(account);
+    if (name != "a") {
+      configure(instance);
+    }
+    accounts.emplace(name, account);
+    instance.enqueue_join(account, core::ConnectionId(account.value()));
+  }
+
+  void rewards() {
+    for (const auto& [name, instance] : router.worlds()) {
+      const auto account = accounts.at(name);
+      const auto* player = instance->players().find_account(account);
+      const auto position = instance->bodies().find(player->body)->position;
+      instance->spawn_drop(world::Petal::basic, world::Rarity::common, position, player->life);
+      const auto target = position + core::Vec2{160, 0};
+      const auto mob = instance->spawn_mob(world::Mob::rock, target, 20, 100);
+      instance->profile(mob)->armor = 0;
+      instance->profile(mob)->damage = 0;
+      const auto shot = instance->spawn_entity(world::EntityKind::projectile, "Parallel test",
+                                               target, 1, 1, account, player->life);
+      instance->profile(shot)->damage = 100'000;
+      instance->profile(shot)->lifetime = instance->elapsed() + 1;
+    }
+  }
+};
+
+void identical_simulation_and_external_effects(std::size_t threads, double dt) {
+  Fixture serial(1), parallel(threads);
+  for (unsigned tick = 0; tick < 80; ++tick) {
+    if (tick == 1 || tick == 41) {
+      serial.rewards();
+      parallel.rewards();
+    }
+    if (tick == 40) {
+      serial.add("f");
+      parallel.add("f");
+    }
+    if (tick == 25) {
+      serial.primary.enqueue_kill(serial.primary.players().find_account(core::AccountId(1))->life);
+      parallel.primary.enqueue_kill(
+          parallel.primary.players().find_account(core::AccountId(1))->life);
+    }
+    serial.router.step(dt);
+    parallel.router.step(dt);
+    check(serial.calls == parallel.calls, "external callback order changed");
+    check(serial.attempts == parallel.attempts, "callback retry results changed");
+    for (const auto& [name, instance] : serial.router.worlds()) {
+      const auto* other = parallel.router.find_world(name);
+      check(instance->digest() == other->digest(),
+            "serial/parallel digest differs in " + name + " at tick " + std::to_string(tick));
+      check(instance->event_cursor() == other->event_cursor(), "event count changed");
+      auto first = instance->events().begin();
+      for (const auto& event : other->events()) {
+        check(first->type == event.type && first->cause == event.cause &&
+                  first->owner == event.owner && first->value == event.value &&
+                  first->entity == event.entity && first->tick == event.tick,
+              "event content changed");
+        ++first;
+      }
+    }
+  }
+  check(parallel.router.worker_threads() == std::min<std::size_t>(threads, 6),
+        "worker count did not follow activated maps and configured limit");
+  check(serial.router.worker_threads() == 0, "serial mode created workers");
+  check(parallel.defeats > 0 && parallel.pickups > 0 && parallel.checkpoints > 0,
+        "reward/checkpoint/pickup callbacks were not exercised");
+  check(parallel.router.find_world("e")->player_level(parallel.accounts.at("e")) == 7,
+        "deferred cross-map level did not apply");
+}
+
+void exceptions_join_workers_and_release_dispatchers() {
+  Fixture fixture(2);
+  fixture.router.step(0.06);
+  const auto before = fixture.primary.tick();
+  for (const double dt : {0.0, -0.1, 2.0, std::numeric_limits<double>::quiet_NaN()}) {
+    bool rejected{};
+    try {
+      fixture.router.step(dt);
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check(rejected && fixture.primary.tick() == before, "invalid step partially advanced worlds");
+  }
+  auto& primary = fixture.primary;
+  const auto mob = primary.spawn_mob(world::Mob::rock, {1200, 1200}, 20, 0);
+  (void)mob;
+  primary.set_base_drop_multiplier_handler([]() -> std::uint32_t { throw 17; });
+  bool caught{};
+  try {
+    fixture.router.step(0.06);
+  } catch (int value) {
+    caught = value == 17;
+  }
+  check(caught, "worker exception did not reach the caller");
+  for (const auto& [name, instance] : fixture.router.worlds()) {
+    (void)name;
+    check(instance->tick() == before + 1, "exception returned before the other maps finished");
+  }
+  primary.set_base_drop_multiplier_handler([] { return 1u; });
+  // A direct call would deadlock here if the failed batch retained a dispatcher.
+  primary.step(0.06);
+  fixture.router.step(0.06);
+}
+}  // namespace
+
+int main() {
+  try {
+    for (const double dt : {0.03, 0.06}) {
+      identical_simulation_and_external_effects(2, dt);
+      identical_simulation_and_external_effects(8, dt);
+    }
+    exceptions_join_workers_and_release_dispatchers();
+    std::cout << "parallel world simulation passed\n";
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+}

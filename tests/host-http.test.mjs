@@ -2,11 +2,148 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import net from 'node:net';
 import path from 'node:path';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cpus, machine, release, tmpdir, type, version } from 'node:os';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { startWorldHost } from '../tools/client/serve.mjs';
 import { root } from '../tools/client/verify.mjs';
+
+test('health exposes embedded build source hashes and the current runtime and CPU', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'world-health-'));
+  let host;
+  try {
+    host = await startWorldHost({ database: path.join(directory, 'guests.sqlite') });
+    const response = await fetch(host.url + 'world/health');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const health = await response.json();
+    assert.match(health.buildTime, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    assert.ok(Number.isFinite(Date.parse(health.buildTime)));
+    assert.ok(health.buildType.length > 0);
+    assert.ok(health.compiler.length > 0);
+    for (const source of [
+      'CMakeLists.txt',
+      'cmake/BuildIdentity.cmake',
+      'cmake/GenerateBuildIdentity.cmake',
+      'cmake/dependencies.lock.json',
+      'server/app/startup.cpp',
+      'server/catalog/build_info.hpp',
+      'server/net/host.cpp',
+    ]) {
+      assert.ok(Object.hasOwn(health.sourceSha256, source), source);
+    }
+    const sources = Object.keys(health.sourceSha256);
+    assert.deepEqual(sources, [...sources].sort());
+    for (const [source, digest] of Object.entries(health.sourceSha256)) {
+      assert.equal(path.isAbsolute(source), false);
+      assert.match(digest, /^[a-f0-9]{64}$/);
+      assert.equal(
+        digest,
+        createHash('sha256')
+          .update(await readFile(path.join(root, source)))
+          .digest('hex'),
+        source,
+      );
+    }
+    assert.deepEqual(health.environment, {
+      os: type(),
+      osRelease: release(),
+      osVersion: version(),
+      architecture: machine(),
+    });
+    assert.ok(health.cpu.model.length > 0);
+    assert.equal(health.cpu.logicalCores, cpus().length);
+    assert.equal(health.worldThreads, Math.max(1, Math.min(64, cpus().length)));
+    assert.equal(health.worldWorkerThreads, 0, 'one loaded world runs on the event loop');
+    if (process.platform === 'darwin') {
+      assert.equal(health.cpu.model, cpus()[0].model);
+      assert.ok(health.cpu.physicalCores > 0);
+    }
+    if (health.cpu.physicalCores !== null) {
+      assert.ok(health.cpu.physicalCores > 0);
+      assert.ok(health.cpu.physicalCores <= health.cpu.logicalCores);
+    }
+    let sampled = health;
+    const deadline = Date.now() + 6000;
+    while (sampled.cpu.usagePercent === null && Date.now() < deadline) {
+      await delay(100);
+      sampled = await (await fetch(host.url + 'world/health')).json();
+    }
+    const checkPercent = (value) => {
+      assert.equal(typeof value, 'number');
+      assert.ok(Number.isFinite(value) && value >= 0 && value <= 100, String(value));
+    };
+    checkPercent(sampled.cpu.usagePercent);
+    assert.ok(sampled.cpu.sampleWindowMs > 0);
+    assert.ok(sampled.cpu.sampleAgeMs >= 0 && sampled.cpu.sampleAgeMs < 6000);
+    assert.equal(sampled.cpu.cores.length, cpus().length);
+    assert.equal(new Set(sampled.cpu.cores.map((core) => core.id)).size, cpus().length);
+    for (const core of sampled.cpu.cores) {
+      assert.ok(Number.isInteger(core.id) && core.id >= 0);
+      checkPercent(core.usagePercent);
+    }
+    assert.equal(sampled.buildTime, health.buildTime);
+  } finally {
+    await host?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('health reports effective world thread overrides and actual worker counts', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'world-health-threads-'));
+  try {
+    for (const worldThreads of [1, 3]) {
+      const host = await startWorldHost({
+        database: path.join(directory, `${worldThreads}.sqlite`),
+        worldThreads,
+      });
+      try {
+        const response = await fetch(host.url + 'world/health');
+        assert.equal(response.status, 200);
+        const health = await response.json();
+        assert.equal(health.worldThreads, worldThreads);
+        assert.equal(health.worldWorkerThreads, 0, 'workers are created only for multiple worlds');
+      } finally {
+        await host.close();
+      }
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('World simulation thread limits reject invalid values before starting a host', async () => {
+  for (const worldThreads of [-1, 65, 1.5, NaN, '4']) {
+    await assert.rejects(startWorldHost({ worldThreads }), /World threads must be in 0\.\.64/);
+  }
+});
+
+test('World runtime cadences reject invalid values before starting a host', async () => {
+  for (const option of ['tickMs', 'publishMs']) {
+    for (const value of [0, -1, 1.5, 86_400_001, NaN, Infinity, '30', null]) {
+      await assert.rejects(
+        startWorldHost({ [option]: value }),
+        /must be a whole millisecond value in 1\.\.86400000/,
+      );
+    }
+  }
+});
+
+test('native host validates runtime cadence arguments before startup', () => {
+  for (const option of ['--tick-ms', '--publish-ms']) {
+    for (const value of ['0', '-1', '1.5', '86400001', '30ms', '99999999999999999999']) {
+      const result = spawnSync(path.join(root, 'build/world/native/world_host'), [option, value], {
+        encoding: 'utf8',
+        timeout: 3000,
+      });
+      assert.equal(result.status, 1, `${option} ${value}: ${result.stderr}`);
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /must be a whole millisecond value in 1\.\.86400000/);
+    }
+  }
+});
 
 function maskedFrame(opcode, bytes = Buffer.alloc(0)) {
   assert.ok(bytes.length < 126);
@@ -102,6 +239,60 @@ function rawSocket(
   };
 }
 
+test('client.wasm caches by content identity and revalidates without a download', async () => {
+  const host = await startWorldHost({ staticOnly: true });
+  try {
+    const original = host.manifest.files.find((file) => file.serveAt === '/client.wasm');
+    const wasm = await fetch(host.url + 'client.wasm');
+    assert.equal(wasm.status, 200);
+    assert.equal(wasm.headers.get('content-type'), 'application/wasm');
+    assert.equal(wasm.headers.get('content-length'), String(original.bytes));
+    const policy = wasm.headers.get('cache-control');
+    assert.equal(policy, 'public, max-age=0, must-revalidate');
+    const etag = wasm.headers.get('etag');
+    assert.equal(etag, `"${original.sha256}"`);
+    assert.equal(
+      createHash('sha256')
+        .update(Buffer.from(await wasm.arrayBuffer()))
+        .digest('hex'),
+      original.sha256,
+    );
+    for (const method of ['GET', 'HEAD']) {
+      for (const validator of [etag, `W/${etag}`, `"old-build", W/${etag}`, '*']) {
+        const cached = await fetch(host.url + 'client.wasm', {
+          method,
+          headers: { 'If-None-Match': validator },
+        });
+        assert.equal(cached.status, 304);
+        assert.equal(cached.headers.get('etag'), etag);
+        assert.equal(cached.headers.get('cache-control'), policy);
+        assert.equal((await cached.arrayBuffer()).byteLength, 0);
+      }
+    }
+    const outdated = await fetch(host.url + 'client.wasm', {
+      headers: { 'If-None-Match': '"old-build"' },
+    });
+    assert.equal(outdated.status, 200);
+    assert.equal(outdated.headers.get('etag'), etag);
+    assert.equal(
+      createHash('sha256')
+        .update(Buffer.from(await outdated.arrayBuffer()))
+        .digest('hex'),
+      original.sha256,
+    );
+    for (const route of ['', 'client.js', 'bootstrap.js']) {
+      const response = await fetch(host.url + route, {
+        headers: { 'If-None-Match': '*' },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      await response.arrayBuffer();
+    }
+  } finally {
+    await host.close();
+  }
+});
+
 test('World resource host and native socket boundaries', { timeout: 30000 }, async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'world-host-test-'));
   const hosts = [];
@@ -136,6 +327,36 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
     });
     const host = await startWorldHost({ database: path.join(directory, 'production.sqlite') });
     hosts.push(host);
+    await t.test('simulation and publishing default to 30 ms', () => {
+      const startup = JSON.parse(
+        host.nativeLog.split('\n').find((line) => line.startsWith('{"event":"startup"')),
+      );
+      assert.equal(startup.simulation.stepMs, 30);
+      assert.equal(startup.simulation.publishMs, 30);
+    });
+    await t.test(
+      'runtime cadence overrides are forwarded independently to the native host',
+      async () => {
+        for (const options of [{ tickMs: 20 }, { publishMs: 45 }, { tickMs: 20, publishMs: 50 }]) {
+          const configured = await startWorldHost({
+            database: path.join(directory, 'cadence.sqlite'),
+            ...options,
+          });
+          hosts.push(configured);
+          try {
+            const startup = JSON.parse(
+              configured.nativeLog
+                .split('\n')
+                .find((line) => line.startsWith('{"event":"startup"')),
+            );
+            assert.equal(startup.simulation.stepMs, options.tickMs ?? 30);
+            assert.equal(startup.simulation.publishMs, options.publishMs ?? 30);
+          } finally {
+            await configured.close();
+          }
+        }
+      },
+    );
     await t.test(
       'IP aliases retain discovery, health and same-origin WebSocket access',
       async () => {
@@ -186,7 +407,7 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
     );
     await t.test('local discovery and production routes are explicit', async () => {
       const page = await (await fetch(host.url)).text();
-      assert.ok(page.indexOf('/local.js') < page.indexOf('/client.js'));
+      assert.ok(page.indexOf('/local.js') < page.indexOf('/bootstrap.js'));
       const js = await fetch(host.url + 'client.js');
       assert.equal(
         createHash('sha256')

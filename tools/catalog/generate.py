@@ -152,8 +152,8 @@ PETAL_RADIUS = {
     "yucca": 10.0,
 }
 # Ant-Hell wire measurements (including the Garden portion of the recording).
-# Beetle's common radius is inferred from the recorded Ultra summoned radius
-# 80 and the same quarter-size summon policy measured for Soldier Ants.
+# Desert independently records wild Beetle Common40 through Ultra320.
+# Player summons use a separate rarity curve; see recording/summon-sizes.md.
 MOB_RADIUS = {"default": 30.0, "rock": 37.5, "bee": 25.0, "ant_baby": 17.5,
               "ant_worker": 20.0, "ant_soldier": 20.0, "ant_queen": 40.0,
               "ant_hole": 40.0, "beetle": 40.0, "centipede": 35.0,
