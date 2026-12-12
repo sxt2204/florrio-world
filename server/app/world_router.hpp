@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/performance.hpp"
 #include "world/world_instance.hpp"
 
 #include <filesystem>
@@ -62,6 +63,7 @@ class WorldRouter {
   // The authenticated start-page session checks discovery and idle state.
   bool select_start_map(core::AccountId account, const std::string& map);
   void step(double dt);
+  [[nodiscard]] const auto& map_timings() const { return map_timings_; }
   // External handlers may run while other maps are simulating. Apply their
   // level changes only after the barrier, before transfers and projection.
   void enqueue_level(core::AccountId account, std::uint32_t level);
@@ -115,6 +117,7 @@ class WorldRouter {
   };
   std::map<core::AccountId, WarpIngress> warp_ingress_;
   std::uint64_t next_instance_{2}, next_operation_{1};
+  std::map<std::string, TimingWindow> map_timings_;
   std::size_t simulation_threads_;
   std::unique_ptr<Workers> workers_;
   bool stepping_{};

@@ -72,6 +72,7 @@ struct Host {
   florr::app::CpuUsageSampler cpu_usage;
   florr::app::TimingWindow tick_timings, publish_timings;
   florr::app::LoopTimings loop_timings;
+  florr::app::TimingWindow database_timings, aoi_timings, encoding_timings;
   const florr::app::StartupIdentity& startup;
   florr::core::Intervals intervals;
   florr::net::DevAccess dev;
@@ -136,18 +137,7 @@ struct Host {
       epoch << std::hex << std::setw(8) << std::setfill('0') << entropy();
     }
     instance.set_drop_epoch(epoch.str());
-    instance.set_pickup_handler(
-        [this](auto account, const auto& drop) { return sessions.commit_pickup(account, drop); });
-    instance.set_mob_defeat_handler(
-        [this](const auto& defeat) { return sessions.commit_mob_defeat(defeat); });
-    instance.set_squad_handler([this](auto account) { return sessions.reward_squad(account); });
-    instance.set_drop_multiplier_handler(
-        [this](auto account) { return sessions.drop_multiplier(account); });
-    instance.set_base_drop_multiplier_handler(
-        [this] { return guests.world_settings().base_drop_multiplier; });
-    instance.set_checkpoint_handler([this](auto account, const auto& progress) {
-      return sessions.commit_checkpoint(account, progress);
-    });
+    sessions.configure_rewards(instance);
   }
   void configure_dev_access();
   ~Host() { account_workers.join(); }
@@ -184,9 +174,12 @@ struct Host {
   void advance_world(std::size_t steps) {
     for (std::size_t step = 0; step < steps; ++step) {
       const auto tick_start = std::chrono::steady_clock::now();
+      sessions.phases = {};
+      sessions.prepare_squads();
       router.step(static_cast<double>(intervals.simulation_step) / 1e9);
       const auto tick_end = std::chrono::steady_clock::now();
       tick_timings.record(tick_end - tick_start, tick_end);
+      database_timings.record(sessions.phases.database, tick_end);
       publish_elapsed += intervals.simulation_step;
       if (publish_elapsed < intervals.publish) {
         loop_timings.record_cycle(tick_start, std::chrono::steady_clock::now());
@@ -209,6 +202,8 @@ struct Host {
       }
       const auto publish_end = std::chrono::steady_clock::now();
       publish_timings.record(publish_end - publish_start, publish_end);
+      aoi_timings.record(sessions.phases.aoi, publish_end);
+      encoding_timings.record(sessions.phases.encoding, publish_end);
       loop_timings.record_cycle(tick_start, std::chrono::steady_clock::now());
     }
   }
@@ -522,15 +517,20 @@ void Connection::start() {
                 request.body(), self->host.guests, self->host.sessions, *self->host.startup.content,
                 [&host = self->host] {
                   const auto now = std::chrono::steady_clock::now();
+                  const auto step = std::chrono::nanoseconds(host.intervals.simulation_step);
+                  const auto publish = std::chrono::nanoseconds(host.intervals.publish);
+                  florr::app::PhaseSummary phases{host.database_timings.summarize(step, now),
+                                                  host.aoi_timings.summarize(publish, now),
+                                                  host.encoding_timings.summarize(publish, now), {}};
+                  for (const auto& [route, timing] : host.router.map_timings()) {
+                    phases.maps.emplace(route, timing.summarize(step, now));
+                  }
                   return florr::app::performance_record(
                       {host.router.simulation_threads(), host.router.worker_threads(),
                        host.cpu_usage.usage()},
-                      host.tick_timings.summarize(
-                          std::chrono::nanoseconds(host.intervals.simulation_step), now),
-                      host.publish_timings.summarize(
-                          std::chrono::nanoseconds(host.intervals.publish), now),
-                      host.loop_timings.summarize(
-                          std::chrono::nanoseconds(host.intervals.simulation_step), now));
+                      host.tick_timings.summarize(step, now),
+                      host.publish_timings.summarize(publish, now),
+                      host.loop_timings.summarize(step, now), phases);
                 });
             self->respond(result.status, std::move(result.body));
           } catch (const std::exception&) {

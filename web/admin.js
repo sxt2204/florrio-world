@@ -337,9 +337,8 @@ function renderPerformance(data) {
   $('performance-thread-mode').textContent =
     data.worldWorkerThreads === 0 ? '主事件线程执行模拟' : '';
   $('performance-window').textContent = `最近 ${data.windowMs / 1000} 秒`;
-  for (const name of ['cycle', 'tick', 'publish']) {
-    const summary = data[name] ?? {};
-    for (const node of $(`performance-${name}`).querySelectorAll('[data-metric]')) {
+  const renderTiming = (row, summary = {}) => {
+    for (const node of row.querySelectorAll('[data-metric]')) {
       const key = node.dataset.metric;
       node.textContent =
         key === 'samples'
@@ -356,7 +355,29 @@ function renderPerformance(data) {
           ? `${summary.overBudgetSamples} / ${summary.samples} 个样本超预算`
           : '';
     }
+  };
+  for (const name of ['cycle', 'tick', 'publish']) {
+    renderTiming($(`performance-${name}`), data[name]);
   }
+  const rows = [];
+  const addPhase = (label, detail, summary) => {
+    if (!summary) return;
+    const row = $('performance-tick').cloneNode(true);
+    row.removeAttribute('id');
+    const heading = row.querySelector('th');
+    const description = heading.querySelector('span');
+    description.textContent = detail;
+    heading.replaceChildren(label, ' ', description);
+    renderTiming(row, summary);
+    rows.push(row);
+  };
+  addPhase('数据库回调', '模拟期间累计', data.databaseCallbacks);
+  addPhase('视野查询', '每次发布累计', data.aoi);
+  addPhase('快照编码', '每次发布累计', data.snapshotEncoding);
+  for (const [map, summary] of Object.entries(data.maps ?? {})) {
+    addPhase(map, '地图模拟，含等待', summary);
+  }
+  $('performance-phases').replaceChildren(...rows);
   const interval = data.tickInterval?.meanMs;
   $('performance-tick-rate').textContent = metric(interval > 0 ? 1000 / interval : null, ' Hz', 2);
   $('performance-tick-interval').textContent = metric(data.tickInterval?.p99Ms, ' ms', 3);

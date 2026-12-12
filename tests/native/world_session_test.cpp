@@ -1701,9 +1701,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   world.enqueue_fixture("empty");
   world.step(0.05);
   app::Sessions sessions(guests, &world);
-  world.set_pickup_handler([&](auto account, const auto& drop) {
-    return sessions.commit_pickup(account, drop);
-  });
+  sessions.configure_rewards(world);
   Client old(sessions);
   ready_input_death_continue(world, old);
   identity = old.identity;
@@ -1797,6 +1795,53 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
               world.players().live_count() == 1 && guests.inventory(identity)[1].count == quantity &&
               guests.inventory(identity)[0].count == 5,
           "Physical recovery changed life ownership or duplicated an already committed pickup");
+}
+
+void delayed_pickup_receipts(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(31), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  sessions.configure_rewards(world);
+  Client client(sessions);
+  client.identify();
+  client.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, client);
+  const auto& player = sole_player(world);
+  const auto position = world.bodies().find(player.body)->position;
+  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, position, player.life);
+  world.spawn_drop(w::Petal::basic, w::Rarity::rare, position, player.life);
+  for (int i = 0; i < 7; ++i) world.step(.05);
+  client.publish(false);
+  require(guests.pending_pickups(client.identity).size() == 2, "Expected two batched drops");
+  const auto first = client.tick;
+  guests.pickup(client.identity, "next", 1, 1);
+  client.publish(false);
+  client.receipt(first);
+  const auto pending = guests.pending_pickups(client.identity);
+  require(pending.size() == 1 && pending.front().key == "next",
+          "A delayed receipt must retire exactly the profile it observed");
+  client.receipt(client.tick);
+  require(guests.pending_pickups(client.identity).empty(), "Latest receipt did not drain the queue");
+
+  std::vector<florr::store::PickupClaim> burst;
+  for (int i = 0; i < 129; ++i) {
+    burst.push_back({client.identity, "burst-" + std::to_string(i), 1, 1, 1});
+  }
+  guests.claim_pickups(burst, "batch");
+  client.publish(false);
+  const auto burst_tick = client.tick;
+  guests.pickup(client.identity, "after-burst", 1, 1, 3);
+  client.publish(false);
+  require(client.pickup_notices.size() == 3 + burst.size() + 1 &&
+              client.pickup_notices.back()[2] == 3,
+          "Unacknowledged pages must not obscure or repeat subsequent pickup notices");
+  client.receipt(burst_tick);
+  require(guests.pending_pickups(client.identity).size() == 2,
+          "One receipt must retire at most one batch");
+  client.receipt(client.tick);
+  require(guests.pending_pickups(client.identity).empty(), "Cumulative receipt missed the last page");
 }
 
 void drop_merge_projection(const std::filesystem::path& path) {
@@ -2627,6 +2672,7 @@ int main() {
     replacement_pickup_resume(database, identity);
     std::string bonus_identity;
     replacement_pickup_resume(temporary.path / "bonus-pickup.sqlite", bonus_identity, 3);
+    delayed_pickup_receipts(temporary.path / "delayed-pickup.sqlite");
     drop_merge_projection(temporary.path / "drop-merge.sqlite");
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");
     leech_health_projection(temporary.path / "leech-health.sqlite");

@@ -283,7 +283,13 @@ std::string health_record(const StartupIdentity& identity, const HealthMetrics& 
 }
 
 std::string performance_record(const HealthMetrics& metrics, const TimingSummary& tick,
-                               const TimingSummary& publish, const LoopTimingSummary& loop) {
+                               const TimingSummary& publish, const LoopTimingSummary& loop,
+                               const PhaseSummary& phases) {
+  std::string maps;
+  for (const auto& [route, summary] : phases.maps) {
+    if (!maps.empty()) maps += ',';
+    maps += quote(route) + ":" + timing_record(summary);
+  }
   return "{\"windowMs\":" +
          std::to_string(
              std::chrono::duration_cast<std::chrono::milliseconds>(TimingWindow::window).count()) +
@@ -293,7 +299,10 @@ std::string performance_record(const HealthMetrics& metrics, const TimingSummary
          ",\"cpu\":" + cpu_record(metrics.cpu) + ",\"tick\":" + timing_record(tick) +
          ",\"publish\":" + timing_record(publish) + ",\"cycle\":" + timing_record(loop.cycle) +
          ",\"tickInterval\":" + timing_record(loop.tick_interval) +
-         ",\"scheduleDelay\":" + timing_record(loop.schedule_delay) + "}";
+         ",\"scheduleDelay\":" + timing_record(loop.schedule_delay) +
+         ",\"databaseCallbacks\":" + timing_record(phases.database) +
+         ",\"aoi\":" + timing_record(phases.aoi) + ",\"snapshotEncoding\":" +
+         timing_record(phases.encoding) + ",\"maps\":{" + maps + "}}";
 }
 
 }  // namespace florr::app

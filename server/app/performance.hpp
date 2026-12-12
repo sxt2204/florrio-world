@@ -3,7 +3,9 @@
 #include <chrono>
 #include <cstddef>
 #include <deque>
+#include <map>
 #include <optional>
+#include <string>
 
 namespace florr::app {
 
@@ -31,6 +33,23 @@ class TimingWindow {
     Clock::duration elapsed;
   };
   std::deque<Sample> samples_;
+};
+
+// These accumulators belong to the host thread. A publish can visit many sessions.
+struct PhaseDurations {
+  using Duration = TimingWindow::Clock::duration;
+  Duration database{}, aoi{}, encoding{};
+};
+
+struct PhaseTimer {
+  TimingWindow::Clock::duration& total;
+  TimingWindow::Clock::time_point start = TimingWindow::Clock::now();
+  ~PhaseTimer() { total += TimingWindow::Clock::now() - start; }
+};
+
+struct PhaseSummary {
+  TimingSummary database, aoi, encoding;
+  std::map<std::string, TimingSummary> maps;
 };
 
 struct LoopTimingSummary {

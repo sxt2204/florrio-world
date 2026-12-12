@@ -315,6 +315,14 @@ constexpr char migration_21[] =
     "CREATE TRIGGER bug_rewards_immutable_delete BEFORE DELETE ON bug_rewards "
     "BEGIN SELECT RAISE(ABORT,'Immutable bug reward'); END;";
 
+// Historical delivered rows never re-enter the queue. Only backfill pending claims.
+constexpr char migration_22[] =
+    "ALTER TABLE pickup_outbox ADD COLUMN account TEXT;"
+    "ALTER TABLE pickup_outbox ADD COLUMN profile_version INTEGER;"
+    "UPDATE pickup_outbox SET (account,profile_version)=(SELECT account,profile_version FROM pickup_operations "
+    "WHERE id=operation_id) WHERE delivered=0;"
+    "CREATE INDEX pickup_pending_account ON pickup_outbox(account,profile_version) WHERE delivered=0;";
+
 bool valid_bug_text(const std::string& text, std::size_t maximum, bool multiline) {
   if (!bounded_text(text, maximum)) {
     return false;
@@ -485,7 +493,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 21) {
+    if (schema > 22) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -497,7 +505,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 21) {
+    if (schema > 22) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -603,6 +611,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_21);
       record_migration(db_, 21, migration_21);
       execute(db_, "PRAGMA user_version=21");
+    }
+    if (schema < 22) {
+      execute(db_, migration_22);
+      record_migration(db_, 22, migration_22);
+      execute(db_, "PRAGMA user_version=22");
     }
     migration.commit();
   } catch (...) {
@@ -1765,6 +1778,33 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
                             std::uint32_t type, int rarity, std::int64_t count,
                             const std::string& rules_version) {
   std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  auto result = pickup_locked(token, drop_key, type, rarity, count, rules_version,
+                              std::numeric_limits<std::int64_t>::max());
+  transaction.commit();
+  return result;
+}
+
+std::vector<bool> Guests::claim_pickups(std::span<const PickupClaim> claims,
+                                        const std::string& rules_version) {
+  std::vector<bool> committed;
+  committed.reserve(claims.size());
+  if (claims.empty()) return committed;
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  for (const auto& claim : claims) {
+    // Check the wire balance limit under the same write lock as all earlier claims.
+    committed.push_back(pickup_locked(claim.token, claim.key, claim.type, claim.rarity,
+                                      claim.count, rules_version,
+                                      std::numeric_limits<std::uint32_t>::max()).committed);
+  }
+  transaction.commit();
+  return committed;
+}
+
+PickupResult Guests::pickup_locked(const std::string& token, const std::string& drop_key,
+                                   std::uint32_t type, int rarity, std::int64_t count,
+                                   const std::string& rules_version, std::int64_t max_balance) {
   if (!bounded_text(token, 128) || !bounded_text(drop_key, 256) ||
       !bounded_text(rules_version, 128) || type == 0 || type > 65535 || rarity < 0 || rarity > 9 ||
       count <= 0) {
@@ -1773,7 +1813,6 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
   const auto fingerprint = core::sha256_hex(
       std::to_string(type) + "/" + std::to_string(rarity) + "/" + std::to_string(count) + "/" +
       std::to_string(rules_version.size()) + ":" + rules_version);
-  Transaction transaction(db_);
   {
     Statement operation(
         db_, "SELECT account,fingerprint,profile_version,balance_after FROM pickup_operations "
@@ -1814,7 +1853,7 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
     }
   }
   constexpr auto maximum = std::numeric_limits<std::int64_t>::max();
-  if (version == maximum || current > maximum - count) {
+  if (version == maximum || current > max_balance - count) {
     return {false, false, 0, 0, "integer-overflow"};
   }
   ++version;
@@ -1844,10 +1883,12 @@ PickupResult Guests::pickup(const std::string& token, const std::string& drop_ke
     operation.integer(db_, 8, version);
     operation.integer(db_, 9, after);
     operation.step(db_);
-    Statement outbox(db_, "INSERT INTO pickup_outbox(operation_id) VALUES(last_insert_rowid())");
+    Statement outbox(db_, "INSERT INTO pickup_outbox(operation_id,account,profile_version) "
+                          "VALUES(last_insert_rowid(),?1,?2)");
+    outbox.text(db_, 1, token);
+    outbox.integer(db_, 2, version);
     outbox.step(db_);
   }
-  transaction.commit();
   return {true, false, static_cast<std::uint64_t>(version), after, {}};
 }
 
@@ -1866,34 +1907,41 @@ std::vector<InventoryEntry> Guests::inventory(const std::string& token) const {
 
 void Guests::record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
                                std::uint8_t rarity, std::uint32_t experience) {
+  const DefeatReward reward{token, key, type, rarity, experience};
+  record_mob_defeats({&reward, 1});
+}
+
+void Guests::record_mob_defeats(std::span<const DefeatReward> rewards) {
+  if (rewards.empty()) return;
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
-  Statement receipt(db_, "INSERT INTO mob_defeat_events(key,account) VALUES(?1,?2) "
-                         "ON CONFLICT(key) DO NOTHING");
-  receipt.text(db_, 1, key);
-  receipt.text(db_, 2, token);
-  receipt.step(db_);
-  if (sqlite3_changes(db_) == 0) {
-    transaction.commit();
-    return;
-  }
-  Statement count(db_, "INSERT INTO mob_defeats(account,type,rarity,count) VALUES(?1,?2,?3,1) "
-                       "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1 "
-                       "WHERE count<4294967295");
-  count.text(db_, 1, token);
-  count.integer(db_, 2, type);
-  count.integer(db_, 3, rarity);
-  count.step(db_);
-  if (sqlite3_changes(db_) != 0 || experience != 0) {
-    Statement advance(db_, "UPDATE profiles SET version=version+1, "
-                           "experience=MIN(experience,?3)+?2 WHERE account=?1 "
-                           "AND version<9223372036854775807");
-    advance.text(db_, 1, token);
-    advance.integer(db_, 2, experience);
-    advance.integer(db_, 3, maximum_experience - experience);
-    advance.step(db_);
-    if (sqlite3_changes(db_) != 1) {
-      throw std::runtime_error("Mob defeat profile version exhausted");
+  for (const auto& [token, key, type, rarity, experience] : rewards) {
+    Statement receipt(db_, "INSERT INTO mob_defeat_events(key,account) VALUES(?1,?2) "
+                           "ON CONFLICT(key) DO NOTHING");
+    receipt.text(db_, 1, key);
+    receipt.text(db_, 2, token);
+    receipt.step(db_);
+    if (sqlite3_changes(db_) == 0) {
+      continue;
+    }
+    Statement count(db_, "INSERT INTO mob_defeats(account,type,rarity,count) VALUES(?1,?2,?3,1) "
+                         "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1 "
+                         "WHERE count<4294967295");
+    count.text(db_, 1, token);
+    count.integer(db_, 2, type);
+    count.integer(db_, 3, rarity);
+    count.step(db_);
+    if (sqlite3_changes(db_) != 0 || experience != 0) {
+      Statement advance(db_, "UPDATE profiles SET version=version+1, "
+                             "experience=MIN(experience,?3)+?2 WHERE account=?1 "
+                             "AND version<9223372036854775807");
+      advance.text(db_, 1, token);
+      advance.integer(db_, 2, experience);
+      advance.integer(db_, 3, maximum_experience - experience);
+      advance.step(db_);
+      if (sqlite3_changes(db_) != 1) {
+        throw std::runtime_error("Mob defeat profile version exhausted");
+      }
     }
   }
   transaction.commit();
@@ -2002,13 +2050,16 @@ std::uint64_t Guests::pickup_count() const {
 }
 
 std::vector<PickupOutbox> Guests::pending_pickups(const std::string& token,
-                                                  std::size_t limit) const {
+                                                  std::size_t limit,
+                                                  std::uint64_t after_version) const {
   std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT p.drop_key,p.type,p.rarity,p.quantity,p.profile_version "
-                        "FROM pickup_operations p JOIN pickup_outbox o ON p.id=o.operation_id "
-                        "WHERE p.account=?1 AND o.delivered=0 ORDER BY p.id LIMIT ?2");
+  Statement select(db_, "SELECT p.drop_key,p.type,p.rarity,p.quantity,o.profile_version "
+                        "FROM pickup_outbox o CROSS JOIN pickup_operations p ON p.id=o.operation_id "
+                        "WHERE o.account=?1 AND o.delivered=0 AND o.profile_version>?3 "
+                        "ORDER BY o.profile_version LIMIT ?2");
   select.text(db_, 1, token);
   select.integer(db_, 2, static_cast<std::int64_t>(std::min<std::size_t>(limit, 1024)));
+  select.integer(db_, 3, static_cast<std::int64_t>(after_version));
   std::vector<PickupOutbox> result;
   while (select.step(db_) == SQLITE_ROW) {
     result.push_back({column_text(select.value, 0),
@@ -2017,6 +2068,17 @@ std::vector<PickupOutbox> Guests::pending_pickups(const std::string& token,
                       static_cast<std::uint64_t>(sqlite3_column_int64(select.value, 4))});
   }
   return result;
+}
+
+bool Guests::acknowledge_pickups_through(const std::string& token, std::uint64_t version) {
+  std::lock_guard lock(mutex_);
+  Statement update(db_, "UPDATE pickup_outbox SET delivered=1 WHERE operation_id IN ("
+                        "SELECT operation_id FROM pickup_outbox WHERE account=?1 AND delivered=0 "
+                        "AND profile_version<=?2 ORDER BY profile_version LIMIT 128)");
+  update.text(db_, 1, token);
+  update.integer(db_, 2, static_cast<std::int64_t>(version));
+  update.step(db_);
+  return sqlite3_changes(db_) == 128;
 }
 
 void Guests::acknowledge_pickup(const std::string& token, const std::string& drop_key) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/performance.hpp"
 #include "auth/passkey.hpp"
 #include "core/clock.hpp"
 #include "core/id.hpp"
@@ -93,7 +94,20 @@ struct LogicalSession {
   };
   std::map<core::EntityId, RetiringEntity> retiring_entities;
   std::uint64_t profile_version{}, sent_profile_version{}, event_cursor{};
-  std::uint32_t profile_delivery_tick{};
+  // A later profile must not postpone retirement of an earlier, acknowledged one.
+  struct ProfileDelivery {
+    std::uint32_t tick;
+    std::uint64_t version;
+  };
+  std::deque<ProfileDelivery> profile_deliveries;
+  void track_profile(std::uint32_t tick) {
+    // Coalesce at the newest tick under prolonged backpressure. The profile is absolute.
+    if (profile_deliveries.size() == 32 ||
+        (!profile_deliveries.empty() && profile_deliveries.back().tick == tick)) {
+      profile_deliveries.pop_back();
+    }
+    profile_deliveries.push_back({tick, sent_profile_version});
+  }
   bool follow_pending{};
   bool world_baseline{};
   bool transfer_pending{};
@@ -174,6 +188,9 @@ class Sessions {
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
   bool commit_checkpoint(core::AccountId account, const world::CheckpointProgress& progress);
+  void configure_rewards(world::WorldInstance& instance);
+  void prepare_squads();
+  PhaseDurations phases;
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
   bool commit_mob_defeat(const world::MobDefeat& defeat);
   [[nodiscard]] std::vector<core::AccountId> reward_squad(core::AccountId account) const;
@@ -184,6 +201,9 @@ class Sessions {
 
  private:
   friend class Session;
+  std::map<core::AccountId, std::vector<core::AccountId>> squad_snapshot_;
+  std::vector<bool> commit_pickups(std::span<const world::PickupRequest> requests);
+  bool commit_defeats(std::span<const world::MobDefeat> defeats);
   store::Guests& guests_;
   std::string rules_version_;
   world::WorldInstance* world_{};
@@ -274,6 +294,8 @@ class Session {
   std::uint64_t received_{}, sent_{};
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
+  Bytes encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
+                        std::span<const Bytes> records, std::span<const Bytes> commands = {});
   Result tick_world();
   Result tick_projection();
   Result resume_world();

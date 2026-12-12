@@ -70,7 +70,7 @@ bool valid_message(std::string_view text, std::size_t max_characters = 200,
 core::Vec2 social_position(const LogicalSession& state) {
   if (state.world) {
     if (const auto* player = state.world->players().find_account(state.account)) {
-      if (const auto* body = state.world->bodies().find(player->body)) return body->position;
+      if (const auto* body = std::as_const(*state.world).bodies().find(player->body)) return body->position;
     }
   }
   return {state.entity_x, state.entity_y};

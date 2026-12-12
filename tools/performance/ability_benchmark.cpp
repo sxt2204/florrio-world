@@ -53,6 +53,11 @@ Options options(int argc, char** argv) {
       result.minimum_seconds < 0 || result.minimum_seconds > 120) {
     throw std::invalid_argument("Workload exceeds fixture bounds");
   }
+  if (result.scenario == "silverfish-carried" &&
+      (result.warmup + result.ticks >= 330 || result.minimum_seconds > 0)) {
+    throw std::invalid_argument(
+        "Keep the carried control below Garbage's first Fly spawn: --warmup 50 --ticks 200");
+  }
   return result;
 }
 
@@ -107,6 +112,9 @@ w::Petal petal_kind(std::string_view scenario) {
   if (scenario == "petal-compass" || scenario == "petal-compass-super") return w::Petal::compass;
   if (scenario == "petal-clay") return w::Petal::clay;
   if (scenario == "petal-cog") return w::Petal::cog;
+  if (scenario == "petal-missile") return w::Petal::missile;
+  if (scenario == "petal-eye-idle" || scenario == "petal-eye-search" ||
+      scenario == "petal-eye-chain") return w::Petal::magic_eye;
   throw std::invalid_argument("Unknown petal scenario");
 }
 
@@ -157,9 +165,18 @@ void run(const Options& opts) {
   const auto owner_life = player->life;
   const auto owner_body = player->body;
   freeze(world, owner_body);
+  const bool honey = opts.scenario == "honey-search" || opts.scenario == "honey-idle";
   for (std::size_t i = 0; i < opts.background; ++i) {
-    target(world, {1000 + static_cast<double>(i % 128) * 100,
-                   1000 + static_cast<double>(i / 128) * 100});
+    const core::Vec2 position{1000 + static_cast<double>(i % 128) * 100,
+                             1000 + static_cast<double>(i / 128) * 100};
+    if (honey) {
+      // A stationary Rock ignores Honey. Use eligible, immobilized Baby Ants
+      // in BOTH arms, far outside every Honey's range, without shocking them.
+      const auto entity = world.spawn_mob(w::Mob::ant_baby, position, 4, 1e9);
+      freeze(world, entity);
+    } else {
+      target(world, position);
+    }
   }
 
   std::vector<core::EntityId> sources;
@@ -197,12 +214,20 @@ void run(const Options& opts) {
     const auto kind = petal_kind(opts.scenario);
     const auto rarity = opts.scenario == "petal-compass-super" ? w::Rarity::super
         : kind == w::Petal::compass ? w::Rarity::ultra : w::Rarity::common;
+    const bool synchronized = kind == w::Petal::magic_eye || kind == w::Petal::missile;
+    w::Loadout loadout{};
+    for (std::size_t slot = 0; slot < 5; ++slot) loadout[slot] = {kind, rarity};
+    if (kind == w::Petal::magic_eye) {
+      // Magic Eye is non-stackable and requires actual mana. Keep the same
+      // one Eye, one regenerating Leaf and three Basics in all three arms.
+      for (auto& item : loadout) item = {w::Petal::basic, w::Rarity::common};
+      loadout[0] = {kind, rarity};
+      loadout[1] = {w::Petal::magic_leaf, w::Rarity::common};
+    }
     for (std::size_t i = 0; i < opts.sources; ++i) {
       const auto account = core::AccountId(i + 2);
       const auto connection = core::ConnectionId(i + 2);
-      w::Loadout loadout{};
-      for (std::size_t slot = 0; slot < 5; ++slot) loadout[slot] = {kind, rarity};
-      world.enqueue_loadout(account, loadout);
+      world.enqueue_loadout(account, synchronized ? w::Loadout{} : loadout);
       world.enqueue_join(account, connection);
       world.step(.03);
       const auto* equipped = world.players().find_account(account);
@@ -212,6 +237,50 @@ void run(const Options& opts) {
       world.bodies().find(equipped->body)->position = source_point(i);
       freeze(world, equipped->body);
       sources.push_back(equipped->body);
+    }
+    if (synchronized) {
+      for (std::size_t i = 0; i < sources.size(); ++i) {
+        world.enqueue_loadout(core::AccountId(i + 2), loadout);
+      }
+      world.step(.03);
+    }
+    // Start attack only after all joins, so the initial volley is simultaneous.
+    for (std::size_t i = 0; i < sources.size(); ++i) {
+      const auto* equipped = world.players().find_account(core::AccountId(i + 2));
+      if (opts.scenario == "petal-missile" || opts.scenario == "petal-eye-search" ||
+          opts.scenario == "petal-eye-chain") {
+        if (!world.enqueue_input(equipped->controller, equipped->life,
+                                 {1, florr::sim::input_attack_bit, 0, 0})) {
+          throw std::runtime_error("Attack input rejected");
+        }
+      }
+      if (opts.scenario == "petal-eye-chain") {
+        for (std::size_t j = 0; j < 7; ++j) {
+          target(world, source_point(i) + core::Vec2{200 + 30.0 * j, 0});
+        }
+      }
+    }
+  } else if (opts.scenario == "web-sparse" || opts.scenario == "web-dense") {
+    for (std::size_t i = 0; i < opts.sources; ++i) {
+      const auto position = source_point(opts.scenario == "web-dense" ? 0 : i);
+      const auto entity = world.spawn_entity(w::EntityKind::petal, "fixture-web", position, 60, 1);
+      auto* value = world.profile(entity);
+      value->petal = w::Petal::electric_web;
+      value->native_web = true;
+      value->hostile = true;
+      value->effect_radius = 60;
+      value->lifetime = 1e9;
+      sources.push_back(entity);
+    }
+  } else if (honey) {
+    for (std::size_t i = 0; i < opts.sources; ++i) {
+      const auto entity = world.spawn_entity(w::EntityKind::petal, "fixture-honey",
+                                             source_point(i), 10, 50);
+      auto* value = world.profile(entity);
+      value->petal = opts.scenario == "honey-search" ? w::Petal::honey : w::Petal::basic;
+      value->effect_radius = 220;
+      value->lifetime = 1e9;
+      sources.push_back(entity);
     }
   } else {
     w::Mob kind{};
@@ -223,13 +292,17 @@ void run(const Options& opts) {
       kind = w::Mob::crab_mecha;
     } else if (opts.scenario == "summon-search") {
       kind = w::Mob::ant_baby;
+    } else if (opts.scenario == "silverfish-search" || opts.scenario == "silverfish-carried") {
+      kind = w::Mob::silverfish;
+    } else if (opts.scenario == "burrow-idle" || opts.scenario == "burrow-shocked") {
+      kind = w::Mob::fire_ant_burrow;
     } else {
       throw std::invalid_argument("Unknown ability scenario");
     }
     for (std::size_t i = 0; i < opts.sources; ++i) {
       const auto position = source_point(i);
       const auto entity = world.spawn_mob_from_catalog(kind, w::Rarity::common, position);
-      freeze(world, entity);
+      freeze(world, entity, opts.scenario == "burrow-shocked");
       sources.push_back(entity);
       if (opts.scenario == "summon-search") {
         world.profile(entity)->owner = core::AccountId(1);
@@ -238,6 +311,9 @@ void run(const Options& opts) {
       if (opts.scenario == "mecha-retained" || opts.scenario == "crab-active") {
         target(world, position + core::Vec2{350, 0},
                opts.scenario == "crab-active" ? owner_life : core::LifeId{});
+      }
+      if (kind == w::Mob::silverfish) {
+        target(world, position + core::Vec2{350, 0}, owner_life);
       }
       if (opts.scenario == "barrel-open") {
         world.profile(entity)->status.invulnerable_until = 0;
@@ -248,6 +324,13 @@ void run(const Options& opts) {
       }
     }
     world.step(.03);
+    if (kind == w::Mob::silverfish) {
+      for (const auto& body : world.bodies().snapshot()) {
+        if (world.profile(body.id)->mob != w::Mob::garbage) continue;
+        if (opts.scenario == "silverfish-search") world.erase_entity(body.id);
+        else freeze(world, body.id, true);  // Keep bags harmless; their summon timer still runs.
+      }
+    }
     for (const auto entity : sources) {
       if (opts.scenario == "barrel-open" &&
           !(world.view(entity)->mob_flags & 2)) {
@@ -277,14 +360,33 @@ void run(const Options& opts) {
       (opts.scenario == "expire" && opts.warmup == 0 ? opts.sources : 0);
   const auto cpu_at = std::clock();
   double cpu_ms{};
+  std::size_t minimum_entities = expected_entities, maximum_entities = expected_entities;
+  std::size_t action_ticks{}, lightning_arcs{}, launches{}, maximum_actions{};
+  double action_ms{}, action_cpu_ms{}, maximum_action_ms{};
   do {
     if (opts.scenario == "expire" && (opts.warmup > 0 || !samples.empty())) add_projectiles();
     const auto before_cpu = std::clock();
     const auto before = Clock::now();
     simulate();
     samples.push_back(milliseconds(Clock::now() - before));
-    cpu_ms += 1000.0 * static_cast<double>(std::clock() - before_cpu) / CLOCKS_PER_SEC;
-    if (world.bodies().size() != expected_entities) {
+    const double step_cpu_ms = 1000.0 * static_cast<double>(std::clock() - before_cpu) / CLOCKS_PER_SEC;
+    cpu_ms += step_cpu_ms;
+    minimum_entities = std::min(minimum_entities, world.bodies().size());
+    maximum_entities = std::max(maximum_entities, world.bodies().size());
+    std::size_t actions{};
+    for (auto event = world.events().rbegin(); event != world.events().rend() &&
+         event->tick == world.tick(); ++event) {
+      if (event->type == "lightning-arc") { ++lightning_arcs; ++actions; }
+      if (event->type == "projectile-launched") { ++launches; ++actions; }
+    }
+    if (actions) {
+      ++action_ticks;
+      action_ms += samples.back();
+      action_cpu_ms += step_cpu_ms;
+      maximum_action_ms = std::max(maximum_action_ms, samples.back());
+      maximum_actions = std::max(maximum_actions, actions);
+    }
+    if (opts.scenario != "petal-missile" && world.bodies().size() != expected_entities) {
       throw std::runtime_error("Fixture entity count changed during measurement");
     }
   } while (samples.size() < opts.ticks ||
@@ -318,6 +420,37 @@ void run(const Options& opts) {
   if (opts.scenario == "barrel-open" && open_barrels != opts.sources) {
     throw std::runtime_error("Not every Barrel remained open");
   }
+  std::size_t carried_garbage{}, active_eyes{}, placed_honey{};
+  world.bodies().for_each([&](const auto& body) {
+    const auto* value = world.profile(body.id);
+    if (value->mob == w::Mob::garbage && value->projectile_attached) ++carried_garbage;
+    if (value->petal == w::Petal::magic_eye) ++active_eyes;
+    if (value->petal == w::Petal::honey && !value->orbit) ++placed_honey;
+  });
+  if (opts.scenario.starts_with("petal-eye-")) {
+    if (active_eyes != opts.sources) throw std::runtime_error("Eye fixture has missing active Eyes");
+    for (const auto entity : sources) {
+      if (!(world.view(entity)->mana > 0)) throw std::runtime_error("Eye fixture has no mana");
+    }
+    if ((opts.scenario == "petal-eye-chain") != (lightning_arcs > 0)) {
+      throw std::runtime_error("Eye fixture discharge does not match scenario");
+    }
+  }
+  if (opts.scenario == "petal-missile" && launches == 0) {
+    throw std::runtime_error("Missile fixture did not launch");
+  }
+  if ((opts.scenario == "silverfish-carried" && carried_garbage != opts.sources) ||
+      (opts.scenario == "silverfish-search" && carried_garbage != 0) ||
+      (opts.scenario == "honey-search" && placed_honey != opts.sources)) {
+    throw std::runtime_error("Fixture behavior state changed during measurement");
+  }
+  if (opts.scenario.starts_with("silverfish-")) {
+    for (const auto entity : sources) {
+      if (!(world.view(entity)->mob_state & 1)) {
+        throw std::runtime_error("Silverfish fixture lost its combat target");
+      }
+    }
+  }
   std::cout << std::fixed << std::setprecision(6)
             << "{\"scenario\":\"" << opts.scenario << "\",\"background\":" << opts.background
             << ",\"operation\":\"" << (evacuating ? "evacuate" : "step") << '"'
@@ -328,6 +461,14 @@ void run(const Options& opts) {
             << ",\"homingProjectiles\":" << homing_projectiles
             << ",\"openBarrels\":" << open_barrels
             << ",\"lastTickLaserEvents\":" << laser_events
+            << ",\"minEntities\":" << minimum_entities << ",\"maxEntities\":" << maximum_entities
+            << ",\"carriedGarbage\":" << carried_garbage << ",\"activeEyes\":" << active_eyes
+            << ",\"placedHoney\":" << placed_honey << ",\"lightningArcs\":" << lightning_arcs
+            << ",\"launches\":" << launches << ",\"actionTicks\":" << action_ticks
+            << ",\"maxActionsPerTick\":" << maximum_actions
+            << ",\"actionMeanMs\":" << (action_ticks ? action_ms / action_ticks : 0)
+            << ",\"actionCpuMeanMs\":" << (action_ticks ? action_cpu_ms / action_ticks : 0)
+            << ",\"actionMaxMs\":" << maximum_action_ms
             << ",\"meanMs\":" << sum / samples.size()
             << ",\"p50Ms\":" << percentile(.5) << ",\"p95Ms\":" << percentile(.95)
             << ",\"p99Ms\":" << percentile(.99) << ",\"maxMs\":" << samples.back()

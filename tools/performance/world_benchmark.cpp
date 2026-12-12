@@ -319,18 +319,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   const auto rules = combat_rules(identity);
   const auto configure = [&](world::WorldInstance& instance) {
     instance.set_combat_rules(rules);
-    instance.set_pickup_handler(
-        [&](auto account, const auto& drop) { return sessions.commit_pickup(account, drop); });
-    instance.set_mob_defeat_handler(
-        [&](const auto& defeat) { return sessions.commit_mob_defeat(defeat); });
-    instance.set_squad_handler([&](auto account) { return sessions.reward_squad(account); });
-    instance.set_drop_multiplier_handler(
-        [&](auto account) { return sessions.drop_multiplier(account); });
-    instance.set_base_drop_multiplier_handler(
-        [&] { return guests.world_settings().base_drop_multiplier; });
-    instance.set_checkpoint_handler([&](auto account, const auto& progress) {
-      return sessions.commit_checkpoint(account, progress);
-    });
+    sessions.configure_rewards(instance);
   };
   configure(primary);
   if (opts.all_worlds) {
@@ -349,6 +338,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   const double dt = static_cast<double>(step_ns) / 1e9;
   const double budget_ms = dt * 1000;
   const auto simulate = [&] {
+    sessions.prepare_squads();
     if (opts.all_worlds) {
       router.step(dt);
     } else {
@@ -382,6 +372,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   std::uint64_t respawns{}, alive_samples{}, publishes{}, admission_retries{};
   core::Nanoseconds publish_elapsed{};
   Distribution simulation, projection, published_projection, receive, total, cpu;
+  Distribution simulation_cpu, projection_cpu;
   std::vector<SlowTick> slowest;
   const auto entity_count = [&] {
     std::size_t count{};
@@ -431,7 +422,9 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
       }
     }
     const auto simulation_start = Clock::now();
+    const auto simulation_cpu_start = std::clock();
     simulate();
+    const auto simulation_cpu_end = std::clock();
     const auto simulation_end = Clock::now();
     projections.clear();
     publish_elapsed += step_ns;
@@ -442,6 +435,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
         projections.push_back(client->session.tick());
       }
     }
+    const auto projection_cpu_end = std::clock();
     const auto projection_end = Clock::now();
     for (std::size_t i = 0; i < clients.size(); ++i) {
       if (publish) {
@@ -458,6 +452,10 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
       receive.add(receive_time);
       total.add(end - start);
       cpu.values.push_back(1000.0 * static_cast<double>(cpu_end - cpu_start) / CLOCKS_PER_SEC);
+      simulation_cpu.values.push_back(
+          1000.0 * static_cast<double>(simulation_cpu_end - simulation_cpu_start) / CLOCKS_PER_SEC);
+      projection_cpu.values.push_back(
+          1000.0 * static_cast<double>(projection_cpu_end - simulation_cpu_end) / CLOCKS_PER_SEC);
       if (publish) published_projection.add(projection_end - simulation_end);
       max_entities = std::max(max_entities, entity_count());
       if (slowest.size() < 5 || total.values.back() > slowest.back().total_ms) {
@@ -566,6 +564,10 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   total.print(budget_ms);
   std::cout << ",\"cpu\":";
   cpu.print(budget_ms);
+  std::cout << ",\"simulationCpu\":";
+  simulation_cpu.print(budget_ms);
+  std::cout << ",\"projectionCpu\":";
+  projection_cpu.print(budget_ms);
   std::cout << ",\"publishedProjection\":";
   if (published_projection.values.empty()) std::cout << "null";
   else published_projection.print(budget_ms);

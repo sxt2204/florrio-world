@@ -383,7 +383,7 @@ void WorldInstance::resolve_body_collisions(double dt) {
           a.owner.valid() && b.owner.valid() && a.owner != b.owner && squad_handler_) {
         auto [entry, inserted] = summon_squads.try_emplace(a.owner);
         if (inserted) {
-          entry->second = external_call([&] { return squad_handler_(a.owner); });
+          entry->second = squad_for(a.owner);
         }
         if (std::ranges::find(entry->second, b.owner) != entry->second.end()) continue;
       }

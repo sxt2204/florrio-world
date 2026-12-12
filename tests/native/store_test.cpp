@@ -142,13 +142,62 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 21 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 21 &&
+  require(inspect.scalar("PRAGMA user_version") == 22 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 22 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
               SQLITE_OK,
           "Committed operation ledger must be immutable");
+}
+
+void pickup_migration_and_batches(const std::filesystem::path& path) {
+  using namespace florr::store;
+  std::string first, second;
+  {
+    Guests guests(path);
+    first = guests.identify("").token;
+    second = guests.identify("").token;
+    guests.pickup(first, "old", 9, 1);
+    guests.acknowledge_pickup(first, "old");
+    guests.pickup(first, "pending", 9, 1);
+    guests.pickup(second, "other", 9, 1);
+  }
+  Database control(path);
+  control.execute("DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
+                  "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
+                  "DELETE FROM schema_migrations WHERE version=22; PRAGMA user_version=21;");
+  Guests guests(path);
+  const auto migrated = guests.pending_pickups(first);
+  require(migrated.size() == 1 && migrated.front().key == "pending" &&
+              guests.pending_pickups(second).size() == 1 && guests.pickup_count() == 3,
+          "Migration must retain pending ownership, delivery state and immutable history");
+  const std::vector<PickupClaim> claims{{first, "a", 9, 1, 1}, {first, "b", 9, 1, 2},
+                                        {second, "a", 9, 1, 1}, {first, "large", 9, 1, 4294967295}};
+  control.execute("CREATE TRIGGER fail_second BEFORE INSERT ON pickup_operations "
+                  "WHEN NEW.drop_key='b' BEGIN SELECT RAISE(ABORT,'second failed'); END;");
+  bool failed = false;
+  try {
+    guests.claim_pickups(claims, "batch");
+  } catch (const std::runtime_error&) {
+    failed = true;
+  }
+  require(failed && guests.pickup_count() == 3 && guests.pending_pickups(first).size() == 1,
+          "A failed batch must roll back every claim and notification");
+  control.execute("DROP TRIGGER fail_second");
+  const std::vector<bool> expected{true, true, false, false};
+  require(guests.claim_pickups(claims, "batch") == expected &&
+              guests.claim_pickups(claims, "batch") == expected && guests.pickup_count() == 5,
+          "Batches enforce identity, replay and cumulative balance limits");
+  guests.acknowledge_pickups_through(first, migrated.front().version + 1);
+  const auto pending = guests.pending_pickups(first);
+  require(pending.size() == 1 && pending.front().key == "b" &&
+              guests.pending_pickups(second).size() == 1,
+          "A receipt only covers the acknowledged account and profile version");
+  const std::vector<DefeatReward> rewards{{first, "one", 1, 0, 11}, {first, "two", 1, 0, 12}};
+  guests.record_mob_defeats(rewards);
+  guests.record_mob_defeats(rewards);
+  require(guests.experience(first) == 23, "A repeated defeat batch credits XP once");
 }
 
 void concurrent_claim(const std::filesystem::path& path) {
@@ -236,6 +285,8 @@ void starter_for_existing_accounts(const std::filesystem::path& path) {
                 "CREATE TABLE inventory(account TEXT,type INTEGER,rarity INTEGER,count INTEGER,"
                 "PRIMARY KEY(account,type,rarity));"
                 "INSERT INTO inventory VALUES('existing-account',1,0,2),('existing-account',5,0,3);"
+                "CREATE TABLE pickup_operations(id INTEGER PRIMARY KEY,account TEXT);"
+                "CREATE TABLE pickup_outbox(operation_id INTEGER PRIMARY KEY,delivered INTEGER);"
                 "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,checksum TEXT);"
                 "PRAGMA user_version=2;");
   }
@@ -775,6 +826,8 @@ void visited_maps_migration(const std::filesystem::path& path) {
   {
     Database old(path);
     old.execute(
+        "DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
+        "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
         "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
         "DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
         "ALTER TABLE guests DROP COLUMN is_admin;"
@@ -794,7 +847,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 21 &&
+  require(inspect.scalar("PRAGMA user_version") == 22 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -863,6 +916,7 @@ int main() {
     TemporaryDirectory temporary;
     identities_and_restart(temporary.path / "identities.sqlite");
     permanent_nickname(temporary.path / "names.sqlite");
+    pickup_migration_and_batches(temporary.path / "batch-rewards.sqlite");
     concurrent_claim(temporary.path / "race.sqlite");
     failure_boundaries(temporary.path / "failure.sqlite");
     starter_for_existing_accounts(temporary.path / "starter.sqlite");

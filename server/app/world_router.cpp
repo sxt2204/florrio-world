@@ -25,7 +25,7 @@ class WorldRouter::Workers {
   std::size_t size() const { return threads_.size(); }
 
   void step(const std::map<std::string, world::WorldInstance*>& worlds, double dt,
-            std::size_t limit) {
+            std::size_t limit, std::map<std::string, TimingWindow>& timings) {
     const auto count = std::min(worlds.size(), limit);
     while (threads_.size() < count) {
       threads_.emplace_back([this] { work(); });
@@ -33,11 +33,11 @@ class WorldRouter::Workers {
     std::vector<std::unique_ptr<Job>> jobs;
     jobs.reserve(worlds.size());
     for (const auto& [name, instance] : worlds) {
-      (void)name;
       // Navigation is lazily mutable even through a const map reference.
       instance->map().prepare_navigation();
       auto job = std::make_unique<Job>();
       job->instance = instance;
+      job->timing = &timings[name];
       jobs.push_back(std::move(job));
     }
     // Install every dispatcher before waking any worker. Roll back even if a
@@ -99,6 +99,7 @@ class WorldRouter::Workers {
     for (const auto& job : jobs_) {
       job->instance->set_callback_dispatcher({});
     }
+    for (const auto& job : jobs_) job->timing->record(job->elapsed);
     if (error) {
       std::rethrow_exception(error);
     }
@@ -107,6 +108,8 @@ class WorldRouter::Workers {
  private:
   struct Job {
     world::WorldInstance* instance{};
+    TimingWindow* timing{};
+    TimingWindow::Clock::duration elapsed{};
     std::function<void()> callback;
     std::exception_ptr callback_error, error;
     bool waiting{}, done{};
@@ -122,11 +125,13 @@ class WorldRouter::Workers {
       const double dt = dt_;
       lock.unlock();
       std::exception_ptr error;
+      const auto started = TimingWindow::Clock::now();
       try {
         job.instance->step(dt);
       } catch (...) {
         error = std::current_exception();
       }
+      job.elapsed = TimingWindow::Clock::now() - started;
       lock.lock();
       job.error = error;
       job.done = true;
@@ -434,11 +439,12 @@ void WorldRouter::step(double dt) {
       if (!workers_) {
         workers_ = std::make_unique<Workers>();
       }
-      workers_->step(worlds_, dt, simulation_threads_);
+      workers_->step(worlds_, dt, simulation_threads_, map_timings_);
     } else {
       for (const auto& [name, instance] : worlds_) {
-        (void)name;
+        const auto started = TimingWindow::Clock::now();
         instance->step(dt);
+        map_timings_[name].record(TimingWindow::Clock::now() - started);
       }
     }
   } catch (...) {
@@ -453,6 +459,7 @@ void WorldRouter::step(double dt) {
     std::rethrow_exception(error);
   }
   update_termite_mounds();
+  std::erase_if(map_timings_, [&](const auto& item) { return !worlds_.contains(item.first); });
   struct Trigger {
     core::AccountId account;
     core::ConnectionId connection;

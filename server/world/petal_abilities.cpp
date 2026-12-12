@@ -708,21 +708,21 @@ void WorldInstance::update_petals(double dt) {
           double best = aim_range;
           core::Vec2 best_point{};
           bool found{};
-          for (const auto& other : store_.snapshot()) {
-            const auto* target_profile = profile(other.id);
-            if (!target_profile || !other.alive || target_profile->health <= 0 ||
-                !is_hostile_mob_body(*target_profile) || mob_underground(other.id)) {
-              continue;
-            }
-            const auto desired = core::normalized_or(other.position - body->position, aim, 1e-9);
-            if (std::acos(std::clamp(desired.dot(aim), -1.0, 1.0)) >
-                behavior_value.param("aimCone", 0.9)) continue;
-            const double distance = (other.position - body->position).length();
-            if (distance >= best) {
-              continue;
-            }
+          const double cone = behavior_value.param("aimCone", 0.9);
+          targets.query(core::aabb_around(body->position, aim_range), nearby_targets);
+          for (const auto candidate : nearby_targets) {
+            const auto* other = store_.find_slot(candidate);
+            if (!other || !other->alive) continue;
+            const auto offset = other->position - body->position;
+            const double distance = offset.length();
+            if (distance >= best) continue;
+            const auto* target_profile = profile(other->id);
+            if (!target_profile || target_profile->health <= 0 ||
+                !is_hostile_mob_body(*target_profile) || mob_underground(other->id)) continue;
+            const auto desired = core::normalized_or(offset, aim, 1e-9);
+            if (std::acos(std::clamp(desired.dot(aim), -1.0, 1.0)) > cone) continue;
             best = distance;
-            best_point = other.position;
+            best_point = other->position;
             found = true;
           }
           if (found) {

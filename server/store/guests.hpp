@@ -10,6 +10,7 @@
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -168,6 +169,20 @@ struct CraftRoll {
   std::uint32_t failure_loss{};
 };
 
+struct PickupClaim {
+  std::string token, key;
+  std::uint32_t type;
+  int rarity;
+  std::int64_t count;
+};
+
+struct DefeatReward {
+  std::string token, key;
+  std::uint32_t type;
+  std::uint8_t rarity;
+  std::uint32_t experience;
+};
+
 struct PickupResult {
   bool committed{};
   bool replayed{};
@@ -274,6 +289,9 @@ class Guests {
   PickupResult pickup(const std::string& token, const std::string& drop_key, std::uint32_t type,
                       int rarity, std::int64_t count = 1,
                       const std::string& rules_version = "w2-local-pickup/1");
+  std::vector<bool> claim_pickups(std::span<const PickupClaim> claims,
+                                  const std::string& rules_version);
+  void record_mob_defeats(std::span<const DefeatReward> rewards);
   [[nodiscard]] std::vector<InventoryEntry> inventory(const std::string& token) const;
   void record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
                          std::uint8_t rarity, std::uint32_t experience);
@@ -292,7 +310,10 @@ class Guests {
   [[nodiscard]] std::uint64_t pickup_count() const;
   // Notifications are available only after the inventory and operation commit.
   [[nodiscard]] std::vector<PickupOutbox> pending_pickups(const std::string& token,
-                                                          std::size_t limit = 128) const;
+                                                          std::size_t limit = 128,
+                                                          std::uint64_t after_version = 0) const;
+  // Returns true if a full page was retired and a subsequent receipt should continue.
+  bool acknowledge_pickups_through(const std::string& token, std::uint64_t version);
   void acknowledge_pickup(const std::string& token, const std::string& drop_key);
   [[nodiscard]] std::optional<WorldProgress> world_progress(const std::string& token) const;
   [[nodiscard]] std::vector<std::string> visited_maps(const std::string& token) const;
@@ -321,6 +342,9 @@ class Guests {
   sqlite3* db_{};
   mutable std::mutex mutex_;
   std::uint64_t guild_revision_{};
+  PickupResult pickup_locked(const std::string& token, const std::string& drop_key,
+                             std::uint32_t type, int rarity, std::int64_t count,
+                             const std::string& rules_version, std::int64_t max_balance);
   bool ensure_starter_locked(const std::string& token);
 };
 }  // namespace florr::store

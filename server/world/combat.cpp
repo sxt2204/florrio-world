@@ -746,6 +746,7 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
                                       : radius;
   auto visual_origin = !battery && store_.find(source) ? store_.find(source)->position : position;
   core::EntityId last = source;
+  std::vector<std::size_t> candidates;
   bool discharged = false;
   for (int index = 0; index < bounces; ++index) {
     core::EntityId best{};
@@ -754,7 +755,17 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
     const auto* previous = index > 0 ? profile(last) : nullptr;
     const double origin_radius = battery && previous ? previous->radius : 0;
     double best_distance = index == 0 ? radius : bounce_range;
-    store_.for_each([&](const sim::Body& body) {
+    if (index == 0 && first_target.valid()) {
+      const auto* first = store_.find(first_target);
+      const auto* target = profile(first_target);
+      if (first && first->alive && target && target->health > 0 &&
+          !(target->kind == EntityKind::mob &&
+            behavior(target->mob).mechanic("immuneMobEffects", 0) != 0) &&
+          (owner.valid() ? is_hostile_mob_body(*target) : is_friendly_target_body(*target))) {
+        best = first_target;
+      }
+    }
+    const auto consider = [&](const sim::Body& body) {
       const auto offset = body.position - origin;
       if (!body.alive || hit.contains(body.id)) {
         return;
@@ -781,15 +792,17 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
         best = body.id;
         best_distance = distance;
       }
-    });
-    if (index == 0 && first_target.valid()) {
-      const auto* first = store_.find(first_target);
-      const auto* target = profile(first_target);
-      if (first && first->alive && target && target->health > 0 &&
-          !(target->kind == EntityKind::mob &&
-            behavior(target->mob).mechanic("immuneMobEffects", 0) != 0) &&
-          (owner.valid() ? is_hostile_mob_body(*target) : is_friendly_target_body(*target))) {
-        best = first_target;
+    };
+    if (!best.valid()) {
+      const auto area = core::aabb_around(origin, best_distance + origin_radius);
+      if (entity_query_ && area.valid()) {
+        // The index stores body radii. Battery also includes the previous target's radius.
+        entity_query_->query(area, candidates);
+        for (auto slot : candidates) {
+          if (const auto* body = store_.find_slot(slot)) consider(*body);
+        }
+      } else {
+        store_.for_each(consider);
       }
     }
     if (!best.valid()) {
@@ -895,7 +908,7 @@ void WorldInstance::refresh_web_slow() {
     const auto* body = store_.find(entity);
     if (!body || !body->alive) continue;
     if (!indexed) {
-      rebuild_index(false);
+      rebuild_index();
       indexed = true;
     }
     const double radius = std::max(web.effect_radius, web.radius);
@@ -1013,7 +1026,7 @@ void WorldInstance::update_ground_petals(double dt) {
     const auto area = core::aabb_around(body->position, radius);
     if (area.valid() && area.intersects(entity_index_.bounds())) {
       if (!indexed) {
-        rebuild_index(false);
+        rebuild_index();
         indexed = true;
       }
       entity_index_.query(area, candidates);
@@ -1083,7 +1096,7 @@ bool WorldInstance::summon_target(
     if (squad_handler_) {
       auto [entry, inserted] = squads.try_emplace(summon.owner);
       if (inserted) {
-        entry->second = external_call([&] { return squad_handler_(summon.owner); });
+        entry->second = squad_for(summon.owner);
       }
       if (std::ranges::find(entry->second, candidate.owner) != entry->second.end()) return false;
     }
@@ -1095,6 +1108,7 @@ bool WorldInstance::summon_target(
 }
 
 void WorldInstance::resolve_contacts(double dt) {
+  std::optional<EntityQuery> lightning_targets(std::in_place, *this);
   std::vector<std::size_t> candidates;
   std::vector<core::EntityId> spent_projectiles;
   std::vector<core::EntityId> broken_petals;
@@ -1163,7 +1177,7 @@ void WorldInstance::resolve_contacts(double dt) {
                            std::max(previous.x, first->position.x) + envelope,
                            std::max(previous.y, first->position.y) + envelope};
     if (!indexed) {
-      rebuild_index(false);
+      rebuild_index();
       indexed = true;
     }
     entity_index_.query(broad, candidates);
@@ -1408,6 +1422,7 @@ void WorldInstance::resolve_contacts(double dt) {
       }
     }
   }
+  lightning_targets.reset();  // Body separation moves targets before on-hit chains.
   resolve_body_collisions(dt);
   for (const auto entity : spent_projectiles) {
     auto* body = store_.find(entity);
@@ -1499,6 +1514,8 @@ void WorldInstance::apply_petal_on_death(core::LifeId life) {
 }
 
 void WorldInstance::apply_health_changes() {
+  std::optional<EntityQuery> targets;
+  if (!entity_query_) targets.emplace(*this);
   std::vector<DamageEvent> changes;
   changes.swap(pending_health_);
   for (auto& change : changes) {
@@ -2387,7 +2404,7 @@ void WorldInstance::settle_deaths() {
     for (const auto& [account, contribution] : contributions) {
       record("reward-contribution", id, life, position, contribution, "mob-damage", {}, account);
       if (!active_player(account) || contribution <= 0) continue;
-      auto members = squad_handler_ ? external_call([&] { return squad_handler_(account); })
+      auto members = squad_handler_ ? squad_for(account)
                                     : std::vector<core::AccountId>{};
       members.push_back(account);
       std::erase_if(members, [&](auto member) { return !active_player(member); });
@@ -2420,7 +2437,7 @@ void WorldInstance::settle_deaths() {
       }
     }();
     const auto& definition = mob_definition(reward_mob);
-    if (mob_defeat_handler_) {
+    if (mob_defeat_handler_ || defeat_batch_) {
       for (const auto& [account, recipient_life] : recipients) {
         (void)recipient_life;
         pending_mob_defeats_.push_back({

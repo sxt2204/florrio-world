@@ -58,6 +58,9 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 - `aliveFraction` 和 `respawns` 校验玩家负载。死亡后通过普通重生队列继续，
   不增加生命值或修改战斗规则；默认原地攻击，`--moving` 改为连续转向移动。
 - `publishedProjection` 单独统计实际发布的 tick；`cpu` 为各线程累计进程 CPU 时间。
+- `simulationCpu` / `projectionCpu` 分别记录模拟与投影阶段的累计进程 CPU 分布。
+  用阶段 CPU 均值除以同阶段墙钟均值，可估算有效用核；例如比值约 1 表示平均占用一个核，
+  不是整机 CPU 的 100%。不要用整机平均 CPU 较低推断单 tick 有余量。
 - `worldLoads` 输出每图初始/结束人数、最少存活数、存活比例、装备槽位数、
   全部花瓣与玩家花瓣实体数、实际移动人数和累计移动距离。距离按玩家结束所在地图汇总，
   不包含重生或转图跳跃。
@@ -118,7 +121,8 @@ build/performance/world_ability_benchmark --scenario homing \
 
 这是隔离路径的夹具，不代表真实地图容量。它使用正式目录和 `WorldInstance::step`，
 固定 30 ms，空地图，无自然生成、网络、投影和数据库。
-背景是远离技能来源的静止 Rock；伤害、移动、死亡和弹体寿命在夹具中受到控制，
+背景通常是远离技能来源的静止 Rock；Honey 对照使用同样数量、未受 Shock 的静止 Baby Ant，
+确保实际进入 Honey 判定。伤害、移动、死亡和弹体寿命在夹具中受到控制，
 用于比较同一分支的成本。每个计时样本校验实体数，开启的 Barrel 和 Crab 激光另有状态检查。
 
 | `--scenario` | `--sources` 含义 / 对照 |
@@ -132,6 +136,12 @@ build/performance/world_ability_benchmark --scenario homing \
 | `petal-basic` / `petal-laser` / `petal-clay` / `petal-cog` | 玩家数，每人五槽对应 Common 花瓣 |
 | `petal-powder` | 玩家数，每人装备五槽，正式非叠加规则只保留一份有效 Powder |
 | `petal-compass` / `petal-compass-super` | 玩家数，每人五槽 Ultra / Super Compass |
+| `petal-missile` | 玩家数，每人五槽 Common Missile，同时装备并按住攻击，测同步齐射 |
+| `petal-eye-idle` / `petal-eye-search` / `petal-eye-chain` | 玩家数；每人一 Eye、一 Magic Leaf、三 Basic。不攻击 / 攻击但无目标 / 每人七个不会死亡的近处目标 |
+| `honey-idle` / `honey-search` | 同数量惰性地面 Basic / 真实放置 Honey 数，背景 Baby Ant 均在其范围外 |
+| `silverfish-carried` / `silverfish-search` | 持有 Garbage / 移除 Garbage 后搜寻的 Silverfish 数，均保留有效战斗目标 |
+| `burrow-shocked` / `burrow-idle` | Shock 跳过 AI / 正常未触发的 Fire Ant Burrow 数，均无附近友方目标 |
+| `web-sparse` / `web-dense` | 地面 Electric Web 数，彼此分散 / 完全重叠，周围无有效目标 |
 | `mound-evacuate-blocked` | 出口被半径 720 的 mob 阻挡时，待撤离的 Common Termite Baby 数 |
 | `mound-populate` | 在实际巢穴资源上测初次建群；`--rarity 0..7`，`--ticks` 为独立世界次数 |
 
@@ -143,6 +153,48 @@ blocked 场景建议 `--warmup 0 --ticks 3 --sources 1`，每个样本只计
 JSON 的 `operation` 区分 `step` 与 `evacuate`，CPU 是进程时间；
 样本数足够后再比较百分位，不应把三次样本的 P99 当作可靠尾延迟。
 
+Eye / Missile 建议 `--warmup 100 --ticks 200`，确保初次换装重装完成。
+Eye 遵守非叠加规则并通过 Magic Leaf 提供真实法力；基准检查有效 Eye 数、剩余法力和放电事件。
+Silverfish 两臂必须保持战斗目标，否则不会进入寻袋路径；
+`silverfish-carried` 必须满足 `warmup + ticks < 330` 且不能使用 `--min-seconds`，
+避免 Garbage 十秒后开始生成 Fly 而破坏静态对照，建议同样使用 100 / 200。
+Shock 对照同时跳过 Burrow 的普通 AI，不能把两臂差值完全归于单个函数。
+
+新增 JSON 字段 `minEntities` / `maxEntities` 记录实体数量范围；Missile 发射与到期允许数量变化。
+`activeEyes`、`carriedGarbage`、`placedHoney` 是结束时的行为状态计数。
+`lightningArcs` / `launches` / `actionTicks` / `maxActionsPerTick` 统计测量期的放电与发射，
+`actionMeanMs` / `actionCpuMeanMs` / `actionMaxMs` 单独统计这些触发 tick 的整步耗时。
+事件汇总在计时区间外；触发 tick 的均值可以暴露被全体均值或 P95 隐藏的同步尖峰，
+它不等于技能函数的独立耗时，也不代表线上触发概率。
+
 场景必须串行运行；采样器附加运行与正式计时分开。
 逐路径结果、最近提交关联、生产修复与相同负载复测见
 [Mob / Petal 性能审计与修复](../../reports/world-ability-performance-2026-12-12.md)。
+
+## 回调等待与 CPU 利用率
+
+`world_callback_benchmark` 用正式 `WorldRouter` 在八张独立夹具地图运行相同计算负载，
+对比无 squad 处理器与返回空列表的 squad 处理器。两者游戏判定相同，后者经过正式同步回调派发。
+每图两只不同主人召唤物在昂贵 Honey 判定之前验证已有目标，每 tick 恰好触发四次 squad 查询。
+回调没有数据库或 I/O，便于识别按地图顺序等待造成的并行损失。
+
+```sh
+cmake --build build/performance --target world_callback_benchmark --parallel 4
+
+# 这四条命令串行执行，并重复三轮；不要同时运行其他基准。
+build/performance/world_callback_benchmark --threads 1 --callbacks 0
+build/performance/world_callback_benchmark --threads 1 --callbacks 1
+build/performance/world_callback_benchmark --threads 8 --callbacks 0
+build/performance/world_callback_benchmark --threads 8 --callbacks 1
+```
+
+默认每图 2,000 个 Baby Ant、32 个远处 Honey，预热 10、测量 100 tick。
+`--worlds 1..8`、`--background 0..4000`、`--honey 1..128` 可改变负载；
+`--threads 0..64` 与正式 Router 口径一致。基准逐 tick 校验实体数，并检查总回调次数。
+JSON 输出 `meanMs`、`cpuMeanMs`、`effectiveCores`、`p95Ms`、`maxMs` 和最终 `worldDigests`；
+相同步数的四种配置应该具有完全相同的各图摘要。
+`effectiveCores = 进程 CPU 总时间 / 模拟墙钟总时间`，包含 worker 和调用线程。
+它是单进程有效用核估计，受调度、核性能与屏障影响，不等于系统 CPU 使用率。
+
+剩余技能热点、密集 Web、回调等待和真实地图的分阶段 CPU 实测见
+[Tick 热点与 CPU 利用率审计](../../reports/world-tick-hotpaths-audit-2026-12-12.md)。

@@ -20,6 +20,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -453,6 +454,11 @@ struct PetalSlotStatus {
   bool disabled{};
 };
 
+struct PickupRequest {
+  core::AccountId account;
+  const DroppedItem* drop;
+};
+
 struct MobDefeat {
   core::AccountId account;
   Mob kind;
@@ -550,12 +556,26 @@ class WorldInstance {
   [[nodiscard]] int absorb_charges(core::LifeId life) const;
   void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
   void set_combat_rules(const CombatRules& rules);
+  using DefeatBatch = std::function<bool(std::span<const MobDefeat>)>;
+  using PickupBatch = std::function<std::vector<bool>(std::span<const PickupRequest>)>;
+  void set_reward_batches(DefeatBatch defeats, PickupBatch pickups) {
+    defeat_batch_ = std::move(defeats);
+    pickup_batch_ = std::move(pickups);
+  }
   using MobDefeatHandler = std::function<bool(const MobDefeat&)>;
   void set_mob_defeat_handler(MobDefeatHandler handler) {
     mob_defeat_handler_ = std::move(handler);
   }
   using SquadHandler = std::function<std::vector<core::AccountId>(core::AccountId)>;
-  void set_squad_handler(SquadHandler handler) { squad_handler_ = std::move(handler); }
+  void set_squad_handler(SquadHandler handler) {
+    squad_handler_ = std::move(handler);
+    squad_snapshot_ = false;
+  }
+  // The supplied reader must only access data frozen before the router step.
+  void set_squad_snapshot_reader(SquadHandler reader) {
+    squad_handler_ = std::move(reader);
+    squad_snapshot_ = true;
+  }
   using DropMultiplierHandler = std::function<std::uint32_t(core::AccountId)>;
   void set_drop_multiplier_handler(DropMultiplierHandler handler) {
     drop_multiplier_handler_ = std::move(handler);
@@ -809,7 +829,7 @@ class WorldInstance {
                                double radius_scale = 1.0, core::QuadTree* index = nullptr);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
-  void rebuild_index(bool include_dead) const;
+  void rebuild_index();
   std::optional<core::Vec2> available_spawn(core::AccountId account = {}) const;
   std::optional<core::Vec2> safe_near(core::Vec2 center, double radius,
                                       const MapShape* region = nullptr,
@@ -859,9 +879,16 @@ class WorldInstance {
   std::vector<DamageEvent> pending_health_;
   std::map<core::EntityId, std::map<core::AccountId, double>> contributions_;
   std::map<core::EntityId, DamageEvent> last_damage_;
+  DefeatBatch defeat_batch_;
+  PickupBatch pickup_batch_;
   PickupHandler pickup_handler_;
   MobDefeatHandler mob_defeat_handler_;
   SquadHandler squad_handler_;
+  bool squad_snapshot_{};
+  std::vector<core::AccountId> squad_for(core::AccountId account) const {
+    if (squad_snapshot_) return squad_handler_(account);
+    return external_call([&] { return squad_handler_(account); });
+  }
   DropMultiplierHandler drop_multiplier_handler_;
   BaseDropMultiplierHandler base_drop_multiplier_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;
@@ -871,7 +898,17 @@ class WorldInstance {
   std::uint64_t event_sequence_{};
   double elapsed_{};
   enum class InterestIndex { unavailable, pending, current };
-  mutable core::QuadTree entity_index_;
+  core::QuadTree entity_index_;
+  // Post-step AOI is read-only until the next mutation. Store each center once,
+  // including off-map bodies clamped into the outer cells.
+  struct InterestGrid {
+    static constexpr std::size_t width = 48;
+    std::vector<std::vector<core::EntityId>> cells{width * width};
+    double padding{};
+    void rebuild(const WorldInstance& world);
+    static std::size_t cell(double value, double low, double high);
+  };
+  mutable std::optional<InterestGrid> interest_grid_;
   mutable InterestIndex interest_index_state_{InterestIndex::unavailable};
   struct SpawnSlot {
     const MapSpawnArea* area{};

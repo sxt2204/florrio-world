@@ -1315,10 +1315,21 @@ void WorldInstance::update_knockback(double dt) {
   }
 }
 void WorldInstance::commit_mob_defeats() {
-  if (!mob_defeat_handler_ || elapsed_ < next_defeat_commit_) {
+  if ((!mob_defeat_handler_ && !defeat_batch_) || elapsed_ < next_defeat_commit_) {
     return;
   }
   while (!pending_mob_defeats_.empty()) {
+    if (defeat_batch_) {
+      const auto count = std::min<std::size_t>(128, pending_mob_defeats_.size());
+      const auto end = pending_mob_defeats_.begin() + static_cast<std::ptrdiff_t>(count);
+      const std::vector<MobDefeat> batch(pending_mob_defeats_.begin(), end);
+      if (!external_call([&] { return defeat_batch_(batch); })) {
+        next_defeat_commit_ = elapsed_ + 0.5;
+        return;
+      }
+      pending_mob_defeats_.erase(pending_mob_defeats_.begin(), end);
+      continue;
+    }
     if (!external_call([&] { return mob_defeat_handler_(pending_mob_defeats_.front()); })) {
       next_defeat_commit_ = elapsed_ + 0.5;
       return;
@@ -1391,13 +1402,43 @@ void WorldInstance::update_drops(double dt) {
 
 void WorldInstance::collect_drops() {
   std::vector<core::EntityId> collected;
+  std::vector<PickupRequest> requests;
+  const auto flush = [&] {
+    if (requests.empty()) return;
+    std::vector<bool> results;
+    try {
+      results = external_call([&] {
+        if (pickup_batch_) return pickup_batch_(requests);
+        const auto& request = requests.front();
+        return std::vector<bool>{pickup_handler_(request.account, *request.drop)};
+      });
+    } catch (const std::exception&) {
+      // An unconfirmed transaction must leave the original drop available for retry.
+    }
+    for (std::size_t i = 0; i < requests.size(); ++i) {
+      const auto [account, item] = requests[i];
+      const auto& drop = *item;
+      const auto& player = players_.records().at(account);
+      if (i < results.size() && results[i]) {
+        record("pickup", drop.entity, player.life, drop.position, static_cast<double>(drop.count),
+               drop.key, player.body, account, player.life);
+        collected.push_back(drop.entity);
+      } else if (auto* value = profile(drop.entity)) {
+        value->next_action_time = elapsed_ + 0.5;
+        record("pickup-pending", drop.entity, player.life, drop.position, 0,
+               "commit-not-successful", player.body, account, player.life);
+      }
+    }
+    requests.clear();
+  };
   for (auto& drop : drops_) {
     auto* value = profile(drop.entity);
     if (value && value->lifetime > 0 && elapsed_ >= value->lifetime) {
+      flush();
       collected.push_back(drop.entity);
       continue;
     }
-    if (!pickup_handler_ || !value || value->next_action_time > elapsed_) {
+    if ((!pickup_handler_ && !pickup_batch_) || !value || value->next_action_time > elapsed_) {
       continue;
     }
     for (const auto& [account, player] : players_.records()) {
@@ -1410,28 +1451,15 @@ void WorldInstance::collect_drops() {
                   talent_stats(account).pickup) {
         continue;
       }
-      bool committed{};
-      // A retry must retain the same quantity under its durable pickup key.
       drop.pickup_attempted = true;
-      try {
-        committed = external_call([&] { return pickup_handler_(account, drop); });
-      } catch (const std::exception&) {
-        committed = false;
-      }
-      if (committed) {
-        record("pickup", drop.entity, player.life, drop.position, static_cast<double>(drop.count),
-               drop.key, player.body, account, player.life);
-        collected.push_back(drop.entity);
-      } else {
-        value->next_action_time = elapsed_ + 0.5;
-        record("pickup-pending", drop.entity, player.life, drop.position, 0,
-               "commit-not-successful", player.body, account, player.life);
-      }
+      requests.push_back({account, &drop});
+      if (!pickup_batch_ || requests.size() == 128) flush();
       // Account ordering only arbitrates contenders in the same simulation
       // tick. Durable uniqueness is enforced by the transaction handler.
       break;
     }
   }
+  flush();
   for (const auto entity : collected) {
     erase_entity(entity);
   }
@@ -1450,7 +1478,7 @@ void WorldInstance::update_spawn_areas() {
     return;
   }
 
-  rebuild_index(false);
+  rebuild_index();
   auto population = std::size_t{};
   for (const auto& slot : spawn_slots_) {
     population += slot.population;
@@ -1576,10 +1604,10 @@ std::vector<SpawnAreaStatus> WorldInstance::spawn_area_status() const {
   return result;
 }
 
-void WorldInstance::rebuild_index(bool include_dead) const {
+void WorldInstance::rebuild_index() {
   entity_index_.clear();
   for (const auto& [id, value] : profiles_) {
-    if (const auto* body = store_.find(id); body && (body->alive || include_dead)) {
+    if (const auto* body = store_.find(id); body && body->alive) {
       entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
     }
   }
@@ -1992,6 +2020,26 @@ std::vector<WorldEntityView> WorldInstance::visible_entities() const {
             [](const auto& left, const auto& right) { return left.id < right.id; });
   return result;
 }
+std::size_t WorldInstance::InterestGrid::cell(double value, double low, double high) {
+  if (high <= low) return 0;
+  return static_cast<std::size_t>(std::clamp((value - low) * width / (high - low),
+                                             0.0, static_cast<double>(width - 1)));
+}
+
+void WorldInstance::InterestGrid::rebuild(const WorldInstance& world) {
+  const auto& bounds = world.map().bounds();
+  for (auto& bucket : cells) bucket.clear();
+  padding = 0;
+  for (const auto& [id, value] : world.profiles_) {
+    const auto* body = world.store_.find(id);
+    if (!body) continue;
+    const auto x = cell(body->position.x, bounds.min_x, bounds.max_x);
+    const auto y = cell(body->position.y, bounds.min_y, bounds.max_y);
+    cells[y * width + x].push_back(id);
+    padding = std::max(padding, value.display_radius);
+  }
+}
+
 std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 center,
                                                                  double radius) const {
   const auto bounds = core::aabb_around(center, radius);
@@ -2029,16 +2077,22 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
     }
   };
   if (interest_index_state_ == InterestIndex::pending) {
-    rebuild_index(true);
+    if (!interest_grid_) interest_grid_.emplace();
+    interest_grid_->rebuild(*this);
     interest_index_state_ = InterestIndex::current;
   }
-  if (interest_index_state_ == InterestIndex::current && bounds.intersects(entity_index_.bounds())) {
-    std::vector<std::size_t> slots;
-    entity_index_.query(bounds, slots);
-    selected.reserve(slots.size());
-    for (const auto slot : slots) {
-      if (const auto* body = store_.find_slot(slot)) {
-        consider(*body);
+  if (interest_index_state_ == InterestIndex::current) {
+    const auto& grid = *interest_grid_;
+    const auto& map_bounds = map_->bounds();
+    const auto left = grid.cell(bounds.min_x - grid.padding, map_bounds.min_x, map_bounds.max_x);
+    const auto right = grid.cell(bounds.max_x + grid.padding, map_bounds.min_x, map_bounds.max_x);
+    const auto top = grid.cell(bounds.min_y - grid.padding, map_bounds.min_y, map_bounds.max_y);
+    const auto bottom = grid.cell(bounds.max_y + grid.padding, map_bounds.min_y, map_bounds.max_y);
+    for (auto y = top; y <= bottom; ++y) {
+      for (auto x = left; x <= right; ++x) {
+        for (auto id : grid.cells[y * grid.width + x]) {
+          if (const auto* body = store_.find(id)) consider(*body);
+        }
       }
     }
   } else {

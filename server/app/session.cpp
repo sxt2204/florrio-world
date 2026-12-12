@@ -547,7 +547,8 @@ double world_interest_radius(const LogicalSession& state) {
   return 4096 * (1 + state.world->player_stats(state.life).vision_delta);
 }
 std::vector<world::WorldEntityView> world_interest_entities(const LogicalSession& state,
-                                                         core::Vec2 center) {
+                                                         core::Vec2 center, PhaseDurations& phases) {
+  PhaseTimer timer{phases.aoi};
   auto entities = state.world->entities_in_interest(center, world_interest_radius(state));
   const auto interest_count = entities.size();
   // Native squad/guild minimap references need flower transforms beyond vision.
@@ -574,7 +575,8 @@ std::vector<world::WorldEntityView> world_interest_entities(const LogicalSession
   }
   return entities;
 }
-std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_region = false) {
+std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations& phases,
+                                          bool include_region) {
   state.guild_tag_projection.clear();
   std::vector<Bytes> records;
   if (include_region) {
@@ -589,13 +591,14 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   append_map_portals(state, records);
   const auto* player_body = player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world_interest_entities(state, center);
+  const auto entities = world_interest_entities(state, center, phases);
   // Allocate only entities actually selected for this view, before resolving
   // owner/source links. Reused lower slots can precede their spawning mob.
   for (const auto& entity : entities) (void)handle_for(state, entity.id);
   for (const auto& entity : entities) {
     auto entity_records = world_entity_records(state, entity);
-    records.insert(records.end(), entity_records.begin(), entity_records.end());
+    records.insert(records.end(), std::make_move_iterator(entity_records.begin()),
+                   std::make_move_iterator(entity_records.end()));
   }
   append_petal_slots(state, records);
   if (const auto* body = world->bodies().find(player->body)) {
@@ -609,7 +612,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, bool include_re
   }
   return records;
 }
-std::vector<Bytes> world_delta_records(LogicalSession& state) {
+std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& phases) {
   const auto* world = state.world;
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
@@ -618,7 +621,8 @@ std::vector<Bytes> world_delta_records(LogicalSession& state) {
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto player_position =
       player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world_interest_entities(state, player_position);
+  const auto entities = world_interest_entities(state, player_position, phases);
+  records.reserve(entities.size() + 4);
   // Allocate handles for the entire view before emitting references between
   // entities. The interest query supplies unique entities in identity order.
   struct Projection {
@@ -911,6 +915,7 @@ void Sessions::prune() {
 void Sessions::bind_identity(LogicalSession& state, const std::string& identity) {
   if (!state.identity.empty() && state.identity != identity) {
     leave_squad(state.identity);
+    state.profile_deliveries.clear();
     state.social_outbox.clear();
     state.social_projection.clear();
     state.guild_tag_projection.clear();
@@ -1005,35 +1010,71 @@ bool Sessions::commit_checkpoint(core::AccountId account,
     return false;
   }
 }
-bool Sessions::commit_pickup(core::AccountId account, const world::DroppedItem& drop) {
-  for (const auto& [token, state] : sessions_) {
-    (void)token;
-    if (state->account != account || !current(state)) {
-      continue;
-    }
-    try {
-      if (drop.count == 0 || drop.count > std::numeric_limits<std::uint32_t>::max()) {
-        return false;
-      }
-      const auto type = content::client_petal(drop.kind);
-      const auto rarity = static_cast<int>(content::client_rarity(drop.rarity));
-      for (const auto& entry : guests_.inventory(state->identity)) {
-        if (entry.type == type && entry.rarity == rarity &&
-            (drop.count > std::numeric_limits<std::uint32_t>::max() ||
-             static_cast<std::uint64_t>(entry.count) >
-                 std::numeric_limits<std::uint32_t>::max() - drop.count)) {
-          return false;
-        }
-      }
-      const auto result = guests_.pickup(state->identity, drop.key, type, rarity,
-                                         static_cast<std::int64_t>(drop.count), rules_version_);
-      return result.committed;
-    } catch (const std::exception&) {
-      // A busy/failed transaction leaves the drop available for the next tick.
-      return false;
+void Sessions::configure_rewards(world::WorldInstance& instance) {
+  instance.set_reward_batches(
+      [this](auto defeats) {
+        PhaseTimer timer{phases.database};
+        return commit_defeats(defeats);
+      },
+      [this](auto pickups) {
+        PhaseTimer timer{phases.database};
+        return commit_pickups(pickups);
+      });
+  instance.set_squad_snapshot_reader([this](core::AccountId account) {
+    const auto& snapshot = std::as_const(squad_snapshot_);
+    const auto found = snapshot.find(account);
+    return found == snapshot.end() ? std::vector<core::AccountId>{} : found->second;
+  });
+  instance.set_drop_multiplier_handler([this](auto account) {
+    PhaseTimer timer{phases.database};
+    return drop_multiplier(account);
+  });
+  instance.set_base_drop_multiplier_handler([this] {
+    PhaseTimer timer{phases.database};
+    return guests_.world_settings().base_drop_multiplier;
+  });
+  instance.set_checkpoint_handler([this](auto account, const auto& progress) {
+    PhaseTimer timer{phases.database};
+    return commit_checkpoint(account, progress);
+  });
+}
+
+void Sessions::prepare_squads() {
+  squad_snapshot_.clear();
+  for (const auto& [identity, squad] : squad_members_) {
+    if (const auto member = online(identity)) {
+      squad_snapshot_.emplace(member->account, reward_squad(member->account));
     }
   }
-  return false;
+}
+
+bool Sessions::commit_pickup(core::AccountId account, const world::DroppedItem& drop) {
+  const world::PickupRequest request{account, &drop};
+  return commit_pickups({&request, 1}).front();
+}
+
+std::vector<bool> Sessions::commit_pickups(std::span<const world::PickupRequest> requests) {
+  std::vector<store::PickupClaim> claims;
+  claims.reserve(requests.size());
+  for (const auto& [account, item] : requests) {
+    const auto identity = known_accounts_.find(account);
+    const auto found = identity == known_accounts_.end() ? by_identity_.end()
+                                                         : by_identity_.find(identity->second);
+    const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
+    if (!state || state->account != account || !item->count ||
+        item->count > std::numeric_limits<std::uint32_t>::max()) {
+      claims.emplace_back();  // Invalid claim, retaining the result position.
+      continue;
+    }
+    claims.push_back({state->identity, item->key, content::client_petal(item->kind),
+                      static_cast<int>(content::client_rarity(item->rarity)),
+                      static_cast<std::int64_t>(item->count)});
+  }
+  try {
+    return guests_.claim_pickups(claims, rules_version_);
+  } catch (const std::exception&) {
+    return std::vector<bool>(requests.size(), false);
+  }
 }
 std::uint32_t Sessions::drop_multiplier(core::AccountId account) const {
   const auto identity = known_accounts_.find(account);
@@ -1041,23 +1082,29 @@ std::uint32_t Sessions::drop_multiplier(core::AccountId account) const {
                                          : guests_.bonus(identity->second).multiplier(unix_seconds());
 }
 bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
-  const auto identity = known_accounts_.find(defeat.account);
-  if (identity == known_accounts_.end()) {
-    return true;
+  return commit_defeats({&defeat, 1});
+}
+
+bool Sessions::commit_defeats(std::span<const world::MobDefeat> defeats) {
+  std::vector<store::DefeatReward> rewards;
+  std::set<core::AccountId> recipients;
+  for (const auto& defeat : defeats) {
+    const auto identity = known_accounts_.find(defeat.account);
+    if (identity == known_accounts_.end()) continue;
+    rewards.push_back({identity->second, defeat.key, content::client_mob(defeat.kind),
+                       static_cast<std::uint8_t>(content::client_rarity(defeat.rarity)), defeat.experience});
+    recipients.insert(defeat.account);
   }
   try {
-    guests_.record_mob_defeat(identity->second, defeat.key, content::client_mob(defeat.kind),
-                              content::client_rarity(defeat.rarity), defeat.experience);
-    const auto level = world::level_from_experience(guests_.experience(identity->second));
-    for (const auto& [token, state] : sessions_) {
-      (void)token;
-      if (state->account == defeat.account && state->world && current(state)) {
-        if (router_) {
-          router_->enqueue_level(defeat.account, level);
-        } else {
-          state->world->enqueue_level(defeat.account, level);
-        }
-      }
+    guests_.record_mob_defeats(rewards);
+    for (const auto account : recipients) {
+      const auto& identity = known_accounts_.at(account);
+      const auto found = by_identity_.find(identity);
+      const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
+      if (!state || !state->world || state->account != account) continue;
+      const auto level = world::level_from_experience(guests_.experience(identity));
+      if (router_) router_->enqueue_level(account, level);
+      else state->world->enqueue_level(account, level);
     }
     return true;
   } catch (const std::exception&) {
@@ -1264,8 +1311,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       }
       state_->profile_version = sessions_.guests_.profile_version(state_->identity);
       state_->sent_profile_version = state_->profile_version;
-      state_->profile_delivery_tick =
-          sessions_.guests_.pending_pickups(state_->identity).empty() ? 0 : 1;
+      if (!sessions_.guests_.pending_pickups(state_->identity, 1).empty()) state_->track_profile(1);
       std::vector<wire::ReliableCommand> commands{
           {1, wire::identity_command(state_->identity)},
           {2, wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
@@ -1285,7 +1331,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       auto records = current_world_records(*state_);
       if (auto* world = state_->world;
           world != nullptr && state_->playing && state_->life.valid()) {
-        records = world_baseline_records(*state_, true);
+        records = world_baseline_records(*state_, sessions_.phases, true);
       }
       state_->world_tick = 1;
       state_->last_projection_tick = 1;
@@ -1746,7 +1792,7 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
           ++sent_;
           state_->profile_version = sessions_.guests_.profile_version(state_->identity);
           state_->sent_profile_version = state_->profile_version;
-          state_->profile_delivery_tick = state_->world_tick + 1;
+          state_->track_profile(state_->world_tick + 1);
           return {{codec_.encode_server(wire::reliable_frame(state_->epoch, economy_feedback))},
                   false,
                   {}};
@@ -1793,16 +1839,14 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               return entry.tick != 0 && entry.tick <= receipt.value;
             });
           }
-          if (state_->profile_delivery_tick != 0 &&
-              state_->last_confirmed_tick >= state_->profile_delivery_tick) {
-            for (const auto& pickup : sessions_.guests_.pending_pickups(state_->identity)) {
-              if (pickup.version <= state_->sent_profile_version) {
-                sessions_.guests_.acknowledge_pickup(state_->identity, pickup.key);
-              }
+          auto& deliveries = state_->profile_deliveries;
+          if (!deliveries.empty() && deliveries.front().tick <= state_->last_confirmed_tick) {
+            while (deliveries.size() > 1 && deliveries[1].tick <= state_->last_confirmed_tick) {
+              deliveries.pop_front();
             }
-            if (sessions_.guests_.pending_pickups(state_->identity).empty()) {
-              state_->profile_delivery_tick = 0;
-            }
+            const auto version = deliveries.front().version;
+            const bool more = sessions_.guests_.acknowledge_pickups_through(state_->identity, version);
+            if (!more) deliveries.pop_front();
           }
         }
         return {};
@@ -2069,6 +2113,13 @@ bool Session::prepare_rescue(Session& target) {
   world->enqueue_kill(victim->life);
   return true;
 }
+Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
+                               std::span<const Bytes> records, std::span<const Bytes> commands) {
+  PhaseTimer timer{sessions_.phases.encoding};
+  return codec_.encode_server(wire::snapshot_frame(state_->epoch, tick, state_->request_ack,
+                                                    deleted, records, commands));
+}
+
 Result Session::tick_world() {
   std::size_t retained_records{};
   std::size_t retained_bytes{};
@@ -2093,8 +2144,7 @@ Result Session::tick_world() {
     std::vector<Bytes> frames;
     append_profile_update(frames, tick);
     const std::array<Bytes, 1> clock{world_clock_record()};
-    frames.push_back(codec_.encode_server(
-        wire::snapshot_frame(state_->epoch, tick, state_->request_ack, {}, clock)));
+    frames.push_back(encode_snapshot(tick, {}, clock));
     sent_ += frames.size();
     return {std::move(frames), false, {}};
   }
@@ -2212,7 +2262,7 @@ Result Session::tick_world() {
   if (!departing && player != nullptr &&
       std::as_const(*world).bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
-      records = world_baseline_records(*state_, state_->transfer_pending);
+      records = world_baseline_records(*state_, sessions_.phases, state_->transfer_pending);
       if (state_->transfer_pending) {
         state_->receipt_floor = state_->world_tick + 1;
         commands.push_back(wire::warp_transition_command(false));
@@ -2220,7 +2270,7 @@ Result Session::tick_world() {
       state_->transfer_pending = false;
       state_->spawn_pending = false;
     } else {
-      records = world_delta_records(*state_);
+      records = world_delta_records(*state_, sessions_.phases);
       deleted.insert(deleted.end(), state_->pending_deletions.begin(),
                      state_->pending_deletions.end());
       state_->pending_deletions.clear();
@@ -2295,22 +2345,22 @@ Result Session::tick_world() {
       commands.push_back(wire::healing_number_command(pending.handle, pending.event.value));
     }
   }
-  if (!records.empty() || !deleted.empty() || !commands.empty()) {
-    state_->last_projection_tick = tick;
-    state_->pending.push_back({records, deleted, tick, commands});
-  }
   state_->event_cursor = world->event_cursor();
   // Clocks are replaced in every live snapshot, so a resume needs only the
   // retained entity changes and the next current clock, not old clock deltas.
   records.push_back(world_clock_record());
   // Like the recordings, combat commands follow the entity block in the same
   // snapshot. Its tick tag suppresses effects when the projection is replayed.
-  frames.push_back(codec_.encode_server(
-      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands)));
+  frames.push_back(encode_snapshot(tick, deleted, records, commands));
   // Retained projections replay in their original tick order. Later full
   // records use a new generation, so even a delayed old delete cannot remove
   // a slot's new occupant in the original client.
   recycle_wire_handles(*state_, deleted);
+  records.pop_back();  // Clock records are ephemeral and never replayed.
+  if (!records.empty() || !deleted.empty() || !commands.empty()) {
+    state_->last_projection_tick = tick;
+    state_->pending.push_back({std::move(records), std::move(deleted), tick, std::move(commands)});
+  }
   sent_ += frames.size();
   return {std::move(frames), false, {}};
 }
@@ -2319,18 +2369,25 @@ void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t ti
   state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   if (state_->profile_version == state_->sent_profile_version) return;
   std::vector<wire::ReliableCommand> commands;
-  for (const auto& pickup : sessions_.guests_.pending_pickups(state_->identity)) {
-    if (pickup.version > state_->sent_profile_version && pickup.version <= state_->profile_version) {
+  // An older, unacknowledged page must not hide newly committed drops.
+  constexpr std::size_t page_size = 128;
+  auto cursor = state_->sent_profile_version;
+  while (cursor < state_->profile_version) {
+    const auto page = sessions_.guests_.pending_pickups(state_->identity, page_size, cursor);
+    for (const auto& pickup : page) {
+      if (pickup.version > state_->profile_version) break;
       commands.push_back({++state_->reliable_sequence,
                           wire::pickup_notice_command(pickup.type, pickup.rarity,
                                                       static_cast<std::uint32_t>(pickup.count))});
     }
+    if (page.size() < page_size) break;
+    cursor = page.back().version;
   }
   commands.push_back({++state_->reliable_sequence,
                       wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))});
   frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
   state_->sent_profile_version = state_->profile_version;
-  state_->profile_delivery_tick = tick;
+  state_->track_profile(tick);
 }
 
 Result Session::resume_world() {
@@ -2421,20 +2478,21 @@ Result Session::resume_world() {
       auto rebuilt = current_world_records(*state_);
       if (auto* world = state_->world;
           world != nullptr && state_->playing && !state_->fixture_mode) {
-        rebuilt = world_baseline_records(*state_, true);
+        rebuilt = world_baseline_records(*state_, sessions_.phases, true);
       }
       replay.push_back(wire::snapshot_frame(
           state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt,
           reset_transition ? std::vector<Bytes>{wire::warp_transition_command(false)}
                            : std::vector<Bytes>{}));
     }
-    if (state_->profile_delivery_tick != 0) {
+    if (!state_->profile_deliveries.empty()) {
       const std::array<wire::ReliableCommand, 1> profile{{
           {++state_->reliable_sequence, wire::profile_command(stored_profile(
                                             sessions_.guests_, *state_, sessions_.router_))},
       }};
       replay.insert(replay.begin(), wire::reliable_frame(state_->epoch, profile));
-      state_->profile_delivery_tick = state_->world_tick;
+      state_->profile_deliveries.clear();
+      state_->track_profile(state_->world_tick);
     }
     // The stateful codec must see exactly the order delivered on this
     // physical socket, including the profile prepended above.
@@ -2472,8 +2530,7 @@ Result Session::tick_projection() {
       return {};
     }
     ++sent_;
-    return {{codec_.encode_server(wire::snapshot_frame(state_->epoch, ++state_->world_tick,
-                                                       state_->request_ack, {}, {}))},
+    return {{encode_snapshot(++state_->world_tick, {}, {})},
             false,
             {}};
   }
@@ -2509,8 +2566,7 @@ Result Session::tick_projection() {
     state_->pending.push_back({records, deleted, tick, commands});
     std::vector<Bytes> frames;
     append_profile_update(frames, tick);
-    frames.push_back(codec_.encode_server(wire::snapshot_frame(
-        state_->epoch, tick, state_->request_ack, deleted, records, commands)));
+    frames.push_back(encode_snapshot(tick, deleted, records, commands));
     recycle_wire_handles(*state_, deleted);
     sent_ += frames.size();
     return {std::move(frames), false, {}};
@@ -2539,16 +2595,14 @@ Result Session::tick_projection() {
     state_->last_projection_tick = tick;
     state_->pending.push_back({records, {}, tick});
     ++sent_;
-    return {{codec_.encode_server(
-                wire::snapshot_frame(state_->epoch, tick, state_->request_ack, {}, records))},
+    return {{encode_snapshot(tick, {}, records)},
             false,
             {}};
   }
   const auto tick = ++state_->world_tick;
   std::vector<Bytes> frames;
   append_profile_update(frames, tick);
-  frames.push_back(codec_.encode_server(
-      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, {}, {})));
+  frames.push_back(encode_snapshot(tick, {}, {}));
   sent_ += frames.size();
   return {std::move(frames), false, {}};
 }
@@ -2570,9 +2624,7 @@ Result Session::tick() {
     state_->last_projection_tick = tick;
     projection.tick = tick;
     recycle_wire_handles(*state_, projection.deleted);
-    result.frames.push_back(codec_.encode_server(
-        wire::snapshot_frame(state_->epoch, tick, state_->request_ack,
-                             projection.deleted, projection.records, projection.commands)));
+    result.frames.push_back(encode_snapshot(tick, projection.deleted, projection.records, projection.commands));
     state_->pending.push_back(std::move(projection));
     ++sent_;
   };
@@ -2660,8 +2712,7 @@ Result Session::project(ProjectionStep step) {
   if (step != ProjectionStep::stale) {
     state_->last_projection_tick = tick;
   }
-  auto frame = codec_.encode_server(
-      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records));
+  auto frame = encode_snapshot(tick, deleted, records);
   // Keep the committed bytes for a resume that must replay this projection.
   if (step != ProjectionStep::stale) {
     state_->pending.push_back({std::move(records), std::move(deleted), tick});
@@ -2700,7 +2751,8 @@ std::string Session::diagnostic() const {
          ",\"tick\":" + std::to_string(state.world_tick) +
          ",\"profileVersion\":" + std::to_string(state.profile_version) +
          ",\"sentProfileVersion\":" + std::to_string(state.sent_profile_version) +
-         ",\"profileDeliveryTick\":" + std::to_string(state.profile_delivery_tick) +
+         ",\"profileDeliveryTick\":" + std::to_string(state.profile_deliveries.empty()
+              ? 0 : state.profile_deliveries.back().tick) +
          ",\"eventCursor\":" + std::to_string(state.event_cursor) +
          ",\"wireEntities\":" + std::to_string(state.wire_handles.size()) +
          ",\"pendingProjections\":" + std::to_string(state.pending.size()) +

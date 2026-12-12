@@ -202,10 +202,17 @@ inline std::vector<std::uint8_t> camera_delta(std::uint32_t handle, float x, flo
 // for the recovered full-record order and its browser evidence.
 inline std::vector<std::uint8_t> position_delta(const BasicEntity& entity) {
   check_projection_entity(entity);
-  return SparseEntity(entity.handle)
-      .f32(protocol::entity_field::position_x, entity.x)
-      .f32(protocol::entity_field::position_y, entity.y)
-      .u16(protocol::entity_field::angle, entity.angle).finish();
+  // This fixed, already sorted field set is the most frequent world delta.
+  using namespace protocol::entity_field;
+  static_assert(position_x < position_y && position_y < angle);
+  Writer writer;
+  writer.reserve(24);
+  writer.u32(entity.handle).u8(protocol::entity_header::xor_mask).varuint(protocol::tags::end)
+      .varuint(position_x ^ protocol::tags::xor_mask).f32(entity.x)
+      .varuint((position_y - position_x) ^ protocol::tags::xor_mask).f32(entity.y)
+      .varuint((angle - position_y) ^ protocol::tags::xor_mask).u16(entity.angle)
+      .varuint(protocol::tags::end);
+  return writer.take();
 }
 
 inline std::vector<std::uint8_t> radius_delta(std::uint32_t handle, float radius) {
@@ -229,6 +236,7 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
     throw std::runtime_error("Oversized local world projection");
   }
   Writer deletion;
+  deletion.reserve(5 + protocol::transport::snapshot_deletion_prefix_bytes + deleted.size() * 4);
   deletion.varuint(static_cast<std::uint32_t>(deleted.size()));
   for (std::uint32_t byte = 0; byte < protocol::transport::snapshot_deletion_prefix_bytes; ++byte) {
     deletion.u8(0);
@@ -251,6 +259,7 @@ snapshot_frame(std::uint32_t epoch, std::uint32_t tick, std::uint32_t input_ack,
     }
   }
   Writer writer;
+  writer.reserve(32 + projection_bytes + protocol::transport::snapshot_trailer_bytes);
   writer.u8(protocol::transport::world_snapshot)
       .varuint(epoch)
       .varuint(tick)

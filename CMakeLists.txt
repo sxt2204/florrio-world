@@ -115,6 +115,11 @@ if(WORLD_BUILD_BENCHMARKS)
   target_compile_definitions(
     world_ability_benchmark PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
   )
+  add_executable(world_callback_benchmark tools/performance/router_callback_benchmark.cpp)
+  target_link_libraries(world_callback_benchmark PRIVATE world_server)
+  target_compile_definitions(
+    world_callback_benchmark PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
 endif()
 
 include(CTest)

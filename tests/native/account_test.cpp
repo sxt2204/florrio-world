@@ -171,6 +171,8 @@ void migration(const std::filesystem::path& path) {
   }
   execute(
       path,
+      "DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
+      "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
       "DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
       "ALTER TABLE guests DROP COLUMN is_admin;"
@@ -184,7 +186,7 @@ void migration(const std::filesystem::path& path) {
                 guests.register_account("NewAccount", "example-password").success &&
                 guests.world_settings().allow_guests &&
                 guests.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 21 &&
+                scalar(path, "PRAGMA user_version") == 22 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
             "Schema 14 migration must preserve existing accounts without inventing passwords");
   }
@@ -229,6 +231,8 @@ void drop_settings_migration(const std::filesystem::path& path) {
   }
   execute(
       path,
+      "DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
+      "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
       "ALTER TABLE world_settings DROP COLUMN base_drop_multiplier;"
       "DELETE FROM schema_migrations WHERE version>=18; PRAGMA user_version=17;");
@@ -237,7 +241,7 @@ void drop_settings_migration(const std::filesystem::path& path) {
     require(migrated.has_account(account) && migrated.is_admin(account) &&
                 migrated.world_settings().version == 1 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 21 &&
+                scalar(path, "PRAGMA user_version") == 22 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
             "Schema 17 upgrades must default to 1x and preserve policy, version and accounts");
     require(migrated.admin_update_settings(account, 1, false, 4294967295LL).committed &&
