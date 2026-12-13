@@ -476,6 +476,45 @@ std::unique_ptr<w::WorldInstance> calibration_world() {
   return result;
 }
 
+void staggered_mob_updates() {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":500,"height":100,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":32000,"maxY":6400},
+    "playableRegion":{"minX":0,"minY":0,"maxX":32000,"maxY":6400},
+    "spawn":[3000,3000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
+    "respawnAreas":[{"x":2900,"y":2900,"width":200,"height":200,"center":[3000,3000]}]
+  })");
+  w::WorldInstance world(core::WorldInstanceId(43), std::move(map), 7, content_catalog());
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world.enqueue_fixture("empty");
+  world.step(0.05);
+  // Diggers lose a fixed fraction of max health per simulated second.
+  std::vector<core::EntityId> diggers;
+  for (int i = 0; i < 8; ++i) {
+    diggers.push_back(world.spawn_mob_from_catalog(w::Mob::digger, w::Rarity::common,
+                                                    {25000.0 + i * 500, 3000}));
+  }
+  for (int i = 0; i < 8; ++i) {
+    world.step(0.05);
+    const auto updated = std::count_if(diggers.begin(), diggers.end(), [&](auto id) {
+      const auto* value = world.profile(id);
+      return value->health < value->max_health;
+    });
+    check(updated == i + 1, "each distant slot runs once across eight successive ticks");
+  }
+  world.bodies().find(player(world).body)->position = {26500, 1000};
+  const auto lifetime = content_catalog()->mob_behavior(w::Mob::digger).mechanic("lifespanSeconds");
+  for (int i = 9; i <= 10; ++i) {
+    world.step(0.05);
+    for (const auto id : diggers) {
+      const auto* value = world.profile(id);
+      check(std::abs(value->health / value->max_health - (1 - i * 0.05 / lifetime)) < 1e-10,
+            "near a live player, pending time is consumed exactly once and AI runs every tick");
+    }
+  }
+}
+
 void summons_ignore_world_structures() {
   for (const auto kind : {w::Mob::termite_mound, w::Mob::assembler}) {
     auto instance = calibration_world();
@@ -2275,6 +2314,7 @@ void desert_beetle_turn_and_nazar_mitigation() {
 int main() {
   try {
     catalog_coverage();
+    staggered_mob_updates();
     shootable_petals();
     web_ground_patch();
     mob_projectiles();

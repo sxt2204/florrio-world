@@ -161,17 +161,13 @@ void WorldInstance::update_petals(double dt) {
   }
   // Mob positions do not advance until after this ability pass. Index them
   // once so ordinary petal attraction never scans all world entities per petal.
-  core::QuadTree attraction_index(map_->bounds(), 16, 8);
   if (!petal_slots_.empty()) {
-    auto brain = mob_brains_.cbegin();
+    snapshot_grid_.clear();
     for (const auto& [id, candidate] : profiles_) {
       if (!can_attract_petals(candidate)) continue;
-      while (brain != mob_brains_.cend() && brain->first < id) ++brain;
-      const bool underground = brain != mob_brains_.cend() && brain->first == id
-          ? brain->second.underground : candidate.mob == Mob::worm;
-      if (underground) continue;
+      if (mob_underground(id)) continue;
       if (const auto* body = store_.find(id); body && body->alive) {
-        attraction_index.insert(id.slot, core::aabb_around(body->position, candidate.radius));
+        snapshot_grid_.insert(id.slot, core::aabb_around(body->position, candidate.radius));
       }
     }
   }
@@ -389,7 +385,7 @@ void WorldInstance::update_petals(double dt) {
       if (!rules) {
         return fallback;
       }
-      const auto found = rules->attributes.find(std::string(key));
+      const auto found = rules->attributes.find(key);
       return found == rules->attributes.end() ? fallback : found->second;
     };
     value->previous_position = body->position;
@@ -561,7 +557,7 @@ void WorldInstance::update_petals(double dt) {
         // the tick, and an expired entry must not postpone reacquisition.
         return cooldown == value->contact_cooldowns.end() || cooldown->second <= elapsed_;
       };
-      attraction_index.query(core::aabb_around(orbit_target, range), nearby_mobs);
+      snapshot_grid_.query(core::aabb_around(orbit_target, range), nearby_mobs);
       for (const auto entity_slot : nearby_mobs) {
         const auto* other = store_.find_slot(entity_slot);
         if (!other || !other->alive) {
@@ -1430,14 +1426,14 @@ void WorldInstance::update_petals(double dt) {
     }
   }
 
-  core::QuadTree laser_index(map_->bounds(), 16, 8);
   if (!laser_sources.empty()) {
+    snapshot_grid_.clear();
     store_.for_each([&](const sim::Body& body) {
       const auto* target = profile(body.id);
       if (body.alive && target && target->health > 0 && !mob_underground(body.id) &&
           (is_hostile_mob_body(*target) ||
            (target->kind == EntityKind::projectile && target->hostile))) {
-        laser_index.insert(body.id.slot, core::aabb_around(body.position, target->radius));
+        snapshot_grid_.insert(body.id.slot, core::aabb_around(body.position, target->radius));
       }
     });
   }
@@ -1456,10 +1452,10 @@ void WorldInstance::update_petals(double dt) {
     const auto travel = direction * beam.param("beamLength", 600);
     const auto end = start + travel;
     const double half_width = beam.param("beamHalfWidth", 2.5);
-    laser_index.query({std::min(start.x, end.x) - half_width,
-                       std::min(start.y, end.y) - half_width,
-                       std::max(start.x, end.x) + half_width,
-                       std::max(start.y, end.y) + half_width}, laser_candidates);
+    snapshot_grid_.query({std::min(start.x, end.x) - half_width,
+                          std::min(start.y, end.y) - half_width,
+                          std::max(start.x, end.x) + half_width,
+                          std::max(start.y, end.y) + half_width}, laser_candidates);
     for (const auto candidate : laser_candidates) {
       const auto* other = store_.find_slot(candidate);
       const auto* target = other ? profile(other->id) : nullptr;
@@ -1530,13 +1526,13 @@ void WorldInstance::update_petals(double dt) {
     DamageEvent event;
   };
   std::map<std::pair<core::LifeId, core::EntityId>, RadiationHit> radiation_hits;
-  core::QuadTree radiation_index(map_->bounds(), 16, 8);
   if (!radiation_sources.empty()) {
+    snapshot_grid_.clear();
     store_.for_each([&](const sim::Body& body) {
       const auto* value = profile(body.id);
       if (body.alive && value &&
           (value->kind == EntityKind::mob || value->kind == EntityKind::player)) {
-        radiation_index.insert(body.id.slot, core::aabb_around(body.position, value->radius));
+        snapshot_grid_.insert(body.id.slot, core::aabb_around(body.position, value->radius));
       }
     });
   }
@@ -1558,8 +1554,8 @@ void WorldInstance::update_petals(double dt) {
       continue;
     }
     const double damage = rate->second * petal_behavior(value->petal).param("tickScale", 1.0);
-    radiation_index.query(core::aabb_around(body->position, value->effect_radius),
-                          radiation_candidates);
+    snapshot_grid_.query(core::aabb_around(body->position, value->effect_radius),
+                         radiation_candidates);
     for (const auto candidate : radiation_candidates) {
       const auto* other = store_.find_slot(candidate);
       const auto* target = other ? profile(other->id) : nullptr;
@@ -1600,20 +1596,20 @@ void WorldInstance::update_petals(double dt) {
     apply_damage(hit.event);
     const auto* target = profile(hit.event.target);
     const auto* owner = players_.find_life(hit.event.attacker_life);
-    const auto found = mob_brains_.find(hit.event.target);
-    if (!target || !owner || found == mob_brains_.end() || !found->second.behavior) {
+    auto* found = mob_brains_.find(hit.event.target);
+    if (!target || !owner || !found || !found->behavior) {
       continue;
     }
     const bool radiation_passive = target->mob == Mob::sandstorm || target->mob == Mob::bubble ||
         target->mob == Mob::cactus || target->mob == Mob::bush || target->mob == Mob::dandelion ||
         target->mob == Mob::barrel || target->mob == Mob::rock || target->mob == Mob::sponge ||
         target->mob == Mob::ant_baby || target->mob == Mob::moth;
-    if (found->second.behavior->aggro != MobAggro::object && !radiation_passive &&
+    if (found->behavior->aggro != MobAggro::object && !radiation_passive &&
         !target->owner.valid()) {
-      found->second.aggro = true;
-      found->second.provoked = true;
-      found->second.memory_until = elapsed_ + 6;
-      found->second.target = owner->body;
+      found->aggro = true;
+      found->provoked = true;
+      found->memory_until = elapsed_ + 6;
+      found->target = owner->body;
     }
   }
 }

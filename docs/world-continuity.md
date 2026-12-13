@@ -23,17 +23,17 @@
 
 原地图的 `team`、延时、难度、密度和 force/max 原值均保留。`team=2` 的官方敌友含义、别名内部成员权重、睡眠/降频及自然消失时限尚无原服样本，不能据本地模拟计入官方一致率。NPC、召唤及分节使用已有行为/owner 管线，只有标记 `spawn_area` 的自然实体消耗该区域人口；删除召唤或投影不会释放无关区域的名额。完整活动/实例脚本属于 W4/W7。
 
-Target Dummy 是 map-only 类型，原客户端 kind=57，独立于 83 个正常 mob ID。静态英文 wiki 给出的 HP `10^10`、每 tick 回满、静止/无击退、伤害和护甲表被单列使用；Common–Super 的半径根据 `Target-Dummy` 录制改为 25、30、37.5、47.5、75、125、200、325，同时用于显示、碰撞和出生空间校验，原始 f32 与帧位置见[录制证据](protocol/evidence/target-dummy-radii.json)。普通 mob 保留各自 Common 基础半径，使用相同比例是本地规则；未录到的 Eternal/Unique 和无经济奖励仍沿用原本地配置。未猜测原件 Last/Total/DPS 专用字段。点生成不以 Rock 替代木桩，也不将木桩静默丢弃。
+Target Dummy 是 map-only 类型，原客户端 kind=57，独立于 83 个正常 mob ID。静态英文 wiki 给出的 HP `10^10`、每 tick 回满、静止/无击退、伤害和护甲表被单列使用；Common–Super 的半径根据 `Target-Dummy` 录制改为 25、30、37.5、47.5、75、125、200、325，同时用于显示、碰撞和出生空间校验，原始 f32 与帧位置见[录制证据](protocol/evidence/target-dummy-radii.json)。普通 mob 保留各自 Common 基础半径，使用相同比例是本地规则；未录到的 Eternal/Unique 按本地配置使用 18 倍半径，无经济奖励策略不变。未猜测原件 Last/Total/DPS 专用字段。点生成不以 Rock 替代木桩，也不将木桩静默丢弃。
 
 `world_continuity_test` 覆盖固定种子、无人补生、观察者离开不改变实体、重叠点阻塞、force/max、全29图和11点语义。额外以512个种子产生4096个自然样本：Ladybug 3053，Common 85、Unusual 3300、Rare 709、其余2，比较显式1:3种类权重和本地 difficulty10 分布；该统计只验证本地声明的算法，不是官方概率采样。
 
 ## 检查点与生命
 
-进度为 `map_id/checkpoint_id/tier/last_touched/death_count/eligible`。SQLite schema8 的 `world_progress` 同时保存当前地图，更新不改变经济版本。触碰后先提交持久层，再推进内存进度；提交失败保留前一检查点并记录 `checkpoint-pending`。重复停留不重复写入；同级不同点替换、低级不覆盖高级是明确的本地策略。没有证据支持的“两次复活”未写死，当前不限制次数。
+进度为 `map_id/checkpoint_id/tier/last_touched/death_count/eligible`。SQLite 的 `world_progress.map_id` 保存最后到过的主图（Garden、Desert、Ocean、Jungle 或 Hel），副图检查点仍记录自己的所属地图，更新不改变经济版本。触碰后先提交持久层，再推进内存进度；提交失败保留前一检查点并记录 `checkpoint-pending`。重复停留不重复写入；同级不同点替换、低级不覆盖高级是明确的本地策略。没有证据支持的“两次复活”未写死，当前不限制次数。
 
 普通死亡保留尸体供原死亡界面消费，清理所属花瓣/弹体和控制输入。原 Continue 请求 `continue_after_death=57` 及随后 `leave_run=43` 回到 Ready；再次 Ready 或普通 respawn 分配新 LifeId/EntityId。复活优先在当前地图、仍存在且 eligible 的检查点真实形状内找无碰撞/无玩家重叠位置；失效、异图或被阻塞时回安全出生候选；全部耗尽则保留可重试状态。新生命和跨图目标的输入都需新投影回执，旧回执和延迟输入不能控制新生命。
 
-同图物理重连重绑原身体。新 document 从服务端持久地图恢复，不信任 URL/hash。跨图携带检查点原所属地图，不把源检查点改写成目的地图中的同名点；在目的地图真正触碰新检查点后再替换。普通世界启动种子与战斗临时状态不写入档案。
+同一 document 的 Abandon 和死亡保留各图最高级检查点；在副图再次 Ready 使用本次实际入口。短暂物理断线只重绑原身体，保留生命、位置和检查点。刷新或关闭浏览器后的新 document 清除此前检查点及副图入口，主页显示最后到过的主图，Ready 后从该图出生点开始，不信任 URL/hash。跨图携带检查点原所属地图，返回已到过的地图时保留该图已有的更高级检查点。普通世界启动种子与战斗临时状态不写入档案。
 
 Yggdrasil 通过现有花瓣管线飞向同图附近尸体，消耗/回充后救援，创建新生命、满血并清理旧身体，默认保护5秒；救援距离250、寻找半径128为本地参数。`unrevivable_duration` 使用目录值，同一尸体不可重复救援，不产生拾取或经济奖励。携带 Yggdrasil 不取消自身死亡；Hel 不走普通救援。小队资格和 Hel/教程/实例特殊死亡规则由各自后续任务实现。
 

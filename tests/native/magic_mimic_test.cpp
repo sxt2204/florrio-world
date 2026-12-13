@@ -189,6 +189,50 @@ void blueberries_and_missile() {
   check(launched, "the paid Magic Missile launches after its activation delay");
 }
 
+void unique_mjolnir_contact() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::mjolnir, w::Rarity::unique};
+  auto world = make_world(loadout);
+  check(copies(*world, 0) == 1,
+        "Unique Mjolnir has one base copy instead of inheriting Fragment's three");
+  auto duplicated = make_world(loadout, {85, 90, 91, 92});
+  check(copies(*duplicated, 0) == 2,
+        "Duplicator IV adds the normal second copy to a first-slot Unique Mjolnir");
+  loadout[0] = {};
+  loadout[1] = {w::Petal::mjolnir, w::Rarity::unique};
+  auto second_slot = make_world(loadout, {85, 90, 91, 92});
+  check(copies(*second_slot, 1) == 1,
+        "Duplicator's first-slot bonus does not multiply a second-slot Unique Mjolnir");
+  const auto hammer = slot(*world, 0).entity;
+  const double damage = attribute(w::Petal::mjolnir, w::Rarity::unique, "damage_lightning");
+  check(world->profile(hammer) && near(world->profile(hammer)->damage, damage) &&
+            world->profile(hammer)->chain_bounces == 0,
+        "Unique Mjolnir reads its lightning tooltip damage without Fragment's inherited copies");
+  auto rules = world->combat_rules();
+  rules.orbit_speed = .001;
+  world->set_combat_rules(rules);
+  const auto point = world->bodies().find(hammer)->position;
+  const auto target = dummy(*world, point);
+  const auto neighbor = dummy(*world, point + core::Vec2{0, 150});
+  world->profile(target)->health = world->profile(target)->max_health = 10000000;
+  world->profile(target)->armor = 1000000;
+  world->step(.05);
+  check(near(world->profile(target)->health, 10000000 - 10 * damage) &&
+            near(world->profile(neighbor)->health, 1000000),
+        "Mjolnir deals ordinary repeated contact hits as electricity, bypassing armor without chaining");
+  check(world->profile(hammer) && near(world->profile(hammer)->health, 328050),
+        "Mjolnir remains an orbiting contact petal after striking a harmless target");
+  world->erase_entity(target);
+  const auto bubble = world->spawn_mob(w::Mob::bubble,
+      world->bodies().find(hammer)->position, 5, 10000000);
+  world->profile(bubble)->damage = 0;
+  world->profile(bubble)->armor = 0;
+  world->profile(bubble)->status.shock_until = world->elapsed() + 1;
+  world->step(.05);
+  check(near(world->profile(bubble)->health, 10000000),
+        "Bubble's lightning immunity blocks Mjolnir contact damage");
+}
+
 void sources_and_capacity() {
   w::Loadout loadout{};
   loadout[0] = {w::Petal::orb, w::Rarity::common};
@@ -818,6 +862,7 @@ int main() {
   try {
     spawn_cost_and_recharge();
     blueberries_and_missile();
+    unique_mjolnir_contact();
     sources_and_capacity();
     cotton_damage_and_order();
     eye_stick_and_bubble();

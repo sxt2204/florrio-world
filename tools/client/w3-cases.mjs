@@ -161,6 +161,47 @@ export function w3Cases({
   };
   const save = (name, value) =>
     writeFile(path.join(output, `${name}-state.json`), JSON.stringify(value, null, 2) + '\n');
+  const homePage = async (observed, map, mapType, description) => {
+    const current = await until(
+      () => session(observed.group),
+      (value) => value?.physicalConnections > 0 && value.mapId === map &&
+        !value.playing && !value.life,
+      description,
+      20000,
+    );
+    assert.equal(current.checkpoint, null, 'A fresh document retained a stale checkpoint');
+    const world = await waitWorld(
+      observed.page,
+      (value) => value.mapType === mapType && value.mapAsset && value.mapInitialized &&
+        value.viewFlags === 4 && !value.followedEntity && !value.transform &&
+        value.now - value.lastDraw < 500,
+      `${description} native background`,
+      20000,
+    );
+    await until(() => readCombatScene(observed.page),
+      scene => scene.now - (scene.labels.Ready ?? -Infinity) < 500,
+      `${description} original Ready label`);
+    return { current, world };
+  };
+  const readyAtSpawn = async (observed, home, previousLife, map, mapType) => {
+    const compiled = JSON.parse(await readFile(
+      new URL(`../../data/maps/world/${map}.compiled.json`, import.meta.url), 'utf8'));
+    await ready(observed, home.current.entityHandle);
+    const current = await until(
+      () => session(observed.group),
+      value => value?.mapId === map && value.playing && value.life && value.life !== previousLife,
+      `Ready created a fresh ${map} life`,
+    );
+    assert.equal(current.checkpoint, null, 'Ready in a fresh document restored an old checkpoint');
+    assert.ok(Math.hypot(current.bodyX - compiled.spawn[0], current.bodyY - compiled.spawn[1]) < 257,
+      `Ready in a fresh document did not use the ${map} spawn`);
+    const rendered = await waitMapScene(observed.page, mapType);
+    await until(() => readCombatScene(observed.page),
+      scene => scene.now - (scene.labels['florr.io'] ?? -Infinity) > 300 &&
+        scene.now - (scene.labels['Loading...'] ?? -Infinity) > 300,
+      'Original title finished fading after document refresh');
+    return { current, rendered };
+  };
 
   const result = Object.fromEntries(
     MAPS.map(([map, mapType]) => [
@@ -732,6 +773,7 @@ export function w3Cases({
         'Original input controls the reconnected portal life',
         20000,
       );
+      assert.equal(reattached.life, beforeDisconnect.life);
       await observed.page.mouse.move(640, 450);
       await waitMapScene(observed.page, 1);
       assert.equal((await readPortalScene(observed.page)).portals.length, 6);
@@ -759,8 +801,58 @@ export function w3Cases({
         'Reconnect cleared the native curtain onto a visible destination flower',
       );
       assert.equal(resumed.portals.length, 1);
-      stages.push({ stage: 'reconnect-during-fade', beforeDisconnect, reattached, fadeTransfer, interrupted, resumed });
+      stages.push({ stage: 'reconnect-during-fade', beforeDisconnect, reattached,
+        fadeTransfer, interrupted, resumed });
       await capture(observed, 'W3-portals-reconnected');
+
+      await fixture(observed, 'empty');
+      const submapBefore = await session(observed.group);
+      assert.equal(submapBefore.mapId, 'training_grounds',
+        'Brief reconnect must retain the destination submap');
+      const submapAbandon = await toolbarButton(observed, 'Abandon game');
+      await observed.page.mouse.click(submapAbandon.x, submapAbandon.y, { delay: 60 });
+      await waitWorld(observed.page,
+        world => world.mapType === 0 && world.viewFlags === 4 && !world.followedEntity,
+        'Submap Abandon retained its home background');
+      const submapHome = await session(observed.group);
+      assert.equal(submapHome.playing, false);
+      await ready(observed, submapHome.entityHandle);
+      const submapReentered = await until(
+        () => session(observed.group),
+        value => value?.mapId === 'training_grounds' && value.playing && value.life &&
+          value.life !== submapBefore.life,
+        'Ready created a new submap life at its actual entrance',
+      );
+      assert.ok(Math.hypot(submapReentered.bodyX - before.portals[0].x,
+        submapReentered.bodyY - before.portals[0].y) < 257,
+      'Submap Abandon respawned away from its ingress');
+      await waitMapScene(observed.page, 0);
+      await capture(observed, 'W3-portals-submap-reentry');
+      stages.push({ stage: 'submap-abandon-reentry', submapBefore, submapHome, submapReentered });
+
+      const previousGroup = observed.group;
+      const identity = await observed.page.evaluate(() => localStorage.getItem('cp6_player_id'));
+      await observed.page.reload({ waitUntil: 'load' });
+      await guest(observed);
+      const replacement = await until(state,
+        value => sessions(value).some(current => current.group !== previousGroup &&
+          current.physicalConnections > 0 && current.currentController),
+        'Refresh identified a replacement document');
+      observed.group = sessions(replacement).find(current =>
+        current.group !== previousGroup && current.physicalConnections > 0 &&
+        current.currentController).group;
+      assert.equal(await observed.page.evaluate(() => localStorage.getItem('cp6_player_id')),
+        identity, 'Submap refresh changed the account');
+      const refreshedHome = await homePage(
+        observed, 'garden', 1, 'Submap refresh returned to the last main-map background');
+      await capture(observed, 'W3-portals-submap-refreshed-home');
+      const refreshed = await readyAtSpawn(
+        observed, refreshedHome, submapReentered.life, 'garden', 1);
+      stages.push({ stage: 'submap-document-refresh', previousGroup, refreshedHome, refreshed });
+      await capture(observed, 'W3-portals-submap-refreshed');
+
+      await post(`transfer?group=${observed.group}&map=training_grounds&warp=to_garden&operation=portal-leave-source`);
+      await waitMapScene(observed.page, 0);
       const abandon = await toolbarButton(observed, 'Abandon game');
       stages.push({ stage: 'abandon-control', abandon });
       await observed.page.mouse.move(640, 450);
@@ -858,12 +950,19 @@ export function w3Cases({
           20000,
         );
         const recovered = await waitMapScene(observed.page, type, { timeout: 20000 });
-        const recoveredLife = (await session(observed.group)).life;
-        const repeated = await until(
-          () => post(`transfer?group=${observed.group}&map=${map}&operation=${key}`),
-          (operation) => operation.status === 'completed',
+        const receipts = await until(
+          state,
+          value => value.transfers.some(
+            operation => operation.operation === key && operation.status === 'completed'),
           `destination receipt completed ${map}`,
         );
+        const receipt = receipts.transfers.find(operation => operation.operation === key);
+        const recoveredLife = (await session(observed.group)).life;
+        assert.equal(recoveredLife, receipt.destinationLife,
+          'Reconnect replaced the committed transfer life');
+        const repeated = await post(
+          `transfer?group=${observed.group}&map=${map}&operation=${key}`);
+        assert.equal(repeated.status, 'completed');
         assert.equal(repeated.replayed, true);
         assert.equal(
           (await session(observed.group)).life,
@@ -877,7 +976,7 @@ export function w3Cases({
             .filter((entity) => entity.kind === 'player').length,
           1,
         );
-        interrupted.push({ committed, repeated, recovered });
+        interrupted.push({ committed, receipt, repeated, recovered });
       }
       await capture(observed, 'W3-transfer-reconnect');
       await save('W3-transfer-reconnect', {

@@ -26,6 +26,7 @@
     "test:wearables": "node tools/client/wearables-test.mjs",
     "test:economy": "node tools/client/economy-test.mjs",
     "test:bonus": "node tools/client/bonus-test.mjs",
+    "test:settings": "node tools/client/settings-test.mjs",
     "probe:bonus": "node tools/client/bonus-protocol-probe.mjs",
     "test:talents": "node tools/client/talents-test.mjs",
     "test:rotation": "node tools/client/rotation-test.mjs",

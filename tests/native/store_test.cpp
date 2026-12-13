@@ -142,8 +142,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 22 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 22 &&
+  require(inspect.scalar("PRAGMA user_version") == 23 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 23 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -166,7 +166,7 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
   Database control(path);
   control.execute("DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
                   "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
-                  "DELETE FROM schema_migrations WHERE version=22; PRAGMA user_version=21;");
+                  "DELETE FROM schema_migrations WHERE version>=22; PRAGMA user_version=21;");
   Guests guests(path);
   const auto migrated = guests.pending_pickups(first);
   require(migrated.size() == 1 && migrated.front().key == "pending" &&
@@ -816,6 +816,135 @@ void saved_loadouts(const std::filesystem::path& path) {
           "Saved loadouts, zoom, auto-save, selection and their request ledger survive restart");
 }
 
+void native_preferences(const std::filesystem::path& path) {
+  using Fields = std::map<std::uint32_t, std::vector<std::uint8_t>>;
+  const Fields original{{3, {1}}, {4, {5, 'e', 'n', '_', 'U', 'S'}},
+                        {11, {1}}, {12, {0}}, {26, {0, 255, 0, 128}}, {27, {}}};
+  auto expected = original;
+  expected[11] = {0};
+  expected[12] = {1};
+  std::string token;
+  std::uint64_t version{};
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    const auto other = guests.identify("").token;
+    require(guests.settings(token).extra_fields.empty() &&
+                !guests.settings(token).hide_other_petals,
+            "New accounts have no fabricated native preferences");
+    require(guests.save_settings(token, "native", {}, std::nullopt, std::nullopt, original)
+                    .committed &&
+                guests.settings(token).extra_fields == original &&
+                guests.settings(token).hide_other_petals &&
+                guests.settings(other).extra_fields.empty(),
+            "Native flags, language, binary and empty fields save to their own account");
+    auto changed = original;
+    changed[11] = {0};
+    require(guests.save_settings(token, "native", {}, std::nullopt, std::nullopt, original)
+                    .replayed &&
+                guests.save_settings(token, "native", {}, std::nullopt, std::nullopt, changed)
+                        .error == "operation-conflict",
+            "Native preference replays bind the exact bytes, including false");
+    require(guests.save_settings(token, "native-change", {}, std::nullopt, std::nullopt,
+                                {{11, {0}}, {12, {1}}}).committed &&
+                guests.settings(token).extra_fields == expected &&
+                !guests.settings(token).hide_other_petals,
+            "Sparse native preference updates retain prior fields and persist a disabled toggle");
+    const auto before = guests.profile_version(token);
+    for (const Fields invalid : {Fields{{0, {0}}}, Fields{{2, {0}}}, Fields{{256, {0}}},
+                                 Fields{{11, {2}}}, Fields{{11, {}}},
+                                 Fields{{26, std::vector<std::uint8_t>(4097)}}}) {
+      require(guests.save_settings(token, "invalid-native", {}, std::nullopt, std::nullopt,
+                                  invalid).error == "invalid-settings",
+              "Invalid native fields must be rejected before mutation");
+    }
+    require(guests.profile_version(token) == before &&
+                guests.settings(token).extra_fields == expected &&
+                guests.save_settings("unknown", "native", {}, std::nullopt, std::nullopt,
+                                     original).error == "unknown-account",
+            "Invalid or unknown-account saves cannot change existing preferences");
+    Database fault(path);
+    fault.execute("CREATE TRIGGER fail_native_settings BEFORE INSERT ON economy_operations "
+                  "BEGIN SELECT RAISE(ABORT,'injected native settings failure'); END;");
+    bool failed{};
+    try {
+      (void)guests.save_settings(token, "native-rollback", {{0, {}, 2}}, false, false, original);
+    } catch (const std::runtime_error&) {
+      failed = true;
+    }
+    require(failed && guests.settings(token).extra_fields == expected &&
+                guests.settings(token).auto_save && guests.settings(token).loadouts.empty() &&
+                guests.profile_version(token) == before,
+            "Ledger failure rolls back raw preferences, flags, presets and profile version");
+    fault.execute("DROP TRIGGER fail_native_settings;");
+    const auto bounded = guests.identify("").token;
+    require(guests.save_settings(bounded, "large-a", {}, std::nullopt, std::nullopt,
+                                {{30, std::vector<std::uint8_t>(4096)}}).committed &&
+                guests.save_settings(bounded, "large-b", {}, std::nullopt, std::nullopt,
+                                     {{31, std::vector<std::uint8_t>(4096)}}).committed &&
+                guests.save_settings(bounded, "too-large", {}, false, std::nullopt,
+                                     {{32, {1}}}).error == "invalid-settings" &&
+                guests.settings(bounded).extra_fields.size() == 2 &&
+                guests.settings(bounded).auto_save,
+            "Merged native settings enforce the aggregate byte bound and roll back other changes");
+    Fields many;
+    for (std::uint32_t tag = 40; tag < 104; ++tag) many[tag] = {};
+    const auto counted = guests.identify("").token;
+    require(guests.save_settings(counted, "many", {}, std::nullopt, std::nullopt, many).committed &&
+                guests.save_settings(counted, "too-many", {}, std::nullopt, std::nullopt,
+                                     {{104, {}}}).error == "invalid-settings" &&
+                guests.settings(counted).extra_fields == many,
+            "Sparse native settings cannot exceed the merged field-count bound");
+    require(fault.scalar("SELECT count(*) FROM player_setting_fields "
+                         "WHERE tag=27 AND typeof(value)='blob' AND length(value)=0") == 1,
+            "Empty native values remain BLOBs rather than SQL NULL");
+    version = guests.profile_version(token);
+  }
+  florr::store::Guests reopened(path);
+  require(reopened.settings(token).extra_fields == expected &&
+              !reopened.settings(token).hide_other_petals &&
+              reopened.profile_version(token) == version &&
+              reopened.save_settings(token, "native", {}, std::nullopt, std::nullopt, original)
+                  .replayed,
+          "All native settings and their replay ledger survive reopening the database");
+}
+
+void native_preferences_migration(const std::filesystem::path& path) {
+  std::string token;
+  std::uint64_t version{};
+  const florr::store::SavedLoadout preset{1, {{0, 5, 0}}, .75f};
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    require(guests.save_settings(token, "old-preset", {preset}, false, true).committed,
+            "Cannot prepare pre-migration loadout");
+    auto social = guests.social_settings(token);
+    social.auto_join_squads = false;
+    require(guests.save_social_settings(token, social), "Cannot prepare pre-migration social settings");
+    version = guests.profile_version(token);
+  }
+  {
+    Database old(path);
+    old.execute("DROP TABLE player_setting_fields;"
+                "DELETE FROM schema_migrations WHERE version=23; PRAGMA user_version=22;");
+  }
+  florr::store::Guests migrated(path);
+  const auto settings = migrated.settings(token);
+  require(migrated.identify(token).restored && migrated.profile_version(token) == version &&
+              settings.loadouts == std::vector<florr::store::SavedLoadout>{preset} &&
+              !settings.auto_save && settings.auto_activate_bonus &&
+              settings.extra_fields.empty() && !settings.hide_other_petals &&
+              !migrated.social_settings(token).auto_join_squads &&
+              migrated.save_settings(token, "native-after-upgrade", {}, std::nullopt,
+                                     std::nullopt, {{11, {1}}}).committed &&
+              migrated.settings(token).hide_other_petals,
+          "Schema 22 upgrades preserve old preferences and enable raw native settings");
+  Database inspect(path);
+  require(inspect.scalar("PRAGMA user_version") == 23 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=23") == 1,
+          "Native settings migration commits its version and checksum once");
+}
+
 void visited_maps_migration(const std::filesystem::path& path) {
   std::string token;
   {
@@ -847,7 +976,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 22 &&
+  require(inspect.scalar("PRAGMA user_version") == 23 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -924,6 +1053,8 @@ int main() {
     world_progress_restart(temporary.path / "world-progress.sqlite");
     visited_maps_migration(temporary.path / "visited-migration.sqlite");
     saved_loadouts(temporary.path / "saved-loadouts.sqlite");
+    native_preferences(temporary.path / "native-settings.sqlite");
+    native_preferences_migration(temporary.path / "native-settings-migration.sqlite");
     mob_experience(temporary.path / "progression.sqlite");
     equipment_and_crafting(temporary.path / "economy.sqlite");
     batch_crafting(temporary.path / "batch-craft.sqlite");

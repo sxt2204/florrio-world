@@ -1,10 +1,10 @@
 #pragma once
 
+#include "world/behavior_parameters.hpp"
 #include "world/catalog_types.hpp"
 
 #include <array>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -145,7 +145,7 @@ struct MobBehavior {
   MobSpeedClass speed{MobSpeedClass::moderate};
   std::vector<MobAbility> abilities;
   std::vector<MobDefenseKind> defenses;
-  std::map<std::string, double, std::less<>> mechanics;
+  MobParameters mechanics;
   Mob segment_body{Mob::none};
   int segment_count{};
   Mob carry_mob{Mob::none};
@@ -159,7 +159,9 @@ struct MobBehavior {
 
   [[nodiscard]] bool has(MobAbilityKind kind) const;
   [[nodiscard]] bool defends(MobDefenseKind kind) const;
-  [[nodiscard]] double mechanic(std::string_view key, double fallback = 0) const;
+  [[nodiscard]] double mechanic(MobParameters::Key key, double fallback = 0) const {
+    return mechanics.find(key).value_or(fallback);
+  }
   [[nodiscard]] const MobAbility* ability(MobAbilityKind kind) const;
 };
 
@@ -230,13 +232,15 @@ struct PetalBehavior {
   PetalBuff buff;
   std::string summon_mob;
   Mob summon_kind{Mob::none};
-  std::map<std::string, double, std::less<>> params;
+  PetalParameters params;
   std::string summary;
   std::string notes;
   std::vector<std::string> evidence;
   std::vector<std::string> unknowns;
 
-  [[nodiscard]] double param(std::string_view key, double fallback = 0) const;
+  [[nodiscard]] double param(PetalParameters::Key key, double fallback = 0) const {
+    return params.find(key).value_or(fallback);
+  }
   [[nodiscard]] bool activated(bool attacking, bool defending, bool injured) const;
 };
 

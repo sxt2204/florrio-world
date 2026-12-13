@@ -32,6 +32,17 @@ enum class CatalogStatus {
 };
 
 namespace detail {
+// Registry identities can have holes (e.g. Mob 57) and need not be sorted.
+template <class Kind, std::size_t Size>
+consteval std::size_t kind_extent(const std::array<ContentIdentity<Kind>, Size>& registry) {
+  std::size_t extent = 0;
+  for (const auto& entry : registry) {
+    const auto index = static_cast<std::size_t>(entry.kind);
+    if (index >= extent) extent = index + 1;
+  }
+  return extent;
+}
+
 template <class Kind, std::size_t Size>
 [[nodiscard]] constexpr std::optional<Kind> from_client(
     const std::array<ContentIdentity<Kind>, Size>& registry, std::int64_t id) {

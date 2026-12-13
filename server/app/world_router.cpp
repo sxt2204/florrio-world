@@ -277,6 +277,10 @@ world::WorldInstance* WorldRouter::world_for(core::AccountId account) const {
 }
 void WorldRouter::remember(core::AccountId account, world::WorldInstance& world) {
   owners_[account] = &world;
+  const auto& map = world.map().map_id();
+  if (map == "garden" || map == "desert" || map == "ocean" || map == "jungle" || map == "hel") {
+    last_main_maps_[account] = map;
+  }
 }
 bool WorldRouter::restore_map(core::AccountId account, const std::string& map) {
   if (owners_.contains(account)) {
@@ -288,6 +292,26 @@ bool WorldRouter::restore_map(core::AccountId account, const std::string& map) {
   }
   remember(account, *destination);
   return true;
+}
+void WorldRouter::reset_document(core::AccountId account, const std::string& saved_map) {
+  const auto remembered = last_main_maps_.find(account);
+  const auto map = remembered != last_main_maps_.end() ? remembered->second : saved_map;
+  const bool main_map = map == "garden" || map == "desert" || map == "ocean" ||
+                        map == "jungle" || map == "hel";
+  auto* destination = main_map ? ensure_world(map) : &primary_;
+  if (!destination) destination = &primary_;
+  auto* source = world_for(account);
+  confirm_projection(account, *source);
+  source->expire_account(account);
+  for (const auto& [name, instance] : worlds_) {
+    (void)name;
+    instance->clear_checkpoint(account);
+    instance->set_reentry_point(account, std::nullopt);
+  }
+  remember(account, *destination);
+  warp_armed_[account] = false;
+  warp_lives_.erase(account);
+  warp_ingress_.erase(account);
 }
 bool WorldRouter::select_start_map(core::AccountId account, const std::string& map) {
   auto* destination = ensure_world(map);
@@ -430,7 +454,11 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
     return result;
   }
   result.phase = TransferPhase::active;
-  owners_[account] = target;
+  remember(account, *target);
+  const auto& map = target->map().map_id();
+  const bool main_map = map == "garden" || map == "desert" || map == "ocean" ||
+                        map == "jungle" || map == "hel";
+  target->set_reentry_point(account, main_map ? std::nullopt : std::optional{*reserved});
   warp_armed_[account] = false;
   result.destination_life = target->players().find_account(account)->life;
   warp_lives_[account] = result.destination_life;
@@ -505,7 +533,7 @@ void WorldRouter::step(double dt) {
         warp_ingress_.erase(account);
         continue;
       }
-      owners_[account] = instance;
+      remember(account, *instance);
       if (warp_lives_[account] != player.life) {
         warp_lives_[account] = player.life;
         warp_armed_[account] = false;

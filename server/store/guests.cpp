@@ -45,6 +45,11 @@ struct Statement {
   void real(sqlite3* db, int index, double number) {
     check(sqlite3_bind_double(value, index, number), db);
   }
+  void blob(sqlite3* db, int index, const std::vector<std::uint8_t>& bytes) {
+    const void* data = bytes.empty() ? static_cast<const void*>("") : bytes.data();
+    check(sqlite3_bind_blob(value, index, data,
+                            static_cast<int>(bytes.size()), SQLITE_TRANSIENT), db);
+  }
   int step(sqlite3* db) {
     const auto rc = sqlite3_step(value);
     check(rc, db);
@@ -326,6 +331,13 @@ constexpr char migration_22[] =
     "WHERE id=operation_id) WHERE delivered=0;"
     "CREATE INDEX pickup_pending_account ON pickup_outbox(account,profile_version) WHERE delivered=0;";
 
+constexpr char migration_23[] =
+    "CREATE TABLE IF NOT EXISTS player_setting_fields("
+    "account TEXT NOT NULL REFERENCES profiles(account),"
+    "tag INTEGER NOT NULL CHECK(tag BETWEEN 1 AND 255 AND tag<>2),"
+    "value BLOB NOT NULL CHECK(typeof(value)='blob' AND length(value)<=4096),"
+    "PRIMARY KEY(account,tag));";
+
 bool valid_bug_text(const std::string& text, std::size_t maximum, bool multiline) {
   if (!bounded_text(text, maximum)) {
     return false;
@@ -496,7 +508,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 22) {
+    if (schema > 23) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
@@ -508,7 +520,7 @@ Guests::Guests(const std::filesystem::path& path) {
       version.step(db_);
       schema = sqlite3_column_int(version.value, 0);
     }
-    if (schema > 22) {
+    if (schema > 23) {
       throw std::runtime_error("Unsupported guest database schema");
     }
     if (schema < 1) {
@@ -619,6 +631,11 @@ Guests::Guests(const std::filesystem::path& path) {
       execute(db_, migration_22);
       record_migration(db_, 22, migration_22);
       execute(db_, "PRAGMA user_version=22");
+    }
+    if (schema < 23) {
+      execute(db_, migration_23);
+      record_migration(db_, 23, migration_23);
+      execute(db_, "PRAGMA user_version=23");
     }
     migration.commit();
   } catch (...) {
@@ -1508,6 +1525,16 @@ PlayerSettings Guests::settings(const std::string& token) const {
     }
     result.loadouts.push_back(std::move(loadout));
   }
+  Statement fields(db_, "SELECT tag,value FROM player_setting_fields WHERE account=?1 ORDER BY tag");
+  fields.text(db_, 1, token);
+  while (fields.step(db_) == SQLITE_ROW) {
+    const auto tag = static_cast<std::uint32_t>(sqlite3_column_int(fields.value, 0));
+    const auto size = sqlite3_column_bytes(fields.value, 1);
+    const auto* bytes = static_cast<const std::uint8_t*>(sqlite3_column_blob(fields.value, 1));
+    auto& field = result.extra_fields[tag];
+    if (size > 0) field.assign(bytes, bytes + size);
+    if (tag == 11 && field.size() == 1) result.hide_other_petals = (field[0] & 1) != 0;
+  }
   return result;
 }
 
@@ -1612,9 +1639,11 @@ bool Guests::save_social_settings(const std::string& token, const SocialSettings
 EconomyResult Guests::save_settings(const std::string& token, const std::string& key,
                                     const std::vector<SavedLoadout>& loadouts,
                                     std::optional<bool> auto_save,
-                                    std::optional<bool> auto_activate_bonus) {
-  if (!bounded_text(key, 256) || loadouts.size() > 20 ||
-      (loadouts.empty() && !auto_save && !auto_activate_bonus)) {
+                                    std::optional<bool> auto_activate_bonus,
+                                    const std::map<std::uint32_t, std::vector<std::uint8_t>>&
+                                        extra_fields) {
+  if (!bounded_text(key, 256) || loadouts.size() > 20 || extra_fields.size() > 64 ||
+      (loadouts.empty() && !auto_save && !auto_activate_bonus && extra_fields.empty())) {
     return {false, false, false, 0, 0, 0, "invalid-settings"};
   }
   auto normalized = loadouts;
@@ -1624,6 +1653,16 @@ EconomyResult Guests::save_settings(const std::string& token, const std::string&
                             (auto_save ? std::to_string(*auto_save) : std::string("unchanged"));
   if (auto_activate_bonus) {
     fingerprint += ":bonus=" + std::to_string(*auto_activate_bonus);
+  }
+  std::size_t field_bytes{};
+  for (const auto& [tag, bytes] : extra_fields) {
+    field_bytes += bytes.size();
+    if (tag == 0 || tag > 255 || tag == 2 || bytes.size() > 4096 || field_bytes > 8192 ||
+        (tag == 11 && (bytes.size() != 1 || bytes[0] > 1))) {
+      return {false, false, false, 0, 0, 0, "invalid-settings"};
+    }
+    fingerprint += ":field=" + std::to_string(tag) + "," + std::to_string(bytes.size());
+    for (const auto byte : bytes) fingerprint += "," + std::to_string(byte);
   }
   std::optional<std::uint32_t> previous;
   for (auto& loadout : normalized) {
@@ -1674,6 +1713,23 @@ EconomyResult Guests::save_settings(const std::string& token, const std::string&
     update.text(db_, 1, token);
     update.integer(db_, 2, *auto_activate_bonus);
     update.step(db_);
+  }
+  for (const auto& [tag, bytes] : extra_fields) {
+    Statement update(db_, "INSERT INTO player_setting_fields(account,tag,value) VALUES(?1,?2,?3) "
+                          "ON CONFLICT(account,tag) DO UPDATE SET value=excluded.value");
+    update.text(db_, 1, token);
+    update.integer(db_, 2, tag);
+    update.blob(db_, 3, bytes);
+    update.step(db_);
+  }
+  if (!extra_fields.empty()) {
+    Statement size(db_, "SELECT count(*),coalesce(sum(length(value)),0) "
+                         "FROM player_setting_fields WHERE account=?1");
+    size.text(db_, 1, token);
+    size.step(db_);
+    if (sqlite3_column_int(size.value, 0) > 64 || sqlite3_column_int(size.value, 1) > 8192) {
+      return {false, false, false, 0, 0, 0, "invalid-settings"};
+    }
   }
   for (const auto& loadout : normalized) {
     Statement header(db_, "INSERT INTO saved_loadouts(account,loadout_index,zoom) VALUES(?1,?2,?3) "

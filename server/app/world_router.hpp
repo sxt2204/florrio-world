@@ -61,6 +61,7 @@ class WorldRouter {
   [[nodiscard]] const auto& operations() const { return operations_; }
   void remember(core::AccountId account, world::WorldInstance& world);
   bool restore_map(core::AccountId account, const std::string& map);
+  void reset_document(core::AccountId account, const std::string& saved_map);
   // The authenticated start-page session checks discovery and idle state.
   bool select_start_map(core::AccountId account, const std::string& map);
   void step(double dt);
@@ -110,6 +111,7 @@ class WorldRouter {
   std::map<std::string, std::shared_ptr<const world::GardenMap>> mound_maps_;
   std::map<core::EntityId, TermiteMound> termite_mounds_;
   std::map<core::AccountId, world::WorldInstance*> owners_;
+  std::map<core::AccountId, std::string> last_main_maps_;
   std::map<std::pair<core::AccountId, std::string>, TransferOperation> operations_;
   std::map<core::AccountId, bool> warp_armed_;
   std::map<core::AccountId, core::LifeId> warp_lives_;

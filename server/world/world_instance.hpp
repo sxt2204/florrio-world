@@ -5,6 +5,7 @@
 #include "core/spatial.hpp"
 #include "sim/authority.hpp"
 #include "sim/entity_store.hpp"
+#include "sim/entity_table.hpp"
 #include "sim/player_input.hpp"
 #include "sim/player_session.hpp"
 #include "world/behavior_types.hpp"
@@ -565,6 +566,8 @@ class WorldInstance {
   void credit_diggers(const std::map<core::AccountId, double>& contributions);
   [[nodiscard]] const CheckpointProgress* checkpoint_progress(core::AccountId account) const;
   void restore_checkpoint(core::AccountId account, const CheckpointProgress& progress);
+  void clear_checkpoint(core::AccountId account) { checkpoints_.erase(account); }
+  void set_reentry_point(core::AccountId account, std::optional<core::Vec2> position);
   using CheckpointHandler = std::function<bool(core::AccountId, const CheckpointProgress&)>;
   void set_checkpoint_handler(CheckpointHandler handler) {
     checkpoint_handler_ = std::move(handler);
@@ -744,7 +747,8 @@ class WorldInstance {
   void update_petals(double dt);
   void update_mobs(double dt);
   // Ticks between AI passes for a mob at this position. 1 means every tick.
-  [[nodiscard]] int mob_lod_stride(core::Vec2 position, const MobBrain& brain) const;
+  [[nodiscard]] unsigned mob_lod_stride(core::Vec2 position, const MobBrain& brain,
+                                        std::span<const core::Vec2> player_positions) const;
   void update_projectiles(double dt);
   void update_statuses(double dt);
   // A lazy, phase-local broad phase. Queries retain EntityStore's slot order;
@@ -854,7 +858,7 @@ class WorldInstance {
                                double radius_scale = 1.0, core::QuadTree* index = nullptr);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
-  void rebuild_index(bool bodies_only = false);
+  void rebuild_snapshot(bool bodies_only = false);
   std::optional<core::Vec2> available_spawn(core::AccountId account = {}) const;
   std::optional<core::Vec2> safe_near(core::Vec2 center, double radius,
                                       const MapShape* region = nullptr,
@@ -873,9 +877,9 @@ class WorldInstance {
   core::RngStreams rng_;
   CallbackDispatcher callback_dispatcher_;
   CombatRules combat_rules_;
-  std::map<core::EntityId, EntityProfile> profiles_;
+  sim::EntityTable<EntityProfile> profiles_;
   std::set<core::EntityId> termite_mound_ids_;
-  std::map<core::EntityId, MobBrain> mob_brains_;
+  sim::EntityTable<MobBrain> mob_brains_;
   EntityQuery* entity_query_{};
   std::map<core::LifeId, PlayerStats> stats_;
   std::map<core::LifeId, double> mana_;
@@ -886,6 +890,7 @@ class WorldInstance {
   std::map<core::AccountId, double> second_chance_ready_;
   std::map<core::AccountId, std::string> names_, pending_names_;
   std::map<core::AccountId, CheckpointProgress> checkpoints_;
+  std::map<core::AccountId, core::Vec2> reentry_points_;
   CheckpointHandler checkpoint_handler_;
   struct RescueRequest {
     core::ConnectionId rescuer;
@@ -925,6 +930,7 @@ class WorldInstance {
   double elapsed_{};
   enum class InterestIndex { unavailable, pending, current };
   core::QuadTree entity_index_;
+  core::SnapshotGrid snapshot_grid_;
   // Post-step AOI is read-only until the next mutation. Store each center once,
   // including off-map bodies clamped into the outer cells.
   struct InterestGrid {

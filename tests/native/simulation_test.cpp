@@ -1,6 +1,7 @@
 #include "core/json.hpp"
 #include "sim/authority.hpp"
 #include "sim/entity_store.hpp"
+#include "sim/entity_table.hpp"
 #include "sim/replay.hpp"
 #include "sim/state_digest.hpp"
 #include "world/instances.hpp"
@@ -59,6 +60,23 @@ void entity_generations() {
   const auto foreign = other.insert(core::LifeId(9), {0, 0});
   check(store.find(foreign) == nullptr, "foreign world identity does not resolve");
   check(!store.erase(foreign), "foreign world identity cannot erase");
+  sim::EntityTable<int> components;
+  components[first] = 42;
+  check(!components.find(foreign), "component lookup checks world identity");
+  check(components[reused] == 0, "a reused slot starts with a fresh component");
+  components.erase(first);
+  check(!components.find(first) && components.find(reused), "stale erase preserves the new life");
+  std::vector<core::EntityId> visited;
+  for (auto& [id, value] : components) {
+    visited.push_back(id);
+    if (id == reused) {
+      components[second] = 7;
+      check(components.find(reused) == &value, "directory growth preserves parent references");
+      components.erase(id);
+    }
+  }
+  check(visited == std::vector{reused, second} && components.at(second) == 7,
+        "iteration visits a new higher slot after erasing the current component");
   rejects([&] { store.insert(core::LifeId(1), {std::nan(""), 0}); },
           "non-finite spawn refused");
   rejects([] { sim::EntityStore invalid(core::WorldInstanceId(0)); },

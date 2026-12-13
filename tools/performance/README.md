@@ -74,7 +74,8 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
   或移动场景测量至少 10 tick 后仍有玩家没有移动，基准会报错退出。
 
 默认玩家在主图普通出生区聚集；`--distribute` 配合 `--all-worlds` 按地图名顺序轮流分配，
-使用正式存档恢复地图与访客入场流程。每图内部仍从出生区开始，保留自然怪物和传送门。
+使用正式访客入场流程。新会话只能从存档恢复主图，基准在 Ready 前通过 WorldRouter
+将其余访客分配到指定地图。每图内部仍从出生区开始，保留自然怪物和传送门。
 `--random-moving` 每 10..49 tick 随机改变方向和鼠标距离，沿途持续攻击；
 每个玩家的移动随机流独立于世界模拟。`--loadout starter` 使用初始配装，
 `mixed` 使用 Common Basic、Light、Missile、Pollen、Rose，经过正式库存与装备接口写入临时存档。

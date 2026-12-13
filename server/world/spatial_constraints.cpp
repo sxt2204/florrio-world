@@ -65,8 +65,8 @@ void WorldInstance::refresh_entity_query(core::EntityId entity) {
 }
 
 bool WorldInstance::mob_underground(core::EntityId entity) const {
-  const auto brain = mob_brains_.find(entity);
-  if (brain != mob_brains_.end()) return brain->second.underground;
+  auto* brain = mob_brains_.find(entity);
+  if (brain) return brain->underground;
   const auto* value = profile(entity);
   return value && value->mob == Mob::worm;
 }
@@ -230,6 +230,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
     }
   }
 
+  if (!misplaced.empty()) rebuild_snapshot();
+
   struct ContactBody {
     sim::Body* body;
     EntityProfile* profile;
@@ -239,11 +241,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
     bool ordinary_flower;
   };
   std::vector<ContactBody> bodies;
-  std::vector<std::size_t> body_by_slot(
-      profiles_.empty() ? 0 : static_cast<std::size_t>(profiles_.rbegin()->first.slot) + 1);
+  std::vector<std::size_t> body_by_slot(profiles_.slot_count());
   bodies.reserve(store_.size());
-  entity_index_.clear();
-  auto brain = mob_brains_.cbegin();
   for (auto& [id, value] : profiles_) {
     // Glass still participates in swept damage contacts, but its shard passes
     // through bodies without receiving impulses or projecting out of them.
@@ -256,11 +255,7 @@ void WorldInstance::resolve_body_collisions(double dt) {
     if (!body || !body->alive || value.health <= 0 || value.radius <= 0) {
       continue;
     }
-    while (brain != mob_brains_.cend() && brain->first < id) {
-      ++brain;
-    }
-    const auto* state =
-        brain != mob_brains_.cend() && brain->first == id ? &brain->second : nullptr;
+    const auto* state = mob_brains_.find(id);
     if (state && state->hatch_time > 0 && state->hatch_time == elapsed_) {
       continue;
     }
@@ -289,7 +284,6 @@ void WorldInstance::resolve_body_collisions(double dt) {
         });
     body_by_slot[id.slot] = bodies.size() + 1;
     bodies.push_back({body, &value, velocity, !fixed, underground, ordinary_flower});
-    entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
   }
 
   // Freeze candidate lists before any correction in this contact pass.
@@ -299,12 +293,11 @@ void WorldInstance::resolve_body_collisions(double dt) {
   for (std::size_t first = 0; first < bodies.size(); ++first) {
     const auto& entry = bodies[first];
     const auto area = core::aabb_around(entry.body->position, entry.profile->radius);
-    (void)entity_index_.any(area, [&](std::size_t slot) {
+    snapshot_grid_.for_each(area, [&](std::uint32_t slot) {
       const auto second = body_by_slot[slot];
       if (second > first + 1) {
         pool.push_back(second - 1);
       }
-      return false;
     });
     std::sort(pool.begin() + static_cast<std::ptrdiff_t>(offsets.back()), pool.end());
     offsets.push_back(pool.size());
@@ -313,15 +306,15 @@ void WorldInstance::resolve_body_collisions(double dt) {
     if (egg.profile->mob != Mob::ant_egg) {
       return false;
     }
-    const auto brain = mob_brains_.find(egg.body->id);
-    return brain != mob_brains_.end() && brain->second.summoner == queen.body->id;
+    auto* brain = mob_brains_.find(egg.body->id);
+    return brain && brain->summoner == queen.body->id;
   };
   const auto maternal_fly = [&](const ContactBody& fly, const ContactBody& garbage) {
     if (fly.profile->mob != Mob::fly || garbage.profile->mob != Mob::garbage) {
       return false;
     }
-    const auto brain = mob_brains_.find(fly.body->id);
-    return brain != mob_brains_.end() && brain->second.summoner == garbage.body->id;
+    auto* brain = mob_brains_.find(fly.body->id);
+    return brain && brain->summoner == garbage.body->id;
   };
   const auto push = [&](ContactBody& entry, core::Vec2 displacement) {
     if (!entry.dynamic) return;

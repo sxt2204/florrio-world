@@ -18,9 +18,8 @@ inline constexpr std::array<double, 8> recorded_radius_multipliers{1.0, 1.2, 1.5
   if (tier < recorded_radius_multipliers.size()) {
     return common_radius * recorded_radius_multipliers[tier];
   }
-  // Eternal/Unique were not present in this recording. Retain their existing
-  // local values rather than presenting an extrapolation as a measurement.
-  return common_radius * (1.0 + 0.15 * tier);
+  // Eternal/Unique use the configured 18x size; the recording covers Common..Super.
+  return common_radius * 18.0;
 }
 
 // Player Ant/Beetle recordings fit common radius * cbrt(wild multiplier).

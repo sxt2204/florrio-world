@@ -638,7 +638,7 @@ MobBehavior parse_mob_behavior(const core::JsonValue& object) {
           std::abs(value.as_number()) > 1e9) {
         throw core::JsonError("Mob mechanic must be a finite number: " + key);
       }
-      behavior.mechanics.emplace(key, value.as_number());
+      behavior.mechanics.set(key, value.as_number());
     }
   }
   if (const auto* carry = object.find("carry"); carry != nullptr && !carry->is_null()) {
@@ -742,7 +742,7 @@ PetalBehavior parse_petal_behavior(const core::JsonValue& object) {
           std::abs(value.as_number()) > 1e9) {
         throw core::JsonError("Petal param must be a finite number: " + key);
       }
-      behavior.params.emplace(key, value.as_number());
+      behavior.params.set(key, value.as_number());
     }
   }
   behavior.summary = optional_behavior_string(object, "summary", 512);
@@ -867,9 +867,11 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
         petal.rarities[identity.kind] = std::move(parsed);
       }
     }
-    if (!result.petal_by_kind_.emplace(petal.kind, result.petals_.size()).second) {
+    auto& index = result.petal_by_kind_[static_cast<std::size_t>(petal.kind)];
+    if (index) {
       throw core::JsonError("Duplicate catalog petal identity");
     }
+    index = result.petals_.size();
     result.petals_.push_back(std::move(petal));
   }
 
@@ -959,9 +961,11 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
         mob.rarities[identity.kind] = std::move(parsed);
       }
     }
-    if (!result.mob_by_kind_.emplace(mob.kind, result.mobs_.size()).second) {
+    auto& index = result.mob_by_kind_[static_cast<std::size_t>(mob.kind)];
+    if (index) {
       throw core::JsonError("Duplicate catalog mob identity");
     }
+    index = result.mobs_.size();
     result.mobs_.push_back(std::move(mob));
   }
 
@@ -1003,29 +1007,31 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
     if (!behavior_mobs.is_object() || behavior_mobs.size() > expected_mobs) {
       throw core::JsonError("Behavior package mobs must be a bounded object");
     }
+    if (behavior_mobs.size()) result.mob_behaviors_.resize(result.mob_by_kind_.size());
     for (const auto& [key, value] : behavior_mobs.members()) {
       const auto kind = mob_from_sid(key);
       if (!kind) {
         throw core::JsonError("Behavior package has an unknown mob sid: " + key);
       }
-      if (result.mob_by_kind_.find(*kind) == result.mob_by_kind_.end()) {
+      if (!result.find_mob(*kind)) {
         throw core::JsonError("Behavior package has an unknown mob identity: " + key);
       }
-      result.mob_behaviors_.emplace(*kind, parse_mob_behavior(value));
+      result.mob_behaviors_[static_cast<std::size_t>(*kind)] = parse_mob_behavior(value);
     }
     const auto& behavior_petals = behavior_root.at("petals");
     if (!behavior_petals.is_object() || behavior_petals.size() > expected_petals) {
       throw core::JsonError("Behavior package petals must be a bounded object");
     }
+    if (behavior_petals.size()) result.petal_behaviors_.resize(result.petal_by_kind_.size());
     for (const auto& [key, value] : behavior_petals.members()) {
       const auto kind = petal_from_sid(key);
       if (!kind) {
         throw core::JsonError("Behavior package has an unknown petal sid: " + key);
       }
-      if (result.petal_by_kind_.find(*kind) == result.petal_by_kind_.end()) {
+      if (!result.find_petal(*kind)) {
         throw core::JsonError("Behavior package has an unknown petal identity: " + key);
       }
-      result.petal_behaviors_.emplace(*kind, parse_petal_behavior(value));
+      result.petal_behaviors_[static_cast<std::size_t>(*kind)] = parse_petal_behavior(value);
     }
   }
   return result;
@@ -1040,13 +1046,15 @@ std::size_t WorldCatalog::exported_mob_count() const {
 std::size_t WorldCatalog::gap_mob_count() const { return mobs_.size() - exported_mob_count(); }
 
 const PetalDefinition* WorldCatalog::find_petal(Petal kind) const {
-  const auto found = petal_by_kind_.find(kind);
-  return found == petal_by_kind_.end() ? nullptr : &petals_[found->second];
+  const auto index = static_cast<std::size_t>(kind);
+  if (index >= petal_by_kind_.size() || !petal_by_kind_[index]) return nullptr;
+  return &petals_[*petal_by_kind_[index]];
 }
 
 const MobDefinition* WorldCatalog::find_mob(Mob kind) const {
-  const auto found = mob_by_kind_.find(kind);
-  return found == mob_by_kind_.end() ? nullptr : &mobs_[found->second];
+  const auto index = static_cast<std::size_t>(kind);
+  if (index >= mob_by_kind_.size() || !mob_by_kind_[index]) return nullptr;
+  return &mobs_[*mob_by_kind_[index]];
 }
 
 const PetalDefinition& WorldCatalog::petal(Petal kind) const {
@@ -1067,26 +1075,26 @@ const MobDefinition& WorldCatalog::mob(Mob kind) const {
 
 const MobBehavior& WorldCatalog::mob_behavior(Mob kind) const {
   static const MobBehavior empty{};
-  const auto found = mob_behaviors_.find(kind);
-  return found == mob_behaviors_.end() ? empty : found->second;
+  const auto index = static_cast<std::size_t>(kind);
+  return index < mob_behaviors_.size() ? mob_behaviors_[index] : empty;
 }
 
 const PetalBehavior& WorldCatalog::petal_behavior(Petal kind) const {
   static const PetalBehavior empty{};
-  const auto found = petal_behaviors_.find(kind);
-  return found == petal_behaviors_.end() ? empty : found->second;
+  const auto index = static_cast<std::size_t>(kind);
+  return index < petal_behaviors_.size() ? petal_behaviors_[index] : empty;
 }
 
 std::size_t WorldCatalog::defined_mob_behaviors() const {
   return static_cast<std::size_t>(std::count_if(
       mob_behaviors_.begin(), mob_behaviors_.end(),
-      [](const auto& entry) { return entry.second.defined; }));
+      [](const auto& entry) { return entry.defined; }));
 }
 
 std::size_t WorldCatalog::defined_petal_behaviors() const {
   return static_cast<std::size_t>(std::count_if(
       petal_behaviors_.begin(), petal_behaviors_.end(),
-      [](const auto& entry) { return entry.second.defined; }));
+      [](const auto& entry) { return entry.defined; }));
 }
 
 }  // namespace florr::world

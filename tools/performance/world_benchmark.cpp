@@ -163,8 +163,8 @@ struct Client {
   double distance{};
   Nanoseconds receive_elapsed{};
 
-  Client(app::Sessions& sessions, florr::store::Guests& guests, const std::string& map,
-         const Options& opts, std::size_t index)
+  Client(app::WorldRouter& router, app::Sessions& sessions, florr::store::Guests& guests,
+         const std::string& map, const Options& opts, std::size_t index)
       : session(sessions), movement_rng(opts.seed + index * 0x9e3779b97f4a7c15ULL) {
     const auto token = guests.identify("").token;
     guests.ensure_starter(token);
@@ -199,6 +199,15 @@ struct Client {
                            .bytes;
     observe(send(hello));
     acknowledge();
+    // A new document only restores main maps. Place distributed benchmark
+    // clients on the other active maps before Ready and sync their home state.
+    if (opts.distribute && session.active_world() && session.active_world()->map().map_id() != map) {
+      if (!router.select_start_map(session.account(), map)) {
+        throw std::runtime_error("Could not select benchmark map " + map);
+      }
+      observe(session.tick());
+      acknowledge();
+    }
     if (!session.active_world() || session.active_world()->map().map_id() != map) {
       throw std::runtime_error("Benchmark player entered the wrong map");
     }
@@ -364,7 +373,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   }
   for (std::size_t i = 0; i < opts.players; ++i) {
     const auto& destination = destinations[i % destinations.size()];
-    clients.push_back(std::make_unique<Client>(sessions, guests, destination, opts, i));
+    clients.push_back(std::make_unique<Client>(router, sessions, guests, destination, opts, i));
     ++world_loads[router.find_world(destination)->id()].initial_players;
   }
   std::vector<app::Publication> projections;

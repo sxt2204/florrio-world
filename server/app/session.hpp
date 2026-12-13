@@ -62,6 +62,7 @@ struct LogicalSession {
   std::uint32_t guild_handle{}, squad_handle{};
   std::vector<core::AccountId> squad_accounts, guild_accounts;
   store::SocialSettings social_settings;
+  bool hide_other_petals{};
   std::string whisper_reply;
   double chat_credit{8};
   std::chrono::steady_clock::time_point chat_refilled{std::chrono::steady_clock::now()};

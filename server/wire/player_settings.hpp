@@ -6,7 +6,9 @@
 
 #include <cmath>
 #include <limits>
+#include <map>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace florr::wire {
@@ -26,18 +28,23 @@ struct PlayerSettings {
   std::optional<bool> squad_chat;
   std::optional<bool> guild_chat;
   std::optional<bool> auto_activate_bonus;
+  std::optional<bool> hide_other_petals;
+  std::map<std::uint32_t, std::vector<std::uint8_t>> extra_fields;
 };
 
 // Frozen original settings command uses length-prefixed fields with cumulative XOR-1
 // tags. Loadout tags are index+1; every definition has twenty descriptors and
 // the original saved zoom-slider value (including zero). Unknown outer fields
-// retain their boundary.
+// are retained byte-for-byte so native preferences survive a new document.
 inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payload) {
   Reader envelope(payload);
-  Reader fields(envelope.take(envelope.varuint()));
+  const auto length = envelope.varuint();
+  if (length > 16384) throw std::runtime_error("Oversized player settings");
+  Reader fields(envelope.take(length));
   if (!envelope.empty()) throw std::runtime_error("Trailing player settings");
   PlayerSettings result;
   std::uint32_t tag{};
+  std::size_t field_count{};
   for (;;) {
     const auto delta = fields.varuint() xor protocol::tags::xor_mask;
     if (!delta) break;
@@ -45,7 +52,12 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
       throw std::runtime_error("Player settings tag overflow");
     }
     tag += delta;
-    Reader value(fields.take(fields.varuint()));
+    if (tag > 255 || ++field_count > 80) {
+      throw std::runtime_error("Too many player settings fields");
+    }
+    const auto bytes = fields.take(fields.varuint());
+    if (bytes.size() > 4096) throw std::runtime_error("Oversized player settings field");
+    Reader value(bytes);
     if (tag == 2) {
       std::uint32_t loadout_tag{};
       for (;;) {
@@ -72,6 +84,7 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
         case 1: flag = &result.auto_activate_bonus; break;
         case 6: flag = &result.auto_join_squads; break;
         case 8: flag = &result.receive_squad_invites; break;
+        case 11: flag = &result.hide_other_petals; break;
         case 14: flag = &result.local_chat; break;
         case 15: flag = &result.whispers; break;
         case 18: flag = &result.auto_save; break;
@@ -84,6 +97,7 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
         if (enabled > 1 || !value.empty()) throw std::runtime_error("Invalid player settings boolean");
         *flag = enabled != 0;
       }
+      result.extra_fields.emplace(tag, std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
     }
   }
   if (!fields.empty()) throw std::runtime_error("Trailing player settings fields");
@@ -91,14 +105,14 @@ inline PlayerSettings parse_player_settings(std::span<const std::uint8_t> payloa
 }
 
 inline std::vector<std::uint8_t> player_settings_command(const PlayerSettings& settings) {
-  Writer fields;
-  std::uint32_t tag{};
+  auto encoded_fields = settings.extra_fields;
+  if (encoded_fields.contains(2)) throw std::runtime_error("Raw saved loadouts are not allowed");
   const auto boolean = [&](std::uint32_t next, std::optional<bool> value) {
     if (!value.has_value()) return;
-    fields.varuint((next - tag) xor protocol::tags::xor_mask).varuint(1).u8(*value ? 1 : 0);
-    tag = next;
+    encoded_fields[next] = {static_cast<std::uint8_t>(*value ? 1 : 0)};
   };
   boolean(1, settings.auto_activate_bonus);
+  boolean(11, settings.hide_other_petals);
   if (!settings.loadouts.empty()) {
     Writer loadouts;
     std::uint32_t previous{};
@@ -116,9 +130,7 @@ inline std::vector<std::uint8_t> player_settings_command(const PlayerSettings& s
       previous = next;
     }
     loadouts.varuint(protocol::tags::end);
-    fields.varuint((2u - tag) xor protocol::tags::xor_mask).varuint(static_cast<std::uint32_t>(loadouts.bytes.size()))
-        .append(loadouts.bytes);
-    tag = 2;
+    encoded_fields[2] = std::move(loadouts.bytes);
   }
   boolean(6, settings.auto_join_squads);
   boolean(8, settings.receive_squad_invites);
@@ -127,7 +139,21 @@ inline std::vector<std::uint8_t> player_settings_command(const PlayerSettings& s
   boolean(18, settings.auto_save);
   boolean(24, settings.squad_chat);
   boolean(25, settings.guild_chat);
+  // Persisted sparse fields can coexist with the nine typed flags and one
+  // structured loadout field in a server-to-client snapshot.
+  if (encoded_fields.size() > 80) throw std::runtime_error("Too many player settings fields");
+  Writer fields;
+  std::uint32_t tag{};
+  for (const auto& [next, bytes] : encoded_fields) {
+    if (next == 0 || next > 255 || bytes.size() > 4096) {
+      throw std::runtime_error("Invalid player settings field");
+    }
+    fields.varuint((next - tag) xor protocol::tags::xor_mask)
+        .varuint(static_cast<std::uint32_t>(bytes.size())).append(bytes);
+    tag = next;
+  }
   fields.varuint(protocol::tags::end);
+  if (fields.bytes.size() > 16384) throw std::runtime_error("Oversized player settings");
   return Writer{}.varuint(protocol::server_command::settings).varuint(static_cast<std::uint32_t>(fields.bytes.size()))
       .append(fields.bytes).bytes;
 }

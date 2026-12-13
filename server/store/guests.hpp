@@ -136,6 +136,8 @@ struct PlayerSettings {
   bool auto_save{true};
   std::optional<std::uint32_t> selected_loadout;
   bool auto_activate_bonus{true};
+  bool hide_other_petals{};
+  std::map<std::uint32_t, std::vector<std::uint8_t>> extra_fields;
 };
 
 struct Bonus {
@@ -283,7 +285,9 @@ class Guests {
   EconomyResult save_settings(const std::string& token, const std::string& key,
                               const std::vector<SavedLoadout>& loadouts,
                               std::optional<bool> auto_save = std::nullopt,
-                              std::optional<bool> auto_activate_bonus = std::nullopt);
+                              std::optional<bool> auto_activate_bonus = std::nullopt,
+                              const std::map<std::uint32_t, std::vector<std::uint8_t>>&
+                                  extra_fields = {});
   [[nodiscard]] Bonus bonus(const std::string& token) const;
   EconomyResult activate_bonus(const std::string& token, const std::string& key, double now);
   [[nodiscard]] SocialSettings social_settings(const std::string& token) const;

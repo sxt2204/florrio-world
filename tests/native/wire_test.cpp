@@ -484,6 +484,53 @@ void saved_loadout_settings() {
           "Nonboolean loadout auto-save accepted");
 }
 
+void native_settings_roundtrip() {
+  wire::PlayerSettings preferences;
+  preferences.hide_other_petals = true;
+  preferences.auto_save = false;
+  preferences.extra_fields = {{4, {5, 'e', 'n', '_', 'U', 'S'}},
+                              {5, {1}}, {7, {0}}, {16, {1}},
+                              {26, {0, 255, 0, 128}}};
+  preferences.loadouts.push_back({4, {}, .5f});
+  const auto command = wire::player_settings_command(preferences);
+  const auto restored = wire::parse_player_settings(
+      std::span<const std::uint8_t>(command).subspan(1));
+  require(restored.hide_other_petals == true && restored.auto_save == false &&
+              restored.loadouts.size() == 1 && restored.loadouts[0].index == 4 &&
+              restored.extra_fields.at(4) == preferences.extra_fields.at(4) &&
+              restored.extra_fields.at(7) == std::vector<std::uint8_t>{0} &&
+              restored.extra_fields.at(26) == preferences.extra_fields.at(26),
+          "Native display, control, language and unknown settings must retain exact field bytes");
+  auto disabled = restored;
+  disabled.hide_other_petals = false;
+  const auto changed = wire::player_settings_command(disabled);
+  require(wire::parse_player_settings(
+              std::span<const std::uint8_t>(changed).subspan(1)).hide_other_petals == false,
+          "A typed setting must replace the saved raw value, including false");
+  wire::PlayerSettings maximum;
+  maximum.extra_fields = {{30, std::vector<std::uint8_t>(4096)},
+                          {31, std::vector<std::uint8_t>(4096)}};
+  maximum.hide_other_petals = true;
+  for (std::uint32_t index = 0; index < 20; ++index) maximum.loadouts.push_back({index, {}, 1});
+  const auto maximum_command = wire::player_settings_command(maximum);
+  const auto maximum_restored = wire::parse_player_settings(
+      std::span<const std::uint8_t>(maximum_command).subspan(1));
+  require(maximum_restored.extra_fields.at(30).size() == 4096 &&
+              maximum_restored.extra_fields.at(31).size() == 4096 &&
+              maximum_restored.loadouts.size() == 20 && maximum_restored.hide_other_petals == true,
+          "A complete settings response must fit the persisted byte limit plus loadouts and flags");
+  rejects([&] {
+    (void)wire::parse_player_settings(unhex("040a010201"));
+  }, "Hide other petals must reject values outside the native boolean range");
+  preferences.extra_fields[256] = {0};
+  rejects([&] { (void)wire::player_settings_command(preferences); },
+          "Settings tags outside the bounded native extension space accepted");
+  preferences.extra_fields.erase(256);
+  preferences.extra_fields[26].resize(4097);
+  rejects([&] { (void)wire::player_settings_command(preferences); },
+          "Oversized native settings field accepted");
+}
+
 void entity_record_encoding() {
   // Independent 52618cae renderer witnesses: health1, layer27, x29
   // become tags 0, 27 and 3 after sorting and XOR-1 delta encoding.
@@ -730,6 +777,7 @@ int main() {
     sewers_second_chance_labels();
     recorded_hit_feedback();
     saved_loadout_settings();
+    native_settings_roundtrip();
     entity_record_encoding();
     updated_projection_layout();
     ocean_jungle_native_fields();

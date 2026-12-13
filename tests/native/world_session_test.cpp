@@ -1731,8 +1731,8 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   Client old(sessions);
   ready_input_death_continue(world, old);
   identity = old.identity;
-  const auto life = sole_player(world).life;
-  const auto body = sole_player(world).body;
+  const auto old_life = sole_player(world).life;
+  const auto old_body = sole_player(world).body;
   const auto old_resume_token = old.connection_token;
 
   Client current(sessions);
@@ -1740,9 +1740,11 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   current.receipt(current.tick);
   current.send(requests({{1, client_command::ready, {1}}}));
   advance(world, current);
-  require(sole_player(world).life == life && sole_player(world).body == body &&
+  const auto life = sole_player(world).life;
+  const auto body = sole_player(world).body;
+  require(life != old_life && body != old_body &&
               world.players().live_count() == 1,
-          "Duplicate identity spawned a second live body");
+          "A fresh document must replace the previous run with exactly one new life");
   const auto before_stale = world.bodies().find(body)->position;
   const auto stale = old.send(requests({{7, client_command::input, input(0, 100, 5)}}));
   require(!stale.close && stale.frames.empty(),
@@ -2712,6 +2714,76 @@ void admin_profile_refresh(const std::filesystem::path& path) {
               sessions.online_map(client.identity).has_value(),
           "A retained offline session must resume with the edited profile and loadout");
 }
+void hide_other_petals(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(25), garden(), 79, content_catalog());
+  app::Sessions sessions(guests, &world);
+  Client owner(sessions), viewer(sessions);
+  owner.identify();
+  viewer.identify();
+  owner.send(requests({{1, client_command::ready, {1}}}));
+  viewer.send(requests({{1, client_command::ready, {1}}}));
+  for (unsigned tick = 0; tick < 60; ++tick) {
+    advance(world, owner);
+    viewer.publish();
+  }
+  const auto viewer_handle =
+      static_cast<std::uint32_t>(viewer.diagnostic().at("entityHandle").as_integer());
+  const auto petals = [&](const Client& client, bool own) {
+    const auto handle =
+        static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+    return std::ranges::count_if(client.entities, [&](const auto& entry) {
+      return entry.second.petal && entry.second.petal_owner &&
+             (entry.second.petal_owner == handle) == own;
+    });
+  };
+  require(petals(viewer, true) == 5 && petals(viewer, false) == 5,
+          "Nearby players must initially display both sets of petals");
+  const auto send_setting = [&](Client& client, std::uint32_t sequence, bool enabled) {
+    wire::PlayerSettings settings;
+    settings.hide_other_petals = enabled;
+    const auto command = wire::player_settings_command(settings);
+    wire::Reader reader(command);
+    require(reader.varuint() == server_command::settings, "Settings command changed");
+    const auto payload = reader.take(reader.remaining());
+    require(!client.send(requests({{sequence, client_command::settings,
+                                   Bytes(payload.begin(), payload.end())}})).close,
+            "Native petal visibility setting must be accepted");
+  };
+  send_setting(viewer, 2, true);
+  advance(world, owner);
+  viewer.publish();
+  require(petals(viewer, true) == 5 && petals(viewer, false) == 0 &&
+              viewer.entities.at(viewer_handle).player &&
+              std::ranges::count_if(viewer.entities, [](const auto& entry) {
+                return entry.second.player;
+              }) == 2 &&
+              petals(owner, false) == 5,
+          "Hiding other petals must immediately retire only that viewer's other-player petals");
+  require(viewer.settings.hide_other_petals == true &&
+              guests.settings(viewer.identity).hide_other_petals,
+          "Native petal visibility must round-trip through account settings");
+  send_setting(viewer, 3, false);
+  advance(world, owner);
+  viewer.publish();
+  require(petals(viewer, true) == 5 && petals(viewer, false) == 5,
+          "Showing other petals must reinstall their native baselines and owner links");
+  send_setting(viewer, 4, true);
+  advance(world, owner);
+  viewer.publish();
+  const auto identity = viewer.identity;
+  viewer.session.disconnect();
+  world.step(.05);
+  Client reloaded(sessions);
+  reloaded.identify(identity);
+  require(reloaded.settings.hide_other_petals == true,
+          "A fresh document must restore the saved native visibility checkbox before Ready");
+  reloaded.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, owner);
+  reloaded.publish();
+  require(petals(reloaded, false) == 0,
+          "The initial world baseline must respect the restored petal visibility setting");
+}
 }  // namespace
 
 int main() {
@@ -2752,6 +2824,7 @@ int main() {
     antennae_repeated_switches(temporary.path / "antennae-switches.sqlite");
     root_counter_projection(temporary.path / "root-counter.sqlite");
     equipment_visibility(temporary.path / "equipment-visibility.sqlite");
+    hide_other_petals(temporary.path / "hide-other-petals.sqlite");
     mob_gallery_and_progression(temporary.path / "gallery.sqlite");
     std::cout
         << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";

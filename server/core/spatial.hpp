@@ -2,6 +2,7 @@
 
 #include "core/math.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +10,79 @@
 #include <vector>
 
 namespace florr::core {
+
+// Build once per frozen set of boxes. Each slot is inserted once, so a query
+// never needs a visited set. Clamping the cell (not the box) also covers bodies
+// and queries outside the map. Only the final intersection uses world units.
+class SnapshotGrid {
+ public:
+  explicit SnapshotGrid(Aabb bounds);
+  void clear();
+  void insert(std::uint32_t slot, const Aabb& box);
+  void query(const Aabb& area, std::vector<std::size_t>& out) const;
+
+  template <typename Visit>
+  void for_each(const Aabb& area, Visit visit) const {
+    if (!area.valid()) throw std::invalid_argument("Invalid grid query");
+    // A box starts in its indexed cell and reaches at most one cell farther
+    // on each axis. Larger boxes live in the next coarser grid.
+    auto cells = range(area);
+    for (unsigned i = 0; i < active_levels_; ++i) {
+      const auto& level = levels_[i];
+      if (level.empty()) {
+        cells.coarsen();
+        continue;
+      }
+      const auto left = cells.left > 0 ? cells.left - 1 : 0;
+      const auto top = cells.top > 0 ? cells.top - 1 : 0;
+      for (auto y = top; y <= cells.bottom; ++y) {
+        for (auto x = left; x <= cells.right; ++x) {
+          auto cursor = level[y * cells.width + x];
+          while (cursor) {
+            const auto& item = items_[cursor - 1];
+            if (item.box.intersects(area)) visit(item.slot);
+            cursor = item.next;
+          }
+        }
+      }
+      cells.coarsen();
+    }
+  }
+
+ private:
+  struct Item {
+    Aabb box;
+    std::uint32_t slot;
+    std::uint32_t next;
+  };
+  static constexpr unsigned scale = 4;
+  static constexpr unsigned max_width = 128;
+  struct Cells {
+    unsigned left, top, right, bottom, width;
+    void coarsen() {
+      left /= scale;
+      top /= scale;
+      right /= scale;
+      bottom /= scale;
+      width = (width + scale - 1) / scale;
+    }
+  };
+  [[nodiscard]] unsigned cell(double coordinate, double origin) const {
+    return static_cast<unsigned>(std::clamp((coordinate - origin) * inverse_size_,
+                                            0.0, static_cast<double>(width_ - 1)));
+  }
+  [[nodiscard]] Cells range(const Aabb& box) const {
+    return {cell(box.min_x, bounds_.min_x), cell(box.min_y, bounds_.min_y),
+            cell(box.max_x, bounds_.min_x), cell(box.max_y, bounds_.min_y), width_};
+  }
+  Aabb bounds_;
+  double inverse_size_;
+  unsigned width_;
+  // At most 128, 32, 8, 2 cells per axis. Every box fits on the last level.
+  std::array<std::vector<std::uint32_t>, 4> levels_;
+  unsigned active_levels_{};
+  std::vector<Item> items_;
+};
 
 // Deterministic quadtree over a fixed world box, adapted from legacy
 // engine/sim/quadtree.{hpp,cpp} (commit 2f90eed9). Differences from the source:

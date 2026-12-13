@@ -450,18 +450,24 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     // consume this one's budget. The intermediate HP thresholds are local fits.
     const double fraction = mob.max_health > 0 ? mob.health / mob.max_health : 1;
     brain.lowest_health_fraction = std::min(brain.lowest_health_fraction, fraction);
-    struct Wave { Mob kind; const char* initial_key; int initial; const char* total_key; int total;
-      const char* start_key;
+    struct Wave {
+      Mob kind;
+      MobParameters::Key initial_key;
+      int initial;
+      MobParameters::Key total_key;
+      int total;
+      MobParameters::Key start_key;
       double start;
-      const char* end_key;
+      MobParameters::Key end_key;
       double end;
     };
-    const std::array waves{Wave{Mob::ant_baby, "initialBabyAnts", 3, "totalBabyAnts", 5,
-                                "babyReleaseStart", 1.0, "babyReleaseEnd", 0.93},
-                           Wave{Mob::ant_worker, "initialWorkerAnts", 2, "totalWorkerAnts", 8,
-                                "workerReleaseStart", 0.95, "workerReleaseEnd", 0.6},
-                           Wave{Mob::ant_soldier, "initialSoldierAnts", 1, "totalSoldierAnts", 26,
-                                "soldierReleaseStart", 0.65, "soldierReleaseEnd", 0.0}};
+    static constexpr std::array waves{
+        Wave{Mob::ant_baby, "initialBabyAnts", 3, "totalBabyAnts", 5,
+             "babyReleaseStart", 1.0, "babyReleaseEnd", 0.93},
+        Wave{Mob::ant_worker, "initialWorkerAnts", 2, "totalWorkerAnts", 8,
+             "workerReleaseStart", 0.95, "workerReleaseEnd", 0.6},
+        Wave{Mob::ant_soldier, "initialSoldierAnts", 1, "totalSoldierAnts", 26,
+             "soldierReleaseStart", 0.65, "soldierReleaseEnd", 0.0}};
     for (const auto& wave : waves) {
       const int initial = static_cast<int>(brain.behavior->mechanic(wave.initial_key, wave.initial));
       const int total = static_cast<int>(brain.behavior->mechanic(wave.total_key, wave.total));
@@ -505,11 +511,11 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     if (brain.target.valid() && elapsed_ - brain.last_damage_time < 0.25) {
       for (const auto child_id : brain.summons) {
         const auto* child = profile(child_id);
-        const auto child_brain = mob_brains_.find(child_id);
-        if (child && child->mob == Mob::ant_worker && child_brain != mob_brains_.end()) {
-          child_brain->second.target = brain.target;
-          child_brain->second.aggro = true;
-          child_brain->second.memory_until = elapsed_ + default_aggro_memory;
+        auto* child_brain = mob_brains_.find(child_id);
+        if (child && child->mob == Mob::ant_worker && child_brain) {
+          child_brain->target = brain.target;
+          child_brain->aggro = true;
+          child_brain->memory_until = elapsed_ + default_aggro_memory;
         }
       }
     }
@@ -590,15 +596,15 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
 
 bool WorldInstance::hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placement) {
   if (store_.size() >= maximum_entities) return false;
-  const auto found = mob_brains_.find(egg);
+  auto* found = mob_brains_.find(egg);
   const auto* egg_profile = profile(egg);
   const auto* egg_body = store_.find(egg);
-  if (found == mob_brains_.end() || !egg_profile || !egg_body ||
-      egg_profile->mob != Mob::ant_egg || found->second.summoner_kind != Mob::ant_queen) {
+  if (!found || !egg_profile || !egg_body ||
+      egg_profile->mob != Mob::ant_egg || found->summoner_kind != Mob::ant_queen) {
     return false;
   }
-  const auto parent = found->second.summoner;
-  const auto home = found->second.home;
+  const auto parent = found->summoner;
+  const auto home = found->home;
   const auto position = egg_body->position;
   const auto rarity = egg_profile->rarity;
   const auto owner = egg_profile->owner;
@@ -617,8 +623,8 @@ bool WorldInstance::hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placeme
   brain.behavior = &catalog_->mob_behavior(Mob::ant_soldier);
   brain.summoner = parent;
   brain.summoner_kind = Mob::ant_queen;
-  if (const auto mother = mob_brains_.find(parent); mother != mob_brains_.end()) {
-    mother->second.summons.push_back(soldier);
+  if (auto* mother = mob_brains_.find(parent)) {
+    mother->summons.push_back(soldier);
   }
   brain.home = home;
   brain.hatch_time = elapsed_;
@@ -943,8 +949,12 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
           if (mob.mob != Mob::scorpion && mob.rarity >= Rarity::legendary) {
             interval *= value.mechanic("fastFireIntervalScale", 0.65);
           }
-          interval = value.mechanic(
-              "missileIntervalRarity" + std::to_string(client_rarity(mob.rarity)), interval);
+          static constexpr std::array<MobParameters::Key, rarity_count> interval_keys{
+              "missileIntervalRarity0", "missileIntervalRarity1", "missileIntervalRarity2",
+              "missileIntervalRarity3", "missileIntervalRarity4", "missileIntervalRarity5",
+              "missileIntervalRarity6", "missileIntervalRarity7", "missileIntervalRarity8",
+              "missileIntervalRarity9"};
+          interval = value.mechanic(interval_keys.at(client_rarity(mob.rarity)), interval);
         }
         // Per-rarity recording fits describe release-to-release periods.
         brain.attack_timer = elapsed_ + std::max(0.0, interval - windup);
@@ -1379,7 +1389,8 @@ void WorldInstance::update_mecha_cogwheels(core::EntityId entity, EntityProfile&
   }
 }
 
-int WorldInstance::mob_lod_stride(core::Vec2 position, const MobBrain& brain) const {
+unsigned WorldInstance::mob_lod_stride(core::Vec2 position, const MobBrain& brain,
+                                       std::span<const core::Vec2> player_positions) const {
   // A mob that is fighting or fleeing must run every tick: its timers and
   // attack windows are compared against elapsed time, and delaying them would
   // change combat outcomes rather than just sampling rate.
@@ -1388,19 +1399,21 @@ int WorldInstance::mob_lod_stride(core::Vec2 position, const MobBrain& brain) co
   // 0.05-second burial wave. Coarse updates compound that delay along the chain.
   if (brain.leader.valid()) return 1;
   // Anything a live player could plausibly interact with stays full rate.
-  constexpr double near_radius = 6000.0;
-  for (const auto& [account, player] : players_.records()) {
-    (void)account;
-    if (player.phase != sim::PlayerPhase::alive) continue;
-    const auto* body = store_.find(player.body);
-    if (!body) continue;
-    if ((body->position - position).length() <= near_radius) return 1;
+  const auto within = [](core::Vec2 delta, double radius) {
+    const double squared = delta.squared_length();
+    const double limit = radius * radius;
+    // Match hypot's rounding for positions on the cadence boundary.
+    if (std::abs(squared - limit) <= limit * 1e-14) return delta.length() <= radius;
+    return squared <= limit;
+  };
+  for (const auto center : player_positions) {
+    if (within(center - position, 6000)) return 1;
   }
   // Otherwise the cadence depends only on the mob's own position, so the same
   // mob advances at the same rate whether or not anyone is watching.
-  const double distance = (position - spawn_point()).length();
-  if (distance <= 12000.0) return 2;
-  if (distance <= 20000.0) return 4;
+  const auto offset = position - spawn_point();
+  if (within(offset, 12000)) return 2;
+  if (within(offset, 20000)) return 4;
   return 8;
 }
 
@@ -1446,10 +1459,14 @@ void WorldInstance::update_mobs(double dt) {
     double visibility;
   };
   std::vector<PlayerTarget> player_targets;
+  std::vector<core::Vec2> player_positions;
+  player_positions.reserve(players_.records().size());
+  player_targets.reserve(players_.records().size());
   for (const auto& [account, player] : players_.records()) {
     (void)account;
     if (player.phase != sim::PlayerPhase::alive) continue;
     const auto* body = store_.find(player.body);
+    if (body) player_positions.push_back(body->position);
     const auto* flower = profile(player.body);
     if (body && flower) {
       player_targets.push_back({body, flower, player_stats(body->life).aggro_multiplier});
@@ -1490,9 +1507,8 @@ void WorldInstance::update_mobs(double dt) {
       body->position = position;
       targets.refresh(entity);
     };
-    auto found = mob_brains_.find(entity);
-    if (found == mob_brains_.end()) {
-      MobBrain brain;
+    auto& brain = mob_brains_[entity];
+    if (!brain.behavior) {
       const auto& definition = mob_definition(mob.mob);
       const auto& behavior = catalog_->mob_behavior(mob.mob);
       brain.behavior = behavior.defined ? &behavior : &fallback_behavior(definition.ai);
@@ -1513,10 +1529,7 @@ void WorldInstance::update_mobs(double dt) {
       brain.dash_cooldown = elapsed_ + 2.0;
       brain.special_cooldown = elapsed_ + brain.behavior->mechanic("specialIntervalSeconds", 8.0);
       brain.follow_distance = mob.radius * 2.2;
-      mob_brains_.emplace(entity, brain);
-      found = mob_brains_.find(entity);
     }
-    auto& brain = found->second;
     if (brain.hatch_time == elapsed_) continue;
 
     // Level of detail: the world holds thousands of mobs but a player can only
@@ -1525,16 +1538,14 @@ void WorldInstance::update_mobs(double dt) {
     // Movement therefore keeps the same distance per simulated second; only the
     // sampling rate drops. Mobs near a live player, and any mob that currently
     // holds a target, always run every tick so combat stays responsive.
-    double mob_dt = dt;
-    {
-      const int stride = mob_lod_stride(body->position, brain);
-      if (stride > 1 && (tick_ % static_cast<std::uint64_t>(stride)) != 0) {
-        brain.lod_pending_dt += dt;
-        continue;
-      }
-      mob_dt = brain.lod_pending_dt + dt;
-      brain.lod_pending_dt = 0;
+    // Spread the 1/2/4/8-tick cadences across stable slots without consuming RNG.
+    const auto phase_mask = mob_lod_stride(body->position, brain, player_positions) - 1;
+    if ((tick_ & phase_mask) != (entity.slot & phase_mask)) {
+      brain.lod_pending_dt += dt;
+      continue;
     }
+    const double mob_dt = brain.lod_pending_dt + dt;
+    brain.lod_pending_dt = 0;
     const auto& value = *brain.behavior;
     const double aggro_memory = value.mechanic("aggroMemorySeconds", default_aggro_memory);
     if (mob.mob == Mob::digger) {
@@ -1735,19 +1746,16 @@ void WorldInstance::update_mobs(double dt) {
       brain.lay_pause_until = 0;
     }
     const auto aggro_radius = [&] {
-      static const auto rarity_keys = [] {
-        std::array<std::string, rarity_count> keys;
-        for (const auto& rarity : rarity_registry) {
-          keys[rarity.client_id] = "aggroRadiusRarity" + std::to_string(rarity.client_id);
-        }
-        return keys;
-      }();
+      static constexpr std::array<MobParameters::Key, rarity_count> rarity_keys{
+          "aggroRadiusRarity0", "aggroRadiusRarity1", "aggroRadiusRarity2", "aggroRadiusRarity3",
+          "aggroRadiusRarity4", "aggroRadiusRarity5", "aggroRadiusRarity6", "aggroRadiusRarity7",
+          "aggroRadiusRarity8", "aggroRadiusRarity9"};
       const double fallback = mob.aggro_radius > 0 ? mob.aggro_radius : fallback_aggro_radius;
       double radius = value.mechanic("aggroRadius", fallback);
       radius += mob.radius * value.mechanic("aggroRadiusPerRadius", 0);
       radius *= value.mechanic("aggroRadiusScale", 1.0);
       radius *= std::pow(value.mechanic("aggroRadiusRarityScale", 1.0), client_rarity(mob.rarity));
-      return value.mechanic(rarity_keys[client_rarity(mob.rarity)], radius);
+      return value.mechanic(rarity_keys.at(client_rarity(mob.rarity)), radius);
     };
     if (target && value.mechanic("retainTargetUntilDeath", 0) == 0 && !brain.attached.valid()) {
       const auto* candidate = profile(brain.target);
@@ -2069,15 +2077,15 @@ void WorldInstance::update_mobs(double dt) {
         const double gap = std::max(0.0, offset.length() - brain.follow_distance);
         const auto heading = core::normalized_or(offset, body->facing, 1e-9);
         double follow_speed = speed;
-        if (const auto head = mob_brains_.find(brain.leader); head != mob_brains_.end()) {
+        if (auto* head = mob_brains_.find(brain.leader)) {
           if (mob.mob == Mob::centipede_desert_body &&
-              brain.underground != head->second.underground &&
-              elapsed_ + 1e-9 >= head->second.burrow_state_changed_at +
+              brain.underground != head->underground &&
+              elapsed_ + 1e-9 >= head->burrow_state_changed_at +
                   value.mechanic("segmentBurrowDelaySeconds", 0.05)) {
-            brain.underground = head->second.underground;
+            brain.underground = head->underground;
             brain.burrow_state_changed_at = elapsed_;
           }
-          follow_speed = std::max(follow_speed, head->second.movement_velocity.length() +
+          follow_speed = std::max(follow_speed, head->movement_velocity.length() +
               value.mechanic("segmentCatchupMargin", 10) * mob.status.movement_scale(elapsed_));
         }
         advance_motion(heading * std::min(follow_speed, gap / mob_dt));
@@ -2287,8 +2295,8 @@ void WorldInstance::update_mobs(double dt) {
         const auto* candidate = profile(other);
         if (!candidate || candidate->kind != EntityKind::mob || candidate->mob != value.carry_mob ||
             candidate->rarity != mob.rarity || candidate->health <= 0) continue;
-        const auto found_brain = mob_brains_.find(other);
-        if (found_brain != mob_brains_.end() && found_brain->second.carrier.valid()) continue;
+        auto* found_brain = mob_brains_.find(other);
+        if (found_brain && found_brain->carrier.valid()) continue;
         const double gap = (other_body->position - body->position).length() -
                            candidate->radius - mob.radius;
         if (gap < best_gap) {

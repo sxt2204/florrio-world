@@ -1,12 +1,53 @@
 #include "core/spatial.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
 namespace florr::core {
 namespace {
 constexpr int maximum_node_index = std::numeric_limits<int>::max();
+}
+
+SnapshotGrid::SnapshotGrid(Aabb bounds) : bounds_(bounds) {
+  if (!bounds.valid()) throw std::invalid_argument("Invalid grid bounds");
+  const double span = std::max(bounds.max_x - bounds.min_x, bounds.max_y - bounds.min_y);
+  if (!std::isfinite(span)) throw std::invalid_argument("Invalid grid span");
+  const double cell_size = std::max(384.0, span / max_width);
+  inverse_size_ = 1.0 / cell_size;
+  width_ = static_cast<unsigned>(std::clamp(std::ceil(span * inverse_size_), 1.0,
+                                             static_cast<double>(max_width)));
+}
+
+void SnapshotGrid::clear() {
+  for (unsigned i = 0; i < active_levels_; ++i) {
+    std::fill(levels_[i].begin(), levels_[i].end(), 0);
+  }
+  active_levels_ = 0;
+  items_.clear();
+}
+
+void SnapshotGrid::insert(std::uint32_t slot, const Aabb& box) {
+  if (!box.valid()) throw std::invalid_argument("Invalid grid box");
+  auto cells = range(box);
+  unsigned level = 0;
+  while (cells.right > cells.left + 1 || cells.bottom > cells.top + 1) {
+    cells.coarsen();
+    ++level;
+  }
+  auto& heads = levels_[level];
+  if (heads.empty()) heads.resize(cells.width * cells.width);
+  active_levels_ = std::max(active_levels_, level + 1);
+  auto& head = heads[cells.top * cells.width + cells.left];
+  items_.push_back({box, slot, head});
+  head = static_cast<std::uint32_t>(items_.size());
+}
+
+void SnapshotGrid::query(const Aabb& area, std::vector<std::size_t>& out) const {
+  out.clear();
+  for_each(area, [&](std::uint32_t slot) { out.push_back(slot); });
+  std::sort(out.begin(), out.end());
 }
 
 QuadTree::QuadTree(Aabb bounds, std::size_t capacity, unsigned max_depth)

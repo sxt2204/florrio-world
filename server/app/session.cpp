@@ -206,6 +206,8 @@ wire::PlayerSettings stored_settings(store::Guests& guests, const LogicalSession
   wire::PlayerSettings result;
   result.auto_save = saved.auto_save;
   result.auto_activate_bonus = saved.auto_activate_bonus;
+  result.hide_other_petals = saved.hide_other_petals;
+  result.extra_fields = saved.extra_fields;
   const auto social = guests.social_settings(state.identity);
   result.auto_join_squads = social.auto_join_squads;
   result.receive_squad_invites = social.receive_squad_invites;
@@ -569,6 +571,10 @@ double world_interest_radius(const LogicalSession& state) {
   // authoritative scale for selection so Antennae never reveal an empty ring.
   return 4096 * (1 + state.world->player_stats(state.life).vision_delta);
 }
+bool hidden_other_petal(const LogicalSession& state, const world::WorldEntityView& entity) {
+  return state.hide_other_petals && entity.owner.valid() && entity.owner != state.account &&
+         (entity.kind == world::EntityKind::petal || entity.kind == world::EntityKind::projectile);
+}
 std::vector<const world::WorldEntityView*> world_interest_entities(
     const LogicalSession& state, core::Vec2 center, PhaseDurations& phases, PublishViews& views) {
   PhaseTimer timer{phases.aoi};
@@ -591,6 +597,7 @@ std::vector<const world::WorldEntityView*> world_interest_entities(
   for (auto id : ids) {
     const auto* entity = views.find(id);
     if (!entity) continue;
+    if (hidden_other_petal(state, *entity)) continue;
     if (entity->kind == world::EntityKind::drop && entity->owner_life.valid() &&
         entity->owner_life != state.life) continue;
     entities.push_back(entity);
@@ -815,7 +822,14 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     if (visible == entities.end() || (*visible)->id != it->first) {
       const auto cached = state.last_entities.find(it->first);
       auto retiring = state.retiring_entities.find(it->first);
-      if (retiring == state.retiring_entities.end() && cached != state.last_entities.end() &&
+      const bool hidden = cached != state.last_entities.end() &&
+                          hidden_other_petal(state, cached->second);
+      if (hidden && retiring != state.retiring_entities.end()) {
+        state.retiring_entities.erase(retiring);
+        retiring = state.retiring_entities.end();
+      }
+      if (!hidden && retiring == state.retiring_entities.end() &&
+          cached != state.last_entities.end() &&
           cached->second.kind != world::EntityKind::player && !world->view(it->first)) {
         core::EntityId pickup_target;
         std::optional<core::Vec2> pickup_position;
@@ -955,6 +969,7 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   }
   state.identity = identity;
   state.social_settings = guests_.social_settings(identity);
+  state.hide_other_petals = guests_.settings(identity).hide_other_petals;
   state.name = guests_.name(identity);
   state.account = account_from_token(identity);
   state.equipment = {};
@@ -965,13 +980,21 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
     }
   }
   const auto saved_world = guests_.world_progress(identity);
-  if (router_ && saved_world) {
-    router_->restore_map(state.account, saved_world->map_id);
+  if (router_) {
+    router_->reset_document(state.account, saved_world ? saved_world->map_id : "");
+  } else if (world_) {
+    world_->expire_account(state.account);
+    world_->clear_checkpoint(state.account);
+    world_->set_reentry_point(state.account, std::nullopt);
   }
+  const auto* previous_world = state.world;
   state.world = router_ ? router_->world_for(state.account) : world_;
-  state.world_progress_pending =
-      router_ && state.world &&
-      (!saved_world || saved_world->map_id != state.world->map().map_id());
+  if (previous_world && previous_world != state.world) {
+    state.start_page_pending = true;
+    state.start_page_map_pending = true;
+    state.last_confirmed_tick = 0;
+  }
+  state.world_progress_pending = state.world != nullptr;
   if (state.world) {
     state.world->enqueue_talents(state.account, guests_.talents(identity));
     state.world->enqueue_level(state.account,
@@ -980,14 +1003,6 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
     state.entity_x = static_cast<float>(spawn.x);
     state.entity_y = static_cast<float>(spawn.y);
   }
-  if (state.world && saved_world && !saved_world->checkpoint_id.empty()) {
-    state.world->restore_checkpoint(
-        state.account,
-        world::CheckpointProgress{saved_world->checkpoint_map, saved_world->checkpoint_id,
-                                  saved_world->tier, saved_world->last_touched,
-                                  saved_world->death_count, saved_world->eligible});
-  }
-
   if (state.world && !state.name.empty()) {
     state.world->enqueue_name(state.account, state.name);
   }
@@ -1033,7 +1048,9 @@ bool Sessions::commit_checkpoint(core::AccountId account,
   }
   try {
     guests_.save_world_progress(identity->second,
-                                store::WorldProgress{current_world->map().map_id(), progress.map_id,
+                                store::WorldProgress{router_ ? router_->persistent_map(account)
+                                                            : current_world->map().map_id(),
+                                                     progress.map_id,
                                                      progress.checkpoint_id, progress.tier,
                                                      progress.last_touched, progress.death_count,
                                                      progress.eligible});
@@ -1197,8 +1214,6 @@ void Session::leave_world() {
   if (state_->entity_handle > std::numeric_limits<std::uint32_t>::max() - 32768) {
     throw std::runtime_error("Player wire generation exhausted");
   }
-  sessions_.leave_squad(state_->identity);
-  state_->squad_accounts.clear();
   state_->guild_accounts.clear();
   if (auto* world = state_->world; world != nullptr) {
     world->enqueue_leave(core::ConnectionId(state_->control_connection), sim::LeaveKind::voluntary);
@@ -1634,13 +1649,15 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
               }
               loadouts.push_back(std::move(loadout));
             }
-            if (!loadouts.empty() || settings.auto_save || settings.auto_activate_bonus) {
+            if (!loadouts.empty() || settings.auto_save || settings.auto_activate_bonus ||
+                !settings.extra_fields.empty()) {
               store::EconomyResult outcome;
               if (valid) {
                 const auto key = state_->connection_token + ":" + std::to_string(request.sequence);
                 outcome = sessions_.guests_.save_settings(state_->identity, key, loadouts,
                                                          settings.auto_save,
-                                                         settings.auto_activate_bonus);
+                                                         settings.auto_activate_bonus,
+                                                         settings.extra_fields);
               } else {
                 outcome.error = "invalid-loadout";
               }
@@ -1648,6 +1665,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
                 economy_feedback.push_back(
                     {++state_->reliable_sequence,
                      wire::notice_command("Action rejected: " + outcome.error)});
+              } else if (settings.hide_other_petals) {
+                state_->hide_other_petals = *settings.hide_other_petals;
               }
               settings_changed = true;
             }
@@ -1948,12 +1967,6 @@ void Session::sync_world() {
         world::level_from_experience(sessions_.guests_.experience(state_->identity)));
     destination->enqueue_name(state_->account, state_->name);
     destination->enqueue_loadout(state_->account, world_loadout(state_->equipment));
-    if (const auto progress = sessions_.guests_.world_progress(state_->identity);
-        progress && !progress->checkpoint_id.empty()) {
-      destination->restore_checkpoint(state_->account,
-          world::CheckpointProgress{progress->checkpoint_map, progress->checkpoint_id, progress->tier,
-                                    progress->last_touched, progress->death_count, progress->eligible});
-    }
     state_->world_progress_pending = true;
     persist_world_progress();
     return;

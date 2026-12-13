@@ -700,8 +700,10 @@ void continuous_healing_requires_first_recharge() {
       check(!current.petal_states()[0].entity.valid(), reason + " starts without a live petal");
       const auto ticks = static_cast<unsigned>(
           std::ceil(current.petal_states()[0].reload_remaining / .05)) + 1;
-      for (unsigned tick = 0; tick < ticks && !current.petal_states()[0].entity.valid(); ++tick)
+      for (unsigned tick = 0; tick < ticks && !current.petal_states()[0].entity.valid(); ++tick) {
+        current.enqueue_join(core::AccountId(1), core::ConnectionId(1));
         current.step(.05);
+      }
       check(near(current.profile(flower)->health, 10),
             reason + " cannot heal before the first recharge finishes");
       check(current.petal_states()[0].entity.valid(), reason + " completes its full recharge");

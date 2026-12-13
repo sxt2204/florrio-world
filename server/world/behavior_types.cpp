@@ -11,10 +11,6 @@ bool MobBehavior::has(MobAbilityKind kind) const {
 bool MobBehavior::defends(MobDefenseKind kind) const {
   return std::find(defenses.begin(), defenses.end(), kind) != defenses.end();
 }
-double MobBehavior::mechanic(std::string_view key, double fallback) const {
-  const auto found = mechanics.find(key);
-  return found == mechanics.end() ? fallback : found->second;
-}
 const MobAbility* MobBehavior::ability(MobAbilityKind kind) const {
   const auto found = std::find_if(abilities.begin(), abilities.end(),
                                   [kind](const auto& ability) { return ability.kind == kind; });
@@ -27,11 +23,6 @@ bool PetalBuff::neutral() const {
          aggro_multiplier == 1 && body_damage == 0 && damage_multiplier == 1 &&
          reload_multiplier == 1 && armor == 0 && shield_conversion == 0 && mana == 0 &&
          poison_resistance == 0 && extra_drop_chance == 0;
-}
-
-double PetalBehavior::param(std::string_view key, double fallback) const {
-  const auto found = params.find(key);
-  return found == params.end() ? fallback : found->second;
 }
 
 bool PetalBehavior::activated(bool attacking, bool defending, bool injured) const {

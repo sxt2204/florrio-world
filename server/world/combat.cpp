@@ -183,7 +183,7 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
       if (rules == nullptr) {
         return fallback;
       }
-      const auto found = rules->attributes.find(std::string(key));
+      const auto found = rules->attributes.find(key);
       return found == rules->attributes.end() ? fallback : found->second;
     };
     switch (slot.kind) {
@@ -406,7 +406,9 @@ void WorldInstance::apply_contact_damage(core::EntityId attacker, core::EntityId
              -event.amount, "luck");
     }
   }
-  event.kind = source.petal == Petal::blueberries || source.mob == Mob::spider_mecha
+  event.kind = source.petal == Petal::blueberries ||
+                       (source.petal == Petal::mjolnir && source.rarity == Rarity::unique) ||
+                       source.mob == Mob::spider_mecha
                    ? DamageKind::lightning : DamageKind::physical;
   event.cause = std::move(cause);
   event.slow_factor = source.slow_on_hit;
@@ -935,11 +937,11 @@ void WorldInstance::refresh_web_slow() {
     const auto* body = store_.find(entity);
     if (!body || !body->alive) continue;
     if (!indexed) {
-      rebuild_index(/*bodies_only=*/true);
+      rebuild_snapshot(/*bodies_only=*/true);
       indexed = true;
     }
     const double radius = std::max(web.effect_radius, web.radius);
-    entity_index_.query(core::aabb_around(body->position, radius), candidates);
+    snapshot_grid_.query(core::aabb_around(body->position, radius), candidates);
     for (const auto slot : candidates) {
       const auto* other = store_.find_slot(slot);
       if (!other || !other->alive) continue;
@@ -996,6 +998,10 @@ void WorldInstance::update_ground_petals(double dt) {
                                     ability != PetalAbility::poison)) {
       continue;
     }
+    // Slow was applied before movement. Only damaging webs need a second query.
+    if (ability == PetalAbility::web && (value.petal != Petal::electric_web || value.damage <= 0)) {
+      continue;
+    }
     const double radius = std::max(value.effect_radius, value.radius);
     const auto apply_effect = [&](const sim::Body& other) {
       if (other.id == entity || !other.alive) {
@@ -1010,53 +1016,39 @@ void WorldInstance::update_ground_petals(double dt) {
       if (value.hostile ? !is_friendly_body(*target) : !is_hostile_mob_body(*target)) return;
       if (target->kind == EntityKind::mob) {
         if (behavior(target->mob).mechanic("immuneMobEffects", 0) != 0) return;
-        const auto found = mob_brains_.find(other.id);
-        if (found != mob_brains_.end() && found->second.behavior &&
-            found->second.behavior->defends(MobDefenseKind::immune_web)) {
+        auto* found = mob_brains_.find(other.id);
+        if (found && found->behavior &&
+            found->behavior->defends(MobDefenseKind::immune_web)) {
           return;
         }
       }
+      DamageEvent event;
+      event.target = other.id;
+      event.attacker = entity;
+      event.owner = value.owner;
+      event.attacker_life = value.owner_life;
+      event.amount = -value.damage * dt;
+      event.interval_seconds = dt;
       if (ability == PetalAbility::web) {
-        if (target->kind != EntityKind::mob && target->kind != EntityKind::player) {
-          return;
-        }
-        if (value.petal == Petal::electric_web && value.damage > 0) {
-          DamageEvent event;
-          event.target = other.id;
-          event.attacker = entity;
-          event.owner = value.owner;
-          event.attacker_life = value.owner_life;
-          event.amount = -value.damage * dt;
-          event.kind = DamageKind::lightning;
-          event.cause = "electric-web";
-          event.interval_seconds = dt;
-          const auto key = std::tuple{other.id, value.owner_life,
-              value.owner_life.valid() ? core::EntityId{} : entity};
-          auto [entry, inserted] = electric_damage.try_emplace(key, event);
-          if (!inserted && event.amount < entry->second.amount) entry->second = event;
-        }
+        event.kind = DamageKind::lightning;
+        event.cause = "electric-web";
+        const auto key = std::tuple{other.id, value.owner_life,
+            value.owner_life.valid() ? core::EntityId{} : entity};
+        auto [entry, inserted] = electric_damage.try_emplace(key, event);
+        if (!inserted && event.amount < entry->second.amount) entry->second = event;
       } else {
-        DamageEvent event;
-        event.target = other.id;
-        event.attacker = entity;
-        event.owner = value.owner;
-        event.attacker_life = value.owner_life;
-        event.amount = -value.damage * dt;
-        event.interval_seconds = dt;
-        event.kind = ability == PetalAbility::poison ? DamageKind::poison : DamageKind::radiation;
-        event.cause = value.hostile                 ? "mob-pollen"
-                      : ability == PetalAbility::poison ? "pollen-poison"
-                                                        : "radiation";
+        event.kind = DamageKind::poison;
+        event.cause = value.hostile ? "mob-pollen" : "pollen-poison";
         apply_damage(event);
       }
     };
     const auto area = core::aabb_around(body->position, radius);
-    if (area.valid() && area.intersects(entity_index_.bounds())) {
+    if (area.valid() && area.intersects(map_->bounds())) {
       if (!indexed) {
-        rebuild_index(/*bodies_only=*/true);
+        rebuild_snapshot(/*bodies_only=*/true);
         indexed = true;
       }
-      entity_index_.query(area, candidates);
+      snapshot_grid_.query(area, candidates);
       for (const auto candidate : candidates) {
         if (const auto* other = store_.find_slot(candidate)) {
           apply_effect(*other);
@@ -1141,7 +1133,8 @@ void WorldInstance::resolve_contacts(double dt) {
   std::vector<core::EntityId> broken_petals;
   std::vector<core::EntityId> lightning_hits;
   std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
-  bool indexed = false;
+  // Damage contacts and body separation use the same pre-impact positions.
+  rebuild_snapshot();
 
   for (auto& [entity, value] : profiles_) {
     auto* first_profile = &value;
@@ -1203,11 +1196,7 @@ void WorldInstance::resolve_contacts(double dt) {
                            std::min(previous.y, first->position.y) - envelope,
                            std::max(previous.x, first->position.x) + envelope,
                            std::max(previous.y, first->position.y) + envelope};
-    if (!indexed) {
-      rebuild_index();
-      indexed = true;
-    }
-    entity_index_.query(broad, candidates);
+    snapshot_grid_.query(broad, candidates);
     if (projectile) {
       std::stable_sort(candidates.begin(), candidates.end(), [&](auto left, auto right) {
         const auto* left_body = store_.find_slot(left);
@@ -1349,6 +1338,8 @@ void WorldInstance::resolve_contacts(double dt) {
         hit.contact_mob = second->id;
       }
       hit.kind = first_profile->petal == Petal::blueberries ||
+                         (first_profile->petal == Petal::mjolnir &&
+                          first_profile->rarity == Rarity::unique) ||
                          first_profile->mob == Mob::spider_mecha
                      ? DamageKind::lightning : DamageKind::physical;
       if (first_profile->petal == Petal::blueberries) {
@@ -1415,18 +1406,18 @@ void WorldInstance::resolve_contacts(double dt) {
           }
           if ((player || summon) && (second_profile->mob == Mob::firefly ||
                                      second_profile->mob == Mob::firefly_magic)) {
-            auto brain = mob_brains_.find(second->id);
-            if (brain != mob_brains_.end() && elapsed_ + 1e-9 >= brain->second.lightning_timer) {
+            auto* brain = mob_brains_.find(second->id);
+            if (brain && elapsed_ + 1e-9 >= brain->lightning_timer) {
               const auto& rules = mob_definition(second_profile->mob).rarities[second_profile->rarity];
               if (rules && rules->attributes.contains("lightning")) {
                 const int bounces = rules->attributes.contains("bounces")
                     ? static_cast<int>(rules->attributes.at("bounces")) : 5;
                 spawn_lightning(second->id, second_profile->owner, second->life,
                     second->position, rules->attributes.at("lightning"), bounces,
-                    brain->second.behavior->mechanic("lightningChainRadius", 360), 0.35, first->id);
+                    brain->behavior->mechanic("lightningChainRadius", 360), 0.35, first->id);
                 // Repeated-contact cooldown is not exposed by the capture/wiki.
-                brain->second.lightning_timer = elapsed_ +
-                    brain->second.behavior->mechanic("lightningContactInterval", 1);
+                brain->lightning_timer = elapsed_ +
+                    brain->behavior->mechanic("lightningContactInterval", 1);
               }
             }
           }
@@ -1680,11 +1671,11 @@ void WorldInstance::apply_health_changes() {
                "invulnerable", change.attacker, change.owner, change.attacker_life);
         continue;
       }
-      const auto brain = mob_brains_.find(target->id);
-      if (brain != mob_brains_.end() && brain->second.underground && change.amount < 0 &&
+      auto* brain = mob_brains_.find(target->id);
+      if (brain && brain->underground && change.amount < 0 &&
           change.kind != DamageKind::poison && change.kind != DamageKind::radiation) continue;
-      if (brain != mob_brains_.end() && brain->second.behavior) {
-        const auto& defense = *brain->second.behavior;
+      if (brain && brain->behavior) {
+        const auto& defense = *brain->behavior;
         if (defense.defends(MobDefenseKind::immune_poison) && change.kind == DamageKind::poison) {
           record("damage-blocked", target->id, target->life, target->position, 0, "immune-poison",
                  change.attacker, change.owner, change.attacker_life);
@@ -1697,11 +1688,11 @@ void WorldInstance::apply_health_changes() {
           continue;
         }
         if (defense.defends(MobDefenseKind::damage_mitigation)) {
-          auto& state = brain->second;
+          auto& state = *brain;
           const auto& rarity_rules = mob_definition(value->mob).rarities[value->rarity];
           const auto attribute = [&](std::string_view key, double fallback) {
             if (rarity_rules) {
-              const auto found = rarity_rules->attributes.find(std::string(key));
+              const auto found = rarity_rules->attributes.find(key);
               if (found != rarity_rules->attributes.end()) return found->second;
             }
             return fallback;
@@ -2045,8 +2036,8 @@ void WorldInstance::apply_health_changes() {
       }
     }
     if (value->kind == EntityKind::mob && value->mob == Mob::barrel && amount > 0) {
-      if (auto found = mob_brains_.find(target->id); found != mob_brains_.end()) {
-        found->second.aura_open = true;
+      if (auto* found = mob_brains_.find(target->id)) {
+        found->aura_open = true;
       }
     }
     const auto* friendly_attacker = profile(change.attacker);
@@ -2054,9 +2045,9 @@ void WorldInstance::apply_health_changes() {
         friendly_attacker->kind == EntityKind::mob && friendly_attacker->health > 0 &&
         store_.find(change.attacker) && store_.find(change.attacker)->alive;
     if (value->kind == EntityKind::mob && amount > 0 && (change.owner.valid() || digger_attack)) {
-      const auto found = mob_brains_.find(target->id);
-      if (found != mob_brains_.end() && found->second.behavior) {
-        auto& brain = found->second;
+      auto* found = mob_brains_.find(target->id);
+      if (found && found->behavior) {
+        auto& brain = *found;
         const bool firefly_radiation = (value->mob == Mob::firefly || value->mob == Mob::firefly_magic) &&
             (change.kind == DamageKind::radiation ||
              (change.kind == DamageKind::poison && change.cause == "radiation"));
@@ -2097,15 +2088,15 @@ void WorldInstance::apply_health_changes() {
           if (defender != Mob::none) {
             for (const auto child_id : brain.summons) {
               const auto* child = profile(child_id);
-              const auto child_brain = mob_brains_.find(child_id);
+              auto* child_brain = mob_brains_.find(child_id);
               if (!child || child->mob != defender || child->health <= 0 ||
-                  child_brain == mob_brains_.end()) {
+                  !child_brain) {
                 continue;
               }
-              child_brain->second.aggro = true;
-              child_brain->second.provoked = true;
-              child_brain->second.memory_until = elapsed_ + aggro_memory_seconds;
-              child_brain->second.target = provoker;
+              child_brain->aggro = true;
+              child_brain->provoked = true;
+              child_brain->memory_until = elapsed_ + aggro_memory_seconds;
+              child_brain->target = provoker;
             }
           }
         }
@@ -2117,10 +2108,10 @@ void WorldInstance::apply_health_changes() {
             if (!other || !candidate || !other->alive || candidate->health <= 0 ||
                 candidate->owner.valid() || !is_psionic_mob(candidate->mob) ||
                 (other->position - target->position).squared_length() > 2000 * 2000) continue;
-            if (const auto child = mob_brains_.find(other->id); child != mob_brains_.end()) {
-              child->second.aggro = child->second.provoked = true;
-              child->second.target = provoker;
-              child->second.memory_until = elapsed_ + aggro_memory_seconds;
+            if (auto* child = mob_brains_.find(other->id)) {
+              child->aggro = child->provoked = true;
+              child->target = provoker;
+              child->memory_until = elapsed_ + aggro_memory_seconds;
             }
           }
         }
@@ -2210,10 +2201,10 @@ void WorldInstance::apply_health_changes() {
       continue;
     }
     if (applied < 0 && value->kind == EntityKind::mob && value->mob == Mob::dandelion) {
-      if (auto brain = mob_brains_.find(target->id);
-          brain != mob_brains_.end() && !brain->second.dandelion_firing) {
-        brain->second.dandelion_firing = true;
-        brain->second.attack_timer = elapsed_;
+      if (auto* brain = mob_brains_.find(target->id);
+          brain && !brain->dandelion_firing) {
+        brain->dandelion_firing = true;
+        brain->attack_timer = elapsed_;
       }
     }
     record("health-change", target->id, target->life, target->position, applied, change.cause,
@@ -2243,13 +2234,13 @@ void WorldInstance::apply_health_changes() {
     }
     if (value->kind == EntityKind::mob && change.owner.valid()) {
       contributions_[change.target][change.owner] += -applied;
-      if (const auto ant = mob_brains_.find(change.target);
-          ant != mob_brains_.end() && ant->second.summoner_kind == Mob::fire_ant_burrow &&
-          profile(ant->second.summoner)) {
+      if (auto* ant = mob_brains_.find(change.target);
+          ant && ant->summoner_kind == Mob::fire_ant_burrow &&
+          profile(ant->summoner)) {
         // The burrow has no damageable body. Hits on its own swarm carry the
         // contribution and killer attribution through to its eventual reward.
-        contributions_[ant->second.summoner][change.owner] += -applied;
-        last_damage_[ant->second.summoner] = change;
+        contributions_[ant->summoner][change.owner] += -applied;
+        last_damage_[ant->summoner] = change;
       }
       const auto* attacking_petal = profile(change.attacker);
       const auto* flower = players_.find_life(change.attacker_life);
@@ -2277,8 +2268,8 @@ void WorldInstance::apply_health_changes() {
     }
     if (value->kind == EntityKind::mob && !change.owner.valid() && digger_attack) {
       auto credit = contributions_[change.attacker];
-      if (const auto source = mob_brains_.find(change.attacker); source != mob_brains_.end()) {
-        if (const auto parent = contributions_.find(source->second.summoner);
+      if (auto* source = mob_brains_.find(change.attacker)) {
+        if (const auto parent = contributions_.find(source->summoner);
             parent != contributions_.end()) {
           for (const auto& [account, contribution] : parent->second)
             credit[account] = std::max(credit[account], contribution);
@@ -2377,16 +2368,16 @@ void WorldInstance::settle_deaths() {
     if (value->mob == Mob::ant_egg && hatch_ant_egg(id)) {
       continue;
     }
-    const auto found = mob_brains_.find(id);
-    if (found != mob_brains_.end() && found->second.undead_until > elapsed_) {
+    auto* found = mob_brains_.find(id);
+    if (found && found->undead_until > elapsed_) {
       continue;
     }
-    if (found != mob_brains_.end() && found->second.behavior) {
-      const auto& mob_behavior = *found->second.behavior;
+    if (found && found->behavior) {
+      const auto& mob_behavior = *found->behavior;
       if (value->mob == Mob::ant_hole) {
-        mob_summon(id, const_cast<EntityProfile&>(*value), found->second);
+        mob_summon(id, const_cast<EntityProfile&>(*value), *found);
       } else if (value->mob == Mob::dandelion) {
-        release_dandelion_missiles(id, const_cast<EntityProfile&>(*value), found->second, true);
+        release_dandelion_missiles(id, const_cast<EntityProfile&>(*value), *found, true);
       }
       if (value->mob == Mob::bubble) {
         // The wiki establishes radial force, but not its radius or magnitude.
@@ -2431,21 +2422,21 @@ void WorldInstance::settle_deaths() {
       }
       for (const auto& ability : mob_behavior.abilities) {
         if (ability.kind == MobAbilityKind::summon && ability.trigger == MobTrigger::on_death) {
-          mob_summon(id, const_cast<EntityProfile&>(*value), found->second);
+          mob_summon(id, const_cast<EntityProfile&>(*value), *found);
         }
       }
     }
 
-    if (value->mob == Mob::digger && found != mob_brains_.end()) {
-      if (const auto parent = contributions_.find(found->second.summoner);
+    if (value->mob == Mob::digger && found) {
+      if (const auto parent = contributions_.find(found->summoner);
           parent != contributions_.end()) {
         for (const auto& [account, contribution] : parent->second)
           contributions_[id][account] = std::max(contributions_[id][account], contribution);
       }
     }
-    if (found != mob_brains_.end()) {
+    if (found) {
       if (const auto credit = contributions_.find(id); credit != contributions_.end()) {
-        for (const auto child : found->second.summons) {
+        for (const auto child : found->summons) {
           if (const auto* dependent = profile(child); dependent && dependent->mob == Mob::digger) {
             for (const auto& [account, contribution] : credit->second)
               contributions_[child][account] = std::max(contributions_[child][account], contribution);
@@ -2498,9 +2489,9 @@ void WorldInstance::settle_deaths() {
     }
     if (const auto children = followers.find(id); children != followers.end()) {
       for (const auto other : children->second) {
-        const auto child = mob_brains_.find(other);
-        if (other == id || child == mob_brains_.end() || child->second.leader != id) continue;
-        auto& other_brain = child->second;
+        auto* child = mob_brains_.find(other);
+        if (other == id || !child || child->leader != id) continue;
+        auto& other_brain = *child;
         other_brain.leader = {};
         const auto* successor = profile(other);
         const auto* successor_behavior = other_brain.behavior;

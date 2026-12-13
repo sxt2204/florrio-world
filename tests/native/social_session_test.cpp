@@ -1031,8 +1031,8 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   require(sessions.reward_squad(alice->session.account()).empty() &&
               sessions.reward_squad(bob->session.account()).empty(),
           "Changing maps must remove the traveler and dissolve a one-member squad");
-  // Return and form a three-person squad. A voluntary game exit removes only
-  // its departing member; the remaining pair stays together.
+  // A member on the home screen keeps the squad and rejoins its active roster
+  // on Ready, including after death.
   router.remember(bob->session.account(), garden);
   bob->poll();
   auto eve = named(sessions, guests, "Evelyn");
@@ -1050,12 +1050,43 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   drain({alice.get(), bob.get(), eve.get()});
   require(sessions.reward_squad(alice->session.account()).size() == 2 &&
               sessions.reward_squad(bob->session.account()).empty(),
-          "Voluntarily leaving the game must remove only the departing squad member");
+          "A squad member at home must stop sharing in-game rewards");
   eve->control(client_command::leave_run);
   garden.step(0.05);
   drain({alice.get(), eve.get()});
-  require(sessions.reward_squad(alice->session.account()).empty(),
-          "Voluntarily leaving a two-member squad must free the survivor");
+  require(sessions.reward_squad(alice->session.account()).size() == 1,
+          "Squad membership must survive when the other members return home");
+  bob->control(client_command::ready, {1});
+  eve->control(client_command::ready, {1});
+  garden.step(0.05);
+  drain({alice.get(), bob.get(), eve.get()});
+  require(sessions.reward_squad(alice->session.account()).size() == 3,
+          "Ready after Abandon must restore the existing squad without another invitation");
+  garden.enqueue_kill(garden.players().find_account(bob->session.account())->life);
+  garden.step(0.05);
+  bob->poll();
+  bob->control(client_command::continue_after_death);
+  garden.step(0.05);
+  bob->control(client_command::ready, {1});
+  garden.step(0.05);
+  drain({alice.get(), bob.get(), eve.get()});
+  require(sessions.reward_squad(alice->session.account()).size() == 3,
+          "Death, Continue and Ready must preserve the existing squad");
+
+  const auto bob_life = garden.players().find_account(bob->session.account())->life;
+  bob->session.disconnect();
+  garden.step(0.05);
+  auto reconnected = std::make_unique<Client>(sessions);
+  reconnected->identity = bob->identity;
+  reconnected->sequence = bob->sequence;
+  reconnected->consumer = bob->consumer;
+  reconnected->resume(bob->connection_token);
+  bob = std::move(reconnected);
+  garden.step(0.05);
+  drain({alice.get(), bob.get(), eve.get()});
+  require(sessions.reward_squad(alice->session.account()).size() == 3 &&
+              garden.players().find_account(bob->session.account())->life == bob_life,
+          "Brief reconnect must retain squad membership and the current life");
 
   // A map change retires the old world projection while a pooled successor
   // still needs any unread social effect, under the effect's original tick.

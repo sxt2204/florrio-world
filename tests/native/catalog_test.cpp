@@ -66,8 +66,26 @@ void enum_contracts(const w::WorldCatalog& catalog) {
   rejects([&] { (void)catalog.petal(w::Petal::none); }, "none is not a catalog petal");
   rejects([&] { (void)catalog.mob(static_cast<w::Mob>(57)); },
           "an explicitly cast debug mob enum cannot enter the catalog");
+  check(!catalog.mob_behavior(static_cast<w::Mob>(57)).defined &&
+            !catalog.mob_behavior(static_cast<w::Mob>(85)).defined &&
+            !catalog.petal_behavior(static_cast<w::Petal>(119)).defined,
+        "sparse and out-of-range behavior IDs return empty definitions");
   rejects([&] { (void)catalog.petal(w::Petal::basic).rarities[static_cast<w::Rarity>(10)]; },
           "rarity table refuses an explicitly cast out-of-range enum");
+}
+
+void behavior_parameters() {
+  w::MobBehavior mob;
+  const std::string name = "aggroRadius";
+  mob.mechanics.set(name, 0);
+  mob.mechanics.set("packageExtension", 12);
+  check(mob.mechanic("aggroRadius", 1) == 0 && mob.mechanic(name, 1) == 0 &&
+            mob.mechanic("chaseSpeed", 2) == 2 && mob.mechanic("packageExtension") == 12,
+        "literal and runtime keys distinguish zero, absent and extension values");
+  w::PetalBehavior petal;
+  petal.params.set("speed", 5);
+  check(petal.param("speed") == 5 && petal.param("packageExtension", 7) == 7,
+        "petal parameters have their own keys and fallback");
 }
 
 void drop_chance_contract(const w::WorldCatalog& catalog) {
@@ -228,6 +246,7 @@ int main() {
     check(identity.content->sha256().size() == 64,
           "content catalog identity hashes the exact catalog file");
     enum_contracts(*identity.content);
+    behavior_parameters();
     drop_chance_contract(*identity.content);
     petal_reload_contract(*identity.content);
     malformed_enum_packages();

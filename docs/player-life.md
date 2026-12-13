@@ -23,6 +23,7 @@ none ─────────────────────────
 - `respawn` 先删除旧尸体，再分配**新 LifeId**、新代际身体与新控制票据；旧 `LifeId` 的输入为 stale。
 - `disconnected` 释放控制但保留身体，允许重连；`voluntary`/`expired` 删除身体并进入 departed。
 - Abandon game 的空请求 `leave_run=43` 和死亡界面 Continue 的空请求 `continue_after_death=57`均退出当前生命，清除实体投影与 follow，再以 view flag4 回到 Ready。region/view、epoch 与可靠请求序号保留。Continue 随后发出的 `leave_run=43`在主页仍会得到确认。再次点击 Ready 才创建新生命及 wire 代际。
+- Abandon 和死亡返回主页保留队伍；再次 Ready 在本图经过的最高级检查点重生，副图则使用本次实际入口。刷新或关闭页面后重新登录会清除该文档的检查点和副图入口，从最后到过的主图出生点开始，主页也显示该主图背景。
 
 ## 2. command 2 输入
 
@@ -45,7 +46,7 @@ varuint buttons, f32 angle, f32 distance, u8 field3, f32 zoom
 ## 3. 控制权限
 
 - 一个连接同一时刻只有一张票据：`AccountId + LifeId + EntityId`。
-- 一个生命同一时刻只被一个连接控制；每次新 document 的 hello48 创建独立逻辑组，最新身份组持有控制权；同一组的 op49 物理池共用可靠序号和投影。旧身份组的输入、旧 op49 和离线清理不能夺回控制权，Ready 后仍只重绑同一个活体。
+- 一个生命同一时刻只被一个连接控制；每次新 document 的 hello48 创建独立逻辑组，清理前一文档的生命并由最新身份组持有控制权；同一组的 op49 物理池共用可靠序号和投影，短暂重连保留原生命和位置。旧身份组的输入、旧 op49 和离线清理不能夺回控制权；新文档 Ready 后只创建一个新活体。
 - 被替换的旧 document 保持物理 socket 但只读：服务端看到 `sessions_.current` 为假时丢弃输入，并继续发送空的顺序快照防止原客户端因无流自动重连、再以新 document 抢回控制权；旧组不再收到任何世界投影。`tests/native/world_session_test.cpp` 的 `replacement_pickup_resume` 验证旧输入、旧 resume、旧 ACK 均不污染新 document。
 - 旧 `LifeId`、旧代际 `EntityId`、旧 epoch/sequence 都不会命中新生命：`LifeAuthority` 返回 `stale_life`/`unauthorized_connection`/`dead`，`PlayerRegistry` 在移动前拒绝。
 - 死亡后的连续按键只进入拒绝日志，不改变尸体位置；重生后旧 ACK/旧输入不会移动新身体。

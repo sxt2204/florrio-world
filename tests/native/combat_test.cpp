@@ -663,7 +663,10 @@ void entry_transfer_and_respawn_protection() {
     payload->damage = 50;
     payload->lifetime = until + 10;
   }
-  while (instance.elapsed() + .05 < until - 1e-9) instance.step(.05);
+  while (instance.elapsed() + .05 < until - 1e-9) {
+    instance.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+    instance.step(.05);
+  }
   check(instance.profile(body)->health == health && instance.view(body)->invulnerable,
         "immunity blocks physical, lightning, poison, radiation and true Sponge debt damage");
   instance.step(.05);
@@ -675,6 +678,16 @@ void entry_transfer_and_respawn_protection() {
   instance.profile(body)->status = {};
   const auto old_petal = instance.petal_states()[0].entity;
   check(old_petal.valid(), "the initial petal has finished recharging");
+  const auto life = player(instance).life;
+  instance.enqueue_join(core::AccountId(1), core::ConnectionId(2));
+  instance.step(.05);
+  check(player(instance).life == life && player(instance).body == body &&
+            !instance.view(body)->invulnerable &&
+            instance.profile(body)->status.invulnerable_until == 0 &&
+            instance.petal_states()[0].entity == old_petal,
+        "a controller handoff preserves the same life, charged petals and expired protection");
+  instance.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  instance.step(.05);
   instance.enqueue_talents(core::AccountId(1), {32});
   instance.step(.05);
   const auto reset = instance.petal_states()[0];

@@ -321,6 +321,31 @@ void spatial_contract() {
   rejects([&] { tree.query(core::Aabb{0, 0, -1, 10}, candidates); }, "inverted query refused");
 }
 
+void snapshot_grid_contract() {
+  core::SnapshotGrid grid({0, 0, 49152, 49152});
+  std::vector<std::size_t> hits;
+  grid.insert(1, {-1, -1, 50000, 50000});
+  grid.query({50000, 50000, 51000, 51000}, hits);
+  check(hits == std::vector<std::size_t>{1}, "oversized box works with empty finer levels");
+  grid.clear();
+  std::vector<core::Aabb> boxes{{-100, -100, -10, -10}, {380, 380, 384, 384},
+                                {384, 384, 384, 384}, {50000, 50000, 50001, 50001}};
+  for (int i = 0; i < 300; ++i) {
+    const double x = (i * 7121) % 53000 - 2000;
+    const double y = (i * 1931) % 53000 - 2000;
+    boxes.push_back(core::aabb_around({x, y}, i % 5 == 0 ? i * 31.0 : i * 2.0));
+  }
+  for (std::uint32_t i = 0; i < boxes.size(); ++i) grid.insert(i, boxes[i]);
+  for (const auto& area : boxes) {
+    std::vector<std::size_t> expected;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+      if (area.intersects(boxes[i])) expected.push_back(i);
+    }
+    grid.query(area, hits);
+    check(hits == expected, "reused grid returns each intersecting slot once in order");
+  }
+}
+
 void coordinates_contract() {
   core::CoordinateMapping mapping{core::unknown_scale("not measured"), core::unknown_scale("n/a")};
   check(!mapping.tile_to_sim(core::TilePosition{10, 20}), "unknown tile scale refuses conversion");
@@ -367,6 +392,7 @@ int main() {
   clock_contract();
   rng_contract();
   spatial_contract();
+    snapshot_grid_contract();
   coordinates_contract();
   json_contract();
   if (failures != 0) {

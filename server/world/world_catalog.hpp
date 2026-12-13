@@ -3,6 +3,7 @@
 #include "world/behavior_types.hpp"
 #include "world/catalog_types.hpp"
 
+#include <array>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -33,7 +34,7 @@ struct PetalRarityRules {
   std::optional<double> num_copies;
   std::optional<double> spawn_mana_cost;
   // Numeric tooltip attributes exactly as exported (poison, bounces, ...).
-  std::map<std::string, double> attributes;
+  std::map<std::string, double, std::less<>> attributes;
 };
 
 struct PetalDefinition {
@@ -57,7 +58,7 @@ struct MobRarityRules {
   std::optional<double> damage;
   std::optional<double> armor;
   std::optional<double> exp;
-  std::map<std::string, double> attributes;
+  std::map<std::string, double, std::less<>> attributes;
 };
 
 struct MobDropDefinition {
@@ -140,10 +141,11 @@ class WorldCatalog {
   std::string behavior_sha256_;
   std::vector<PetalDefinition> petals_;
   std::vector<MobDefinition> mobs_;
-  std::map<Petal, std::size_t> petal_by_kind_;
-  std::map<Mob, std::size_t> mob_by_kind_;
-  std::map<Petal, PetalBehavior> petal_behaviors_;
-  std::map<Mob, MobBehavior> mob_behaviors_;
+  // Keep package order for enumeration. Indices survive catalog copies and moves.
+  std::array<std::optional<std::size_t>, detail::kind_extent(petal_registry)> petal_by_kind_{};
+  std::array<std::optional<std::size_t>, detail::kind_extent(mob_registry)> mob_by_kind_{};
+  std::vector<PetalBehavior> petal_behaviors_;
+  std::vector<MobBehavior> mob_behaviors_;
   std::vector<Petal> starting_petals_;
 };
 

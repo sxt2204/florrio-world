@@ -86,6 +86,127 @@ struct Client {
   core::JsonValue state() const { return core::parse_json(session.diagnostic()); }
 };
 
+void checkpoint_and_document_reentry(florr::store::Guests& guests,
+                                     const std::shared_ptr<world::WorldCatalog>& catalog) {
+  const auto map = [](std::string name) {
+    return world::GardenMap::load_from_text(
+        R"({"schema":"world.compiled-map/1","mapId":")" + name + R"(",
+        "source":{"sha256":"lifecycle"},"grid":{"width":8,"height":8,"tileWidth":512},
+        "bounds":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+        "playableRegion":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+        "spawn":[256,256],"collision":[],"spawnAreas":[],
+        "checkpoints":[
+          {"id":"low","x":768,"y":768,"width":512,"height":512,"center":[1024,1024],"level":1},
+          {"id":"high","x":1792,"y":768,"width":512,"height":512,"center":[2048,1024],"level":4}
+        ],
+        "warps":[{"id":"entrance","name":"entrance","kind":"warp_destination","x":3072,"y":3072}],
+        "respawnAreas":[]})");
+  };
+  world::WorldInstance garden(core::WorldInstanceId(100), map("garden"), 1, catalog);
+  app::WorldRouter router(garden, catalog, 1);
+  router.register_map(std::make_shared<world::GardenMap>(map("garden")));
+  router.register_map(std::make_shared<world::GardenMap>(map("desert")));
+  router.register_map(std::make_shared<world::GardenMap>(map("ant_hell")));
+  app::Sessions sessions(guests, &garden, "reentry-test", &router);
+  const auto token = guests.identify("").token;
+  Client client(sessions);
+  client.hello(token);
+  const auto account = client.session.account();
+  const auto advance = [&](Client& current) {
+    router.step(.05);
+    current.tick();
+    current.receipt(static_cast<std::uint32_t>(current.state().at("tick").as_integer()));
+  };
+  const auto position = [&] {
+    const auto* instance = router.world_for(account);
+    const auto* player = instance->players().find_account(account);
+    return std::as_const(*instance).bodies().find(player->body)->position;
+  };
+  const auto visit = [&](core::Vec2 point) {
+    auto* instance = router.world_for(account);
+    instance->bodies().find(instance->players().find_account(account)->body)->position = point;
+    advance(client);
+  };
+  client.send(request(1, client_command::ready, {1}));
+  advance(client);
+  visit({2048, 1024});
+  visit({1024, 1024});
+  check(garden.checkpoint_progress(account)->checkpoint_id == "high",
+        "A lower checkpoint replaced the highest checkpoint reached during the run");
+  client.send(request(2, client_command::leave_run));
+  advance(client);
+  client.send(request(3, client_command::ready, {1}));
+  advance(client);
+  check((position() - core::Vec2{2048, 1024}).length() < 257,
+        "Ready after Abandon did not retain the highest checkpoint");
+  garden.enqueue_kill(garden.players().find_account(account)->life);
+  advance(client);
+  client.send(request(4, client_command::continue_after_death));
+  advance(client);
+  client.send(request(5, client_command::ready, {1}));
+  advance(client);
+  check((position() - core::Vec2{2048, 1024}).length() < 257,
+        "Continue and Ready after death lost the highest checkpoint");
+  const auto transfer = [&](std::string destination, std::string key) {
+    const auto* player = router.world_for(account)->players().find_account(account);
+    const auto result = router.transfer(account, player->controller, player->life,
+                                         destination, "entrance", key);
+    check(result.committed(), "Cannot transfer the reentry fixture");
+    router.confirm_projection(account, *router.world_for(account));
+  };
+  transfer("desert", "desert-visit");
+  visit({1024, 1024});
+  transfer("garden", "garden-return");
+  check(garden.checkpoint_progress(account)->checkpoint_id == "high",
+        "Returning from another map overwrote the destination's highest checkpoint");
+  transfer("ant_hell", "submap-entry");
+  visit({2048, 1024});
+  check(guests.world_progress(token)->map_id == "garden",
+        "A submap checkpoint replaced the last main map in durable progress");
+  client.send(request(6, client_command::leave_run));
+  advance(client);
+  client.send(request(7, client_command::ready, {1}));
+  advance(client);
+  check((position() - core::Vec2{3072, 3072}).length() < 257,
+        "Abandon in a submap returned to a different entrance or an interior checkpoint");
+
+  Client replacement(sessions);
+  replacement.hello(token);
+  check(replacement.state().at("mapId").as_string() == "garden" &&
+            !replacement.state().at("playing").as_bool() &&
+            replacement.contains_record(wire::map_region_delta(32771, wire::map_resource_kind("garden"))),
+        "A refreshed document did not install the last main map's native home background");
+  replacement.send(request(1, client_command::ready, {1}));
+  advance(replacement);
+  check((position() - garden.spawn_point()).length() < 1 &&
+            garden.checkpoint_progress(account) == nullptr,
+        "Refreshing retained a previous document's checkpoint or submap entrance");
+  transfer("desert", "desert-last-main");
+  replacement.tick();
+  advance(replacement);
+  const auto current_life = router.world_for(account)->players().find_account(account)->life;
+  const auto before_reconnect = position();
+  Client pooled(sessions);
+  pooled.send(wire::Writer{}.u8(transport::resume_hello).cstring(replacement.connection_token).bytes);
+  replacement.session.disconnect();
+  advance(pooled);
+  check(pooled.state().at("playing").as_bool() &&
+            router.world_for(account)->players().find_account(account)->life == current_life,
+        "Closing one pooled socket reset the document's active run");
+  pooled.session.disconnect();
+  Client recovered(sessions);
+  recovered.send(wire::Writer{}.u8(transport::resume_hello).cstring(replacement.connection_token).bytes);
+  check(!recovered.contains_record(wire::view_delta(32770, 0, 4)),
+        "Reconnect detached the native flower before its replacement life was committed");
+  router.step(.05);
+  recovered.tick();
+  check(recovered.state().at("mapId").as_string() == "desert" &&
+            recovered.state().at("playing").as_bool() &&
+            router.world_for(account)->players().find_account(account)->life == current_life &&
+            (position() - before_reconnect).length() < 1,
+        "A brief full-pool disconnect must recover the existing life and position");
+}
+
 void automatic_portal_projection(florr::store::Guests& guests, app::WorldRouter& router,
                                  world::WorldInstance& garden, app::Sessions& sessions) {
   Client client(sessions);
@@ -585,6 +706,7 @@ int main() {
       wire::Reader profile_update(profile_bytes);
       check(profile_update.varuint() > 0 && profile_update.varuint() == server_command::profile,
             "Native home did not receive the reached maps before showing the selector");
+      checkpoint_and_document_reentry(guests, catalog);
       automatic_portal_projection(guests, router, garden, sessions);
       termite_mound_projection(guests, catalog, root);
       scorpion_projectile_projection(guests, catalog, root);

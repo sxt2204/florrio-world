@@ -342,7 +342,7 @@ void mob_radii_follow_rarity() {
           definition.simulation_radius *
           (tier.client_id < measured_dummy_radii.size()
                ? measured_dummy_radii[tier.client_id] / measured_dummy_radii.front()
-               : 1.0 + 0.15 * tier.client_id);
+               : 18.0);
       check(mob && (tier.kind > w::Rarity::super || mob->radius > previous_radius) &&
                 std::abs(mob->radius - expected) < 1e-9 && mob->collision_radius == mob->radius,
             "recorded rarity scales both display and collision radius: " +
