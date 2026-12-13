@@ -184,12 +184,14 @@
    "speedClass": "moderate",
    "family": "ant",
    "summary": "Aggressive ant that charges anything entering its aggression radius, which is the smallest of any aggressive mob.",
-   "notes": "Soldier Ants are aggressive at every rarity: they idle by wandering randomly, then charge directly at moderate speed as soon as a flower or friendly unit enters the aggression radius, or when provoked by Light Bulb or Uranium. Their aggression radius is the smallest of any aggressive mob, so Poo can shrink it further and allow pulling them one at a time. Soldier Ants spawned by a Queen Ant follow the queen when they have no target. Garden-3 LOCAL-FIT supersedes the older300+8R sight model: acquisition centre-distance is approximated by16*bodyRadius+targetRadius. Clean C/U/R/E edges341.180/408.013/504.661/626.739 are within1.12% of345/409/505/633; equipment and AI publication timing prevent claiming an exact official formula.",
+   "notes": "Soldier Ants are aggressive at every rarity: they idle by wandering randomly, then charge directly at moderate speed as soon as a flower or friendly unit enters the aggression radius, or when provoked by Light Bulb or Uranium. Their aggression radius is the smallest of any aggressive mob, so Poo can shrink it further and allow pulling them one at a time. Soldier Ants spawned by a Queen Ant follow the queen when they have no target. Garden-3 LOCAL-FIT supersedes the older300+8R sight model: acquisition centre-distance is approximated by16*bodyRadius+targetRadius. Clean C/U/R/E edges341.180/408.013/504.661/626.739 are within1.12% of345/409/505/633; equipment and AI publication timing prevent claiming an exact official formula. Jungle/Ant-Hell-3: owned Egg units wander within the owner leash, follow outside it, and prefer aggressive over neutral over passive mobs. The220 centre-distance leash remains a local choice; recorded state0 following reaches about300 speed for Ants.",
    "evidence": [
     "reference/wiki/en/mobs/Soldier_Ant.md",
     "reference/wiki/zh/mobs/兵蚁.md",
     "docs/protocol/evidence/ant-hell-ai.json",
-    "docs/protocol/garden3-calibration.md"
+    "docs/protocol/garden3-calibration.md",
+    "docs/protocol/jungle-ant-calibration.md",
+    "docs/protocol/evidence/ant-hell-3-summons.json"
    ],
    "unknowns": [
     "aggression radius value is not stated (only that it is the smallest of aggressive mobs)",
@@ -337,13 +339,15 @@
    "speedClass": "moderately_fast",
    "family": "beetle",
    "summary": "Fast aggressive Desert mob that charges directly at its target but rotates slowly.",
-   "notes": "Beetles are aggressive at every rarity: entering the aggression radius, or provoking with Light Bulb or Uranium, makes them charge directly at moderately fast speed, faster than an unmodified player. They turn slowly and move slowly while turning, so circling them makes them overshoot. Beetles hatched from Beetle Eggs are yellow-tinted, summon-tagged and only aggro on hostile mobs and flowers; they do not damage the player. Desert: 350 active / 120 idle, 1.4 rad/s turn cap. Response 8 and cosine turn-speed envelope are local fits to inferred drive.",
+   "notes": "Beetles are aggressive at every rarity: entering the aggression radius, or provoking with Light Bulb or Uranium, makes them charge directly at moderately fast speed, faster than an unmodified player. They turn slowly and move slowly while turning, so circling them makes them overshoot. Beetles hatched from Beetle Eggs are yellow-tinted, summon-tagged and only aggro on hostile mobs and flowers; they do not damage the player. Desert: 350 active / 120 idle, 1.4 rad/s turn cap. Response 8 and cosine turn-speed envelope are local fits to inferred drive. Jungle/Ant-Hell-3: owned Egg units wander within the owner leash, follow outside it, and prefer aggressive over neutral over passive mobs. The220 centre-distance leash remains a local choice; recorded state0 following reaches about300 speed for Ants.",
    "evidence": [
     "reference/wiki/en/mobs/Beetle.md",
     "reference/wiki/zh/mobs/甲虫.md",
     "docs/protocol/evidence/ant-hell-ai.json",
     "docs/protocol/evidence/desert-mob-audit.json",
-    "docs/protocol/desert-mobs-calibration.md"
+    "docs/protocol/desert-mobs-calibration.md",
+    "docs/protocol/jungle-ant-calibration.md",
+    "docs/protocol/evidence/ant-hell-3-summons.json"
    ],
    "unknowns": [
     "Intrinsic sight radius and chase-abandon distance remain unresolved; other flowers, summons and Honey confound followed-flower distances.",
@@ -790,21 +794,31 @@
    "speedClass": "moderate",
    "family": "ant",
    "summary": "Aggressive fire-ant soldier that wanders slowly when passive and chases at moderate speed with double a Soldier Ant's body damage.",
-   "notes": "Speed is slow while passive and moderate while aggressive; it turns aggressive when a flower or friendly unit enters its aggression radius or when provoked by Light Bulb/Uranium. It deals twice the body damage of the standard Soldier Ant and has an increased aggression radius, which the Ant Hell page calls the highest aggro range of any mob. Spawns naturally in Ant Hell, pours out of provoked Fire Ant Burrows, and is summoned by Queen Fire Ants. Desert: 300 active / 120 idle. Response 8 is a local smoothing model. Intrinsic sight radius remains unresolved because the recording contains other flowers, summons and swarm births.",
+   "notes": "Speed is slow while passive and moderate while aggressive; it turns aggressive when a flower or friendly unit enters its aggression radius or when provoked by Light Bulb/Uranium. It deals twice the body damage of the standard Soldier Ant and has an increased aggression radius, which the Ant Hell page calls the highest aggro range of any mob. Spawns naturally in Ant Hell, pours out of provoked Fire Ant Burrows, and is summoned by Queen Fire Ants. Jungle-2/Ant-Hell-3: chase300; passive drive125 with squared-cosine pulses and response8/s is a recording fit, refining the earlier Desert idle120 approximation. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md. Natural Ant-Hell-3 Epic/Legendary transitions occur around1750/2300 centre distance. The radius-dependent800+25*bodyRadius model is a local fit, including extrapolation to rarities without clean edges; it is not an extracted server formula.",
    "evidence": [
     "reference/wiki/en/mobs/Soldier_Fire_Ant.md",
     "reference/wiki/en/mobs/Ant_Hell.md",
     "docs/protocol/evidence/desert-mob-audit.json",
-    "docs/protocol/desert-mobs-calibration.md"
+    "docs/protocol/desert-mobs-calibration.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md",
+    "docs/protocol/evidence/jungle-aggro-edges.json"
    ],
    "unknowns": [
-    "Intrinsic aggression radius and passive wander distance are unresolved.",
-    "Response8/s is a local velocity fit; active300 and idle120 are measured."
+    "The exact radius formula outside the observed Epic/Legendary crossings remains unresolved;800+25*radius extrapolates those samples.",
+    "Passive waveform, response8/s and random period/direction law are local fits; stable chase300 is measured."
    ],
    "mechanics": {
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
     "chaseSpeed": 300,
-    "idleSpeed": 120,
-    "movementResponse": 8
+    "idleSpeed": 125,
+    "aggroRadius": 800,
+    "aggroRadiusPerRadius": 25,
+    "movementResponse": 8,
+    "retainTargetUntilDeath": 1
    }
   },
   "fire_ant_burrow": {
@@ -860,11 +874,13 @@
    ],
    "family": "sandstorm",
    "summary": "Passive desert drifter that moves erratically and phases through entities, gaining an inward pull on nearby entities at Super.",
-   "notes": "It moves in an erratic, random pattern and phases through every entity except walls and other Sandstorms, staying passive even when Honey, Light Bulb or Uranium is used on it. The Super+ Sandstorm applies a force pulling nearby entities (but not petals) into itself, which is its only attack beyond body damage. Because it ignores provocation and cannot be lured, it is fought where it spawns. Desert: passive native heading has 0.5*sin(7*t) oscillation (angular velocity about 3.5 rad/s); 450 drive and response 8 are a local velocity fit. Wild Common wire radii span 50.01..74.97.",
+   "notes": "It moves in an erratic, random pattern and phases through every entity except walls and other Sandstorms, staying passive even when Honey, Light Bulb or Uranium is used on it. The Super+ Sandstorm applies a force pulling nearby entities (but not petals) into itself, which is its only attack beyond body damage. Because it ignores provocation and cannot be lured, it is fought where it spawns. Desert: passive native heading has 0.5*sin(7*t) oscillation (angular velocity about 3.5 rad/s); 450 drive and response 8 are a local velocity fit. Wild Common wire radii span 50.01..74.97. Jungle-2/Ant-Hell-3 owned Sandstorms remain native state0, so ownership must not bypass neverLeavesPassive. Their motion is passive wandering; no tight Egg-style owner leash is imposed without a clean follow transition.",
    "evidence": [
     "reference/wiki/en/mobs/Sandstorm.md",
     "docs/protocol/evidence/desert-mob-audit.json",
-    "docs/protocol/desert-mobs-calibration.md"
+    "docs/protocol/desert-mobs-calibration.md",
+    "docs/protocol/jungle-ant-calibration.md",
+    "docs/protocol/evidence/ant-hell-3-summons.json"
    ],
    "unknowns": [
     "Super pull radius and strength are unmeasured; no Super Sandstorm appears in this recording.",
@@ -1101,17 +1117,22 @@
    ],
    "family": "digger",
    "summary": "Friendly digdig.io cameo that rams nearby mobs, flees when nearly dead, and slowly bleeds health until it expires.",
-   "notes": "Its behavior has three states: aggressive (rams the nearest enemy unit at moderate speed with an angry face), passive (happy face, moves in random lines and turns at walls or map edges when no mob is available), and defensive (sad face, moves away from mobs at moderate speed once health drops below 5%). It is a friendly unit, so players cannot damage it normally, and its health drains over time until it dies after roughly three minutes. It spawns at 5% from Fire Ant Burrows and 10% from Ant Holes and Termite Mounds at the hole's rarity; if the spawner has Corruption active it becomes a red Corrupted Digger that attacks flowers too and can be damaged.",
+   "notes": "Its behavior has three states: aggressive (rams the nearest enemy unit at moderate speed with an angry face), passive (happy face, moves in random lines and turns at walls or map edges when no mob is available), and defensive (sad face, moves away from mobs at moderate speed once health drops below 5%). It is a friendly unit, so players cannot damage it normally, and its health drains over time until it dies after roughly three minutes. It spawns at 5% from Fire Ant Burrows and 10% from Ant Holes and Termite Mounds at the hole's rarity; if the spawner has Corruption active it becomes a red Corrupted Digger that attacks flowers too and can be damaged. These three recordings provide no decoded type32 Digger witness. The180-second drain follows the current wiki; chase300/idle100/flee300 are explicit local reconstruction choices. Friendly Digger deaths still use catalog loot, inheriting the parent nest or mound contribution credit.",
    "evidence": [
-    "reference/wiki/en/mobs/Digger.md"
+    "reference/wiki/en/mobs/Digger.md",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
-    "exact health-drain rate",
-    "defensive-state speed value",
-    "how Corruption changes its stats"
+    "Exact health-drain tick scheduling and numerical movement speeds are unmeasured in these recordings.",
+    "Corruption conversion and its stat changes remain unresolved."
    ],
    "mechanics": {
-    "defensiveHealthFraction": 0.05
+    "lifespanSeconds": 180,
+    "reverseAtWall": 1,
+    "chaseSpeed": 300,
+    "idleSpeed": 100,
+    "defensiveHealthFraction": 0.05,
+    "fleeSpeed": 300
    }
   },
   "sponge": {
@@ -1224,21 +1245,32 @@
   "fire_ant_baby": {
    "aggro": "passive",
    "idle": "wander",
-   "pursuit": "none",
+   "pursuit": "direct",
    "speedClass": "moderate",
    "family": "ant",
    "summary": "Passive low-health fire-ant juvenile that wanders randomly and carries double a Baby Ant's body damage.",
-   "notes": "The English wiki has no dedicated page, so the mechanics come from the Ant Hell mob list: a passive mob with fairly low health that wanders around randomly, but with double the body damage of its normal (Baby Ant) variant, and the Bumble Bee page adds that its stats are identical to the Bumble Bee's. The Chinese page labels it a passive-type mob and states that breaking a Fire Ant Egg hatches a hostile (aggressive-typed) Baby Fire Ant. Its movement speed is not stated anywhere in the offline copy.",
+   "notes": "The English wiki has no dedicated page, so the mechanics come from the Ant Hell mob list: a passive mob with fairly low health that wanders around randomly, but with double the body damage of its normal (Baby Ant) variant, and the Bumble Bee page adds that its stats are identical to the Bumble Bee's. The Chinese page labels it a passive-type mob and states that breaking a Fire Ant Egg hatches a hostile (aggressive-typed) Baby Fire Ant. Its movement speed is not stated anywhere in the offline copy. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Ant_Hell.md",
     "reference/wiki/zh/mobs/火幼蚁.md",
-    "reference/wiki/en/mobs/Bumble_Bee.md"
+    "reference/wiki/en/mobs/Bumble_Bee.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
     "movement speed class",
     "aggression radius once hatched from an egg",
     "hatch chance (en Ant Hell says 30%, zh 火蚁卵 says 10%)"
-   ]
+   ],
+   "mechanics": {
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "chaseSpeed": 300,
+    "idleSpeed": 125,
+    "movementResponse": 8
+   }
   },
   "fire_ant_worker": {
    "aggro": "neutral",
@@ -1247,15 +1279,27 @@
    "speedClass": "moderate",
    "family": "ant",
    "summary": "Neutral Ant Hell worker that wanders until damaged or provoked, then chases its target at moderate speed.",
-   "notes": "It moves in random lines for a few tiles before stopping and changing direction while passive. When damaged, or provoked by Light Bulb, Honey or Uranium, it turns aggressive and chases the player or friendly unit at moderate speed until that target dies or it is killed, then reverts to passive. It has double the body damage of the standard Worker Ant, and its spawn weight in Ant Hell falls from about 60% in the Common zone to about 10% in the Ultra zone.",
+   "notes": "It moves in random lines for a few tiles before stopping and changing direction while passive. When damaged, or provoked by Light Bulb, Honey or Uranium, it turns aggressive and chases the player or friendly unit at moderate speed until that target dies or it is killed, then reverts to passive. It has double the body damage of the standard Worker Ant, and its spawn weight in Ant Hell falls from about 60% in the Common zone to about 10% in the Ultra zone. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Worker_Fire_Ant.md",
-    "reference/wiki/en/mobs/Ant_Hell.md"
+    "reference/wiki/en/mobs/Ant_Hell.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
     "aggression radius",
     "passive wander distance"
-   ]
+   ],
+   "mechanics": {
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "chaseSpeed": 300,
+    "idleSpeed": 125,
+    "movementResponse": 8,
+    "retainTargetUntilDeath": 1
+   }
   },
   "fire_ant_queen": {
    "aggro": "aggressive",
@@ -1273,17 +1317,29 @@
    ],
    "family": "ant",
    "summary": "Aggressive Ant Hell leader that chases at moderate speed and, from Rare upward, periodically lays eggs that hatch into lower-rarity Soldier Fire Ants.",
-   "notes": "It wanders a few tiles while passive and chases its target at moderate speed once a flower or friendly unit enters its aggression radius, or when provoked by Light Bulb/Uranium. Rare+ Queen Fire Ants periodically lay eggs that hatch into Soldier Fire Ants one rarity below the queen; the Chinese page adds that the queen's eggs hatch on their own and always produce a soldier one rarity lower. It has double the body damage of the Queen Ant, and Ant Hell chambers apply an extra 30-second spawn delay before attempting to spawn one.",
+   "notes": "It wanders a few tiles while passive and chases its target at moderate speed once a flower or friendly unit enters its aggression radius, or when provoked by Light Bulb/Uranium. Rare+ Queen Fire Ants periodically lay eggs that hatch into Soldier Fire Ants one rarity below the queen; the Chinese page adds that the queen's eggs hatch on their own and always produce a soldier one rarity lower. It has double the body damage of the Queen Ant, and Ant Hell chambers apply an extra 30-second spawn delay before attempting to spawn one. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Queen_Fire_Ant.md",
     "reference/wiki/en/mobs/Ant_Hell.md",
-    "reference/wiki/zh/mobs/火蚁后.md"
+    "reference/wiki/zh/mobs/火蚁后.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
     "egg-laying interval",
     "hatch delay",
     "maximum number of live eggs"
-   ]
+   ],
+   "mechanics": {
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "chaseSpeed": 300,
+    "idleSpeed": 125,
+    "movementResponse": 8,
+    "retainTargetUntilDeath": 1
+   }
   },
   "ant_egg": {
    "aggro": "object",
@@ -1412,20 +1468,35 @@
    ],
    "family": "mantis",
    "summary": "Aggressive Jungle mob that fires a three-pea burst which applies a stacking Armor Debuff on hit.",
-   "notes": "It fires its peas in a burst of three: the first aimed at the target's current position, the second where the target is moving, and the third in the direction the target would have gone had it moved the opposite way; if the target is standing still all three are fired straight at it. Each pea that hits a flower or friendly unit applies an Armor Debuff of -4 at Common, multiplied by three for every rarity, lasting 10 seconds, and debuffs from several Mantises stack additively. Like a Crab or Hornet it tries to hold a set distance from its target and only begins firing once it is close enough. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
+   "notes": "It fires its peas in a burst of three: the first aimed at the target's current position, the second where the target is moving, and the third in the direction the target would have gone had it moved the opposite way; if the target is standing still all three are fired straight at it. Each pea that hits a flower or friendly unit applies an Armor Debuff of -4 at Common, multiplied by three for every rarity, lasting 10 seconds, and debuffs from several Mantises stack additively. Like a Crab or Hornet it tries to hold a set distance from its target and only begins firing once it is close enough. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: drive300 beyond500+bodyRadius+targetRadius; within that boundary it strafes at50 without a broad retreat band and faces its target independently of velocity. Response8/s is the local motion integration fit. See docs/protocol/jungle-shooters-calibration.md. Jungle/Jungle-2 lock follow-up: body-size sight fit 16*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants. Jungle-2 type-6 flight: six bounded launch windows resolve centre emission from the previous body position, launch2000 converging to cruise600 with .992/ms retained boost and a .125s integration kernel. Existing bursts continue to a published source/flower distance near971; the unsupported generic620 firing cap is removed while the target remains valid. A distinct start-of-burst range is not identified.",
    "evidence": [
     "reference/wiki/en/mobs/Mantis.md",
-    "docs/protocol/ocean-jungle-calibration.md"
+    "docs/protocol/ocean-jungle-calibration.md",
+    "docs/protocol/evidence/jungle-2-shooters.json",
+    "docs/protocol/jungle-shooters-calibration.md",
+    "docs/protocol/evidence/jungle-shooter-locks.json",
+    "docs/protocol/evidence/jungle-2-shooter-locks.json",
+    "tests/recording/fixtures/jungle-mantis-flight.json"
    ],
    "unknowns": [
-    "exact pea burst tick constants (Jungle supports ~3.33s cycle and ~0.3–0.4s spacing)",
-    "exact prediction lead time for the second and third shots",
-    "the standoff distance it tries to keep",
-    "range at which firing starts"
+    "Exact prediction lead for the second/third pea and firing-range boundary remain unresolved.",
+    "The3.333s cycle and1/3s spacing are recording fits rather than recovered server ticks.",
+    "Acquisition radius and 1.5 retention multiplier are rounded fits to clean C/E Mantis and C/U/R/E Wasp edges; high-rarity extrapolation, unseen allies and exact update-phase error remain unresolved."
    ],
    "mechanics": {
+    "standoffIncludesRadii": 1,
+    "strafeSpeed": 50,
     "chaseSpeed": 300,
-    "peaBurstSpacingSeconds": 0.3333333333333333
+    "aggroRadius": 0,
+    "aggroRadiusPerRadius": 16,
+    "aggroIncludesTargetRadius": 1,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
+    "standoff": 500,
+    "peaBurstSpacingSeconds": 0.3333333333333333,
+    "peaLaunchSpeed": 2000,
+    "peaSpeedResponse": 8
    }
   },
   "termite_baby": {
@@ -1433,92 +1504,144 @@
    "idle": "wander",
    "pursuit": "direct",
    "speedClass": "moderate",
-   "defenses": [
-    "damage_mitigation"
-   ],
    "family": "termite",
    "summary": "Smallest termite, a passive/neutral body that still carries the termite-wide Psionic Connection damage sharing.",
-   "notes": "Only the Chinese wiki documents it (no English page exists): it is described as a passive/neutral mob with nothing dangerous about it, spawning in Ant Hell, the Termite Mound interior, Jungle and the Rift. Like every termite it has Psionic Connection, so damage dealt to it is divided among the nearby termites, which is why the zh page calls it a health pack for other termites. Destroying a Termite Egg has a 10% chance to summon an already-hostile Baby Termite of the same rarity.",
+   "notes": "Only the Chinese wiki documents it (no English page exists): it is described as a passive/neutral mob with nothing dangerous about it, spawning in Ant Hell, the Termite Mound interior, Jungle and the Rift. Like every termite it has Psionic Connection, so damage dealt to it is divided among the nearby termites, which is why the zh page calls it a health pack for other termites. Destroying a Termite Egg has a 10% chance to summon an already-hostile Baby Termite of the same rarity. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
    "evidence": [
     "reference/wiki/zh/mobs/白幼蚁.md",
-    "reference/wiki/en/mobs/Psyonic_Connection.md"
+    "reference/wiki/en/mobs/Psyonic_Connection.md",
+    "reference/wiki/en/petals/Mysterious_Relic.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
     "speed class (the zh page states no movement speed)",
     "whether it is passive or neutral (the zh page says both 被动型 and 中立型)",
     "aggression radius",
-    "all English-wiki facts (no en page exists)"
-   ]
+    "all English-wiki facts (no en page exists)",
+    "Psionic radius2000 and equal splitting follow the current English Relic/Psionic rules; these recordings do not independently identify the full connection boundary."
+   ],
+   "mechanics": {
+    "psionicConnection": 1,
+    "psionicRadius": 2000,
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "chaseSpeed": 300,
+    "idleSpeed": 125,
+    "movementResponse": 8,
+    "retainTargetUntilDeath": 1
+   }
   },
   "termite_worker": {
    "aggro": "neutral",
    "idle": "wander",
    "pursuit": "direct",
    "speedClass": "moderate",
-   "defenses": [
-    "damage_mitigation"
-   ],
    "family": "termite",
    "summary": "Neutral termite worker whose Psionic Connection spreads its damage across every nearby termite.",
-   "notes": "It wanders in random lines for a few tiles, stopping and changing direction, and only turns aggressive when damaged or provoked with Light Bulb, Honey or Uranium, after which it chases directly at a moderate speed until the provoker or itself dies. Psionic Connection divides any incoming damage with all nearby termites on the same team, so a Worker Termite effectively adds its Health to the Soldier Termites around it. In Termite Ant Hell its share of the spawn distribution falls from roughly 60% in the Common zone to roughly 10% in the Ultra zone.",
+   "notes": "It wanders in random lines for a few tiles, stopping and changing direction, and only turns aggressive when damaged or provoked with Light Bulb, Honey or Uranium, after which it chases directly at a moderate speed until the provoker or itself dies. Psionic Connection divides any incoming damage with all nearby termites on the same team, so a Worker Termite effectively adds its Health to the Soldier Termites around it. In Termite Ant Hell its share of the spawn distribution falls from roughly 60% in the Common zone to roughly 10% in the Ultra zone. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Worker_Termite.md",
-    "reference/wiki/en/mobs/Psyonic_Connection.md"
+    "reference/wiki/en/mobs/Psyonic_Connection.md",
+    "reference/wiki/en/petals/Mysterious_Relic.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
-    "Psionic Connection effect radius",
-    "how the shared damage is split between linked entities"
-   ]
+    "Psionic radius2000 and equal splitting follow the current English Relic/Psionic rules; these recordings do not independently identify the full connection boundary."
+   ],
+   "mechanics": {
+    "psionicConnection": 1,
+    "psionicRadius": 2000,
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "chaseSpeed": 300,
+    "idleSpeed": 125,
+    "movementResponse": 8,
+    "retainTargetUntilDeath": 1
+   }
   },
   "termite_soldier": {
    "aggro": "aggressive",
    "idle": "wander",
    "pursuit": "direct",
    "speedClass": "moderate",
-   "defenses": [
-    "damage_mitigation"
-   ],
    "family": "termite",
    "summary": "Aggressive termite that aggroes on sight, on provocation, or when any connected termite is damaged, and shares all incoming damage.",
-   "notes": "It becomes aggressive when a flower or friendly unit enters its aggression radius (which is smaller than a Beetle's), when provoked with Light Bulb or Uranium, or when any nearby termite is damaged inside the Psionic Connection radius. Psionic Connection divides its incoming damage with every nearby termite, and a flower holding a Mysterious Relic passes the attribute on, so its Ant Egg summons friendly Soldier Termites that share damage with the summoner. In Termite Ant Hell its spawn share rises from roughly 20% in the Common zone to roughly 80% in the Ultra zone, so it arrives in swarms.",
+   "notes": "It becomes aggressive when a flower or friendly unit enters its aggression radius (which is smaller than a Beetle's), when provoked with Light Bulb or Uranium, or when any nearby termite is damaged inside the Psionic Connection radius. Psionic Connection divides its incoming damage with every nearby termite, and a flower holding a Mysterious Relic passes the attribute on, so its Ant Egg summons friendly Soldier Termites that share damage with the summoner. In Termite Ant Hell its spawn share rises from roughly 20% in the Common zone to roughly 80% in the Ultra zone, so it arrives in swarms. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Soldier_Termite.md",
-    "reference/wiki/en/mobs/Psyonic_Connection.md"
+    "reference/wiki/en/mobs/Psyonic_Connection.md",
+    "reference/wiki/en/petals/Mysterious_Relic.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
-    "Psionic Connection effect radius",
-    "how the shared damage is split between linked entities",
-    "size of its (reduced) aggression radius in tiles"
-   ]
+    "Intrinsic sight outside Legendary800 and Mythic1150 remains unmeasured; other rarities retain the550 fallback.",
+    "Psionic radius2000 and equal splitting follow the current English Relic/Psionic rules; these recordings do not independently identify the full connection boundary."
+   ],
+   "mechanics": {
+    "psionicConnection": 1,
+    "psionicRadius": 2000,
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "chaseSpeed": 300,
+    "summonChaseSpeed": 300,
+    "idleSpeed": 125,
+    "movementResponse": 8,
+    "ownerFollowDistance": 220,
+    "retainTargetUntilDeath": 1,
+    "aggroRadiusRarity4": 800,
+    "aggroRadiusRarity5": 1150
+   }
   },
   "termite_overmind": {
    "aggro": "neutral",
-   "idle": "curve_wander",
+   "idle": "wander",
    "pursuit": "direct",
    "speedClass": "very_slow",
    "abilities": [
     {
      "kind": "psionic",
      "interval": 6.0,
+     "radius": 2000,
      "minRarity": "super"
     }
    ],
-   "defenses": [
-    "damage_mitigation"
-   ],
    "family": "termite",
    "summary": "Enormous, very slow neutral termite leader that shares damage through Psionic Connection and, at Super+, periodically disables nearby players' petal slots.",
-   "notes": "It crawls in random lines and clockwise circles until damaged directly, damaged through Psionic Connection, provoked with Light Bulb, Honey or Uranium, or until a nearby Termite Egg is damaged, after which it chases at a very slow speed. Psionic Connection divides its huge Health pool with every nearby termite, so hitting the surrounding Soldier Termites damages the Overmind and vice versa. At Super+ it also periodically disables one of a nearby player's petal slots for a while, forcing the player to move important petals to another slot. In Ant Hell its spawn regions cover only the central part of a chamber and each chamber waits an extra 30 seconds before attempting to spawn one.",
+   "notes": "It crawls in random lines and clockwise circles until damaged directly, damaged through Psionic Connection, provoked with Light Bulb, Honey or Uranium, or until a nearby Termite Egg is damaged, after which it chases at a very slow speed. Psionic Connection divides its huge Health pool with every nearby termite, so hitting the surrounding Soldier Termites damages the Overmind and vice versa. At Super+ it also periodically disables one of a nearby player's petal slots for a while, forcing the player to move important petals to another slot. In Ant Hell its spawn regions cover only the central part of a chamber and each chamber waits an extra 30 seconds before attempting to spawn one. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Termite_Overmind.md",
-    "reference/wiki/en/mobs/Psyonic_Connection.md"
+    "reference/wiki/en/mobs/Psyonic_Connection.md",
+    "reference/wiki/en/petals/Mysterious_Relic.md",
+    "docs/protocol/evidence/jungle-2-ant-motion.json",
+    "docs/protocol/evidence/ant-hell-3-motion.json",
+    "docs/protocol/jungle-ant-calibration.md"
    ],
    "unknowns": [
     "duration of the petal-slot disable",
     "cooldown between petal-slot disables and how many slots can be disabled at once",
     "whether Psionic Connection is really Super+ gated on this mob (Characteristic box vs body text)",
-    "Psionic Connection effect radius"
-   ]
+    "Psionic radius2000 and equal splitting follow the current English Relic/Psionic rules; these recordings do not independently identify the full connection boundary."
+   ],
+   "mechanics": {
+    "psionicConnection": 1,
+    "psionicRadius": 2000,
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "chaseSpeed": 50,
+    "idleSpeed": 50,
+    "movementResponse": 8,
+    "retainTargetUntilDeath": 1
+   }
   },
   "termite_mound": {
    "aggro": "object",
@@ -1569,7 +1692,10 @@
     "whether the egg moves at all",
     "radius of the termite-wide aggro it triggers",
     "all English-wiki facts (no en page exists)"
-   ]
+   ],
+   "mechanics": {
+    "psionicConnection": 0
+   }
   },
   "bush": {
    "aggro": "passive",
@@ -1741,7 +1867,8 @@
      "kind": "curved_missile",
      "interval": 1.6,
      "speed": 600,
-     "radius": 11
+     "radius": 11,
+     "range": 1000
     },
     {
      "kind": "summon",
@@ -1754,19 +1881,41 @@
    ],
    "family": "wasp",
    "summary": "Aggressive Jungle mob that keeps its distance and fires a single sine-curving missile, with extra abilities from Epic and Super.",
-   "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. A Super Wasp adds two telegraphed special attacks: vibrating its antennae to summon up to five Ultra Wasps bound to it (only while fewer than five of them are alive), and vibrating its missile before circling clockwise while spraying Ultra Wasp missiles for several seconds. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
+   "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. A Super Wasp adds two telegraphed special attacks: vibrating its antennae to summon up to five Ultra Wasps bound to it (only while fewer than five of them are alive), and vibrating its missile before circling clockwise while spraying Ultra Wasp missiles for several seconds. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: standoff500+both radii, strafe50, target-facing independent of velocity; turn.2s/hold.3s/recoil400. Native type7 starts at2000 = curved cruise600 + straight1400 inertia with.992/ms retention. Curve amplitude1rad, frequency300/bodyRadius, with its clock starting at mounted birth. Shot-range1000+both radii is an explicit local choice above the observed642/781 windups, not an exact recovered threshold. Jungle/Jungle-2 lock follow-up: body-size sight fit 21*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants.",
    "evidence": [
     "reference/wiki/en/mobs/Wasp.md",
-    "docs/protocol/ocean-jungle-calibration.md"
+    "docs/protocol/ocean-jungle-calibration.md",
+    "docs/protocol/evidence/jungle-2-shooters.json",
+    "tests/recording/fixtures/jungle-wasp-flight.json",
+    "docs/protocol/jungle-shooters-calibration.md",
+    "docs/protocol/evidence/jungle-shooter-locks.json",
+    "docs/protocol/evidence/jungle-2-shooter-locks.json"
    ],
    "unknowns": [
-    "C/U/R missile firing interval; exact tick constants behind E~1.4s/L~1.2s/M~1.0s fits",
-    "sinusoidal missile amplitude/frequency, exact recoil and pre-fire timing",
-    "the summon and missile-spin cooldowns",
-    "the standoff distance it tries to keep"
+    "C/U/R firing interval, exact prediction speed, and intrinsic firing-range threshold remain unresolved.",
+    "The Super summon/spin scheduling is unchanged local reconstruction; these motion witnesses do not establish its exact timers.",
+    "Motion response8/s and shot-range1000+both radii are local fits.",
+    "Acquisition radius and 1.5 retention multiplier are rounded fits to clean C/E Mantis and C/U/R/E Wasp edges; high-rarity extrapolation, unseen allies and exact update-phase error remain unresolved."
    ],
    "mechanics": {
+    "standoffIncludesRadii": 1,
+    "strafeSpeed": 50,
+    "missileLaunchSpeed": 2000,
+    "missileSpeedResponse": 8.032171697264268,
+    "missileWindupSeconds": 0.2,
+    "missileHoldSeconds": 0.3,
+    "missileRangeIncludesRadii": 1,
     "chaseSpeed": 300,
+    "aggroRadius": 0,
+    "aggroRadiusPerRadius": 21,
+    "aggroIncludesTargetRadius": 1,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
+    "standoff": 500,
+    "missileRecoil": 400,
+    "missileCurveAmplitude": 1,
+    "missileCurveFrequency": 10,
     "missileIntervalRarity3": 1.4,
     "missileIntervalRarity4": 1.2,
     "missileIntervalRarity5": 1

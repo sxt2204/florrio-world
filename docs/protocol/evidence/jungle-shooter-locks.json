@@ -1,0 +1,178 @@
+{
+  "schema": "recording.jungle-shooter-locks/1",
+  "cases": [
+    {
+      "mob": "mantis",
+      "rarity": 3,
+      "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 6558669,
+          "tick": 546427,
+          "sequence": 12324,
+          "offset": 241,
+          "relativeMs": 102520,
+          "serverSeconds": 21542.812342999907,
+          "position": [
+            39606.0390625,
+            50187.41796875
+          ],
+          "radius": 76.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 47557,
+          "lastFullTick": 546417
+        },
+        "flower": {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 6621125,
+          "tick": 546427,
+          "sequence": 12324,
+          "offset": 82,
+          "relativeMs": 102520,
+          "serverSeconds": 21542.812342999907,
+          "position": [
+            38476.37890625,
+            50680.6875
+          ],
+          "health": 253
+        },
+        "distance": 1232.6584681404534
+      },
+      "after": {
+        "mob": {
+          "connection": "page:36285.36",
+          "epoch": 1,
+          "handle": 6558669,
+          "tick": 546428,
+          "sequence": 12327,
+          "offset": 241,
+          "relativeMs": 102537,
+          "serverSeconds": 21542.850223999907,
+          "position": [
+            39605.98828125,
+            50186.95703125
+          ],
+          "radius": 76.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 28472,
+          "lastFullTick": 546418
+        },
+        "flower": {
+          "connection": "page:36285.36",
+          "epoch": 1,
+          "handle": 6621125,
+          "tick": 546428,
+          "sequence": 12327,
+          "offset": 82,
+          "relativeMs": 102537,
+          "serverSeconds": 21542.850223999907,
+          "position": [
+            38487.75,
+            50677.34765625
+          ],
+          "health": 253
+        },
+        "distance": 1221.0404656442984
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 4,
+      "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 7539670,
+          "tick": 550701,
+          "sequence": 32634,
+          "offset": 524,
+          "relativeMs": 226500,
+          "serverSeconds": 21666.76814199984,
+          "position": [
+            46141.81640625,
+            25648.021484375
+          ],
+          "radius": 90.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 30721,
+          "lastFullTick": 550671
+        },
+        "flower": {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 6621125,
+          "tick": 550701,
+          "sequence": 32634,
+          "offset": 444,
+          "relativeMs": 226500,
+          "serverSeconds": 21666.76814199984,
+          "position": [
+            47832.7421875,
+            26471.30859375
+          ],
+          "health": 253
+        },
+        "distance": 1880.6997799114472
+      },
+      "after": {
+        "mob": {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 7539670,
+          "tick": 550702,
+          "sequence": 32637,
+          "offset": 566,
+          "relativeMs": 226514,
+          "serverSeconds": 21666.80106599984,
+          "position": [
+            46143.48046875,
+            25649.71484375
+          ],
+          "radius": 90.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 6435,
+          "lastFullTick": 550672
+        },
+        "flower": {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 6621125,
+          "tick": 550702,
+          "sequence": 32637,
+          "offset": 486,
+          "relativeMs": 226514,
+          "serverSeconds": 21666.80106599984,
+          "position": [
+            47832.18359375,
+            26460.953125
+          ],
+          "health": 252
+        },
+        "distance": 1873.4529066272842
+      }
+    }
+  ],
+  "reconstruction": {
+    "mantisAcquireRadius": "16 * bodyRadius + targetRadius",
+    "waspAcquireRadius": "21 * bodyRadius + targetRadius",
+    "retentionScale": 1.5,
+    "outsideRetentionGraceSeconds": 0
+  },
+  "limitations": [
+    "Only the selected generation handles interleave physical-socket tick residues; each point retains its original connection/sequence/offset.",
+    "Same-tick conflicts are rejected; no global merging of entity timelines is performed.",
+    "The flower is a position/facing-matched candidate, not an exposed native AI-target field; unseen allies and remote provocation remain possible.",
+    "Adjacent published states constrain the transition but not its exact internal update order or threshold.",
+    "Radius coefficients and 1.5 retention are rounded reconstruction fits; target radius25 and extrapolation beyond observed rarities are assumptions."
+  ]
+}

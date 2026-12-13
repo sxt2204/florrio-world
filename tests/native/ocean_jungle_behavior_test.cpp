@@ -587,10 +587,11 @@ void mantis_sequential_burst_and_aim() {
             !observed.insert(view.id).second) continue;
         ++new_shots;
         const auto* payload = world->profile(view.id);
-        check(near(view.radius, 7 * radius_scale) && near(payload->velocity.length(), 600) &&
+        const double launch_speed = 600 + 1400 * std::pow(.992, dt * 1000);
+        check(near(view.radius, 7 * radius_scale) && near(payload->velocity.length(), launch_speed) &&
                   near(payload->damage, attributes.at("mantis_pea_damage")) &&
                   near(payload->max_health, attributes.at("mantis_pea_health")),
-              "Mantis peas use recorded radius/speed and their own rarity's exported damage/health");
+              "Mantis peas use recorded radius/launch boost and their own rarity's exported damage/health");
         shots.push_back({world->elapsed(), world->bodies().find(mantis)->position,
                          center(*world), payload->velocity});
         consumed.push_back(view.id);
@@ -650,14 +651,24 @@ void wasp_mounted_release_prediction_and_flight() {
     const auto initial = world->view(missile);
     const auto offset = initial->position - world->bodies().find(wasp)->position;
     check(near(initial->radius, mob->radius * 11 / 30) &&
-              near(offset.length(), mob->radius * 47 / 30) &&
+              near(offset.length(), mob->radius * 2 / 3) &&
               offset.dot(world->bodies().find(wasp)->facing) < 0,
-          "the mounted Wasp missile has the recorded body-relative radius and rear offset");
+          "the new Wasp missile begins at its recorded abdomen offset");
 
     bool released = false;
+    core::Vec2 locked_direction;
+    double locked_lead = 0;
     for (std::uint32_t tick = 2; tick <= 150; ++tick) {
       move_up(*world, tick);
       world->step(dt);
+      if (locked_direction.squared_length() == 0 &&
+          has_event(*world, "mob-shot-windup", wasp)) {
+        const auto source = world->bodies().find(wasp)->position;
+        const auto target = center(*world);
+        locked_direction = world->bodies().find(wasp)->facing * -1;
+        locked_lead = source.y + locked_direction.y * (target.x - source.x) /
+                                    locked_direction.x - target.y;
+      }
       const auto* payload = world->profile(missile);
       if (payload && !payload->projectile_attached) {
         released = true;
@@ -669,16 +680,13 @@ void wasp_mounted_release_prediction_and_flight() {
     const double release_time = world->elapsed();
     const auto* payload = world->profile(missile);
     const auto direction = payload->projectile_heading;
-    const auto source = world->bodies().find(wasp)->position;
-    const auto target = center(*world);
-    const double y_at_target_x = source.y + direction.y * (target.x - source.x) / direction.x;
-    const double lead = y_at_target_x - target.y;
-    check(rarity == w::Rarity::epic ? lead > 40 : std::abs(lead) < 1e-5,
-          "Epic Wasp leads a moving flower while a Common Wasp aims at its current position");
+    check(direction.dot(locked_direction) > .999999 &&
+              (rarity == w::Rarity::epic ? locked_lead > 40 : std::abs(locked_lead) < 1e-5),
+          "Wasp locks its aim on turning; Epic predicts movement and Common aims directly");
     const auto& attrs = catalog()->mob(w::Mob::wasp).rarities[rarity]->attributes;
     check(!world->view(missile)->projectile_attached &&
               near(world->view(missile)->radius, initial->radius) &&
-              near(payload->velocity.length(), 600) &&
+              near(payload->velocity.length(), 600 + 1400 * std::pow(.992, dt * 1000)) &&
               near(payload->health, attrs.at("missile_health")) &&
               near(payload->damage, attrs.at("missile_damage")),
           "release clears attachment, retains the native missile identity/radius, and loads catalog combat stats");
@@ -688,7 +696,6 @@ void wasp_mounted_release_prediction_and_flight() {
 
     // Remove the flower from the flight path so trajectory and reload can be observed.
     world->bodies().find(player(*world).body)->position = {5000, 5000};
-    const auto first_velocity = payload->velocity;
     const auto first_position = world->bodies().find(missile)->position;
     double path_length = 0;
     for (int tick = 0; tick < 20; ++tick) {
@@ -696,17 +703,16 @@ void wasp_mounted_release_prediction_and_flight() {
       const auto wasp_position = world->bodies().find(wasp)->position;
       world->step(dt);
       path_length += (world->bodies().find(missile)->position - previous).length();
-      check(near(world->profile(missile)->velocity.length(), 600),
-            "the released Wasp missile maintains its recorded 600-unit travel speed");
       if (tick == 0) {
         check((world->bodies().find(wasp)->position - wasp_position).dot(direction) < 0,
               "Wasp's recoil produces actual displacement away from the shot");
       }
     }
     const auto endpoint = world->bodies().find(missile)->position;
-    check(near(path_length, 120) && (endpoint - first_position).length() < path_length - .05 &&
-              first_velocity.dot(world->profile(missile)->velocity) < 600 * 600 * .999,
-          "Wasp's native missile follows a curved path rather than a straight ray");
+    check(path_length > 180 && path_length < 290 &&
+              (endpoint - first_position).length() < path_length - .05 &&
+              world->profile(missile)->velocity.length() < 900,
+          "Wasp's curved cruise retains an independently decaying straight launch boost");
     double remounted_at = 0;
     core::EntityId replacement;
     while (world->elapsed() < release_time + .65) {

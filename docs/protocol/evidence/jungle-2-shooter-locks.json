@@ -1,0 +1,1058 @@
+{
+  "schema": "recording.jungle-shooter-locks/1",
+  "cases": [
+    {
+      "mob": "mantis",
+      "rarity": 0,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 23240709,
+          "tick": 990528,
+          "sequence": 16261,
+          "offset": 97,
+          "relativeMs": 122511,
+          "serverSeconds": 32213.842999999826,
+          "position": [
+            20417.66015625,
+            30666.62109375
+          ],
+          "radius": 40.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 49214,
+          "lastFullTick": 990508
+        },
+        "flower": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 990528,
+          "sequence": 16261,
+          "offset": 206,
+          "relativeMs": 122511,
+          "serverSeconds": 32213.842999999826,
+          "position": [
+            20528.517578125,
+            30005.482421875
+          ],
+          "health": 255
+        },
+        "distance": 670.3683401186325
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 23240709,
+          "tick": 990529,
+          "sequence": 16247,
+          "offset": 185,
+          "relativeMs": 122407,
+          "serverSeconds": 32213.876551999827,
+          "position": [
+            20417.4921875,
+            30664.67578125
+          ],
+          "radius": 40.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 50152,
+          "lastFullTick": 990509
+        },
+        "flower": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 990529,
+          "sequence": 16247,
+          "offset": 357,
+          "relativeMs": 122407,
+          "serverSeconds": 32213.876551999827,
+          "position": [
+            20538.58984375,
+            30008.732421875
+          ],
+          "health": 255
+        },
+        "distance": 667.027985213067
+      }
+    },
+    {
+      "mob": "mantis",
+      "rarity": 0,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "disengage",
+      "before": {
+        "mob": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23240709,
+          "tick": 990780,
+          "sequence": 17237,
+          "offset": 120,
+          "relativeMs": 130156,
+          "serverSeconds": 32221.632103999837,
+          "position": [
+            20764.96484375,
+            30435.0546875
+          ],
+          "radius": 40.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 33635,
+          "lastFullTick": 990510
+        },
+        "flower": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 990780,
+          "sequence": 17237,
+          "offset": 296,
+          "relativeMs": 130156,
+          "serverSeconds": 32221.632103999837,
+          "position": [
+            19779.40625,
+            30420.31640625
+          ],
+          "health": 255
+        },
+        "distance": 985.6687874984586
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23240709,
+          "tick": 990781,
+          "sequence": 17242,
+          "offset": 120,
+          "relativeMs": 130189,
+          "serverSeconds": 32221.66572799984,
+          "position": [
+            20768.5625,
+            30435.42578125
+          ],
+          "radius": 40.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 22776,
+          "lastFullTick": 990511
+        },
+        "flower": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 990781,
+          "sequence": 17242,
+          "offset": 301,
+          "relativeMs": 130189,
+          "serverSeconds": 32221.66572799984,
+          "position": [
+            19768.896484375,
+            30421.61328125
+          ],
+          "health": 255
+        },
+        "distance": 999.7614355194007
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 0,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23869713,
+          "tick": 992735,
+          "sequence": 26720,
+          "offset": 221,
+          "relativeMs": 191608,
+          "serverSeconds": 32282.993676999886,
+          "position": [
+            16389.16015625,
+            31597.525390625
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 51237,
+          "lastFullTick": 992685
+        },
+        "flower": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 992735,
+          "sequence": 26720,
+          "offset": 282,
+          "relativeMs": 191608,
+          "serverSeconds": 32282.993676999886,
+          "position": [
+            16917.228515625,
+            31227.197265625
+          ],
+          "health": 255
+        },
+        "distance": 644.9799317335538
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23869713,
+          "tick": 992736,
+          "sequence": 26723,
+          "offset": 265,
+          "relativeMs": 191625,
+          "serverSeconds": 32283.026039999888,
+          "position": [
+            16389.58984375,
+            31596.15625
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 26388,
+          "lastFullTick": 992686
+        },
+        "flower": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 992736,
+          "sequence": 26723,
+          "offset": 335,
+          "relativeMs": 191625,
+          "serverSeconds": 32283.026039999888,
+          "position": [
+            16920.095703125,
+            31234.53515625
+          ],
+          "health": 255
+        },
+        "distance": 642.0329292771155
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 1,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 24316012,
+          "tick": 992843,
+          "sequence": 27245,
+          "offset": 71,
+          "relativeMs": 195082,
+          "serverSeconds": 32286.510649999906,
+          "position": [
+            18053.947265625,
+            32595.07421875
+          ],
+          "radius": 36.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 44525,
+          "lastFullTick": 992833
+        },
+        "flower": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 992843,
+          "sequence": 27245,
+          "offset": 244,
+          "relativeMs": 195082,
+          "serverSeconds": 32286.510649999906,
+          "position": [
+            17674.0390625,
+            31902.63671875
+          ],
+          "health": 255
+        },
+        "distance": 789.810062108553
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 24316012,
+          "tick": 992844,
+          "sequence": 27248,
+          "offset": 71,
+          "relativeMs": 195103,
+          "serverSeconds": 32286.545121999905,
+          "position": [
+            18054.265625,
+            32594.765625
+          ],
+          "radius": 36.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 11149,
+          "lastFullTick": 992834
+        },
+        "flower": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 12534196,
+          "tick": 992844,
+          "sequence": 27248,
+          "offset": 289,
+          "relativeMs": 195103,
+          "serverSeconds": 32286.545121999905,
+          "position": [
+            17681.484375,
+            31908.912109375
+          ],
+          "health": 255
+        },
+        "distance": 780.615721880321
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 2,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 19934565,
+          "tick": 1016877,
+          "sequence": 136091,
+          "offset": 435,
+          "relativeMs": 944388,
+          "serverSeconds": 33035.8530149999,
+          "position": [
+            15885.7568359375,
+            37803.78515625
+          ],
+          "radius": 45.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 2348,
+          "lastFullTick": 1016852
+        },
+        "flower": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 25561045,
+          "tick": 1016877,
+          "sequence": 136091,
+          "offset": 120,
+          "relativeMs": 944388,
+          "serverSeconds": 33035.8530149999,
+          "position": [
+            16782.4609375,
+            38217.453125
+          ],
+          "health": 246
+        },
+        "distance": 987.5218651395833
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 19934565,
+          "tick": 1016878,
+          "sequence": 136096,
+          "offset": 427,
+          "relativeMs": 944425,
+          "serverSeconds": 33035.883929999894,
+          "position": [
+            15886.6943359375,
+            37803.796875
+          ],
+          "radius": 45.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 37275,
+          "lastFullTick": 1016853
+        },
+        "flower": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 25561045,
+          "tick": 1016878,
+          "sequence": 136096,
+          "offset": 112,
+          "relativeMs": 944425,
+          "serverSeconds": 33035.883929999894,
+          "position": [
+            16773.623046875,
+            38221.0703125
+          ],
+          "health": 246
+        },
+        "distance": 980.183482786933
+      }
+    },
+    {
+      "mob": "mantis",
+      "rarity": 3,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 22688384,
+          "tick": 1017885,
+          "sequence": 140940,
+          "offset": 191,
+          "relativeMs": 976007,
+          "serverSeconds": 33067.376639999944,
+          "position": [
+            14055.322265625,
+            40349.1796875
+          ],
+          "radius": 76.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 60999,
+          "lastFullTick": 1017870
+        },
+        "flower": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 25561045,
+          "tick": 1017885,
+          "sequence": 140940,
+          "offset": 58,
+          "relativeMs": 976007,
+          "serverSeconds": 33067.376639999944,
+          "position": [
+            15122.15625,
+            40960.1484375
+          ],
+          "health": 227
+        },
+        "distance": 1229.3972359225477
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 22688384,
+          "tick": 1017886,
+          "sequence": 140985,
+          "offset": 193,
+          "relativeMs": 976325,
+          "serverSeconds": 33067.41064899995,
+          "position": [
+            14057.337890625,
+            40348.46484375
+          ],
+          "radius": 76.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 6289,
+          "lastFullTick": 1017871
+        },
+        "flower": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 25561045,
+          "tick": 1017886,
+          "sequence": 140985,
+          "offset": 58,
+          "relativeMs": 976325,
+          "serverSeconds": 33067.41064899995,
+          "position": [
+            15112.1044921875,
+            40963.83203125
+          ],
+          "health": 227
+        },
+        "distance": 1221.1508339363183
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 3,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 20292956,
+          "tick": 1028257,
+          "sequence": 189714,
+          "offset": 929,
+          "relativeMs": 1305174,
+          "serverSeconds": 33396.60134000002,
+          "position": [
+            30525.712890625,
+            53093.36328125
+          ],
+          "radius": 57.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 11487,
+          "lastFullTick": 1028187
+        },
+        "flower": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 25561045,
+          "tick": 1028257,
+          "sequence": 189714,
+          "offset": 238,
+          "relativeMs": 1305174,
+          "serverSeconds": 33396.60134000002,
+          "position": [
+            30176.205078125,
+            54256.33203125
+          ],
+          "health": 110
+        },
+        "distance": 1214.3525124423704
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 20292956,
+          "tick": 1028258,
+          "sequence": 189775,
+          "offset": 923,
+          "relativeMs": 1305816,
+          "serverSeconds": 33396.62911500002,
+          "position": [
+            30526.6640625,
+            53094.85546875
+          ],
+          "radius": 57.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 52649,
+          "lastFullTick": 1028183
+        },
+        "flower": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 25561045,
+          "tick": 1028258,
+          "sequence": 189775,
+          "offset": 238,
+          "relativeMs": 1305816,
+          "serverSeconds": 33396.62911500002,
+          "position": [
+            30174.197265625,
+            54240.85546875
+          ],
+          "health": 110
+        },
+        "distance": 1198.978249552227
+      }
+    },
+    {
+      "mob": "mantis",
+      "rarity": 1,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 16856486,
+          "tick": 998584,
+          "sequence": 54028,
+          "offset": 1362,
+          "relativeMs": 377843,
+          "serverSeconds": 32469.143298999832,
+          "position": [
+            19221.197265625,
+            34581.578125
+          ],
+          "radius": 48.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 23913,
+          "lastFullTick": 997859
+        },
+        "flower": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 998584,
+          "sequence": 54028,
+          "offset": 1572,
+          "relativeMs": 377843,
+          "serverSeconds": 32469.143298999832,
+          "position": [
+            18649.697265625,
+            35121.34375
+          ],
+          "health": 161
+        },
+        "distance": 786.1037971741649
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 16856486,
+          "tick": 998585,
+          "sequence": 54012,
+          "offset": 1456,
+          "relativeMs": 377796,
+          "serverSeconds": 32469.17288999983,
+          "position": [
+            19220.099609375,
+            34583.078125
+          ],
+          "radius": 48.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 23840,
+          "lastFullTick": 997860
+        },
+        "flower": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 998585,
+          "sequence": 54012,
+          "offset": 1668,
+          "relativeMs": 377796,
+          "serverSeconds": 32469.17288999983,
+          "position": [
+            18668.318359375,
+            35108.078125
+          ],
+          "health": 161
+        },
+        "distance": 761.6347863980233
+      }
+    },
+    {
+      "mob": "mantis",
+      "rarity": 1,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "disengage",
+      "before": {
+        "mob": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 16856486,
+          "tick": 998664,
+          "sequence": 54396,
+          "offset": 929,
+          "relativeMs": 380151,
+          "serverSeconds": 32471.60201699984,
+          "position": [
+            18940.25,
+            34409.703125
+          ],
+          "radius": 48.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 41121,
+          "lastFullTick": 997859
+        },
+        "flower": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 998664,
+          "sequence": 54396,
+          "offset": 1111,
+          "relativeMs": 380151,
+          "serverSeconds": 32471.60201699984,
+          "position": [
+            18130.310546875,
+            33567.16796875
+          ],
+          "health": 161
+        },
+        "distance": 1168.7033016320422
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 16856486,
+          "tick": 998665,
+          "sequence": 54418,
+          "offset": 976,
+          "relativeMs": 380334,
+          "serverSeconds": 32471.63028299984,
+          "position": [
+            18936.47265625,
+            34407.77734375
+          ],
+          "radius": 48.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 38869,
+          "lastFullTick": 997860
+        },
+        "flower": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 998665,
+          "sequence": 54418,
+          "offset": 1167,
+          "relativeMs": 380334,
+          "serverSeconds": 32471.63028299984,
+          "position": [
+            18118.087890625,
+            33549.66015625
+          ],
+          "health": 161
+        },
+        "distance": 1185.7987738608927
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 0,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "acquire",
+      "before": {
+        "mob": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 22907381,
+          "tick": 997305,
+          "sequence": 47790,
+          "offset": 223,
+          "relativeMs": 337191,
+          "serverSeconds": 32428.65250299984,
+          "position": [
+            16929.30078125,
+            32756.296875
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 47979,
+          "lastFullTick": 997025
+        },
+        "flower": {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997305,
+          "sequence": 47790,
+          "offset": 942,
+          "relativeMs": 337191,
+          "serverSeconds": 32428.65250299984,
+          "position": [
+            16713.162109375,
+            32211.376953125
+          ],
+          "health": 161
+        },
+        "distance": 586.2197938795184
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 22907381,
+          "tick": 997306,
+          "sequence": 47819,
+          "offset": 152,
+          "relativeMs": 337382,
+          "serverSeconds": 32428.685485999842,
+          "position": [
+            16929.294921875,
+            32755.884765625
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 12445,
+          "lastFullTick": 997026
+        },
+        "flower": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997306,
+          "sequence": 47819,
+          "offset": 875,
+          "relativeMs": 337382,
+          "serverSeconds": 32428.685485999842,
+          "position": [
+            16694.181640625,
+            32228.630859375
+          ],
+          "health": 161
+        },
+        "distance": 577.2996939857368
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 0,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "disengage",
+      "before": {
+        "mob": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 22907381,
+          "tick": 997377,
+          "sequence": 48185,
+          "offset": 208,
+          "relativeMs": 339807,
+          "serverSeconds": 32430.974006999848,
+          "position": [
+            16634.05078125,
+            32831.39453125
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 19192,
+          "lastFullTick": 997027
+        },
+        "flower": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997377,
+          "sequence": 48185,
+          "offset": 1111,
+          "relativeMs": 339807,
+          "serverSeconds": 32430.974006999848,
+          "position": [
+            16390.470703125,
+            33767.5234375
+          ],
+          "health": 161
+        },
+        "distance": 967.2996348475494
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 22907381,
+          "tick": 997378,
+          "sequence": 48152,
+          "offset": 208,
+          "relativeMs": 339573,
+          "serverSeconds": 32431.007504999845,
+          "position": [
+            16631.896484375,
+            32837.98828125
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 24390,
+          "lastFullTick": 997028
+        },
+        "flower": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997378,
+          "sequence": 48152,
+          "offset": 1113,
+          "relativeMs": 339573,
+          "serverSeconds": 32431.007504999845,
+          "position": [
+            16399.76171875,
+            33792.0546875
+          ],
+          "health": 161
+        },
+        "distance": 981.9008386525412
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 0,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "disengage",
+      "before": {
+        "mob": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 10501674,
+          "tick": 997441,
+          "sequence": 48454,
+          "offset": 1635,
+          "relativeMs": 341480,
+          "serverSeconds": 32432.938867999845,
+          "position": [
+            16852.490234375,
+            33958.7109375
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 11082,
+          "lastFullTick": 997286
+        },
+        "flower": {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997441,
+          "sequence": 48454,
+          "offset": 1708,
+          "relativeMs": 341480,
+          "serverSeconds": 32432.938867999845,
+          "position": [
+            17331.896484375,
+            34811.73046875
+          ],
+          "health": 161
+        },
+        "distance": 978.5053261137787
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 10501674,
+          "tick": 997442,
+          "sequence": 48506,
+          "offset": 1595,
+          "relativeMs": 341877,
+          "serverSeconds": 32432.972751999845,
+          "position": [
+            16855.373046875,
+            33963.7890625
+          ],
+          "radius": 30.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 16187,
+          "lastFullTick": 997287
+        },
+        "flower": {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997442,
+          "sequence": 48506,
+          "offset": 1670,
+          "relativeMs": 341877,
+          "serverSeconds": 32432.972751999845,
+          "position": [
+            17344.931640625,
+            34832.66796875
+          ],
+          "health": 161
+        },
+        "distance": 997.30545493378
+      }
+    },
+    {
+      "mob": "wasp",
+      "rarity": 1,
+      "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+      "transition": "disengage",
+      "before": {
+        "mob": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 14651014,
+          "tick": 997493,
+          "sequence": 48695,
+          "offset": 480,
+          "relativeMs": 343355,
+          "serverSeconds": 32434.594923999844,
+          "position": [
+            17585.6796875,
+            34897.390625
+          ],
+          "radius": 36.0,
+          "health": 255,
+          "state": 1,
+          "angleU16": 16735,
+          "lastFullTick": 997343
+        },
+        "flower": {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997493,
+          "sequence": 48695,
+          "offset": 2208,
+          "relativeMs": 343355,
+          "serverSeconds": 32434.594923999844,
+          "position": [
+            17552.287109375,
+            36069.07421875
+          ],
+          "health": 161
+        },
+        "distance": 1172.1593356437295
+      },
+      "after": {
+        "mob": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 14651014,
+          "tick": 997494,
+          "sequence": 48792,
+          "offset": 523,
+          "relativeMs": 343855,
+          "serverSeconds": 32434.627658999845,
+          "position": [
+            17585.65234375,
+            34902.09375
+          ],
+          "radius": 36.0,
+          "health": 255,
+          "state": 0,
+          "angleU16": 14530,
+          "lastFullTick": 997344
+        },
+        "flower": {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 11943663,
+          "tick": 997494,
+          "sequence": 48792,
+          "offset": 2248,
+          "relativeMs": 343855,
+          "serverSeconds": 32434.627658999845,
+          "position": [
+            17557.89453125,
+            36082.22265625
+          ],
+          "health": 161
+        },
+        "distance": 1180.4553068717198
+      }
+    }
+  ],
+  "reconstruction": {
+    "mantisAcquireRadius": "16 * bodyRadius + targetRadius",
+    "waspAcquireRadius": "21 * bodyRadius + targetRadius",
+    "retentionScale": 1.5,
+    "outsideRetentionGraceSeconds": 0
+  },
+  "limitations": [
+    "Only the selected generation handles interleave physical-socket tick residues; each point retains its original connection/sequence/offset.",
+    "Same-tick conflicts are rejected; no global merging of entity timelines is performed.",
+    "The flower is a position/facing-matched candidate, not an exposed native AI-target field; unseen allies and remote provocation remain possible.",
+    "Adjacent published states constrain the transition but not its exact internal update order or threshold.",
+    "Radius coefficients and 1.5 retention are rounded reconstruction fits; target radius25 and extrapolation beyond observed rarities are assumptions."
+  ]
+}

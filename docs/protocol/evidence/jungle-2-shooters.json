@@ -1,0 +1,791 @@
+{
+  "schema": "world.jungle-shooters-audit/1",
+  "clockTicks": 44656,
+  "census": [
+    {
+      "mob": "mantis",
+      "rarity": 0,
+      "physicalSocketHandles": 45
+    },
+    {
+      "mob": "mantis",
+      "rarity": 1,
+      "physicalSocketHandles": 170
+    },
+    {
+      "mob": "mantis",
+      "rarity": 2,
+      "physicalSocketHandles": 195
+    },
+    {
+      "mob": "mantis",
+      "rarity": 3,
+      "physicalSocketHandles": 310
+    },
+    {
+      "mob": "mantis",
+      "rarity": 4,
+      "physicalSocketHandles": 15
+    },
+    {
+      "mob": "wasp",
+      "rarity": 0,
+      "physicalSocketHandles": 115
+    },
+    {
+      "mob": "wasp",
+      "rarity": 1,
+      "physicalSocketHandles": 295
+    },
+    {
+      "mob": "wasp",
+      "rarity": 2,
+      "physicalSocketHandles": 200
+    },
+    {
+      "mob": "wasp",
+      "rarity": 3,
+      "physicalSocketHandles": 280
+    },
+    {
+      "mob": "wasp",
+      "rarity": 4,
+      "physicalSocketHandles": 25
+    }
+  ],
+  "stableSpeeds": [
+    {
+      "mob": "mantis",
+      "rarity": 0,
+      "state": 1,
+      "samples": 61,
+      "minimum": 49.261366274141494,
+      "maximum": 300.75610802034265,
+      "percentiles": {
+        "10": 49.74220593310959,
+        "25": 49.85574771195505,
+        "50": 49.94580711676516,
+        "75": 50.13330942567044,
+        "90": 297.89802264085847,
+        "99": 299.5130726920016
+      },
+      "examples": [
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23240709,
+          "tick": 990612,
+          "sequence": 16671,
+          "offset": 77,
+          "relativeMs": 125057,
+          "serverSeconds": 32216.520884999823
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23240709,
+          "tick": 990722,
+          "sequence": 17058,
+          "offset": 81,
+          "relativeMs": 128493,
+          "serverSeconds": 32219.904264999845
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23240709,
+          "tick": 990727,
+          "sequence": 17067,
+          "offset": 77,
+          "relativeMs": 128564,
+          "serverSeconds": 32220.045306999844
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 1,
+      "state": 1,
+      "samples": 261,
+      "minimum": 49.13056345810532,
+      "maximum": 302.6866782636033,
+      "percentiles": {
+        "10": 49.6015286771039,
+        "25": 49.79652468638924,
+        "50": 49.953389954127374,
+        "75": 50.20370086573321,
+        "90": 299.7188906053001,
+        "99": 301.45714915905523
+      },
+      "examples": [
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 24026789,
+          "tick": 1015286,
+          "sequence": 128447,
+          "offset": 334,
+          "relativeMs": 895204,
+          "serverSeconds": 32986.64256799992
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 24026789,
+          "tick": 1015291,
+          "sequence": 128470,
+          "offset": 295,
+          "relativeMs": 895316,
+          "serverSeconds": 32986.788551999925
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 24026789,
+          "tick": 1015296,
+          "sequence": 128499,
+          "offset": 286,
+          "relativeMs": 895539,
+          "serverSeconds": 32986.936588999924
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 2,
+      "state": 1,
+      "samples": 400,
+      "minimum": 48.984515425443476,
+      "maximum": 302.9532586796355,
+      "percentiles": {
+        "10": 49.561506535885684,
+        "25": 49.81034898583295,
+        "50": 50.144887061834424,
+        "75": 299.6445949685198,
+        "90": 301.05444779960334,
+        "99": 302.17336841045187
+      },
+      "examples": [
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 20808733,
+          "tick": 1016370,
+          "sequence": 133684,
+          "offset": 53,
+          "relativeMs": 928981,
+          "serverSeconds": 33019.85656999991
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 20808733,
+          "tick": 1016371,
+          "sequence": 133687,
+          "offset": 53,
+          "relativeMs": 928982,
+          "serverSeconds": 33019.88861199991
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 20808733,
+          "tick": 1016372,
+          "sequence": 133675,
+          "offset": 53,
+          "relativeMs": 928981,
+          "serverSeconds": 33019.91567899991
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 3,
+      "state": 0,
+      "samples": 4,
+      "minimum": 296.77791037760863,
+      "maximum": 299.3319106043107,
+      "percentiles": {
+        "10": 296.77791037760863,
+        "25": 296.77791037760863,
+        "50": 297.53954914785965,
+        "75": 297.8683670915462,
+        "90": 297.8683670915462,
+        "99": 297.8683670915462
+      },
+      "examples": [
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 24974303,
+          "tick": 1029619,
+          "sequence": 196316,
+          "offset": 452,
+          "relativeMs": 1348983,
+          "serverSeconds": 33440.11666500004
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 24974303,
+          "tick": 1029621,
+          "sequence": 196302,
+          "offset": 448,
+          "relativeMs": 1348795,
+          "serverSeconds": 33440.18209700004
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 24974303,
+          "tick": 1029622,
+          "sequence": 196325,
+          "offset": 448,
+          "relativeMs": 1348984,
+          "serverSeconds": 33440.21722200004
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 3,
+      "state": 1,
+      "samples": 913,
+      "minimum": 49.13821504793392,
+      "maximum": 305.38950017800255,
+      "percentiles": {
+        "10": 49.925730186898505,
+        "25": 298.3691745686492,
+        "50": 299.75082714539275,
+        "75": 300.5859586308131,
+        "90": 301.2512964356774,
+        "99": 302.5757996205986
+      },
+      "examples": [
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 22688384,
+          "tick": 1017968,
+          "sequence": 141303,
+          "offset": 241,
+          "relativeMs": 978538,
+          "serverSeconds": 33069.90030499994
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 22688384,
+          "tick": 1017973,
+          "sequence": 141359,
+          "offset": 287,
+          "relativeMs": 978777,
+          "serverSeconds": 33070.05225999994
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 22688384,
+          "tick": 1017969,
+          "sequence": 141344,
+          "offset": 241,
+          "relativeMs": 978646,
+          "serverSeconds": 33069.93097899993
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 4,
+      "state": 1,
+      "samples": 80,
+      "minimum": 49.692147730926784,
+      "maximum": 302.9430125644436,
+      "percentiles": {
+        "10": 297.89079496696655,
+        "25": 299.25816500421314,
+        "50": 300.02499858739134,
+        "75": 300.7025547363435,
+        "90": 301.486889065615,
+        "99": 302.7251308840677
+      },
+      "examples": [
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 24058199,
+          "tick": 1028810,
+          "sequence": 192451,
+          "offset": 603,
+          "relativeMs": 1322904,
+          "serverSeconds": 33414.05293499999
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 24058199,
+          "tick": 1028815,
+          "sequence": 192454,
+          "offset": 582,
+          "relativeMs": 1322905,
+          "serverSeconds": 33414.216441
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 24058199,
+          "tick": 1028820,
+          "sequence": 192459,
+          "offset": 587,
+          "relativeMs": 1322918,
+          "serverSeconds": 33414.364474999995
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 0,
+      "state": 1,
+      "samples": 1,
+      "minimum": 49.800292973080495,
+      "maximum": 49.800292973080495,
+      "percentiles": {
+        "10": 49.800292973080495,
+        "25": 49.800292973080495,
+        "50": 49.800292973080495,
+        "75": 49.800292973080495,
+        "90": 49.800292973080495,
+        "99": 49.800292973080495
+      },
+      "examples": [
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 24554548,
+          "tick": 1014465,
+          "sequence": 124563,
+          "offset": 196,
+          "relativeMs": 870086,
+          "serverSeconds": 32961.456215999926
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 1,
+      "state": 1,
+      "samples": 18,
+      "minimum": 49.511775497850856,
+      "maximum": 300.78516589167805,
+      "percentiles": {
+        "10": 49.58530934494524,
+        "25": 49.681496655392934,
+        "50": 49.858683170811354,
+        "75": 49.945248581264174,
+        "90": 299.76391124478795,
+        "99": 300.63840875542076
+      },
+      "examples": [
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 24316012,
+          "tick": 992941,
+          "sequence": 27743,
+          "offset": 29,
+          "relativeMs": 198433,
+          "serverSeconds": 32289.72985499989
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 19115933,
+          "tick": 1014673,
+          "sequence": 125544,
+          "offset": 448,
+          "relativeMs": 876341,
+          "serverSeconds": 32967.785012999906
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 19115933,
+          "tick": 1014674,
+          "sequence": 125578,
+          "offset": 437,
+          "relativeMs": 876533,
+          "serverSeconds": 32967.81700099991
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 2,
+      "state": 1,
+      "samples": 26,
+      "minimum": 49.31867639419125,
+      "maximum": 50.2206069982576,
+      "percentiles": {
+        "10": 49.39084131311485,
+        "25": 49.873617346093845,
+        "50": 49.979790472834026,
+        "75": 50.07166637315898,
+        "90": 50.20823713551828,
+        "99": 50.21479857801541
+      },
+      "examples": [
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 20222878,
+          "tick": 1017958,
+          "sequence": 141293,
+          "offset": 114,
+          "relativeMs": 978456,
+          "serverSeconds": 33069.61584499994
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 20222878,
+          "tick": 1017959,
+          "sequence": 141338,
+          "offset": 114,
+          "relativeMs": 978646,
+          "serverSeconds": 33069.646693999945
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 20222878,
+          "tick": 1017956,
+          "sequence": 141265,
+          "offset": 111,
+          "relativeMs": 978248,
+          "serverSeconds": 33069.559479999945
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 3,
+      "state": 0,
+      "samples": 3,
+      "minimum": 297.62905021390054,
+      "maximum": 298.8758201316972,
+      "percentiles": {
+        "10": 297.62905021390054,
+        "25": 297.62905021390054,
+        "50": 297.97683835591477,
+        "75": 297.97683835591477,
+        "90": 297.97683835591477,
+        "99": 297.97683835591477
+      },
+      "examples": [
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 21576348,
+          "tick": 1028328,
+          "sequence": 190078,
+          "offset": 1537,
+          "relativeMs": 1307706,
+          "serverSeconds": 33398.87897400002
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 21576348,
+          "tick": 1028326,
+          "sequence": 190072,
+          "offset": 1450,
+          "relativeMs": 1307704,
+          "serverSeconds": 33398.80864300002
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 21576348,
+          "tick": 1028327,
+          "sequence": 190087,
+          "offset": 1443,
+          "relativeMs": 1307707,
+          "serverSeconds": 33398.844125000025
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 3,
+      "state": 1,
+      "samples": 49,
+      "minimum": 297.86161725186776,
+      "maximum": 302.27721132578347,
+      "percentiles": {
+        "10": 298.1657592616104,
+        "25": 298.56615106536344,
+        "50": 299.6694924736715,
+        "75": 300.85443337928024,
+        "90": 301.59370059052003,
+        "99": 302.2685281935678
+      },
+      "examples": [
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 16482990,
+          "tick": 1025461,
+          "sequence": 176512,
+          "offset": 30,
+          "relativeMs": 1213128,
+          "serverSeconds": 33304.55491000008
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 16482990,
+          "tick": 1025462,
+          "sequence": 176539,
+          "offset": 30,
+          "relativeMs": 1213393,
+          "serverSeconds": 33304.593349000075
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 18522351,
+          "tick": 1028563,
+          "sequence": 191212,
+          "offset": 683,
+          "relativeMs": 1314901,
+          "serverSeconds": 33406.267995000024
+        }
+      ]
+    }
+  ],
+  "waspReleaseIntervals": [
+    {
+      "rarity": 0,
+      "samples": 220,
+      "minimum": 1.2434149999899091,
+      "maximum": 21.23178599997118,
+      "percentiles": {
+        "10": 1.5823300000010931,
+        "25": 1.6353720000006433,
+        "50": 1.6845079999984591,
+        "75": 1.7332200000237208,
+        "90": 1.7921890000070562,
+        "99": 21.07283699997788
+      }
+    },
+    {
+      "rarity": 1,
+      "samples": 443,
+      "minimum": 1.2615640000003623,
+      "maximum": 491.0747260000935,
+      "percentiles": {
+        "10": 1.5914760000086972,
+        "25": 1.6363540000020294,
+        "50": 1.6740019999997457,
+        "75": 1.733081000013044,
+        "90": 1.8002290000040375,
+        "99": 10.380951999977697
+      }
+    },
+    {
+      "rarity": 2,
+      "samples": 321,
+      "minimum": 1.4478759999983595,
+      "maximum": 31.29732199999853,
+      "percentiles": {
+        "10": 1.5033019999973476,
+        "25": 1.5447990000029677,
+        "50": 1.6059860000095796,
+        "75": 1.6582969999944908,
+        "90": 1.733263000001898,
+        "99": 31.28444799999852
+      }
+    },
+    {
+      "rarity": 3,
+      "samples": 640,
+      "minimum": 1.268499999991036,
+      "maximum": 66.42133799996373,
+      "percentiles": {
+        "10": 1.3396209999991697,
+        "25": 1.381189000006998,
+        "50": 1.4321210000125575,
+        "75": 1.4767850000062026,
+        "90": 1.520161000022199,
+        "99": 2.8688149999870802
+      }
+    },
+    {
+      "rarity": 4,
+      "samples": 97,
+      "minimum": 1.1342470000090543,
+      "maximum": 63.861626999983855,
+      "percentiles": {
+        "10": 1.1671389999974053,
+        "25": 1.202119000008679,
+        "50": 1.2464299999992363,
+        "75": 1.3314350000000559,
+        "90": 1.4019069999922067,
+        "99": 63.858298999977706
+      }
+    }
+  ],
+  "waspReleaseExamples": [
+    {
+      "connection": "page:37641.42",
+      "epoch": 1,
+      "handle": 20812622,
+      "tick": 991102,
+      "sequence": 18782,
+      "offset": 80,
+      "relativeMs": 140093,
+      "serverSeconds": 32231.513791999867,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.41",
+      "epoch": 1,
+      "handle": 20812622,
+      "tick": 991101,
+      "sequence": 18769,
+      "offset": 80,
+      "relativeMs": 140038,
+      "serverSeconds": 32231.489341999866,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.46",
+      "epoch": 1,
+      "handle": 20812622,
+      "tick": 991105,
+      "sequence": 18792,
+      "offset": 80,
+      "relativeMs": 140158,
+      "serverSeconds": 32231.599998999864,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.44",
+      "epoch": 1,
+      "handle": 20812622,
+      "tick": 991104,
+      "sequence": 18787,
+      "offset": 80,
+      "relativeMs": 140122,
+      "serverSeconds": 32231.574422999864,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.43",
+      "epoch": 1,
+      "handle": 20812622,
+      "tick": 991103,
+      "sequence": 18805,
+      "offset": 80,
+      "relativeMs": 140232,
+      "serverSeconds": 32231.538682999864,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.41",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991156,
+      "sequence": 19032,
+      "offset": 183,
+      "relativeMs": 141666,
+      "serverSeconds": 32233.149459999848,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.43",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991158,
+      "sequence": 19063,
+      "offset": 183,
+      "relativeMs": 141876,
+      "serverSeconds": 32233.208768999848,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.42",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991157,
+      "sequence": 19037,
+      "offset": 183,
+      "relativeMs": 141704,
+      "serverSeconds": 32233.18361499985,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.46",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991160,
+      "sequence": 19077,
+      "offset": 179,
+      "relativeMs": 142004,
+      "serverSeconds": 32233.26333099985,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.44",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991159,
+      "sequence": 19044,
+      "offset": 179,
+      "relativeMs": 141759,
+      "serverSeconds": 32233.235499999846,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.43",
+      "epoch": 1,
+      "handle": 18645270,
+      "tick": 991213,
+      "sequence": 19297,
+      "offset": 29,
+      "relativeMs": 143586,
+      "serverSeconds": 32234.95302899986,
+      "source": 13877324,
+      "rarity": 1
+    },
+    {
+      "connection": "page:37641.44",
+      "epoch": 1,
+      "handle": 18645270,
+      "tick": 991209,
+      "sequence": 19313,
+      "offset": 29,
+      "relativeMs": 143695,
+      "serverSeconds": 32234.815572999858,
+      "source": 13877324,
+      "rarity": 1
+    }
+  ],
+  "limitations": [
+    "Boundary-checked candidate observations are not a complete replay.",
+    "Connections remain independent; duplicate socket observations are not independent trials.",
+    "Stable movement is selected over six explicit position intervals with <2% speed spread; it may still include slow effects.",
+    "All times use the Wasm-named server monotonic clock, never capture/arrival intervals.",
+    "First visibility is not a birth; release requires an observed attached-source clear."
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "schema": "world.glass-motion-audit/1",
+  "recording": "Glass",
+  "buildHash": "6aaea4bfa7a614e676b08375af63f3e97ea9955c",
+  "eventsSha256": "0f357853dbd34b36d0ce4bf9c3ebe8b1ec9ff6c0a78c8d928896b52e1c23894a",
+  "ownerHandle": 3483119,
+  "epoch": 1,
+  "limitations": [
+    "Bounded boundary-checked decoding, not a complete world replay; wire stops remain listed.",
+    "Only these generation handles in epoch1 and five selected sockets are interleaved; dynamic state stays socket-local.",
+    "Every interleaved tick is checked for conflicting clocks and positions.",
+    "Motion modes are inferred from raw endpoint acceleration, not exposed server AI state.",
+    "Phase is fitted from free-orbit anchors outside each complete fixture interval.",
+    "Lentil count is corroborated by footage and equipment slots7/8/9 clearing at384539/384555/384566.",
+    "One-second per-target damage cooldown is established separately; these cases identify its attraction effect.",
+    "Multi-target priority and other mob/projectile interactions are not identified by these cases."
+  ],
+  "decoderDiagnostics": {
+    "frames": 7114,
+    "frameErrors": 8,
+    "worldFrames": 2435,
+    "entityRows": 43359,
+    "discardedFullCandidates": 0
+  },
+  "entityStops": {
+    "unknown full component layout for mask 0x2000": 3,
+    "unknown full component layout for mask 0x400": 2,
+    "unknown sparse field 57 at byte 33": 6,
+    "unknown sparse field 53 at byte 34": 2,
+    "unknown full component layout for mask 0x100885b": 12,
+    "unknown full component layout for mask 0x200000b": 5,
+    "unknown sparse field 57 at byte 363": 1,
+    "unknown sparse field 57 at byte 359": 1,
+    "unknown sparse field 57 at byte 353": 1,
+    "unknown sparse field 57 at byte 404": 1,
+    "unknown sparse field 57 at byte 399": 1,
+    "unknown sparse field 53 at byte 434": 1,
+    "unknown sparse field 53 at byte 415": 1,
+    "unknown sparse field 53 at byte 424": 2,
+    "unknown sparse field 53 at byte 403": 1,
+    "unknown sparse field 57 at byte 453": 1,
+    "unknown sparse field 57 at byte 441": 2,
+    "unknown sparse field 57 at byte 437": 1,
+    "unknown sparse field 57 at byte 473": 1,
+    "unknown sparse field 53 at byte 277": 1,
+    "unknown sparse field 53 at byte 301": 2,
+    "unknown sparse field 53 at byte 345": 1
+  },
+  "positionConflicts": 0,
+  "clockConflicts": 0,
+  "cases": [
+    {
+      "name": "three-mythic-lentils-hit-return-reacquire",
+      "handle": 3572065,
+      "petalType": 79,
+      "rarity": 0,
+      "petalRadius": 13.0,
+      "lentilCount": 3,
+      "lentilBonus": 144,
+      "orbitRadius": 40,
+      "angularSpeed": 2.5,
+      "initialPhase": 2.2014673880872166,
+      "initialVelocity": [
+        0.008925218005669658,
+        -0.04360722952541796
+      ],
+      "precedingEndpoint": {
+        "tick": 383869,
+        "sequence": 4240,
+        "connection": "page:62643.57",
+        "offset": 29,
+        "endOffset": 45,
+        "relativeMs": 46191,
+        "position": [
+          18926.5625,
+          18024.84375
+        ],
+        "serverTimeMs": 17018853.028999873
+      },
+      "targetHandle": 34303,
+      "targetRadius": 79.5,
+      "targetPosition": [
+        18796.099609375,
+        18032.099609375
+      ],
+      "targetSource": {
+        "tick": 383726,
+        "sequence": 3465,
+        "connection": "page:62643.59",
+        "offset": 69,
+        "endOffset": 115,
+        "relativeMs": 40537,
+        "position": [
+          18796.099609375,
+          18032.099609375
+        ],
+        "serverTimeMs": 17013202.315999888
+      },
+      "phaseSpread": 0.00040462038626642993,
+      "maximumReplayPositionError": 0.006601631961627298,
+      "oldContinuousAttractionPositionError": 249.46730506593067,
+      "tickRange": [
+        383870,
+        383902
+      ],
+      "forceModes": {
+        "free": 29,
+        "mob": 3
+      }
+    },
+    {
+      "name": "no-lentil-hit-return",
+      "handle": 3343349,
+      "petalType": 79,
+      "rarity": 0,
+      "petalRadius": 13.0,
+      "lentilCount": 0,
+      "lentilBonus": 0,
+      "orbitRadius": 280,
+      "angularSpeed": 2.5,
+      "initialPhase": 2.8593864556885933,
+      "initialVelocity": [
+        -0.19703619690587673,
+        -0.6302746800793808
+      ],
+      "precedingEndpoint": {
+        "tick": 385189,
+        "sequence": 11084,
+        "connection": "page:62643.57",
+        "offset": 65,
+        "endOffset": 81,
+        "relativeMs": 97680,
+        "position": [
+          18773.236328125,
+          18226.013671875
+        ],
+        "serverTimeMs": 17070359.749999918
+      },
+      "targetHandle": 34303,
+      "targetRadius": 79.5,
+      "targetPosition": [
+        18796.099609375,
+        18032.099609375
+      ],
+      "targetSource": {
+        "tick": 383726,
+        "sequence": 3465,
+        "connection": "page:62643.59",
+        "offset": 69,
+        "endOffset": 115,
+        "relativeMs": 40537,
+        "position": [
+          18796.099609375,
+          18032.099609375
+        ],
+        "serverTimeMs": 17013202.315999888
+      },
+      "phaseSpread": 1.7246504693702036e-05,
+      "maximumReplayPositionError": 0.007950097937768756,
+      "oldContinuousAttractionPositionError": 255.16771639321888,
+      "tickRange": [
+        385190,
+        385221
+      ],
+      "forceModes": {
+        "free": 29,
+        "mob": 2
+      }
+    }
+  ]
+}

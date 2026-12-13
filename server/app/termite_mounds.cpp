@@ -6,8 +6,7 @@ namespace florr::app {
 namespace {
 bool termite(world::Mob mob) {
   return mob == world::Mob::termite_baby || mob == world::Mob::termite_worker ||
-         mob == world::Mob::termite_soldier || mob == world::Mob::termite_overmind ||
-         mob == world::Mob::digger;
+         mob == world::Mob::termite_soldier || mob == world::Mob::termite_overmind;
 }
 }  // namespace
 
@@ -122,6 +121,7 @@ void WorldRouter::update_termite_mounds() {
       }
     }
     mound.event_cursor = mound.interior->event_cursor();
+    mound.interior->credit_diggers(mound.contributions);
     const auto entities = mound.interior->visible_entities();
     if (!mound.closed) {
       mound.cleared = std::none_of(entities.begin(), entities.end(), [](const auto& entity) {

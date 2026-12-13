@@ -1,0 +1,1758 @@
+{
+  "schema": "recording.jungle-mantis-flight/1",
+  "recording": "Jungle-2",
+  "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+  "sourceHandle": 23240709,
+  "flowerHandle": 12534196,
+  "flights": [
+    {
+      "handle": 24216780,
+      "birthBoundary": {
+        "sequence": 16310,
+        "tick": 990539,
+        "relativeMs": 122714,
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+        "offset": 33,
+        "endOffset": 76,
+        "boundary": "entity-block-cursor",
+        "projectile": 6
+      },
+      "firstPointPositionError": 0.004408080565593686,
+      "sourcePrevious": {
+        "connection": "page:37641.43",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990538,
+        "sequence": 16302,
+        "offset": 119,
+        "relativeMs": 122687,
+        "serverSeconds": 32214.157230999826,
+        "position": [
+          20417.009765625,
+          30659.044921875
+        ],
+        "angleU16": 50152,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990508
+      },
+      "flowerAtLaunch": {
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "handle": 12534196,
+        "tick": 990539,
+        "sequence": 16310,
+        "offset": 242,
+        "relativeMs": 122714,
+        "serverSeconds": 32214.188478999826,
+        "position": [
+          20631.40234375,
+          30038.669921875
+        ],
+        "angleU16": 0,
+        "health": 255,
+        "radius": 0,
+        "lastFullTick": -1
+      },
+      "sourceAtLaunch": {
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990539,
+        "sequence": 16310,
+        "offset": 162,
+        "relativeMs": 122714,
+        "serverSeconds": 32214.188478999826,
+        "position": [
+          20416.46484375,
+          30664.421875
+        ],
+        "angleU16": 50152,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990509
+      },
+      "publishedLaunchDistance": 661.6370876439759,
+      "samples": [
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990539,
+          "sequence": 16310,
+          "offset": 33,
+          "relativeMs": 122714,
+          "serverSeconds": 32214.188478999826,
+          "position": [
+            20422.52734375,
+            30601.716796875
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990539
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990540,
+          "sequence": 16327,
+          "offset": 37,
+          "relativeMs": 122863,
+          "serverSeconds": 32214.221999999827,
+          "position": [
+            20427.533203125,
+            30549.705078125
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990540
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990541,
+          "sequence": 16335,
+          "offset": 37,
+          "relativeMs": 122907,
+          "serverSeconds": 32214.256818999827,
+          "position": [
+            20431.966796875,
+            30503.650390625
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990541
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990542,
+          "sequence": 16317,
+          "offset": 46,
+          "relativeMs": 122807,
+          "serverSeconds": 32214.291790999825,
+          "position": [
+            20435.822265625,
+            30463.59375
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990542
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990543,
+          "sequence": 16322,
+          "offset": 42,
+          "relativeMs": 122837,
+          "serverSeconds": 32214.324291999823,
+          "position": [
+            20438.998046875,
+            30430.6015625
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990543
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990544,
+          "sequence": 16330,
+          "offset": 42,
+          "relativeMs": 122875,
+          "serverSeconds": 32214.356920999824,
+          "position": [
+            20441.884765625,
+            30400.6171875
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990539
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990545,
+          "sequence": 16350,
+          "offset": 38,
+          "relativeMs": 123026,
+          "serverSeconds": 32214.384762999824,
+          "position": [
+            20444.16015625,
+            30376.96875
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990540
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990546,
+          "sequence": 16340,
+          "offset": 38,
+          "relativeMs": 122933,
+          "serverSeconds": 32214.416846999826,
+          "position": [
+            20446.6171875,
+            30351.443359375
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990541
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990547,
+          "sequence": 16368,
+          "offset": 29,
+          "relativeMs": 123133,
+          "serverSeconds": 32214.450773999826,
+          "position": [
+            20449.064453125,
+            30326.017578125
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990542
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990548,
+          "sequence": 16347,
+          "offset": 29,
+          "relativeMs": 123026,
+          "serverSeconds": 32214.483985999825,
+          "position": [
+            20451.345703125,
+            30302.322265625
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990543
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990549,
+          "sequence": 16359,
+          "offset": 29,
+          "relativeMs": 123128,
+          "serverSeconds": 32214.514575999827,
+          "position": [
+            20453.369140625,
+            30281.302734375
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990539
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 24216780,
+          "tick": 990550,
+          "sequence": 16365,
+          "offset": 29,
+          "relativeMs": 123132,
+          "serverSeconds": 32214.541792999826,
+          "position": [
+            20455.12109375,
+            30263.109375
+          ],
+          "angleU16": 50152,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990540
+        }
+      ]
+    },
+    {
+      "handle": 23961932,
+      "birthBoundary": {
+        "sequence": 16362,
+        "tick": 990551,
+        "relativeMs": 123132,
+        "connection": "page:37641.41",
+        "epoch": 1,
+        "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+        "offset": 113,
+        "endOffset": 156,
+        "boundary": "entity-block-cursor",
+        "projectile": 6
+      },
+      "firstPointPositionError": 0.006536245571136893,
+      "sourcePrevious": {
+        "connection": "page:37641.46",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990550,
+        "sequence": 16365,
+        "offset": 93,
+        "relativeMs": 123132,
+        "serverSeconds": 32214.541792999826,
+        "position": [
+          20414.666015625,
+          30682.16796875
+        ],
+        "angleU16": 53429,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990510
+      },
+      "flowerAtLaunch": {
+        "connection": "page:37641.41",
+        "epoch": 1,
+        "handle": 12534196,
+        "tick": 990551,
+        "sequence": 16362,
+        "offset": 245,
+        "relativeMs": 123132,
+        "serverSeconds": 32214.574861999823,
+        "position": [
+          20746.314453125,
+          30075.73828125
+        ],
+        "angleU16": 0,
+        "health": 255,
+        "radius": 0,
+        "lastFullTick": -1
+      },
+      "sourceAtLaunch": {
+        "connection": "page:37641.41",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990551,
+        "sequence": 16362,
+        "offset": 97,
+        "relativeMs": 123132,
+        "serverSeconds": 32214.574861999823,
+        "position": [
+          20412.314453125,
+          30687.7734375
+        ],
+        "angleU16": 53429,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990511
+      },
+      "publishedLaunchDistance": 697.2395804068799,
+      "samples": [
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990551,
+          "sequence": 16362,
+          "offset": 113,
+          "relativeMs": 123132,
+          "serverSeconds": 32214.574861999823,
+          "position": [
+            20438.85546875,
+            30626.537109375
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990551
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990552,
+          "sequence": 16387,
+          "offset": 116,
+          "relativeMs": 123307,
+          "serverSeconds": 32214.607275999824,
+          "position": [
+            20458.875,
+            30580.49609375
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990552
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990553,
+          "sequence": 16390,
+          "offset": 116,
+          "relativeMs": 123307,
+          "serverSeconds": 32214.640189999827,
+          "position": [
+            20476.330078125,
+            30540.353515625
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990553
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990554,
+          "sequence": 16398,
+          "offset": 116,
+          "relativeMs": 123319,
+          "serverSeconds": 32214.671793999823,
+          "position": [
+            20490.990234375,
+            30506.640625
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990554
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990555,
+          "sequence": 16377,
+          "offset": 116,
+          "relativeMs": 123224,
+          "serverSeconds": 32214.704972999825,
+          "position": [
+            20504.673828125,
+            30475.169921875
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990555
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990556,
+          "sequence": 16382,
+          "offset": 112,
+          "relativeMs": 123259,
+          "serverSeconds": 32214.737754999827,
+          "position": [
+            20516.873046875,
+            30447.115234375
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990551
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990557,
+          "sequence": 16411,
+          "offset": 109,
+          "relativeMs": 123409,
+          "serverSeconds": 32214.76682899983,
+          "position": [
+            20526.83984375,
+            30424.19140625
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990552
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990558,
+          "sequence": 16393,
+          "offset": 109,
+          "relativeMs": 123313,
+          "serverSeconds": 32214.793744999828,
+          "position": [
+            20535.505859375,
+            30404.26171875
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990553
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990559,
+          "sequence": 16401,
+          "offset": 113,
+          "relativeMs": 123351,
+          "serverSeconds": 32214.82580899983,
+          "position": [
+            20545.271484375,
+            30381.802734375
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990554
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990560,
+          "sequence": 16406,
+          "offset": 113,
+          "relativeMs": 123377,
+          "serverSeconds": 32214.860056999827,
+          "position": [
+            20555.1796875,
+            30359.015625
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990555
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990561,
+          "sequence": 16414,
+          "offset": 113,
+          "relativeMs": 123431,
+          "serverSeconds": 32214.89385299983,
+          "position": [
+            20564.552734375,
+            30337.458984375
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990551
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23961932,
+          "tick": 990562,
+          "sequence": 16420,
+          "offset": 156,
+          "relativeMs": 123462,
+          "serverSeconds": 32214.92130499983,
+          "position": [
+            20571.9375,
+            30320.4765625
+          ],
+          "angleU16": 53429,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990552
+        }
+      ]
+    },
+    {
+      "handle": 19341274,
+      "birthBoundary": {
+        "sequence": 16420,
+        "tick": 990562,
+        "relativeMs": 123462,
+        "connection": "page:37641.42",
+        "epoch": 1,
+        "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+        "offset": 97,
+        "endOffset": 140,
+        "boundary": "entity-block-cursor",
+        "projectile": 6
+      },
+      "firstPointPositionError": 0.009545311906713788,
+      "sourcePrevious": {
+        "connection": "page:37641.41",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990561,
+        "sequence": 16414,
+        "offset": 97,
+        "relativeMs": 123431,
+        "serverSeconds": 32214.89385299983,
+        "position": [
+          20405.1796875,
+          30704.7734375
+        ],
+        "angleU16": 53852,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990511
+      },
+      "flowerAtLaunch": {
+        "connection": "page:37641.42",
+        "epoch": 1,
+        "handle": 12534196,
+        "tick": 990562,
+        "sequence": 16420,
+        "offset": 246,
+        "relativeMs": 123462,
+        "serverSeconds": 32214.92130499983,
+        "position": [
+          20849.306640625,
+          30108.962890625
+        ],
+        "angleU16": 0,
+        "health": 255,
+        "radius": 0,
+        "lastFullTick": -1
+      },
+      "sourceAtLaunch": {
+        "connection": "page:37641.42",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990562,
+        "sequence": 16420,
+        "offset": 140,
+        "relativeMs": 123462,
+        "serverSeconds": 32214.92130499983,
+        "position": [
+          20402.90625,
+          30709.5078125
+        ],
+        "angleU16": 53852,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990507
+      },
+      "publishedLaunchDistance": 748.2830426650082,
+      "samples": [
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990562,
+          "sequence": 16420,
+          "offset": 97,
+          "relativeMs": 123462,
+          "serverSeconds": 32214.92130499983,
+          "position": [
+            20427.443359375,
+            30658.77734375
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990562
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990563,
+          "sequence": 16428,
+          "offset": 97,
+          "relativeMs": 123513,
+          "serverSeconds": 32214.95376099983,
+          "position": [
+            20449.9609375,
+            30612.25390625
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990563
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990564,
+          "sequence": 16433,
+          "offset": 93,
+          "relativeMs": 123557,
+          "serverSeconds": 32214.984967999826,
+          "position": [
+            20468.56640625,
+            30573.81640625
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990564
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990565,
+          "sequence": 16443,
+          "offset": 93,
+          "relativeMs": 123652,
+          "serverSeconds": 32215.01893299983,
+          "position": [
+            20486.201171875,
+            30537.3828125
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990565
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990566,
+          "sequence": 16462,
+          "offset": 93,
+          "relativeMs": 123755,
+          "serverSeconds": 32215.05266499983,
+          "position": [
+            20501.64453125,
+            30505.4765625
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990566
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990567,
+          "sequence": 16446,
+          "offset": 93,
+          "relativeMs": 123652,
+          "serverSeconds": 32215.083782999827,
+          "position": [
+            20514.48828125,
+            30478.943359375
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990562
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990568,
+          "sequence": 16477,
+          "offset": 97,
+          "relativeMs": 123828,
+          "serverSeconds": 32215.118568999827,
+          "position": [
+            20527.623046875,
+            30451.8046875
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990563
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990569,
+          "sequence": 16452,
+          "offset": 97,
+          "relativeMs": 123700,
+          "serverSeconds": 32215.152436999826,
+          "position": [
+            20539.462890625,
+            30427.34375
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990564
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990570,
+          "sequence": 16457,
+          "offset": 97,
+          "relativeMs": 123724,
+          "serverSeconds": 32215.181803999825,
+          "position": [
+            20549.146484375,
+            30407.3359375
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990565
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990571,
+          "sequence": 16465,
+          "offset": 97,
+          "relativeMs": 123755,
+          "serverSeconds": 32215.216112999828,
+          "position": [
+            20559.931640625,
+            30385.05078125
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990566
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990572,
+          "sequence": 16468,
+          "offset": 97,
+          "relativeMs": 123775,
+          "serverSeconds": 32215.249490999824,
+          "position": [
+            20570.00390625,
+            30364.2421875
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990562
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 19341274,
+          "tick": 990573,
+          "sequence": 16480,
+          "offset": 102,
+          "relativeMs": 123828,
+          "serverSeconds": 32215.282392999823,
+          "position": [
+            20579.62109375,
+            30344.37109375
+          ],
+          "angleU16": 53852,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990563
+        }
+      ]
+    },
+    {
+      "handle": 23901880,
+      "birthBoundary": {
+        "sequence": 17142,
+        "tick": 990754,
+        "relativeMs": 129425,
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+        "offset": 177,
+        "endOffset": 220,
+        "boundary": "entity-block-cursor",
+        "projectile": 6
+      },
+      "firstPointPositionError": 0.003673081886721209,
+      "sourcePrevious": {
+        "connection": "page:37641.43",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990753,
+        "sequence": 17145,
+        "offset": 81,
+        "relativeMs": 129425,
+        "serverSeconds": 32220.83481999984,
+        "position": [
+          20708.05078125,
+          30429.84375
+        ],
+        "angleU16": 33422,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990508
+      },
+      "flowerAtLaunch": {
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "handle": 12534196,
+        "tick": 990754,
+        "sequence": 17142,
+        "offset": 236,
+        "relativeMs": 129425,
+        "serverSeconds": 32220.864480999837,
+        "position": [
+          20017.40234375,
+          30390.951171875
+        ],
+        "angleU16": 0,
+        "health": 255,
+        "radius": 0,
+        "lastFullTick": -1
+      },
+      "sourceAtLaunch": {
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990754,
+        "sequence": 17142,
+        "offset": 81,
+        "relativeMs": 129425,
+        "serverSeconds": 32220.864480999837,
+        "position": [
+          20712.8359375,
+          30430.1171875
+        ],
+        "angleU16": 33422,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990509
+      },
+      "publishedLaunchDistance": 696.535612941634,
+      "samples": [
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990754,
+          "sequence": 17142,
+          "offset": 177,
+          "relativeMs": 129425,
+          "serverSeconds": 32220.864480999837,
+          "position": [
+            20653.263671875,
+            30426.400390625
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990754
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990755,
+          "sequence": 17151,
+          "offset": 177,
+          "relativeMs": 129428,
+          "serverSeconds": 32220.89729399984,
+          "position": [
+            20601.7265625,
+            30423.16015625
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990755
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990756,
+          "sequence": 17154,
+          "offset": 180,
+          "relativeMs": 129477,
+          "serverSeconds": 32220.928864999838,
+          "position": [
+            20559.13671875,
+            30420.482421875
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990756
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990757,
+          "sequence": 17172,
+          "offset": 176,
+          "relativeMs": 129710,
+          "serverSeconds": 32220.96136299984,
+          "position": [
+            20520.82421875,
+            30418.07421875
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990757
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990758,
+          "sequence": 17178,
+          "offset": 179,
+          "relativeMs": 129730,
+          "serverSeconds": 32220.993755999836,
+          "position": [
+            20486.947265625,
+            30415.9453125
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990758
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990759,
+          "sequence": 17160,
+          "offset": 179,
+          "relativeMs": 129604,
+          "serverSeconds": 32221.025205999835,
+          "position": [
+            20457.236328125,
+            30414.078125
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990754
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990760,
+          "sequence": 17163,
+          "offset": 179,
+          "relativeMs": 129634,
+          "serverSeconds": 32221.05115899984,
+          "position": [
+            20434.57421875,
+            30412.654296875
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990755
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990761,
+          "sequence": 17166,
+          "offset": 176,
+          "relativeMs": 129635,
+          "serverSeconds": 32221.077354999838,
+          "position": [
+            20413.056640625,
+            30411.30078125
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990756
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990762,
+          "sequence": 17175,
+          "offset": 176,
+          "relativeMs": 129710,
+          "serverSeconds": 32221.103418999835,
+          "position": [
+            20392.74609375,
+            30410.0234375
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990757
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990763,
+          "sequence": 17187,
+          "offset": 173,
+          "relativeMs": 129808,
+          "serverSeconds": 32221.128636999834,
+          "position": [
+            20373.94140625,
+            30408.841796875
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990758
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990764,
+          "sequence": 17169,
+          "offset": 173,
+          "relativeMs": 129705,
+          "serverSeconds": 32221.154689999832,
+          "position": [
+            20355.2265625,
+            30407.666015625
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990754
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23901880,
+          "tick": 990765,
+          "sequence": 17202,
+          "offset": 228,
+          "relativeMs": 129957,
+          "serverSeconds": 32221.179748999835,
+          "position": [
+            20337.78125,
+            30406.5703125
+          ],
+          "angleU16": 33422,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990755
+        }
+      ]
+    },
+    {
+      "handle": 22197858,
+      "birthBoundary": {
+        "sequence": 17184,
+        "tick": 990767,
+        "relativeMs": 129776,
+        "connection": "page:37641.42",
+        "epoch": 1,
+        "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+        "offset": 232,
+        "endOffset": 275,
+        "boundary": "validated-full-candidate",
+        "projectile": 6
+      },
+      "firstPointPositionError": 0.007365992060274359,
+      "sourcePrevious": {
+        "connection": "page:37641.41",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990766,
+        "sequence": 17181,
+        "offset": 77,
+        "relativeMs": 129746,
+        "serverSeconds": 32221.206655999835,
+        "position": [
+          20729.486328125,
+          30431.06640625
+        ],
+        "angleU16": 34089,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990511
+      },
+      "flowerAtLaunch": {
+        "connection": "page:37641.42",
+        "epoch": 1,
+        "handle": 12534196,
+        "tick": 990767,
+        "sequence": 17184,
+        "offset": 315,
+        "relativeMs": 129776,
+        "serverSeconds": 32221.235189999836,
+        "position": [
+          19903.0234375,
+          30405.060546875
+        ],
+        "angleU16": 0,
+        "health": 255,
+        "radius": 0,
+        "lastFullTick": -1
+      },
+      "sourceAtLaunch": {
+        "connection": "page:37641.42",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990767,
+        "sequence": 17184,
+        "offset": 81,
+        "relativeMs": 129776,
+        "serverSeconds": 32221.235189999836,
+        "position": [
+          20734.798828125,
+          30431.7265625
+        ],
+        "angleU16": 34089,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990507
+      },
+      "publishedLaunchDistance": 832.2027258058484,
+      "samples": [
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990767,
+          "sequence": 17184,
+          "offset": 232,
+          "relativeMs": 129776,
+          "serverSeconds": 32221.235189999836,
+          "position": [
+            20676.947265625,
+            30424.369140625
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990767
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990768,
+          "sequence": 17190,
+          "offset": 232,
+          "relativeMs": 129809,
+          "serverSeconds": 32221.262314999836,
+          "position": [
+            20633.779296875,
+            30418.8671875
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990768
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990769,
+          "sequence": 17193,
+          "offset": 244,
+          "relativeMs": 129828,
+          "serverSeconds": 32221.293049999837,
+          "position": [
+            20591.201171875,
+            30413.439453125
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990769
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990770,
+          "sequence": 17205,
+          "offset": 221,
+          "relativeMs": 129957,
+          "serverSeconds": 32221.32168499984,
+          "position": [
+            20556.337890625,
+            30408.99609375
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990770
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990771,
+          "sequence": 17199,
+          "offset": 221,
+          "relativeMs": 129957,
+          "serverSeconds": 32221.35164799984,
+          "position": [
+            20523.765625,
+            30404.84375
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990771
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990772,
+          "sequence": 17196,
+          "offset": 217,
+          "relativeMs": 129957,
+          "serverSeconds": 32221.38588199984,
+          "position": [
+            20490.3671875,
+            30400.587890625
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990767
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990773,
+          "sequence": 17208,
+          "offset": 217,
+          "relativeMs": 129983,
+          "serverSeconds": 32221.42000099984,
+          "position": [
+            20460.197265625,
+            30396.7421875
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990768
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990774,
+          "sequence": 17231,
+          "offset": 205,
+          "relativeMs": 130149,
+          "serverSeconds": 32221.451819999835,
+          "position": [
+            20434.203125,
+            30393.4296875
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990769
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990775,
+          "sequence": 17211,
+          "offset": 205,
+          "relativeMs": 130033,
+          "serverSeconds": 32221.479995999835,
+          "position": [
+            20412.525390625,
+            30390.666015625
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990770
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990776,
+          "sequence": 17214,
+          "offset": 205,
+          "relativeMs": 130054,
+          "serverSeconds": 32221.50600199984,
+          "position": [
+            20393.404296875,
+            30388.228515625
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990771
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990777,
+          "sequence": 17218,
+          "offset": 205,
+          "relativeMs": 130112,
+          "serverSeconds": 32221.538006999835,
+          "position": [
+            20370.80078125,
+            30385.34765625
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990767
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 22197858,
+          "tick": 990778,
+          "sequence": 17224,
+          "offset": 205,
+          "relativeMs": 130113,
+          "serverSeconds": 32221.564900999838,
+          "position": [
+            20352.4375,
+            30383.0078125
+          ],
+          "angleU16": 34089,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990768
+        }
+      ]
+    },
+    {
+      "handle": 25431444,
+      "birthBoundary": {
+        "sequence": 17234,
+        "tick": 990779,
+        "relativeMs": 130149,
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+        "offset": 45,
+        "endOffset": 88,
+        "boundary": "entity-block-cursor",
+        "projectile": 6
+      },
+      "firstPointPositionError": 0.0070026802702026145,
+      "sourcePrevious": {
+        "connection": "page:37641.43",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990778,
+        "sequence": 17224,
+        "offset": 77,
+        "relativeMs": 130113,
+        "serverSeconds": 32221.564900999838,
+        "position": [
+          20753.96484375,
+          30434.111328125
+        ],
+        "angleU16": 33635,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990508
+      },
+      "flowerAtLaunch": {
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "handle": 12534196,
+        "tick": 990779,
+        "sequence": 17234,
+        "offset": 296,
+        "relativeMs": 130149,
+        "serverSeconds": 32221.598906999836,
+        "position": [
+          19789.787109375,
+          30419.03515625
+        ],
+        "angleU16": 0,
+        "health": 255,
+        "radius": 0,
+        "lastFullTick": -1
+      },
+      "sourceAtLaunch": {
+        "connection": "page:37641.44",
+        "epoch": 1,
+        "handle": 23240709,
+        "tick": 990779,
+        "sequence": 17234,
+        "offset": 120,
+        "relativeMs": 130149,
+        "serverSeconds": 32221.598906999836,
+        "position": [
+          20760.267578125,
+          30434.65234375
+        ],
+        "angleU16": 33635,
+        "health": 255,
+        "radius": 40.0,
+        "lastFullTick": 990509
+      },
+      "publishedLaunchDistance": 970.606118242941,
+      "samples": [
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990779,
+          "sequence": 17234,
+          "offset": 45,
+          "relativeMs": 130149,
+          "serverSeconds": 32221.598906999836,
+          "position": [
+            20691.94921875,
+            30428.9375
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990779
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990780,
+          "sequence": 17237,
+          "offset": 45,
+          "relativeMs": 130156,
+          "serverSeconds": 32221.632103999837,
+          "position": [
+            20641.0390625,
+            30424.689453125
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990780
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990781,
+          "sequence": 17242,
+          "offset": 45,
+          "relativeMs": 130189,
+          "serverSeconds": 32221.66572799984,
+          "position": [
+            20596.876953125,
+            30421.00390625
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990781
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990782,
+          "sequence": 17247,
+          "offset": 45,
+          "relativeMs": 130227,
+          "serverSeconds": 32221.69762499984,
+          "position": [
+            20560.267578125,
+            30417.94921875
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990782
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990783,
+          "sequence": 17250,
+          "offset": 45,
+          "relativeMs": 130246,
+          "serverSeconds": 32221.72713499984,
+          "position": [
+            20529.94921875,
+            30415.419921875
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990783
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990784,
+          "sequence": 17258,
+          "offset": 45,
+          "relativeMs": 130288,
+          "serverSeconds": 32221.759853999843,
+          "position": [
+            20499.435546875,
+            30412.875
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990779
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990785,
+          "sequence": 17263,
+          "offset": 45,
+          "relativeMs": 130350,
+          "serverSeconds": 32221.792576999844,
+          "position": [
+            20471.44921875,
+            30410.5390625
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990780
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990786,
+          "sequence": 17269,
+          "offset": 45,
+          "relativeMs": 130410,
+          "serverSeconds": 32221.826909999843,
+          "position": [
+            20444.169921875,
+            30408.263671875
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990781
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990787,
+          "sequence": 17278,
+          "offset": 92,
+          "relativeMs": 130487,
+          "serverSeconds": 32221.861651999843,
+          "position": [
+            20418.220703125,
+            30406.09765625
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990782
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990788,
+          "sequence": 17281,
+          "offset": 92,
+          "relativeMs": 130487,
+          "serverSeconds": 32221.896135999843,
+          "position": [
+            20393.7109375,
+            30404.052734375
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990783
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990789,
+          "sequence": 17284,
+          "offset": 92,
+          "relativeMs": 130488,
+          "serverSeconds": 32221.929634999844,
+          "position": [
+            20370.8046875,
+            30402.140625
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990779
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 25431444,
+          "tick": 990790,
+          "sequence": 17305,
+          "offset": 92,
+          "relativeMs": 130679,
+          "serverSeconds": 32221.963666999847,
+          "position": [
+            20348.228515625,
+            30400.2578125
+          ],
+          "angleU16": 33635,
+          "health": 255,
+          "radius": 7.0,
+          "lastFullTick": 990780
+        }
+      ]
+    }
+  ],
+  "reconstruction": {
+    "launchSpeed": 2000,
+    "cruiseSpeed": 600,
+    "boostRetentionPerMillisecond": 0.992,
+    "boostTravelKernelSeconds": 0.125,
+    "origin": "previous native tick source centre",
+    "maximumPositionError": 0.06976218591913869
+  },
+  "limitations": [
+    "Only these complete generation handles interleave same-build physical-socket tick residues; every point retains its raw reference and conflicts are rejected.",
+    "Earliest visibility alone is not birth evidence: these first points additionally fit previous source centre plus one native launch step within0.01 units.",
+    "Six short flights from one Common Mantis constrain the kernel; high-rarity launch physics is an extrapolation.",
+    "A third pea is published near971 source/flower distance after commitment; it cannot identify a new burst's exact firing-range boundary.",
+    "The selected flower is a position/facing-matched candidate, not an exposed native AI-target field."
+  ]
+}

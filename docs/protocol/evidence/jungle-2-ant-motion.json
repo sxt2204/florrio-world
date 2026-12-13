@@ -1,0 +1,1085 @@
+{
+  "schema": "recording.jungle-ant-motion/1",
+  "clockTicks": 44656,
+  "census": [
+    {
+      "type": 25,
+      "mob": "sandstorm",
+      "rarity": 5,
+      "owned": true,
+      "handles": 5
+    },
+    {
+      "type": 45,
+      "mob": "termite_baby",
+      "rarity": 0,
+      "owned": false,
+      "handles": 10
+    },
+    {
+      "type": 45,
+      "mob": "termite_baby",
+      "rarity": 1,
+      "owned": false,
+      "handles": 20
+    },
+    {
+      "type": 45,
+      "mob": "termite_baby",
+      "rarity": 2,
+      "owned": false,
+      "handles": 25
+    },
+    {
+      "type": 45,
+      "mob": "termite_baby",
+      "rarity": 3,
+      "owned": false,
+      "handles": 5
+    },
+    {
+      "type": 46,
+      "mob": "termite_worker",
+      "rarity": 0,
+      "owned": false,
+      "handles": 5
+    },
+    {
+      "type": 46,
+      "mob": "termite_worker",
+      "rarity": 1,
+      "owned": false,
+      "handles": 20
+    },
+    {
+      "type": 46,
+      "mob": "termite_worker",
+      "rarity": 2,
+      "owned": false,
+      "handles": 65
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 0,
+      "owned": false,
+      "handles": 15
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 1,
+      "owned": false,
+      "handles": 25
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 2,
+      "owned": false,
+      "handles": 80
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 3,
+      "owned": false,
+      "handles": 10
+    },
+    {
+      "type": 48,
+      "mob": "termite_overmind",
+      "rarity": 1,
+      "owned": false,
+      "handles": 5
+    },
+    {
+      "type": 48,
+      "mob": "termite_overmind",
+      "rarity": 3,
+      "owned": false,
+      "handles": 5
+    }
+  ],
+  "speeds": [
+    {
+      "type": 25,
+      "mob": "sandstorm",
+      "rarity": 5,
+      "owned": true,
+      "state": 0,
+      "samples": 185,
+      "minimum": 159.51311715849266,
+      "maximum": 703.9884509633225,
+      "percentiles": {
+        "10": 249.34238597474044,
+        "25": 353.60122022865664,
+        "50": 487.0100162174754,
+        "75": 584.4378060970869,
+        "90": 643.4376159798413,
+        "99": 699.4134017362065
+      },
+      "absoluteTurning": {
+        "samples": 185,
+        "minimum": 0.013048137409389041,
+        "maximum": 16.152947073737327,
+        "percentiles": {
+          "10": 0.6780626709523294,
+          "25": 1.5680405288365862,
+          "50": 2.7237324848139934,
+          "75": 3.30026236755299,
+          "90": 6.448272001570813,
+          "99": 12.066527306782833
+        }
+      }
+    },
+    {
+      "type": 45,
+      "mob": "termite_baby",
+      "rarity": 1,
+      "owned": false,
+      "state": 0,
+      "samples": 288,
+      "minimum": 0.13848929412155403,
+      "maximum": 122.39924936768215,
+      "percentiles": {
+        "10": 0.4229821740427689,
+        "25": 2.7512729663973867,
+        "50": 26.072471184781303,
+        "75": 84.16104933450895,
+        "90": 110.36560797932336,
+        "99": 121.80984236629885
+      },
+      "absoluteTurning": {
+        "samples": 288,
+        "minimum": 0.0,
+        "maximum": 19.4982395676962,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.0,
+          "99": 14.925675189743021
+        }
+      }
+    },
+    {
+      "type": 45,
+      "mob": "termite_baby",
+      "rarity": 2,
+      "owned": false,
+      "state": 0,
+      "samples": 576,
+      "minimum": 0.15897929689539655,
+      "maximum": 121.41602068676725,
+      "percentiles": {
+        "10": 0.5638875018473641,
+        "25": 4.264378202431575,
+        "50": 29.14727235098389,
+        "75": 76.73492251009866,
+        "90": 109.3186450748315,
+        "99": 120.47786729734949
+      },
+      "absoluteTurning": {
+        "samples": 576,
+        "minimum": 0.0,
+        "maximum": 20.154200160813623,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.0,
+          "99": 13.836121171934902
+        }
+      }
+    },
+    {
+      "type": 45,
+      "mob": "termite_baby",
+      "rarity": 3,
+      "owned": false,
+      "state": 0,
+      "samples": 288,
+      "minimum": 0.18010486249430296,
+      "maximum": 121.35356994255424,
+      "percentiles": {
+        "10": 0.43673872239553996,
+        "25": 3.581551051227736,
+        "50": 30.054673087080452,
+        "75": 87.83382933244845,
+        "90": 115.23908353973304,
+        "99": 120.30952296304079
+      },
+      "absoluteTurning": {
+        "samples": 288,
+        "minimum": 0.0,
+        "maximum": 17.593443624676354,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.0,
+          "99": 16.850616349137688
+        }
+      }
+    },
+    {
+      "type": 46,
+      "mob": "termite_worker",
+      "rarity": 2,
+      "owned": false,
+      "state": 0,
+      "samples": 1483,
+      "minimum": 0.00910858883157791,
+      "maximum": 301.7834247985205,
+      "percentiles": {
+        "10": 0.6272309781765608,
+        "25": 5.20887427994434,
+        "50": 37.330137561052155,
+        "75": 88.96770213851953,
+        "90": 117.1507522768797,
+        "99": 299.78196100600985
+      },
+      "absoluteTurning": {
+        "samples": 1483,
+        "minimum": 0.0,
+        "maximum": 18.681006144827172,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.0,
+          "99": 12.521004538102641
+        }
+      }
+    },
+    {
+      "type": 46,
+      "mob": "termite_worker",
+      "rarity": 2,
+      "owned": false,
+      "state": 1,
+      "samples": 75,
+      "minimum": 94.87781735490361,
+      "maximum": 301.92919514725077,
+      "percentiles": {
+        "10": 181.99894692337637,
+        "25": 223.47074935871248,
+        "50": 296.37107174435295,
+        "75": 299.2313135682102,
+        "90": 300.9015235280626,
+        "99": 301.9224967491713
+      },
+      "absoluteTurning": {
+        "samples": 75,
+        "minimum": 0.0,
+        "maximum": 13.98521723506319,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.1287318083844833,
+          "90": 0.5687905378241667,
+          "99": 11.391788018781766
+        }
+      }
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 1,
+      "owned": false,
+      "state": 0,
+      "samples": 542,
+      "minimum": 0.1539021855378699,
+      "maximum": 121.95755362528013,
+      "percentiles": {
+        "10": 0.6345272021589509,
+        "25": 4.470778339762256,
+        "50": 33.18828239366375,
+        "75": 82.26128387026534,
+        "90": 113.06289941659091,
+        "99": 121.09771694954564
+      },
+      "absoluteTurning": {
+        "samples": 542,
+        "minimum": 0.0,
+        "maximum": 17.465930929804824,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.0,
+          "99": 6.852494493444262
+        }
+      }
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 1,
+      "owned": false,
+      "state": 1,
+      "samples": 29,
+      "minimum": 46.21606942298937,
+      "maximum": 270.0785372493429,
+      "percentiles": {
+        "10": 48.49379332109014,
+        "25": 54.68989340428953,
+        "50": 71.41528499367827,
+        "75": 205.30369254699377,
+        "90": 251.83017858147304,
+        "99": 262.4014408134727
+      },
+      "absoluteTurning": {
+        "samples": 29,
+        "minimum": 0.018953134528986143,
+        "maximum": 2.1076813775134604,
+        "percentiles": {
+          "10": 0.06524655810101042,
+          "25": 0.29475635193774213,
+          "50": 0.5853442338768757,
+          "75": 0.939177854150263,
+          "90": 1.5385038066592989,
+          "99": 1.8816335814057916
+        }
+      }
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 2,
+      "owned": false,
+      "state": 0,
+      "samples": 1719,
+      "minimum": 0.05941299692700286,
+      "maximum": 301.1497107751527,
+      "percentiles": {
+        "10": 0.7260154309781487,
+        "25": 6.123928512869389,
+        "50": 34.63182097776218,
+        "75": 82.40419753413963,
+        "90": 112.00105911106537,
+        "99": 279.5879670431614
+      },
+      "absoluteTurning": {
+        "samples": 1719,
+        "minimum": 0.0,
+        "maximum": 20.26987540472123,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.0,
+          "99": 15.858971787619923
+        }
+      }
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 2,
+      "owned": false,
+      "state": 1,
+      "samples": 14,
+      "minimum": 129.90570190067436,
+      "maximum": 244.87706611523615,
+      "percentiles": {
+        "10": 155.70378345868525,
+        "25": 180.4006878105036,
+        "50": 206.39928173213573,
+        "75": 226.68321526888334,
+        "90": 232.60297980531865,
+        "99": 243.56980992453657
+      },
+      "absoluteTurning": {
+        "samples": 14,
+        "minimum": 0.16075777047037915,
+        "maximum": 10.05683685037261,
+        "percentiles": {
+          "10": 0.16609691907708604,
+          "25": 0.3233994210634581,
+          "50": 0.7643522283569701,
+          "75": 1.1103249532787485,
+          "90": 2.3224548477000244,
+          "99": 6.777554666994705
+        }
+      }
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 3,
+      "owned": false,
+      "state": 0,
+      "samples": 520,
+      "minimum": 0.06804590793505433,
+      "maximum": 299.2096083995892,
+      "percentiles": {
+        "10": 0.8047985203778469,
+        "25": 8.591962237350435,
+        "50": 41.363207690960635,
+        "75": 98.21484286325209,
+        "90": 118.81049984145868,
+        "99": 297.3751621630062
+      },
+      "absoluteTurning": {
+        "samples": 520,
+        "minimum": 0.0,
+        "maximum": 15.811118093064401,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.4072963103173475,
+          "99": 13.21699948460543
+        }
+      }
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 3,
+      "owned": false,
+      "state": 1,
+      "samples": 81,
+      "minimum": 131.6173732467065,
+      "maximum": 302.6925464473507,
+      "percentiles": {
+        "10": 270.19849855662886,
+        "25": 295.08225202883926,
+        "50": 298.8971306482578,
+        "75": 300.0190857189984,
+        "90": 300.92247654594064,
+        "99": 301.8460287586887
+      },
+      "absoluteTurning": {
+        "samples": 81,
+        "minimum": 0.07078395325756694,
+        "maximum": 10.146216478415816,
+        "percentiles": {
+          "10": 0.1359661578683937,
+          "25": 0.22238344514010405,
+          "50": 0.3921908552628776,
+          "75": 0.522420686230028,
+          "90": 1.5778727843035776,
+          "99": 5.0278668930605095
+        }
+      }
+    },
+    {
+      "type": 48,
+      "mob": "termite_overmind",
+      "rarity": 1,
+      "owned": false,
+      "state": 1,
+      "samples": 93,
+      "minimum": 41.7546791080768,
+      "maximum": 50.493070926078055,
+      "percentiles": {
+        "10": 49.06326438631831,
+        "25": 49.63624931101534,
+        "50": 49.86093354816666,
+        "75": 50.06755297585847,
+        "90": 50.207647270417354,
+        "99": 50.408737875380474
+      },
+      "absoluteTurning": {
+        "samples": 93,
+        "minimum": 0.005649022596015012,
+        "maximum": 1.468002213165304,
+        "percentiles": {
+          "10": 0.06283366307204377,
+          "25": 0.09508550969638277,
+          "50": 0.19399596193981303,
+          "75": 0.33902016176216987,
+          "90": 0.5489300387035079,
+          "99": 1.3082915368771613
+        }
+      }
+    },
+    {
+      "type": 48,
+      "mob": "termite_overmind",
+      "rarity": 3,
+      "owned": false,
+      "state": 0,
+      "samples": 274,
+      "minimum": 0.08744682419557272,
+      "maximum": 50.386773928892694,
+      "percentiles": {
+        "10": 0.7559602780447504,
+        "25": 10.357656104450804,
+        "50": 34.00738620578481,
+        "75": 48.711804269027326,
+        "90": 50.01165372008595,
+        "99": 50.32639775270296
+      },
+      "absoluteTurning": {
+        "samples": 274,
+        "minimum": 0.0,
+        "maximum": 17.20149170101181,
+        "percentiles": {
+          "10": 0.0,
+          "25": 0.0,
+          "50": 0.0,
+          "75": 0.0,
+          "90": 0.0,
+          "99": 12.31910618832011
+        }
+      }
+    },
+    {
+      "type": 48,
+      "mob": "termite_overmind",
+      "rarity": 3,
+      "owned": false,
+      "state": 1,
+      "samples": 78,
+      "minimum": 49.43348529657425,
+      "maximum": 50.53615404768737,
+      "percentiles": {
+        "10": 49.71409593851594,
+        "25": 49.86482295222754,
+        "50": 50.01971734595404,
+        "75": 50.19824984522023,
+        "90": 50.26754609219602,
+        "99": 50.48464846512776
+      },
+      "absoluteTurning": {
+        "samples": 78,
+        "minimum": 0.0,
+        "maximum": 0.3002607896953565,
+        "percentiles": {
+          "10": 0.0011932764856595428,
+          "25": 0.015532106064485749,
+          "50": 0.08923621622834954,
+          "75": 0.16869058559656727,
+          "90": 0.19694571491275562,
+          "99": 0.2532425936780873
+        }
+      }
+    }
+  ],
+  "stableSpeeds": [
+    {
+      "type": 46,
+      "mob": "termite_worker",
+      "rarity": 2,
+      "owned": false,
+      "state": 1,
+      "samples": 3,
+      "minimum": 298.3204854999045,
+      "maximum": 300.14870900886785,
+      "percentiles": {
+        "10": 298.3204854999045,
+        "25": 298.3204854999045,
+        "50": 299.37587603912255,
+        "75": 299.37587603912255,
+        "90": 299.37587603912255,
+        "99": 299.37587603912255
+      },
+      "witnesses": [
+        {
+          "start": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 23758528,
+            "tick": 1030719,
+            "sequence": 201627,
+            "offset": 114,
+            "relativeMs": 1384800.0,
+            "serverSeconds": 33476.24772299998
+          },
+          "end": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 23758528,
+            "tick": 1030754,
+            "sequence": 201833,
+            "offset": 107,
+            "relativeMs": 1386207.0,
+            "serverSeconds": 33477.36522499997
+          },
+          "speedRange": [
+            297.016948718656,
+            301.92919514725077
+          ],
+          "radius": 30.0,
+          "normalizedHealth": 21.0
+        },
+        {
+          "start": {
+            "connection": "page:37641.43",
+            "epoch": 1,
+            "handle": 23758528,
+            "tick": 1030718,
+            "sequence": 201642,
+            "offset": 112,
+            "relativeMs": 1384874.0,
+            "serverSeconds": 33476.212356999975
+          },
+          "end": {
+            "connection": "page:37641.43",
+            "epoch": 1,
+            "handle": 23758528,
+            "tick": 1030753,
+            "sequence": 201808,
+            "offset": 111,
+            "relativeMs": 1386016.0,
+            "serverSeconds": 33477.336774999974
+          },
+          "speedRange": [
+            296.9395735530102,
+            301.85708657336755
+          ],
+          "radius": 30.0,
+          "normalizedHealth": 21.0
+        }
+      ]
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 3,
+      "owned": false,
+      "state": 1,
+      "samples": 5,
+      "minimum": 299.4466552139454,
+      "maximum": 301.1908348464432,
+      "percentiles": {
+        "10": 299.4466552139454,
+        "25": 299.73151708295325,
+        "50": 300.4674392169644,
+        "75": 300.6825133413697,
+        "90": 300.6825133413697,
+        "99": 300.6825133413697
+      },
+      "witnesses": [
+        {
+          "start": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 22197930,
+            "tick": 1031024,
+            "sequence": 203088,
+            "offset": 762,
+            "relativeMs": 1394460.0,
+            "serverSeconds": 33485.89827299998
+          },
+          "end": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 22197930,
+            "tick": 1031059,
+            "sequence": 203272,
+            "offset": 627,
+            "relativeMs": 1395648.0,
+            "serverSeconds": 33487.063318999986
+          },
+          "speedRange": [
+            297.78029759490533,
+            301.8460287586887
+          ],
+          "radius": 38.0,
+          "normalizedHealth": 62.0
+        },
+        {
+          "start": {
+            "connection": "page:37641.43",
+            "epoch": 1,
+            "handle": 22197930,
+            "tick": 1031028,
+            "sequence": 203130,
+            "offset": 679,
+            "relativeMs": 1394690.0,
+            "serverSeconds": 33486.00986699998
+          },
+          "end": {
+            "connection": "page:37641.43",
+            "epoch": 1,
+            "handle": 22197930,
+            "tick": 1031063,
+            "sequence": 203317,
+            "offset": 646,
+            "relativeMs": 1396006.0,
+            "serverSeconds": 33487.195796999986
+          },
+          "speedRange": [
+            296.9984506910353,
+            302.6925464473507
+          ],
+          "radius": 38.0,
+          "normalizedHealth": 62.0
+        }
+      ]
+    },
+    {
+      "type": 48,
+      "mob": "termite_overmind",
+      "rarity": 1,
+      "owned": false,
+      "state": 1,
+      "samples": 46,
+      "minimum": 49.5133052901111,
+      "maximum": 50.27983954390913,
+      "percentiles": {
+        "10": 49.721774953146316,
+        "25": 49.85326804019917,
+        "50": 49.97397713067471,
+        "75": 50.101376932849696,
+        "90": 50.207647270417354,
+        "99": 50.27245771491563
+      },
+      "witnesses": [
+        {
+          "start": {
+            "connection": "page:37641.42",
+            "epoch": 1,
+            "handle": 21175912,
+            "tick": 997592,
+            "sequence": 49231,
+            "offset": 304,
+            "relativeMs": 346739.0,
+            "serverSeconds": 32437.838142999848
+          },
+          "end": {
+            "connection": "page:37641.42",
+            "epoch": 1,
+            "handle": 21175912,
+            "tick": 997627,
+            "sequence": 49376,
+            "offset": 160,
+            "relativeMs": 347534.0,
+            "serverSeconds": 32438.882263999843
+          },
+          "speedRange": [
+            49.53120104058054,
+            50.493070926078055
+          ],
+          "radius": 108.00000762939453,
+          "normalizedHealth": 179.0
+        },
+        {
+          "start": {
+            "connection": "page:37641.42",
+            "epoch": 1,
+            "handle": 21175912,
+            "tick": 997597,
+            "sequence": 49249,
+            "offset": 304,
+            "relativeMs": 346740.0,
+            "serverSeconds": 32437.990954999845
+          },
+          "end": {
+            "connection": "page:37641.42",
+            "epoch": 1,
+            "handle": 21175912,
+            "tick": 997632,
+            "sequence": 49415,
+            "offset": 160,
+            "relativeMs": 347744.0,
+            "serverSeconds": 32439.044410999846
+          },
+          "speedRange": [
+            49.58686119082429,
+            50.493070926078055
+          ],
+          "radius": 108.00000762939453,
+          "normalizedHealth": 179.0
+        }
+      ]
+    },
+    {
+      "type": 48,
+      "mob": "termite_overmind",
+      "rarity": 3,
+      "owned": false,
+      "state": 1,
+      "samples": 7,
+      "minimum": 49.91822257918339,
+      "maximum": 50.2061295298831,
+      "percentiles": {
+        "10": 49.91822257918339,
+        "25": 49.96480335265921,
+        "50": 50.086581509232325,
+        "75": 50.122020539208314,
+        "90": 50.12745979921975,
+        "99": 50.12745979921975
+      },
+      "witnesses": [
+        {
+          "start": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 9551988,
+            "tick": 1031024,
+            "sequence": 203088,
+            "offset": 882,
+            "relativeMs": 1394460.0,
+            "serverSeconds": 33485.89827299998
+          },
+          "end": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 9551988,
+            "tick": 1031059,
+            "sequence": 203272,
+            "offset": 729,
+            "relativeMs": 1395648.0,
+            "serverSeconds": 33487.063318999986
+          },
+          "speedRange": [
+            49.83700863074862,
+            50.38876127642014
+          ],
+          "radius": 171.0,
+          "normalizedHealth": 185.0
+        },
+        {
+          "start": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 9551988,
+            "tick": 1031079,
+            "sequence": 203400,
+            "offset": 463,
+            "relativeMs": 1396509.0,
+            "serverSeconds": 33487.68282499998
+          },
+          "end": {
+            "connection": "page:37641.44",
+            "epoch": 1,
+            "handle": 9551988,
+            "tick": 1031114,
+            "sequence": 203538,
+            "offset": 371,
+            "relativeMs": 1397459.0,
+            "serverSeconds": 33488.85079399998
+          },
+          "speedRange": [
+            49.690263975527834,
+            50.29123547433062
+          ],
+          "radius": 171.0,
+          "normalizedHealth": 73.0
+        }
+      ]
+    }
+  ],
+  "aggroCandidates": [
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 1,
+      "owned": false,
+      "samples": 4,
+      "witnesses": [
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 23736680,
+          "tick": 1030948,
+          "sequence": 202764,
+          "offset": 326,
+          "relativeMs": 1392308.0,
+          "serverSeconds": 33483.54873099997,
+          "before": 828.8365296653964,
+          "after": 827.2716920837148,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 24.0
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 23736680,
+          "tick": 1030949,
+          "sequence": 202730,
+          "offset": 321,
+          "relativeMs": 1392128.0,
+          "serverSeconds": 33483.57913799998,
+          "before": 829.1600293041563,
+          "after": 824.3125136766921,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 24.0
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 23736680,
+          "tick": 1030950,
+          "sequence": 202740,
+          "offset": 321,
+          "relativeMs": 1392184.0,
+          "serverSeconds": 33483.61449499998,
+          "before": 829.4613281974358,
+          "after": 819.8686406405022,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 24.0
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 23736680,
+          "tick": 1030951,
+          "sequence": 202761,
+          "offset": 323,
+          "relativeMs": 1392308.0,
+          "serverSeconds": 33483.64203399998,
+          "before": 829.9039090139303,
+          "after": 816.0154495490431,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 24.0
+        }
+      ]
+    },
+    {
+      "type": 47,
+      "mob": "termite_soldier",
+      "rarity": 2,
+      "owned": false,
+      "samples": 10,
+      "witnesses": [
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 11812816,
+          "tick": 1030975,
+          "sequence": 202858,
+          "offset": 503,
+          "relativeMs": 1392938.0,
+          "serverSeconds": 33484.35946799998,
+          "before": 1172.6688605503648,
+          "after": 1133.7605480061177,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 11812816,
+          "tick": 1030976,
+          "sequence": 202911,
+          "offset": 503,
+          "relativeMs": 1393356.0,
+          "serverSeconds": 33484.386597999975,
+          "before": 1165.1232078172188,
+          "after": 1126.0498907723027,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 11812816,
+          "tick": 1030977,
+          "sequence": 202899,
+          "offset": 494,
+          "relativeMs": 1393356.0,
+          "serverSeconds": 33484.41987799998,
+          "before": 1156.6917745905484,
+          "after": 1114.1577488362238,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        },
+        {
+          "connection": "page:37641.43",
+          "epoch": 1,
+          "handle": 11812816,
+          "tick": 1030978,
+          "sequence": 202905,
+          "offset": 494,
+          "relativeMs": 1393356.0,
+          "serverSeconds": 33484.45409599998,
+          "before": 1147.8865256991633,
+          "after": 1099.9929235134912,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        },
+        {
+          "connection": "page:37641.44",
+          "epoch": 1,
+          "handle": 11812816,
+          "tick": 1030979,
+          "sequence": 202874,
+          "offset": 494,
+          "relativeMs": 1393032.0,
+          "serverSeconds": 33484.48856799998,
+          "before": 1140.7530283354831,
+          "after": 1084.2717490052833,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        },
+        {
+          "connection": "page:37641.46",
+          "epoch": 1,
+          "handle": 22323958,
+          "tick": 1030975,
+          "sequence": 202858,
+          "offset": 268,
+          "relativeMs": 1392938.0,
+          "serverSeconds": 33484.35946799998,
+          "before": 1112.7402193346784,
+          "after": 1069.0944420350797,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        },
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 22323958,
+          "tick": 1030976,
+          "sequence": 202911,
+          "offset": 268,
+          "relativeMs": 1393356.0,
+          "serverSeconds": 33484.386597999975,
+          "before": 1104.3629540621405,
+          "after": 1058.8420968307605,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 22323958,
+          "tick": 1030977,
+          "sequence": 202899,
+          "offset": 259,
+          "relativeMs": 1393356.0,
+          "serverSeconds": 33484.41987799998,
+          "before": 1095.0742319381443,
+          "after": 1044.4594063893185,
+          "candidateFlower": 25561045,
+          "flowerPositionAgeTicks": 0.0,
+          "radius": 30.0
+        }
+      ]
+    }
+  ],
+  "method": "Successive explicit x+y updates (1..6 server ticks, <=350ms) / build-specific server monotonic time. Eight-update speed platforms require unchanged health/state/full-record window and no effect flags. Physical connections, epochs and complete generation-bearing handles remain separate.",
+  "limitations": [
+    "Full layouts are partly recovered; this is not a complete world replay.",
+    "State changes do not identify targets or prove natural detection.",
+    "Aggro candidates can include unseen allies, remote petal provocation, Poo and shared damage.",
+    "Owned status uses native mob flag bit1; owner link alone is not used as allegiance.",
+    "Steady motion may still include collisions; distribution tails are not official constants."
+  ]
+}

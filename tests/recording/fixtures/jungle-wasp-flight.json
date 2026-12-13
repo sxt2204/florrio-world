@@ -1,0 +1,221 @@
+{
+  "schema": "recording.jungle-wasp-flight/1",
+  "recording": "Jungle-2",
+  "buildHash": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+  "handle": 11189934,
+  "sourceHandle": 13877324,
+  "bodyRadius": 36,
+  "birth": {
+    "connection": "page:37641.44",
+    "epoch": 1,
+    "handle": 11189934,
+    "tick": 991119,
+    "sequence": 18944,
+    "offset": 215,
+    "relativeMs": 141184,
+    "serverSeconds": 32232.015011999858,
+    "position": [
+      -24.0,
+      0.0
+    ],
+    "angleU16": 32767,
+    "attachedSource": 13877324,
+    "radius": 13.200000762939453
+  },
+  "previousReleaseClock": 32233.12306099985,
+  "samples": [
+    {
+      "connection": "page:37641.41",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991156,
+      "sequence": 19032,
+      "offset": 183,
+      "relativeMs": 141666,
+      "serverSeconds": 32233.149459999848,
+      "position": [
+        18735.29296875,
+        30690.029296875
+      ],
+      "angleU16": 63642,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.42",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991157,
+      "sequence": 19037,
+      "offset": 183,
+      "relativeMs": 141704,
+      "serverSeconds": 32233.18361499985,
+      "position": [
+        18786.783203125,
+        30674.255859375
+      ],
+      "angleU16": 62531,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.43",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991158,
+      "sequence": 19063,
+      "offset": 183,
+      "relativeMs": 141876,
+      "serverSeconds": 32233.208768999848,
+      "position": [
+        18817.869140625,
+        30661.201171875
+      ],
+      "angleU16": 61511,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.44",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991159,
+      "sequence": 19044,
+      "offset": 179,
+      "relativeMs": 141759,
+      "serverSeconds": 32233.235499999846,
+      "position": [
+        18845.0390625,
+        30645.978515625
+      ],
+      "angleU16": 60394,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.46",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991160,
+      "sequence": 19077,
+      "offset": 179,
+      "relativeMs": 142004,
+      "serverSeconds": 32233.26333099985,
+      "position": [
+        18867.884765625,
+        30629.267578125
+      ],
+      "angleU16": 59189,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.41",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991161,
+      "sequence": 19055,
+      "offset": 188,
+      "relativeMs": 141837,
+      "serverSeconds": 32233.28942299985,
+      "position": [
+        18885.369140625,
+        30613.296875
+      ],
+      "angleU16": 58065,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.42",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991162,
+      "sequence": 19058,
+      "offset": 230,
+      "relativeMs": 141849,
+      "serverSeconds": 32233.31480799985,
+      "position": [
+        18899.68359375,
+        30597.75390625
+      ],
+      "angleU16": 57160,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.43",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991163,
+      "sequence": 19066,
+      "offset": 240,
+      "relativeMs": 141881,
+      "serverSeconds": 32233.344468999847,
+      "position": [
+        18914.31640625,
+        30579.876953125
+      ],
+      "angleU16": 56574,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.44",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991164,
+      "sequence": 19098,
+      "offset": 240,
+      "relativeMs": 142129,
+      "serverSeconds": 32233.376631999847,
+      "position": [
+        18929.3359375,
+        30561.2890625
+      ],
+      "angleU16": 56482,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.46",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991165,
+      "sequence": 19080,
+      "offset": 241,
+      "relativeMs": 142004,
+      "serverSeconds": 32233.405777999847,
+      "position": [
+        18943.322265625,
+        30545.619140625
+      ],
+      "angleU16": 56918,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    },
+    {
+      "connection": "page:37641.41",
+      "epoch": 1,
+      "handle": 11189934,
+      "tick": 991166,
+      "sequence": 19083,
+      "offset": 232,
+      "relativeMs": 142004,
+      "serverSeconds": 32233.439078999847,
+      "position": [
+        18961.05078125,
+        30530.177734375
+      ],
+      "angleU16": 58187,
+      "attachedSource": 0,
+      "radius": 13.200000762939453
+    }
+  ],
+  "limitations": [
+    "Tick residues are interleaved only for this same generation-bearing missile.",
+    "The mounted birth has the short abdomen offset; later attached transforms extend it.",
+    "The fixture stops before the observed health loss at tick 991167.",
+    "Transform quantization and update phase leave a small trajectory fit residual."
+  ]
+}

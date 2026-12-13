@@ -1,0 +1,4562 @@
+{
+  "schema": "recording.jungle-aggro-edges/1",
+  "connection": "page:37641.76",
+  "groups": [
+    {
+      "mob": "fire_ant_soldier",
+      "type": 23,
+      "rarity": 3,
+      "edges": [
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19247548,
+            "tick": 807056,
+            "sequence": 57094,
+            "offset": 611,
+            "relativeMs": 468202.0,
+            "serverSeconds": 28630.505294001345
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19247548,
+            "tick": 807061,
+            "sequence": 57133,
+            "offset": 575,
+            "relativeMs": 468531.0,
+            "serverSeconds": 28630.743423001346
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            14702.2705078125,
+            32978.84375
+          ],
+          "flowerAfterPosition": [
+            14679.6875,
+            32906.3046875
+          ],
+          "mobBeforePosition": [
+            14214.3994140625,
+            31304.880859375
+          ],
+          "mobAfterPosition": [
+            14218.7421875,
+            31309.541015625
+          ],
+          "beforeDistance": 1743.6083170558768,
+          "afterDistance": 1661.9641406887981,
+          "postTurnDirectionErrorRadians": 0.1907604434499477,
+          "passivePublications": 4
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26805377,
+            "tick": 807381,
+            "sequence": 58766,
+            "offset": 85,
+            "relativeMs": 480619.0,
+            "serverSeconds": 28642.896275001352
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26805377,
+            "tick": 807386,
+            "sequence": 58794,
+            "offset": 86,
+            "relativeMs": 480828.0,
+            "serverSeconds": 28643.09563500135
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13758.880859375,
+            31623.041015625
+          ],
+          "flowerAfterPosition": [
+            13758.486328125,
+            31560.578125
+          ],
+          "mobBeforePosition": [
+            12783.787109375,
+            30160.447265625
+          ],
+          "mobAfterPosition": [
+            12781.4365234375,
+            30173.162109375
+          ],
+          "beforeDistance": 1757.8362548394903,
+          "afterDistance": 1696.9235460835093,
+          "postTurnDirectionErrorRadians": 0.05767806155869559,
+          "passivePublications": 17
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25144564,
+            "tick": 807381,
+            "sequence": 58766,
+            "offset": 390,
+            "relativeMs": 480619.0,
+            "serverSeconds": 28642.896275001352
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25144564,
+            "tick": 807386,
+            "sequence": 58794,
+            "offset": 399,
+            "relativeMs": 480828.0,
+            "serverSeconds": 28643.09563500135
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13758.880859375,
+            31623.041015625
+          ],
+          "flowerAfterPosition": [
+            13758.486328125,
+            31560.578125
+          ],
+          "mobBeforePosition": [
+            12915.888671875,
+            30052.66796875
+          ],
+          "mobAfterPosition": [
+            12938.755859375,
+            30061.3203125
+          ],
+          "beforeDistance": 1782.331993355196,
+          "afterDistance": 1708.7223383977223,
+          "postTurnDirectionErrorRadians": 0.0017107375204086228,
+          "passivePublications": 8
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26619070,
+            "tick": 807386,
+            "sequence": 58794,
+            "offset": 383,
+            "relativeMs": 480828.0,
+            "serverSeconds": 28643.09563500135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26619070,
+            "tick": 807391,
+            "sequence": 58807,
+            "offset": 421,
+            "relativeMs": 480987.0,
+            "serverSeconds": 28643.276180001347
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13758.486328125,
+            31560.578125
+          ],
+          "flowerAfterPosition": [
+            13758.1318359375,
+            31504.509765625
+          ],
+          "mobBeforePosition": [
+            13176.5302734375,
+            29950.16015625
+          ],
+          "mobAfterPosition": [
+            13175.662109375,
+            29970.828125
+          ],
+          "beforeDistance": 1712.343097530491,
+          "afterDistance": 1640.5640362850775,
+          "postTurnDirectionErrorRadians": 0.0027615147988389044,
+          "passivePublications": 6
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25537035,
+            "tick": 807401,
+            "sequence": 58897,
+            "offset": 506,
+            "relativeMs": 481502.0,
+            "serverSeconds": 28643.693093001355
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25537035,
+            "tick": 807406,
+            "sequence": 58948,
+            "offset": 426,
+            "relativeMs": 481848.0,
+            "serverSeconds": 28643.908246001356
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13757.2939453125,
+            31372.197265625
+          ],
+          "flowerAfterPosition": [
+            13756.8740234375,
+            31306.01953125
+          ],
+          "mobBeforePosition": [
+            12824.2080078125,
+            29914.375
+          ],
+          "mobAfterPosition": [
+            12839.830078125,
+            29933.478515625
+          ],
+          "beforeDistance": 1730.865426574886,
+          "afterDistance": 1650.7084652376452,
+          "postTurnDirectionErrorRadians": 0.003517792826589594,
+          "passivePublications": 7
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26193645,
+            "tick": 807396,
+            "sequence": 58875,
+            "offset": 486,
+            "relativeMs": 481340.0,
+            "serverSeconds": 28643.442414001354
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26193645,
+            "tick": 807401,
+            "sequence": 58897,
+            "offset": 560,
+            "relativeMs": 481502.0,
+            "serverSeconds": 28643.693093001355
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13757.8037109375,
+            31452.828125
+          ],
+          "flowerAfterPosition": [
+            13757.2939453125,
+            31372.197265625
+          ],
+          "mobBeforePosition": [
+            14536.396484375,
+            29879.27734375
+          ],
+          "mobAfterPosition": [
+            14504.3828125,
+            29909.51953125
+          ],
+          "beforeDistance": 1755.6391337691193,
+          "afterDistance": 1642.4274504865916,
+          "postTurnDirectionErrorRadians": 0.004168904207433322,
+          "passivePublications": 6
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 31491834,
+            "tick": 807451,
+            "sequence": 59198,
+            "offset": 98,
+            "relativeMs": 483739.0,
+            "serverSeconds": 28645.59140700136
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 31491834,
+            "tick": 807456,
+            "sequence": 59201,
+            "offset": 98,
+            "relativeMs": 483739.0,
+            "serverSeconds": 28645.77555100136
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13782.837890625,
+            30785.970703125
+          ],
+          "flowerAfterPosition": [
+            13787.1123046875,
+            30730.224609375
+          ],
+          "mobBeforePosition": [
+            15055.044921875,
+            29518.65625
+          ],
+          "mobAfterPosition": [
+            15058.927734375,
+            29503.080078125
+          ],
+          "beforeDistance": 1795.7161951325872,
+          "afterDistance": 1767.313833977424,
+          "postTurnDirectionErrorRadians": 1.682352063457278,
+          "passivePublications": 11
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 17152682,
+            "tick": 807426,
+            "sequence": 59034,
+            "offset": 542,
+            "relativeMs": 482549.0,
+            "serverSeconds": 28644.67312900136
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 17152682,
+            "tick": 807431,
+            "sequence": 59089,
+            "offset": 533,
+            "relativeMs": 482902.0,
+            "serverSeconds": 28644.849185001363
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13755.3671875,
+            31067.8203125
+          ],
+          "flowerAfterPosition": [
+            13755.0205078125,
+            31013.03125
+          ],
+          "mobBeforePosition": [
+            14340.28515625,
+            29455.58984375
+          ],
+          "mobAfterPosition": [
+            14330.3359375,
+            29467.873046875
+          ],
+          "beforeDistance": 1715.055717617498,
+          "afterDistance": 1648.7879537166057,
+          "postTurnDirectionErrorRadians": 0.001890280944805367,
+          "passivePublications": 5
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 2019049,
+            "tick": 807436,
+            "sequence": 59092,
+            "offset": 774,
+            "relativeMs": 482902.0,
+            "serverSeconds": 28645.031589001363
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 2019049,
+            "tick": 807441,
+            "sequence": 59097,
+            "offset": 709,
+            "relativeMs": 482943.0,
+            "serverSeconds": 28645.22062000136
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13754.6591796875,
+            30955.9765625
+          ],
+          "flowerAfterPosition": [
+            13754.2841796875,
+            30896.6640625
+          ],
+          "mobBeforePosition": [
+            13017.91015625,
+            29363.31640625
+          ],
+          "mobAfterPosition": [
+            13034.2314453125,
+            29395.7734375
+          ],
+          "beforeDistance": 1754.8120973034077,
+          "afterDistance": 1664.6767279246158,
+          "postTurnDirectionErrorRadians": 0.002941957429230202,
+          "passivePublications": 4
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 21406422,
+            "tick": 807491,
+            "sequence": 59342,
+            "offset": 500,
+            "relativeMs": 484983.0,
+            "serverSeconds": 28647.031236001352
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 21406422,
+            "tick": 807496,
+            "sequence": 59378,
+            "offset": 488,
+            "relativeMs": 484986.0,
+            "serverSeconds": 28647.22969400135
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13681.2197265625,
+            30354.447265625
+          ],
+          "flowerAfterPosition": [
+            13662.080078125,
+            30294.732421875
+          ],
+          "mobBeforePosition": [
+            14987.7119140625,
+            29150.203125
+          ],
+          "mobAfterPosition": [
+            14982.2548828125,
+            29150.92578125
+          ],
+          "beforeDistance": 1776.8302637641502,
+          "afterDistance": 1746.7556057072,
+          "postTurnDirectionErrorRadians": 0.025855247994665653,
+          "passivePublications": 12
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25964583,
+            "tick": 807461,
+            "sequence": 59261,
+            "offset": 569,
+            "relativeMs": 484254.0,
+            "serverSeconds": 28645.993577001358
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25964583,
+            "tick": 807466,
+            "sequence": 59264,
+            "offset": 620,
+            "relativeMs": 484255.0,
+            "serverSeconds": 28646.169244001358
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13774.83984375,
+            30663.224609375
+          ],
+          "flowerAfterPosition": [
+            13761.35546875,
+            30611.068359375
+          ],
+          "mobBeforePosition": [
+            14499.0009765625,
+            29094.75390625
+          ],
+          "mobAfterPosition": [
+            14484.3447265625,
+            29116.22265625
+          ],
+          "beforeDistance": 1727.5733538225563,
+          "afterDistance": 1660.5050867322102,
+          "postTurnDirectionErrorRadians": 0.0043853428756190915,
+          "passivePublications": 6
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 3721756,
+            "tick": 807506,
+            "sequence": 59432,
+            "offset": 836,
+            "relativeMs": 485503.0,
+            "serverSeconds": 28647.592183001354
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 3721756,
+            "tick": 807511,
+            "sequence": 59441,
+            "offset": 881,
+            "relativeMs": 485578.0,
+            "serverSeconds": 28647.763676001356
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13627.5517578125,
+            30187.2265625
+          ],
+          "flowerAfterPosition": [
+            13611.228515625,
+            30136.4140625
+          ],
+          "mobBeforePosition": [
+            12466.6904296875,
+            28889.224609375
+          ],
+          "mobAfterPosition": [
+            12481.814453125,
+            28913.8515625
+          ],
+          "beforeDistance": 1741.3810879449834,
+          "afterDistance": 1664.4023524914292,
+          "postTurnDirectionErrorRadians": 0.0029843317267643776,
+          "passivePublications": 10
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22520542,
+            "tick": 807506,
+            "sequence": 59432,
+            "offset": 542,
+            "relativeMs": 485503.0,
+            "serverSeconds": 28647.592183001354
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22520542,
+            "tick": 807511,
+            "sequence": 59441,
+            "offset": 587,
+            "relativeMs": 485578.0,
+            "serverSeconds": 28647.763676001356
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13627.5517578125,
+            30187.2265625
+          ],
+          "flowerAfterPosition": [
+            13611.228515625,
+            30136.4140625
+          ],
+          "mobBeforePosition": [
+            14364.849609375,
+            28581.03515625
+          ],
+          "mobAfterPosition": [
+            14361.875,
+            28587.8203125
+          ],
+          "beforeDistance": 1767.3310259908953,
+          "afterDistance": 1720.933684673413,
+          "postTurnDirectionErrorRadians": 0.004391742906157958,
+          "passivePublications": 5
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23338558,
+            "tick": 807631,
+            "sequence": 60093,
+            "offset": 480,
+            "relativeMs": 490249.0,
+            "serverSeconds": 28652.07740100136
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23338558,
+            "tick": 807636,
+            "sequence": 60096,
+            "offset": 484,
+            "relativeMs": 490250.0,
+            "serverSeconds": 28652.27445400136
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13307.9345703125,
+            28822.83203125
+          ],
+          "flowerAfterPosition": [
+            13296.912109375,
+            28762.705078125
+          ],
+          "mobBeforePosition": [
+            14867.529296875,
+            28018.64453125
+          ],
+          "mobAfterPosition": [
+            14851.1875,
+            28024.47265625
+          ],
+          "beforeDistance": 1754.7231252473448,
+          "afterDistance": 1720.6856478188934,
+          "postTurnDirectionErrorRadians": 0.006992174156980724,
+          "passivePublications": 20
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22066233,
+            "tick": 807596,
+            "sequence": 59890,
+            "offset": 677,
+            "relativeMs": 488495.0,
+            "serverSeconds": 28650.729744001357
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22066233,
+            "tick": 807601,
+            "sequence": 60020,
+            "offset": 669,
+            "relativeMs": 489697.0,
+            "serverSeconds": 28650.886331001355
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13386.806640625,
+            29238.115234375
+          ],
+          "flowerAfterPosition": [
+            13377.6484375,
+            29190.142578125
+          ],
+          "mobBeforePosition": [
+            14205.4208984375,
+            27683.86328125
+          ],
+          "mobAfterPosition": [
+            14196.298828125,
+            27700.1640625
+          ],
+          "beforeDistance": 1756.652622713662,
+          "afterDistance": 1700.066010216822,
+          "postTurnDirectionErrorRadians": 0.0037717816263533877,
+          "passivePublications": 7
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 20094859,
+            "tick": 807606,
+            "sequence": 60023,
+            "offset": 452,
+            "relativeMs": 489698.0,
+            "serverSeconds": 28651.092449001357
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 20094859,
+            "tick": 807611,
+            "sequence": 60026,
+            "offset": 408,
+            "relativeMs": 489700.0,
+            "serverSeconds": 28651.293748001357
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13365.3671875,
+            29125.59765625
+          ],
+          "flowerAfterPosition": [
+            13353.6259765625,
+            29063.84375
+          ],
+          "mobBeforePosition": [
+            12443.41015625,
+            27652.138671875
+          ],
+          "mobAfterPosition": [
+            12446.71875,
+            27652.39453125
+          ],
+          "beforeDistance": 1738.1271950311116,
+          "afterDistance": 1677.6977125517192,
+          "postTurnDirectionErrorRadians": 0.616861888339076,
+          "passivePublications": 8
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 17415357,
+            "tick": 807656,
+            "sequence": 60210,
+            "offset": 949,
+            "relativeMs": 491069.0,
+            "serverSeconds": 28652.99173900135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 17415357,
+            "tick": 807661,
+            "sequence": 60213,
+            "offset": 872,
+            "relativeMs": 491070.0,
+            "serverSeconds": 28653.176295001354
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13257.5302734375,
+            28542.83984375
+          ],
+          "flowerAfterPosition": [
+            13247.3955078125,
+            28485.810546875
+          ],
+          "mobBeforePosition": [
+            12647.3681640625,
+            26888.87890625
+          ],
+          "mobAfterPosition": [
+            12632.130859375,
+            26894.859375
+          ],
+          "beforeDistance": 1762.9193352200855,
+          "afterDistance": 1705.7773063642735,
+          "postTurnDirectionErrorRadians": 0.05655979769814046,
+          "passivePublications": 4
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27634660,
+            "tick": 807711,
+            "sequence": 60449,
+            "offset": 585,
+            "relativeMs": 492876.0,
+            "serverSeconds": 28655.15958300135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27634660,
+            "tick": 807716,
+            "sequence": 60472,
+            "offset": 607,
+            "relativeMs": 493104.0,
+            "serverSeconds": 28655.357136001345
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13192.58984375,
+            27870.72265625
+          ],
+          "flowerAfterPosition": [
+            13194.595703125,
+            27808.607421875
+          ],
+          "mobBeforePosition": [
+            14021.3193359375,
+            26302.279296875
+          ],
+          "mobAfterPosition": [
+            14014.58203125,
+            26308.734375
+          ],
+          "beforeDistance": 1773.9242212645067,
+          "afterDistance": 1709.384899621503,
+          "postTurnDirectionErrorRadians": 0.003011638012003992,
+          "passivePublications": 5
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25009985,
+            "tick": 807746,
+            "sequence": 60689,
+            "offset": 493,
+            "relativeMs": 494707.0,
+            "serverSeconds": 28656.58493600135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25009985,
+            "tick": 807751,
+            "sequence": 60692,
+            "offset": 408,
+            "relativeMs": 494708.0,
+            "serverSeconds": 28656.760362001347
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13137.8193359375,
+            27428.3125
+          ],
+          "flowerAfterPosition": [
+            13131.109375,
+            27374.2421875
+          ],
+          "mobBeforePosition": [
+            13782.3603515625,
+            25779.83203125
+          ],
+          "mobAfterPosition": [
+            13765.328125,
+            25791.76171875
+          ],
+          "beforeDistance": 1770.0059256039585,
+          "afterDistance": 1704.839539905965,
+          "postTurnDirectionErrorRadians": 0.002089376057673009,
+          "passivePublications": 4
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 20987502,
+            "tick": 807766,
+            "sequence": 60742,
+            "offset": 746,
+            "relativeMs": 494939.0,
+            "serverSeconds": 28657.22622000135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 20987502,
+            "tick": 807771,
+            "sequence": 60801,
+            "offset": 726,
+            "relativeMs": 495487.0,
+            "serverSeconds": 28657.40248000135
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13128.990234375,
+            27229.62890625
+          ],
+          "flowerAfterPosition": [
+            13128.951171875,
+            27174.037109375
+          ],
+          "mobBeforePosition": [
+            12239.7939453125,
+            25723.265625
+          ],
+          "mobAfterPosition": [
+            12239.2783203125,
+            25725.2890625
+          ],
+          "beforeDistance": 1749.2285086805518,
+          "afterDistance": 1700.114315606888,
+          "postTurnDirectionErrorRadians": 0.7088169174278929,
+          "passivePublications": 7
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22486449,
+            "tick": 807966,
+            "sequence": 61867,
+            "offset": 304,
+            "relativeMs": 503366.0,
+            "serverSeconds": 28664.951827001343
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22486449,
+            "tick": 807971,
+            "sequence": 61870,
+            "offset": 313,
+            "relativeMs": 503372.0,
+            "serverSeconds": 28665.14342600134
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            12453.3369140625,
+            25310.681640625
+          ],
+          "flowerAfterPosition": [
+            12395.5400390625,
+            25305.328125
+          ],
+          "mobBeforePosition": [
+            10782.6162109375,
+            25929.326171875
+          ],
+          "mobAfterPosition": [
+            10793.65234375,
+            25925.7578125
+          ],
+          "beforeDistance": 1781.5804006263727,
+          "afterDistance": 1717.840849882474,
+          "postTurnDirectionErrorRadians": 0.0022279503243076704,
+          "passivePublications": 46
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 11715498,
+            "tick": 807986,
+            "sequence": 61942,
+            "offset": 729,
+            "relativeMs": 503853.0,
+            "serverSeconds": 28665.756124001342
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 11715498,
+            "tick": 807991,
+            "sequence": 61945,
+            "offset": 707,
+            "relativeMs": 503854.0,
+            "serverSeconds": 28665.94180300134
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            12220.5703125,
+            25367.548828125
+          ],
+          "flowerAfterPosition": [
+            12172.091796875,
+            25399.005859375
+          ],
+          "mobBeforePosition": [
+            10540.111328125,
+            25408.580078125
+          ],
+          "mobAfterPosition": [
+            10560.3134765625,
+            25423.328125
+          ],
+          "beforeDistance": 1680.9598334413643,
+          "afterDistance": 1611.9618253651408,
+          "postTurnDirectionErrorRadians": 0.00303096403915859,
+          "passivePublications": 43
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 29201675,
+            "tick": 808051,
+            "sequence": 62304,
+            "offset": 242,
+            "relativeMs": 506784.0,
+            "serverSeconds": 28668.30437500135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 29201675,
+            "tick": 808056,
+            "sequence": 62307,
+            "offset": 242,
+            "relativeMs": 506786.0,
+            "serverSeconds": 28668.487045001348
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            11617.697265625,
+            25640.3671875
+          ],
+          "flowerAfterPosition": [
+            11565.466796875,
+            25663.15234375
+          ],
+          "mobBeforePosition": [
+            9892.0732421875,
+            25168.724609375
+          ],
+          "mobAfterPosition": [
+            9906.44140625,
+            25171.109375
+          ],
+          "beforeDistance": 1788.9172680045945,
+          "afterDistance": 1730.454139766422,
+          "postTurnDirectionErrorRadians": 0.004439021667683674,
+          "passivePublications": 42
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 13452485,
+            "tick": 808116,
+            "sequence": 62590,
+            "offset": 734,
+            "relativeMs": 508817.0,
+            "serverSeconds": 28670.919941001343
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 13452485,
+            "tick": 808121,
+            "sequence": 62638,
+            "offset": 742,
+            "relativeMs": 509099.0,
+            "serverSeconds": 28671.13375300134
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            10865.869140625,
+            25646.685546875
+          ],
+          "flowerAfterPosition": [
+            10816.0478515625,
+            25605.74609375
+          ],
+          "mobBeforePosition": [
+            9536.666015625,
+            24492.421875
+          ],
+          "mobAfterPosition": [
+            9537.94921875,
+            24486.97265625
+          ],
+          "beforeDistance": 1760.4276672786427,
+          "afterDistance": 1698.5847402036638,
+          "postTurnDirectionErrorRadians": 1.133102615497016,
+          "passivePublications": 53
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27733573,
+            "tick": 808081,
+            "sequence": 62415,
+            "offset": 557,
+            "relativeMs": 507545.0,
+            "serverSeconds": 28669.468773001343
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27733573,
+            "tick": 808086,
+            "sequence": 62418,
+            "offset": 530,
+            "relativeMs": 507545.0,
+            "serverSeconds": 28669.672147001347
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            11268.6005859375,
+            25732.96875
+          ],
+          "flowerAfterPosition": [
+            11205.19921875,
+            25732.23828125
+          ],
+          "mobBeforePosition": [
+            9754.7705078125,
+            24832.19140625
+          ],
+          "mobAfterPosition": [
+            9772.9482421875,
+            24837.009765625
+          ],
+          "beforeDistance": 1761.5565073108637,
+          "afterDistance": 1689.0165644695069,
+          "postTurnDirectionErrorRadians": 0.00419711002045442,
+          "passivePublications": 44
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24585861,
+            "tick": 808111,
+            "sequence": 62579,
+            "offset": 423,
+            "relativeMs": 508766.0,
+            "serverSeconds": 28670.690383001343
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24585861,
+            "tick": 808116,
+            "sequence": 62590,
+            "offset": 399,
+            "relativeMs": 508817.0,
+            "serverSeconds": 28670.919941001343
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            10911.228515625,
+            25691.4140625
+          ],
+          "flowerAfterPosition": [
+            10865.869140625,
+            25646.685546875
+          ],
+          "mobBeforePosition": [
+            9371.580078125,
+            24790.7734375
+          ],
+          "mobAfterPosition": [
+            9358.9765625,
+            24787.97265625
+          ],
+          "beforeDistance": 1783.7238705855182,
+          "afterDistance": 1734.3912680055075,
+          "postTurnDirectionErrorRadians": 0.5239001842342437,
+          "passivePublications": 32
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19510682,
+            "tick": 808121,
+            "sequence": 62638,
+            "offset": 603,
+            "relativeMs": 509099.0,
+            "serverSeconds": 28671.13375300134
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19510682,
+            "tick": 808126,
+            "sequence": 62666,
+            "offset": 573,
+            "relativeMs": 509300.0,
+            "serverSeconds": 28671.35418400134
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            10816.0478515625,
+            25605.74609375
+          ],
+          "flowerAfterPosition": [
+            10757.359375,
+            25571.669921875
+          ],
+          "mobBeforePosition": [
+            9085.07421875,
+            25479.044921875
+          ],
+          "mobAfterPosition": [
+            9103.9072265625,
+            25475.341796875
+          ],
+          "beforeDistance": 1735.6044781132025,
+          "afterDistance": 1656.255751639402,
+          "postTurnDirectionErrorRadians": 0.002878595893985904,
+          "passivePublications": 33
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22457401,
+            "tick": 808116,
+            "sequence": 62590,
+            "offset": 452,
+            "relativeMs": 508817.0,
+            "serverSeconds": 28670.919941001343
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22457401,
+            "tick": 808121,
+            "sequence": 62638,
+            "offset": 494,
+            "relativeMs": 509099.0,
+            "serverSeconds": 28671.13375300134
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            10865.869140625,
+            25646.685546875
+          ],
+          "flowerAfterPosition": [
+            10816.0478515625,
+            25605.74609375
+          ],
+          "mobBeforePosition": [
+            9472.775390625,
+            24616.205078125
+          ],
+          "mobAfterPosition": [
+            9496.3662109375,
+            24633.482421875
+          ],
+          "beforeDistance": 1732.801255991085,
+          "afterDistance": 1639.1632866345406,
+          "postTurnDirectionErrorRadians": 0.0005643240621070467,
+          "passivePublications": 30
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24907053,
+            "tick": 808216,
+            "sequence": 63150,
+            "offset": 147,
+            "relativeMs": 512965.0,
+            "serverSeconds": 28674.81280200133
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24907053,
+            "tick": 808221,
+            "sequence": 63175,
+            "offset": 156,
+            "relativeMs": 513068.0,
+            "serverSeconds": 28674.985683001327
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            9757.21484375,
+            25193.5
+          ],
+          "flowerAfterPosition": [
+            9703.78515625,
+            25185.607421875
+          ],
+          "mobBeforePosition": [
+            7943.93212890625,
+            25196.53125
+          ],
+          "mobAfterPosition": [
+            7962.7607421875,
+            25168.50390625
+          ],
+          "beforeDistance": 1813.2852484999935,
+          "afterDistance": 1741.1084229904827,
+          "postTurnDirectionErrorRadians": 0.947565137355463,
+          "passivePublications": 28
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 21411254,
+            "tick": 808201,
+            "sequence": 63141,
+            "offset": 576,
+            "relativeMs": 512964.0,
+            "serverSeconds": 28674.294425001328
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 21411254,
+            "tick": 808206,
+            "sequence": 63144,
+            "offset": 520,
+            "relativeMs": 512965.0,
+            "serverSeconds": 28674.47078800133
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            9905.05859375,
+            25248.546875
+          ],
+          "flowerAfterPosition": [
+            9858.6240234375,
+            25220.716796875
+          ],
+          "mobBeforePosition": [
+            8142.21142578125,
+            24897.740234375
+          ],
+          "mobAfterPosition": [
+            8164.04833984375,
+            24902.376953125
+          ],
+          "beforeDistance": 1797.413540819708,
+          "afterDistance": 1724.217794695902,
+          "postTurnDirectionErrorRadians": 0.0017393688131417395,
+          "passivePublications": 25
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22349536,
+            "tick": 808341,
+            "sequence": 63844,
+            "offset": 135,
+            "relativeMs": 518334.0,
+            "serverSeconds": 28679.94786000133
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22349536,
+            "tick": 808346,
+            "sequence": 63847,
+            "offset": 132,
+            "relativeMs": 518334.0,
+            "serverSeconds": 28680.15208700133
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            8170.07666015625,
+            25012.02734375
+          ],
+          "flowerAfterPosition": [
+            8109.42919921875,
+            25030.5703125
+          ],
+          "mobBeforePosition": [
+            7232.10009765625,
+            26439.853515625
+          ],
+          "mobAfterPosition": [
+            7242.1416015625,
+            26431.8046875
+          ],
+          "beforeDistance": 1708.3581617712762,
+          "afterDistance": 1647.9215851277602,
+          "postTurnDirectionErrorRadians": 0.004806516013965201,
+          "passivePublications": 38
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 8046153,
+            "tick": 808411,
+            "sequence": 64140,
+            "offset": 804,
+            "relativeMs": 520641.0,
+            "serverSeconds": 28682.777122001316
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 8046153,
+            "tick": 808416,
+            "sequence": 64209,
+            "offset": 912,
+            "relativeMs": 521185.0,
+            "serverSeconds": 28682.952661001313
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            7550.6005859375,
+            25611.388671875
+          ],
+          "flowerAfterPosition": [
+            7525.357421875,
+            25659.861328125
+          ],
+          "mobBeforePosition": [
+            7091.7578125,
+            27305.1875
+          ],
+          "mobAfterPosition": [
+            7084.791015625,
+            27290.671875
+          ],
+          "beforeDistance": 1754.8479024956664,
+          "afterDistance": 1689.2725647789277,
+          "postTurnDirectionErrorRadians": 0.0003748750763428177,
+          "passivePublications": 5
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 29036799,
+            "tick": 808401,
+            "sequence": 64080,
+            "offset": 248,
+            "relativeMs": 520361.0,
+            "serverSeconds": 28682.407586001318
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 29036799,
+            "tick": 808406,
+            "sequence": 64137,
+            "offset": 228,
+            "relativeMs": 520641.0,
+            "serverSeconds": 28682.59939600132
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            7616.7001953125,
+            25517.5
+          ],
+          "flowerAfterPosition": [
+            7580.07421875,
+            25564.87109375
+          ],
+          "mobBeforePosition": [
+            6243.89453125,
+            26683.19140625
+          ],
+          "mobAfterPosition": [
+            6242.73193359375,
+            26691.97265625
+          ],
+          "beforeDistance": 1800.9530382237024,
+          "afterDistance": 1748.95463630618,
+          "postTurnDirectionErrorRadians": 0.7395070000927679,
+          "passivePublications": 31
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 4704891,
+            "tick": 808366,
+            "sequence": 63924,
+            "offset": 790,
+            "relativeMs": 518888.0,
+            "serverSeconds": 28680.968869001328
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 4704891,
+            "tick": 808371,
+            "sequence": 63941,
+            "offset": 798,
+            "relativeMs": 519056.0,
+            "serverSeconds": 28681.207662001325
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            7910.98388671875,
+            25180.021484375
+          ],
+          "flowerAfterPosition": [
+            7863.912109375,
+            25238.392578125
+          ],
+          "mobBeforePosition": [
+            6170.71484375,
+            25635.4375
+          ],
+          "mobAfterPosition": [
+            6176.5224609375,
+            25625.353515625
+          ],
+          "beforeDistance": 1798.8718934941196,
+          "afterDistance": 1731.1910907825597,
+          "postTurnDirectionErrorRadians": 0.006203719459780821,
+          "passivePublications": 22
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 11028415,
+            "tick": 808436,
+            "sequence": 64286,
+            "offset": 998,
+            "relativeMs": 521693.0,
+            "serverSeconds": 28683.735554001312
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 11028415,
+            "tick": 808441,
+            "sequence": 64289,
+            "offset": 1018,
+            "relativeMs": 521694.0,
+            "serverSeconds": 28683.921559001315
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            7470.16650390625,
+            25895.447265625
+          ],
+          "flowerAfterPosition": [
+            7475.369140625,
+            25953.013671875
+          ],
+          "mobBeforePosition": [
+            6270.46484375,
+            27213.09765625
+          ],
+          "mobAfterPosition": [
+            6288.0859375,
+            27209.130859375
+          ],
+          "beforeDistance": 1781.9895132395918,
+          "afterDistance": 1728.43044209354,
+          "postTurnDirectionErrorRadians": 0.004529024913086488,
+          "passivePublications": 11
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23799403,
+            "tick": 808631,
+            "sequence": 65344,
+            "offset": 799,
+            "relativeMs": 529965.0,
+            "serverSeconds": 28691.932981001304
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23799403,
+            "tick": 808636,
+            "sequence": 65347,
+            "offset": 746,
+            "relativeMs": 529966.0,
+            "serverSeconds": 28692.128907001297
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6415.984375,
+            27256.966796875
+          ],
+          "flowerAfterPosition": [
+            6360.90625,
+            27230.080078125
+          ],
+          "mobBeforePosition": [
+            4785.76953125,
+            27906.447265625
+          ],
+          "mobAfterPosition": [
+            4818.69677734375,
+            27885.423828125
+          ],
+          "beforeDistance": 1754.8291415606695,
+          "afterDistance": 1675.6746367402984,
+          "postTurnDirectionErrorRadians": 0.005092537794705976,
+          "passivePublications": 30
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26706762,
+            "tick": 808586,
+            "sequence": 65099,
+            "offset": 112,
+            "relativeMs": 528017.0,
+            "serverSeconds": 28690.08524500132
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26706762,
+            "tick": 808591,
+            "sequence": 65158,
+            "offset": 107,
+            "relativeMs": 528494.0,
+            "serverSeconds": 28690.307879001317
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6557.107421875,
+            27216.990234375
+          ],
+          "flowerAfterPosition": [
+            6505.74658203125,
+            27263.255859375
+          ],
+          "mobBeforePosition": [
+            6135.87109375,
+            28904.693359375
+          ],
+          "mobAfterPosition": [
+            6158.58349609375,
+            28918.271484375
+          ],
+          "beforeDistance": 1739.47747391767,
+          "afterDistance": 1691.034868721455,
+          "postTurnDirectionErrorRadians": 1.0149534474716475,
+          "passivePublications": 4
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24287316,
+            "tick": 808836,
+            "sequence": 66454,
+            "offset": 406,
+            "relativeMs": 538126.0,
+            "serverSeconds": 28700.278124001306
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24287316,
+            "tick": 808841,
+            "sequence": 66536,
+            "offset": 466,
+            "relativeMs": 538879.0,
+            "serverSeconds": 28700.466666001306
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            5066.28466796875,
+            27529.7734375
+          ],
+          "flowerAfterPosition": [
+            5023.16796875,
+            27568.390625
+          ],
+          "mobBeforePosition": [
+            3298.66943359375,
+            27649.318359375
+          ],
+          "mobAfterPosition": [
+            3290.86181640625,
+            27638.4296875
+          ],
+          "beforeDistance": 1771.6530713265186,
+          "afterDistance": 1733.7214527495144,
+          "postTurnDirectionErrorRadians": 0.5914951087018849,
+          "passivePublications": 39
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24945469,
+            "tick": 809106,
+            "sequence": 67921,
+            "offset": 567,
+            "relativeMs": 549466.0,
+            "serverSeconds": 28711.677698001335
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24945469,
+            "tick": 809111,
+            "sequence": 67942,
+            "offset": 540,
+            "relativeMs": 549705.0,
+            "serverSeconds": 28711.882549001333
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4099.33837890625,
+            27134.755859375
+          ],
+          "flowerAfterPosition": [
+            4035.422607421875,
+            27133.88671875
+          ],
+          "mobBeforePosition": [
+            2529.2158203125,
+            26524.740234375
+          ],
+          "mobAfterPosition": [
+            2557.252197265625,
+            26531.0546875
+          ],
+          "beforeDistance": 1684.459531051169,
+          "afterDistance": 1596.3690736676458,
+          "postTurnDirectionErrorRadians": 0.0036411082045308962,
+          "passivePublications": 83
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23377663,
+            "tick": 809121,
+            "sequence": 68032,
+            "offset": 884,
+            "relativeMs": 550359.0,
+            "serverSeconds": 28712.323695001334
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23377663,
+            "tick": 809126,
+            "sequence": 68035,
+            "offset": 866,
+            "relativeMs": 550359.0,
+            "serverSeconds": 28712.54328600133
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3897.024169921875,
+            27135.33203125
+          ],
+          "flowerAfterPosition": [
+            3828.487548828125,
+            27136.67578125
+          ],
+          "mobBeforePosition": [
+            2670.788330078125,
+            25831.01953125
+          ],
+          "mobAfterPosition": [
+            2686.378662109375,
+            25851.72265625
+          ],
+          "beforeDistance": 1790.2193811300215,
+          "afterDistance": 1719.1617848734331,
+          "postTurnDirectionErrorRadians": 0.006823381708512932,
+          "passivePublications": 58
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23861827,
+            "tick": 809181,
+            "sequence": 68332,
+            "offset": 380,
+            "relativeMs": 552896.0,
+            "serverSeconds": 28714.79610300133
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23861827,
+            "tick": 809186,
+            "sequence": 68367,
+            "offset": 371,
+            "relativeMs": 553013.0,
+            "serverSeconds": 28714.986590001325
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3159.94580078125,
+            27334.55859375
+          ],
+          "flowerAfterPosition": [
+            3105.56103515625,
+            27358.015625
+          ],
+          "mobBeforePosition": [
+            1711.2154541015625,
+            28244.212890625
+          ],
+          "mobAfterPosition": [
+            1730.827392578125,
+            28229.8046875
+          ],
+          "beforeDistance": 1710.6403938916555,
+          "afterDistance": 1627.8540344670798,
+          "postTurnDirectionErrorRadians": 0.0008397608062429285,
+          "passivePublications": 52
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24847110,
+            "tick": 809081,
+            "sequence": 67799,
+            "offset": 538,
+            "relativeMs": 548615.0,
+            "serverSeconds": 28710.639620001326
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24847110,
+            "tick": 809086,
+            "sequence": 67802,
+            "offset": 525,
+            "relativeMs": 548616.0,
+            "serverSeconds": 28710.84201600133
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4414.47216796875,
+            27198.9453125
+          ],
+          "flowerAfterPosition": [
+            4354.40478515625,
+            27182.40625
+          ],
+          "mobBeforePosition": [
+            2765.470458984375,
+            27688.51953125
+          ],
+          "mobAfterPosition": [
+            2769.615478515625,
+            27674.14453125
+          ],
+          "beforeDistance": 1720.1423057113798,
+          "afterDistance": 1659.3262740308721,
+          "postTurnDirectionErrorRadians": 0.0029868791938945094,
+          "passivePublications": 31
+        }
+      ]
+    },
+    {
+      "mob": "fire_ant_soldier",
+      "type": 23,
+      "rarity": 4,
+      "edges": [
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 13548523,
+            "tick": 807501,
+            "sequence": 59429,
+            "offset": 854,
+            "relativeMs": 485502.0,
+            "serverSeconds": 28647.407964001355
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 13548523,
+            "tick": 807506,
+            "sequence": 59432,
+            "offset": 746,
+            "relativeMs": 485503.0,
+            "serverSeconds": 28647.592183001354
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13645.197265625,
+            30242.158203125
+          ],
+          "flowerAfterPosition": [
+            13627.5517578125,
+            30187.2265625
+          ],
+          "mobBeforePosition": [
+            12098.1064453125,
+            28515.869140625
+          ],
+          "mobAfterPosition": [
+            12100.1962890625,
+            28503.88671875
+          ],
+          "beforeDistance": 2318.0948931401263,
+          "afterDistance": 2272.982128719187,
+          "postTurnDirectionErrorRadians": 0.0010221833506567357,
+          "passivePublications": 4
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25005510,
+            "tick": 807786,
+            "sequence": 60928,
+            "offset": 164,
+            "relativeMs": 496388.0,
+            "serverSeconds": 28657.91431500135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25005510,
+            "tick": 807791,
+            "sequence": 60931,
+            "offset": 171,
+            "relativeMs": 496389.0,
+            "serverSeconds": 28658.095016001353
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13118.0859375,
+            27014.634765625
+          ],
+          "flowerAfterPosition": [
+            13108.6904296875,
+            26958.8515625
+          ],
+          "mobBeforePosition": [
+            11019.498046875,
+            26185.380859375
+          ],
+          "mobAfterPosition": [
+            11047.080078125,
+            26196.0
+          ],
+          "beforeDistance": 2256.4869101567533,
+          "afterDistance": 2198.2219515049765,
+          "postTurnDirectionErrorRadians": 0.00426018584847776,
+          "passivePublications": 17
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23308845,
+            "tick": 807826,
+            "sequence": 61081,
+            "offset": 3127,
+            "relativeMs": 497569.0,
+            "serverSeconds": 28659.49796300135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23308845,
+            "tick": 807831,
+            "sequence": 61119,
+            "offset": 486,
+            "relativeMs": 497758.0,
+            "serverSeconds": 28659.69893100135
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            12899.24609375,
+            26578.8515625
+          ],
+          "flowerAfterPosition": [
+            12867.7490234375,
+            26524.86328125
+          ],
+          "mobBeforePosition": [
+            10636.326171875,
+            26095.75
+          ],
+          "mobAfterPosition": [
+            10645.7001953125,
+            26084.63671875
+          ],
+          "beforeDistance": 2313.9130693499915,
+          "afterDistance": 2265.2373873177735,
+          "postTurnDirectionErrorRadians": 0.003065786847751467,
+          "passivePublications": 25
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16660608,
+            "tick": 807786,
+            "sequence": 60928,
+            "offset": 724,
+            "relativeMs": 496388.0,
+            "serverSeconds": 28657.91431500135
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16660608,
+            "tick": 807791,
+            "sequence": 60931,
+            "offset": 729,
+            "relativeMs": 496389.0,
+            "serverSeconds": 28658.095016001353
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13118.0859375,
+            27014.634765625
+          ],
+          "flowerAfterPosition": [
+            13108.6904296875,
+            26958.8515625
+          ],
+          "mobBeforePosition": [
+            11013.2158203125,
+            25980.615234375
+          ],
+          "mobAfterPosition": [
+            11013.9150390625,
+            25997.08984375
+          ],
+          "beforeDistance": 2345.1385036358492,
+          "afterDistance": 2305.0096617630643,
+          "postTurnDirectionErrorRadians": 0.3242071598681044,
+          "passivePublications": 14
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27730891,
+            "tick": 807791,
+            "sequence": 60931,
+            "offset": 494,
+            "relativeMs": 496389.0,
+            "serverSeconds": 28658.095016001353
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27730891,
+            "tick": 807796,
+            "sequence": 60934,
+            "offset": 482,
+            "relativeMs": 496389.0,
+            "serverSeconds": 28658.271987001353
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            13108.6904296875,
+            26958.8515625
+          ],
+          "flowerAfterPosition": [
+            13097.3427734375,
+            26904.796875
+          ],
+          "mobBeforePosition": [
+            11153.8837890625,
+            25727.05859375
+          ],
+          "mobAfterPosition": [
+            11154.380859375,
+            25717.73046875
+          ],
+          "beforeDistance": 2310.537366089009,
+          "afterDistance": 2276.889907822665,
+          "postTurnDirectionErrorRadians": 0.002549452237399885,
+          "passivePublications": 13
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 30741033,
+            "tick": 808116,
+            "sequence": 62590,
+            "offset": 247,
+            "relativeMs": 508817.0,
+            "serverSeconds": 28670.919941001343
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 30741033,
+            "tick": 808121,
+            "sequence": 62638,
+            "offset": 270,
+            "relativeMs": 509099.0,
+            "serverSeconds": 28671.13375300134
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            10865.869140625,
+            25646.685546875
+          ],
+          "flowerAfterPosition": [
+            10816.0478515625,
+            25605.74609375
+          ],
+          "mobBeforePosition": [
+            8616.845703125,
+            25141.3984375
+          ],
+          "mobAfterPosition": [
+            8657.9599609375,
+            25149.708984375
+          ],
+          "beforeDistance": 2305.0860038889787,
+          "afterDistance": 2205.7454950173574,
+          "postTurnDirectionErrorRadians": 0.0028624473810067996,
+          "passivePublications": 16
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27531791,
+            "tick": 808196,
+            "sequence": 62996,
+            "offset": 276,
+            "relativeMs": 511922.0,
+            "serverSeconds": 28674.086742001327
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27531791,
+            "tick": 808201,
+            "sequence": 63141,
+            "offset": 311,
+            "relativeMs": 512964.0,
+            "serverSeconds": 28674.294425001328
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            9961.197265625,
+            25280.953125
+          ],
+          "flowerAfterPosition": [
+            9905.05859375,
+            25248.546875
+          ],
+          "mobBeforePosition": [
+            7661.33349609375,
+            25244.990234375
+          ],
+          "mobAfterPosition": [
+            7690.37939453125,
+            25235.611328125
+          ],
+          "beforeDistance": 2300.144927587085,
+          "afterDistance": 2214.7169760096117,
+          "postTurnDirectionErrorRadians": 0.0028837602018202237,
+          "passivePublications": 15
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25438560,
+            "tick": 808276,
+            "sequence": 63457,
+            "offset": 432,
+            "relativeMs": 515392.0,
+            "serverSeconds": 28677.15213000133
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25438560,
+            "tick": 808281,
+            "sequence": 63460,
+            "offset": 410,
+            "relativeMs": 515392.0,
+            "serverSeconds": 28677.34723100133
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            9039.0078125,
+            25051.4140625
+          ],
+          "flowerAfterPosition": [
+            8979.4765625,
+            25041.91796875
+          ],
+          "mobBeforePosition": [
+            6777.6357421875,
+            25398.822265625
+          ],
+          "mobAfterPosition": [
+            6788.20654296875,
+            25403.5703125
+          ],
+          "beforeDistance": 2287.902117658879,
+          "afterDistance": 2220.9134868869505,
+          "postTurnDirectionErrorRadians": 0.0021163638596766177,
+          "passivePublications": 18
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25602148,
+            "tick": 808366,
+            "sequence": 63924,
+            "offset": 410,
+            "relativeMs": 518888.0,
+            "serverSeconds": 28680.968869001328
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25602148,
+            "tick": 808371,
+            "sequence": 63941,
+            "offset": 439,
+            "relativeMs": 519056.0,
+            "serverSeconds": 28681.207662001325
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            7910.98388671875,
+            25180.021484375
+          ],
+          "flowerAfterPosition": [
+            7863.912109375,
+            25238.392578125
+          ],
+          "mobBeforePosition": [
+            6422.6416015625,
+            26922.560546875
+          ],
+          "mobAfterPosition": [
+            6431.41796875,
+            26920.34375
+          ],
+          "beforeDistance": 2291.6380914364527,
+          "afterDistance": 2209.2983518521537,
+          "postTurnDirectionErrorRadians": 0.0008302620275326689,
+          "passivePublications": 31
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23725025,
+            "tick": 808326,
+            "sequence": 63701,
+            "offset": 61,
+            "relativeMs": 517197.0,
+            "serverSeconds": 28679.32079400133
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23725025,
+            "tick": 808331,
+            "sequence": 63733,
+            "offset": 71,
+            "relativeMs": 517554.0,
+            "serverSeconds": 28679.547102001332
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            8364.0458984375,
+            24998.068359375
+          ],
+          "flowerAfterPosition": [
+            8293.8876953125,
+            24999.974609375
+          ],
+          "mobBeforePosition": [
+            6024.40185546875,
+            25181.55078125
+          ],
+          "mobAfterPosition": [
+            6039.263671875,
+            25184.779296875
+          ],
+          "beforeDistance": 2346.82765599357,
+          "afterDistance": 2262.185284096657,
+          "postTurnDirectionErrorRadians": 0.0003872781977989348,
+          "passivePublications": 12
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26909209,
+            "tick": 808641,
+            "sequence": 65401,
+            "offset": 473,
+            "relativeMs": 530269.0,
+            "serverSeconds": 28692.3354590013
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26909209,
+            "tick": 808646,
+            "sequence": 65413,
+            "offset": 534,
+            "relativeMs": 530392.0,
+            "serverSeconds": 28692.5691200013
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6301.17919921875,
+            27204.939453125
+          ],
+          "flowerAfterPosition": [
+            6232.27880859375,
+            27178.390625
+          ],
+          "mobBeforePosition": [
+            4697.9638671875,
+            25489.12109375
+          ],
+          "mobAfterPosition": [
+            4728.2041015625,
+            25522.0546875
+          ],
+          "beforeDistance": 2348.261493792458,
+          "afterDistance": 2237.339818218311,
+          "postTurnDirectionErrorRadians": 0.0031756380699748954,
+          "passivePublications": 53
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 30114105,
+            "tick": 808576,
+            "sequence": 65043,
+            "offset": 69,
+            "relativeMs": 527664.0,
+            "serverSeconds": 28689.653393001317
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 30114105,
+            "tick": 808581,
+            "sequence": 65094,
+            "offset": 57,
+            "relativeMs": 527984.0,
+            "serverSeconds": 28689.848241001317
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6653.376953125,
+            27121.873046875
+          ],
+          "flowerAfterPosition": [
+            6610.58056640625,
+            27164.451171875
+          ],
+          "mobBeforePosition": [
+            4383.033203125,
+            27788.609375
+          ],
+          "mobAfterPosition": [
+            4373.6640625,
+            27796.166015625
+          ],
+          "beforeDistance": 2366.2202083503703,
+          "afterDistance": 2324.405104378806,
+          "postTurnDirectionErrorRadians": 1.8027940602675385,
+          "passivePublications": 32
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23171338,
+            "tick": 808551,
+            "sequence": 64935,
+            "offset": 311,
+            "relativeMs": 526729.0,
+            "serverSeconds": 28688.63169400132
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23171338,
+            "tick": 808556,
+            "sequence": 64938,
+            "offset": 353,
+            "relativeMs": 526731.0,
+            "serverSeconds": 28688.83257200132
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6880.54248046875,
+            26897.236328125
+          ],
+          "flowerAfterPosition": [
+            6834.72802734375,
+            26939.849609375
+          ],
+          "mobBeforePosition": [
+            4690.58642578125,
+            27652.306640625
+          ],
+          "mobAfterPosition": [
+            4716.70849609375,
+            27639.935546875
+          ],
+          "beforeDistance": 2316.471173634865,
+          "afterDistance": 2230.7234375067037,
+          "postTurnDirectionErrorRadians": 0.002711570648003203,
+          "passivePublications": 25
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19575804,
+            "tick": 808571,
+            "sequence": 65040,
+            "offset": 1122,
+            "relativeMs": 527663.0,
+            "serverSeconds": 28689.430464001318
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19575804,
+            "tick": 808576,
+            "sequence": 65043,
+            "offset": 1068,
+            "relativeMs": 527664.0,
+            "serverSeconds": 28689.653393001317
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6702.72509765625,
+            27072.59375
+          ],
+          "flowerAfterPosition": [
+            6653.376953125,
+            27121.873046875
+          ],
+          "mobBeforePosition": [
+            4435.37255859375,
+            27349.59765625
+          ],
+          "mobAfterPosition": [
+            4476.65087890625,
+            27345.078125
+          ],
+          "beforeDistance": 2284.210739067419,
+          "afterDistance": 2188.140057008362,
+          "postTurnDirectionErrorRadians": 0.003947798869840646,
+          "passivePublications": 21
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23734551,
+            "tick": 808501,
+            "sequence": 64640,
+            "offset": 765,
+            "relativeMs": 524502.0,
+            "serverSeconds": 28686.492104001318
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23734551,
+            "tick": 808506,
+            "sequence": 64688,
+            "offset": 767,
+            "relativeMs": 524827.0,
+            "serverSeconds": 28686.712722001317
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            7090.99658203125,
+            26431.54296875
+          ],
+          "flowerAfterPosition": [
+            7054.0556640625,
+            26488.2421875
+          ],
+          "mobBeforePosition": [
+            5312.2763671875,
+            27869.689453125
+          ],
+          "mobAfterPosition": [
+            5335.955078125,
+            27849.595703125
+          ],
+          "beforeDistance": 2287.380797596668,
+          "afterDistance": 2192.06592462529,
+          "postTurnDirectionErrorRadians": 0.0024899261351238877,
+          "passivePublications": 13
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23239239,
+            "tick": 808506,
+            "sequence": 64688,
+            "offset": 403,
+            "relativeMs": 524827.0,
+            "serverSeconds": 28686.712722001317
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23239239,
+            "tick": 808511,
+            "sequence": 64691,
+            "offset": 424,
+            "relativeMs": 524828.0,
+            "serverSeconds": 28686.93448700132
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            7054.0556640625,
+            26488.2421875
+          ],
+          "flowerAfterPosition": [
+            7019.33349609375,
+            26548.0859375
+          ],
+          "mobBeforePosition": [
+            5330.93017578125,
+            28008.072265625
+          ],
+          "mobAfterPosition": [
+            5347.21533203125,
+            27993.43359375
+          ],
+          "beforeDistance": 2297.617225461617,
+          "afterDistance": 2210.205646996477,
+          "postTurnDirectionErrorRadians": 0.0028179167426385376,
+          "passivePublications": 10
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19310507,
+            "tick": 808586,
+            "sequence": 65099,
+            "offset": 772,
+            "relativeMs": 528017.0,
+            "serverSeconds": 28690.08524500132
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 19310507,
+            "tick": 808591,
+            "sequence": 65158,
+            "offset": 824,
+            "relativeMs": 528494.0,
+            "serverSeconds": 28690.307879001317
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6557.107421875,
+            27216.990234375
+          ],
+          "flowerAfterPosition": [
+            6505.74658203125,
+            27263.255859375
+          ],
+          "mobBeforePosition": [
+            4462.779296875,
+            28100.1640625
+          ],
+          "mobAfterPosition": [
+            4482.4951171875,
+            28108.7421875
+          ],
+          "beforeDistance": 2272.9290146968915,
+          "afterDistance": 2192.8049664844057,
+          "postTurnDirectionErrorRadians": 0.00022593406416859807,
+          "passivePublications": 24
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27428402,
+            "tick": 808586,
+            "sequence": 65099,
+            "offset": 165,
+            "relativeMs": 528017.0,
+            "serverSeconds": 28690.08524500132
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27428402,
+            "tick": 808591,
+            "sequence": 65158,
+            "offset": 147,
+            "relativeMs": 528494.0,
+            "serverSeconds": 28690.307879001317
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6557.107421875,
+            27216.990234375
+          ],
+          "flowerAfterPosition": [
+            6505.74658203125,
+            27263.255859375
+          ],
+          "mobBeforePosition": [
+            4212.08251953125,
+            26945.62109375
+          ],
+          "mobAfterPosition": [
+            4209.6826171875,
+            26949.509765625
+          ],
+          "beforeDistance": 2360.6742687410024,
+          "afterDistance": 2317.4007728481893,
+          "postTurnDirectionErrorRadians": 0.6741377400049233,
+          "passivePublications": 22
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26552595,
+            "tick": 808656,
+            "sequence": 65477,
+            "offset": 981,
+            "relativeMs": 530873.0,
+            "serverSeconds": 28692.942214001298
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26552595,
+            "tick": 808661,
+            "sequence": 65517,
+            "offset": 987,
+            "relativeMs": 531239.0,
+            "serverSeconds": 28693.1657710013
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6126.0185546875,
+            27192.0078125
+          ],
+          "flowerAfterPosition": [
+            6075.474609375,
+            27238.287109375
+          ],
+          "mobBeforePosition": [
+            3806.414306640625,
+            27414.4140625
+          ],
+          "mobAfterPosition": [
+            3827.615234375,
+            27421.466796875
+          ],
+          "beforeDistance": 2330.242134971422,
+          "afterDistance": 2255.310747477604,
+          "postTurnDirectionErrorRadians": 0.0044001235467119315,
+          "passivePublications": 33
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26256798,
+            "tick": 808556,
+            "sequence": 64938,
+            "offset": 680,
+            "relativeMs": 526731.0,
+            "serverSeconds": 28688.83257200132
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26256798,
+            "tick": 808561,
+            "sequence": 64951,
+            "offset": 653,
+            "relativeMs": 526819.0,
+            "serverSeconds": 28689.033267001316
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6834.72802734375,
+            26939.849609375
+          ],
+          "flowerAfterPosition": [
+            6789.759765625,
+            26983.484375
+          ],
+          "mobBeforePosition": [
+            5030.865234375,
+            28385.673828125
+          ],
+          "mobAfterPosition": [
+            5030.33251953125,
+            28406.27734375
+          ],
+          "beforeDistance": 2311.780406392672,
+          "afterDistance": 2262.7249205817034,
+          "postTurnDirectionErrorRadians": 1.3302202688441032,
+          "passivePublications": 12
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22587447,
+            "tick": 808656,
+            "sequence": 65477,
+            "offset": 914,
+            "relativeMs": 530873.0,
+            "serverSeconds": 28692.942214001298
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22587447,
+            "tick": 808661,
+            "sequence": 65517,
+            "offset": 918,
+            "relativeMs": 531239.0,
+            "serverSeconds": 28693.1657710013
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6126.0185546875,
+            27192.0078125
+          ],
+          "flowerAfterPosition": [
+            6075.474609375,
+            27238.287109375
+          ],
+          "mobBeforePosition": [
+            3800.041259765625,
+            27227.109375
+          ],
+          "mobAfterPosition": [
+            3800.01806640625,
+            27226.556640625
+          ],
+          "beforeDistance": 2326.242140487964,
+          "afterDistance": 2275.4867793147887,
+          "postTurnDirectionErrorRadians": 1.4643543942686819,
+          "passivePublications": 27
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28968449,
+            "tick": 808581,
+            "sequence": 65094,
+            "offset": 145,
+            "relativeMs": 527984.0,
+            "serverSeconds": 28689.848241001317
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28968449,
+            "tick": 808586,
+            "sequence": 65099,
+            "offset": 144,
+            "relativeMs": 528017.0,
+            "serverSeconds": 28690.08524500132
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6610.58056640625,
+            27164.451171875
+          ],
+          "flowerAfterPosition": [
+            6557.107421875,
+            27216.990234375
+          ],
+          "mobBeforePosition": [
+            4670.27001953125,
+            28451.384765625
+          ],
+          "mobAfterPosition": [
+            4699.4248046875,
+            28432.09765625
+          ],
+          "beforeDistance": 2328.3047680741133,
+          "afterDistance": 2219.7907002454776,
+          "postTurnDirectionErrorRadians": 0.0012648292188215393,
+          "passivePublications": 11
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26062972,
+            "tick": 808561,
+            "sequence": 64951,
+            "offset": 893,
+            "relativeMs": 526819.0,
+            "serverSeconds": 28689.033267001316
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26062972,
+            "tick": 808566,
+            "sequence": 64993,
+            "offset": 931,
+            "relativeMs": 527132.0,
+            "serverSeconds": 28689.21969300132
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6789.759765625,
+            26983.484375
+          ],
+          "flowerAfterPosition": [
+            6749.46240234375,
+            27025.0546875
+          ],
+          "mobBeforePosition": [
+            5095.51904296875,
+            28606.87109375
+          ],
+          "mobAfterPosition": [
+            5114.81298828125,
+            28599.10546875
+          ],
+          "beforeDistance": 2346.451803238384,
+          "afterDistance": 2269.298254714133,
+          "postTurnDirectionErrorRadians": 9.953106418869595e-05,
+          "passivePublications": 7
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25244002,
+            "tick": 808561,
+            "sequence": 64951,
+            "offset": 929,
+            "relativeMs": 526819.0,
+            "serverSeconds": 28689.033267001316
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25244002,
+            "tick": 808566,
+            "sequence": 64993,
+            "offset": 972,
+            "relativeMs": 527132.0,
+            "serverSeconds": 28689.21969300132
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            6789.759765625,
+            26983.484375
+          ],
+          "flowerAfterPosition": [
+            6749.46240234375,
+            27025.0546875
+          ],
+          "mobBeforePosition": [
+            5205.2978515625,
+            28670.556640625
+          ],
+          "mobAfterPosition": [
+            5212.17724609375,
+            28678.357421875
+          ],
+          "beforeDistance": 2314.4615759514504,
+          "afterDistance": 2257.577370350447,
+          "postTurnDirectionErrorRadians": 2.027645241951662,
+          "passivePublications": 5
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26030119,
+            "tick": 808741,
+            "sequence": 65961,
+            "offset": 1159,
+            "relativeMs": 534667.0,
+            "serverSeconds": 28696.485740001302
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 26030119,
+            "tick": 808746,
+            "sequence": 66013,
+            "offset": 1077,
+            "relativeMs": 535050.0,
+            "serverSeconds": 28696.701516001303
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            5654.92431640625,
+            27202.1875
+          ],
+          "flowerAfterPosition": [
+            5608.91357421875,
+            27156.28125
+          ],
+          "mobBeforePosition": [
+            3579.55126953125,
+            28257.447265625
+          ],
+          "mobAfterPosition": [
+            3597.1103515625,
+            28247.732421875
+          ],
+          "beforeDistance": 2328.249655136268,
+          "afterDistance": 2288.8027148003353,
+          "postTurnDirectionErrorRadians": 0.005060890558661768,
+          "passivePublications": 34
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22132703,
+            "tick": 808831,
+            "sequence": 66451,
+            "offset": 1007,
+            "relativeMs": 538126.0,
+            "serverSeconds": 28700.08822400131
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22132703,
+            "tick": 808836,
+            "sequence": 66454,
+            "offset": 930,
+            "relativeMs": 538126.0,
+            "serverSeconds": 28700.278124001306
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            5100.1611328125,
+            27485.0234375
+          ],
+          "flowerAfterPosition": [
+            5066.28466796875,
+            27529.7734375
+          ],
+          "mobBeforePosition": [
+            2823.621826171875,
+            27818.458984375
+          ],
+          "mobAfterPosition": [
+            2849.422119140625,
+            27825.7578125
+          ],
+          "beforeDistance": 2300.8282157952617,
+          "afterDistance": 2236.53444208688,
+          "postTurnDirectionErrorRadians": 0.002547921735890135,
+          "passivePublications": 28
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22032845,
+            "tick": 809101,
+            "sequence": 67918,
+            "offset": 770,
+            "relativeMs": 549466.0,
+            "serverSeconds": 28711.464016001337
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22032845,
+            "tick": 809106,
+            "sequence": 67921,
+            "offset": 777,
+            "relativeMs": 549466.0,
+            "serverSeconds": 28711.677698001335
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4165.9052734375,
+            27138.111328125
+          ],
+          "flowerAfterPosition": [
+            4099.33837890625,
+            27134.755859375
+          ],
+          "mobBeforePosition": [
+            2316.762939453125,
+            28547.099609375
+          ],
+          "mobAfterPosition": [
+            2309.988037109375,
+            28563.392578125
+          ],
+          "beforeDistance": 2324.7742574351196,
+          "afterDistance": 2289.711230668479,
+          "postTurnDirectionErrorRadians": 1.5548514089924435,
+          "passivePublications": 76
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23889224,
+            "tick": 809046,
+            "sequence": 67605,
+            "offset": 113,
+            "relativeMs": 547047.0,
+            "serverSeconds": 28709.139807001324
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23889224,
+            "tick": 809051,
+            "sequence": 67617,
+            "offset": 81,
+            "relativeMs": 547147.0,
+            "serverSeconds": 28709.352769001325
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4676.572265625,
+            27546.376953125
+          ],
+          "flowerAfterPosition": [
+            4627.6962890625,
+            27503.265625
+          ],
+          "mobBeforePosition": [
+            2398.19091796875,
+            27646.2421875
+          ],
+          "mobAfterPosition": [
+            2416.394287109375,
+            27645.2265625
+          ],
+          "beforeDistance": 2280.568926909398,
+          "afterDistance": 2215.8541133427034,
+          "postTurnDirectionErrorRadians": 0.004380542796365461,
+          "passivePublications": 62
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 3362260,
+            "tick": 809141,
+            "sequence": 68114,
+            "offset": 1091,
+            "relativeMs": 550944.0,
+            "serverSeconds": 28713.185918001323
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 3362260,
+            "tick": 809146,
+            "sequence": 68137,
+            "offset": 1103,
+            "relativeMs": 551231.0,
+            "serverSeconds": 28713.392752001328
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3630.231201171875,
+            27157.453125
+          ],
+          "flowerAfterPosition": [
+            3568.62744140625,
+            27176.068359375
+          ],
+          "mobBeforePosition": [
+            2424.6015625,
+            29038.70703125
+          ],
+          "mobAfterPosition": [
+            2450.641357421875,
+            29021.2734375
+          ],
+          "beforeDistance": 2234.4258961587784,
+          "afterDistance": 2157.469504841495,
+          "postTurnDirectionErrorRadians": 0.0039486916938669125,
+          "passivePublications": 61
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25337814,
+            "tick": 809136,
+            "sequence": 68101,
+            "offset": 515,
+            "relativeMs": 550881.0,
+            "serverSeconds": 28712.981622001324
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25337814,
+            "tick": 809141,
+            "sequence": 68114,
+            "offset": 431,
+            "relativeMs": 550944.0,
+            "serverSeconds": 28713.185918001323
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3692.408447265625,
+            27143.564453125
+          ],
+          "flowerAfterPosition": [
+            3630.231201171875,
+            27157.453125
+          ],
+          "mobBeforePosition": [
+            1792.6844482421875,
+            25809.978515625
+          ],
+          "mobAfterPosition": [
+            1814.7513427734375,
+            25824.09375
+          ],
+          "beforeDistance": 2321.077923113172,
+          "afterDistance": 2252.51289433619,
+          "postTurnDirectionErrorRadians": 0.005302384644478186,
+          "passivePublications": 30
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 5163611,
+            "tick": 809111,
+            "sequence": 67942,
+            "offset": 1005,
+            "relativeMs": 549705.0,
+            "serverSeconds": 28711.882549001333
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 5163611,
+            "tick": 809116,
+            "sequence": 68029,
+            "offset": 1085,
+            "relativeMs": 550359.0,
+            "serverSeconds": 28712.098332001333
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4035.422607421875,
+            27133.88671875
+          ],
+          "flowerAfterPosition": [
+            3967.933349609375,
+            27134.220703125
+          ],
+          "mobBeforePosition": [
+            1891.4849853515625,
+            28152.580078125
+          ],
+          "mobAfterPosition": [
+            1903.520751953125,
+            28149.69921875
+          ],
+          "beforeDistance": 2373.647970479875,
+          "afterDistance": 2300.651209779044,
+          "postTurnDirectionErrorRadians": 0.002318977316400961,
+          "passivePublications": 38
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23562253,
+            "tick": 809436,
+            "sequence": 69655,
+            "offset": 160,
+            "relativeMs": 562594.0,
+            "serverSeconds": 28724.608771001287
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23562253,
+            "tick": 809441,
+            "sequence": 69658,
+            "offset": 152,
+            "relativeMs": 562594.0,
+            "serverSeconds": 28724.81170800129
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4399.80224609375,
+            29523.716796875
+          ],
+          "flowerAfterPosition": [
+            4422.3408203125,
+            29581.47265625
+          ],
+          "mobBeforePosition": [
+            6675.70556640625,
+            29726.794921875
+          ],
+          "mobAfterPosition": [
+            6663.9833984375,
+            29729.58203125
+          ],
+          "beforeDistance": 2284.9456554288063,
+          "afterDistance": 2246.53017674497,
+          "postTurnDirectionErrorRadians": 0.0040119608782180904,
+          "passivePublications": 33
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23243385,
+            "tick": 809186,
+            "sequence": 68367,
+            "offset": 691,
+            "relativeMs": 553013.0,
+            "serverSeconds": 28714.986590001325
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23243385,
+            "tick": 809191,
+            "sequence": 68388,
+            "offset": 671,
+            "relativeMs": 553160.0,
+            "serverSeconds": 28715.168332001325
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3105.56103515625,
+            27358.015625
+          ],
+          "flowerAfterPosition": [
+            3054.336669921875,
+            27382.16015625
+          ],
+          "mobBeforePosition": [
+            1628.910400390625,
+            29181.951171875
+          ],
+          "mobAfterPosition": [
+            1639.58642578125,
+            29173.962890625
+          ],
+          "beforeDistance": 2346.7505142873474,
+          "afterDistance": 2282.9969978538484,
+          "postTurnDirectionErrorRadians": 0.0021937842701209576,
+          "passivePublications": 21
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 6998165,
+            "tick": 809136,
+            "sequence": 68101,
+            "offset": 1040,
+            "relativeMs": 550881.0,
+            "serverSeconds": 28712.981622001324
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 6998165,
+            "tick": 809141,
+            "sequence": 68114,
+            "offset": 987,
+            "relativeMs": 550944.0,
+            "serverSeconds": 28713.185918001323
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3692.408447265625,
+            27143.564453125
+          ],
+          "flowerAfterPosition": [
+            3630.231201171875,
+            27157.453125
+          ],
+          "mobBeforePosition": [
+            1725.767822265625,
+            25911.357421875
+          ],
+          "mobAfterPosition": [
+            1740.281005859375,
+            25927.107421875
+          ],
+          "beforeDistance": 2320.7777825036005,
+          "afterDistance": 2255.141301550727,
+          "postTurnDirectionErrorRadians": 0.004994514363112934,
+          "passivePublications": 23
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 21700989,
+            "tick": 809106,
+            "sequence": 67921,
+            "offset": 516,
+            "relativeMs": 549466.0,
+            "serverSeconds": 28711.677698001335
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 21700989,
+            "tick": 809111,
+            "sequence": 67942,
+            "offset": 484,
+            "relativeMs": 549705.0,
+            "serverSeconds": 28711.882549001333
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4099.33837890625,
+            27134.755859375
+          ],
+          "flowerAfterPosition": [
+            4035.422607421875,
+            27133.88671875
+          ],
+          "mobBeforePosition": [
+            1846.8714599609375,
+            27553.4140625
+          ],
+          "mobAfterPosition": [
+            1853.5814208984375,
+            27547.97265625
+          ],
+          "beforeDistance": 2291.0438476787917,
+          "afterDistance": 2220.7877266513465,
+          "postTurnDirectionErrorRadians": 0.00041107723573663435,
+          "passivePublications": 24
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28684960,
+            "tick": 809156,
+            "sequence": 68237,
+            "offset": 865,
+            "relativeMs": 552108.0,
+            "serverSeconds": 28713.79967300133
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28684960,
+            "tick": 809161,
+            "sequence": 68240,
+            "offset": 802,
+            "relativeMs": 552108.0,
+            "serverSeconds": 28714.001619001334
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3448.88330078125,
+            27218.27734375
+          ],
+          "flowerAfterPosition": [
+            3389.74658203125,
+            27240.9765625
+          ],
+          "mobBeforePosition": [
+            1954.3438720703125,
+            28975.3984375
+          ],
+          "mobAfterPosition": [
+            1957.8221435546875,
+            28973.021484375
+          ],
+          "beforeDistance": 2306.7558696300766,
+          "afterDistance": 2247.3066566224097,
+          "postTurnDirectionErrorRadians": 0.2342608460892155,
+          "passivePublications": 28
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24457380,
+            "tick": 809146,
+            "sequence": 68137,
+            "offset": 708,
+            "relativeMs": 551231.0,
+            "serverSeconds": 28713.392752001328
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24457380,
+            "tick": 809151,
+            "sequence": 68173,
+            "offset": 841,
+            "relativeMs": 551391.0,
+            "serverSeconds": 28713.59918400133
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3568.62744140625,
+            27176.068359375
+          ],
+          "flowerAfterPosition": [
+            3507.48095703125,
+            27196.77734375
+          ],
+          "mobBeforePosition": [
+            1696.8125,
+            28543.49609375
+          ],
+          "mobAfterPosition": [
+            1686.7781982421875,
+            28563.583984375
+          ],
+          "beforeDistance": 2318.091841064462,
+          "afterDistance": 2276.646421541716,
+          "postTurnDirectionErrorRadians": 1.611413250787733,
+          "passivePublications": 18
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28910717,
+            "tick": 809131,
+            "sequence": 68062,
+            "offset": 571,
+            "relativeMs": 550609.0,
+            "serverSeconds": 28712.78003800133
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28910717,
+            "tick": 809136,
+            "sequence": 68101,
+            "offset": 604,
+            "relativeMs": 550881.0,
+            "serverSeconds": 28712.981622001324
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            3754.26953125,
+            27138.638671875
+          ],
+          "flowerAfterPosition": [
+            3692.408447265625,
+            27143.564453125
+          ],
+          "mobBeforePosition": [
+            1986.5618896484375,
+            28691.8828125
+          ],
+          "mobAfterPosition": [
+            1985.6558837890625,
+            28697.416015625
+          ],
+          "beforeDistance": 2353.159082289689,
+          "afterDistance": 2308.128893978304,
+          "postTurnDirectionErrorRadians": 1.5254711776587766,
+          "passivePublications": 13
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28057528,
+            "tick": 809421,
+            "sequence": 69557,
+            "offset": 640,
+            "relativeMs": 561881.0,
+            "serverSeconds": 28724.00825300129
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28057528,
+            "tick": 809426,
+            "sequence": 69578,
+            "offset": 664,
+            "relativeMs": 562047.0,
+            "serverSeconds": 28724.203402001287
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4261.66064453125,
+            29404.34375
+          ],
+          "flowerAfterPosition": [
+            4315.68701171875,
+            29432.3984375
+          ],
+          "mobBeforePosition": [
+            6511.2919921875,
+            29995.962890625
+          ],
+          "mobAfterPosition": [
+            6487.04833984375,
+            29999.70703125
+          ],
+          "beforeDistance": 2326.1243319976556,
+          "afterDistance": 2244.247993832091,
+          "postTurnDirectionErrorRadians": 0.0005229283939032214,
+          "passivePublications": 28
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 20781033,
+            "tick": 809441,
+            "sequence": 69658,
+            "offset": 479,
+            "relativeMs": 562594.0,
+            "serverSeconds": 28724.81170800129
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 20781033,
+            "tick": 809446,
+            "sequence": 69701,
+            "offset": 535,
+            "relativeMs": 562976.0,
+            "serverSeconds": 28724.998394001286
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4422.3408203125,
+            29581.47265625
+          ],
+          "flowerAfterPosition": [
+            4428.66943359375,
+            29638.33203125
+          ],
+          "mobBeforePosition": [
+            6715.9365234375,
+            29106.55078125
+          ],
+          "mobAfterPosition": [
+            6682.02490234375,
+            29107.458984375
+          ],
+          "beforeDistance": 2342.2493540925525,
+          "afterDistance": 2315.045800938694,
+          "postTurnDirectionErrorRadians": 0.0051109588213060775,
+          "passivePublications": 30
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 15778320,
+            "tick": 809451,
+            "sequence": 69715,
+            "offset": 998,
+            "relativeMs": 563102.0,
+            "serverSeconds": 28725.193859001283
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 15778320,
+            "tick": 809456,
+            "sequence": 69822,
+            "offset": 1010,
+            "relativeMs": 563878.0,
+            "serverSeconds": 28725.38526700128
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4429.14794921875,
+            29699.193359375
+          ],
+          "flowerAfterPosition": [
+            4426.62109375,
+            29758.962890625
+          ],
+          "mobBeforePosition": [
+            6664.5400390625,
+            30246.8828125
+          ],
+          "mobAfterPosition": [
+            6625.55078125,
+            30246.595703125
+          ],
+          "beforeDistance": 2301.5085340707233,
+          "afterDistance": 2252.349335781532,
+          "postTurnDirectionErrorRadians": 0.005445936820033026,
+          "passivePublications": 30
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16958477,
+            "tick": 809456,
+            "sequence": 69822,
+            "offset": 1047,
+            "relativeMs": 563878.0,
+            "serverSeconds": 28725.38526700128
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16958477,
+            "tick": 809461,
+            "sequence": 69825,
+            "offset": 1027,
+            "relativeMs": 563878.0,
+            "serverSeconds": 28725.597628001276
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4426.62109375,
+            29758.962890625
+          ],
+          "flowerAfterPosition": [
+            4421.34912109375,
+            29825.26953125
+          ],
+          "mobBeforePosition": [
+            6127.6474609375,
+            31357.2109375
+          ],
+          "mobAfterPosition": [
+            6111.78662109375,
+            31353.53125
+          ],
+          "beforeDistance": 2334.0710188867124,
+          "afterDistance": 2278.851206727406,
+          "postTurnDirectionErrorRadians": 0.0031730213810519103,
+          "passivePublications": 6
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 29560079,
+            "tick": 809486,
+            "sequence": 69914,
+            "offset": 212,
+            "relativeMs": 564410.0,
+            "serverSeconds": 28726.36762400128
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 29560079,
+            "tick": 809491,
+            "sequence": 69930,
+            "offset": 212,
+            "relativeMs": 564509.0,
+            "serverSeconds": 28726.52590500128
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4396.21875,
+            30063.26171875
+          ],
+          "flowerAfterPosition": [
+            4390.65771484375,
+            30112.478515625
+          ],
+          "mobBeforePosition": [
+            6282.58154296875,
+            31427.8203125
+          ],
+          "mobAfterPosition": [
+            6262.18359375,
+            31413.861328125
+          ],
+          "beforeDistance": 2328.171974419811,
+          "afterDistance": 2279.518883467786,
+          "postTurnDirectionErrorRadians": 0.00359090514819016,
+          "passivePublications": 10
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25701525,
+            "tick": 809611,
+            "sequence": 70567,
+            "offset": 493,
+            "relativeMs": 569282.0,
+            "serverSeconds": 28731.022998001263
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25701525,
+            "tick": 809616,
+            "sequence": 70570,
+            "offset": 456,
+            "relativeMs": 569283.0,
+            "serverSeconds": 28731.201969001264
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            5010.59619140625,
+            31311.029296875
+          ],
+          "flowerAfterPosition": [
+            5023.51220703125,
+            31365.30078125
+          ],
+          "mobBeforePosition": [
+            7316.50537109375,
+            31544.431640625
+          ],
+          "mobAfterPosition": [
+            7286.51904296875,
+            31540.974609375
+          ],
+          "beforeDistance": 2317.691480554535,
+          "afterDistance": 2269.8152421260957,
+          "postTurnDirectionErrorRadians": 0.004978339630602235,
+          "passivePublications": 31
+        }
+      ]
+    },
+    {
+      "mob": "fire_ant_soldier",
+      "type": 23,
+      "rarity": 5,
+      "edges": [
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22063986,
+            "tick": 808856,
+            "sequence": 66545,
+            "offset": 651,
+            "relativeMs": 538889.0,
+            "serverSeconds": 28701.05042800131
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22063986,
+            "tick": 808861,
+            "sequence": 66624,
+            "offset": 681,
+            "relativeMs": 539562.0,
+            "serverSeconds": 28701.257062001303
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4911.67822265625,
+            27706.638671875
+          ],
+          "flowerAfterPosition": [
+            4906.78271484375,
+            27757.384765625
+          ],
+          "mobBeforePosition": [
+            1913.1226806640625,
+            29024.08203125
+          ],
+          "mobAfterPosition": [
+            1914.0009765625,
+            29028.06640625
+          ],
+          "beforeDistance": 3275.2087480912337,
+          "afterDistance": 3251.3650002439254,
+          "postTurnDirectionErrorRadians": 1.0719621314039007,
+          "passivePublications": 8
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 11487187,
+            "tick": 809101,
+            "sequence": 67918,
+            "offset": 931,
+            "relativeMs": 549466.0,
+            "serverSeconds": 28711.464016001337
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 11487187,
+            "tick": 809106,
+            "sequence": 67921,
+            "offset": 939,
+            "relativeMs": 549466.0,
+            "serverSeconds": 28711.677698001335
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4165.9052734375,
+            27138.111328125
+          ],
+          "flowerAfterPosition": [
+            4099.33837890625,
+            27134.755859375
+          ],
+          "mobBeforePosition": [
+            1440.5445556640625,
+            28871.837890625
+          ],
+          "mobAfterPosition": [
+            1470.0472412109375,
+            28848.484375
+          ],
+          "beforeDistance": 3230.0772181947314,
+          "afterDistance": 3138.476909589965,
+          "postTurnDirectionErrorRadians": 0.0021934172472555247,
+          "passivePublications": 13
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 2149991,
+            "tick": 809581,
+            "sequence": 70402,
+            "offset": 823,
+            "relativeMs": 568056.0,
+            "serverSeconds": 28729.914649001268
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 2149991,
+            "tick": 809586,
+            "sequence": 70411,
+            "offset": 815,
+            "relativeMs": 568058.0,
+            "serverSeconds": 28730.112233001266
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            4930.25927734375,
+            30975.62109375
+          ],
+          "flowerAfterPosition": [
+            4944.7333984375,
+            31034.720703125
+          ],
+          "mobBeforePosition": [
+            8077.126953125,
+            31064.33984375
+          ],
+          "mobAfterPosition": [
+            8045.12109375,
+            31055.919921875
+          ],
+          "beforeDistance": 3148.118038682547,
+          "afterDistance": 3100.460170381288,
+          "postTurnDirectionErrorRadians": 0.004092117139558482,
+          "passivePublications": 6
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27592228,
+            "tick": 810006,
+            "sequence": 72604,
+            "offset": 61,
+            "relativeMs": 584594.0,
+            "serverSeconds": 28746.539279001252
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27592228,
+            "tick": 810011,
+            "sequence": 72623,
+            "offset": 61,
+            "relativeMs": 584781.0,
+            "serverSeconds": 28746.73650200125
+          },
+          "flowerHandle": 26418729,
+          "flowerBeforePosition": [
+            5123.599609375,
+            31969.26953125
+          ],
+          "flowerAfterPosition": [
+            5123.05322265625,
+            31969.50390625
+          ],
+          "mobBeforePosition": [
+            4205.78076171875,
+            30602.046875
+          ],
+          "mobAfterPosition": [
+            4225.046875,
+            30601.099609375
+          ],
+          "beforeDistance": 1646.7207501201751,
+          "afterDistance": 1636.7485207376485,
+          "postTurnDirectionErrorRadians": 0.001489812199846452,
+          "passivePublications": 64
+        }
+      ]
+    },
+    {
+      "mob": "termite_soldier",
+      "type": 47,
+      "rarity": 4,
+      "edges": [
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16400508,
+            "tick": 812096,
+            "sequence": 82949,
+            "offset": 487,
+            "relativeMs": 668268.0,
+            "serverSeconds": 28830.24832800126
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16400508,
+            "tick": 812101,
+            "sequence": 82980,
+            "offset": 489,
+            "relativeMs": 668483.0,
+            "serverSeconds": 28830.465174001263
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            38729.6328125,
+            31797.234375
+          ],
+          "flowerAfterPosition": [
+            38797.51953125,
+            31801.673828125
+          ],
+          "mobBeforePosition": [
+            39416.640625,
+            32197.177734375
+          ],
+          "mobAfterPosition": [
+            39373.0859375,
+            32173.162109375
+          ],
+          "beforeDistance": 794.9430326408274,
+          "afterDistance": 685.0403134922931,
+          "postTurnDirectionErrorRadians": 0.010760707660335989,
+          "passivePublications": 34
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27857896,
+            "tick": 812651,
+            "sequence": 85848,
+            "offset": 217,
+            "relativeMs": 690194.0,
+            "serverSeconds": 28852.12396000126
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27857896,
+            "tick": 812656,
+            "sequence": 85878,
+            "offset": 205,
+            "relativeMs": 690363.0,
+            "serverSeconds": 28852.295227001257
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            43292.28515625,
+            31735.9921875
+          ],
+          "flowerAfterPosition": [
+            43323.80078125,
+            31692.78125
+          ],
+          "mobBeforePosition": [
+            43797.5234375,
+            31119.765625
+          ],
+          "mobAfterPosition": [
+            43796.8515625,
+            31109.150390625
+          ],
+          "beforeDistance": 796.8694354604276,
+          "afterDistance": 751.2669443387193,
+          "postTurnDirectionErrorRadians": 0.0018756943547697524,
+          "passivePublications": 39
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25337650,
+            "tick": 812916,
+            "sequence": 87275,
+            "offset": 819,
+            "relativeMs": 701084.0,
+            "serverSeconds": 28862.89465600127
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25337650,
+            "tick": 812921,
+            "sequence": 87291,
+            "offset": 808,
+            "relativeMs": 701251.0,
+            "serverSeconds": 28863.078174001268
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            45888.64453125,
+            31544.271484375
+          ],
+          "flowerAfterPosition": [
+            45946.08984375,
+            31542.962890625
+          ],
+          "mobBeforePosition": [
+            46700.1796875,
+            31842.912109375
+          ],
+          "mobAfterPosition": [
+            46710.80078125,
+            31833.298828125
+          ],
+          "beforeDistance": 864.7401533004597,
+          "afterDistance": 817.9717443384783,
+          "postTurnDirectionErrorRadians": 0.8886800882619976,
+          "passivePublications": 45
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24939508,
+            "tick": 812936,
+            "sequence": 87405,
+            "offset": 297,
+            "relativeMs": 702054.0,
+            "serverSeconds": 28863.662616001267
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24939508,
+            "tick": 812941,
+            "sequence": 87434,
+            "offset": 296,
+            "relativeMs": 702281.0,
+            "serverSeconds": 28863.86830300126
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            46128.83203125,
+            31539.5625
+          ],
+          "flowerAfterPosition": [
+            46194.01171875,
+            31541.0
+          ],
+          "mobBeforePosition": [
+            46883.56640625,
+            31893.91796875
+          ],
+          "mobAfterPosition": [
+            46882.859375,
+            31887.822265625
+          ],
+          "beforeDistance": 833.7816111186867,
+          "afterDistance": 771.2306901662928,
+          "postTurnDirectionErrorRadians": 0.5366025108414929,
+          "passivePublications": 46
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 17679131,
+            "tick": 813191,
+            "sequence": 88697,
+            "offset": 666,
+            "relativeMs": 711466.0,
+            "serverSeconds": 28873.25648800123
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 17679131,
+            "tick": 813196,
+            "sequence": 88721,
+            "offset": 641,
+            "relativeMs": 711563.0,
+            "serverSeconds": 28873.43065200123
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            46906.78125,
+            30825.01171875
+          ],
+          "flowerAfterPosition": [
+            46884.84765625,
+            30775.375
+          ],
+          "mobBeforePosition": [
+            47303.85546875,
+            30094.720703125
+          ],
+          "mobAfterPosition": [
+            47306.64453125,
+            30095.912109375
+          ],
+          "beforeDistance": 831.2598286327308,
+          "afterDistance": 799.7389721004263,
+          "postTurnDirectionErrorRadians": 1.1329108661820657,
+          "passivePublications": 9
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16990992,
+            "tick": 813296,
+            "sequence": 89304,
+            "offset": 957,
+            "relativeMs": 715861.0,
+            "serverSeconds": 28877.486004001225
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 16990992,
+            "tick": 813301,
+            "sequence": 89307,
+            "offset": 1020,
+            "relativeMs": 715862.0,
+            "serverSeconds": 28877.667733001224
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            46965.31640625,
+            29905.30859375
+          ],
+          "flowerAfterPosition": [
+            46957.390625,
+            29849.642578125
+          ],
+          "mobBeforePosition": [
+            46704.54296875,
+            29133.955078125
+          ],
+          "mobAfterPosition": [
+            46708.3984375,
+            29149.671875
+          ],
+          "beforeDistance": 814.2413842176124,
+          "afterDistance": 742.9374769584194,
+          "postTurnDirectionErrorRadians": 0.0030375749113522588,
+          "passivePublications": 24
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 18694617,
+            "tick": 813301,
+            "sequence": 89307,
+            "offset": 972,
+            "relativeMs": 715862.0,
+            "serverSeconds": 28877.667733001224
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 18694617,
+            "tick": 813306,
+            "sequence": 89327,
+            "offset": 882,
+            "relativeMs": 716028.0,
+            "serverSeconds": 28877.860835001222
+          },
+          "flowerHandle": 24420869,
+          "flowerBeforePosition": [
+            45462.01171875,
+            29259.470703125
+          ],
+          "flowerAfterPosition": [
+            45638.76953125,
+            29016.44140625
+          ],
+          "mobBeforePosition": [
+            46285.9140625,
+            29355.123046875
+          ],
+          "mobAfterPosition": [
+            46296.265625,
+            29356.9765625
+          ],
+          "beforeDistance": 829.4362199118214,
+          "afterDistance": 740.449394583263,
+          "postTurnDirectionErrorRadians": 3.019788389630331,
+          "passivePublications": 9
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27862696,
+            "tick": 814751,
+            "sequence": 96912,
+            "offset": 491,
+            "relativeMs": 774966.0,
+            "serverSeconds": 28936.752440001233
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27862696,
+            "tick": 814756,
+            "sequence": 96941,
+            "offset": 338,
+            "relativeMs": 775213.0,
+            "serverSeconds": 28936.983501001236
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            44114.1796875,
+            24058.380859375
+          ],
+          "flowerAfterPosition": [
+            44064.078125,
+            24005.48828125
+          ],
+          "mobBeforePosition": [
+            44026.40234375,
+            23275.046875
+          ],
+          "mobAfterPosition": [
+            44022.28515625,
+            23285.8828125
+          ],
+          "beforeDistance": 788.2366352515077,
+          "afterDistance": 720.8180650426609,
+          "postTurnDirectionErrorRadians": 0.011112562052453034,
+          "passivePublications": 5
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24941242,
+            "tick": 814951,
+            "sequence": 98023,
+            "offset": 141,
+            "relativeMs": 783081.0,
+            "serverSeconds": 28944.311876001244
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 24941242,
+            "tick": 814956,
+            "sequence": 98026,
+            "offset": 141,
+            "relativeMs": 783082.0,
+            "serverSeconds": 28944.51518600124
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            44019.921875,
+            21936.619140625
+          ],
+          "flowerAfterPosition": [
+            44057.98046875,
+            21885.03515625
+          ],
+          "mobBeforePosition": [
+            44527.08203125,
+            21262.181640625
+          ],
+          "mobAfterPosition": [
+            44513.22265625,
+            21245.9375
+          ],
+          "beforeDistance": 843.8467665955558,
+          "afterDistance": 784.6599668034736,
+          "postTurnDirectionErrorRadians": 1.0292196784556311,
+          "passivePublications": 26
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25822948,
+            "tick": 815601,
+            "sequence": 101371,
+            "offset": 241,
+            "relativeMs": 807734.0,
+            "serverSeconds": 28969.374559001244
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 25822948,
+            "tick": 815606,
+            "sequence": 101414,
+            "offset": 335,
+            "relativeMs": 808127.0,
+            "serverSeconds": 28969.547771001246
+          },
+          "flowerHandle": 25305754,
+          "flowerBeforePosition": [
+            46567.55859375,
+            21598.2734375
+          ],
+          "flowerAfterPosition": [
+            46588.3671875,
+            21548.388671875
+          ],
+          "mobBeforePosition": [
+            46526.9765625,
+            21418.271484375
+          ],
+          "mobAfterPosition": [
+            46533.5390625,
+            21444.009765625
+          ],
+          "beforeDistance": 184.51992951762873,
+          "afterDistance": 117.90283864675148,
+          "postTurnDirectionErrorRadians": 0.07121719037808494,
+          "passivePublications": 152
+        }
+      ]
+    },
+    {
+      "mob": "termite_soldier",
+      "type": 47,
+      "rarity": 5,
+      "edges": [
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22612971,
+            "tick": 814476,
+            "sequence": 95470,
+            "offset": 329,
+            "relativeMs": 763724.0,
+            "serverSeconds": 28925.365162001264
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 22612971,
+            "tick": 814481,
+            "sequence": 95509,
+            "offset": 290,
+            "relativeMs": 764086.0,
+            "serverSeconds": 28925.559499001265
+          },
+          "flowerHandle": 16106524,
+          "flowerBeforePosition": [
+            44174.015625,
+            23613.177734375
+          ],
+          "flowerAfterPosition": [
+            44174.015625,
+            23613.177734375
+          ],
+          "mobBeforePosition": [
+            45271.90234375,
+            23379.255859375
+          ],
+          "mobAfterPosition": [
+            45249.046875,
+            23369.853515625
+          ],
+          "beforeDistance": 1122.530485470732,
+          "afterDistance": 1102.2245070342342,
+          "postTurnDirectionErrorRadians": 0.49324269847182656,
+          "passivePublications": 6
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23342966,
+            "tick": 814631,
+            "sequence": 96282,
+            "offset": 589,
+            "relativeMs": 770008.0,
+            "serverSeconds": 28931.79834200125
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 23342966,
+            "tick": 814636,
+            "sequence": 96315,
+            "offset": 725,
+            "relativeMs": 770248.0,
+            "serverSeconds": 28932.00779300124
+          },
+          "flowerHandle": 22065632,
+          "flowerBeforePosition": [
+            47197.7265625,
+            26671.05859375
+          ],
+          "flowerAfterPosition": [
+            47407.3125,
+            26528.783203125
+          ],
+          "mobBeforePosition": [
+            48166.76171875,
+            25896.197265625
+          ],
+          "mobAfterPosition": [
+            48163.609375,
+            25900.41015625
+          ],
+          "beforeDistance": 1240.7413960499991,
+          "afterDistance": 983.2790291538494,
+          "postTurnDirectionErrorRadians": 0.08773495869449377,
+          "passivePublications": 12
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 12339512,
+            "tick": 815146,
+            "sequence": 98989,
+            "offset": 581,
+            "relativeMs": 790109.0,
+            "serverSeconds": 28951.830230001266
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 12339512,
+            "tick": 815151,
+            "sequence": 99015,
+            "offset": 652,
+            "relativeMs": 790303.0,
+            "serverSeconds": 28952.049618001267
+          },
+          "flowerHandle": 25305754,
+          "flowerBeforePosition": [
+            44280.23828125,
+            23391.974609375
+          ],
+          "flowerAfterPosition": [
+            44213.9140625,
+            23377.57421875
+          ],
+          "mobBeforePosition": [
+            42735.9296875,
+            22430.615234375
+          ],
+          "mobAfterPosition": [
+            42761.0,
+            22443.935546875
+          ],
+          "beforeDistance": 1819.0934227330088,
+          "afterDistance": 1727.03226450196,
+          "postTurnDirectionErrorRadians": 0.2308974935171343,
+          "passivePublications": 78
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27725382,
+            "tick": 815026,
+            "sequence": 98356,
+            "offset": 153,
+            "relativeMs": 785423.0,
+            "serverSeconds": 28947.000085001237
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 27725382,
+            "tick": 815031,
+            "sequence": 98374,
+            "offset": 141,
+            "relativeMs": 785692.0,
+            "serverSeconds": 28947.187073001238
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            44170.60546875,
+            21127.193359375
+          ],
+          "flowerAfterPosition": [
+            44162.48046875,
+            21069.41015625
+          ],
+          "mobBeforePosition": [
+            43540.94140625,
+            20150.380859375
+          ],
+          "mobAfterPosition": [
+            43553.65234375,
+            20172.875
+          ],
+          "beforeDistance": 1162.1701647178238,
+          "afterDistance": 1083.7190467013245,
+          "postTurnDirectionErrorRadians": 0.004725217445601504,
+          "passivePublications": 17
+        },
+        {
+          "before": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28903489,
+            "tick": 815046,
+            "sequence": 98461,
+            "offset": 117,
+            "relativeMs": 786236.0,
+            "serverSeconds": 28947.753006001243
+          },
+          "after": {
+            "connection": "page:37641.76",
+            "epoch": 1,
+            "handle": 28903489,
+            "tick": 815051,
+            "sequence": 98467,
+            "offset": 109,
+            "relativeMs": 786236.0,
+            "serverSeconds": 28947.930890001244
+          },
+          "flowerHandle": 25566609,
+          "flowerBeforePosition": [
+            44108.21875,
+            20901.921875
+          ],
+          "flowerAfterPosition": [
+            44082.125,
+            20853.509765625
+          ],
+          "mobBeforePosition": [
+            43325.52734375,
+            20010.494140625
+          ],
+          "mobAfterPosition": [
+            43334.9765625,
+            20012.53515625
+          ],
+          "beforeDistance": 1186.2753656004782,
+          "afterDistance": 1124.9307006532115,
+          "postTurnDirectionErrorRadians": 0.0010056796776278798,
+          "passivePublications": 18
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Nearest observed flower is a candidate target, not an exposed AI target.",
+    "Unseen allies, remote damage, Poo, growth, and publication order remain possible confounders.",
+    "The sentinel-sized owner filter excludes observed colony offspring, not every remote provocation.",
+    "A before/after distance is not an exact threshold bracket when the AI updates at a different phase."
+  ]
+}

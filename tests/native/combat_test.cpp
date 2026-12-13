@@ -711,7 +711,8 @@ void summon_body_contacts() {
             "summon body contacts do not hurt their owner or another flower");
     }
     for (const auto ally : friends) {
-      check(peaceful->profile(ally)->health == 100,
+      const double expected = ally == digger ? 100 * (1 - (tick + 1) * .05 / 180) : 100;
+      check(std::abs(peaceful->profile(ally)->health - expected) < 1e-8,
             "summons sharing an owner or squad do not damage each other");
     }
     for (std::size_t index = 0; index < wild.size(); ++index) {

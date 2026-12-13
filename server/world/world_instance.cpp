@@ -1204,8 +1204,15 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
     const auto owner = value->owner;
     const auto life = value->owner_life;
     const auto rarity = value->rarity;
-    summoned = spawn_mob_near(ability.summon_kind, rarity, position,
-                             summoned_mob_radius_scale(ability.summon_kind, rarity), placement);
+    auto summon_kind = ability.summon_kind;
+    if (value->petal == Petal::ant_egg && !petals_disabled(life) &&
+        std::ranges::any_of(petal_slots_, [&](const auto& slot) {
+          return slot.owner_life == life && slot.kind == Petal::relic && petal_enabled(slot);
+        })) {
+      summon_kind = Mob::termite_soldier;
+    }
+    summoned = spawn_mob_near(summon_kind, rarity, position,
+                             summoned_mob_radius_scale(summon_kind, rarity), placement);
     if (summoned.valid()) {
       auto& minion = profiles_.at(summoned);
       minion.petal = value->petal;
@@ -1225,7 +1232,7 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
       minion.damage *= talent_stats(owner).summoner;
       minion.health = minion.max_health;
       record("petal-summon", summoned, life, position, 1,
-             std::string(mob_sid(ability.summon_kind)));
+             std::string(mob_sid(summon_kind)));
     }
   }
   for (auto& slot : petal_slots_) {
@@ -2306,6 +2313,16 @@ bool WorldInstance::evacuate_termite_mound(
   if (placement.ready) destination.interest_index_state_ = InterestIndex::pending;
   return !pending;
 }
+void WorldInstance::credit_diggers(const std::map<core::AccountId, double>& contributions) {
+  for (const auto& [id, value] : profiles_) {
+    if (value.kind != EntityKind::mob || value.mob != Mob::digger || value.health <= 0) continue;
+    for (const auto& [account, contribution] : contributions) {
+      if (contribution > 0)
+        contributions_[id][account] = std::max(contributions_[id][account], contribution);
+    }
+  }
+}
+
 void WorldInstance::complete_termite_mound(
     core::EntityId mound, const std::map<core::AccountId, double>& contributions) {
   auto* value = profile(mound);

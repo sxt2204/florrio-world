@@ -240,6 +240,9 @@ void WorldInstance::resolve_body_collisions(double dt) {
   entity_index_.clear();
   auto brain = mob_brains_.cbegin();
   for (auto& [id, value] : profiles_) {
+    // Glass still participates in swept damage contacts, but its shard passes
+    // through bodies without receiving impulses or projecting out of them.
+    if (value.kind == EntityKind::petal && value.petal == Petal::glass) continue;
     const bool body_solid = solid(value);
     if (!body_solid && !(value.kind == EntityKind::petal && (value.orbit || value.web_flight)) &&
         !(value.kind == EntityKind::projectile && value.lifetime > 0 &&

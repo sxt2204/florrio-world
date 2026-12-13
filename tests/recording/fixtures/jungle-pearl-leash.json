@@ -1,0 +1,377 @@
+{
+  "schema": "recording.pearl-leash/1",
+  "recording": "Jungle-2",
+  "build": "ecbdece7e3bb3115707365a1ca941ac2111d620c",
+  "handle": 19807627,
+  "owner": 12534196,
+  "initialVelocity": [
+    -0.14838104191411214,
+    0.29613165066443314
+  ],
+  "notes": [
+    "Velocity uses units/ms. The first preceding interval recovers retained velocity with the independently fitted .992/ms,125ms motion kernel.",
+    "Source connections page:37641.41-.46 carry interleaved ticks in the same epoch/world; each sample retains its exact sequence.",
+    "Clock is decoded monotonic_milliseconds (field49 in this build), not capture time."
+  ],
+  "samples": [
+    {
+      "sequence": 3541,
+      "tick": 987865,
+      "clockSeconds": 32130.622314999862,
+      "relativeMs": 39131,
+      "position": [
+        20498.181640625,
+        15639.2802734375
+      ],
+      "ownerPosition": [
+        20444.974609375,
+        15706.78515625
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3570,
+      "tick": 987866,
+      "clockSeconds": 32130.654831999866,
+      "relativeMs": 39352,
+      "position": [
+        20518.818359375,
+        15616.1962890625
+      ],
+      "ownerPosition": [
+        20437.69921875,
+        15713.91015625
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3551,
+      "tick": 987867,
+      "clockSeconds": 32130.682203999866,
+      "relativeMs": 39242,
+      "position": [
+        20554.52734375,
+        15574.3564453125
+      ],
+      "ownerPosition": [
+        20431.6484375,
+        15719.7666015625
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3557,
+      "tick": 987868,
+      "clockSeconds": 32130.707309999863,
+      "relativeMs": 39243,
+      "position": [
+        20601.67578125,
+        15518.873046875
+      ],
+      "ownerPosition": [
+        20426.1015625,
+        15725.087890625
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3586,
+      "tick": 987869,
+      "clockSeconds": 32130.735754999863,
+      "relativeMs": 39400,
+      "position": [
+        20644.77734375,
+        15468.150390625
+      ],
+      "ownerPosition": [
+        20419.6953125,
+        15731.18359375
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3562,
+      "tick": 987870,
+      "clockSeconds": 32130.768221999864,
+      "relativeMs": 39278,
+      "position": [
+        20683.32421875,
+        15422.7890625
+      ],
+      "ownerPosition": [
+        20412.25390625,
+        15738.2138671875
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3573,
+      "tick": 987871,
+      "clockSeconds": 32130.795105999863,
+      "relativeMs": 39354,
+      "position": [
+        20708.451171875,
+        15393.220703125
+      ],
+      "ownerPosition": [
+        20406.205078125,
+        15743.9033203125
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3578,
+      "tick": 987872,
+      "clockSeconds": 32130.824862999863,
+      "relativeMs": 39363,
+      "position": [
+        20730.61328125,
+        15367.1396484375
+      ],
+      "ownerPosition": [
+        20399.416015625,
+        15750.26171875
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3581,
+      "tick": 987873,
+      "clockSeconds": 32130.858076999866,
+      "relativeMs": 39392,
+      "position": [
+        20749.833984375,
+        15344.5205078125
+      ],
+      "ownerPosition": [
+        20391.7421875,
+        15757.4248046875
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3591,
+      "tick": 987874,
+      "clockSeconds": 32130.892242999867,
+      "relativeMs": 39444,
+      "position": [
+        20764.921875,
+        15326.7666015625
+      ],
+      "ownerPosition": [
+        20383.8359375,
+        15764.7841796875
+      ],
+      "flowerFlags": 1
+    },
+    {
+      "sequence": 3597,
+      "tick": 987875,
+      "clockSeconds": 32130.925106999868,
+      "relativeMs": 39473,
+      "position": [
+        20776.005859375,
+        15313.72265625
+      ],
+      "ownerPosition": [
+        20376.275390625,
+        15771.806640625
+      ],
+      "flowerFlags": 1
+    }
+  ],
+  "farLeash": {
+    "followOrbitRadius": 215,
+    "initialPhase": 1.0723278773481502,
+    "initialVelocity": [
+      0.023353181092017415,
+      0.00015296843510055077
+    ],
+    "notes": [
+      "The fitted rotating target has radius 215 and angular speed 2.5 rad/s. Its radius includes this owner's range bonuses, which the recording does not expose directly.",
+      "Direction uses the previous flower endpoint and the new interval phase. All samples retain original coordinates; no smoothing."
+    ],
+    "samples": [
+      {
+        "sequence": 8647,
+        "tick": 988944,
+        "clockSeconds": 32164.04892199981,
+        "relativeMs": 72917,
+        "position": [
+          20034.537109375,
+          23973.814453125
+        ],
+        "ownerPosition": [
+          21019.8046875,
+          24025.03515625
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8674,
+        "tick": 988945,
+        "clockSeconds": 32164.083218999807,
+        "relativeMs": 73062,
+        "position": [
+          20035.240234375,
+          23973.818359375
+        ],
+        "ownerPosition": [
+          21029.078125,
+          24027.306640625
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8655,
+        "tick": 988946,
+        "clockSeconds": 32164.119054999806,
+        "relativeMs": 72954,
+        "position": [
+          20035.794921875,
+          23973.822265625
+        ],
+        "ownerPosition": [
+          21038.791015625,
+          24029.689453125
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8623,
+        "tick": 988947,
+        "clockSeconds": 32164.152530999807,
+        "relativeMs": 72691,
+        "position": [
+          20069.67578125,
+          23982.236328125
+        ],
+        "ownerPosition": [
+          21047.771484375,
+          24031.896484375
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8635,
+        "tick": 988948,
+        "clockSeconds": 32164.186534999808,
+        "relativeMs": 72795,
+        "position": [
+          20095.923828125,
+          23988.75390625
+        ],
+        "ownerPosition": [
+          21056.904296875,
+          24034.142578125
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8650,
+        "tick": 988949,
+        "clockSeconds": 32164.220018999808,
+        "relativeMs": 72918,
+        "position": [
+          20115.630859375,
+          23993.6484375
+        ],
+        "ownerPosition": [
+          21065.876953125,
+          24036.3515625
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8677,
+        "tick": 988950,
+        "clockSeconds": 32164.250632999807,
+        "relativeMs": 73062,
+        "position": [
+          20129.552734375,
+          23997.10546875
+        ],
+        "ownerPosition": [
+          21074.001953125,
+          24038.353515625
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8658,
+        "tick": 988951,
+        "clockSeconds": 32164.283450999807,
+        "relativeMs": 72954,
+        "position": [
+          20141.125,
+          23999.978515625
+        ],
+        "ownerPosition": [
+          21082.79296875,
+          24040.51953125
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8701,
+        "tick": 988952,
+        "clockSeconds": 32164.313742999806,
+        "relativeMs": 73322,
+        "position": [
+          20149.412109375,
+          24002.037109375
+        ],
+        "ownerPosition": [
+          21090.83984375,
+          24042.501953125
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8642,
+        "tick": 988953,
+        "clockSeconds": 32164.34691399981,
+        "relativeMs": 72887,
+        "position": [
+          20156.44921875,
+          24003.78515625
+        ],
+        "ownerPosition": [
+          21099.75,
+          24044.69921875
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8671,
+        "tick": 988954,
+        "clockSeconds": 32164.379799999806,
+        "relativeMs": 73062,
+        "position": [
+          20161.798828125,
+          24005.11328125
+        ],
+        "ownerPosition": [
+          21108.5703125,
+          24046.873046875
+        ],
+        "flowerFlags": 1
+      },
+      {
+        "sequence": 8685,
+        "tick": 988955,
+        "clockSeconds": 32164.414914999805,
+        "relativeMs": 73082,
+        "position": [
+          20166.1484375,
+          24006.193359375
+        ],
+        "ownerPosition": [
+          21118.05078125,
+          24049.2109375
+        ],
+        "flowerFlags": 1
+      }
+    ]
+  }
+}

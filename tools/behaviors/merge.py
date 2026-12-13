@@ -133,6 +133,14 @@ SEGMENTS = {
 # Mechanics numeric fields copied into the runtime `mechanics` map. Keys are
 # raw mechanic names, values are runtime names.
 MOB_MECHANIC_COPY = {
+    "psionicConnection": "psionicConnection",
+    "psionicRadius": "psionicRadius",
+    "lifespanSeconds": "lifespanSeconds",
+    "idlePulseMinSeconds": "idlePulseMinSeconds",
+    "idlePulseMaxSeconds": "idlePulseMaxSeconds",
+    "idlePulsePower": "idlePulsePower",
+    "standoffIncludesRadii": "standoffIncludesRadii",
+    "strafeSpeed": "strafeSpeed",
     "pursuitTurnRate": "pursuitTurnRate",
     "turnCosineSpeed": "turnCosineSpeed",
     "idleContinuousSine": "idleContinuousSine",
@@ -193,6 +201,8 @@ MOB_MECHANIC_COPY = {
     "aggroRadius": "aggroRadius",
     "aggroRadiusPerRadius": "aggroRadiusPerRadius",
     "aggroIncludesTargetRadius": "aggroIncludesTargetRadius",
+    "aggroRetentionScale": "aggroRetentionScale",
+    "aggroMemorySeconds": "aggroMemorySeconds",
     "movementResponse": "movementResponse",
     "faceMovementDrive": "faceMovementDrive",
     "idleSineAmplitude": "idleSineAmplitude",
@@ -263,6 +273,8 @@ MOB_MECHANIC_COPY = {
     "strafeSpeedScale": "strafeSpeedScale",
     "retreatSpeedScale": "retreatSpeedScale",
     "peaBurstSpacingSeconds": "peaBurstSpacingSeconds",
+    "peaLaunchSpeed": "peaLaunchSpeed",
+    "peaSpeedResponse": "peaSpeedResponse",
     "missileCurveAmplitude": "missileCurveAmplitude",
     "missileCurveFrequency": "missileCurveFrequency",
     "missileReloadDelay": "missileReloadDelay",

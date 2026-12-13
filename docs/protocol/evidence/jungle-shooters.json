@@ -1,0 +1,673 @@
+{
+  "schema": "world.jungle-shooters-audit/1",
+  "clockTicks": 9223,
+  "census": [
+    {
+      "mob": "mantis",
+      "rarity": 0,
+      "physicalSocketHandles": 25
+    },
+    {
+      "mob": "mantis",
+      "rarity": 1,
+      "physicalSocketHandles": 93
+    },
+    {
+      "mob": "mantis",
+      "rarity": 2,
+      "physicalSocketHandles": 145
+    },
+    {
+      "mob": "mantis",
+      "rarity": 3,
+      "physicalSocketHandles": 310
+    },
+    {
+      "mob": "mantis",
+      "rarity": 4,
+      "physicalSocketHandles": 223
+    },
+    {
+      "mob": "mantis",
+      "rarity": 5,
+      "physicalSocketHandles": 412
+    },
+    {
+      "mob": "mantis",
+      "rarity": 6,
+      "physicalSocketHandles": 20
+    },
+    {
+      "mob": "wasp",
+      "rarity": 0,
+      "physicalSocketHandles": 30
+    },
+    {
+      "mob": "wasp",
+      "rarity": 1,
+      "physicalSocketHandles": 130
+    },
+    {
+      "mob": "wasp",
+      "rarity": 2,
+      "physicalSocketHandles": 110
+    },
+    {
+      "mob": "wasp",
+      "rarity": 3,
+      "physicalSocketHandles": 215
+    },
+    {
+      "mob": "wasp",
+      "rarity": 4,
+      "physicalSocketHandles": 246
+    },
+    {
+      "mob": "wasp",
+      "rarity": 5,
+      "physicalSocketHandles": 351
+    },
+    {
+      "mob": "wasp",
+      "rarity": 6,
+      "physicalSocketHandles": 45
+    }
+  ],
+  "stableSpeeds": [
+    {
+      "mob": "mantis",
+      "rarity": 3,
+      "state": 1,
+      "samples": 20,
+      "minimum": 296.9238319978336,
+      "maximum": 300.5750796083527,
+      "percentiles": {
+        "10": 297.6212129400413,
+        "25": 298.5814816645779,
+        "50": 299.83809397077977,
+        "75": 300.1573274474544,
+        "90": 300.4946185000973,
+        "99": 300.5266961308395
+      },
+      "examples": [
+        {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 2635171,
+          "tick": 546367,
+          "sequence": 12014,
+          "offset": 502,
+          "relativeMs": 100320,
+          "serverSeconds": 21540.640458999904
+        },
+        {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 2635171,
+          "tick": 546372,
+          "sequence": 12038,
+          "offset": 430,
+          "relativeMs": 100522,
+          "serverSeconds": 21540.827210999898
+        },
+        {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 2635171,
+          "tick": 546377,
+          "sequence": 12060,
+          "offset": 502,
+          "relativeMs": 100687,
+          "serverSeconds": 21541.006445999898
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 4,
+      "state": 1,
+      "samples": 172,
+      "minimum": 49.390462927193674,
+      "maximum": 312.2309099074802,
+      "percentiles": {
+        "10": 296.79276795920595,
+        "25": 298.34082078139437,
+        "50": 299.4980813881567,
+        "75": 299.9127551201174,
+        "90": 300.4139185807083,
+        "99": 302.85615235040507
+      },
+      "examples": [
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 2603583,
+          "tick": 547926,
+          "sequence": 19640,
+          "offset": 238,
+          "relativeMs": 148572,
+          "serverSeconds": 21588.58034999983
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 2603583,
+          "tick": 547931,
+          "sequence": 19643,
+          "offset": 277,
+          "relativeMs": 148572,
+          "serverSeconds": 21588.717885999828
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 2603583,
+          "tick": 547936,
+          "sequence": 19646,
+          "offset": 245,
+          "relativeMs": 148572,
+          "serverSeconds": 21588.85341199983
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 5,
+      "state": 1,
+      "samples": 791,
+      "minimum": 285.0359365419867,
+      "maximum": 312.54202298326265,
+      "percentiles": {
+        "10": 293.9396610788391,
+        "25": 298.4114982737181,
+        "50": 299.56158618778176,
+        "75": 300.1146758558731,
+        "90": 300.91902037932476,
+        "99": 304.7782884086673
+      },
+      "examples": [
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 5965178,
+          "tick": 549986,
+          "sequence": 29308,
+          "offset": 187,
+          "relativeMs": 206691,
+          "serverSeconds": 21646.848936999828
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 5965178,
+          "tick": 549991,
+          "sequence": 29322,
+          "offset": 140,
+          "relativeMs": 206773,
+          "serverSeconds": 21646.98337199983
+        },
+        {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 5965178,
+          "tick": 549987,
+          "sequence": 29286,
+          "offset": 173,
+          "relativeMs": 206584,
+          "serverSeconds": 21646.87578299983
+        }
+      ]
+    },
+    {
+      "mob": "mantis",
+      "rarity": 6,
+      "state": 1,
+      "samples": 191,
+      "minimum": 296.3860626274847,
+      "maximum": 306.1051126083795,
+      "percentiles": {
+        "10": 298.45075794380574,
+        "25": 298.9957890955082,
+        "50": 299.45545488592074,
+        "75": 300.1667213012805,
+        "90": 300.7911092000652,
+        "99": 302.01917015732323
+      },
+      "examples": [
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 5608457,
+          "tick": 551106,
+          "sequence": 34603,
+          "offset": 744,
+          "relativeMs": 239048,
+          "serverSeconds": 21678.67355199981
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 5608457,
+          "tick": 551111,
+          "sequence": 34679,
+          "offset": 799,
+          "relativeMs": 239431,
+          "serverSeconds": 21678.805550999812
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 5608457,
+          "tick": 551116,
+          "sequence": 34682,
+          "offset": 748,
+          "relativeMs": 239431,
+          "serverSeconds": 21678.944489999816
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 3,
+      "state": 1,
+      "samples": 60,
+      "minimum": 297.1143333078089,
+      "maximum": 302.4424793071083,
+      "percentiles": {
+        "10": 297.88760895858576,
+        "25": 298.56720360365495,
+        "50": 299.4049434309243,
+        "75": 300.04434443683095,
+        "90": 300.5732842966955,
+        "99": 301.5569172210257
+      },
+      "examples": [
+        {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 5645648,
+          "tick": 546057,
+          "sequence": 10439,
+          "offset": 892,
+          "relativeMs": 89322,
+          "serverSeconds": 21529.624787999914
+        },
+        {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 5645648,
+          "tick": 546062,
+          "sequence": 10532,
+          "offset": 739,
+          "relativeMs": 90044,
+          "serverSeconds": 21529.80041099991
+        },
+        {
+          "connection": "page:36285.40",
+          "epoch": 1,
+          "handle": 5645648,
+          "tick": 546067,
+          "sequence": 10567,
+          "offset": 773,
+          "relativeMs": 90293,
+          "serverSeconds": 21529.975523999907
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 4,
+      "state": 1,
+      "samples": 142,
+      "minimum": 297.60945182907915,
+      "maximum": 337.0037398410537,
+      "percentiles": {
+        "10": 298.8956787291687,
+        "25": 299.53808880813773,
+        "50": 299.9225846822921,
+        "75": 300.85599912783044,
+        "90": 333.75728821708714,
+        "99": 336.58225159063716
+      },
+      "examples": [
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 6226940,
+          "tick": 549921,
+          "sequence": 29044,
+          "offset": 104,
+          "relativeMs": 205235,
+          "serverSeconds": 21644.984115999825
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 6226940,
+          "tick": 549926,
+          "sequence": 29047,
+          "offset": 169,
+          "relativeMs": 205235,
+          "serverSeconds": 21645.118575999826
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 6226940,
+          "tick": 549931,
+          "sequence": 29050,
+          "offset": 199,
+          "relativeMs": 205235,
+          "serverSeconds": 21645.255803999826
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 5,
+      "state": 1,
+      "samples": 922,
+      "minimum": 289.81110880330027,
+      "maximum": 322.57673197871827,
+      "percentiles": {
+        "10": 296.86925084100926,
+        "25": 299.2185418053701,
+        "50": 299.96882452493134,
+        "75": 302.23303161938424,
+        "90": 310.87840353513104,
+        "99": 321.71522618896125
+      },
+      "examples": [
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 4240525,
+          "tick": 548856,
+          "sequence": 23980,
+          "offset": 1178,
+          "relativeMs": 174703,
+          "serverSeconds": 21614.878861999827
+        },
+        {
+          "connection": "page:36285.39",
+          "epoch": 1,
+          "handle": 4240525,
+          "tick": 548861,
+          "sequence": 24003,
+          "offset": 1045,
+          "relativeMs": 174823,
+          "serverSeconds": 21615.024911999826
+        },
+        {
+          "connection": "page:36285.38",
+          "epoch": 1,
+          "handle": 4240525,
+          "tick": 548860,
+          "sequence": 23988,
+          "offset": 885,
+          "relativeMs": 174744,
+          "serverSeconds": 21614.990143999825
+        }
+      ]
+    },
+    {
+      "mob": "wasp",
+      "rarity": 6,
+      "state": 1,
+      "samples": 474,
+      "minimum": 278.97890772740203,
+      "maximum": 314.34239081487965,
+      "percentiles": {
+        "10": 283.37106572008634,
+        "25": 286.94149917842844,
+        "50": 298.31389527903445,
+        "75": 309.4355881522023,
+        "90": 310.74841761583576,
+        "99": 313.43918181819487
+      },
+      "examples": [
+        {
+          "connection": "page:36285.36",
+          "epoch": 1,
+          "handle": 7183163,
+          "tick": 548583,
+          "sequence": 22667,
+          "offset": 607,
+          "relativeMs": 166687,
+          "serverSeconds": 21606.98468599984
+        },
+        {
+          "connection": "page:36285.36",
+          "epoch": 1,
+          "handle": 7183163,
+          "tick": 548588,
+          "sequence": 22692,
+          "offset": 548,
+          "relativeMs": 166860,
+          "serverSeconds": 21607.122469999842
+        },
+        {
+          "connection": "page:36285.36",
+          "epoch": 1,
+          "handle": 7183163,
+          "tick": 548593,
+          "sequence": 22716,
+          "offset": 506,
+          "relativeMs": 166957,
+          "serverSeconds": 21607.259173999842
+        }
+      ]
+    }
+  ],
+  "waspReleaseIntervals": [
+    {
+      "rarity": 3,
+      "samples": 81,
+      "minimum": 1.2652730000045267,
+      "maximum": 1.5558390000078361,
+      "percentiles": {
+        "10": 1.2798279999988154,
+        "25": 1.4350779999986116,
+        "50": 1.4537980000022799,
+        "75": 1.4642219999986992,
+        "90": 1.4770549999993818,
+        "99": 1.483565999988059
+      }
+    },
+    {
+      "rarity": 4,
+      "samples": 180,
+      "minimum": 0.3258629999945697,
+      "maximum": 5.091960000023391,
+      "percentiles": {
+        "10": 1.1604890000053274,
+        "25": 1.2087050000009185,
+        "50": 1.2573639999973238,
+        "75": 1.3026179999906162,
+        "90": 1.3592750000134401,
+        "99": 4.9549970000261965
+      }
+    },
+    {
+      "rarity": 5,
+      "samples": 511,
+      "minimum": 0.2857250000015483,
+      "maximum": 6.411676999992778,
+      "percentiles": {
+        "10": 0.909152999996877,
+        "25": 0.9516069999954198,
+        "50": 1.0035079999979644,
+        "75": 1.0541610000109358,
+        "90": 1.2700029999905382,
+        "99": 6.256272999988141
+      }
+    },
+    {
+      "rarity": 6,
+      "samples": 45,
+      "minimum": 0.8661379999975907,
+      "maximum": 44.69945899999584,
+      "percentiles": {
+        "10": 0.8950060000061058,
+        "25": 1.0174839999963297,
+        "50": 1.0455500000134634,
+        "75": 7.058418999989954,
+        "90": 10.663782000017818,
+        "99": 44.56196099999579
+      }
+    }
+  ],
+  "waspReleaseExamples": [
+    {
+      "connection": "page:36285.40",
+      "epoch": 1,
+      "handle": 4960073,
+      "tick": 544677,
+      "sequence": 3453,
+      "offset": 1005,
+      "relativeMs": 38988,
+      "serverSeconds": 21479.286784999884,
+      "source": 3421595,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.39",
+      "epoch": 1,
+      "handle": 4960073,
+      "tick": 544676,
+      "sequence": 3456,
+      "offset": 997,
+      "relativeMs": 38996,
+      "serverSeconds": 21479.249420999884,
+      "source": 3421595,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.37",
+      "epoch": 1,
+      "handle": 4960073,
+      "tick": 544674,
+      "sequence": 3439,
+      "offset": 830,
+      "relativeMs": 38913,
+      "serverSeconds": 21479.180184999885,
+      "source": 3421595,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.36",
+      "epoch": 1,
+      "handle": 4960073,
+      "tick": 544673,
+      "sequence": 3436,
+      "offset": 795,
+      "relativeMs": 38912,
+      "serverSeconds": 21479.143052999883,
+      "source": 3421595,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.38",
+      "epoch": 1,
+      "handle": 4960073,
+      "tick": 544675,
+      "sequence": 3480,
+      "offset": 834,
+      "relativeMs": 39202,
+      "serverSeconds": 21479.216337999886,
+      "source": 3421595,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.40",
+      "epoch": 1,
+      "handle": 4364466,
+      "tick": 544787,
+      "sequence": 4024,
+      "offset": 638,
+      "relativeMs": 43106,
+      "serverSeconds": 21483.367933999893,
+      "source": 4467786,
+      "rarity": 2
+    },
+    {
+      "connection": "page:36285.39",
+      "epoch": 1,
+      "handle": 4364466,
+      "tick": 544786,
+      "sequence": 4027,
+      "offset": 650,
+      "relativeMs": 43106,
+      "serverSeconds": 21483.332862999894,
+      "source": 4467786,
+      "rarity": 2
+    },
+    {
+      "connection": "page:36285.37",
+      "epoch": 1,
+      "handle": 4364466,
+      "tick": 544784,
+      "sequence": 4010,
+      "offset": 584,
+      "relativeMs": 42965,
+      "serverSeconds": 21483.26210299989,
+      "source": 4467786,
+      "rarity": 2
+    },
+    {
+      "connection": "page:36285.37",
+      "epoch": 1,
+      "handle": 4107172,
+      "tick": 544999,
+      "sequence": 5132,
+      "offset": 711,
+      "relativeMs": 50842,
+      "serverSeconds": 21491.139367999902,
+      "source": 5812072,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.38",
+      "epoch": 1,
+      "handle": 4107172,
+      "tick": 544995,
+      "sequence": 5112,
+      "offset": 571,
+      "relativeMs": 50697,
+      "serverSeconds": 21491.0002789999,
+      "source": 5812072,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.39",
+      "epoch": 1,
+      "handle": 4107172,
+      "tick": 544996,
+      "sequence": 5115,
+      "offset": 557,
+      "relativeMs": 50723,
+      "serverSeconds": 21491.0351369999,
+      "source": 5812072,
+      "rarity": 1
+    },
+    {
+      "connection": "page:36285.39",
+      "epoch": 1,
+      "handle": 2078270,
+      "tick": 545016,
+      "sequence": 5219,
+      "offset": 992,
+      "relativeMs": 51497,
+      "serverSeconds": 21491.757699999896,
+      "source": 4732153,
+      "rarity": 1
+    }
+  ],
+  "limitations": [
+    "Boundary-checked candidate observations are not a complete replay.",
+    "Connections remain independent; duplicate socket observations are not independent trials.",
+    "Stable movement is selected over six explicit position intervals with <2% speed spread; it may still include slow effects.",
+    "All times use the Wasm-named server monotonic clock, never capture/arrival intervals.",
+    "First visibility is not a birth; release requires an observed attached-source clear."
+  ]
+}

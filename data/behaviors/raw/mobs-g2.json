@@ -81,24 +81,34 @@
       "passiveSpeedClass": "slow",
       "bodyDamageMultiplierVsSoldierAnt": 2,
       "largestAggroRangeOfAllMobs": true,
+      "aggroRadius": 800,
+      "aggroRadiusPerRadius": 25,
       "chaseSpeed": 300,
-      "idleSpeed": 120,
-      "movementResponse": 8
+      "idleSpeed": 125,
+      "movementResponse": 8,
+      "idlePulseMinSeconds": 2.8,
+      "idlePulseMaxSeconds": 3.6,
+      "idlePulsePower": 2,
+      "retainTargetUntilDeath": true
     },
     "segments": null,
     "family": "ant",
     "summary": "Aggressive fire-ant soldier that wanders slowly when passive and chases at moderate speed with double a Soldier Ant's body damage.",
-    "notes": "Speed is slow while passive and moderate while aggressive; it turns aggressive when a flower or friendly unit enters its aggression radius or when provoked by Light Bulb/Uranium. It deals twice the body damage of the standard Soldier Ant and has an increased aggression radius, which the Ant Hell page calls the highest aggro range of any mob. Spawns naturally in Ant Hell, pours out of provoked Fire Ant Burrows, and is summoned by Queen Fire Ants. Desert: 300 active / 120 idle. Response 8 is a local smoothing model. Intrinsic sight radius remains unresolved because the recording contains other flowers, summons and swarm births.",
+    "notes": "Speed is slow while passive and moderate while aggressive; it turns aggressive when a flower or friendly unit enters its aggression radius or when provoked by Light Bulb/Uranium. It deals twice the body damage of the standard Soldier Ant and has an increased aggression radius, which the Ant Hell page calls the highest aggro range of any mob. Spawns naturally in Ant Hell, pours out of provoked Fire Ant Burrows, and is summoned by Queen Fire Ants. Jungle-2/Ant-Hell-3: chase300; passive drive125 with squared-cosine pulses and response8/s is a recording fit, refining the earlier Desert idle120 approximation. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md. Natural Ant-Hell-3 Epic/Legendary transitions occur around1750/2300 centre distance. The radius-dependent800+25*bodyRadius model is a local fit, including extrapolation to rarities without clean edges; it is not an extracted server formula.",
     "rarityGates": [],
     "unknowns": [
-      "Intrinsic aggression radius and passive wander distance are unresolved.",
-      "Response8/s is a local velocity fit; active300 and idle120 are measured."
+      "The exact radius formula outside the observed Epic/Legendary crossings remains unresolved;800+25*radius extrapolates those samples.",
+      "Passive waveform, response8/s and random period/direction law are local fits; stable chase300 is measured."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Soldier_Fire_Ant.md",
       "reference/wiki/en/mobs/Ant_Hell.md",
       "docs/protocol/evidence/desert-mob-audit.json",
-      "docs/protocol/desert-mobs-calibration.md"
+      "docs/protocol/desert-mobs-calibration.md",
+      "docs/protocol/evidence/jungle-2-ant-motion.json",
+      "docs/protocol/evidence/ant-hell-3-motion.json",
+      "docs/protocol/jungle-ant-calibration.md",
+      "docs/protocol/evidence/jungle-aggro-edges.json"
     ]
   },
   {
@@ -198,7 +208,7 @@
     "segments": null,
     "family": "sandstorm",
     "summary": "Passive desert drifter that moves erratically and phases through entities, gaining an inward pull on nearby entities at Super.",
-    "notes": "It moves in an erratic, random pattern and phases through every entity except walls and other Sandstorms, staying passive even when Honey, Light Bulb or Uranium is used on it. The Super+ Sandstorm applies a force pulling nearby entities (but not petals) into itself, which is its only attack beyond body damage. Because it ignores provocation and cannot be lured, it is fought where it spawns. Desert: passive native heading has 0.5*sin(7*t) oscillation (angular velocity about 3.5 rad/s); 450 drive and response 8 are a local velocity fit. Wild Common wire radii span 50.01..74.97.",
+    "notes": "It moves in an erratic, random pattern and phases through every entity except walls and other Sandstorms, staying passive even when Honey, Light Bulb or Uranium is used on it. The Super+ Sandstorm applies a force pulling nearby entities (but not petals) into itself, which is its only attack beyond body damage. Because it ignores provocation and cannot be lured, it is fought where it spawns. Desert: passive native heading has 0.5*sin(7*t) oscillation (angular velocity about 3.5 rad/s); 450 drive and response 8 are a local velocity fit. Wild Common wire radii span 50.01..74.97. Jungle-2/Ant-Hell-3 owned Sandstorms remain native state0, so ownership must not bypass neverLeavesPassive. Their motion is passive wandering; no tight Egg-style owner leash is imposed without a clean follow transition.",
     "rarityGates": [
       {
         "minRarity": "super",
@@ -213,7 +223,9 @@
     "evidence": [
       "reference/wiki/en/mobs/Sandstorm.md",
       "docs/protocol/evidence/desert-mob-audit.json",
-      "docs/protocol/desert-mobs-calibration.md"
+      "docs/protocol/desert-mobs-calibration.md",
+      "docs/protocol/jungle-ant-calibration.md",
+      "docs/protocol/evidence/ant-hell-3-summons.json"
     ]
   },
   {
@@ -547,20 +559,24 @@
       "corruptedFormWhenSpawnerHasCorruption": true,
       "spawnChanceFromFireAntBurrow": 0.05,
       "spawnChanceFromAntHoleOrTermiteMound": 0.1,
-      "spawnedRarityEqualsHoleRarity": true
+      "spawnedRarityEqualsHoleRarity": true,
+      "chaseSpeed": 300,
+      "idleSpeed": 100,
+      "fleeSpeed": 300,
+      "reverseAtWall": true
     },
     "segments": null,
     "family": "digger",
     "summary": "Friendly digdig.io cameo that rams nearby mobs, flees when nearly dead, and slowly bleeds health until it expires.",
-    "notes": "Its behavior has three states: aggressive (rams the nearest enemy unit at moderate speed with an angry face), passive (happy face, moves in random lines and turns at walls or map edges when no mob is available), and defensive (sad face, moves away from mobs at moderate speed once health drops below 5%). It is a friendly unit, so players cannot damage it normally, and its health drains over time until it dies after roughly three minutes. It spawns at 5% from Fire Ant Burrows and 10% from Ant Holes and Termite Mounds at the hole's rarity; if the spawner has Corruption active it becomes a red Corrupted Digger that attacks flowers too and can be damaged.",
+    "notes": "Its behavior has three states: aggressive (rams the nearest enemy unit at moderate speed with an angry face), passive (happy face, moves in random lines and turns at walls or map edges when no mob is available), and defensive (sad face, moves away from mobs at moderate speed once health drops below 5%). It is a friendly unit, so players cannot damage it normally, and its health drains over time until it dies after roughly three minutes. It spawns at 5% from Fire Ant Burrows and 10% from Ant Holes and Termite Mounds at the hole's rarity; if the spawner has Corruption active it becomes a red Corrupted Digger that attacks flowers too and can be damaged. These three recordings provide no decoded type32 Digger witness. The180-second drain follows the current wiki; chase300/idle100/flee300 are explicit local reconstruction choices. Friendly Digger deaths still use catalog loot, inheriting the parent nest or mound contribution credit.",
     "rarityGates": [],
     "unknowns": [
-      "exact health-drain rate",
-      "defensive-state speed value",
-      "how Corruption changes its stats"
+      "Exact health-drain tick scheduling and numerical movement speeds are unmeasured in these recordings.",
+      "Corruption conversion and its stat changes remain unresolved."
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Digger.md"
+      "reference/wiki/en/mobs/Digger.md",
+      "docs/protocol/jungle-ant-calibration.md"
     ]
   },
   {
@@ -737,7 +753,7 @@
     "aggro": "passive",
     "aggroMinRarity": null,
     "idle": "wander",
-    "pursuit": "none",
+    "pursuit": "direct",
     "speedClass": null,
     "attackKinds": [
       "contact"
@@ -747,12 +763,18 @@
     "mechanics": {
       "bodyDamageMultiplierVsBabyAnt": 2,
       "sameStatsAsBumbleBee": true,
-      "hatchedInstancesAreAggressive": true
+      "hatchedInstancesAreAggressive": true,
+      "idleSpeed": 125,
+      "chaseSpeed": 300,
+      "movementResponse": 8,
+      "idlePulseMinSeconds": 2.8,
+      "idlePulseMaxSeconds": 3.6,
+      "idlePulsePower": 2
     },
     "segments": null,
     "family": "ant",
     "summary": "Passive low-health fire-ant juvenile that wanders randomly and carries double a Baby Ant's body damage.",
-    "notes": "The English wiki has no dedicated page, so the mechanics come from the Ant Hell mob list: a passive mob with fairly low health that wanders around randomly, but with double the body damage of its normal (Baby Ant) variant, and the Bumble Bee page adds that its stats are identical to the Bumble Bee's. The Chinese page labels it a passive-type mob and states that breaking a Fire Ant Egg hatches a hostile (aggressive-typed) Baby Fire Ant. Its movement speed is not stated anywhere in the offline copy.",
+    "notes": "The English wiki has no dedicated page, so the mechanics come from the Ant Hell mob list: a passive mob with fairly low health that wanders around randomly, but with double the body damage of its normal (Baby Ant) variant, and the Bumble Bee page adds that its stats are identical to the Bumble Bee's. The Chinese page labels it a passive-type mob and states that breaking a Fire Ant Egg hatches a hostile (aggressive-typed) Baby Fire Ant. Its movement speed is not stated anywhere in the offline copy. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
     "rarityGates": [],
     "unknowns": [
       "movement speed class",
@@ -762,7 +784,10 @@
     "evidence": [
       "reference/wiki/en/mobs/Ant_Hell.md",
       "reference/wiki/zh/mobs/火幼蚁.md",
-      "reference/wiki/en/mobs/Bumble_Bee.md"
+      "reference/wiki/en/mobs/Bumble_Bee.md",
+      "docs/protocol/evidence/jungle-2-ant-motion.json",
+      "docs/protocol/evidence/ant-hell-3-motion.json",
+      "docs/protocol/jungle-ant-calibration.md"
     ]
   },
   {
@@ -784,12 +809,19 @@
     "mechanics": {
       "bodyDamageMultiplierVsWorkerAnt": 2,
       "provokedByDamage": true,
-      "returnsToPassiveWhenAggressorDies": true
+      "returnsToPassiveWhenAggressorDies": true,
+      "idleSpeed": 125,
+      "chaseSpeed": 300,
+      "movementResponse": 8,
+      "idlePulseMinSeconds": 2.8,
+      "idlePulseMaxSeconds": 3.6,
+      "idlePulsePower": 2,
+      "retainTargetUntilDeath": true
     },
     "segments": null,
     "family": "ant",
     "summary": "Neutral Ant Hell worker that wanders until damaged or provoked, then chases its target at moderate speed.",
-    "notes": "It moves in random lines for a few tiles before stopping and changing direction while passive. When damaged, or provoked by Light Bulb, Honey or Uranium, it turns aggressive and chases the player or friendly unit at moderate speed until that target dies or it is killed, then reverts to passive. It has double the body damage of the standard Worker Ant, and its spawn weight in Ant Hell falls from about 60% in the Common zone to about 10% in the Ultra zone.",
+    "notes": "It moves in random lines for a few tiles before stopping and changing direction while passive. When damaged, or provoked by Light Bulb, Honey or Uranium, it turns aggressive and chases the player or friendly unit at moderate speed until that target dies or it is killed, then reverts to passive. It has double the body damage of the standard Worker Ant, and its spawn weight in Ant Hell falls from about 60% in the Common zone to about 10% in the Ultra zone. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
     "rarityGates": [],
     "unknowns": [
       "aggression radius",
@@ -797,7 +829,10 @@
     ],
     "evidence": [
       "reference/wiki/en/mobs/Worker_Fire_Ant.md",
-      "reference/wiki/en/mobs/Ant_Hell.md"
+      "reference/wiki/en/mobs/Ant_Hell.md",
+      "docs/protocol/evidence/jungle-2-ant-motion.json",
+      "docs/protocol/evidence/ant-hell-3-motion.json",
+      "docs/protocol/jungle-ant-calibration.md"
     ]
   },
   {
@@ -828,12 +863,19 @@
       "eggHatchesRarityOffset": -1,
       "bodyDamageMultiplierVsQueenAnt": 2,
       "extraSpawnDelaySeconds": 30,
-      "spawnableAtAllRarities": true
+      "spawnableAtAllRarities": true,
+      "idleSpeed": 125,
+      "chaseSpeed": 300,
+      "movementResponse": 8,
+      "idlePulseMinSeconds": 2.8,
+      "idlePulseMaxSeconds": 3.6,
+      "idlePulsePower": 2,
+      "retainTargetUntilDeath": true
     },
     "segments": null,
     "family": "ant",
     "summary": "Aggressive Ant Hell leader that chases at moderate speed and, from Rare upward, periodically lays eggs that hatch into lower-rarity Soldier Fire Ants.",
-    "notes": "It wanders a few tiles while passive and chases its target at moderate speed once a flower or friendly unit enters its aggression radius, or when provoked by Light Bulb/Uranium. Rare+ Queen Fire Ants periodically lay eggs that hatch into Soldier Fire Ants one rarity below the queen; the Chinese page adds that the queen's eggs hatch on their own and always produce a soldier one rarity lower. It has double the body damage of the Queen Ant, and Ant Hell chambers apply an extra 30-second spawn delay before attempting to spawn one.",
+    "notes": "It wanders a few tiles while passive and chases its target at moderate speed once a flower or friendly unit enters its aggression radius, or when provoked by Light Bulb/Uranium. Rare+ Queen Fire Ants periodically lay eggs that hatch into Soldier Fire Ants one rarity below the queen; the Chinese page adds that the queen's eggs hatch on their own and always produce a soldier one rarity lower. It has double the body damage of the Queen Ant, and Ant Hell chambers apply an extra 30-second spawn delay before attempting to spawn one. 2026-12-12 Jungle-2/Ant-Hell-3: chase300 (Overmind50); passive drive125 (Overmind50) with squared-cosine pulses and response8/s is a recording fit. Per-entity periods vary around3s; the local2.8..3.6s random law is not recovered server RNG. See docs/protocol/jungle-ant-calibration.md.",
     "rarityGates": [
       {
         "minRarity": "rare",
@@ -848,7 +890,10 @@
     "evidence": [
       "reference/wiki/en/mobs/Queen_Fire_Ant.md",
       "reference/wiki/en/mobs/Ant_Hell.md",
-      "reference/wiki/zh/mobs/火蚁后.md"
+      "reference/wiki/zh/mobs/火蚁后.md",
+      "docs/protocol/evidence/jungle-2-ant-motion.json",
+      "docs/protocol/evidence/ant-hell-3-motion.json",
+      "docs/protocol/jungle-ant-calibration.md"
     ]
   },
   {

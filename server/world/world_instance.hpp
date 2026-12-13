@@ -168,6 +168,8 @@ struct EntityProfile {
   double projectile_age{};
   double projectile_curve_amplitude{};
   double projectile_curve_frequency{};
+  // Wasp's curve clock starts when the mounted missile is created.
+  double projectile_curve_phase{};
   // Recorded mob shots approach a cruising velocity after launch. Zero keeps
   // the existing constant-velocity path for other projectile families.
   double projectile_cruise_speed{};
@@ -204,6 +206,8 @@ struct MobBrain {
   double idle_curve_turn{};
   core::Vec2 movement_velocity;
   double wander_until{};
+  double idle_pulse_period{};
+  double idle_pulse_time{};
   double phase{};
   double attack_timer{};
   double dash_until{};
@@ -274,10 +278,15 @@ struct MobBrain {
 };
 
 [[nodiscard]] inline bool is_friendly_body(const EntityProfile& profile) {
-  return profile.kind == EntityKind::player || profile.owner.valid();
+  return profile.kind == EntityKind::player || profile.owner.valid() ||
+         (profile.kind == EntityKind::mob && profile.mob == Mob::digger);
 }
 [[nodiscard]] inline bool is_hostile_mob_body(const EntityProfile& profile) {
-  return profile.kind == EntityKind::mob && !profile.owner.valid();
+  return profile.kind == EntityKind::mob && !is_friendly_body(profile);
+}
+[[nodiscard]] inline bool is_psionic_mob(Mob mob) {
+  return mob == Mob::termite_baby || mob == Mob::termite_worker ||
+         mob == Mob::termite_soldier || mob == Mob::termite_overmind;
 }
 [[nodiscard]] inline bool is_mecha_mob(Mob kind) {
   return kind == Mob::mecha_flower || kind == Mob::wasp_mecha ||
@@ -288,7 +297,7 @@ struct MobBrain {
          (profile.kind == EntityKind::petal && (profile.orbit || profile.web_flight) &&
           profile.health > 0 && !profile.hostile) ||
          ((profile.kind == EntityKind::mob || profile.kind == EntityKind::projectile) &&
-          profile.owner.valid());
+          is_friendly_body(profile));
 }
 
 struct WorldEntityView {
@@ -415,6 +424,8 @@ struct DamageEvent {
   // time; outgoing contact damage is stored before petal-health scaling.
   core::EntityId contact_petal{};
   core::EntityId contact_mob{};
+  // Shared damage enters each recipient's mitigation once, without splitting again.
+  bool psionic_shared{};
 };
 
 struct JoinQueueEntry {
@@ -546,6 +557,7 @@ class WorldInstance {
                              const std::map<core::LifeId, core::LifeId>& returned_lives);
   void complete_termite_mound(core::EntityId mound,
                              const std::map<core::AccountId, double>& contributions);
+  void credit_diggers(const std::map<core::AccountId, double>& contributions);
   [[nodiscard]] const CheckpointProgress* checkpoint_progress(core::AccountId account) const;
   void restore_checkpoint(core::AccountId account, const CheckpointProgress& progress);
   using CheckpointHandler = std::function<bool(core::AccountId, const CheckpointProgress&)>;

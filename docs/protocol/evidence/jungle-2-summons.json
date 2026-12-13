@@ -1,0 +1,132 @@
+{
+  "schema": "recording.jungle-summons/1",
+  "census": [
+    {
+      "mob": "sandstorm",
+      "type": 25,
+      "rarity": 5,
+      "physicalSocketHandles": 5
+    }
+  ],
+  "ownerHandles": 5,
+  "observedOwnerHandles": 5,
+  "motion": [
+    {
+      "mob": "sandstorm",
+      "type": 25,
+      "rarity": 5,
+      "state": 0,
+      "distance": {
+        "samples": 30,
+        "minimum": 484.5972158689732,
+        "maximum": 1268.6412069480896,
+        "percentiles": {
+          "10": 530.1072250908644,
+          "25": 612.587699478456,
+          "50": 718.84593715301,
+          "75": 1144.8893386204484,
+          "90": 1213.1064835878037,
+          "99": 1242.5577616323262
+        }
+      },
+      "speed": {
+        "samples": 30,
+        "minimum": 213.9155999216097,
+        "maximum": 664.3185647968237,
+        "percentiles": {
+          "10": 274.6612444105824,
+          "25": 323.53632653357914,
+          "50": 505.43882008548894,
+          "75": 534.7280013280863,
+          "90": 592.0692545326579,
+          "99": 650.4622654058651
+        }
+      },
+      "towardOwnerCosine": {
+        "samples": 30,
+        "minimum": 0.40700838936870887,
+        "maximum": 0.9991685450756499,
+        "percentiles": {
+          "10": 0.4111876326946157,
+          "25": 0.5040165293280153,
+          "50": 0.7009071777843667,
+          "75": 0.8725731080888393,
+          "90": 0.9793161066615252,
+          "99": 0.9965512744365759
+        }
+      },
+      "fastTowardOwnerDistance": {
+        "samples": 2,
+        "minimum": 612.587699478456,
+        "maximum": 622.4268600208698,
+        "percentiles": {
+          "10": 612.587699478456,
+          "25": 612.587699478456,
+          "50": 612.587699478456,
+          "75": 612.587699478456,
+          "90": 612.587699478456,
+          "99": 612.587699478456
+        }
+      },
+      "examples": [
+        {
+          "connection": "page:37641.41",
+          "epoch": 1,
+          "handle": 17838097,
+          "tick": 989411,
+          "sequence": 10832,
+          "offset": 351,
+          "relativeMs": 86953.0,
+          "serverSeconds": 32178.4169529998,
+          "ownerHandle": 23210659,
+          "ownerPositionTick": 989411,
+          "ownerPosition": [
+            21620.7421875,
+            25731.4453125
+          ],
+          "position": [
+            21788.705078125,
+            25142.333984375
+          ],
+          "distance": 612.587699478456,
+          "speed": 323.53632653357914,
+          "towardOwnerCosine": 0.9991685450756499,
+          "radius": 93.96296691894531,
+          "angleU16": 6344.0
+        },
+        {
+          "connection": "page:37641.42",
+          "epoch": 1,
+          "handle": 17838097,
+          "tick": 989412,
+          "sequence": 10844,
+          "offset": 346,
+          "relativeMs": 86973.0,
+          "serverSeconds": 32178.4424159998,
+          "ownerHandle": 23210659,
+          "ownerPositionTick": 989412,
+          "ownerPosition": [
+            21612.373046875,
+            25750.1015625
+          ],
+          "position": [
+            21788.392578125,
+            25153.08203125
+          ],
+          "distance": 622.4268600208698,
+          "speed": 347.0780782346726,
+          "towardOwnerCosine": 0.9965512744365759,
+          "radius": 93.96296691894531,
+          "angleU16": 5662.0
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Owner coordinates must be observed on the same connection and epoch.",
+    "Native state 0 includes idle wandering and owner following.",
+    "Near-radial travel alone does not identify a follow state.",
+    "No target handle or hidden AI timer is exposed by this decoder.",
+    "Repeated socket observations are not independent trials."
+  ]
+}

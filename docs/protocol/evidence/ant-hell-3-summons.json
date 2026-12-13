@@ -1,0 +1,1334 @@
+{
+  "schema": "recording.jungle-summons/1",
+  "census": [
+    {
+      "mob": "ant_soldier",
+      "type": 7,
+      "rarity": 1,
+      "physicalSocketHandles": 105
+    },
+    {
+      "mob": "ant_soldier",
+      "type": 7,
+      "rarity": 2,
+      "physicalSocketHandles": 45
+    },
+    {
+      "mob": "sandstorm",
+      "type": 25,
+      "rarity": 6,
+      "physicalSocketHandles": 131
+    }
+  ],
+  "ownerHandles": 20,
+  "observedOwnerHandles": 18,
+  "motion": [
+    {
+      "mob": "ant_soldier",
+      "type": 7,
+      "rarity": 1,
+      "state": 0,
+      "distance": {
+        "samples": 3035,
+        "minimum": 19.608179744449128,
+        "maximum": 2637.7299171798977,
+        "percentiles": {
+          "10": 349.7445979106757,
+          "25": 393.7289994758181,
+          "50": 469.3890476120938,
+          "75": 627.0460333345011,
+          "90": 1276.9154202838276,
+          "99": 2559.8757065349614
+        }
+      },
+      "speed": {
+        "samples": 3035,
+        "minimum": 0.3763362070386969,
+        "maximum": 353.08685899392515,
+        "percentiles": {
+          "10": 30.866338612127237,
+          "25": 109.74462314066922,
+          "50": 269.00951594938573,
+          "75": 297.1783693811994,
+          "90": 305.7505064536191,
+          "99": 325.7113008143882
+        }
+      },
+      "towardOwnerCosine": {
+        "samples": 3035,
+        "minimum": -0.999923571301696,
+        "maximum": 0.9999999644604232,
+        "percentiles": {
+          "10": 0.3659709033565079,
+          "25": 0.7866362905893445,
+          "50": 0.9558372851909421,
+          "75": 0.9898262676417658,
+          "90": 0.997746839563354,
+          "99": 0.9999858962829824
+        }
+      },
+      "fastTowardOwnerDistance": {
+        "samples": 560,
+        "minimum": 256.42831948917274,
+        "maximum": 671.1456266129837,
+        "percentiles": {
+          "10": 370.19220599909556,
+          "25": 401.2986474562627,
+          "50": 460.3773636478895,
+          "75": 506.6189962201232,
+          "90": 591.0545004647912,
+          "99": 670.5528221061314
+        }
+      },
+      "examples": [
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801271,
+          "sequence": 27986,
+          "offset": 3588,
+          "relativeMs": 238929.0,
+          "serverSeconds": 28402.478034001393,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801271,
+          "ownerPosition": [
+            22924.9921875,
+            23784.080078125
+          ],
+          "position": [
+            22686.064453125,
+            24031.859375
+          ],
+          "distance": 344.210752611594,
+          "speed": 351.14891302199857,
+          "towardOwnerCosine": 0.9996418455280536,
+          "radius": 21.253170013427734,
+          "angleU16": 55565.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801286,
+          "sequence": 28031,
+          "offset": 3500,
+          "relativeMs": 239281.0,
+          "serverSeconds": 28403.045443001396,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801286,
+          "ownerPosition": [
+            23066.375,
+            23679.392578125
+          ],
+          "position": [
+            22798.32421875,
+            23896.86328125
+          ],
+          "distance": 345.1734752938256,
+          "speed": 329.2824025196413,
+          "towardOwnerCosine": 0.9983588891764903,
+          "radius": 21.253170013427734,
+          "angleU16": 54620.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801306,
+          "sequence": 28161,
+          "offset": 3719,
+          "relativeMs": 240222.0,
+          "serverSeconds": 28403.809056001402,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801306,
+          "ownerPosition": [
+            23265.6171875,
+            23546.873046875
+          ],
+          "position": [
+            22948.4765625,
+            23740.021484375
+          ],
+          "distance": 371.32801528309443,
+          "speed": 292.53280457053484,
+          "towardOwnerCosine": 0.9982818838369245,
+          "radius": 21.253170013427734,
+          "angleU16": 59640.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801321,
+          "sequence": 28200,
+          "offset": 3725,
+          "relativeMs": 240614.0,
+          "serverSeconds": 28404.377385001404,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801321,
+          "ownerPosition": [
+            23424.9609375,
+            23471.0
+          ],
+          "position": [
+            23083.787109375,
+            23628.896484375
+          ],
+          "distance": 375.9399962433522,
+          "speed": 308.5164531086686,
+          "towardOwnerCosine": 0.9901997446713879,
+          "radius": 21.253170013427734,
+          "angleU16": 61879.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801326,
+          "sequence": 28209,
+          "offset": 3490,
+          "relativeMs": 240626.0,
+          "serverSeconds": 28404.5527170014,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801326,
+          "ownerPosition": [
+            23476.326171875,
+            23452.47265625
+          ],
+          "position": [
+            23131.490234375,
+            23601.251953125
+          ],
+          "distance": 375.56238226175327,
+          "speed": 314.4574637900202,
+          "towardOwnerCosine": 0.9930581023189294,
+          "radius": 21.253170013427734,
+          "angleU16": 63527.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801401,
+          "sequence": 28621,
+          "offset": 2659,
+          "relativeMs": 243971.0,
+          "serverSeconds": 28407.588666001393,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801401,
+          "ownerPosition": [
+            24156.4765625,
+            23162.58984375
+          ],
+          "position": [
+            23791.427734375,
+            23228.47265625
+          ],
+          "distance": 370.9463463876494,
+          "speed": 293.1116568802662,
+          "towardOwnerCosine": 0.9933752198004443,
+          "radius": 21.253170013427734,
+          "angleU16": 62589.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801406,
+          "sequence": 28653,
+          "offset": 2561,
+          "relativeMs": 244187.0,
+          "serverSeconds": 28407.7612670014,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801406,
+          "ownerPosition": [
+            24207.12109375,
+            23144.4140625
+          ],
+          "position": [
+            23840.931640625,
+            23213.96484375
+          ],
+          "distance": 372.73586727396105,
+          "speed": 298.87416782324374,
+          "towardOwnerCosine": 0.9952617383972623,
+          "radius": 21.253170013427734,
+          "angleU16": 62595.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4475499,
+          "tick": 801411,
+          "sequence": 28671,
+          "offset": 2583,
+          "relativeMs": 244297.0,
+          "serverSeconds": 28407.953398001402,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801411,
+          "ownerPosition": [
+            24264.70703125,
+            23126.07421875
+          ],
+          "position": [
+            23896.646484375,
+            23197.79296875
+          ],
+          "distance": 374.98285996494104,
+          "speed": 301.9524370378343,
+          "towardOwnerCosine": 0.9959478573213916,
+          "radius": 21.253170013427734,
+          "angleU16": 62597.0
+        }
+      ]
+    },
+    {
+      "mob": "ant_soldier",
+      "type": 7,
+      "rarity": 1,
+      "state": 1,
+      "distance": {
+        "samples": 1385,
+        "minimum": 70.25485867026255,
+        "maximum": 823.9646543611595,
+        "percentiles": {
+          "10": 196.9327941739074,
+          "25": 290.35161247771333,
+          "50": 387.85228713643403,
+          "75": 478.2812767988395,
+          "90": 572.5873062661441,
+          "99": 778.3831542227979
+        }
+      },
+      "speed": {
+        "samples": 1385,
+        "minimum": 13.67007897067326,
+        "maximum": 373.88950971489714,
+        "percentiles": {
+          "10": 186.0422632219915,
+          "25": 241.23256000532166,
+          "50": 270.8907462650457,
+          "75": 293.19805527814856,
+          "90": 305.446488411925,
+          "99": 350.5024341700417
+        }
+      },
+      "towardOwnerCosine": {
+        "samples": 1385,
+        "minimum": -0.9999988793484156,
+        "maximum": 0.9999827432112948,
+        "percentiles": {
+          "10": -0.6694825023174504,
+          "25": 0.12743069118782313,
+          "50": 0.6660862314155169,
+          "75": 0.8325288054587405,
+          "90": 0.9341529106207744,
+          "99": 0.9981096185231874
+        }
+      },
+      "fastTowardOwnerDistance": {
+        "samples": 13,
+        "minimum": 306.3258319001299,
+        "maximum": 392.08183697459896,
+        "percentiles": {
+          "10": 307.20498740324985,
+          "25": 308.7234831384514,
+          "50": 310.67081828542723,
+          "75": 348.6818492737175,
+          "90": 362.05229374127754,
+          "99": 375.3362120189909
+        }
+      },
+      "examples": [
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811461,
+          "sequence": 79653,
+          "offset": 1034,
+          "relativeMs": 642796.0,
+          "serverSeconds": 28804.27358000124,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811461,
+          "ownerPosition": [
+            33668.79296875,
+            27995.681640625
+          ],
+          "position": [
+            33896.140625,
+            28260.052734375
+          ],
+          "distance": 348.6818492737175,
+          "speed": 271.65426194096847,
+          "towardOwnerCosine": 0.991312954133993,
+          "radius": 21.253170013427734,
+          "angleU16": 42582.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811486,
+          "sequence": 79743,
+          "offset": 939,
+          "relativeMs": 643503.0,
+          "serverSeconds": 28805.461527001244,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811486,
+          "ownerPosition": [
+            33793.33203125,
+            27677.53125
+          ],
+          "position": [
+            33759.30859375,
+            27983.7109375
+          ],
+          "distance": 308.0642714384679,
+          "speed": 295.2884838033217,
+          "towardOwnerCosine": 0.9981096185231874,
+          "radius": 21.253170013427734,
+          "angleU16": 50593.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811491,
+          "sequence": 79766,
+          "offset": 657,
+          "relativeMs": 643573.0,
+          "serverSeconds": 28805.639102001245,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811491,
+          "ownerPosition": [
+            33790.26171875,
+            27623.4453125
+          ],
+          "position": [
+            33763.86328125,
+            27933.66796875
+          ],
+          "distance": 311.3438195199113,
+          "speed": 282.9779806841343,
+          "towardOwnerCosine": 0.9999827432112948,
+          "radius": 21.253170013427734,
+          "angleU16": 50678.0
+        },
+        {
+          "connection": "page:37641.77",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811487,
+          "sequence": 79749,
+          "offset": 909,
+          "relativeMs": 643504.0,
+          "serverSeconds": 28805.498267001243,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811487,
+          "ownerPosition": [
+            33792.6328125,
+            27666.466796875
+          ],
+          "position": [
+            33760.09375,
+            27973.470703125
+          ],
+          "distance": 308.7234831384514,
+          "speed": 293.17577845005167,
+          "towardOwnerCosine": 0.9989239724594077,
+          "radius": 21.253170013427734,
+          "angleU16": 50654.0
+        },
+        {
+          "connection": "page:37641.77",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811492,
+          "sequence": 79813,
+          "offset": 643,
+          "relativeMs": 644026.0,
+          "serverSeconds": 28805.67598300125,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811492,
+          "ownerPosition": [
+            33789.71484375,
+            27611.986328125
+          ],
+          "position": [
+            33764.9375,
+            27923.080078125
+          ],
+          "distance": 312.07889715962557,
+          "speed": 284.8527431248941,
+          "towardOwnerCosine": 0.9998663176795559,
+          "radius": 21.253170013427734,
+          "angleU16": 50655.0
+        },
+        {
+          "connection": "page:37641.78",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811458,
+          "sequence": 79596,
+          "offset": 1015,
+          "relativeMs": 642289.0,
+          "serverSeconds": 28804.159324001244,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811458,
+          "ownerPosition": [
+            33635.89453125,
+            28006.814453125
+          ],
+          "position": [
+            33920.23828125,
+            28276.771484375
+          ],
+          "distance": 392.08183697459896,
+          "speed": 283.5819226746384,
+          "towardOwnerCosine": 0.992837826458757,
+          "radius": 21.253170013427734,
+          "angleU16": 42898.0
+        },
+        {
+          "connection": "page:37641.78",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811488,
+          "sequence": 79737,
+          "offset": 813,
+          "relativeMs": 643503.0,
+          "serverSeconds": 28805.532624001244,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811488,
+          "ownerPosition": [
+            33791.9921875,
+            27656.109375
+          ],
+          "position": [
+            33760.9140625,
+            27963.884765625
+          ],
+          "distance": 309.3404935146496,
+          "speed": 287.55487790406903,
+          "towardOwnerCosine": 0.9994264399780196,
+          "radius": 21.253170013427734,
+          "angleU16": 50683.0
+        },
+        {
+          "connection": "page:37641.79",
+          "epoch": 1,
+          "handle": 22227818,
+          "tick": 811459,
+          "sequence": 79587,
+          "offset": 1011,
+          "relativeMs": 642267.0,
+          "serverSeconds": 28804.199327001243,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811459,
+          "ownerPosition": [
+            33647.5703125,
+            28003.361328125
+          ],
+          "position": [
+            33912.10546875,
+            28269.62890625
+          ],
+          "distance": 375.3362120189909,
+          "speed": 285.2296449258342,
+          "towardOwnerCosine": 0.997213866565381,
+          "radius": 21.253170013427734,
+          "angleU16": 42626.0
+        }
+      ]
+    },
+    {
+      "mob": "ant_soldier",
+      "type": 7,
+      "rarity": 2,
+      "state": 0,
+      "distance": {
+        "samples": 280,
+        "minimum": 65.84442141226334,
+        "maximum": 658.1365129556054,
+        "percentiles": {
+          "10": 307.54677255221117,
+          "25": 395.4529223581167,
+          "50": 465.0040745792505,
+          "75": 519.8297085396641,
+          "90": 567.7764365904301,
+          "99": 654.2643348863878
+        }
+      },
+      "speed": {
+        "samples": 280,
+        "minimum": 3.5712248842979566,
+        "maximum": 333.22359943697506,
+        "percentiles": {
+          "10": 86.39286306375537,
+          "25": 234.53157481192733,
+          "50": 296.3207222826817,
+          "75": 300.39089828234404,
+          "90": 306.7621425505068,
+          "99": 329.306888093288
+        }
+      },
+      "towardOwnerCosine": {
+        "samples": 280,
+        "minimum": -0.5308168638854881,
+        "maximum": 0.9999901187571725,
+        "percentiles": {
+          "10": 0.7720787729507708,
+          "25": 0.833791983814147,
+          "50": 0.9373871480645719,
+          "75": 0.9736699684426687,
+          "90": 0.9948769156200502,
+          "99": 0.9998237347457616
+        }
+      },
+      "fastTowardOwnerDistance": {
+        "samples": 38,
+        "minimum": 373.75818470952527,
+        "maximum": 416.8154734970059,
+        "percentiles": {
+          "10": 394.04646370526444,
+          "25": 395.4529223581167,
+          "50": 397.1211191143233,
+          "75": 398.1309244526525,
+          "90": 402.7073049759435,
+          "99": 416.58753264090507
+        }
+      },
+      "examples": [
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801291,
+          "sequence": 28048,
+          "offset": 3305,
+          "relativeMs": 239457.0,
+          "serverSeconds": 28403.233819001394,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801291,
+          "ownerPosition": [
+            23114.57421875,
+            23645.240234375
+          ],
+          "position": [
+            22821.068359375,
+            23912.84765625
+          ],
+          "distance": 397.1894028420717,
+          "speed": 315.28172836665783,
+          "towardOwnerCosine": 0.9995545165533293,
+          "radius": 22.894285202026367,
+          "angleU16": 55502.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801296,
+          "sequence": 28079,
+          "offset": 3454,
+          "relativeMs": 239784.0,
+          "serverSeconds": 28403.415857001397,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801296,
+          "ownerPosition": [
+            23161.294921875,
+            23612.939453125
+          ],
+          "position": [
+            22866.97265625,
+            23881.048828125
+          ],
+          "distance": 398.1309244526525,
+          "speed": 306.7621425505068,
+          "towardOwnerCosine": 0.9911682482200621,
+          "radius": 22.894285202026367,
+          "angleU16": 54756.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801301,
+          "sequence": 28158,
+          "offset": 3525,
+          "relativeMs": 240220.0,
+          "serverSeconds": 28403.6061330014,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801301,
+          "ownerPosition": [
+            23211.275390625,
+            23580.47265625
+          ],
+          "position": [
+            22913.044921875,
+            23841.94140625
+          ],
+          "distance": 396.6198680316043,
+          "speed": 317.6025596308461,
+          "towardOwnerCosine": 0.9998720348534756,
+          "radius": 22.894285202026367,
+          "angleU16": 53923.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801306,
+          "sequence": 28161,
+          "offset": 3534,
+          "relativeMs": 240222.0,
+          "serverSeconds": 28403.809056001402,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801306,
+          "ownerPosition": [
+            23265.6171875,
+            23546.873046875
+          ],
+          "position": [
+            22959.568359375,
+            23795.080078125
+          ],
+          "distance": 394.04646370526444,
+          "speed": 325.41128052301906,
+          "towardOwnerCosine": 0.9942165712979141,
+          "radius": 22.894285202026367,
+          "angleU16": 52735.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801321,
+          "sequence": 28200,
+          "offset": 3523,
+          "relativeMs": 240614.0,
+          "serverSeconds": 28404.377385001404,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801321,
+          "ownerPosition": [
+            23424.9609375,
+            23471.0
+          ],
+          "position": [
+            23084.4765625,
+            23670.076171875
+          ],
+          "distance": 394.4121344831383,
+          "speed": 302.57611688769936,
+          "towardOwnerCosine": 0.9903001080714897,
+          "radius": 22.894285202026367,
+          "angleU16": 58858.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801326,
+          "sequence": 28209,
+          "offset": 3292,
+          "relativeMs": 240626.0,
+          "serverSeconds": 28404.5527170014,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801326,
+          "ownerPosition": [
+            23476.326171875,
+            23452.47265625
+          ],
+          "position": [
+            23129.0390625,
+            23643.677734375
+          ],
+          "distance": 396.44383995571246,
+          "speed": 295.4094436928393,
+          "towardOwnerCosine": 0.9995030622270158,
+          "radius": 22.894285202026367,
+          "angleU16": 58691.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801331,
+          "sequence": 28253,
+          "offset": 3198,
+          "relativeMs": 241042.0,
+          "serverSeconds": 28404.7636120014,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801331,
+          "ownerPosition": [
+            23538.69921875,
+            23429.056640625
+          ],
+          "position": [
+            23181.619140625,
+            23609.9609375
+          ],
+          "distance": 400.29057798253785,
+          "speed": 296.1752741160757,
+          "towardOwnerCosine": 0.9948769156200502,
+          "radius": 22.894285202026367,
+          "angleU16": 58426.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 10012169,
+          "tick": 801351,
+          "sequence": 28359,
+          "offset": 3083,
+          "relativeMs": 241790.0,
+          "serverSeconds": 28405.584042001392,
+          "ownerHandle": 30445755,
+          "ownerPositionTick": 801351,
+          "ownerPosition": [
+            23768.47265625,
+            23321.232421875
+          ],
+          "position": [
+            23383.97265625,
+            23480.6484375
+          ],
+          "distance": 416.23757163157467,
+          "speed": 295.6079473106338,
+          "towardOwnerCosine": 0.9998237347457616,
+          "radius": 22.894285202026367,
+          "angleU16": 62361.0
+        }
+      ]
+    },
+    {
+      "mob": "ant_soldier",
+      "type": 7,
+      "rarity": 2,
+      "state": 1,
+      "distance": {
+        "samples": 1626,
+        "minimum": 108.10617448392044,
+        "maximum": 868.5789314291941,
+        "percentiles": {
+          "10": 213.44507649101016,
+          "25": 257.96233932875333,
+          "50": 362.63763679753487,
+          "75": 467.16814226853563,
+          "90": 613.4980449070204,
+          "99": 809.1974377772128
+        }
+      },
+      "speed": {
+        "samples": 1626,
+        "minimum": 39.1708083499634,
+        "maximum": 349.14867604759127,
+        "percentiles": {
+          "10": 223.86365995016277,
+          "25": 261.0369948602708,
+          "50": 279.0941193741137,
+          "75": 294.2766693116599,
+          "90": 308.37643932049264,
+          "99": 332.45171823761814
+        }
+      },
+      "towardOwnerCosine": {
+        "samples": 1626,
+        "minimum": -0.999995887066955,
+        "maximum": 0.9999999879549698,
+        "percentiles": {
+          "10": -0.8139431525543622,
+          "25": -0.10037190969016317,
+          "50": 0.6970721461619095,
+          "75": 0.8766123016852316,
+          "90": 0.9427059928593643,
+          "99": 0.9988953851485217
+        }
+      },
+      "fastTowardOwnerDistance": {
+        "samples": 58,
+        "minimum": 201.1352220952145,
+        "maximum": 450.5253033110265,
+        "percentiles": {
+          "10": 210.8742360280415,
+          "25": 251.5779557269869,
+          "50": 253.69799464947738,
+          "75": 275.55407663208246,
+          "90": 372.20098369782016,
+          "99": 441.8052927029155
+        }
+      },
+      "examples": [
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4214133,
+          "tick": 811466,
+          "sequence": 79656,
+          "offset": 1788,
+          "relativeMs": 642798.0,
+          "serverSeconds": 28804.515436001246,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811466,
+          "ownerPosition": [
+            33732.4453125,
+            27955.3671875
+          ],
+          "position": [
+            33903.12109375,
+            28166.509765625
+          ],
+          "distance": 271.4984541439777,
+          "speed": 335.0618677553931,
+          "towardOwnerCosine": 0.9970312475041422,
+          "radius": 22.894285202026367,
+          "angleU16": 37096.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4214133,
+          "tick": 811486,
+          "sequence": 79743,
+          "offset": 1391,
+          "relativeMs": 643503.0,
+          "serverSeconds": 28805.461527001244,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811486,
+          "ownerPosition": [
+            33793.33203125,
+            27677.53125
+          ],
+          "position": [
+            33787.3046875,
+            27945.849609375
+          ],
+          "distance": 268.38604816639094,
+          "speed": 278.44229122065343,
+          "towardOwnerCosine": 0.9994404367686097,
+          "radius": 22.894285202026367,
+          "angleU16": 48484.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4214133,
+          "tick": 811491,
+          "sequence": 79766,
+          "offset": 1056,
+          "relativeMs": 643573.0,
+          "serverSeconds": 28805.639102001245,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811491,
+          "ownerPosition": [
+            33790.26171875,
+            27623.4453125
+          ],
+          "position": [
+            33792.609375,
+            27896.775390625
+          ],
+          "distance": 273.3401600527935,
+          "speed": 277.9675727302001,
+          "towardOwnerCosine": 0.9932487201926213,
+          "radius": 22.894285202026367,
+          "angleU16": 48560.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4214133,
+          "tick": 811506,
+          "sequence": 79849,
+          "offset": 1384,
+          "relativeMs": 644359.0,
+          "serverSeconds": 28806.27904800125,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811506,
+          "ownerPosition": [
+            33788.90625,
+            27432.158203125
+          ],
+          "position": [
+            33803.1015625,
+            27716.09375
+          ],
+          "distance": 284.29017161375447,
+          "speed": 279.97596077938186,
+          "towardOwnerCosine": 0.9988279936581994,
+          "radius": 22.894285202026367,
+          "angleU16": 47807.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 4214133,
+          "tick": 811511,
+          "sequence": 79903,
+          "offset": 1456,
+          "relativeMs": 644886.0,
+          "serverSeconds": 28806.478498001256,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811511,
+          "ownerPosition": [
+            33818.15625,
+            27411.796875
+          ],
+          "position": [
+            33799.53515625,
+            27660.421875
+          ],
+          "distance": 249.32135038429078,
+          "speed": 279.69913333440763,
+          "towardOwnerCosine": 0.9903923483605843,
+          "radius": 22.894285202026367,
+          "angleU16": 48207.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 20783402,
+          "tick": 811456,
+          "sequence": 79575,
+          "offset": 787,
+          "relativeMs": 642139.0,
+          "serverSeconds": 28804.071922001247,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811456,
+          "ownerPosition": [
+            33609.78125,
+            28012.591796875
+          ],
+          "position": [
+            33958.47265625,
+            28202.623046875
+          ],
+          "distance": 397.11153693787975,
+          "speed": 291.6764764906355,
+          "towardOwnerCosine": 0.9997619837075352,
+          "radius": 22.894285202026367,
+          "angleU16": 33007.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 28409900,
+          "tick": 811456,
+          "sequence": 79575,
+          "offset": 37,
+          "relativeMs": 642139.0,
+          "serverSeconds": 28804.071922001247,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811456,
+          "ownerPosition": [
+            33609.78125,
+            28012.591796875
+          ],
+          "position": [
+            33956.53125,
+            28246.970703125
+          ],
+          "distance": 418.5319990095695,
+          "speed": 261.29109386581825,
+          "towardOwnerCosine": 0.9975415538078465,
+          "radius": 22.894285202026367,
+          "angleU16": 38168.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 28409900,
+          "tick": 811491,
+          "sequence": 79766,
+          "offset": 69,
+          "relativeMs": 643573.0,
+          "serverSeconds": 28805.639102001245,
+          "ownerHandle": 23103551,
+          "ownerPositionTick": 811491,
+          "ownerPosition": [
+            33790.26171875,
+            27623.4453125
+          ],
+          "position": [
+            33755.6875,
+            27874.220703125
+          ],
+          "distance": 253.14753237054117,
+          "speed": 303.20205597416935,
+          "towardOwnerCosine": 0.999949216237499,
+          "radius": 22.894285202026367,
+          "angleU16": 52563.0
+        }
+      ]
+    },
+    {
+      "mob": "sandstorm",
+      "type": 25,
+      "rarity": 6,
+      "state": 0,
+      "distance": {
+        "samples": 1928,
+        "minimum": 0.05160095630321448,
+        "maximum": 2026.6129583825586,
+        "percentiles": {
+          "10": 2.6773725024444586,
+          "25": 8.879590418880822,
+          "50": 192.2934482027669,
+          "75": 716.5867895602029,
+          "90": 1122.9937367948237,
+          "99": 1974.26529382388
+        }
+      },
+      "speed": {
+        "samples": 1928,
+        "minimum": 0.3334855806168483,
+        "maximum": 804.6109163875493,
+        "percentiles": {
+          "10": 14.698994133204787,
+          "25": 40.65116780149008,
+          "50": 107.61404801480664,
+          "75": 329.96841439147335,
+          "90": 442.9029685512597,
+          "99": 763.6278984161003
+        }
+      },
+      "towardOwnerCosine": {
+        "samples": 1928,
+        "minimum": -0.9999994302149581,
+        "maximum": 0.999999850150321,
+        "percentiles": {
+          "10": -0.9907291232346376,
+          "25": -0.9322184049206751,
+          "50": -0.3660053211784665,
+          "75": 0.7524012919667245,
+          "90": 0.9686341344872627,
+          "99": 0.9999155299239301
+        }
+      },
+      "fastTowardOwnerDistance": {
+        "samples": 22,
+        "minimum": 566.6930135137071,
+        "maximum": 1841.3657492548402,
+        "percentiles": {
+          "10": 674.7852234467905,
+          "25": 710.9469925667993,
+          "50": 739.8126164525114,
+          "75": 1740.9289521132978,
+          "90": 1790.9386422388777,
+          "99": 1824.5798526652604
+        }
+      },
+      "examples": [
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 21663264,
+          "tick": 802106,
+          "sequence": 32017,
+          "offset": 593,
+          "relativeMs": 269737.0,
+          "serverSeconds": 28433.08669500143,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 802106,
+          "ownerPosition": [
+            24466.5390625,
+            22078.255859375
+          ],
+          "position": [
+            24024.318359375,
+            22621.474609375
+          ],
+          "distance": 700.4611057181776,
+          "speed": 338.0220249831476,
+          "towardOwnerCosine": 0.9999790577181077,
+          "radius": 105.71723175048828,
+          "angleU16": 59115.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 23797966,
+          "tick": 801991,
+          "sequence": 31449,
+          "offset": 1373,
+          "relativeMs": 265292.0,
+          "serverSeconds": 28428.978546001403,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 801991,
+          "ownerPosition": [
+            24485.47265625,
+            21755.759765625
+          ],
+          "position": [
+            25711.1953125,
+            20430.017578125
+          ],
+          "distance": 1805.543790042723,
+          "speed": 764.077563959738,
+          "towardOwnerCosine": 0.9999849589247951,
+          "radius": 137.37632751464844,
+          "angleU16": 20794.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 23797966,
+          "tick": 801996,
+          "sequence": 31452,
+          "offset": 1322,
+          "relativeMs": 265292.0,
+          "serverSeconds": 28429.153252001404,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 801996,
+          "ownerPosition": [
+            24439.27734375,
+            21784.68359375
+          ],
+          "position": [
+            25613.7421875,
+            20524.37109375
+          ],
+          "distance": 1722.717407719839,
+          "speed": 776.4214426776977,
+          "towardOwnerCosine": 0.9986791565896109,
+          "radius": 137.37632751464844,
+          "angleU16": 25542.0
+        },
+        {
+          "connection": "page:37641.76",
+          "epoch": 1,
+          "handle": 28413709,
+          "tick": 801841,
+          "sequence": 30766,
+          "offset": 892,
+          "relativeMs": 259889.0,
+          "serverSeconds": 28423.6413270014,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 801841,
+          "ownerPosition": [
+            24853.4609375,
+            21528.263671875
+          ],
+          "position": [
+            25430.30859375,
+            21986.9765625
+          ],
+          "distance": 737.0011767607033,
+          "speed": 335.3481855724884,
+          "towardOwnerCosine": 0.9901598122534437,
+          "radius": 120.73345184326172,
+          "angleU16": 44051.0
+        },
+        {
+          "connection": "page:37641.77",
+          "epoch": 1,
+          "handle": 21663264,
+          "tick": 802102,
+          "sequence": 32023,
+          "offset": 597,
+          "relativeMs": 269738.0,
+          "serverSeconds": 28432.92132400143,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 802102,
+          "ownerPosition": [
+            24466.181640625,
+            22078.33203125
+          ],
+          "position": [
+            23988.02734375,
+            22665.4609375
+          ],
+          "distance": 757.2000291695365,
+          "speed": 268.0975362952398,
+          "towardOwnerCosine": 0.9987260763390972,
+          "radius": 105.71723175048828,
+          "angleU16": 54804.0
+        },
+        {
+          "connection": "page:37641.77",
+          "epoch": 1,
+          "handle": 21663264,
+          "tick": 802107,
+          "sequence": 32026,
+          "offset": 579,
+          "relativeMs": 269738.0,
+          "serverSeconds": 28433.12558800143,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 802107,
+          "ownerPosition": [
+            24466.57421875,
+            22078.248046875
+          ],
+          "position": [
+            24032.16015625,
+            22609.65234375
+          ],
+          "distance": 686.3716955374596,
+          "speed": 348.3231109202249,
+          "towardOwnerCosine": 0.9998685919879614,
+          "radius": 105.71723175048828,
+          "angleU16": 50335.0
+        },
+        {
+          "connection": "page:37641.77",
+          "epoch": 1,
+          "handle": 23797966,
+          "tick": 801992,
+          "sequence": 31443,
+          "offset": 1341,
+          "relativeMs": 265288.0,
+          "serverSeconds": 28429.009283001404,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 801992,
+          "ownerPosition": [
+            24477.484375,
+            21760.76171875
+          ],
+          "position": [
+            25694.92578125,
+            20447.255859375
+          ],
+          "distance": 1790.9386422388777,
+          "speed": 772.7406565030304,
+          "towardOwnerCosine": 0.9999906325958926,
+          "radius": 137.37632751464844,
+          "angleU16": 21242.0
+        },
+        {
+          "connection": "page:37641.77",
+          "epoch": 1,
+          "handle": 23797966,
+          "tick": 801997,
+          "sequence": 31463,
+          "offset": 1328,
+          "relativeMs": 265468.0,
+          "serverSeconds": 28429.187649001404,
+          "ownerHandle": 24128553,
+          "ownerPositionTick": 801997,
+          "ownerPosition": [
+            24430.236328125,
+            21790.34375
+          ],
+          "position": [
+            25593.66015625,
+            20540.587890625
+          ],
+          "distance": 1707.4673384551677,
+          "speed": 772.0957493405308,
+          "towardOwnerCosine": 0.9970747959578826,
+          "radius": 137.37632751464844,
+          "angleU16": 26791.0
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Owner coordinates must be observed on the same connection and epoch.",
+    "Native state 0 includes idle wandering and owner following.",
+    "Near-radial travel alone does not identify a follow state.",
+    "No target handle or hidden AI timer is exposed by this decoder.",
+    "Repeated socket observations are not independent trials."
+  ]
+}

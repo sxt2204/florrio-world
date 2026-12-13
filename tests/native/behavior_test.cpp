@@ -1916,6 +1916,9 @@ void recorded_ant_hell_motion() {
   summons->erase_entity(rock);
   const auto before_follow = summons->bodies().find(beetle)->position;
   step(*summons, 12);
+  check(summons->bodies().find(beetle)->position.x > before_follow.x,
+        "a summoned Beetle turns gradually toward its owner at 1.4 radians/s");
+  step(*summons, 52);
   check(summons->bodies().find(beetle)->position.x < before_follow.x,
         "a summoned Beetle follows its owner after its hostile target disappears");
 

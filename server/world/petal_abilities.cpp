@@ -52,6 +52,32 @@ namespace {
 // nor these recordings identifies how long a dropped Uranium remains alive.
 constexpr double local_uranium_ground_seconds = 30.0;
 
+core::Vec2 advance_pearl_leash(core::Vec2 position, core::Vec2 owner, core::Vec2 follow_target,
+                              core::Vec2& velocity, double dt) {
+  // Jungle-2 fits a 1.4 units/ms outward impulse inside 200. Outside 1000
+  // it instead uses the shared spring's saturated .035 units/ms^2 toward
+  // the rotating orbit target, followed by the same .992/ms drag.
+  // Keep the original 15--45 ms samples exact; normalize other caller step
+  // sizes around 30 ms so a host's tick rate cannot multiply the leash force.
+  const bool normalized = dt < .015 || dt > .045;
+  const auto count = normalized ? std::max(1, static_cast<int>(std::ceil(dt / .03))) : 1;
+  const double seconds = dt / count;
+  const double impulse = 1.4 * (normalized ? seconds / .03 : 1.0);
+  const double damping = std::pow(.992, seconds * 1000);
+  for (int index = 0; index < count; ++index) {
+    const auto offset = position - owner;
+    const double distance = offset.length();
+    const auto outward = core::normalized_or(offset, {1, 0}, 1e-9);
+    if (distance < 200) velocity += outward * impulse;
+    else if (distance > 1000)
+      velocity += core::normalized_or(follow_target - position, {-outward.x, -outward.y}, 1e-9) *
+                  (35 * seconds);
+    position += velocity * (125 * (1 - damping));
+    velocity = velocity * damping;
+  }
+  return position;
+}
+
 bool can_attract_petals(const EntityProfile& profile) {
   return is_hostile_mob_body(profile) && profile.health > 0 &&
          profile.mob != Mob::assembler && profile.mob != Mob::termite_mound;
@@ -522,6 +548,14 @@ void WorldInstance::update_petals(double dt) {
       core::Vec2 best_point{};
       core::EntityId best_target;
       bool found = false;
+      const auto attraction_ready = [&](core::EntityId target) {
+        if (slot.kind != Petal::glass) return true;
+        const auto cooldown = value->contact_cooldowns.find(target);
+        // Glass returns to orbit after hitting this mob, even with Lentil.
+        // Check the deadline here: contacts prune expired entries later in
+        // the tick, and an expired entry must not postpone reacquisition.
+        return cooldown == value->contact_cooldowns.end() || cooldown->second <= elapsed_;
+      };
       attraction_index.query(core::aabb_around(orbit_target, range), nearby_mobs);
       for (const auto entity_slot : nearby_mobs) {
         const auto* other = store_.find_slot(entity_slot);
@@ -529,7 +563,8 @@ void WorldInstance::update_petals(double dt) {
           continue;
         }
         const auto* other_profile = profile(other->id);
-        if (!other_profile || !can_attract_petals(*other_profile) || mob_underground(other->id)) {
+        if (!other_profile || !can_attract_petals(*other_profile) || mob_underground(other->id) ||
+            !attraction_ready(other->id)) {
           continue;
         }
         const auto orbit_offset = orbit_target - other->position;
@@ -563,7 +598,8 @@ void WorldInstance::update_petals(double dt) {
       const auto* tracked_profile = profile(value->attraction_target);
       if (!found && tracked && tracked->alive && tracked_profile &&
           can_attract_petals(*tracked_profile) &&
-          !mob_underground(tracked->id) && value->attraction_until > elapsed_) {
+          !mob_underground(tracked->id) && attraction_ready(tracked->id) &&
+          value->attraction_until > elapsed_) {
         best_point = tracked->position;
         found = true;
       } else if (!found) {
@@ -682,6 +718,33 @@ void WorldInstance::update_petals(double dt) {
       case PetalAbility::projectile:
       case PetalAbility::bouncing_projectile:
       case PetalAbility::multi_projectile: {
+        if (slot.kind == Petal::pearl) {
+          if (player->attack && slot.active_seconds + 1e-9 >= slot.activation_seconds) {
+            // This remains the equipped native type-32 petal, with the same
+            // HP and handle. Dropping it never starts a projectile TTL/reload.
+            if (slot.placed != slot.entity) {
+              slot.placed = slot.entity;
+              record("pearl-deployed", slot.entity, slot.owner_life, body->position);
+            }
+            // A deployed Pearl's far leash follows a rotating target.
+            // Jungle-2 measures radius 215 for this owner. Interpreting
+            // that as neutral + range bonuses is a numerical reconstruction;
+            // the recording does not expose the owner's talent allocation.
+            const auto follow_target = orbit_target +
+                core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
+                (talents.reach + life_stats.attack_range_bonus);
+            body->position = advance_pearl_leash(body->position,
+                owner_profile->previous_position, follow_target, value->orbit_velocity, dt);
+          } else {
+            if (slot.placed == slot.entity) {
+              slot.placed = {};
+              record("pearl-return", slot.entity, slot.owner_life, body->position);
+            }
+            body->position =
+                advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
+          }
+          break;
+        }
         const bool missile = slot.kind == Petal::missile || slot.kind == Petal::magic_missile ||
                              slot.kind == Petal::mecha_missile;
         if (missile) {
