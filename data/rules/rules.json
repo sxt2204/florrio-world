@@ -200,10 +200,10 @@
       "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
     },
     "combat.respawn_protection": {
-      "value": 2,
+      "value": 3,
       "unit": "s",
       "status": "LOCAL-CHOICE",
-      "note": "W2 provisional combat rule, consumed by Host/WorldInstance::set_combat_rules. Official value/order is unknown; see docs/combat.md."
+      "note": "Project entry/respawn/map-transfer immunity: three seconds, blocking every damage kind and projecting the native yellow health bar; see docs/combat.md."
     }
   },
   "unknowns": [

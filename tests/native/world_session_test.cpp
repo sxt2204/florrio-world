@@ -790,6 +790,15 @@ void projection_arrivals(const std::filesystem::path& path) {
 
   const auto player_handle =
       static_cast<std::uint32_t>(client.diagnostic().at("entityHandle").as_integer());
+  require((client.entities.at(player_handle).effect_flags & 32) != 0 &&
+              client.entities.at(player_handle).status_labels.empty(),
+          "Entry immunity must project the native yellow bar without a talent label");
+  require(std::ranges::none_of(client.entities,
+              [](const auto& entry) { return entry.second.petal; }),
+          "Entry petals must start recharging instead of appearing immediately");
+  for (unsigned tick = 0; tick < 100 && std::ranges::none_of(client.entities,
+           [](const auto& entry) { return entry.second.petal; }); ++tick)
+    advance(world, client);
   const auto& player = client.entities.at(player_handle);
   std::map<std::uint32_t, core::Vec2> petals;
   for (const auto& [handle, entity] : client.entities) {
@@ -1438,7 +1447,7 @@ void shovel_effect_projection(const std::filesystem::path& path) {
   advance(world, actor);
   actor.send(requests({{2, client_command::input, input(0, 0, 6)}}));
   // A live equip keeps Shovel's 15-second reload before its defend activation.
-  for (unsigned tick = 0; tick < 400 && actor.entities.at(handle).effect_flags == 0; ++tick)
+  for (unsigned tick = 0; tick < 400 && !(actor.entities.at(handle).effect_flags & 8); ++tick)
     advance(world, actor);
   require(world.view(body)->effect_flags == 8 && actor.entities.at(handle).effect_flags == 8,
           "Shovel did not project its native underground effect when activated");
@@ -1531,7 +1540,7 @@ void sewers_second_chance_projection(const std::filesystem::path& path) {
               actor.entities.at(handle).status_labels.at(1).talent == 84 &&
               actor.entities.at(handle).status_labels.at(1).progress >= 128 &&
               std::none_of(observer.entities.begin(), observer.entities.end(), [](const auto& item) {
-                return item.second.effect_flags & 32;
+                return item.second.status_labels.contains(1) && (item.second.effect_flags & 32);
               }), "Second Chance expiry must clear the yellow bar and show native cooldown progress");
   const auto decorations = actor.entities.at(handle).actions & ~3U;
   require(decorations != 0, "Death appearance fixture did not equip a native decoration");
@@ -1939,6 +1948,15 @@ void egg_summon_slot_projection(const std::filesystem::path& path, w::Petal kind
                         {2, client_command::ready, {1}}}));
   advance(world, client);
   const auto life = sole_player(world).life;
+  const auto shells_ready = [&] {
+    return std::ranges::all_of(world.petal_states(), [](const auto& egg) {
+      return egg.loadout_slot != 0 || egg.entity.valid();
+    });
+  };
+  const auto recharge_ticks = static_cast<unsigned>(std::ceil(
+      *content_catalog()->petal(kind).rarities[w::Rarity::common]->reload_seconds / .05)) + 1;
+  for (unsigned tick = 0; tick < recharge_ticks && !shells_ready(); ++tick) advance(world, client);
+  require(shells_ready(), "Entry Egg shells must finish recharging before hatching");
   for (const auto& egg : world.petal_states()) {
     if (egg.loadout_slot == 0) world.profile(egg.entity)->health = 0;
   }
@@ -2397,6 +2415,15 @@ void root_counter_projection(const std::filesystem::path& path) {
                 entry.second.recharge_progress == 0;
           }), "The duplicate Root must stay fully dark without the special-attack cross");
   const auto handle = active->first;
+  const auto root_ready = [&] {
+    return std::ranges::any_of(world.petal_states(), [](const auto& slot) {
+      return slot.loadout_slot == 0 && slot.entity.valid();
+    });
+  };
+  const auto recharge_ticks = static_cast<unsigned>(std::ceil(
+      *content_catalog()->petal(w::Petal::root).rarities[w::Rarity::rare]->reload_seconds / .05)) + 1;
+  for (unsigned tick = 0; tick < recharge_ticks && !root_ready(); ++tick) advance(world, client);
+  require(root_ready(), "Root must finish entry recharge before growing armor");
   for (int step = 0; step < 45; ++step) advance(world, client);
   require(client.entities.at(handle).counter == 2 &&
               std::count_if(client.entities.begin(), client.entities.end(),
@@ -2454,6 +2481,14 @@ void equipment_visibility(const std::filesystem::path& path) {
   viewer.publish();
   require(other->second.level == initial_level + 1,
           "Another player's level change must reach existing viewers without respawning");
+  const auto viewer_life = world.players().find_account(viewer.session.account())->life;
+  for (unsigned tick = 0; tick < 100 && std::ranges::count_if(
+      world.petal_states(), [&](const auto& slot) {
+        return slot.owner_life == viewer_life && slot.entity.valid();
+      }) < 5; ++tick) {
+    advance(world, owner);
+    viewer.publish();
+  }
   require(other->second.render_layer == 16 && viewer.entities.at(viewer_handle).render_layer == 16 &&
               std::count_if(viewer.entities.begin(), viewer.entities.end(), [&](const auto& entry) {
                 const auto& petal = entry.second;
@@ -2541,7 +2576,7 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
       const auto position = world.bodies().find(player)->position;
       const auto rock = world.spawn_mob_from_catalog(w::Mob::rock, rarity,
                                                      position + core::Vec2{45, 0});
-      world.profile(rock)->health = 1;
+      world.profile(rock)->health = world.profile(rock)->max_health = 1;
       world.profile(rock)->damage = 0;
       // The defeat bookkeeping under test is independent of Armor; a Common
       // petal cannot penetrate an Epic Rock's catalog Armor otherwise.

@@ -80,7 +80,7 @@ struct CombatRules {
   double missile_activation{0.5};
   double rose_activation{1.5};
   double rose_heal{7.5};
-  double respawn_protection{2};
+  double respawn_protection{3};
 };
 
 struct SpongeDamage {
@@ -724,6 +724,7 @@ class WorldInstance {
   void apply_respawn(const RespawnQueueEntry& entry);
   bool apply_input(const InputQueueEntry& entry, double dt, bool continuing = false);
   void equip_initial_petals(core::LifeId life);
+  void recharge_petals(core::LifeId life);
   void equip_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item,
                   core::Vec2 position, bool swapped);
   [[nodiscard]] unsigned petal_copies(core::LifeId life, Petal kind, Rarity rarity,

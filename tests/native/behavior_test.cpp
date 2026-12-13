@@ -41,6 +41,8 @@ std::unique_ptr<w::WorldInstance> make_world() {
   result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
   result->enqueue_fixture("empty");
   result->step(0.05);
+  result->profile(result->players().find_account(core::AccountId(1))->body)
+      ->status.invulnerable_until = 0;
   return result;
 }
 
@@ -469,6 +471,8 @@ std::unique_ptr<w::WorldInstance> calibration_world() {
   result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
   result->enqueue_fixture("empty");
   result->step(0.05);
+  result->profile(result->players().find_account(core::AccountId(1))->body)
+      ->status.invulnerable_until = 0;
   return result;
 }
 

@@ -167,7 +167,7 @@
         "variant tag0 + CString message",
         "variant tag0 + CString sender display name",
         "CString sender permanent/public account name",
-        "typedI sender flower handle",
+        "typedI sender identity (local view entity handle for own echo; projected flower handle for other senders)",
         "CString raw message",
         "bool overhead bubble present",
         "if bubble present: f32 world x, f32 world y",
@@ -180,6 +180,13 @@
       "variantPolicy": "Only literal tag0 is emitted; arbitrary player text is never interpreted as a localization template.",
       "typedI": "write ROTL17(raw uint32), original reader uses ROTL15 (ROTR17)",
       "bubblePolicy": "Enable only when the sender is playing in the recipient's world and its flower has a recipient-local projection handle. Cross-map and unprojected senders retain ordinary chat without attaching to unrelated local entities.",
+      "ownSenderColor": {
+        "staticSource": "reference/52618cae/evidence/protocol/new.wat.gz",
+        "watFunctionLines": "f2418 function-local text lines35435..35450 compare chat sender+56 with the entity owning the local view component, using entity+28. Lines37262..37273 select RGB4429856 for a matching sender. These are WAT text line numbers, not instruction indexes.",
+        "projection": "Use view entity32770 for own messages and outgoing whisper echoes. Keep the actual flower handle in the independent bubble attachment field.",
+        "browserTest": "tools/client/social-test.mjs",
+        "browserCapture": "reports/local/social/own-chat-yellow.png"
+      },
       "bubbleConsumerEvidence": {
         "dispatcher": "f2418 1-based instructions38849..38872 requires the optional position and matching native map-region handle; instructions38994..39004 copy the attached flower and position into the chat entry's bubble object.",
         "renderer": "f2242 reads the chat entry bubble flag at+1628 and attached flower at+1616, resolves the flower transform/radius, and renders above its head with the original fade.",

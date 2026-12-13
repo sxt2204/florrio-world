@@ -19,6 +19,7 @@ const temporary = await mkdtemp(path.join(tmpdir(), 'world-social-browser-'));
 const database = path.join(temporary, 'guests.sqlite');
 let host, browser;
 const clients = [];
+const retiredClients = [];
 const until = async (read, predicate, description, timeout = 12000) => {
   const end = Date.now() + timeout;
   let value;
@@ -62,6 +63,7 @@ async function socialState(client) {
         const entity = u32(guild + 3568 + index * 12);
         return { name: text(guild + 32 + index * 12),
           flower: entity ? u32(entity + layout.entity.handle) : 0,
+          online: Boolean(Module.HEAPU8[guild + 2444 + index] & 4),
           occupied: Boolean(Module.HEAPU8[guild + 2444 + index] & 1) };
       }).filter(member => member.occupied) : [],
       squadCount,
@@ -127,11 +129,16 @@ async function account(name, rarity = 0) {
   clients.push(client);
   await client.page.evaluate(() => {
     window.__socialLevelColors = [];
+    window.__socialNameColors = [];
     const original = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
       if (/^Lvl \d+$/.test(String(text))) {
         window.__socialLevelColors.push({ text: String(text), color: this.fillStyle });
         if (window.__socialLevelColors.length > 200) window.__socialLevelColors.shift();
+      }
+      if (String(text).includes('Social_')) {
+        window.__socialNameColors.push({ text: String(text), color: this.fillStyle });
+        if (window.__socialNameColors.length > 200) window.__socialNameColors.shift();
       }
       return original.call(this, text, ...args);
     };
@@ -144,6 +151,12 @@ async function account(name, rarity = 0) {
     value.session.playing && !previousGroups.has(value.session.group)), 'new playing client group');
   client.group = current.connections.find(value =>
     value.session.playing && !previousGroups.has(value.session.group)).session.group;
+  await until(() => labels(client),
+    values => values.some(value => value.startsWith('Lvl ')) && !values.includes('Loading...'),
+    'visible original game HUD after entry');
+  client.entryImmunity = await until(() => readCombatScene(client.page),
+    scene => scene.entities.some(entity => entity.player && (entity.effectFlags & 32)),
+    'native yellow entry immunity');
   return client;
 }
 async function say(client, message) {
@@ -159,6 +172,7 @@ try {
   host = await startWorldHost({ nativeBinary: path.resolve('build/world/native/world_host_dev'), database });
   browser = await launchBrowser();
   const alice = await account('Social_Alice');
+  await alice.page.screenshot({ path: path.join(output, 'entry-immunity.png') });
   const bob = await account('Social_Bob', 4);
   await fetch(host.url + 'world/test/fixture?name=empty', { method: 'POST' });
   const playerLevels = await until(() => socialState(bob),
@@ -169,6 +183,13 @@ try {
   assert.equal(playerLevels.players.find(player => player.handle === playerLevels.localHandle).rarity, 4);
   assert.equal(playerLevels.players.find(player => player.handle !== playerLevels.localHandle).rarity, 0);
   await say(alice, 'Hello flower');
+  const yellow = await alice.page.evaluate(() => '#' +
+    Array.from(Module.HEAPU8.subarray(4429856, 4429859))
+      .map(value => value.toString(16).padStart(2, '0')).join(''));
+  const ownNameColors = await until(() => alice.page.evaluate(() => window.__socialNameColors),
+    values => values.some(value => value.text.includes('Social_Alice') &&
+      value.color.toLowerCase() === yellow), 'native own chat sender yellow');
+  await alice.page.screenshot({ path: path.join(output, 'own-chat-yellow.png') });
   await until(() => drawn(bob), values => values.some(value => value.includes('Hello flower')), 'received native local chat');
   const overhead = await until(() => readNativeUi(bob.page),
     values => values.some(label => label.text === 'Hello flower' && label.x > 300 && label.y < 700),
@@ -259,16 +280,39 @@ try {
     'map change clears native squad and guild map marker');
   const blueAfterTransfer = await until(() => guildPixels(alice), value => value.count === 0,
     'cross-map guild marker disappears');
-  for (const client of clients) {
+  const offline = await account('Social_Offline');
+  await say(alice, '/guild-invite Social_Offline');
+  await clickPoint(offline, 118, 28);
+  await clickLabel(offline, 'Accept');
+  await until(() => socialState(bob), value => value.guildMembers.length === 3,
+    'third native guild member');
+  await offline.context.close();
+  retiredClients.push(offline);
+  clients.splice(clients.indexOf(offline), 1);
+  const onlineFirst = await until(() => socialState(bob), value =>
+    value.guildMembers.length === 3 && value.guildMembers[0].name === alice.name &&
+      value.guildMembers[1].name === bob.name && value.guildMembers[1].online &&
+      value.guildMembers[2].name === offline.name && !value.guildMembers[2].online,
+    'guild leader then online then offline roster');
+  await alice.context.close();
+  retiredClients.push(alice);
+  clients.splice(clients.indexOf(alice), 1);
+  const offlineLeader = await until(() => socialState(bob), value =>
+    value.guildMembers.length === 3 && value.guildMembers[0].name === alice.name &&
+      !value.guildMembers[0].online && value.guildMembers[1].online,
+    'offline guild leader remains first');
+  for (const client of [...clients, ...retiredClients]) {
     assert.deepEqual(client.errors, [], 'original runtime errors');
     assert.deepEqual(client.external, [], 'external requests');
   }
   await writeFile(path.join(output, 'report.json'), JSON.stringify({
     passed: true, localChat: true, whisper: true, guildMenu: true, squadInvite: true,
     playerLevels, rosters, guildMarkers, blueDot, levelColors, transfer, afterTransfer, blueAfterTransfer,
+    ownNameColors, yellow, onlineFirst, offlineLeader,
+    entryImmunity: alice.entryImmunity.entities.filter(entity => entity.player),
     singletonReinvite: true, mapChangeLeavesSquad: true,
     overhead: overhead.find(label => label.text === 'Hello flower'),
-    runtimeErrors: clients.flatMap(client => client.errors),
+    runtimeErrors: [...clients, ...retiredClients].flatMap(client => client.errors),
   }, null, 2) + '\n');
   console.log('Original browser social chat, commands, guild menu and squad invitation passed');
 } catch (error) {

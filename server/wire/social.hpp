@@ -15,7 +15,7 @@ namespace florr::wire {
 struct SocialChat {
   std::uint32_t channel{};  // 0 local, 1 squad, 2 guild, 3 whisper, 4 map, 5 global.
   std::string message, sender_name, sender_account;
-  std::uint32_t sender_flower{}, bubble_region{}, level{};
+  std::uint32_t sender_id{}, sender_flower{}, bubble_region{}, level{};
   std::optional<core::Vec2> bubble_position;
   std::string whisper_target;
 };
@@ -155,7 +155,7 @@ inline std::vector<std::uint8_t> chat_message_command(const SocialChat& chat) {
       .u8(0).varuint(chat.channel)
       .varuint(0).cstring(chat.message)
       .varuint(0).cstring(chat.sender_name)
-      .cstring(chat.sender_account).u32(chat.sender_flower)
+      .cstring(chat.sender_account).u32(chat.sender_id)
       .cstring(chat.message).u8(chat.bubble_position ? 1 : 0);
   if (chat.bubble_position) {
     writer.f32(static_cast<float>(chat.bubble_position->x))

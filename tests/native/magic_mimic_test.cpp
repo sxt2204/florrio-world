@@ -51,12 +51,14 @@ std::unique_ptr<w::WorldInstance> make_world(w::Loadout loadout = {},
   world->enqueue_loadout(core::AccountId(1), loadout);
   world->enqueue_talents(core::AccountId(1), talents);
   world->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world->enqueue_fixture("empty");
   world->step(.05);
   if (initial_mana > 0) {
     auto incoming = *world->transfer_snapshot(core::AccountId(1));
     incoming.mana = initial_mana;
     world = std::make_unique<w::WorldInstance>(core::WorldInstanceId(94), map(), 42, catalog());
     check(world->accept_transfer(incoming, {3000, 3000}), "seeded mana transfer accepted");
+    world->enqueue_fixture("empty");
     world->step(.05);
   }
   world->profile(player(*world).body)->status.invulnerable_until = 0;
@@ -413,12 +415,12 @@ void mimic_unstackable_duplicator_and_magic() {
   auto changed_talents = make_world(loadout);
   const auto preserved = slot(*changed_talents, 0).entity;
   changed_talents->profile(preserved)->health /= 2;
-  const auto preserved_health = changed_talents->profile(preserved)->health;
   changed_talents->enqueue_talents(core::AccountId(1), {85, 90, 91});
   changed_talents->step(.05);
-  check(copies(*changed_talents, 0) == 2 && slot(*changed_talents, 0).entity == preserved &&
-            near(changed_talents->profile(preserved)->health, preserved_health),
-        "adding a Duplicator copy preserves the existing Mimic's identity and durability");
+  check(copies(*changed_talents, 0) == 2 && !changed_talents->profile(preserved) &&
+            !slot(*changed_talents, 0).entity.valid() &&
+            slot(*changed_talents, 0).reload_remaining > 0,
+        "adding a Duplicator copy restarts the copied petal's recharge");
   loadout[0] = {w::Petal::magic_cactus, w::Rarity::ultra};
   loadout[1] = {w::Petal::magic_stinger, w::Rarity::common};
   loadout[2] = {w::Petal::mimic, w::Rarity::ultra};

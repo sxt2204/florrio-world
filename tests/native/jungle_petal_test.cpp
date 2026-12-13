@@ -97,6 +97,7 @@ void relic_health_and_termite_hatch() {
     if (relic) eggs[1] = {w::Petal::relic, w::Rarity::rare};
     auto world = make_world(eggs);
     world->enqueue_talents(core::AccountId(1), {27, 32});
+    world->enqueue_fixture("empty");
     world->step(.05);
     for (const auto& egg : world->petal_states()) {
       if (egg.kind == w::Petal::ant_egg) world->profile(egg.entity)->health = 0;

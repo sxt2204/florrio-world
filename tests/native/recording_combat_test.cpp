@@ -1088,6 +1088,7 @@ void sewers_second_chance_and_sponge_swap() {
   loadout[0] = {w::Petal::sponge, w::Rarity::unusual};
   auto world = make_world(loadout);
   world->enqueue_talents(core::AccountId(1), {84});
+  world->enqueue_fixture("empty");
   world->step(.05);
   const auto flower = player(*world).body;
   const auto sponge = equipped(*world, 0);

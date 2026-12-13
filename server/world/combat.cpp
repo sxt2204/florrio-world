@@ -2537,32 +2537,37 @@ void WorldInstance::settle_deaths() {
                  ? player
                  : nullptr;
     };
-    std::map<std::vector<core::AccountId>, double> groups;
+    const auto mob = value->mob;
+    const auto rarity = value->rarity;
+    const bool high_rarity = rarity >= Rarity::super;
+    const std::size_t places = high_rarity ? 15 : 4;
+    const double minimum_damage = value->max_health * (high_rarity ? 0.01 : 0.05);
+    std::vector<std::pair<core::AccountId, double>> ranked;
     const auto& contributions = contributions_[id];
     for (const auto& [account, contribution] : contributions) {
       record("reward-contribution", id, life, position, contribution, "mob-damage", {}, account);
-      if (!active_player(account) || contribution <= 0) continue;
+      if (contribution > 0 && contribution + 1e-9 >= minimum_damage && active_player(account))
+        ranked.emplace_back(account, contribution);
+    }
+    const auto winners = std::min(places, ranked.size());
+    std::partial_sort(ranked.begin(),
+                     ranked.begin() + static_cast<std::ptrdiff_t>(winners), ranked.end(),
+                     [](const auto& left, const auto& right) {
+                       return left.second != right.second ? left.second > right.second
+                                                          : left.first < right.first;
+                     });
+    std::set<core::AccountId> rewarded;
+    for (std::size_t index = 0; index < winners; ++index) {
+      const auto account = ranked[index].first;
+      rewarded.insert(account);
       auto members = squad_handler_ ? squad_for(account)
                                     : std::vector<core::AccountId>{};
-      members.push_back(account);
-      std::erase_if(members, [&](auto member) { return !active_player(member); });
-      std::sort(members.begin(), members.end());
-      members.erase(std::unique(members.begin(), members.end()), members.end());
-      groups[std::move(members)] += contribution;
+      for (const auto member : members)
+        if (active_player(member)) rewarded.insert(member);
     }
     std::vector<std::pair<core::AccountId, core::LifeId>> recipients;
-    double highest{};
-    for (const auto& [members, contribution] : groups) {
-      // Local squad policy: compare average damage across the active members
-      // in this world, then give each winning member full XP and independent loot.
-      const double average = contribution / static_cast<double>(members.size());
-      if (average <= highest) continue;
-      highest = average;
-      recipients.clear();
-      for (const auto member : members) recipients.emplace_back(member, active_player(member)->life);
-    }
-    const auto mob = value->mob;
-    const auto rarity = value->rarity;
+    for (const auto account : rewarded)
+      recipients.emplace_back(account, active_player(account)->life);
     // Centipede bodies have no exported stat/drop rows, but each segment earns
     // the same rewards as its head, including a body promoted after a cut.
     const auto reward_mob = [mob] {

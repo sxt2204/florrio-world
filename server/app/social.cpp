@@ -301,6 +301,9 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
     const auto flower = recipient->world == state.world
                             ? recipient->wire_handles.find(state.body) : recipient->wire_handles.end();
     chat.sender_flower = flower == recipient->wire_handles.end() ? 0 : flower->second;
+    // f2418 compares the sender identity with the local view entity, while the
+    // overhead bubble independently attaches to the actual flower entity.
+    chat.sender_id = recipient.get() == &state ? 32770 : chat.sender_flower;
     chat.bubble_position = state.playing && chat.sender_flower
                                ? std::optional{social_position(state)} : std::nullopt;
     chat.bubble_region = chat.bubble_position ? 32771 : 0;
@@ -312,6 +315,7 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
     if (!delivered) social_notice(state, "Whisper target is unavailable.");
     else {
       chat.sender_flower = state.playing ? state.entity_handle : 0;
+      chat.sender_id = 32770;
       chat.bubble_position = state.playing ? std::optional{social_position(state)} : std::nullopt;
       chat.bubble_region = chat.bubble_position ? 32771 : 0;
       queue_social(state, wire::chat_message_command(chat));
@@ -666,9 +670,23 @@ LogicalSession::PendingProjection Sessions::project_social(
     value.tag = guild->tag;
     value.motd = guild->motd;
     value.leader = core::sha256_hex("passkey-user/1:" + guild->leader);
-    for (std::size_t index = 0; index < std::min(guild->members.size(), wire::guild_capacity); ++index) {
-      const auto& member = guild->members[index];
+    struct Member {
+      const store::GuildMember* member;
+      std::shared_ptr<LogicalSession> player;
+      unsigned order;
+    };
+    std::vector<Member> members;
+    members.reserve(guild->members.size());
+    for (const auto& member : guild->members) {
       auto player = online(member.account);
+      const unsigned order = member.account == guild->leader ? 0 : player ? 1 : 2;
+      members.push_back({&member, std::move(player), order});
+    }
+    std::stable_sort(members.begin(), members.end(),
+                     [](const auto& left, const auto& right) { return left.order < right.order; });
+    for (std::size_t index = 0; index < std::min(members.size(), wire::guild_capacity); ++index) {
+      const auto& member = *members[index].member;
+      const auto& player = members[index].player;
       value.member_names[index] = member.name;
       value.member_accounts[index] = core::sha256_hex("passkey-user/1:" + member.account);
       value.member_ids[index] = social_id(member.account);

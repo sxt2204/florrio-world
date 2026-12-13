@@ -247,9 +247,10 @@ void WorldInstance::update_petals(double dt) {
       continue;
     }
     const auto& life_stats = stats(player->life);
-    // Yucca and Starfish keep healing during destruction/recharge of their sprite.
+    // These petals keep healing during destruction/recharge of their sprite.
     // Apply it before the missing-body path, once per equipped slot.
-    const bool equipped_healing = (slot.kind == Petal::yucca && player->defend) ||
+    const bool equipped_healing = slot.kind == Petal::leaf ||
+        (slot.kind == Petal::yucca && player->defend) ||
         (slot.kind == Petal::starfish &&
          owner_profile->health < owner_profile->max_health * 0.75);
     if (equipped_healing && slot.copy_index == 0 &&
@@ -1051,7 +1052,8 @@ void WorldInstance::update_petals(double dt) {
       case PetalAbility::heal_aura: {
         body->position =
             advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
-        if (slot.kind == Petal::yucca || slot.kind == Petal::starfish) {
+        if (slot.kind == Petal::leaf || slot.kind == Petal::yucca ||
+            slot.kind == Petal::starfish) {
           break;
         }
         double healing_seconds = dt;

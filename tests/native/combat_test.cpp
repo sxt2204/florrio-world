@@ -38,6 +38,8 @@ std::unique_ptr<w::WorldInstance> make_world() {
   result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
   result->enqueue_fixture("empty");
   result->step(0.05);
+  result->profile(result->players().find_account(core::AccountId(1))->body)
+      ->status.invulnerable_until = 0;
   return result;
 }
 const sim::PlayerRecord& player(const w::WorldInstance& instance) {
@@ -229,7 +231,7 @@ void centipede_body_rewards() {
     unsigned kills{};
     for (const auto target : {chain[4], chain[5], head}) {
       const auto position = instance.bodies().find(target)->position;
-      instance.profile(target)->health = 1;
+      instance.profile(target)->health = instance.profile(target)->max_health = 1;
       instance.profile(target)->armor = 0;
       const auto shot = instance.spawn_entity(w::EntityKind::projectile, "Reward test", position,
                                                1, 1, core::AccountId(1), player(instance).life);
@@ -612,6 +614,98 @@ void continuous_contacts_knockback_and_death_life() {
   death->step(0.05);
   check(death->bodies().find(player(*death).body)->position == new_position,
         "queued old-life controls cannot act on the respawn");
+}
+void entry_transfer_and_respawn_protection() {
+  const auto map = [] {
+    return w::GardenMap::load_from_text(R"({
+      "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"entry-protection"},
+      "grid":{"width":100,"height":100,"tileWidth":64},
+      "bounds":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+      "playableRegion":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+      "spawn":[3000,3000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
+      "respawnAreas":[{"x":2900,"y":2900,"width":200,"height":200,"center":[3000,3000]}]
+    })");
+  };
+  w::WorldInstance instance(core::WorldInstanceId(81), map(), 42, content_catalog());
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::basic, w::Rarity::common};
+  instance.enqueue_loadout(core::AccountId(1), loadout);
+  instance.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  instance.step(.05);
+  const auto body = player(instance).body;
+  const double health = instance.profile(body)->health;
+  const auto until = instance.profile(body)->status.invulnerable_until;
+  check(std::abs(until - instance.elapsed() - 3) < 1e-9 &&
+            instance.view(body)->invulnerable && (instance.view(body)->effect_flags & 32),
+        "entry grants exactly three seconds of immunity with the native yellow health bar");
+  check(!instance.petal_states()[0].entity.valid() &&
+            std::abs(instance.petal_states()[0].reload_remaining -
+                     instance.petal_states()[0].reload_seconds + .05) < 1e-9,
+        "entry starts the complete equipped petal cooldown");
+  const auto center = instance.bodies().find(body)->position;
+  instance.profile(body)->status.poison_dps = 10;
+  instance.profile(body)->status.poison_until = until + 10;
+  const auto sponge = instance.spawn_entity(w::EntityKind::petal, "Sponge debt",
+      center + core::Vec2{1000, 0}, 1, 100, core::AccountId(1), player(instance).life);
+  instance.profile(sponge)->petal = w::Petal::sponge;
+  instance.profile(sponge)->sponge_damage.push_back({100, 10, false});
+  const auto uranium = instance.spawn_entity(w::EntityKind::petal, "Radiation",
+      center, 1, 100, core::AccountId(1), player(instance).life);
+  instance.profile(uranium)->petal = w::Petal::uranium;
+  instance.profile(uranium)->effect_radius = 220;
+  instance.profile(uranium)->lifetime = until + 10;
+  for (const auto kind : {w::Petal::missile, w::Petal::blueberries}) {
+    const auto shot = instance.spawn_entity(w::EntityKind::projectile, "Incoming",
+                                            center, 1, 100);
+    auto* payload = instance.profile(shot);
+    payload->petal = kind;
+    payload->hostile = true;
+    payload->damage = 50;
+    payload->lifetime = until + 10;
+  }
+  while (instance.elapsed() + .05 < until - 1e-9) instance.step(.05);
+  check(instance.profile(body)->health == health && instance.view(body)->invulnerable,
+        "immunity blocks physical, lightning, poison, radiation and true Sponge debt damage");
+  instance.step(.05);
+  check(instance.profile(body)->health < health && !instance.view(body)->invulnerable &&
+            !(instance.view(body)->effect_flags & 32),
+        "damage resumes and the yellow health bar clears at the three-second boundary");
+  instance.erase_entity(sponge);
+  instance.erase_entity(uranium);
+  instance.profile(body)->status = {};
+  const auto old_petal = instance.petal_states()[0].entity;
+  check(old_petal.valid(), "the initial petal has finished recharging");
+  instance.enqueue_talents(core::AccountId(1), {32});
+  instance.step(.05);
+  const auto reset = instance.petal_states()[0];
+  check(!instance.profile(old_petal) && !reset.entity.valid() &&
+            std::abs(reset.reload_remaining - reset.reload_seconds * .9 + .05) < 1e-9,
+        "talent changes restart cooldown using the new reload multiplier");
+  step(instance, 10);
+  instance.enqueue_talents(core::AccountId(1), {});
+  instance.step(.05);
+  check(std::abs(instance.petal_states()[0].reload_remaining -
+                 instance.petal_states()[0].reload_seconds + .05) < 1e-9,
+        "a second talent change restarts even a partly completed cooldown");
+  const auto incoming = *instance.transfer_snapshot(core::AccountId(1));
+  w::WorldInstance destination(core::WorldInstanceId(82), map(), 42, content_catalog());
+  check(destination.accept_transfer(incoming, center), "protection test transfer accepted");
+  check(destination.view(player(destination).body)->invulnerable &&
+            std::abs(destination.profile(player(destination).body)->status.invulnerable_until -
+                     destination.elapsed() - 3) < 1e-9 &&
+            !destination.petal_states()[0].entity.valid() &&
+            destination.petal_states()[0].reload_remaining ==
+                destination.petal_states()[0].reload_seconds,
+        "map transfer restarts full petal cooldown and a fresh three-second immunity");
+  destination.enqueue_kill(player(destination).life);
+  destination.step(.05);
+  destination.enqueue_respawn(core::ConnectionId(1), player(destination).life);
+  destination.step(.05);
+  check(player(destination).phase == sim::PlayerPhase::alive &&
+            destination.view(player(destination).body)->invulnerable &&
+            std::abs(destination.profile(player(destination).body)->status.invulnerable_until -
+                     destination.elapsed() - 3) < 1e-9,
+        "respawning also starts a fresh three-second immunity window");
 }
 
 void summon_body_contacts() {
@@ -1007,6 +1101,7 @@ int main() {
     orbit_rose_and_projectile();
     sparse_equipment_orbit();
     continuous_contacts_knockback_and_death_life();
+    entry_transfer_and_respawn_protection();
     summon_body_contacts();
     opposing_summon_contacts_and_targets();
     summoned_projectile_contacts();

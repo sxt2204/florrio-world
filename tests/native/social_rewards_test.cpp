@@ -102,7 +102,7 @@ Loot loot_since(const Fixture& fixture, std::size_t start, core::LifeId life) {
   }
   return result;
 }
-void average_damage_and_nonattacking_member() {
+void qualifying_damage_and_nonattacking_member() {
   Fixture contested{1, 2, 3};
   contested.squad({1, 2});
   const auto target = contested.mob();
@@ -110,16 +110,16 @@ void average_damage_and_nonattacking_member() {
   contested.damage(2, target, 30);
   contested.damage(3, target, 40);
   require(!contested.world.bodies().find(target), "Contributed damage did not kill the mob");
-  require(contested.rewarded() == std::set<std::uint64_t>{3},
-          "A squad's larger damage total incorrectly defeated a higher solo average");
+  require(contested.rewarded() == std::set<std::uint64_t>({1, 2, 3}),
+          "All qualifying contributors and their squad members must receive rewards");
 
   Fixture shared{1, 2, 3};
   shared.squad({1, 2});
   const auto shared_target = shared.mob();
   shared.damage(1, shared_target, 80);
   shared.damage(3, shared_target, 20);
-  require(shared.rewarded() == std::set<std::uint64_t>({1, 2}) && shared.defeats.size() == 2,
-          "A living nonattacking member missed its squad's winning reward");
+  require(shared.rewarded() == std::set<std::uint64_t>({1, 2, 3}) && shared.defeats.size() == 3,
+          "A nonattacking squad member or another qualifying contributor missed its reward");
   const auto full_xp = w::mob_experience(catalog()->mob(w::Mob::rock), w::Rarity::common);
   require(full_xp > 0 && std::all_of(shared.defeats.begin(), shared.defeats.end(),
               [&](const auto& defeat) { return defeat.experience == full_xp; }),
@@ -135,9 +135,48 @@ void average_damage_and_nonattacking_member() {
   normalized.damage(1, normalized_target, 40);
   normalized.damage(2, normalized_target, 40);
   normalized.damage(3, normalized_target, 20);
-  require(normalized.rewarded() == std::set<std::uint64_t>({1, 2}) &&
-              normalized.defeats.size() == 2,
-          "Duplicate or differently ordered squad rosters split contribution groups");
+  require(normalized.rewarded() == std::set<std::uint64_t>({1, 2, 3}) &&
+              normalized.defeats.size() == 3,
+          "Duplicate or overlapping squad qualification repeated a recipient");
+}
+void rarity_thresholds_and_rank_limits() {
+  for (const auto rarity : {w::Rarity::ultra, w::Rarity::super, w::Rarity::unique}) {
+    Fixture threshold{1, 2, 3};
+    threshold.squad({2, 3});
+    const auto target = threshold.mob();
+    threshold.world.profile(target)->rarity = rarity;
+    const double minimum = rarity < w::Rarity::super ? 5 : 1;
+    threshold.damage(1, target, minimum - .001);
+    threshold.damage(2, target, minimum);
+    threshold.world.profile(target)->health = 0;
+    threshold.world.step(.05);
+    require(threshold.rewarded() == std::set<std::uint64_t>({2, 3}),
+            "The exact rarity damage threshold must qualify and share with the squad");
+  }
+  Fixture low{1, 2, 3, 4, 5, 6};
+  low.squad({1, 6});
+  const auto target = low.mob();
+  for (std::uint64_t account = 1; account <= 5; ++account)
+    low.damage(account, target, 35 - static_cast<double>(account) * 5);
+  require(low.rewarded() == std::set<std::uint64_t>({1, 2, 3, 4, 6}),
+          "Below Super only the top four individuals qualify before squad expansion");
+
+  Fixture high{};
+  for (std::uint64_t account = 1; account <= 17; ++account) {
+    high.world.enqueue_loadout(core::AccountId(account), {});
+    high.world.enqueue_join(core::AccountId(account), core::ConnectionId(account));
+  }
+  high.world.step(.05);
+  high.squad({15, 17});
+  const auto boss = high.mob();
+  high.world.profile(boss)->rarity = w::Rarity::super;
+  for (std::uint64_t account = 1; account <= 16; ++account) high.damage(account, boss, 1);
+  high.world.profile(boss)->health = 0;
+  high.world.step(.05);
+  std::set<std::uint64_t> expected{17};
+  for (std::uint64_t account = 1; account <= 15; ++account) expected.insert(account);
+  require(high.rewarded() == expected && high.defeats.size() == expected.size(),
+          "Super must take fifteen individual places, break ties consistently and share once");
 }
 void current_active_world_members() {
   Fixture fixture{1, 2, 3, 4, 5};
@@ -153,7 +192,7 @@ void current_active_world_members() {
   const auto target = fixture.mob();
   fixture.damage(1, target, 80);
   fixture.damage(5, target, 20);
-  require(fixture.rewarded() == std::set<std::uint64_t>({1, 2}) && fixture.defeats.size() == 2,
+  require(fixture.rewarded() == std::set<std::uint64_t>({1, 2, 5}) && fixture.defeats.size() == 3,
           "Dead, offline or other-world members diluted or received the winning reward");
 
   Fixture leaving{1, 2, 3};
@@ -162,7 +201,7 @@ void current_active_world_members() {
   leaving.damage(1, pending, 55);
   leaving.squads.clear();
   leaving.damage(3, pending, 45);
-  require(leaving.rewarded() == std::set<std::uint64_t>{1},
+  require(leaving.rewarded() == std::set<std::uint64_t>({1, 3}),
           "Settlement used historical squad membership after a member left");
 
   Fixture disconnected{1, 2};
@@ -230,8 +269,8 @@ void independent_private_rolls_and_solo_compatibility() {
                 loot_since(single_roster, 0, single_roster.player(1).life),
             "Installing a squad provider changed solo RNG or drop behavior");
   }
-  require(original.rewarded() == std::set<std::uint64_t>{1} && original.defeats.size() == 24,
-          "Solo settlement no longer picks the highest damage contributor");
+  require(original.rewarded() == std::set<std::uint64_t>({1, 2}) && original.defeats.size() == 48,
+          "Independent solo contributors must each receive their qualifying rewards");
 
   Fixture public_loot{};
   for (unsigned kill = 0; kill < 24; ++kill) {
@@ -301,7 +340,7 @@ void reward_capacities() {
   entities.squad({1, 2, 3, 4});
   entities.world.set_base_drop_multiplier_handler([] { return 5u; });
   const auto target = entities.mob();
-  entities.damage(1, target, 1);
+  entities.damage(1, target, 5);
   while (entities.world.bodies().size() < w::maximum_entities)
     entities.world.spawn_entity(w::EntityKind::drop, "Entity capacity", {6000, 6000}, 1, 1);
   entities.world.profile(target)->health = 0;
@@ -316,7 +355,8 @@ void reward_capacities() {
 
 int main() {
   try {
-    average_damage_and_nonattacking_member();
+    qualifying_damage_and_nonattacking_member();
+    rarity_thresholds_and_rank_limits();
     current_active_world_members();
     independent_private_rolls_and_solo_compatibility();
     retry_keys_and_overlapping_pickups();

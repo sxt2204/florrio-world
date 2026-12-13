@@ -436,6 +436,7 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
   mana_[result.life] = incoming.mana;
   equip_initial_petals(result.life);
   recompute_player_stats(result.life);
+  recharge_petals(result.life);
   mana_[result.life] = std::clamp(mana_[result.life], 0.0, player_stats(result.life).max_mana);
   input_queue_.erase(incoming.connection);
   record("transfer-accepted", result.body, result.life, position, 0, map_->map_id());
@@ -517,6 +518,9 @@ void WorldInstance::apply_join(const JoinQueueEntry& entry) {
     recompute_player_stats(result.life);
     profiles_.at(result.body).health = profiles_.at(result.body).max_health;
   }
+  if (auto* value = profile(result.body))
+    value->status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
+  recharge_petals(result.life);
   const auto* body = store_.find(result.body);
   record(previous_life == result.life ? "reattach" : "join", result.body, result.life,
          body ? body->position : map_->spawn_point());
@@ -905,6 +909,25 @@ void WorldInstance::equip_initial_petals(core::LifeId life) {
   }
   space_equipped_petals(life, 0);
   resolve_mimics(life);
+}
+void WorldInstance::recharge_petals(core::LifeId life) {
+  const double reload = player_stats(life).reload_multiplier;
+  for (auto& slot : petal_slots_) {
+    if (slot.owner_life != life) continue;
+    remove_petal_summons(slot);
+    erase_entity(slot.entity);
+    erase_entity(slot.placed);
+    slot.entity = {};
+    slot.placed = {};
+    slot.reload_duration = slot.reload_seconds * reload;
+    slot.reload_remaining = slot.reload_duration;
+    slot.swapped_reload = false;
+    slot.active_seconds = 0;
+    slot.attack_timer = 0;
+    slot.ability_timer = 0;
+    slot.charges = 0;
+    slot.entering_orbit = true;
+  }
 }
 void WorldInstance::resolve_mimics(core::LifeId life) {
   const auto* player = players_.find_life(life);
@@ -1649,22 +1672,11 @@ void WorldInstance::step(double dt) {
   pending_levels_.clear();
   for (const auto& [account, talents] : pending_talents_) {
     if (talents_[account] == talents) continue;
-    const auto previous_effects = talent_stats(account);
     talents_[account] = talents;
     if (const auto* player = players_.find_account(account);
         player && player->phase == sim::PlayerPhase::alive) {
       const auto life = player->life;
       const auto effects = talent_stats(account);
-      const double next_reload = player_stats(life).reload_multiplier * effects.reload / previous_effects.reload;
-      for (auto& [entity, value] : profiles_) {
-        (void)entity;
-        if (value.kind == EntityKind::mob && value.owner_life == life) {
-          const double multiplier = effects.summoner / previous_effects.summoner;
-          value.max_health *= multiplier;
-          value.health *= multiplier;
-          value.damage *= multiplier;
-        }
-      }
       std::vector<core::EntityId> removed;
       for (auto& slot : petal_slots_) {
         if (slot.owner_life != life) continue;
@@ -1673,25 +1685,10 @@ void WorldInstance::step(double dt) {
         if (slot.loadout_slot >= effects.slots || slot.copy_index >= copies) {
           remove_petal_summons(slot);
           removed.push_back(slot.entity);
+          removed.push_back(slot.placed);
           continue;
         }
         slot.copies = copies;
-        if (slot.reload_remaining > 0 && slot.reload_duration > 0) {
-          const double remaining = slot.reload_remaining / slot.reload_duration;
-          slot.reload_duration = slot.reload_seconds * next_reload;
-          if (slot.swapped_reload)
-            slot.reload_duration = std::max(effects.swap_reload_seconds, slot.reload_duration);
-          slot.reload_remaining = slot.reload_duration * remaining;
-        }
-        // Root uses this clock for fixed two-second armor growth, independently
-        // of its sprite reload and Reload talent.
-        if (slot.kind != Petal::root && slot.attack_timer > elapsed_)
-          slot.attack_timer = elapsed_ + (slot.attack_timer - elapsed_) * effects.reload / previous_effects.reload;
-        if (auto* petal = profile(slot.entity)) {
-          const double fraction = petal->max_health > 0 ? petal->health / petal->max_health : 0;
-          petal->max_health = slot.health * effects.petal_health;
-          petal->health = petal->max_health * fraction;
-        }
       }
       for (const auto entity : removed) erase_entity(entity);
       std::erase_if(petal_slots_, [&](const auto& slot) {
@@ -1731,6 +1728,7 @@ void WorldInstance::step(double dt) {
         resolve_mimics(life);
       }
       recompute_player_stats(life);
+      recharge_petals(life);
     }
   }
   pending_talents_.clear();
@@ -1891,6 +1889,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
     }
   }
   const auto ready = second_chance_ready_.find(value->owner);
+  const bool invulnerable = elapsed_ + 1e-9 < value->status.invulnerable_until;
   const double second_chance_cooldown = value->kind == EntityKind::player &&
           ready != second_chance_ready_.end() && talent.second_chance_seconds > 0
       ? std::max(0.0, ready->second - elapsed_) : 0;
@@ -1917,7 +1916,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                          player && player->attack,
                          player && player->defend,
                          value->map_object,
-                         elapsed_ < value->status.second_chance_until,
+                         invulnerable,
                          player ? flower_appearance(body->life) | (value->portal_charging ? 32u : 0u) : 0,
                          value->native_projectile_type,
                          value->projectile_source,
@@ -1925,8 +1924,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                          value->native_web,
                          static_cast<std::uint16_t>((value->status.poisoned(elapsed_) ? 1 : 0) |
                                                    (underground ? 8 : 0) |
-                                                   (elapsed_ < value->status.second_chance_until
-                                                        ? 32 : 0)),
+                                                   (invulnerable ? 32 : 0)),
                          attached,
                          value->projectile_offset,
                          mob_state,

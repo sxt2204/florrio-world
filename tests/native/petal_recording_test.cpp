@@ -46,6 +46,8 @@ std::unique_ptr<w::WorldInstance> make_world(w::Loadout loadout = {}) {
   result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
   result->enqueue_fixture("empty");
   result->step(.05);
+  result->profile(result->players().find_account(core::AccountId(1))->body)
+      ->status.invulnerable_until = 0;
   return result;
 }
 const sim::PlayerRecord& player(const w::WorldInstance& world) {
@@ -182,17 +184,24 @@ void egg_summons_hold_slots_until_death() {
     }
     world->enqueue_talents(core::AccountId(1), {27, 32});
     world->step(.05);
-    check(near(world->petal_slot_status(life)[0].health_fraction, .5),
-          "Summoner stat changes preserve the Egg slot's displayed health fraction");
+    check(owned_summons(*world).empty() &&
+              std::ranges::all_of(summons, [&](auto id) { return !world->profile(id); }),
+          "changing talents immediately deletes every Egg summon");
     const auto reload = *catalog()->petal(kind).rarities[w::Rarity::common]->reload_seconds *
                         world->player_stats(life).reload_multiplier;
     const auto reload_steps = static_cast<unsigned>(std::lround(reload / .05));
-    steps(*world, reload_steps + 20);
-    check(owned_summons(*world) == summons &&
-              std::ranges::none_of(world->petal_states(),
-                  [](const auto& egg) { return egg.entity.valid(); }),
-          "living hatchlings prevent shells or extra summons from respawning after a full cooldown");
-    world->profile(summons.front())->health = 0;
+    check(std::ranges::all_of(world->petal_states(), [&](const auto& egg) {
+            return !egg.entity.valid() && near(egg.reload_remaining, reload - .05);
+          }), "talent changes restart the complete recharge of every Egg copy");
+    steps(*world, reload_steps);
+    for (const auto& egg : world->petal_states()) world->profile(egg.entity)->health = 0;
+    world->step(.05);
+    const auto fresh_summons = owned_summons(*world);
+    check(fresh_summons.size() == copies, "recharged shells hatch a fresh set of summons");
+    if (fresh_summons.size() != copies) continue;
+    for (const auto id : fresh_summons)
+      world->profile(id)->health = world->profile(id)->max_health * .5;
+    world->profile(fresh_summons.front())->health = 0;
     world->step(.05);
     auto states = world->petal_states();
     check(std::ranges::count_if(states, [&](const auto& egg) {
@@ -258,11 +267,10 @@ void hatched_eggs_release_orbit_positions() {
     world->step(.05);
     check(near(std::remainder(world->profile(basic)->orbit_phase - before, tau), .125),
           "re-spacing preserves the normal continuous rotation speed");
-    world->enqueue_talents(core::AccountId(1), {27});
     world->enqueue_loadout(core::AccountId(1), loadout);
     world->step(.05);
     check(near(gap(world->petal_states(), w::Petal::basic, w::Petal::rock), std::numbers::pi),
-          "talent and loadout refreshes do not restore hatched Egg gaps");
+          "an unchanged loadout refresh does not restore hatched Egg gaps");
     const auto summons = owned_summons(*world);
     check(summons.size() == copies, "orbit layout fixture has all expected living hatchlings");
     if (summons.empty()) continue;
@@ -459,20 +467,29 @@ void equipment_and_talent_changes_preserve_phase() {
         "a new earlier slot cannot displace an existing phase anchor");
 
   phase = world->profile(survivor)->orbit_phase;
+  const auto slot_phase = [&] {
+    for (const auto& slot : world->petal_states())
+      if (slot.loadout_slot == 1) return slot.phase;
+    throw std::runtime_error("Missing phase test slot");
+  };
   world->enqueue_talents(core::AccountId(1), {52});
   world->step(.01);
-  check(near(std::remainder(world->profile(survivor)->orbit_phase - phase, tau), .031),
-        "buying Rotation advances from the existing phase at the new speed");
-  phase = world->profile(survivor)->orbit_phase;
+  check(!world->profile(survivor) &&
+            near(std::remainder(slot_phase() - phase, tau), .031),
+        "buying Rotation restarts recharge while retaining the phase at the new speed");
+  const auto base_copies = world->petal_states().size();
   world->enqueue_talents(core::AccountId(1), {52, 85});
   world->step(.01);
-  check(near(std::remainder(world->profile(survivor)->orbit_phase - phase, tau), .031),
-        "Duplicator re-spacing keeps an existing live petal's phase");
-  phase = world->profile(survivor)->orbit_phase;
+  check(world->petal_states().size() == base_copies + 1 &&
+            std::ranges::all_of(world->petal_states(), [](const auto& slot) {
+              return !slot.entity.valid() && slot.reload_remaining > 0 && std::isfinite(slot.phase);
+            }), "Duplicator re-spaces every copy and restarts all cooldowns");
   world->enqueue_talents(core::AccountId(1), {});
   world->step(.01);
-  check(near(std::remainder(world->profile(survivor)->orbit_phase - phase, tau), .025),
-        "refunding Rotation and Duplicator preserves phase while changing speed and spacing");
+  check(world->petal_states().size() == base_copies &&
+            std::ranges::all_of(world->petal_states(), [](const auto& slot) {
+              return !slot.entity.valid() && slot.reload_remaining > 0 && std::isfinite(slot.phase);
+            }), "refunding Rotation and Duplicator restarts all remaining cooldowns");
 
   for (const auto& state : world->petal_states()) {
     if (state.entity.valid()) world->profile(state.entity)->health = 0;
@@ -574,15 +591,16 @@ void removed_egg_copies_clear_their_hatchlings() {
   loadout[0] = {w::Petal::ant_egg, w::Rarity::common};
   auto world = make_world(loadout);
   world->enqueue_talents(core::AccountId(1), {85});
+  world->enqueue_fixture("empty");
   world->step(.05);
   for (const auto& egg : world->petal_states()) world->profile(egg.entity)->health = 0;
   world->step(.05);
   check(owned_summons(*world).size() == 5, "Duplicator supplies its own independent hatchling");
   world->enqueue_talents(core::AccountId(1), {});
   world->step(.05);
-  check(owned_summons(*world).size() == 4 &&
-            near(world->petal_slot_status(player(*world).life)[0].recharge_progress, 1),
-        "removing Duplicator clears only the removed copy's hatchling without reloading the others");
+  check(owned_summons(*world).empty() && world->petal_states().size() == 4 &&
+            world->petal_slot_status(player(*world).life)[0].recharge_progress < .01,
+        "removing Duplicator clears every hatchling and recharges every remaining Egg copy");
 }
 
 void psionic_disabling_clears_summons_without_hatching_shells() {
@@ -652,12 +670,18 @@ void leaf_rate_and_owner() {
     world->bodies().find(ally)->position = world->bodies().find(body)->position + core::Vec2{150, 0};
     world->profile(body)->health = 10;
     world->profile(ally)->health = 10;
-    spawn(*world, w::Petal::leaf, rarity);
+    const auto leaf = spawn(*world, w::Petal::leaf, rarity);
     steps(*world, 10);
     check(near(world->profile(body)->health, 10 + .5 *
                attribute(w::Petal::leaf, rarity, "heal_per_second")),
           "Leaf heals its owner at the exported rarity-specific rate over real elapsed time");
     check(near(world->profile(ally)->health, 10), "Leaf does not heal another nearby flower");
+    world->profile(body)->health = 10;
+    world->profile(leaf)->health = 0;
+    steps(*world, 10);
+    check(!world->profile(leaf) && near(world->profile(body)->health, 10 + .5 *
+               attribute(w::Petal::leaf, rarity, "heal_per_second")),
+          "Leaf keeps healing once at its exported rate throughout recharge");
   }
 }
 
@@ -675,6 +699,7 @@ void basil_passive_healing_recipients() {
       world->enqueue_talents(core::AccountId(1), {22});  // Medic I: +15%.
       world->enqueue_loadout(core::AccountId(2), {});
       world->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+      world->enqueue_fixture("empty");
       world->step(.05);
       const auto flower = player(*world).body;
       const auto ally = world->players().find_account(core::AccountId(2))->body;
@@ -1057,8 +1082,13 @@ void root_accumulation_and_cog_steps() {
   check(near(reload_world->player_stats(player(*reload_world).life).armor, 0),
         "changing Reload talent does not advance Root's first two-second layer");
   reload_world->step(.05);
+  check(near(reload_world->player_stats(player(*reload_world).life).armor, 0),
+        "talent changes reset Root's accumulated armor and activation clock");
+  for (unsigned tick = 0; tick < 200 && !reload_world->petal_states()[0].entity.valid(); ++tick)
+    reload_world->step(.05);
+  steps(*reload_world, 40);
   check(near(reload_world->player_stats(player(*reload_world).life).armor, 2.5),
-        "Root's armor clock remains two seconds across a Reload talent change");
+        "a recharged Root earns armor again after a new two-second activation interval");
 
   auto cog_world = make_world();
   const auto basic = spawn(*cog_world, w::Petal::basic);

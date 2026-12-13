@@ -34,6 +34,8 @@ std::unique_ptr<w::WorldInstance> make_world(w::TalentSet talents = {}, w::Loado
   value->enqueue_join(core::AccountId(1), core::ConnectionId(1));
   value->enqueue_fixture("empty");
   value->step(.05);
+  value->profile(value->players().find_account(core::AccountId(1))->body)
+      ->status.invulnerable_until = 0;
   return value;
 }
 const sim::PlayerRecord& player(const w::WorldInstance& value) {
@@ -102,15 +104,21 @@ void slots_copies_and_health() {
   value->step(.05);
   check(value->petal_states().size() == 6,
         "loadout unlock and legendary duplicator add real entities");
-  check(value->profile(original) &&
-            near(value->profile(original)->health / value->profile(original)->max_health, .5),
-        "talent activation preserves the injured existing petal");
-  check(near(value->profile(original)->max_health, base_health * 1.1499999761581421),
+  check(!value->profile(original) &&
+            std::ranges::all_of(value->petal_states(),
+                [](const auto& slot) { return !slot.entity.valid() && slot.reload_remaining > 0; }),
+        "talent activation restarts all nonpassive petal cooldowns");
+  steps(*value, 100);
+  const auto restored = value->petal_states()[0].entity;
+  check(value->profile(restored) && near(value->profile(restored)->health,
+                                         value->profile(restored)->max_health),
+        "the recharged petal returns at full health");
+  check(near(value->profile(restored)->max_health, base_health * 1.1499999761581421),
         "petal health affects spawned authoritative health");
   value->enqueue_talents(core::AccountId(1), {});
   value->step(.05);
-  check(value->petal_states().size() == 4 && value->profile(original),
-        "reset removes only extra copies and locked slots");
+  check(value->petal_states().size() == 4 && !value->profile(restored),
+        "reset removes extra copies and restarts the remaining petal cooldowns");
 }
 void toxicity_poison_and_second_chance() {
   auto value = make_world({74, 75, 83, 68});
@@ -182,8 +190,9 @@ void healing_summons_reload_and_pickup() {
       "reload talent shortens real recharge");
   value->enqueue_talents(core::AccountId(1), {});
   value->step(.05);
-  check(near(value->petal_states()[0].reload_remaining, slots[0].reload_remaining / .9 - .05),
-        "reset removes reload reduction while preserving recharge progress");
+  check(near(value->petal_states()[0].reload_remaining,
+             *catalog()->petal(w::Petal::rose).rarities[w::Rarity::common]->reload_seconds - .05),
+        "talent reset restarts the entire cooldown using the new reload multiplier");
   auto collector = make_world({73});
   bool picked = false;
   collector->set_pickup_handler([&](auto, const auto&) {
@@ -205,7 +214,6 @@ void healing_summons_reload_and_pickup() {
   steps(*summoner, 2);
   bool summoned = false;
   core::EntityId minion;
-  double minion_base_health = 0;
   for (const auto& entity : summoner->visible_entities()) {
     if (entity.kind == w::EntityKind::mob && entity.owner == core::AccountId(1)) {
       const auto& row = catalog()->petal(w::Petal::beetle_egg).rarities[w::Rarity::common];
@@ -213,17 +221,15 @@ void healing_summons_reload_and_pickup() {
       check(near(entity.max_health, egg_health * 1.15), "summoner scales the egg's exported minion health");
       summoned = true;
       minion = entity.id;
-      minion_base_health = egg_health;
     }
   }
   check(summoned, "egg produces an owned minion");
   summoner->profile(minion)->health = summoner->profile(minion)->max_health / 2;
   summoner->enqueue_talents(core::AccountId(1), {});
   summoner->step(.05);
-  check(summoner->profile(minion) &&
-            near(summoner->profile(minion)->max_health, minion_base_health) &&
-            near(summoner->profile(minion)->health, minion_base_health / 2),
-        "reset removes existing summon bonus without healing its injury");
+  check(!summoner->profile(minion) && !summoner->petal_states()[0].entity.valid() &&
+            summoner->petal_states()[0].reload_remaining > 0,
+        "talent reset immediately removes Egg summons and starts a complete shell recharge");
 }
 void duplicated_passives_and_rotation() {
   w::Loadout loadout{};

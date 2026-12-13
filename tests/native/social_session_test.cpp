@@ -242,6 +242,8 @@ void channel_delivery(const std::filesystem::path& path) {
   drain({alice.get(), bob.get(), eve.get()});
   require(alice->consumer.has("你好🌻") && bob->consumer.has("你好🌻") && eve->consumer.has("你好🌻"),
           "Local chat did not reach nearby logical sessions");
+  require(alice->consumer.message("你好🌻 literal {#not-a-format}").sender_flower == 32770,
+          "Own chat must identify the view entity for the native yellow sender name");
   bool structured{};
   for (const auto& message : bob->consumer.messages) {
     if (message.chat && message.text.find("你好🌻") != std::string::npos) {
@@ -257,6 +259,8 @@ void channel_delivery(const std::filesystem::path& path) {
   drain({alice.get(), bob.get(), eve.get()});
   require(alice->consumer.has("private-one") && bob->consumer.has("private-one") && !eve->consumer.has("private-one"),
           "Whisper leaked to a nearby unrelated account");
+  require(alice->consumer.message("private-one").sender_flower == 32770,
+          "The outgoing whisper echo must also use the local view identity");
   bob->chat("/r private-reply");
   drain({alice.get(), bob.get(), eve.get()});
   require(alice->consumer.has("private-reply") && !eve->consumer.has("private-reply"),
@@ -786,8 +790,10 @@ void cross_map_channels(const std::filesystem::path& path) {
               nearby.bubble_flower != 0 && nearby.bubble_flower == nearby.sender_flower &&
               nearby.level > 1,
           "Nearby chat must attach the native overhead bubble to the sender's projected flower");
-  require(alice->consumer.message("local-map-boundary").bubble_position.has_value(),
-          "The sender must also see their own native overhead bubble");
+  const auto& own = alice->consumer.message("local-map-boundary");
+  require(own.sender_flower == 32770 && own.bubble_position &&
+              own.bubble_flower != 0 && own.bubble_flower != own.sender_flower,
+          "Own chat uses the view identity and independently attaches its bubble to the flower");
   alice->chat("global-across-maps", 5);
   alice->chat("whisper-across-maps", 3, "Remote");
   drain({bob.get(), remote.get()});

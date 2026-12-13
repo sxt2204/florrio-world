@@ -49,6 +49,10 @@ std::unique_ptr<w::WorldInstance> make_world(unsigned players = 1, bool relics =
     world->enqueue_join(core::AccountId(index), core::ConnectionId(index));
   }
   world->step(.03);
+  for (const auto& [account, player] : world->players().records()) {
+    (void)account;
+    world->profile(player.body)->status.invulnerable_until = 0;
+  }
   return world;
 }
 const sim::PlayerRecord& player(const w::WorldInstance& world, unsigned index = 1) {
