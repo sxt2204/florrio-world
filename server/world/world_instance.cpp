@@ -2059,7 +2059,16 @@ std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center, doubl
     throw std::invalid_argument("Invalid interest region");
   }
   std::vector<core::EntityId> selected;
-  std::set<core::EntityId> walked_segments;
+  // Segment chains are short (a body plus a handful of leaders), so a small
+  // linear buffer beats the per-query node allocations of std::set.
+  std::vector<core::EntityId> walked_segments;
+  const auto walked = [&walked_segments](core::EntityId id) {
+    for (const auto seen : walked_segments) {
+      if (seen == id) return true;
+    }
+    walked_segments.push_back(id);
+    return false;
+  };
   const auto consider = [&](const sim::Body& body, const EntityProfile* value) {
     if (!value || (body.position - center).length() > radius + value->display_radius) {
       return;
@@ -2069,7 +2078,7 @@ std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center, doubl
     // is outside it. Retain the whole reference path for the native renderer.
     if (value->segment) {
       auto segment = body.id;
-      while (walked_segments.insert(segment).second) {
+      while (!walked(segment)) {
         const auto brain = mob_brains_.find(segment);
         if (brain == mob_brains_.end() || !store_.find(brain->second.leader)) break;
         segment = brain->second.leader;
@@ -2092,6 +2101,9 @@ std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center, doubl
     interest_grid_->rebuild(*this);
     interest_index_state_ = InterestIndex::current;
   }
+  // Entities inside the view dominate the result; reserve to avoid repeated
+  // growth while the grid walk appends.
+  selected.reserve(64);
   if (interest_index_state_ == InterestIndex::current) {
     const auto& grid = *interest_grid_;
     const auto& map_bounds = map_->bounds();
