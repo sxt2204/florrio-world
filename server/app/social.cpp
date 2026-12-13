@@ -287,7 +287,7 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
   wire::SocialChat chat;
   chat.channel = channel;
   chat.message = message;
-  chat.sender_name = display_name(state);
+  chat.sender_name = guests_.is_admin(state.identity) ? "[ADMIN] " + display_name(state) : display_name(state);
   chat.sender_account = core::sha256_hex("passkey-user/1:" + state.identity);
   chat.level = world::level_from_experience(guests_.experience(state.identity));
   if (channel == 3) chat.whisper_target = display_name(*recipients.front());
