@@ -922,6 +922,7 @@ void WorldInstance::recharge_petals(core::LifeId life) {
     slot.reload_duration = slot.reload_seconds * reload;
     slot.reload_remaining = slot.reload_duration;
     slot.swapped_reload = false;
+    slot.healing_ready = false;
     slot.active_seconds = 0;
     slot.attack_timer = 0;
     slot.ability_timer = 0;
@@ -1166,6 +1167,7 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   }
   slot.reload_remaining = 0;
   slot.swapped_reload = false;
+  slot.healing_ready = true;
   slot.active_seconds = 0;
   slot.travel_distance = 0;
   slot.travel_origin_known = false;

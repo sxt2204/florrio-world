@@ -191,6 +191,7 @@ void WorldInstance::update_petals(double dt) {
     slot.reload_duration = slot.reload_seconds * stats(slot.owner_life).reload_multiplier;
     slot.reload_remaining = slot.reload_duration;
     slot.swapped_reload = false;
+    slot.healing_ready = false;
   };
   for (auto& slot : petal_slots_) {
     if (!petal_enabled(slot) || petals_disabled(slot.owner_life)) continue;
@@ -247,13 +248,13 @@ void WorldInstance::update_petals(double dt) {
       continue;
     }
     const auto& life_stats = stats(player->life);
-    // These petals keep healing during destruction/recharge of their sprite.
-    // Apply it before the missing-body path, once per equipped slot.
+    // After first becoming ready, these petals heal even during ordinary
+    // breakage/recharge. Forced recharge must finish before healing resumes.
     const bool equipped_healing = slot.kind == Petal::leaf ||
         (slot.kind == Petal::yucca && player->defend) ||
         (slot.kind == Petal::starfish &&
          owner_profile->health < owner_profile->max_health * 0.75);
-    if (equipped_healing && slot.copy_index == 0 &&
+    if (equipped_healing && slot.healing_ready && slot.copy_index == 0 &&
         owner_profile->status.burrow_until <= elapsed_ &&
         owner_profile->health < owner_profile->max_health) {
       const auto* rules = definition_for_rarity(slot.kind, slot.rarity);

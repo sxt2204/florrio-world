@@ -30,8 +30,8 @@ std::shared_ptr<const w::WorldCatalog> catalog() {
       w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
   return result;
 }
-std::unique_ptr<w::WorldInstance> make_world(w::Loadout loadout = {}) {
-  auto map = w::GardenMap::load_from_text(R"({
+w::GardenMap fixture_map() {
+  return w::GardenMap::load_from_text(R"({
     "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
     "grid":{"width":100,"height":100,"tileWidth":64},
     "bounds":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
@@ -39,12 +39,14 @@ std::unique_ptr<w::WorldInstance> make_world(w::Loadout loadout = {}) {
     "spawn":[3000,3000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
     "respawnAreas":[{"x":2900,"y":2900,"width":200,"height":200,"center":[3000,3000]}]
   })");
-  auto result = std::make_unique<w::WorldInstance>(core::WorldInstanceId(91), std::move(map),
+}
+std::unique_ptr<w::WorldInstance> make_world(w::Loadout loadout = {}, bool ready = true) {
+  auto result = std::make_unique<w::WorldInstance>(core::WorldInstanceId(91), fixture_map(),
                                                   7, catalog());
   result->enqueue_loadout(core::AccountId(1), loadout);
   result->enqueue_level(core::AccountId(1), 55);
   result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
-  result->enqueue_fixture("empty");
+  if (ready) result->enqueue_fixture("empty");
   result->step(.05);
   result->profile(result->players().find_account(core::AccountId(1))->body)
       ->status.invulnerable_until = 0;
@@ -682,6 +684,75 @@ void leaf_rate_and_owner() {
     check(!world->profile(leaf) && near(world->profile(body)->health, 10 + .5 *
                attribute(w::Petal::leaf, rarity, "heal_per_second")),
           "Leaf keeps healing once at its exported rate throughout recharge");
+  }
+}
+
+void continuous_healing_requires_first_recharge() {
+  for (const auto kind : {w::Petal::leaf, w::Petal::yucca, w::Petal::starfish}) {
+    w::Loadout loadout{};
+    loadout[0] = {kind, w::Rarity::common};
+    auto world = make_world(loadout, false);
+    action(*world, 1, sim::input_defend_bit);
+    const double rate = attribute(kind, w::Rarity::common, "heal_per_second");
+    const auto finish_recharge = [&](w::WorldInstance& current, const std::string& reason) {
+      const auto flower = player(current).body;
+      current.profile(flower)->health = 10;
+      check(!current.petal_states()[0].entity.valid(), reason + " starts without a live petal");
+      const auto ticks = static_cast<unsigned>(
+          std::ceil(current.petal_states()[0].reload_remaining / .05)) + 1;
+      for (unsigned tick = 0; tick < ticks && !current.petal_states()[0].entity.valid(); ++tick)
+        current.step(.05);
+      check(near(current.profile(flower)->health, 10),
+            reason + " cannot heal before the first recharge finishes");
+      check(current.petal_states()[0].entity.valid(), reason + " completes its full recharge");
+      current.step(.05);
+      check(near(current.profile(flower)->health, 10 + .05 * rate *
+                 current.player_stats(player(current).life).heal_multiplier),
+            reason + " enables continuous healing after recharge");
+    };
+    finish_recharge(*world, "entry");
+
+    const auto flower = player(*world).body;
+    world->profile(flower)->health = 10;
+    world->profile(world->petal_states()[0].entity)->health = 0;
+    world->step(.05);
+    check(!world->petal_states()[0].entity.valid() &&
+              near(world->profile(flower)->health, 10 + .05 * rate),
+          "ordinary breakage preserves continuous healing during recharge");
+    world->profile(flower)->health = 10;
+    world->enqueue_talents(core::AccountId(1), {32});
+    world->step(.05);
+    check(near(world->profile(flower)->health, 10),
+          "changing talents immediately stops healing even during an ordinary recharge");
+    finish_recharge(*world, "talent change");
+
+    world->profile(flower)->health = 10;
+    loadout[0] = {};
+    world->enqueue_loadout(core::AccountId(1), loadout);
+    world->step(.05);
+    loadout[0] = {kind, w::Rarity::common};
+    world->enqueue_loadout(core::AccountId(1), loadout);
+    world->step(.05);
+    check(near(world->profile(flower)->health, 10),
+          "unequipping and re-equipping cannot retain active healing");
+    finish_recharge(*world, "re-equipping");
+
+    world->profile(flower)->health = 10;
+    world->profile(flower)->status.burrow_until = world->elapsed() + 10;
+    world->step(.05);
+    world->profile(flower)->status.burrow_until = 0;
+    world->step(.05);
+    check(near(world->profile(flower)->health, 10), "suppression immediately stops healing");
+    finish_recharge(*world, "re-enabling");
+
+    const auto incoming = world->transfer_snapshot(core::AccountId(1));
+    check(incoming.has_value(), "healing fixture can transfer between maps");
+    if (!incoming) continue;
+    w::WorldInstance destination(core::WorldInstanceId(92), fixture_map(), 7, catalog());
+    check(destination.accept_transfer(*incoming, world->bodies().find(flower)->position),
+          "healing fixture transfer is accepted");
+    action(destination, 2, sim::input_defend_bit);
+    finish_recharge(destination, "map transfer");
   }
 }
 
@@ -2101,6 +2172,7 @@ int main() {
   psionic_disabling_clears_summons_without_hatching_shells();
   summoned_mob_deaths_do_not_roll_loot();
   leaf_rate_and_owner();
+  continuous_healing_requires_first_recharge();
   basil_passive_healing_recipients();
   disc_collision_damage_resistance();
   yucca_stance_and_cooldown();

@@ -696,6 +696,8 @@ class WorldInstance {
     double reload_remaining{};
     double reload_duration{};
     bool swapped_reload{};
+    // Forced recharge pauses continuous healing; ordinary breakage preserves it.
+    bool healing_ready{};
     double active_seconds{};
     double attack_timer{};
     double ability_timer{};
