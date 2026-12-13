@@ -38,7 +38,7 @@ build/performance/world_benchmark --map garden --all-worlds --players 32 --world
 JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录发布间隔和计时内发布次数，
 同时记录规则版本和 hash。
 比较相同模拟时长时，60 ms 场景的预热和计时 tick 数应取 30 ms 场景的一半。
-`--world-threads 0..64` 控制地图模拟工作线程上限；JSON 的 `worldThreads` 是解析后的上限，
+`--world-threads 0..64` 控制地图模拟和发布共用的线程池上限。JSON 的 `worldThreads` 是解析后的上限，
 `workerThreads` 是实际常驻 worker 数（单地图或串行时为 0）。线程按激活地图数逐步创建，
 不逐 tick 创建。外部处理器仍在调用线程按地图顺序执行，转图与投影在所有地图完成后执行。
 `worldDigests` 在计时外输出各图最终状态的 SHA-256；无玩家、相同步长/种子/tick 数时
@@ -47,7 +47,8 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 ## 测量口径
 
 - `simulation`：单地图 `WorldInstance::step` 或全部激活地图的 `WorldRouter::step`。
-- `projection`：发布时所有玩家的 `Session::tick`，包含服务端快照编码；不发布的 tick 仅含计时开销。
+- `projection` 记录 `Sessions::publish` 的墙钟耗时，包括批量读取、按地图并行投影、快照编码和社交更新。
+  基准使用内存 SQLite，网络发送由正式 host 计时。未发布的 tick 仅含计时开销。
 - `receive`：服务端处理输入和确认的 `Session::receive` 累计耗时。
 - `total`：整轮墙钟耗时，另外包含基准客户端的编码、响应解码和管理开销。
 - 各分布包含平均值、P50/P95/P99、最大值和超过规则中模拟间隔的 tick 数。
@@ -58,6 +59,10 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 - `aliveFraction` 和 `respawns` 校验玩家负载。死亡后通过普通重生队列继续，
   不增加生命值或修改战斗规则；默认原地攻击，`--moving` 改为连续转向移动。
 - `publishedProjection` 单独统计实际发布的 tick；`cpu` 为各线程累计进程 CPU 时间。
+- 管理接口 `world/admin/performance` 中，`publishProfileRead` 记录档案版本、公会与邀请的批量读取，
+  `worldProjection` 记录地图投影到全部工作线程完成的墙钟耗时，`delivery` 记录入队与启动异步写的耗时。
+  `databaseCallbacks` 仅覆盖模拟期的数据库回调。`aoi` 和 `snapshotEncoding` 累计各线程的工作耗时，
+  并行时可能超过 `publish` 墙钟耗时。
 - `simulationCpu` / `projectionCpu` 分别记录模拟与投影阶段的累计进程 CPU 分布。
   用阶段 CPU 均值除以同阶段墙钟均值，可估算有效用核；例如比值约 1 表示平均占用一个核，
   不是整机 CPU 的 100%。不要用整机平均 CPU 较低推断单 tick 有余量。
@@ -137,6 +142,7 @@ build/performance/world_ability_benchmark --scenario homing \
 | `petal-powder` | 玩家数，每人装备五槽，正式非叠加规则只保留一份有效 Powder |
 | `petal-compass` / `petal-compass-super` | 玩家数，每人五槽 Ultra / Super Compass |
 | `petal-missile` | 玩家数，每人五槽 Common Missile，同时装备并按住攻击，测同步齐射 |
+| `petal-stick` | 玩家数，每人同步装备五槽 Common Stick，测同一 tick 内反复寻找召唤落点 |
 | `petal-eye-idle` / `petal-eye-search` / `petal-eye-chain` | 玩家数；每人一 Eye、一 Magic Leaf、三 Basic。不攻击 / 攻击但无目标 / 每人七个不会死亡的近处目标 |
 | `honey-idle` / `honey-search` | 同数量惰性地面 Basic / 真实放置 Honey 数，背景 Baby Ant 均在其范围外 |
 | `silverfish-carried` / `silverfish-search` | 持有 Garbage / 移除 Garbage 后搜寻的 Silverfish 数，均保留有效战斗目标 |
@@ -154,6 +160,9 @@ JSON 的 `operation` 区分 `step` 与 `evacuate`，CPU 是进程时间；
 样本数足够后再比较百分位，不应把三次样本的 P99 当作可靠尾延迟。
 
 Eye / Missile 建议 `--warmup 100 --ticks 200`，确保初次换装重装完成。
+Stick 使用 `--background 4000 --sources 8 --warmup 50 --ticks 350`，
+检查 `summons` 和 `maxActionsPerTick`，并用 `actionMaxMs` 观察低频召唤尖峰。
+计时期间至少要有一次全员五槽同时召唤成功。
 Eye 遵守非叠加规则并通过 Magic Leaf 提供真实法力；基准检查有效 Eye 数、剩余法力和放电事件。
 Silverfish 两臂必须保持战斗目标，否则不会进入寻袋路径；
 `silverfish-carried` 必须满足 `warmup + ticks < 330` 且不能使用 `--min-seconds`，

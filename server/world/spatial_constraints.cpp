@@ -26,8 +26,8 @@ WorldInstance::EntityQuery::EntityQuery(WorldInstance& world)
 
 WorldInstance::EntityQuery::~EntityQuery() { world_.entity_query_ = previous_; }
 
-void WorldInstance::EntityQuery::prepare() {
-  if (index_) return;
+const core::QuadTree& WorldInstance::EntityQuery::index() {
+  if (index_) return *index_;
   index_.emplace(world_.map_->bounds(), 16, 8);
   for (const auto& [entity, value] : world_.profiles_) {
     const auto* body = world_.store_.find(entity);
@@ -35,15 +35,15 @@ void WorldInstance::EntityQuery::prepare() {
     index_->insert(entity.slot, core::aabb_around(body->position, value.radius));
     maximum_radius_ = std::max(maximum_radius_, value.radius);
   }
+  return *index_;
 }
 
 void WorldInstance::EntityQuery::query(const core::Aabb& area, std::vector<std::size_t>& out) {
-  prepare();
-  index_->query(area, out);
+  index().query(area, out);
 }
 
 double WorldInstance::EntityQuery::maximum_radius() {
-  prepare();
+  (void)index();
   return maximum_radius_;
 }
 
@@ -77,12 +77,12 @@ core::QuadTree* WorldInstance::prepare_mob_placement(MobPlacementIndex* placemen
   }
   if (!placement->ready) {
     entity_index_.clear();
-    store_.for_each([&](const sim::Body& body) {
-      if (const auto* value = profile(body.id);
-          body.alive && value && blocks_body_overlap(*value)) {
-        entity_index_.insert(body.id.slot, core::aabb_around(body.position, value->radius));
+    for (const auto& [id, value] : profiles_) {
+      if (!blocks_body_overlap(value)) continue;
+      if (const auto* body = store_.find(id); body && body->alive) {
+        entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
       }
-    });
+    }
     placement->ready = true;
   }
   return &entity_index_;
@@ -153,7 +153,12 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
   // Sample once: the collision clearance and the resulting body's radius must
   // describe the same Rock or summoned unit.
   const double radius = sample_mob_radius(kind, rarity, radius_scale);
-  const auto point = free_near(position, radius, {}, index, kind == Mob::worm);
+  // A crowded summon may probe thousands of positions. Reuse the phase index
+  // for those probes. spawn_entity already refreshes it, so only pass a
+  // separate placement tree to spawn_mob_with_radius for explicit insertion.
+  const auto* blockers = index;
+  if (!blockers && entity_query_) blockers = &entity_query_->index();
+  const auto point = free_near(position, radius, {}, blockers, kind == Mob::worm);
   return point ? spawn_mob_with_radius(kind, rarity, *point, radius, index) : core::EntityId{};
 }
 

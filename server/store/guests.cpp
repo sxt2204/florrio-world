@@ -56,7 +56,10 @@ struct Statement {
 struct Transaction {
   sqlite3* db;
   bool committed{};
-  explicit Transaction(sqlite3* database) : db(database) { execute(db, "BEGIN IMMEDIATE"); }
+  enum class Mode { write, read };
+  explicit Transaction(sqlite3* database, Mode mode = Mode::write) : db(database) {
+    execute(db, mode == Mode::read ? "BEGIN" : "BEGIN IMMEDIATE");
+  }
   ~Transaction() {
     if (!committed) {
       sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr);
@@ -2255,6 +2258,39 @@ std::optional<std::string> Guests::account_by_public_id(const std::string& id) c
     if (core::sha256_hex("passkey-user/1:" + account) == id) return account;
   }
   return std::nullopt;
+}
+PublishProfiles Guests::publish_profiles(std::span<const std::string> accounts) const {
+  PublishProfiles profiles;
+  if (accounts.empty()) return profiles;
+  std::lock_guard lock(mutex_);
+  // Hold the WAL read lock once per batch. Release it before world projection
+  // or any transfer writes, and share a single roster among guild members.
+  Transaction snapshot(db_, Transaction::Mode::read);
+  Statement query(db_, "SELECT p.version,m.guild_id,g.tag,g.name FROM profiles p "
+                       "LEFT JOIN guild_members m ON m.account=p.account "
+                       "LEFT JOIN guild_invites i ON i.account=p.account AND "
+                       "i.expires_at>CAST(strftime('%s','now') AS INTEGER) "
+                       "LEFT JOIN guilds g ON g.id=i.guild_id WHERE p.account=?1");
+  std::map<std::string, std::shared_ptr<const Guild>> guilds;
+  for (const auto& account : accounts) {
+    auto& profile = profiles[account];
+    query.text(db_, 1, account);
+    if (query.step(db_) == SQLITE_ROW) {
+      profile.version = static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 0));
+      if (const auto id = column_text(query.value, 1); !id.empty()) {
+        auto [it, inserted] = guilds.try_emplace(id);
+        if (inserted) {
+          if (auto guild = read_guild(db_, id)) it->second = std::make_shared<Guild>(std::move(*guild));
+        }
+        profile.guild = it->second;
+      }
+      profile.invite_tag = column_text(query.value, 2);
+      profile.invite_name = column_text(query.value, 3);
+    }
+    check(sqlite3_reset(query.value), db_);
+  }
+  snapshot.commit();
+  return profiles;
 }
 std::optional<Guild> Guests::guild(const std::string& token) const {
   std::lock_guard lock(mutex_);

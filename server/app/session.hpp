@@ -13,6 +13,7 @@
 #include <array>
 #include <chrono>
 #include <deque>
+#include <exception>
 #include <map>
 #include <memory>
 #include <optional>
@@ -25,12 +26,19 @@
 
 namespace florr::app {
 class WorldRouter;
+class Session;
+class PublishViews;
 
 using Bytes = std::vector<std::uint8_t>;
 struct Result {
   std::vector<Bytes> frames;
   bool close{};
   std::string reason;
+};
+struct Publication {
+  Session* session;
+  Result result{};
+  std::exception_ptr error{};
 };
 enum class ProjectionStep : std::uint8_t {
   delta = 1,
@@ -190,6 +198,7 @@ class Sessions {
   bool commit_checkpoint(core::AccountId account, const world::CheckpointProgress& progress);
   void configure_rewards(world::WorldInstance& instance);
   void prepare_squads();
+  void publish(std::span<Publication> batch);
   PhaseDurations phases;
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
   bool commit_mob_defeat(const world::MobDefeat& defeat);
@@ -250,9 +259,12 @@ class Sessions {
   void accept_squad(LogicalSession& state);
   void match_squad(LogicalSession& state);
   void leave_squad(const std::string& identity);
-  std::vector<core::AccountId> guild_map_members(const LogicalSession& state) const;
-  LogicalSession::PendingProjection project_social(LogicalSession& state);
-  LogicalSession::PendingProjection project_guild_tags(LogicalSession& state);
+  std::vector<core::AccountId> guild_map_members(const LogicalSession& state,
+                                                const store::Guild* guild) const;
+  LogicalSession::PendingProjection project_social(LogicalSession& state,
+                                                   const store::PublishProfiles& profiles);
+  LogicalSession::PendingProjection project_guild_tags(LogicalSession& state,
+                                                       const store::PublishProfiles& profiles);
   void prune();
   std::shared_ptr<LogicalSession> create(const std::string& account_token);
   void bind_identity(LogicalSession& state, const std::string& identity);
@@ -286,6 +298,7 @@ class Session {
   bool prepare_rescue(Session& target);
 
  private:
+  friend class Sessions;
   Sessions& sessions_;
   wire::Codec codec_;
   std::shared_ptr<LogicalSession> state_;
@@ -295,9 +308,11 @@ class Session {
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
   Bytes encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
-                        std::span<const Bytes> records, std::span<const Bytes> commands = {});
-  Result tick_world();
-  Result tick_projection();
+                        std::span<const Bytes> records, std::span<const Bytes> commands = {},
+                        PhaseDurations* phases = nullptr);
+  void tick_world(Result& result, PhaseDurations& phases, PublishViews& views);
+  Result tick_projection(const store::PublishProfiles& profiles, bool& needs_world);
+  void finish_tick(Result& result, const store::PublishProfiles& profiles);
   Result resume_world();
   void append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick);
   void refresh_equipment();

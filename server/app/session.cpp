@@ -28,6 +28,29 @@ namespace content = world;
 namespace client_command = wire::protocol::client_command;
 namespace server_command = wire::protocol::server_command;
 namespace transport = wire::protocol::transport;
+
+// One map, one publish pass. Only selected entities are materialized, and
+// references remain stable while another observer extends the cache.
+class PublishViews {
+ public:
+  explicit PublishViews(const world::WorldInstance& world) : world_(world) {}
+
+  const world::WorldEntityView* find(core::EntityId id) {
+    if (id.slot >= slots_.size()) slots_.resize(id.slot + 1);
+    auto& slot = slots_[id.slot];
+    if (slot && slot->id == id) return slot;
+    auto value = world_.view(id);
+    if (!value) return nullptr;
+    slot = &entities_.emplace_back(std::move(*value));
+    return slot;
+  }
+
+ private:
+  const world::WorldInstance& world_;
+  std::deque<world::WorldEntityView> entities_;
+  std::vector<const world::WorldEntityView*> slots_;
+};
+
 namespace {
 // f482's native main-map table; this selector is distinct from resource kind.
 constexpr std::array<std::string_view, 5> main_maps{"garden", "desert", "ocean", "jungle", "hel"};
@@ -546,37 +569,36 @@ double world_interest_radius(const LogicalSession& state) {
   // authoritative scale for selection so Antennae never reveal an empty ring.
   return 4096 * (1 + state.world->player_stats(state.life).vision_delta);
 }
-std::vector<world::WorldEntityView> world_interest_entities(const LogicalSession& state,
-                                                         core::Vec2 center, PhaseDurations& phases) {
+std::vector<const world::WorldEntityView*> world_interest_entities(
+    const LogicalSession& state, core::Vec2 center, PhaseDurations& phases, PublishViews& views) {
   PhaseTimer timer{phases.aoi};
-  auto entities = state.world->entities_in_interest(center, world_interest_radius(state));
-  const auto interest_count = entities.size();
+  auto ids = state.world->interest_ids(center, world_interest_radius(state));
+  const auto interest_count = ids.size();
   // Native squad/guild minimap references need flower transforms beyond vision.
   for (const auto* accounts : {&state.squad_accounts, &state.guild_accounts}) {
     for (const auto account : *accounts) {
       const auto* player = state.world->players().find_account(account);
-      if (player && player->body.valid()) {
-        if (auto flower = state.world->view(player->body)) entities.push_back(std::move(*flower));
-      }
+      if (player && player->body.valid()) ids.push_back(player->body);
     }
   }
-  const bool added_flowers = entities.size() != interest_count;
-  std::erase_if(entities, [&](const auto& entity) {
-    return entity.kind == world::EntityKind::drop && entity.owner_life.valid() &&
-           entity.owner_life != state.life;
-  });
-  if (added_flowers) {
-    std::sort(entities.begin(), entities.end(),
-              [](const auto& first, const auto& second) { return first.id < second.id; });
-    entities.erase(
-        std::unique(entities.begin(), entities.end(),
-                    [](const auto& first, const auto& second) { return first.id == second.id; }),
-        entities.end());
+  if (ids.size() != interest_count) {
+    std::sort(ids.begin() + interest_count, ids.end());
+    std::inplace_merge(ids.begin(), ids.begin() + interest_count, ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+  }
+  std::vector<const world::WorldEntityView*> entities;
+  entities.reserve(ids.size());
+  for (auto id : ids) {
+    const auto* entity = views.find(id);
+    if (!entity) continue;
+    if (entity->kind == world::EntityKind::drop && entity->owner_life.valid() &&
+        entity->owner_life != state.life) continue;
+    entities.push_back(entity);
   }
   return entities;
 }
 std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations& phases,
-                                          bool include_region) {
+                                          bool include_region, PublishViews& views) {
   state.guild_tag_projection.clear();
   std::vector<Bytes> records;
   if (include_region) {
@@ -591,12 +613,12 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
   append_map_portals(state, records);
   const auto* player_body = player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto center = player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world_interest_entities(state, center, phases);
+  const auto entities = world_interest_entities(state, center, phases, views);
   // Allocate only entities actually selected for this view, before resolving
   // owner/source links. Reused lower slots can precede their spawning mob.
-  for (const auto& entity : entities) (void)handle_for(state, entity.id);
-  for (const auto& entity : entities) {
-    auto entity_records = world_entity_records(state, entity);
+  for (const auto* entity : entities) (void)handle_for(state, entity->id);
+  for (const auto* entity : entities) {
+    auto entity_records = world_entity_records(state, *entity);
     records.insert(records.end(), std::make_move_iterator(entity_records.begin()),
                    std::make_move_iterator(entity_records.end()));
   }
@@ -612,7 +634,8 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
   }
   return records;
 }
-std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& phases) {
+std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& phases,
+                                       PublishViews& views) {
   const auto* world = state.world;
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
@@ -621,7 +644,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;
   const auto player_position =
       player_body != nullptr ? player_body->position : world->spawn_point();
-  const auto entities = world_interest_entities(state, player_position, phases);
+  const auto entities = world_interest_entities(state, player_position, phases, views);
   records.reserve(entities.size() + 4);
   // Allocate handles for the entire view before emitting references between
   // entities. The interest query supplies unique entities in identity order.
@@ -632,19 +655,27 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
   std::vector<Projection> projections;
   projections.reserve(entities.size());
   std::vector<core::EntityId> newly_visible;
-  for (const auto& entity : entities) {
-    const auto last = state.last_entities.find(entity.id);
-    if (last == state.last_entities.end()) {
-      newly_visible.push_back(entity.id);
+  auto previous_entity = state.last_entities.begin();
+  auto wire_handle = state.wire_handles.begin();
+  for (const auto* entity : entities) {
+    const auto id = entity->id;
+    while (previous_entity != state.last_entities.end() && previous_entity->first < id) {
+      ++previous_entity;
     }
-    projections.push_back({handle_for(state, entity.id),
-                           last == state.last_entities.end() ? nullptr : &last->second});
+    while (wire_handle != state.wire_handles.end() && wire_handle->first < id) ++wire_handle;
+    const bool known = previous_entity != state.last_entities.end() && previous_entity->first == id;
+    auto* last = known ? &previous_entity->second : nullptr;
+    if (!last) newly_visible.push_back(id);
+    const bool reuse = wire_handle != state.wire_handles.end() && wire_handle->first == id &&
+                       id != state.body;
+    const auto handle = reuse ? wire_handle->second : handle_for(state, id);
+    projections.push_back({handle, last});
   }
   const auto entered_view = [&](core::EntityId id) {
     return std::binary_search(newly_visible.begin(), newly_visible.end(), id);
   };
   for (std::size_t i = 0; i < entities.size(); ++i) {
-    const auto& entity = entities[i];
+    const auto& entity = *entities[i];
     const auto [handle, last] = projections[i];
     if (!last) {
       auto added = world_entity_records(state, entity);
@@ -748,7 +779,8 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     if (last->position != entity.position ||
         last->projectile_attached != entity.projectile_attached ||
         !(last->projectile_offset == entity.projectile_offset) ||
-        wire_angle(*last) != wire_angle(entity)) {
+        ((last->facing != entity.facing || last->kind != entity.kind) &&
+         wire_angle(*last) != wire_angle(entity))) {
       const auto position = entity.projectile_attached ? entity.projectile_offset : entity.position;
       const wire::BasicEntity projected{handle,
                                         static_cast<float>(position.x),
@@ -780,7 +812,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
   // be walked together even while handles outside the view are retired.
   auto visible = entities.begin();
   for (auto it = state.wire_handles.begin(); it != state.wire_handles.end();) {
-    if (visible == entities.end() || visible->id != it->first) {
+    if (visible == entities.end() || (*visible)->id != it->first) {
       const auto cached = state.last_entities.find(it->first);
       auto retiring = state.retiring_entities.find(it->first);
       if (retiring == state.retiring_entities.end() && cached != state.last_entities.end() &&
@@ -1331,7 +1363,8 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       auto records = current_world_records(*state_);
       if (auto* world = state_->world;
           world != nullptr && state_->playing && state_->life.valid()) {
-        records = world_baseline_records(*state_, sessions_.phases, true);
+        PublishViews views(*state_->world);
+        records = world_baseline_records(*state_, sessions_.phases, true, views);
       }
       state_->world_tick = 1;
       state_->last_projection_tick = 1;
@@ -2114,13 +2147,15 @@ bool Session::prepare_rescue(Session& target) {
   return true;
 }
 Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
-                               std::span<const Bytes> records, std::span<const Bytes> commands) {
-  PhaseTimer timer{sessions_.phases.encoding};
+                               std::span<const Bytes> records, std::span<const Bytes> commands,
+                               PhaseDurations* phases) {
+  PhaseTimer timer{phases ? phases->encoding : sessions_.phases.encoding};
   return codec_.encode_server(wire::snapshot_frame(state_->epoch, tick, state_->request_ack,
                                                     deleted, records, commands));
 }
 
-Result Session::tick_world() {
+void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& views) {
+  auto& frames = result.frames;
   std::size_t retained_records{};
   std::size_t retained_bytes{};
   for (const auto& entry : state_->pending) {
@@ -2137,16 +2172,11 @@ Result Session::tick_world() {
   // one world-capacity-limited projection, regardless of receipt latency.
   if (state_->pending.size() >= 32 || retained_records >= 8192 ||
       retained_bytes >= 256 * 1024) {
-    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
-      throw std::runtime_error("World tick exhausted");
-    }
     const auto tick = ++state_->world_tick;
-    std::vector<Bytes> frames;
-    append_profile_update(frames, tick);
     const std::array<Bytes, 1> clock{world_clock_record()};
-    frames.push_back(encode_snapshot(tick, {}, clock));
+    frames.push_back(encode_snapshot(tick, {}, clock, {}, &phases));
     sent_ += frames.size();
-    return {std::move(frames), false, {}};
+    return;
   }
   auto* world = state_->world;
   std::vector<Bytes> records;
@@ -2262,7 +2292,7 @@ Result Session::tick_world() {
   if (!departing && player != nullptr &&
       std::as_const(*world).bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
-      records = world_baseline_records(*state_, sessions_.phases, state_->transfer_pending);
+      records = world_baseline_records(*state_, phases, state_->transfer_pending, views);
       if (state_->transfer_pending) {
         state_->receipt_floor = state_->world_tick + 1;
         commands.push_back(wire::warp_transition_command(false));
@@ -2270,7 +2300,7 @@ Result Session::tick_world() {
       state_->transfer_pending = false;
       state_->spawn_pending = false;
     } else {
-      records = world_delta_records(*state_, sessions_.phases);
+      records = world_delta_records(*state_, phases, views);
       deleted.insert(deleted.end(), state_->pending_deletions.begin(),
                      state_->pending_deletions.end());
       state_->pending_deletions.clear();
@@ -2299,12 +2329,7 @@ Result Session::tick_world() {
       }
     }
   }
-  if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
-    throw std::runtime_error("World tick exhausted");
-  }
   const auto tick = ++state_->world_tick;
-  std::vector<Bytes> frames;
-  append_profile_update(frames, tick);
   std::set<std::uint32_t> flashed;
   for (auto& pending : feedback_events) {
     if (!pending.handle) {
@@ -2351,7 +2376,7 @@ Result Session::tick_world() {
   records.push_back(world_clock_record());
   // Like the recordings, combat commands follow the entity block in the same
   // snapshot. Its tick tag suppresses effects when the projection is replayed.
-  frames.push_back(encode_snapshot(tick, deleted, records, commands));
+  frames.push_back(encode_snapshot(tick, deleted, records, commands, &phases));
   // Retained projections replay in their original tick order. Later full
   // records use a new generation, so even a delayed old delete cannot remove
   // a slot's new occupant in the original client.
@@ -2362,11 +2387,9 @@ Result Session::tick_world() {
     state_->pending.push_back({std::move(records), std::move(deleted), tick, std::move(commands)});
   }
   sent_ += frames.size();
-  return {std::move(frames), false, {}};
 }
 
 void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick) {
-  state_->profile_version = sessions_.guests_.profile_version(state_->identity);
   if (state_->profile_version == state_->sent_profile_version) return;
   std::vector<wire::ReliableCommand> commands;
   // An older, unacknowledged page must not hide newly committed drops.
@@ -2478,7 +2501,8 @@ Result Session::resume_world() {
       auto rebuilt = current_world_records(*state_);
       if (auto* world = state_->world;
           world != nullptr && state_->playing && !state_->fixture_mode) {
-        rebuilt = world_baseline_records(*state_, sessions_.phases, true);
+        PublishViews views(*state_->world);
+        rebuilt = world_baseline_records(*state_, sessions_.phases, true, views);
       }
       replay.push_back(wire::snapshot_frame(
           state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt,
@@ -2515,7 +2539,7 @@ bool Session::publishes() const {
   return identified_ && !closed_ && !state_->connections.empty() &&
          *state_->connections.begin() == connection_;
 }
-Result Session::tick_projection() {
+Result Session::tick_projection(const store::PublishProfiles& profiles, bool& needs_world) {
   // Only one socket publishes this group's ordered world stream. Other open
   // sockets still accept the client's round-robin reliable requests.
   if (!publishes()) {
@@ -2534,9 +2558,10 @@ Result Session::tick_projection() {
             false,
             {}};
   }
-  sync_world();
+  const auto& profile = profiles.at(state_->identity);
+  state_->profile_version = profile.version;
   state_->squad_accounts = sessions_.reward_squad(state_->account);
-  state_->guild_accounts = sessions_.guild_map_members(*state_);
+  state_->guild_accounts = sessions_.guild_map_members(*state_, profile.guild.get());
   if (state_->publisher_connection != connection_) {
     return resume_world();
   }
@@ -2572,7 +2597,13 @@ Result Session::tick_projection() {
     return {std::move(frames), false, {}};
   }
   if (state_->world != nullptr && state_->playing && !state_->fixture_mode) {
-    return tick_world();
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("World tick exhausted");
+    }
+    Result result;
+    append_profile_update(result.frames, state_->world_tick + 1);
+    needs_world = true;
+    return result;
   }
   if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
     disconnect();
@@ -2607,11 +2638,103 @@ Result Session::tick_projection() {
   return {std::move(frames), false, {}};
 }
 Result Session::tick() {
-  auto result = tick_projection();
-  if (result.close || !publishes() || !sessions_.current(state_)) return result;
+  Publication publication{this};
+  sessions_.publish({&publication, 1});
+  if (publication.error) std::rethrow_exception(publication.error);
+  return std::move(publication.result);
+}
+
+void Sessions::publish(std::span<Publication> batch) {
+  // Finish transfers and their persistence before reading the profile snapshot.
+  // Only the elected publisher can mutate a logical group's projection.
+  std::vector<std::string> accounts;
+  accounts.reserve(batch.size());
+  for (auto& item : batch) {
+    auto& session = *item.session;
+    if (!session.publishes() || !current(session.state_)) continue;
+    try {
+      session.sync_world();
+      accounts.push_back(session.state_->identity);
+    } catch (...) {
+      item.error = std::current_exception();
+    }
+  }
+  store::PublishProfiles profiles;
+  const auto read_start = TimingWindow::Clock::now();
+  try {
+    profiles = guests_.publish_profiles(accounts);
+  } catch (...) {
+    // A failed batch read must not disconnect unrelated players.
+    for (auto& item : batch) {
+      auto& session = *item.session;
+      if (item.error || !session.publishes() || !current(session.state_)) continue;
+      try {
+        profiles.merge(guests_.publish_profiles({&session.state_->identity, 1}));
+      } catch (...) {
+        item.error = std::current_exception();
+      }
+    }
+  }
+  phases.profile_read += TimingWindow::Clock::now() - read_start;
+  struct Group {
+    PhaseDurations phases;
+    std::vector<Publication*> members;
+  };
+  std::map<world::WorldInstance*, Group> groups;
+  for (auto& item : batch) {
+    if (item.error) continue;
+    try {
+      bool needs_world{};
+      item.result = item.session->tick_projection(profiles, needs_world);
+      if (needs_world) groups[item.session->active_world()].members.push_back(&item);
+    } catch (...) {
+      item.error = std::current_exception();
+    }
+  }
+
+  // A map's lazy interest grid and input queue have one owner. Connections
+  // on different maps share neither codec state nor projection caches.
+  std::vector<std::function<void()>> jobs;
+  for (auto& [world, group] : groups) {
+    jobs.emplace_back([world, &group] {
+      PublishViews views(*world);
+      for (auto* item : group.members) {
+        try {
+          item->session->tick_world(item->result, group.phases, views);
+        } catch (...) {
+          item->error = std::current_exception();
+        }
+      }
+    });
+  }
+  {
+    PhaseTimer timer{phases.world_projection};
+    if (router_) {
+      router_->project(jobs);
+    } else {
+      for (const auto& job : jobs) job();
+    }
+  }
+  for (const auto& [world, group] : groups) {
+    phases.aoi += group.phases.aoi;
+    phases.encoding += group.phases.encoding;
+  }
+  // Social state spans maps and references the newly allocated flower handles.
+  for (auto& item : batch) {
+    if (item.error) continue;
+    try {
+      item.session->finish_tick(item.result, profiles);
+    } catch (...) {
+      item.error = std::current_exception();
+    }
+  }
+}
+
+void Session::finish_tick(Result& result, const store::PublishProfiles& profiles) {
+  if (result.close || !publishes() || !sessions_.current(state_)) return;
   // Respect the same bounded projection credit as the world. Slow consumers
   // retain an ordered backlog; roster state is recomputed when credit returns.
-  if (state_->pending.size() >= 32) return result;
+  if (state_->pending.size() >= 32) return;
   const auto append = [&](LogicalSession::PendingProjection projection) {
     if (projection.commands.empty() && projection.records.empty() && projection.deleted.empty()) return;
     if (state_->world_tick >= std::numeric_limits<std::uint32_t>::max() - 1) {
@@ -2629,12 +2752,11 @@ Result Session::tick() {
     ++sent_;
   };
   // Name tags target map-owned flower handles and retire with world records.
-  append(sessions_.project_guild_tags(*state_));
-  if (result.close || state_->pending.size() >= 32) return result;
-  auto social = sessions_.project_social(*state_);
+  append(sessions_.project_guild_tags(*state_, profiles));
+  if (result.close || state_->pending.size() >= 32) return;
+  auto social = sessions_.project_social(*state_, profiles);
   social.social = true;
   append(std::move(social));
-  return result;
 }
 Result Session::notice(std::string message) {
   if (!publishes()) {

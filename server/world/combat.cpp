@@ -935,7 +935,7 @@ void WorldInstance::refresh_web_slow() {
     const auto* body = store_.find(entity);
     if (!body || !body->alive) continue;
     if (!indexed) {
-      rebuild_index();
+      rebuild_index(/*bodies_only=*/true);
       indexed = true;
     }
     const double radius = std::max(web.effect_radius, web.radius);
@@ -1053,7 +1053,7 @@ void WorldInstance::update_ground_petals(double dt) {
     const auto area = core::aabb_around(body->position, radius);
     if (area.valid() && area.intersects(entity_index_.bounds())) {
       if (!indexed) {
-        rebuild_index();
+        rebuild_index(/*bodies_only=*/true);
         indexed = true;
       }
       entity_index_.query(area, candidates);
@@ -2327,17 +2327,24 @@ void WorldInstance::apply_health_changes() {
 }
 
 void WorldInstance::settle_deaths() {
+  // Damage from death effects is queued for the next health pass. Snapshot
+  // only depleted IDs in slot order and recheck them after earlier removals.
+  std::vector<core::EntityId> depleted;
+  for (const auto& [id, value] : profiles_) {
+    if (value.health <= 0) depleted.push_back(id);
+  }
+  if (depleted.empty()) return;
+  EntityQuery targets(*this);
   bool relationships_ready{};
   std::map<core::EntityId, std::vector<core::EntityId>> shared_segments;
   std::map<core::EntityId, std::vector<core::EntityId>> followers;
-  for (const auto& snapshot : store_.snapshot()) {
-    auto* body = store_.find(snapshot.id);
-    const auto* value = profile(snapshot.id);
+  for (const auto id : depleted) {
+    auto* body = store_.find(id);
+    const auto* value = profile(id);
     if (!body || !body->alive || !value || value->health > 0) {
       continue;
     }
     const auto kind = value->kind;
-    const auto id = body->id;
     const auto life = body->life;
     const auto position = body->position;
 

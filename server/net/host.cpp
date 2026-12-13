@@ -73,6 +73,7 @@ struct Host {
   florr::app::TimingWindow tick_timings, publish_timings;
   florr::app::LoopTimings loop_timings;
   florr::app::TimingWindow database_timings, aoi_timings, encoding_timings;
+  florr::app::TimingWindow profile_read_timings, world_projection_timings, delivery_timings;
   const florr::app::StartupIdentity& startup;
   florr::core::Intervals intervals;
   florr::net::DevAccess dev;
@@ -187,14 +188,23 @@ struct Host {
       }
       publish_elapsed %= intervals.publish;
       const auto publish_start = std::chrono::steady_clock::now();
-      const auto snapshot = connections;
-      for (const auto& connection : snapshot) {
+      std::vector<std::shared_ptr<Connection>> publishers;
+      std::vector<florr::app::Publication> batch;
+      for (const auto& connection : connections) {
         if (!connection->upgraded || connection->latency || connection->stopped ||
-            connection->closing) {
+            connection->closing || !connection->app.publishes()) {
           continue;
         }
+        publishers.push_back(connection);
+        batch.push_back({&connection->app});
+      }
+      sessions.publish(batch);
+      const auto delivery_start = std::chrono::steady_clock::now();
+      for (std::size_t i = 0; i < batch.size(); ++i) {
+        const auto& connection = publishers[i];
         try {
-          connection->deliver(connection->app.tick());
+          if (batch[i].error) std::rethrow_exception(batch[i].error);
+          connection->deliver(std::move(batch[i].result));
         } catch (const std::exception&) {
           ++projection_failures;
           connection->deliver({{}, true, "World projection failed"});
@@ -202,6 +212,9 @@ struct Host {
       }
       const auto publish_end = std::chrono::steady_clock::now();
       publish_timings.record(publish_end - publish_start, publish_end);
+      profile_read_timings.record(sessions.phases.profile_read, publish_end);
+      world_projection_timings.record(sessions.phases.world_projection, publish_end);
+      delivery_timings.record(publish_end - delivery_start, publish_end);
       aoi_timings.record(sessions.phases.aoi, publish_end);
       encoding_timings.record(sessions.phases.encoding, publish_end);
       loop_timings.record_cycle(tick_start, std::chrono::steady_clock::now());
@@ -519,9 +532,13 @@ void Connection::start() {
                   const auto now = std::chrono::steady_clock::now();
                   const auto step = std::chrono::nanoseconds(host.intervals.simulation_step);
                   const auto publish = std::chrono::nanoseconds(host.intervals.publish);
-                  florr::app::PhaseSummary phases{host.database_timings.summarize(step, now),
-                                                  host.aoi_timings.summarize(publish, now),
-                                                  host.encoding_timings.summarize(publish, now), {}};
+                  florr::app::PhaseSummary phases{
+                      host.database_timings.summarize(step, now),
+                      host.aoi_timings.summarize(publish, now),
+                      host.encoding_timings.summarize(publish, now), {},
+                      host.profile_read_timings.summarize(publish, now),
+                      host.world_projection_timings.summarize(publish, now),
+                      host.delivery_timings.summarize(publish, now)};
                   for (const auto& [route, timing] : host.router.map_timings()) {
                     phases.maps.emplace(route, timing.summarize(step, now));
                   }

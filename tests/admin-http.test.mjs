@@ -417,7 +417,7 @@ test('admin performance measures actual tick/publish cadences and reuses host CP
     assert.equal(result.maps.garden.samples - (before.maps.garden?.samples ?? 0), 10);
     assert.ok(result.maps.garden.maxMs <= result.tick.maxMs);
     assert.equal(result.databaseCallbacks.samples - before.databaseCallbacks.samples, 10);
-    for (const phase of ['aoi', 'snapshotEncoding']) {
+    for (const phase of ['aoi', 'snapshotEncoding', 'publishProfileRead', 'worldProjection', 'delivery']) {
       assert.equal(result[phase].samples - before[phase].samples, 4);
       assert.ok(result[phase].maxMs <= result.publish.maxMs);
     }

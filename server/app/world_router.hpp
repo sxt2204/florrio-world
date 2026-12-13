@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -63,6 +64,8 @@ class WorldRouter {
   // The authenticated start-page session checks discovery and idle state.
   bool select_start_map(core::AccountId account, const std::string& map);
   void step(double dt);
+  // One independent projection job per active map, joined before delivery.
+  void project(std::span<const std::function<void()>> jobs);
   [[nodiscard]] const auto& map_timings() const { return map_timings_; }
   // External handlers may run while other maps are simulating. Apply their
   // level changes only after the barrier, before transfers and projection.

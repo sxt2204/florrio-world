@@ -62,6 +62,36 @@ class WorldRouter::Workers {
       }
       throw;
     }
+    run(std::move(jobs), dt);
+    for (const auto& job : jobs_) {
+      job->instance->set_callback_dispatcher({});
+      job->timing->record(job->elapsed);
+    }
+    check_errors();
+  }
+
+  void project(std::span<const std::function<void()>> tasks) {
+    std::vector<std::unique_ptr<Job>> jobs;
+    for (const auto& task : tasks) {
+      auto job = std::make_unique<Job>();
+      job->projection = task;
+      jobs.push_back(std::move(job));
+    }
+    run(std::move(jobs), 0);
+    check_errors();
+  }
+
+ private:
+  struct Job {
+    world::WorldInstance* instance{};
+    TimingWindow* timing{};
+    TimingWindow::Clock::duration elapsed{};
+    std::function<void()> projection, callback;
+    std::exception_ptr callback_error, error;
+    bool waiting{}, done{};
+  };
+
+  void run(std::vector<std::unique_ptr<Job>> jobs, double dt) {
     {
       std::lock_guard lock(mutex_);
       jobs_ = std::move(jobs);
@@ -69,7 +99,6 @@ class WorldRouter::Workers {
       dt_ = dt;
     }
     work_ready_.notify_all();
-    std::exception_ptr error;
     // Drain in map order, including when a step fails. No worker may outlive
     // this call, and external effects keep the serial router's ordering.
     for (const auto& job : jobs_) {
@@ -92,28 +121,13 @@ class WorldRouter::Workers {
         job->waiting = false;
         callback_done_.notify_all();
       }
-      if (!error && job->error) {
-        error = job->error;
-      }
-    }
-    for (const auto& job : jobs_) {
-      job->instance->set_callback_dispatcher({});
-    }
-    for (const auto& job : jobs_) job->timing->record(job->elapsed);
-    if (error) {
-      std::rethrow_exception(error);
     }
   }
-
- private:
-  struct Job {
-    world::WorldInstance* instance{};
-    TimingWindow* timing{};
-    TimingWindow::Clock::duration elapsed{};
-    std::function<void()> callback;
-    std::exception_ptr callback_error, error;
-    bool waiting{}, done{};
-  };
+  void check_errors() const {
+    for (const auto& job : jobs_) {
+      if (job->error) std::rethrow_exception(job->error);
+    }
+  }
   void work() {
     for (;;) {
       std::unique_lock lock(mutex_);
@@ -127,7 +141,8 @@ class WorldRouter::Workers {
       std::exception_ptr error;
       const auto started = TimingWindow::Clock::now();
       try {
-        job.instance->step(dt);
+        if (job.projection) job.projection();
+        else job.instance->step(dt);
       } catch (...) {
         error = std::current_exception();
       }
@@ -182,6 +197,14 @@ WorldRouter::WorldRouter(world::WorldInstance& primary,
 WorldRouter::~WorldRouter() = default;
 std::size_t WorldRouter::worker_threads() const {
   return workers_ ? workers_->size() : 0;
+}
+void WorldRouter::project(std::span<const std::function<void()>> jobs) {
+  if (stepping_) throw std::logic_error("Projection during simulation");
+  if (workers_ && jobs.size() > 1) {
+    workers_->project(jobs);
+  } else {
+    for (const auto& job : jobs) job();
+  }
 }
 void WorldRouter::register_map(std::shared_ptr<const world::GardenMap> map) {
   if (!map || map->map_id().empty() || maps_.contains(map->map_id())) {

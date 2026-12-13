@@ -367,7 +367,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     clients.push_back(std::make_unique<Client>(sessions, guests, destination, opts, i));
     ++world_loads[router.find_world(destination)->id()].initial_players;
   }
-  std::vector<app::Result> projections;
+  std::vector<app::Publication> projections;
   projections.reserve(opts.players);
   std::uint64_t respawns{}, alive_samples{}, publishes{}, admission_retries{};
   core::Nanoseconds publish_elapsed{};
@@ -432,14 +432,16 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     if (publish) {
       publish_elapsed %= identity.intervals.publish;
       for (auto& client : clients) {
-        projections.push_back(client->session.tick());
+        projections.push_back({&client->session});
       }
+      sessions.publish(projections);
     }
     const auto projection_cpu_end = std::clock();
     const auto projection_end = Clock::now();
     for (std::size_t i = 0; i < clients.size(); ++i) {
       if (publish) {
-        clients[i]->observe(projections[i]);
+        if (projections[i].error) std::rethrow_exception(projections[i].error);
+        clients[i]->observe(projections[i].result);
         clients[i]->acknowledge();
       }
       receive_time += clients[i]->receive_elapsed;

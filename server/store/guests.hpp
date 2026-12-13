@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -217,6 +219,12 @@ struct Guild {
   std::string id, name, tag, motd, leader;
   std::vector<GuildMember> members;
 };
+struct PublishProfile {
+  std::uint64_t version{};
+  std::shared_ptr<const Guild> guild;
+  std::string invite_tag, invite_name;
+};
+using PublishProfiles = std::map<std::string, PublishProfile>;
 struct SocialResult {
   bool committed{};
   std::string error;
@@ -307,6 +315,7 @@ class Guests {
   [[nodiscard]] std::string name(const std::string& token) const;
   NameResult set_name(const std::string& token, const std::string& name);
   [[nodiscard]] std::uint64_t profile_version(const std::string& token) const;
+  [[nodiscard]] PublishProfiles publish_profiles(std::span<const std::string> accounts) const;
   [[nodiscard]] std::uint64_t pickup_count() const;
   // Notifications are available only after the inventory and operation commit.
   [[nodiscard]] std::vector<PickupOutbox> pending_pickups(const std::string& token,

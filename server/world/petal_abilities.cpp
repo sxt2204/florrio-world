@@ -163,10 +163,13 @@ void WorldInstance::update_petals(double dt) {
   // once so ordinary petal attraction never scans all world entities per petal.
   core::QuadTree attraction_index(map_->bounds(), 16, 8);
   if (!petal_slots_.empty()) {
+    auto brain = mob_brains_.cbegin();
     for (const auto& [id, candidate] : profiles_) {
-      if (!can_attract_petals(candidate) || mob_underground(id)) {
-        continue;
-      }
+      if (!can_attract_petals(candidate)) continue;
+      while (brain != mob_brains_.cend() && brain->first < id) ++brain;
+      const bool underground = brain != mob_brains_.cend() && brain->first == id
+          ? brain->second.underground : candidate.mob == Mob::worm;
+      if (underground) continue;
       if (const auto* body = store_.find(id); body && body->alive) {
         attraction_index.insert(id.slot, core::aabb_around(body->position, candidate.radius));
       }
@@ -650,30 +653,22 @@ void WorldInstance::update_petals(double dt) {
         double missing = missing_health(player->body, *owner_profile);
         if (missing > 0) heal_target = player->body;
         const double radius = behavior_value.param("searchRadius", 220);
-        const bool share_healing = map_->map_id() != "hel" && map_->map_id() != "rift" &&
-                                   !(flower_appearance(slot.owner_life) & 512u);
-        for (const auto& [account, other] : players_.records()) {
-          (void)account;
-          if (heal_target == player->body || !share_healing ||
-              other.phase != sim::PlayerPhase::alive || other.life == slot.owner_life ||
-              (flower_appearance(other.life) & 512u)) {
-            continue;
-          }
-          const auto* other_body = store_.find(other.body);
-          const auto* other_profile = profile(other.body);
-          if (!other_body || !other_profile) {
-            continue;
-          }
-          if ((other_body->position - owner->position).length() > radius) {
-            continue;
-          }
-          const double current_missing = missing_health(other.body, *other_profile);
-          if (current_missing <= 0) {
-            continue;
-          }
-          if (current_missing > missing) {
-            missing = current_missing;
-            heal_target = other.body;
+        if (!heal_target.valid() && map_->map_id() != "hel" && map_->map_id() != "rift" &&
+            !(flower_appearance(slot.owner_life) & 512u)) {
+          for (const auto& [account, other] : players_.records()) {
+            (void)account;
+            if (other.phase != sim::PlayerPhase::alive || other.life == slot.owner_life) continue;
+            const auto* other_body = store_.find(other.body);
+            if (!other_body || (other_body->position - owner->position).length() > radius) continue;
+            const auto* other_profile = profile(other.body);
+            if (!other_profile || other_profile->health >= other_profile->max_health) continue;
+            const double current_missing = missing_health(other.body, *other_profile);
+            // Appearance scans equipped slots. Only a better candidate needs
+            // the Corruption check, after range and pending heals are known.
+            if (current_missing > missing && !(flower_appearance(other.life) & 512u)) {
+              missing = current_missing;
+              heal_target = other.body;
+            }
           }
         }
         if (!heal_target.valid()) {

@@ -113,6 +113,7 @@ w::Petal petal_kind(std::string_view scenario) {
   if (scenario == "petal-clay") return w::Petal::clay;
   if (scenario == "petal-cog") return w::Petal::cog;
   if (scenario == "petal-missile") return w::Petal::missile;
+  if (scenario == "petal-stick") return w::Petal::stick;
   if (scenario == "petal-eye-idle" || scenario == "petal-eye-search" ||
       scenario == "petal-eye-chain") return w::Petal::magic_eye;
   throw std::invalid_argument("Unknown petal scenario");
@@ -214,7 +215,8 @@ void run(const Options& opts) {
     const auto kind = petal_kind(opts.scenario);
     const auto rarity = opts.scenario == "petal-compass-super" ? w::Rarity::super
         : kind == w::Petal::compass ? w::Rarity::ultra : w::Rarity::common;
-    const bool synchronized = kind == w::Petal::magic_eye || kind == w::Petal::missile;
+    const bool synchronized = kind == w::Petal::magic_eye || kind == w::Petal::missile ||
+                              kind == w::Petal::stick;
     w::Loadout loadout{};
     for (std::size_t slot = 0; slot < 5; ++slot) loadout[slot] = {kind, rarity};
     if (kind == w::Petal::magic_eye) {
@@ -361,7 +363,7 @@ void run(const Options& opts) {
   const auto cpu_at = std::clock();
   double cpu_ms{};
   std::size_t minimum_entities = expected_entities, maximum_entities = expected_entities;
-  std::size_t action_ticks{}, lightning_arcs{}, launches{}, maximum_actions{};
+  std::size_t action_ticks{}, lightning_arcs{}, launches{}, summons{}, maximum_actions{};
   double action_ms{}, action_cpu_ms{}, maximum_action_ms{};
   do {
     if (opts.scenario == "expire" && (opts.warmup > 0 || !samples.empty())) add_projectiles();
@@ -378,6 +380,7 @@ void run(const Options& opts) {
          event->tick == world.tick(); ++event) {
       if (event->type == "lightning-arc") { ++lightning_arcs; ++actions; }
       if (event->type == "projectile-launched") { ++launches; ++actions; }
+      if (event->type == "petal-summon") { ++summons; ++actions; }
     }
     if (actions) {
       ++action_ticks;
@@ -386,7 +389,8 @@ void run(const Options& opts) {
       maximum_action_ms = std::max(maximum_action_ms, samples.back());
       maximum_actions = std::max(maximum_actions, actions);
     }
-    if (opts.scenario != "petal-missile" && world.bodies().size() != expected_entities) {
+    if (opts.scenario != "petal-missile" && opts.scenario != "petal-stick" &&
+        world.bodies().size() != expected_entities) {
       throw std::runtime_error("Fixture entity count changed during measurement");
     }
   } while (samples.size() < opts.ticks ||
@@ -439,6 +443,9 @@ void run(const Options& opts) {
   if (opts.scenario == "petal-missile" && launches == 0) {
     throw std::runtime_error("Missile fixture did not launch");
   }
+  if (opts.scenario == "petal-stick" && maximum_actions != opts.sources * 5) {
+    throw std::runtime_error("Stick fixture did not summon a full wave during measurement");
+  }
   if ((opts.scenario == "silverfish-carried" && carried_garbage != opts.sources) ||
       (opts.scenario == "silverfish-search" && carried_garbage != 0) ||
       (opts.scenario == "honey-search" && placed_honey != opts.sources)) {
@@ -464,7 +471,8 @@ void run(const Options& opts) {
             << ",\"minEntities\":" << minimum_entities << ",\"maxEntities\":" << maximum_entities
             << ",\"carriedGarbage\":" << carried_garbage << ",\"activeEyes\":" << active_eyes
             << ",\"placedHoney\":" << placed_honey << ",\"lightningArcs\":" << lightning_arcs
-            << ",\"launches\":" << launches << ",\"actionTicks\":" << action_ticks
+            << ",\"launches\":" << launches << ",\"summons\":" << summons
+            << ",\"actionTicks\":" << action_ticks
             << ",\"maxActionsPerTick\":" << maximum_actions
             << ",\"actionMeanMs\":" << (action_ticks ? action_ms / action_ticks : 0)
             << ",\"actionCpuMeanMs\":" << (action_ticks ? action_cpu_ms / action_ticks : 0)

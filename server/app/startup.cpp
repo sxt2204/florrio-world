@@ -301,6 +301,9 @@ std::string performance_record(const HealthMetrics& metrics, const TimingSummary
          ",\"tickInterval\":" + timing_record(loop.tick_interval) +
          ",\"scheduleDelay\":" + timing_record(loop.schedule_delay) +
          ",\"databaseCallbacks\":" + timing_record(phases.database) +
+         ",\"publishProfileRead\":" + timing_record(phases.profile_read) +
+         ",\"worldProjection\":" + timing_record(phases.world_projection) +
+         ",\"delivery\":" + timing_record(phases.delivery) +
          ",\"aoi\":" + timing_record(phases.aoi) + ",\"snapshotEncoding\":" +
          timing_record(phases.encoding) + ",\"maps\":{" + maps + "}}";
 }

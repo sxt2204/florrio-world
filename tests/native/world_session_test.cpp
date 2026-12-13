@@ -738,24 +738,41 @@ void player_face_visibility(const std::filesystem::path& path) {
             }), "Other player did not receive the flower's expression and gaze");
   };
   check_face(0, 0);
+  const auto publish_both = [&] {
+    world.step(0.05);
+    app::Publication batch[]{{&actor.session}, {&observer.session}};
+    sessions.publish(batch);
+    for (const auto& item : batch) {
+      if (item.error) std::rethrow_exception(item.error);
+    }
+    actor.observe(batch[0].result);
+    observer.observe(batch[1].result);
+    actor.receipt(actor.tick);
+    observer.receipt(observer.tick);
+  };
+  const auto* flower = world.bodies().find(body);
+  world.spawn_drop(w::Petal::basic, w::Rarity::common, flower->position + core::Vec2{200, 0},
+                   flower->life, 17);
   actor.send(requests({{2, client_command::input, input(1.57079632679f, 100, 5)}}));
-  advance(world, actor);
-  observer.publish();
+  publish_both();
+  const auto private_drop = [](const auto& entry) {
+    return entry.second.drop && entry.second.drop_count == 17;
+  };
+  require(std::ranges::any_of(actor.entities, private_drop) &&
+              std::ranges::none_of(observer.entities, private_drop),
+          "Shared interest views leaked or suppressed a private drop");
   check_face(1, 64);
   const auto stopped = world.bodies().find(body)->position;
   actor.send(requests({{3, client_command::input, input(1.57079632679f, 0, 6)}}));
-  advance(world, actor);
-  observer.publish();
+  publish_both();
   require(world.bodies().find(body)->position == stopped,
           "Stationary expression test unexpectedly moved the player");
   check_face(2, 64);
   actor.send(requests({{4, client_command::input, input(3.14159265359f, 100, 7)}}));
-  advance(world, actor);
-  observer.publish();
+  publish_both();
   check_face(3, 128);
   actor.send(requests({{5, client_command::input, input(3.14159265359f, 0, 4)}}));
-  advance(world, actor);
-  observer.publish();
+  publish_both();
   check_face(0, 128);
 }
 

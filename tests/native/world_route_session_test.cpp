@@ -547,15 +547,25 @@ int main() {
       resumed.tick();
       check(destination->players().find_account(account)->phase == florr::sim::PlayerPhase::alive,
             "A leave queued before the first join deleted the eventual Ready");
-      resumed.send(request(7, client_command::leave_run));
-      resumed.send(request(8, client_command::select_map, {0}));
-
       Client visitor(sessions);
       const auto visiting_token = guests.identify("").token;
       visitor.hello(visiting_token);
       visitor.send(request(1, client_command::ready, {1}));
       router.step(0.05);
-      visitor.tick();
+      check(visitor.session.active_world() == &garden && resumed.session.active_world() == destination,
+            "Batch fixture requires two active maps");
+      app::Publication batch[]{{&resumed.session}, {&visitor.session}};
+      sessions.publish(batch);
+      for (const auto& item : batch) {
+        if (item.error) std::rethrow_exception(item.error);
+      }
+      resumed.consume(batch[0].result);
+      visitor.consume(batch[1].result);
+      check(!resumed.decoded.empty() && !visitor.decoded.empty() &&
+                visitor.state().at("life").as_integer() > 0,
+            "Parallel publication lost a map's baseline or delta");
+      resumed.send(request(7, client_command::leave_run));
+      resumed.send(request(8, client_command::select_map, {0}));
       const auto before_visit = guests.profile_version(visiting_token);
       const auto first_visit = core::parse_json(
           visitor.session.request_transfer("desert", "", "first-visit-home"));

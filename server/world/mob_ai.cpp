@@ -344,19 +344,23 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     auto& released = brain.summons_released[Mob::fire_ant_soldier];
     if (!triggered) {
       const double reach = brain.behavior->mechanic("triggerRadius", 300);
-      for (const auto& [candidate_id, candidate] : profiles_) {
-        const auto* candidate_body = store_.find(candidate_id);
-        if ((candidate.kind != EntityKind::player &&
-             !(candidate.kind == EntityKind::mob && candidate.owner.valid())) ||
-            candidate.health <= 0 || !candidate_body || !candidate_body->alive ||
-            (candidate_body->position - origin).length() > reach + candidate.radius) continue;
+      std::vector<std::size_t> nearby;
+      entity_query_->query(core::aabb_around(origin, reach), nearby);
+      for (const auto slot : nearby) {
+        const auto* candidate_body = store_.find_slot(slot);
+        if (!candidate_body || !candidate_body->alive) continue;
+        const auto* candidate = profile(candidate_body->id);
+        if (!candidate || (candidate->kind != EntityKind::player &&
+             !(candidate->kind == EntityKind::mob && candidate->owner.valid())) ||
+            candidate->health <= 0 ||
+            (candidate_body->position - origin).length() > reach + candidate->radius) continue;
         triggered = 1;
         brain.home_radius = mob.radius;
         mob.radius *= brain.behavior->mechanic("triggeredRadiusScale", 0.5);
         mob.display_radius = mob.radius;
         brain.summon_timer = elapsed_ + brain.behavior->mechanic("soldierReleaseInterval", 0.05);
         record("mob-burrow-trigger", entity, mob.owner_life, origin, mob.radius,
-               "finite-fire-ant-swarm", candidate_id);
+               "finite-fire-ant-swarm", candidate_body->id);
         // The current English wiki gives 5%; a single recording cannot infer it.
         if (rng_.unit(core::RngStream::ecology) <
             brain.behavior->mechanic("diggerSpawnChance", 0.05)) {
@@ -1409,6 +1413,23 @@ void WorldInstance::update_mobs(double dt) {
   for (const auto egg : hatchlings) {
     hatch_ant_egg(egg, &placement);
   }
+  // Player bodies and profiles survive the AI pass. Keep account order for
+  // equal-distance targets and read live health/status when testing a lock.
+  struct PlayerTarget {
+    const sim::Body* body;
+    const EntityProfile* profile;
+    double visibility;
+  };
+  std::vector<PlayerTarget> player_targets;
+  for (const auto& [account, player] : players_.records()) {
+    (void)account;
+    if (player.phase != sim::PlayerPhase::alive) continue;
+    const auto* body = store_.find(player.body);
+    const auto* flower = profile(player.body);
+    if (body && flower) {
+      player_targets.push_back({body, flower, player_stats(body->life).aggro_multiplier});
+    }
+  }
   std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
   std::vector<core::EntityId> summoned_targets;
   std::vector<core::EntityId> non_mecha_targets;
@@ -1729,7 +1750,7 @@ void WorldInstance::update_mobs(double dt) {
       }
     }
     if (!target && can_aggro &&
-        (!players_.records().empty() || !summoned_targets.empty() ||
+        (!player_targets.empty() || !summoned_targets.empty() ||
          (mob.mob == Mob::mecha_flower && !non_mecha_targets.empty())) &&
         (value.aggro == MobAggro::aggressive || brain.aggro ||
          (value.mechanics.contains("sightAggroMinRarity") &&
@@ -1738,49 +1759,38 @@ void WorldInstance::update_mobs(double dt) {
       double best = std::numeric_limits<double>::infinity();
       const double radius = aggro_radius();
       const double target_radius_factor = value.mechanic("aggroIncludesTargetRadius", 0);
-      auto consider = [&](core::EntityId candidate_id) {
-        const auto* candidate = store_.find(candidate_id);
-        const auto* candidate_profile = profile(candidate_id);
-        if (!candidate || !candidate->alive || !candidate_profile ||
-            candidate_profile->health <= 0) {
-          return;
-        }
-        const double distance = (candidate->position - body->position).length() -
-                                candidate_profile->radius * target_radius_factor;
-        const double visibility = candidate_profile->kind == EntityKind::player
-            ? player_stats(candidate->life).aggro_multiplier : 1.0;
+      const auto consider = [&](const sim::Body& candidate, const EntityProfile& target_profile,
+                                double visibility) {
+        if (!candidate.alive || target_profile.health <= 0) return;
+        const double distance = (candidate.position - body->position).length() -
+                                target_profile.radius * target_radius_factor;
         if (distance < radius * visibility && distance < best &&
-            visible_target(candidate_id, *candidate_profile)) {
+            visible_target(candidate.id, target_profile)) {
           best = distance;
-          brain.target = candidate_id;
+          brain.target = candidate.id;
           brain.aggro = true;
           brain.memory_until = elapsed_ + aggro_memory;
         }
       };
-      for (const auto& [account, player] : players_.records()) {
-        (void)account;
-        if (player.phase != sim::PlayerPhase::alive) {
-          continue;
-        }
-        consider(player.body);
+      for (const auto& player : player_targets) {
+        consider(*player.body, *player.profile, player.visibility);
       }
       if (!summoned_targets.empty() ||
           (mob.mob == Mob::mecha_flower && !non_mecha_targets.empty())) {
         const double query_radius = radius +
             std::max(0.0, target_radius_factor - 1) * targets.maximum_radius();
         targets.query(core::aabb_around(body->position, query_radius), nearby_targets);
-        for (const auto slot : nearby_targets) {
-          const auto* other = store_.find_slot(slot);
-          if (other && std::binary_search(summoned_targets.begin(), summoned_targets.end(),
-                                         other->id)) consider(other->id);
-        }
-        if (mob.mob == Mob::mecha_flower) {
+        const auto consider_mobs = [&](const auto& candidates) {
+          if (candidates.empty()) return;
           for (const auto slot : nearby_targets) {
             const auto* other = store_.find_slot(slot);
-            if (other && std::binary_search(non_mecha_targets.begin(), non_mecha_targets.end(),
-                                           other->id)) consider(other->id);
+            if (other && std::binary_search(candidates.begin(), candidates.end(), other->id)) {
+              if (const auto* other_profile = profile(other->id)) consider(*other, *other_profile, 1);
+            }
           }
-        }
+        };
+        consider_mobs(summoned_targets);
+        if (mob.mob == Mob::mecha_flower) consider_mobs(non_mecha_targets);
       }
     } else if (!target && friendly && !always_passive) {
       const double radius = aggro_radius();
@@ -2227,15 +2237,18 @@ void WorldInstance::update_mobs(double dt) {
     if (value.carry_mob != Mob::none && !brain.carrying.valid()) {
       core::EntityId best{};
       double best_gap = value.carry_seek_radius;
-      for (const auto& [other, candidate] : profiles_) {
-        if (candidate.kind != EntityKind::mob || candidate.mob != value.carry_mob ||
-            candidate.rarity != mob.rarity || candidate.health <= 0) continue;
-        const auto* other_body = store_.find(other);
+      targets.query(core::aabb_around(body->position, best_gap + mob.radius), nearby_targets);
+      for (const auto slot : nearby_targets) {
+        const auto* other_body = store_.find_slot(slot);
+        if (!other_body || !other_body->alive) continue;
+        const auto other = other_body->id;
+        const auto* candidate = profile(other);
+        if (!candidate || candidate->kind != EntityKind::mob || candidate->mob != value.carry_mob ||
+            candidate->rarity != mob.rarity || candidate->health <= 0) continue;
         const auto found_brain = mob_brains_.find(other);
-        if (!other_body || !other_body->alive ||
-            (found_brain != mob_brains_.end() && found_brain->second.carrier.valid())) continue;
+        if (found_brain != mob_brains_.end() && found_brain->second.carrier.valid()) continue;
         const double gap = (other_body->position - body->position).length() -
-                           candidate.radius - mob.radius;
+                           candidate->radius - mob.radius;
         if (gap < best_gap) {
           best_gap = gap;
           best = other;

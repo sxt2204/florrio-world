@@ -548,7 +548,11 @@ void WorldInstance::remove_orphans() {
   for (const auto life : removed_lives) {
     remove_owned_entities(life);
   }
-  std::erase_if(profiles_, [this](const auto& entry) { return !store_.find(entry.first); });
+  std::erase_if(profiles_, [this](const auto& entry) {
+    if (store_.find(entry.first)) return false;
+    if (entry.second.mob == Mob::termite_mound) termite_mound_ids_.erase(entry.first);
+    return true;
+  });
 }
 void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
   const auto* previous = players_.find_connection(entry.connection);
@@ -1258,19 +1262,19 @@ void WorldInstance::update_knockback(double dt) {
   const double retention = std::pow(0.992, dt * 1000);
   for (auto& [entity, value] : profiles_) {
     value.knockback_displacement = {};
+    if (value.kind != EntityKind::player && value.kind != EntityKind::mob &&
+        value.petal != Petal::moon) continue;
+    const bool charging = value.kind == EntityKind::player && value.portal_charging &&
+                          value.portal_center.has_value();
+    if (!charging && value.knockback == core::Vec2{}) continue;
     auto* body = store_.find(entity);
-    const auto* player = value.kind == EntityKind::player && body
-        ? players_.find_life(body->life) : nullptr;
-    const bool portal_pull = value.portal_charging && value.portal_center && player &&
-                             player->phase == sim::PlayerPhase::alive && player->controller.valid();
-    if ((value.knockback == core::Vec2{} && !portal_pull) ||
-        (value.kind != EntityKind::player && value.kind != EntityKind::mob &&
-         value.petal != Petal::moon)) {
-      continue;
-    }
     if (!body || !body->alive) {
       continue;
     }
+    const auto* player = charging ? players_.find_life(body->life) : nullptr;
+    const bool portal_pull = player && player->phase == sim::PlayerPhase::alive &&
+                             player->controller.valid();
+    if (charging && !portal_pull && value.knockback == core::Vec2{}) continue;
     const auto brain = mob_brains_.find(entity);
     if (value.status.burrow_until > elapsed_ ||
         (value.kind == EntityKind::player && map_->shortcut(body->position)) ||
@@ -1611,9 +1615,11 @@ std::vector<SpawnAreaStatus> WorldInstance::spawn_area_status() const {
   return result;
 }
 
-void WorldInstance::rebuild_index() {
+void WorldInstance::rebuild_index(bool bodies_only) {
   entity_index_.clear();
   for (const auto& [id, value] : profiles_) {
+    if (bodies_only && value.kind != EntityKind::player && value.kind != EntityKind::mob &&
+        !value.health_owner.valid()) continue;
     if (const auto* body = store_.find(id); body && body->alive) {
       entity_index_.insert(id.slot, core::aabb_around(body->position, value.radius));
     }
@@ -2042,21 +2048,19 @@ void WorldInstance::InterestGrid::rebuild(const WorldInstance& world) {
     if (!body) continue;
     const auto x = cell(body->position.x, bounds.min_x, bounds.max_x);
     const auto y = cell(body->position.y, bounds.min_y, bounds.max_y);
-    cells[y * width + x].push_back(id);
+    cells[y * width + x].push_back({id, &value});
     padding = std::max(padding, value.display_radius);
   }
 }
 
-std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 center,
-                                                                 double radius) const {
+std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center, double radius) const {
   const auto bounds = core::aabb_around(center, radius);
   if (!bounds.valid()) {
     throw std::invalid_argument("Invalid interest region");
   }
   std::vector<core::EntityId> selected;
   std::set<core::EntityId> walked_segments;
-  const auto consider = [&](const sim::Body& body) {
-    const auto* value = profile(body.id);
+  const auto consider = [&](const sim::Body& body, const EntityProfile* value) {
     if (!value || (body.position - center).length() > radius + value->display_radius) {
       return;
     }
@@ -2097,16 +2101,24 @@ std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 cent
     const auto bottom = grid.cell(bounds.max_y + grid.padding, map_bounds.min_y, map_bounds.max_y);
     for (auto y = top; y <= bottom; ++y) {
       for (auto x = left; x <= right; ++x) {
-        for (auto id : grid.cells[y * grid.width + x]) {
-          if (const auto* body = store_.find(id)) consider(*body);
+        // Map nodes stay stable for live bodies. Check the generation before
+        // following the profile pointer, including after a transfer.
+        for (const auto& entry : grid.cells[y * grid.width + x]) {
+          if (const auto* body = store_.find(entry.id)) consider(*body, entry.profile);
         }
       }
     }
   } else {
-    store_.for_each(consider);
+    store_.for_each([&](const sim::Body& body) { consider(body, profile(body.id)); });
   }
   std::sort(selected.begin(), selected.end());
   selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
+  return selected;
+}
+
+std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 center,
+                                                               double radius) const {
+  const auto selected = interest_ids(center, radius);
   std::vector<WorldEntityView> result;
   result.reserve(selected.size());
   for (const auto id : selected) {
@@ -2162,6 +2174,7 @@ core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double ra
   const auto entity = spawn_entity(EntityKind::mob, definition.name, position, radius, health);
   auto& value = profiles_.at(entity);
   value.mob = definition.kind;
+  if (value.mob == Mob::termite_mound) termite_mound_ids_.insert(entity);
   value.damage = first && first->damage ? *first->damage : 0.0;
   if (first && first->attributes.contains("damage_lightning")) {
     value.damage = first->attributes.at("damage_lightning");
@@ -2575,6 +2588,7 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   interest_index_state_ = InterestIndex::unavailable;
   if (const auto found = profiles_.find(entity); found != profiles_.end()) {
     const auto& value = found->second;
+    if (value.mob == Mob::termite_mound) termite_mound_ids_.erase(entity);
     if (value.spawn_area) {
       auto& slot = spawn_slots_.at(*value.spawn_area);
       --slot.population;

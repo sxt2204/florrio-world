@@ -128,10 +128,11 @@ std::vector<core::AccountId> Sessions::reward_squad(core::AccountId account) con
   result.erase(std::unique(result.begin(), result.end()), result.end());
   return result;
 }
-std::vector<core::AccountId> Sessions::guild_map_members(const LogicalSession& state) const {
+std::vector<core::AccountId> Sessions::guild_map_members(const LogicalSession& state,
+                                                          const store::Guild* guild) const {
   std::vector<core::AccountId> result;
   if (!state.playing || !state.world) return result;
-  if (const auto guild = guests_.guild(state.identity)) {
+  if (guild) {
     for (const auto& member : guild->members) {
       const auto player = online(member.account);
       if (!player || !player->playing) continue;
@@ -597,7 +598,8 @@ void Sessions::chat_command(LogicalSession& state, std::string_view message) {
   social_notice(state, "Invalid command, type /help to list all commands.");
 }
 
-LogicalSession::PendingProjection Sessions::project_guild_tags(LogicalSession& state) {
+LogicalSession::PendingProjection Sessions::project_guild_tags(
+    LogicalSession& state, const store::PublishProfiles& profiles) {
   LogicalSession::PendingProjection result;
   auto& cache = guild_tag_cache_[state.world ? state.world->id() : core::WorldInstanceId{}];
   const auto tick = state.world ? state.world->tick() : 0;
@@ -616,7 +618,11 @@ LogicalSession::PendingProjection Sessions::project_guild_tags(LogicalSession& s
     // once per observer. Membership writes invalidate this publish-tick cache.
     auto tag_entry = cache.tags.find(identity->second);
     if (tag_entry == cache.tags.end()) {
-      tag_entry = cache.tags.emplace(identity->second, guests_.guild_tag(identity->second)).first;
+      const auto profile = profiles.find(identity->second);
+      std::string tag;
+      if (profile == profiles.end()) tag = guests_.guild_tag(identity->second);
+      else if (profile->second.guild) tag = profile->second.guild->tag;
+      tag_entry = cache.tags.emplace(identity->second, std::move(tag)).first;
     }
     const auto& tag = tag_entry->second;
     const auto previous = state.guild_tag_projection.find(handle->second);
@@ -632,7 +638,8 @@ LogicalSession::PendingProjection Sessions::project_guild_tags(LogicalSession& s
   return result;
 }
 
-LogicalSession::PendingProjection Sessions::project_social(LogicalSession& state) {
+LogicalSession::PendingProjection Sessions::project_social(
+    LogicalSession& state, const store::PublishProfiles& profiles) {
   std::erase_if(squad_invites_, [](const auto& entry) {
     return entry.second.expires <= std::chrono::steady_clock::now();
   });
@@ -651,7 +658,8 @@ LogicalSession::PendingProjection Sessions::project_social(LogicalSession& state
     handle = 0;
     state.social_projection.erase(component);
   };
-  if (const auto guild = guests_.guild(state.identity)) {
+  const auto& profile = profiles.at(state.identity);
+  if (const auto& guild = profile.guild) {
     if (!state.guild_handle) state.guild_handle = state.allocate_handle();
     wire::SocialGuildProjection value;
     value.name = guild->name;
@@ -688,7 +696,9 @@ LogicalSession::PendingProjection Sessions::project_social(LogicalSession& state
       if (index == wire::squad_capacity) break;
       auto player = online(identity);
       value.member_names[index] = player ? display_name(*player) : guests_.name(identity);
-      if (const auto guild = guests_.guild(identity)) value.member_guild_tags[index] = guild->tag;
+      const auto member = profiles.find(identity);
+      if (member == profiles.end()) value.member_guild_tags[index] = guests_.guild_tag(identity);
+      else if (member->second.guild) value.member_guild_tags[index] = member->second.guild->tag;
       value.member_ids[index] = social_id(identity);
       if (player && player->playing && player->world == state.world) {
         if (const auto flower = state.wire_handles.find(player->body); flower != state.wire_handles.end())
@@ -704,8 +714,8 @@ LogicalSession::PendingProjection Sessions::project_social(LogicalSession& state
     if (auto player = online(invite->second.inviter)) inviter = display_name(*player);
   }
   std::optional<wire::SocialGuildInvite> guild_invite;
-  if (const auto invite = guests_.guild_invite(state.identity)) {
-    guild_invite = wire::SocialGuildInvite{invite->tag, invite->name};
+  if (!profile.invite_tag.empty()) {
+    guild_invite = wire::SocialGuildInvite{profile.invite_tag, profile.invite_name};
   }
   if (inviter || guild_invite || state.social_projection.contains(13))
     changed(13, wire::social_invites_delta(32770, inviter, guild_invite));

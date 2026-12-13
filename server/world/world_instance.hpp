@@ -20,6 +20,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -551,6 +552,7 @@ class WorldInstance {
                                                                    core::Vec2 position) const;
   bool detach_transfer(core::AccountId account, core::LifeId expected_life);
   bool accept_transfer(const TransferPlayer& player, core::Vec2 position);
+  [[nodiscard]] const auto& termite_mound_ids() const { return termite_mound_ids_; }
   bool populate_termite_mound(Rarity rarity);
   [[nodiscard]] std::optional<core::Vec2> termite_mound_landing(core::AccountId account);
   bool evacuate_termite_mound(WorldInstance& destination, core::Vec2 position,
@@ -627,6 +629,9 @@ class WorldInstance {
 
   [[nodiscard]] std::optional<WorldEntityView> view(core::EntityId id) const;
   [[nodiscard]] std::vector<WorldEntityView> visible_entities() const;
+  // Ordered candidates including required owners and segment leaders.
+  // view() still decides whether a candidate has a visible representation.
+  [[nodiscard]] std::vector<core::EntityId> interest_ids(core::Vec2 center, double radius) const;
   [[nodiscard]] std::vector<WorldEntityView> entities_in_interest(core::Vec2 center,
                                                                   double radius) const;
   [[nodiscard]] const EntityProfile* profile(core::EntityId id) const;
@@ -742,6 +747,7 @@ class WorldInstance {
     ~EntityQuery();
     EntityQuery(const EntityQuery&) = delete;
     EntityQuery& operator=(const EntityQuery&) = delete;
+    [[nodiscard]] const core::QuadTree& index();
     void query(const core::Aabb& area, std::vector<std::size_t>& out);
     void refresh(core::EntityId entity);
     [[nodiscard]] double maximum_radius();
@@ -752,7 +758,6 @@ class WorldInstance {
     };
 
    private:
-    void prepare();
     WorldInstance& world_;
     EntityQuery* previous_;
     std::optional<core::QuadTree> index_;
@@ -841,7 +846,7 @@ class WorldInstance {
                                double radius_scale = 1.0, core::QuadTree* index = nullptr);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
-  void rebuild_index();
+  void rebuild_index(bool bodies_only = false);
   std::optional<core::Vec2> available_spawn(core::AccountId account = {}) const;
   std::optional<core::Vec2> safe_near(core::Vec2 center, double radius,
                                       const MapShape* region = nullptr,
@@ -861,6 +866,7 @@ class WorldInstance {
   CallbackDispatcher callback_dispatcher_;
   CombatRules combat_rules_;
   std::map<core::EntityId, EntityProfile> profiles_;
+  std::set<core::EntityId> termite_mound_ids_;
   std::map<core::EntityId, MobBrain> mob_brains_;
   EntityQuery* entity_query_{};
   std::map<core::LifeId, PlayerStats> stats_;
@@ -915,7 +921,11 @@ class WorldInstance {
   // including off-map bodies clamped into the outer cells.
   struct InterestGrid {
     static constexpr std::size_t width = 48;
-    std::vector<std::vector<core::EntityId>> cells{width * width};
+    struct Entry {
+      core::EntityId id;
+      const EntityProfile* profile;
+    };
+    std::vector<std::vector<Entry>> cells{width * width};
     double padding{};
     void rebuild(const WorldInstance& world);
     static std::size_t cell(double value, double low, double high);

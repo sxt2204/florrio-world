@@ -35,10 +35,11 @@ class TimingWindow {
   std::deque<Sample> samples_;
 };
 
-// These accumulators belong to the host thread. A publish can visit many sessions.
+// The host sums per-map AOI and encoding work after the projection barrier.
+// Overlapping worker durations can add up to more than publish wall time.
 struct PhaseDurations {
   using Duration = TimingWindow::Clock::duration;
-  Duration database{}, aoi{}, encoding{};
+  Duration database{}, aoi{}, encoding{}, profile_read{}, world_projection{};
 };
 
 struct PhaseTimer {
@@ -50,6 +51,7 @@ struct PhaseTimer {
 struct PhaseSummary {
   TimingSummary database, aoi, encoding;
   std::map<std::string, TimingSummary> maps;
+  TimingSummary profile_read, world_projection, delivery;
 };
 
 struct LoopTimingSummary {
