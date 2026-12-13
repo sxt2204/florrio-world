@@ -1384,6 +1384,9 @@ int WorldInstance::mob_lod_stride(core::Vec2 position, const MobBrain& brain) co
   // attack windows are compared against elapsed time, and delaying them would
   // change combat outcomes rather than just sampling rate.
   if (brain.target.valid() || brain.provoked || brain.flee_until > elapsed_) return 1;
+  // Followers sample their leader every tick, including the Desert Centipede's
+  // 0.05-second burial wave. Coarse updates compound that delay along the chain.
+  if (brain.leader.valid()) return 1;
   // Anything a live player could plausibly interact with stays full rate.
   constexpr double near_radius = 6000.0;
   for (const auto& [account, player] : players_.records()) {
