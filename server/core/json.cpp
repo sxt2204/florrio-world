@@ -301,6 +301,16 @@ class JsonParser {
     }
   }
 
+  void parse_digits(const char* missing) {
+    const auto start = position_;
+    while (!eof() && peek() >= '0' && peek() <= '9') {
+      ++position_;
+    }
+    if (position_ == start) {
+      fail(position_, missing);
+    }
+  }
+
   JsonValue parse_number() {
     const auto start = position_;
     if (!eof() && peek() == '-') {
@@ -314,35 +324,19 @@ class JsonParser {
       if (!eof() && peek() >= '0' && peek() <= '9') {
         fail(position_, "leading zero in number");
       }
-    } else if (peek() >= '1' && peek() <= '9') {
-      while (!eof() && peek() >= '0' && peek() <= '9') {
-        ++position_;
-      }
     } else {
-      fail(position_, "unexpected character");
+      parse_digits("unexpected character");
     }
     if (!eof() && peek() == '.') {
       ++position_;
-      const auto digits = position_;
-      while (!eof() && peek() >= '0' && peek() <= '9') {
-        ++position_;
-      }
-      if (position_ == digits) {
-        fail(position_, "missing fraction digits");
-      }
+      parse_digits("missing fraction digits");
     }
     if (!eof() && (peek() == 'e' || peek() == 'E')) {
       ++position_;
       if (!eof() && (peek() == '+' || peek() == '-')) {
         ++position_;
       }
-      const auto digits = position_;
-      while (!eof() && peek() >= '0' && peek() <= '9') {
-        ++position_;
-      }
-      if (position_ == digits) {
-        fail(position_, "missing exponent digits");
-      }
+      parse_digits("missing exponent digits");
     }
     const auto length = position_ - start;
     if (length > 64) {
@@ -474,6 +468,50 @@ const JsonValue& JsonValue::at(std::size_t index) const {
     throw JsonError("JSON array index out of range");
   }
   return values[index];
+}
+
+std::string quote_json(std::string_view value) {
+  constexpr char hex_digits[] = "0123456789abcdef";
+  std::string out;
+  out.reserve(value.size() + 2);
+  out.push_back('"');
+  for (const char raw : value) {
+    const auto byte = static_cast<unsigned char>(raw);
+    switch (byte) {
+      case '"':
+        out += "\\\"";
+        break;
+      case '\\':
+        out += "\\\\";
+        break;
+      case '\b':
+        out += "\\b";
+        break;
+      case '\f':
+        out += "\\f";
+        break;
+      case '\n':
+        out += "\\n";
+        break;
+      case '\r':
+        out += "\\r";
+        break;
+      case '\t':
+        out += "\\t";
+        break;
+      default:
+        if (byte < 0x20) {
+          out += "\\u00";
+          out.push_back(hex_digits[byte >> 4]);
+          out.push_back(hex_digits[byte & 15]);
+        } else {
+          out.push_back(raw);
+        }
+        break;
+    }
+  }
+  out.push_back('"');
+  return out;
 }
 
 }  // namespace florr::core

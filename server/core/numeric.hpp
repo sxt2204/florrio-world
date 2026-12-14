@@ -19,21 +19,6 @@ inline constexpr double pi = 3.14159265358979323846264338327950288;
 // must not be reported as calibrated behaviour.
 inline constexpr double tiny_speed = 1e-6;
 
-[[nodiscard]] inline bool finite(double value) { return std::isfinite(value); }
-
-[[nodiscard]] inline double clamp(double value, double low, double high) {
-  if (!(low <= high)) {
-    return low;
-  }
-  if (!(value > low)) {
-    return low;  // also maps NaN to the low bound
-  }
-  if (value > high) {
-    return high;
-  }
-  return value;
-}
-
 // Narrow to the current client's f32 transform value. Non-finite values and
 // values outside the finite f32 range are refused instead of becoming infinity.
 // The conversion uses the platform's round-to-nearest, ties-to-even mode.

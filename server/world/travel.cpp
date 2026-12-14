@@ -1,0 +1,227 @@
+#include "world/world_instance.hpp"
+
+#include "world/combat_math.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+namespace florr::world {
+
+std::optional<core::Vec2> WorldInstance::safe_near(core::Vec2 center, double radius,
+                                                   const MapShape* region,
+                                                   core::EntityId ignore) const {
+  if (!center.finite() || !(radius >= 0)) {
+    return {};
+  }
+  for (unsigned sample = 0; sample < 129; ++sample) {
+    const double angle = static_cast<double>(sample % 16) * tau / 16;
+    const double distance = sample == 0 ? 0 : radius * std::ceil(sample / 16.0) / 8;
+    const auto point = center + core::Vec2{std::cos(angle), std::sin(angle)} * distance;
+    if ((region && !region->contains(point, 0)) || map_->blocked(point, player_radius)) {
+      continue;
+    }
+    if (position_available(point, player_radius, ignore)) {
+      return point;
+    }
+  }
+  return {};
+}
+
+const CheckpointProgress* WorldInstance::checkpoint_progress(core::AccountId account) const {
+  const auto found = checkpoints_.find(account);
+  return found == checkpoints_.end() ? nullptr : &found->second;
+}
+
+void WorldInstance::restore_checkpoint(core::AccountId account,
+                                       const CheckpointProgress& progress) {
+  if (!account.valid() || progress.map_id.empty() || progress.map_id.size() > 128 ||
+      progress.checkpoint_id.empty() || progress.checkpoint_id.size() > 256 || progress.tier < 0) {
+    throw std::invalid_argument("Invalid checkpoint progress");
+  }
+  checkpoints_[account] = progress;
+}
+
+void WorldInstance::set_reentry_point(core::AccountId account, std::optional<core::Vec2> position) {
+  if (position) {
+    if (!account.valid() || !position->finite()) {
+      throw std::invalid_argument("Invalid reentry point");
+    }
+    reentry_points_[account] = *position;
+  } else {
+    reentry_points_.erase(account);
+  }
+}
+
+void WorldInstance::update_checkpoints() {
+  for (const auto& [account, player] : players_.records()) {
+    const auto* body = store_.find(player.body);
+    if (player.phase != sim::PlayerPhase::alive || !body || !body->alive) {
+      continue;
+    }
+    for (const auto& checkpoint : map_->checkpoints()) {
+      if (!checkpoint.contains(body->position)) {
+        continue;
+      }
+      const auto* previous = checkpoint_progress(account);
+      if (previous && previous->map_id == map_->map_id() &&
+          (previous->checkpoint_id == checkpoint.id || previous->tier > checkpoint.level)) {
+        continue;
+      }
+      CheckpointProgress next{map_->map_id(),
+                              checkpoint.id,
+                              checkpoint.level,
+                              tick_,
+                              previous ? previous->death_count : 0,
+                              true};
+      bool committed = true;
+      try {
+        if (checkpoint_handler_) {
+          committed = external_call([&] { return checkpoint_handler_(account, next); });
+        }
+      } catch (const std::exception&) {
+        committed = false;
+      }
+      if (!committed) {
+        record("checkpoint-pending", player.body, player.life, body->position, checkpoint.level,
+               checkpoint.id);
+        continue;
+      }
+      checkpoints_[account] = next;
+      record("checkpoint", player.body, player.life, body->position, checkpoint.level,
+             checkpoint.id);
+    }
+  }
+}
+
+std::optional<TransferPlayer> WorldInstance::transfer_snapshot(core::AccountId account) const {
+  const auto* player = players_.find_account(account);
+  const auto* body = player ? store_.find(player->body) : nullptr;
+  const auto* value = body ? profile(body->id) : nullptr;
+  if (!player || player->phase != sim::PlayerPhase::alive || !player->controller.valid() || !body ||
+      !body->alive || !value || !(value->health > 0)) {
+    return {};
+  }
+  TransferPlayer result;
+  result.account = account;
+  result.connection = player->controller;
+  result.life = player->life;
+  result.position = body->position;
+  result.health = value->health;
+  result.max_health = value->max_health;
+  result.name = value->name;
+  result.loadout = initial_loadout(account);
+  if (const auto found = talents_.find(account); found != talents_.end()) {
+    result.talents = found->second;
+  }
+  result.level = player_level(account);
+  if (const auto mana = mana_.find(player->life); mana != mana_.end()) {
+    result.mana = mana->second;
+  }
+  if (const auto ready = second_chance_ready_.find(account); ready != second_chance_ready_.end()) {
+    result.second_chance_remaining = std::max(0.0, ready->second - elapsed_);
+  }
+  if (const auto* progress = checkpoint_progress(account)) {
+    result.checkpoint = *progress;
+  }
+  return result;
+}
+
+bool WorldInstance::can_receive_transfer(core::AccountId account, core::Vec2 position) const {
+  if (!account.valid() || !position_available(position, player_radius) ||
+      store_.size() + active_loadout_slots + 1 >= maximum_entities) {
+    return false;
+  }
+  if (const auto* player = players_.find_account(account);
+      player && player->phase != sim::PlayerPhase::departed) {
+    return false;
+  }
+  return true;
+}
+
+std::optional<core::Vec2> WorldInstance::available_transfer_point(core::AccountId account,
+                                                                  core::Vec2 position) const {
+  const auto point = free_near(position, player_radius);
+  return point && can_receive_transfer(account, *point) ? point : std::nullopt;
+}
+
+bool WorldInstance::detach_transfer(core::AccountId account, core::LifeId expected_life) {
+  const auto* player = players_.find_account(account);
+  if (!player || player->life != expected_life || player->phase != sim::PlayerPhase::alive ||
+      !player->controller.valid()) {
+    return false;
+  }
+  const auto connection = player->controller;
+  input_queue_.erase(connection);
+  respawn_queue_.erase(connection);
+  std::erase_if(rescue_queue_, [&](const auto& request) {
+    return request.rescuer_life == expected_life || request.target_life == expected_life;
+  });
+  const auto result = players_.leave(connection, sim::LeaveKind::transfer);
+  if (!result.ok) {
+    return false;
+  }
+  remove_owned_entities(expected_life);
+  remove_orphans();
+  record("transfer-detached", {}, expected_life, map_->spawn_point());
+  interest_index_state_ = InterestIndex::unavailable;
+  return true;
+}
+
+bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 position) {
+  if (!incoming.connection.valid() || !incoming.life.valid() || !(incoming.health > 0) ||
+      !std::isfinite(incoming.health) || !std::isfinite(incoming.max_health) ||
+      !std::isfinite(incoming.mana) || incoming.mana < 0 ||
+      !can_receive_transfer(incoming.account, position)) {
+    return false;
+  }
+  if (const auto* controlled = players_.find_connection(incoming.connection);
+      controlled && controlled->account != incoming.account) {
+    return false;
+  }
+  talents_[incoming.account] = incoming.talents;
+  levels_[incoming.account] = incoming.level;
+  second_chance_ready_[incoming.account] = elapsed_ + incoming.second_chance_remaining;
+  pending_talents_.erase(incoming.account);
+  pending_levels_.erase(incoming.account);
+  names_[incoming.account] = incoming.name;
+  pending_names_.erase(incoming.account);
+  loadouts_[incoming.account] = incoming.loadout;
+  pending_loadouts_.erase(incoming.account);
+  if (incoming.checkpoint) {
+    const auto* previous = checkpoint_progress(incoming.account);
+    if (!previous || previous->map_id != map_->map_id() ||
+        (incoming.checkpoint->map_id == map_->map_id() &&
+         incoming.checkpoint->tier >= previous->tier)) {
+      restore_checkpoint(incoming.account, *incoming.checkpoint);
+    }
+  }
+  const auto result = players_.join(incoming.account, incoming.connection, position);
+  if (!result.ok) {
+    return false;
+  }
+  EntityProfile value;
+  value.kind = EntityKind::player;
+  value.name = incoming.name;
+  value.radius = player_radius;
+  value.health = incoming.health;
+  value.max_health = std::max(incoming.health, incoming.max_health);
+  value.damage =
+      level_base_stats(incoming.level).body_damage * talent_stats(incoming.account).body_damage;
+  value.owner = incoming.account;
+  value.owner_life = result.life;
+  value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
+  profiles_[result.body] = std::move(value);
+  mana_[result.life] = incoming.mana;
+  equip_initial_petals(result.life);
+  recompute_player_stats(result.life);
+  recharge_petals(result.life);
+  mana_[result.life] = std::clamp(mana_[result.life], 0.0, player_stats(result.life).max_mana);
+  input_queue_.erase(incoming.connection);
+  record("transfer-accepted", result.body, result.life, position, 0, map_->map_id());
+  interest_index_state_ = InterestIndex::unavailable;
+  return true;
+}
+
+}  // namespace florr::world

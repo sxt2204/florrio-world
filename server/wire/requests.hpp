@@ -274,20 +274,6 @@ inline ClientPhysicalReceipt parse_client_receipt(std::span<const std::uint8_t> 
   return result;
 }
 
-struct OpaqueClientFrame {
-  std::uint8_t opcode{};
-  std::vector<std::uint8_t> payload;
-};
-
-// Unknown transport frames remain opaque. The known op2 physical world
-// receipt is handled separately and has no application movement semantics.
-inline OpaqueClientFrame opaque_client_frame(std::span<const std::uint8_t> frame) {
-  Reader reader(frame);
-  const auto opcode = reader.u8();
-  const auto payload = reader.take(reader.remaining());
-  return {opcode, {payload.begin(), payload.end()}};
-}
-
 // The native transport copies the S->C connection token into each new physical
 // socket, which sends it in op49. Each socket starts a fresh Codec.
 inline std::string parse_resume_hello(std::span<const std::uint8_t> frame) {

@@ -1,0 +1,497 @@
+#include "world/world_instance.hpp"
+
+#include "world/combat_math.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace florr::world {
+
+void WorldInstance::expire_account(core::AccountId account) {
+  // Home-map selection can be followed by Ready in the same request batch.
+  // Release source authority now, including a not-yet-applied join.
+  const auto clear_connection = [this](core::ConnectionId connection) {
+    input_queue_.erase(connection);
+    respawn_queue_.erase(connection);
+    std::erase_if(leave_queue_,
+                  [connection](const auto& entry) { return entry.connection == connection; });
+  };
+  std::erase_if(join_queue_, [account, &clear_connection](const auto& entry) {
+    if (entry.account != account) {
+      return false;
+    }
+    clear_connection(entry.connection);
+    return true;
+  });
+  std::erase(expire_queue_, account);
+  pending_loadouts_.erase(account);
+  pending_names_.erase(account);
+  pending_talents_.erase(account);
+  pending_levels_.erase(account);
+  loadouts_.erase(account);
+  names_.erase(account);
+  talents_.erase(account);
+  levels_.erase(account);
+  second_chance_ready_.erase(account);
+  if (const auto* player = players_.find_account(account)) {
+    const auto life = player->life;
+    const auto connection = player->controller;
+    clear_connection(connection);
+    if (life.valid()) {
+      std::erase_if(rescue_queue_, [life](const auto& request) {
+        return request.rescuer_life == life || request.target_life == life;
+      });
+    }
+    (void)players_.expire(account);
+    if (life.valid()) {
+      remove_owned_entities(life);
+    }
+  }
+  remove_orphans();
+  interest_index_state_ = InterestIndex::unavailable;
+}
+
+EntityProfile WorldInstance::new_player_profile(core::AccountId account, core::LifeId life) const {
+  EntityProfile profile_value;
+  profile_value.kind = EntityKind::player;
+  if (const auto found = names_.find(account); found != names_.end() && !found->second.empty()) {
+    profile_value.name = found->second;
+  } else {
+    profile_value.name = "Local guest";
+  }
+  profile_value.radius = player_radius;
+  const auto base = level_base_stats(player_level(account));
+  const auto talent = talent_stats(account);
+  profile_value.health = level_health(player_level(account), talent.health);
+  profile_value.max_health = profile_value.health;
+  profile_value.damage = base.body_damage * talent.body_damage;
+  profile_value.owner = account;
+  profile_value.owner_life = life;
+  return profile_value;
+}
+
+std::optional<core::Vec2> WorldInstance::available_spawn(core::AccountId account) const {
+  if (const auto entrance = reentry_points_.find(account); entrance != reentry_points_.end()) {
+    return safe_near(entrance->second, 256);
+  }
+  if (const auto* progress = checkpoint_progress(account);
+      progress && progress->eligible && progress->map_id == map_->map_id()) {
+    for (const auto& checkpoint : map_->checkpoints()) {
+      if (checkpoint.id == progress->checkpoint_id && checkpoint.level == progress->tier) {
+        if (const auto point = safe_near(checkpoint.center, 256, &checkpoint.shape)) {
+          return point;
+        }
+      }
+    }
+  }
+  const auto available = [&](core::Vec2 point) { return position_available(point, player_radius); };
+  for (unsigned attempt = 0; attempt < 128; ++attempt) {
+    const auto point = map_->spawn_point() + core::Vec2{static_cast<double>(attempt % 16) * 64,
+                                                        static_cast<double>(attempt / 16) * 64};
+    if (available(point)) {
+      return point;
+    }
+  }
+  for (const auto& area : map_->respawn_areas()) {
+    const core::Aabb interior{area.bounds.min_x + player_radius, area.bounds.min_y + player_radius,
+                              area.bounds.max_x - player_radius, area.bounds.max_y - player_radius};
+    if (!interior.valid()) {
+      continue;
+    }
+    if (interior.contains(core::aabb_around(area.center, 0)) && available(area.center)) {
+      return area.center;
+    }
+    for (unsigned sample = 0; sample < 25; ++sample) {
+      const core::Vec2 point{std::lerp(interior.min_x, interior.max_x, (sample % 5) / 4.0),
+                             std::lerp(interior.min_y, interior.max_y, (sample / 5) / 4.0)};
+      if (available(point)) {
+        return point;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+void WorldInstance::apply_join(const JoinQueueEntry& entry) {
+  const auto* previous = players_.find_account(entry.account);
+  const auto previous_life = previous ? previous->life : core::LifeId{};
+  const bool new_life = !previous || previous->phase == sim::PlayerPhase::departed;
+  const auto spawn = new_life ? available_spawn(entry.account) : std::optional{map_->spawn_point()};
+  if (!spawn) {
+    record("join-rejected", {}, {}, map_->spawn_point(), 0, "no-safe-spawn");
+    return;
+  }
+  const auto result = players_.join(entry.account, entry.connection, *spawn);
+  if (!result.ok) {
+    record("join-rejected", {}, {}, map_->spawn_point());
+    return;
+  }
+  if (!profile(result.body)) {
+    profiles_[result.body] = new_player_profile(entry.account, result.life);
+    equip_initial_petals(result.life);
+    recompute_player_stats(result.life);
+    profiles_.at(result.body).health = profiles_.at(result.body).max_health;
+    profiles_.at(result.body).status.invulnerable_until =
+        elapsed_ + combat_rules_.respawn_protection;
+    recharge_petals(result.life);
+  }
+  const auto* body = store_.find(result.body);
+  record(previous_life == result.life ? "reattach" : "join", result.body, result.life,
+         body ? body->position : map_->spawn_point());
+}
+
+void WorldInstance::remove_owned_entities(core::LifeId life) {
+  std::vector<core::EntityId> removed;
+  for (const auto& [entity, value] : profiles_) {
+    if (value.owner_life == life && value.kind != EntityKind::player &&
+        value.kind != EntityKind::drop) {
+      removed.push_back(entity);
+    }
+  }
+  for (const auto entity : removed) {
+    erase_entity(entity);
+  }
+  std::erase_if(petal_slots_, [life](const PetalSlot& slot) { return slot.owner_life == life; });
+  const auto* player = players_.find_life(life);
+  if (!player || player->phase != sim::PlayerPhase::dead) {
+    stats_.erase(life);
+  }
+  mana_.erase(life);
+}
+
+void WorldInstance::remove_orphans() {
+  std::vector<core::LifeId> removed_lives;
+  for (const auto& slot : petal_slots_) {
+    const auto* player = players_.find_life(slot.owner_life);
+    if (!player || player->phase != sim::PlayerPhase::alive) {
+      removed_lives.push_back(slot.owner_life);
+    }
+  }
+  for (const auto life : removed_lives) {
+    remove_owned_entities(life);
+  }
+  for (const auto& [id, value] : profiles_) {
+    if (store_.find(id)) {
+      continue;
+    }
+    if (value.mob == Mob::termite_mound) {
+      termite_mound_ids_.erase(id);
+    }
+    mob_brains_.erase(id);
+    profiles_.erase(id);
+  }
+}
+
+void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
+  const auto* previous = players_.find_connection(entry.connection);
+  const auto life = previous ? previous->life : core::LifeId{};
+  const auto result = players_.leave(entry.connection, entry.kind);
+  if (!result.ok) {
+    return;
+  }
+  if (result.bodyRemoved) {
+    remove_owned_entities(life);
+    remove_orphans();
+  }
+  record("leave", {}, life, map_->spawn_point(),
+         static_cast<double>(static_cast<std::uint8_t>(entry.kind)));
+}
+
+void WorldInstance::apply_death(core::LifeId life) {
+  const auto retained_appearance = flower_appearance(life);
+  // Sacrifice: consumed on death to summon a mob from the local spawn pool.
+  for (auto& slot : petal_slots_) {
+    if (slot.owner_life != life || slot.kind != Petal::sacrifice) {
+      continue;
+    }
+    if (!slot.entity.valid() || !store_.find(slot.entity)) {
+      continue;
+    }
+    const auto* dying = players_.find_life(life);
+    const auto* dying_body = dying ? store_.find(dying->body) : nullptr;
+    if (dying_body == nullptr) {
+      break;
+    }
+    const MapSpawnArea* chosen_area{};
+    const MapSpawnArea* fallback_area{};
+    for (const auto& spawn : spawn_slots_) {
+      if (spawn.area == nullptr) {
+        continue;
+      }
+      if (fallback_area == nullptr) {
+        fallback_area = spawn.area;
+      }
+      if (spawn.area->contains(dying_body->position)) {
+        chosen_area = spawn.area;
+        break;
+      }
+    }
+    if (chosen_area == nullptr) {
+      chosen_area = fallback_area;
+    }
+    if (chosen_area != nullptr && !chosen_area->mobs.empty()) {
+      double total = 0;
+      for (const auto& entry : chosen_area->mobs) {
+        total += entry.weight;
+      }
+      if (total > 0) {
+        double roll = rng_.unit(core::RngStream::effects) * total;
+        Mob picked = chosen_area->mobs.front().kind;
+        for (const auto& entry : chosen_area->mobs) {
+          roll -= entry.weight;
+          if (roll <= 0) {
+            picked = entry.kind;
+            break;
+          }
+        }
+        const auto& definition = mob_definition(picked);
+        Rarity rarity = slot.rarity;
+        if (!definition.rarities[rarity]) {
+          rarity = Rarity::common;
+        }
+        if (definition.rarities[rarity]) {
+          const auto summoned =
+              spawn_mob_near(picked, rarity, dying_body->position + core::Vec2{40, 0});
+          if (summoned.valid()) {
+            record("sacrifice", summoned, life, dying_body->position, 0,
+                   std::string(mob_sid(picked)));
+          }
+        }
+      }
+    }
+    break_petal(slot.entity, "sacrifice");
+    break;
+  }
+  const auto result = players_.kill(life);
+  if (!result.ok) {
+    return;
+  }
+  const auto* player = players_.find_life(life);
+  if (player) {
+    if (auto found = checkpoints_.find(player->account); found != checkpoints_.end()) {
+      auto next = found->second;
+      ++next.death_count;
+      bool committed = true;
+      try {
+        if (checkpoint_handler_) {
+          committed = external_call([&] { return checkpoint_handler_(player->account, next); });
+        }
+      } catch (const std::exception&) {
+        committed = false;
+      }
+      if (committed) {
+        found->second = next;
+      }
+    }
+  }
+  if (player && player->controller.valid()) {
+    input_queue_.erase(player->controller);
+  }
+  if (auto* value = profile(result.body)) {
+    value->death_appearance_flags = retained_appearance;
+    if (value->health > 0) {
+      value->killer_mob.reset();
+      value->poison_death = false;
+    }
+    value->health = 0;
+  }
+  const auto damage = last_damage_.find(result.body);
+  const auto detail = damage == last_damage_.end() ? DamageEvent{} : damage->second;
+  const auto* body = store_.find(result.body);
+  record("death", result.body, life, body ? body->position : map_->spawn_point(), 0,
+         detail.cause.empty() ? "development-kill" : detail.cause, detail.attacker, detail.owner,
+         detail.attacker_life);
+  remove_owned_entities(life);
+}
+
+void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
+  const auto* previous = players_.find_connection(entry.connection);
+  if (!previous || previous->life != entry.life || previous->phase != sim::PlayerPhase::dead) {
+    record("respawn-rejected", {}, entry.life, map_->spawn_point());
+    return;
+  }
+  const auto spawn = available_spawn(previous->account);
+  if (!spawn) {
+    record("respawn-rejected", {}, entry.life, map_->spawn_point(), 0, "no-safe-spawn");
+    return;
+  }
+  const auto previous_body = previous->body;
+  const auto account = previous->account;
+  const auto result = players_.respawn(entry.connection, entry.life, *spawn);
+  if (!result.ok) {
+    record("respawn-rejected", {}, entry.life, map_->spawn_point());
+    return;
+  }
+  remove_owned_entities(entry.life);
+  profiles_.erase(previous_body);
+  auto profile_value = new_player_profile(account, result.life);
+  profile_value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
+  profiles_[result.body] = std::move(profile_value);
+  equip_initial_petals(result.life);
+  unrevivable_until_.erase(account);
+  input_queue_.erase(entry.connection);
+  if (const auto* body = store_.find(result.body)) {
+    record("respawn", result.body, result.life, body->position);
+  }
+}
+
+bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target_life,
+                                  double protection, double cooldown) {
+  if (map_->map_id() == "hel" || rescuer_life == target_life) {
+    return false;
+  }
+  const auto* rescuer = players_.find_life(rescuer_life);
+  const auto* target = players_.find_life(target_life);
+  const auto* source_body = rescuer ? store_.find(rescuer->body) : nullptr;
+  const auto* target_body = target ? store_.find(target->body) : nullptr;
+  const auto* target_profile = target_body ? profile(target_body->id) : nullptr;
+  if (!rescuer || rescuer->phase != sim::PlayerPhase::alive || !source_body ||
+      !source_body->alive || !target || target->phase != sim::PlayerPhase::dead ||
+      !target->controller.valid() || !target_body || !target_profile ||
+      (source_body->position - target_body->position).length() > 250 ||
+      unrevivable_until_[target->account] > elapsed_) {
+    return false;
+  }
+  const auto spawn = safe_near(target_body->position, 128, nullptr, target->body);
+  if (!spawn) {
+    return false;
+  }
+  const auto old_body = target->body;
+  const auto target_account = target->account;
+  const auto target_connection = target->controller;
+  auto next_profile = *target_profile;
+  const auto revived = players_.respawn(target_connection, target_life, *spawn);
+  if (!revived.ok) {
+    return false;
+  }
+  remove_owned_entities(target_life);
+  profiles_.erase(old_body);
+  next_profile.owner_life = revived.life;
+  next_profile.health = next_profile.max_health;
+  next_profile.status = {};
+  next_profile.status.invulnerable_until = elapsed_ + protection;
+  next_profile.killer_mob.reset();
+  next_profile.poison_death = false;
+  next_profile.knockback = {};
+  profiles_[revived.body] = std::move(next_profile);
+  equip_initial_petals(revived.life);
+  unrevivable_until_[target_account] = elapsed_ + cooldown;
+  input_queue_.erase(target_connection);
+  respawn_queue_.erase(target_connection);
+  record("rescue", revived.body, revived.life, *spawn, protection, "yggdrasil", rescuer->body,
+         rescuer->account, rescuer_life);
+  return true;
+}
+
+bool WorldInstance::apply_input(const InputQueueEntry& entry, double dt, bool continuing) {
+  const auto* current = players_.find_life(entry.life);
+  const auto* current_profile = current ? profile(current->body) : nullptr;
+  double speed_scale = player_stats(entry.life).speed_multiplier;
+  if (current_profile) {
+    speed_scale *= current_profile->status.movement_scale(elapsed_);
+    // The wiki establishes slower underground movement but not its exact rate.
+    if (current_profile->status.burrow_until > elapsed_) {
+      speed_scale *= 0.5;
+    }
+  }
+  const double speed = 312.5 * std::max(0.01, speed_scale);
+  const auto status =
+      continuing
+          ? players_.continue_input(entry.connection, entry.life, dt, speed, 100.0, 1e-3)
+          : players_.apply_input(entry.connection, entry.life, entry.input, dt, speed, 100.0, 1e-3);
+  if (status == sim::InputApplyStatus::rejected) {
+    record("input-rejected", {}, entry.life, map_->spawn_point(),
+           static_cast<double>(entry.input.sequence));
+    return false;
+  }
+  const auto* player = players_.find_connection(entry.connection);
+  const auto* body = player ? store_.find(player->body) : nullptr;
+  if (body) {
+    record(status == sim::InputApplyStatus::applied ? "move" : "stop", body->id, entry.life,
+           body->position, entry.input.distance);
+  }
+  return true;
+}
+
+void WorldInstance::update_knockback(double dt) {
+  // Sewers Bubble bursts and isolated collision tails fit 0.992/ms damping.
+  // Profiles use units/second; the recording's integral scale is 125 ms.
+  constexpr double drag_scale = 124.99999999999989;
+  constexpr double velocity_epsilon_seconds = 2.220446049250313e-13;
+  const double retention = std::pow(0.992, dt * 1000);
+  for (auto& [entity, value] : profiles_) {
+    value.knockback_displacement = {};
+    if (value.kind != EntityKind::player && value.kind != EntityKind::mob &&
+        value.petal != Petal::moon) {
+      continue;
+    }
+    const bool charging = value.kind == EntityKind::player && value.portal_charging &&
+                          value.portal_center.has_value();
+    if (!charging && value.knockback == core::Vec2{}) {
+      continue;
+    }
+    auto* body = store_.find(entity);
+    if (!body || !body->alive) {
+      continue;
+    }
+    const auto* player = charging ? players_.find_life(body->life) : nullptr;
+    const bool portal_pull =
+        player && player->phase == sim::PlayerPhase::alive && player->controller.valid();
+    if (charging && !portal_pull && value.knockback == core::Vec2{}) {
+      continue;
+    }
+    auto* brain = mob_brains_.find(entity);
+    if (value.status.burrow_until > elapsed_ ||
+        (value.kind == EntityKind::player && map_->shortcut(body->position)) ||
+        (brain && (brain->underground || value.mob == Mob::worm)) || value.mob == Mob::sponge ||
+        (value.kind == EntityKind::mob && catalog_ &&
+         behavior(value.mob).mechanic("immovable", 0) != 0)) {
+      value.knockback = {};
+      continue;
+    }
+    const auto before = body->position;
+    if (portal_pull) {
+      // Sewers-Battery t4055092..5110: an inward kick, rotated +pi/5,
+      // is 300*(1-r^2/100^2) units/s per source tick. It shares the usual
+      // .992/ms inertia; a fixed-radius presentation orbit loses the overshoot.
+      // Preserve recorded 25..32ms updates. Outside that cadence, substep and
+      // scale by a local 30ms reference rather than making a 50ms host slower.
+      const bool resample = dt > .045 || dt < .015;
+      const int steps = resample ? std::max(1, static_cast<int>(std::ceil(dt / .03))) : 1;
+      const double seconds = dt / steps;
+      const double weight = resample ? seconds / .03 : 1;
+      const double damping = std::pow(.992, seconds * 1000);
+      auto force_position = value.previous_position;
+      for (int step = 0; step < steps; ++step) {
+        const auto inward = *value.portal_center - force_position;
+        const double distance = inward.length();
+        const auto direction = core::normalized_or(inward, {1, 0}, 1e-9);
+        constexpr double cosine = 0.8090169943749474241;  // cos(pi/5)
+        constexpr double sine = 0.5877852522924731292;    // sin(pi/5)
+        const auto pull = core::rotate(direction, cosine, sine);
+        value.knockback += pull * (300 * weight * std::max(0.0, 1 - distance * distance / 10000));
+        const auto travel = value.knockback * (drag_scale * (1 - damping) / 1000);
+        body->position = map_->resolve_move(body->position, travel, value.radius);
+        value.knockback = value.knockback * damping;
+        force_position = body->position;
+      }
+    } else {
+      const auto travel = value.knockback * ((drag_scale - retention * drag_scale) / 1000);
+      body->position = value.petal == Petal::moon ? before + travel
+                       : value.kind == EntityKind::mob
+                           ? map_->resolve_mob_move(before, travel, value.radius)
+                           : map_->resolve_move(before, travel, value.radius);
+      value.knockback = value.knockback * retention;
+    }
+    value.knockback_displacement = body->position - before;
+    if (std::abs(value.knockback.x) < velocity_epsilon_seconds) {
+      value.knockback.x = 0;
+    }
+    if (std::abs(value.knockback.y) < velocity_epsilon_seconds) {
+      value.knockback.y = 0;
+    }
+  }
+}
+
+}  // namespace florr::world

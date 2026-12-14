@@ -1,0 +1,352 @@
+#include "world/world_instance.hpp"
+
+#include "world/combat_math.hpp"
+#include "world/combat/damage.hpp"
+
+#include <algorithm>
+
+namespace florr::world {
+
+void WorldInstance::resolve_contacts(double dt) {
+  std::optional<EntityQuery> lightning_targets(std::in_place, *this);
+  std::vector<std::size_t> candidates;
+  std::vector<core::EntityId> spent_projectiles;
+  std::vector<core::EntityId> broken_petals;
+  std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
+  // Damage contacts and body separation use the same pre-impact positions.
+  rebuild_snapshot();
+
+  for (auto& [entity, value] : profiles_) {
+    auto* first_profile = &value;
+    const bool orbiting_petal = first_profile->kind == EntityKind::petal &&
+                                (first_profile->orbit || first_profile->web_flight);
+    const auto* petal_source = orbiting_petal ? profile(first_profile->projectile_source) : nullptr;
+    const bool mob_cog = orbiting_petal && first_profile->petal == Petal::cog && petal_source &&
+                         petal_source->mob == Mob::mecha_flower;
+    const bool ground_pollen = first_profile->kind == EntityKind::petal && !first_profile->orbit &&
+                               first_profile->petal == Petal::pollen &&
+                               first_profile->lifetime > elapsed_;
+    const bool ground_honey = first_profile->kind == EntityKind::petal && !first_profile->orbit &&
+                              first_profile->petal == Petal::honey;
+    const bool ground_uranium = first_profile->kind == EntityKind::petal && !first_profile->orbit &&
+                                first_profile->petal == Petal::uranium &&
+                                first_profile->lifetime > elapsed_;
+    const bool projectile = first_profile->kind == EntityKind::projectile;
+    const auto* projectile_source =
+        projectile ? profile(first_profile->projectile_source) : nullptr;
+    const bool summon_projectile =
+        projectile && first_profile->owner.valid() &&
+        (first_profile->native_projectile_type != 0 ||
+         (projectile_source && projectile_source->kind == EntityKind::mob &&
+          projectile_source->owner == first_profile->owner));
+    const bool petal_projectile =
+        projectile && !summon_projectile && first_profile->owner_life.valid() &&
+        (first_profile->petal == Petal::missile || first_profile->petal == Petal::magic_missile ||
+         first_profile->petal == Petal::mecha_missile ||
+         first_profile->petal == Petal::blueberries);
+    const bool player = first_profile->kind == EntityKind::player;
+    const bool summon = first_profile->kind == EntityKind::mob && is_friendly_body(*first_profile);
+    if (!orbiting_petal && !ground_pollen && !ground_honey && !ground_uranium && !projectile &&
+        !player && !summon) {
+      continue;
+    }
+    const auto* first = store_.find(entity);
+    if (!first || !first->alive) {
+      continue;
+    }
+    if (first_profile->petal == Petal::glass) {
+      std::erase_if(first_profile->contact_cooldowns,
+                    [&](const auto& pair) { return pair.second <= elapsed_; });
+    }
+    if (projectile && (first_profile->projectile_attached ||
+                       (!first_profile->owner.valid() && !first_profile->hostile))) {
+      continue;
+    }
+    const bool hostile_projectile = projectile && first_profile->hostile;
+    if (projectile && first_profile->lifetime <= 0) {
+      continue;
+    }
+
+    if ((player &&
+         (first_profile->status.burrow_until > elapsed_ || map_->shortcut(first->position))) ||
+        mob_underground(entity)) {
+      continue;
+    }
+    const auto previous = first_profile->previous_position;
+    const double envelope = first_profile->radius + combat_rules_.mob_speed + mob_radius;
+    const core::Aabb broad{std::min(previous.x, first->position.x) - envelope,
+                           std::min(previous.y, first->position.y) - envelope,
+                           std::max(previous.x, first->position.x) + envelope,
+                           std::max(previous.y, first->position.y) + envelope};
+    snapshot_grid_.query(broad, candidates);
+    if (projectile) {
+      std::stable_sort(candidates.begin(), candidates.end(), [&](auto left, auto right) {
+        const auto* left_body = store_.find_slot(left);
+        const auto* right_body = store_.find_slot(right);
+        return segment_fraction(previous, first->position, left_body->position) <
+               segment_fraction(previous, first->position, right_body->position);
+      });
+    }
+    for (const auto candidate : candidates) {
+      const auto* second = store_.find_slot(candidate);
+      if (!second || !second->alive || second->id == entity) {
+        continue;
+      }
+      const auto target = second->id;
+      const auto* second_profile = profile(target);
+      if (!second_profile) {
+        continue;
+      }
+      if (second_profile->kind == EntityKind::drop) {
+        continue;
+      }
+      if (second_profile->kind == EntityKind::player &&
+          (second_profile->status.burrow_until > elapsed_ || map_->shortcut(second->position))) {
+        continue;
+      }
+      if (mob_underground(target)) {
+        continue;
+      }
+
+      bool valid_target{};
+      const bool target_cog = second_profile->kind == EntityKind::petal &&
+                              second_profile->petal == Petal::cog && second_profile->hostile &&
+                              second_profile->orbit && second_profile->projectile_source.valid();
+      if (mob_cog && first_profile->hostile) {
+        // Friendly bodies run the reciprocal contact below. Wild mobs have no
+        // attacker pass, so the hostile Cog owns only their contact exchange.
+        valid_target = second_profile->kind == EntityKind::mob && !second_profile->owner.valid() &&
+                       target != first_profile->projectile_source &&
+                       second_profile->map_object == MapObjectKind::none &&
+                       !is_mecha_mob(second_profile->mob) &&
+                       behavior(second_profile->mob).aggro != MobAggro::npc &&
+                       behavior(second_profile->mob).aggro != MobAggro::object;
+      } else if (ground_pollen || ground_honey || ground_uranium) {
+        valid_target =
+            first_profile->hostile
+                ? is_friendly_target_body(*second_profile)
+                : is_hostile_mob_body(*second_profile) ||
+                      (second_profile->kind == EntityKind::projectile && second_profile->hostile);
+      } else if (hostile_projectile) {
+        valid_target = is_friendly_target_body(*second_profile) &&
+                       !(second_profile->kind == EntityKind::petal && !second_profile->orbit &&
+                         !second_profile->web_flight) &&
+                       second_profile->kind != EntityKind::projectile;
+        if (second_profile->kind == EntityKind::player) {
+          valid_target = true;
+        }
+      } else if (summon || first_profile->owner.valid() || player || orbiting_petal) {
+        // Mounted seeds/missiles have their own HP, just like released shots.
+        // Keeping them out of the attacking-projectile pass must not exclude
+        // them from ordinary flower, petal and interceptor damage.
+        valid_target = is_hostile_mob_body(*second_profile) || target_cog ||
+                       (second_profile->kind == EntityKind::projectile && second_profile->hostile &&
+                        second_profile->health > 0 && !second_profile->native_web);
+        if ((summon || summon_projectile) && second_profile->kind == EntityKind::mob) {
+          valid_target = summon_target(*first_profile, *second_profile, summon_squads);
+          // Each contact already queues both sides of the damage exchange.
+          if (summon && second_profile->owner.valid() && target < entity) {
+            continue;
+          }
+        }
+      }
+      if (!valid_target) {
+        continue;
+      }
+      if (first_profile->petal == Petal::glass &&
+          first_profile->contact_cooldowns.contains(target)) {
+        continue;
+      }
+      if (first_profile->ignore.valid() && first_profile->ignore == target) {
+        continue;
+      }
+      if (!swept_overlap(previous, first->position, second_profile->previous_position,
+                         second->position, first_profile->radius + second_profile->radius)) {
+        continue;
+      }
+
+      const auto cause = projectile ? "projectile-contact"
+                         : orbiting_petal || ground_pollen || ground_honey || ground_uranium
+                             ? "petal-contact"
+                             : "body-contact";
+      const auto source_life =
+          first_profile->owner_life.valid() ? first_profile->owner_life : first->life;
+      record("collision", second->id, second->life, second->position, 0, cause, first->id,
+             first_profile->owner, source_life);
+      if (orbiting_petal && first_profile->petal == Petal::lightning) {
+        spawn_lightning(first->id, first_profile->owner, source_life, second->position,
+                        first_profile->chain_damage, first_profile->chain_bounces, 260, 0.3);
+        broken_petals.push_back(first->id);
+        break;
+      }
+      if (first_profile->petal == Petal::glass) {
+        first_profile->contact_cooldowns[target] = elapsed_ + 1;
+      }
+      DamageEvent hit;
+      hit.target = second->id;
+      hit.attacker = first->id;
+      hit.owner = first_profile->owner;
+      hit.attacker_life = source_life;
+      double damage = first_profile->damage;
+      if (orbiting_petal) {
+        damage *= petal_behavior(first_profile->petal).param("damageMultiplier", 1);
+      }
+      if (first_profile->petal == Petal::triangle) {
+        if (const auto* rules = definition_for_rarity(Petal::triangle, first_profile->rarity)) {
+          const auto boost_rarity = static_cast<std::uint32_t>(rarity_attribute(
+              rules, "triangle_boost_rarity_index", client_rarity(first_profile->rarity)));
+          int count = 0;
+          for (const auto& slot : petal_slots_) {
+            if (slot.owner_life == source_life && petal_enabled(slot) &&
+                slot.kind == Petal::triangle && slot.copy_index == 0 &&
+                client_rarity(slot.rarity) == boost_rarity) {
+              ++count;
+            }
+          }
+          if (client_rarity(first_profile->rarity) == boost_rarity) {
+            count = std::max(0, count - 1);
+          }
+          damage = rarity_attribute(rules, "triangle_base_damage", first_profile->damage) +
+                   rarity_attribute(rules, "triangle_bonus_damage", 0) * count;
+        }
+      }
+      // Petal-Attraction-2 slot durability supports ten exchanges per contact
+      // tick (Corn 145800 HP versus Dummy 810 damage); the current Multihitting
+      // wiki also states the ten-hit limit. See petal-attraction2.md.
+      // Glass retains its explicit per-target cooldown; other projectiles and
+      // ground effects retain their own contact/lifetime rules.
+      const bool multihit = (orbiting_petal || petal_projectile) &&
+                            first_profile->petal != Petal::glass &&
+                            second_profile->kind == EntityKind::mob;
+      const bool durability_exchange = multihit || petal_projectile;
+      hit.amount = durability_exchange ? -damage : -contact_damage(*first_profile, damage);
+      if (durability_exchange) {
+        hit.contact_petal = first->id;
+        hit.contact_mob = second->id;
+      }
+      hit.kind = first_profile->petal == Petal::blueberries ||
+                         (first_profile->petal == Petal::mjolnir &&
+                          first_profile->rarity == Rarity::unique) ||
+                         first_profile->mob == Mob::spider_mecha
+                     ? DamageKind::lightning
+                     : DamageKind::physical;
+      if (first_profile->petal == Petal::blueberries) {
+        record("lightning-arc", target, second->life, second->position, -hit.amount, "blueberries",
+               first->id, first_profile->owner, source_life);
+        events_.back().source_position = first->position;
+      }
+      hit.cause = cause;
+      hit.slow_factor = first_profile->slow_on_hit;
+      hit.slow_seconds = first_profile->slow_seconds;
+      hit.slow_electric = first_profile->slow_electric;
+      hit.slow_rarity = first_profile->rarity;
+      hit.armor_debuff = first_profile->armor_debuff_on_hit;
+      hit.armor_debuff_seconds = first_profile->armor_debuff_seconds;
+      hit.armor_debuff_stacks = first_profile->armor_debuff_stacks;
+      hit.heal_reduction = first_profile->heal_reduction_on_hit;
+      hit.heal_reduction_seconds = first_profile->heal_reduction_seconds;
+      hit.poison_dps = first_profile->poison_on_hit;
+      hit.poison_seconds = first_profile->poison_seconds;
+      hit.poison_mob = first_profile->mob;
+      if (const auto* source = profile(first_profile->projectile_source); source) {
+        hit.poison_mob = source->mob;
+      }
+      if (player) {
+        const auto talents = talent_stats(first_profile->owner);
+        hit.poison_dps = std::max(hit.poison_dps, first_profile->damage * talents.body_poison);
+        if (talents.body_poison > 0) {
+          hit.poison_seconds = talents.body_poison_seconds;
+        }
+      }
+      if (!multihit && first_profile->petal == Petal::dice && first_profile->owner_life.valid()) {
+        const double chance =
+            std::clamp(0.05 + 0.04 * player_stats(first_profile->owner_life).luck, 0.0, 1.0);
+        if (rng_.unit(core::RngStream::effects) < chance) {
+          hit.amount *= 35;
+          record("dice-critical", first->id, first->life, first->position, -hit.amount, "luck");
+        }
+      }
+      hit.chain = first_profile->chain_bounces;
+      hit.chain_damage = first_profile->chain_damage;
+      hit.knockback = first_profile->knockback_amount;
+
+      DamageEvent retaliation;
+      if (!projectile || petal_projectile) {
+        if (second_profile->kind == EntityKind::mob || target_cog ||
+            (petal_projectile && second_profile->kind == EntityKind::projectile) ||
+            (ground_pollen && second_profile->damage > 0)) {
+          retaliation.target = first->id;
+          retaliation.attacker = second->id;
+          retaliation.owner = second_profile->owner;
+          retaliation.attacker_life =
+              second_profile->owner_life.valid() ? second_profile->owner_life : second->life;
+          retaliation.amount = -contact_damage(*second_profile, second_profile->damage);
+          retaliation.kind =
+              second_profile->mob == Mob::jellyfish || second_profile->mob == Mob::spider_mecha
+                  ? DamageKind::lightning
+                  : DamageKind::physical;
+          retaliation.cause = target_cog ? "cogwheel-contact" : "mob-contact";
+          retaliation.poison_dps = second_profile->poison_on_hit;
+          retaliation.poison_seconds = second_profile->poison_seconds;
+          retaliation.poison_mob = second_profile->mob;
+          if (durability_exchange) {
+            retaliation.contact_petal = first->id;
+            retaliation.contact_mob = second->id;
+          }
+          if ((player || summon) &&
+              (second_profile->mob == Mob::firefly || second_profile->mob == Mob::firefly_magic)) {
+            auto* brain = mob_brains_.find(second->id);
+            if (brain && elapsed_ + 1e-9 >= brain->lightning_timer) {
+              const auto& rules =
+                  mob_definition(second_profile->mob).rarities[second_profile->rarity];
+              if (rules && rules->attributes.contains("lightning")) {
+                const int bounces = static_cast<int>(rarity_attribute(rules, "bounces", 5));
+                spawn_lightning(second->id, second_profile->owner, second->life, second->position,
+                                rules->attributes.at("lightning"), bounces,
+                                brain->behavior->mechanic("lightningChainRadius", 360), 0.35,
+                                first->id);
+                // Repeated-contact cooldown is not exposed by the capture/wiki.
+                brain->lightning_timer =
+                    elapsed_ + brain->behavior->mechanic("lightningContactInterval", 1);
+              }
+            }
+          }
+        }
+      }
+      for (int repeat = 0; repeat < (multihit ? 10 : 1); ++repeat) {
+        apply_damage(hit);
+        if (retaliation.target.valid()) {
+          apply_damage(retaliation);
+        }
+      }
+      if (projectile) {
+        if (petal_projectile) {
+          record("projectile-hit", first->id, first->life, first->position, 0,
+                 "projectile-contact");
+          continue;
+        }
+        spent_projectiles.push_back(first->id);
+        break;
+      }
+    }
+  }
+  lightning_targets.reset();  // Body separation moves targets before on-hit chains.
+  resolve_body_collisions(dt);
+  for (const auto entity : spent_projectiles) {
+    auto* body = store_.find(entity);
+    auto* value = profile(entity);
+    if (body) {
+      record("projectile-hit", entity, body->life, body->position, 0, "projectile-contact");
+      if (value && value->chain_bounces > 0) {
+        // Chain lightning travels from the impact.
+        // The hit target already queued its own damage above.
+      }
+    }
+    erase_entity(entity);
+  }
+  for (const auto entity : broken_petals) {
+    break_petal(entity, "lightning-contact");
+  }
+}
+
+}  // namespace florr::world

@@ -167,13 +167,6 @@ std::string hex_encode(std::span<const std::uint8_t> bytes) {
   return value;
 }
 
-std::string sha256_hex_bytes(std::span<const std::uint8_t> bytes) {
-  Sha256 hasher;
-  hasher.update_bytes(bytes);
-  const auto digest = hasher.finish();
-  return hex_encode(digest);
-}
-
 std::string sha256_hex(std::string_view text) {
   Sha256 hasher;
   hasher.update_text(text);

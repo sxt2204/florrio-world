@@ -1,0 +1,223 @@
+#include "app/session.hpp"
+#include "app/session_profile.hpp"
+#include "app/world_router.hpp"
+#include "core/hash.hpp"
+#include "wire/combat_projection.hpp"
+#include "world/level_stats.hpp"
+
+#include <algorithm>
+
+namespace florr::app {
+
+namespace {
+bool selectable_main_map(const WorldRouter* router, const world::WorldInstance* world,
+                         std::string_view map) {
+  return router ? router->maps().contains(std::string(map)) || router->find_world(map)
+                : world && world->map().map_id() == map;
+}
+
+wire::Equipment stored_equipment(store::Guests& guests, const std::string& identity) {
+  wire::Equipment equipment{};
+  for (const auto& item : guests.equipment(identity)) {
+    if (item.slot < equipment.size()) {
+      equipment[item.slot] = {item.type, static_cast<std::uint8_t>(item.rarity)};
+    }
+  }
+  return equipment;
+}
+
+void refresh_loadout(LogicalSession& state, store::Guests& guests) {
+  state.last_equipment.erase(state.body);
+  state.last_talents.erase(state.body);
+  state.equipment = stored_equipment(guests, state.identity);
+  if (state.world && state.world->catalog()) {
+    state.world->enqueue_loadout(state.account, world_loadout(state.equipment));
+  }
+}
+}  // namespace
+
+void enqueue_progression(const LogicalSession& state, store::Guests& guests) {
+  state.world->enqueue_talents(state.account, guests.talents(state.identity));
+  state.world->enqueue_level(state.account,
+                             world::level_from_experience(guests.experience(state.identity)));
+}
+
+core::AccountId account_from_token(std::string_view token) {
+  // Visitor tokens are opaque credentials; the account identity is a stable
+  // non-reversible projection so the world never stores the credential itself.
+  const auto digest = core::sha256_hex(token);
+  std::uint64_t value{};
+  for (std::size_t i = 0; i < 16; ++i) {
+    const char digit = digest[i];
+    value =
+        (value << 4) | static_cast<std::uint64_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
+  }
+  return core::AccountId(value == 0 ? 1 : value);
+}
+
+world::Loadout world_loadout(const wire::Equipment& equipment) {
+  world::Loadout result{};
+  for (std::size_t i = 0; i < equipment.size(); ++i) {
+    if (!equipment[i].type) {
+      continue;
+    }
+    const auto kind = world::petal_from_client(equipment[i].type);
+    const auto rarity = world::rarity_from_client(equipment[i].rarity);
+    if (!kind || !rarity) {
+      throw std::runtime_error("Unknown equipped item");
+    }
+    result[i] = {*kind, *rarity};
+  }
+  return result;
+}
+
+wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
+                                  const WorldRouter* router) {
+  wire::GuestProfile result;
+  // The native Passkey flow uses this public account ID as its credential user.id.
+  // Keep the secret guest/session bearer in command identity only.
+  result.token = store::public_account_id(state.identity);
+  result.nickname = state.name;
+  result.has_passkey = guests.has_passkey(state.identity);
+  result.experience = guests.experience(state.identity);
+  const auto bonus = guests.bonus(state.identity);
+  result.bonus_activated_at = bonus.activated_at;
+  result.bonus_streak = bonus.streak;
+  for (const auto id : guests.talents(state.identity)) {
+    result.talents.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
+  }
+  for (const auto& entry : guests.inventory(state.identity)) {
+    if (entry.count < 0 ||
+        static_cast<std::uint64_t>(entry.count) > std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("Inventory count exceeds the current client profile limit");
+    }
+    result.inventory[wire::inventory_slot_index(entry.type, entry.rarity)] =
+        static_cast<std::uint32_t>(entry.count);
+  }
+  for (const auto& entry : guests.mob_defeats(state.identity)) {
+    constexpr auto rarities = wire::GuestProfile::gallery_rarities;
+    if (entry.type < wire::GuestProfile::gallery_species && entry.rarity < rarities) {
+      result.mob_defeats[entry.type * rarities + entry.rarity] = entry.count;
+    }
+  }
+  for (const auto& map : guests.visited_maps(state.identity)) {
+    if (!selectable_main_map(router, state.world, map)) {
+      continue;
+    }
+    for (std::size_t index = 0; index < main_maps.size(); ++index) {
+      if (map == main_maps[index]) {
+        result.visited_main_maps |= std::uint16_t(1u << index);
+      }
+    }
+  }
+  return result;
+}
+
+wire::PlayerSettings stored_settings(store::Guests& guests, const LogicalSession& state) {
+  const auto saved = guests.settings(state.identity);
+  wire::PlayerSettings result;
+  result.auto_save = saved.auto_save;
+  result.auto_activate_bonus = saved.auto_activate_bonus;
+  result.hide_other_petals = saved.hide_other_petals;
+  result.extra_fields = saved.extra_fields;
+  const auto social = guests.social_settings(state.identity);
+  result.auto_join_squads = social.auto_join_squads;
+  result.receive_squad_invites = social.receive_squad_invites;
+  result.local_chat = social.local_chat;
+  result.whispers = social.whispers;
+  result.squad_chat = social.squad_chat;
+  result.guild_chat = social.guild_chat;
+  for (const auto& preset : saved.loadouts) {
+    wire::SavedLoadout loadout;
+    loadout.index = preset.index;
+    loadout.zoom = preset.zoom;
+    for (const auto& item : preset.equipment) {
+      loadout.equipment.at(item.slot) = {item.type, static_cast<std::uint8_t>(item.rarity)};
+    }
+    result.loadouts.push_back(loadout);
+  }
+  return result;
+}
+
+void Sessions::bind_identity(LogicalSession& state, const std::string& identity) {
+  if (!state.identity.empty() && state.identity != identity) {
+    leave_squad(state.identity);
+    state.profile_deliveries.clear();
+    state.social_outbox.clear();
+    state.social_projection.clear();
+    state.guild_tag_projection.clear();
+    state.whisper_reply.clear();
+  }
+  state.identity = identity;
+  state.social_settings = guests_.social_settings(identity);
+  state.hide_other_petals = guests_.settings(identity).hide_other_petals;
+  state.name = guests_.name(identity);
+  state.account = account_from_token(identity);
+  state.equipment = stored_equipment(guests_, identity);
+  const auto saved_world = guests_.world_progress(identity);
+  if (router_) {
+    router_->reset_document(state.account, saved_world ? saved_world->map_id : "");
+  } else if (world_) {
+    world_->expire_account(state.account);
+    world_->clear_checkpoint(state.account);
+    world_->set_reentry_point(state.account, std::nullopt);
+  }
+  const auto* previous_world = state.world;
+  state.world = router_ ? router_->world_for(state.account) : world_;
+  if (previous_world && previous_world != state.world) {
+    state.start_page_pending = true;
+    state.start_page_map_pending = true;
+    state.last_confirmed_tick = 0;
+  }
+  state.world_progress_pending = state.world != nullptr;
+  if (state.world) {
+    enqueue_progression(state, guests_);
+    const auto spawn = state.world->map().spawn_point();
+    state.entity_x = static_cast<float>(spawn.x);
+    state.entity_y = static_cast<float>(spawn.y);
+  }
+  if (state.world && !state.name.empty()) {
+    state.world->enqueue_name(state.account, state.name);
+  }
+  if (state.world && state.world->catalog()) {
+    state.world->enqueue_loadout(state.account, world_loadout(state.equipment));
+  }
+}
+
+void Session::refresh_equipment() {
+  refresh_loadout(*state_, sessions_.guests_);
+}
+
+void Sessions::refresh_admin_profile(const std::string& identity) {
+  const auto found = by_identity_.find(identity);
+  const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
+  if (!state) {
+    return;
+  }
+  if (state->world) {
+    enqueue_progression(*state, guests_);
+  }
+  refresh_loadout(*state, guests_);
+}
+
+std::string Session::select_start_map(std::uint32_t selector) {
+  if (state_->playing) {
+    return "map-selection-requires-home";
+  }
+  if (!sessions_.router_ || selector >= main_maps.size()) {
+    return "map-unavailable";
+  }
+  const std::string map(main_maps[selector]);
+  const auto visited = sessions_.guests_.visited_maps(state_->identity);
+  if (std::find(visited.begin(), visited.end(), map) == visited.end()) {
+    return "map-not-visited";
+  }
+  if (!selectable_main_map(sessions_.router_, state_->world, map) ||
+      !sessions_.router_->select_start_map(state_->account, map)) {
+    return "map-unavailable";
+  }
+  sync_world();
+  return {};
+}
+
+}  // namespace florr::app

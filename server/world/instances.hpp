@@ -18,10 +18,6 @@ class InstanceRegistry {
   // Restore an instance identity from persistence without reissuing it.
   void observe(core::WorldInstanceId id, core::MapId map);
   [[nodiscard]] std::optional<core::MapId> map_of(core::WorldInstanceId id) const;
-  [[nodiscard]] std::size_t size() const { return instances_.size(); }
-  [[nodiscard]] const std::map<core::WorldInstanceId, core::MapId>& instances() const {
-    return instances_;
-  }
 
  private:
   core::IdSequence<core::WorldInstanceTag> ids_;

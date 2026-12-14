@@ -33,7 +33,6 @@ inline void check_projection_entity(const BasicEntity& entity) {
   }
 }
 
-
 // Full radius creation initializes the previous radius to its target. Creating it
 // through the sparse radius field instead interpolates from zero and can give
 // the native renderer a negative inner arc radius on the first rendered frame.
@@ -60,10 +59,6 @@ inline std::vector<std::uint8_t> map_region_delta(std::uint32_t handle, std::uin
       .field(protocol::entity_field::map_resource, [kind, seed](Writer& writer) {
         writer.varuint(kind).varuint(seed);
       }).finish();
-}
-
-inline std::vector<std::uint8_t> garden_region_delta(std::uint32_t handle, std::uint32_t seed = 1) {
-  return map_region_delta(handle, 1, seed);
 }
 
 // The world reader's clock fields install the native world singleton. Monotonic milliseconds

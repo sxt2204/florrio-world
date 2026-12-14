@@ -1,5 +1,8 @@
 #include "core/rng.hpp"
+#include "core/hash.hpp"
 
+#include <algorithm>
+#include <cstring>
 #include <stdexcept>
 
 namespace florr::core {
@@ -17,20 +20,6 @@ std::uint64_t stream_seed(std::uint64_t seed, std::size_t index) {
   return mix(seed + increment * static_cast<std::uint64_t>(index + 1));
 }
 }  // namespace
-
-std::string_view rng_stream_name(RngStream stream) {
-  switch (stream) {
-    case RngStream::ecology:
-      return "ecology";
-    case RngStream::combat:
-      return "combat";
-    case RngStream::effects:
-      return "effects";
-    case RngStream::economy:
-      return "economy";
-  }
-  return "unknown";
-}
 
 RngStreams::RngStreams(std::uint64_t seed) : seed_(seed) {
   for (std::size_t index = 0; index < rng_stream_count; ++index) {
@@ -57,10 +46,6 @@ std::uint64_t RngStreams::uniform_u64(RngStream stream) {
   return next(entry.state);
 }
 
-std::uint32_t RngStreams::uniform_u32(RngStream stream) {
-  return static_cast<std::uint32_t>(uniform_u64(stream) >> 32);
-}
-
 double RngStreams::unit(RngStream stream) {
   return static_cast<double>(uniform_u64(stream) >> 11) * 0x1.0p-53;
 }
@@ -80,18 +65,24 @@ std::uint64_t RngStreams::below(RngStream stream, std::uint64_t bound) {
   }
 }
 
-void RngStreams::reseed(RngStream stream, std::uint64_t seed) {
-  streams_[index_of(stream)].state = seed;
-}
-
 std::uint64_t RngStreams::draws(RngStream stream) const {
   return streams_[index_of(stream)].draws;
 }
 
 void SystemEntropy::fill(std::span<std::uint8_t> bytes) {
-  for (auto& byte : bytes) {
-    byte = static_cast<std::uint8_t>(device_());
+  // Consume every byte of each system word, including partial final words.
+  while (!bytes.empty()) {
+    const auto word = device_();
+    const auto count = std::min(bytes.size(), sizeof(word));
+    std::memcpy(bytes.data(), &word, count);
+    bytes = bytes.subspan(count);
   }
+}
+
+std::string random_token() {
+  std::array<std::uint8_t, 32> bytes;
+  SystemEntropy{}.fill(bytes);
+  return hex_encode(bytes);
 }
 
 }  // namespace florr::core

@@ -29,7 +29,6 @@ class JsonValue {
 
   JsonValue() = default;
 
-  [[nodiscard]] Type type() const { return type_; }
   [[nodiscard]] bool is_null() const { return type_ == Type::null; }
   [[nodiscard]] bool is_boolean() const { return type_ == Type::boolean; }
   [[nodiscard]] bool is_number() const { return type_ == Type::number; }
@@ -69,5 +68,7 @@ class JsonValue {
 // Raw text reader used when a package identity must hash the exact bytes.
 [[nodiscard]] std::string read_text_file(const std::filesystem::path& path,
                                          std::size_t max_bytes = 1024 * 1024);
+
+[[nodiscard]] std::string quote_json(std::string_view value);
 
 }  // namespace florr::core

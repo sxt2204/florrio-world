@@ -1,0 +1,52 @@
+#pragma once
+
+#include "world/world_instance.hpp"
+
+namespace florr::world {
+
+inline bool can_attract_petals(const EntityProfile& profile) {
+  return is_hostile_mob_body(profile) && profile.health > 0 && profile.mob != Mob::assembler &&
+         profile.mob != Mob::termite_mound;
+}
+
+// Shared for one tick. Delayed effects run after the last active petal moves.
+struct WorldInstance::PetalPass {
+  explicit PetalPass(WorldInstance& world) : targets(world) {}
+  EntityQuery targets;
+  std::vector<std::size_t> nearby_targets;
+  std::optional<std::map<core::LifeId, std::size_t>> magic_summons;
+  std::map<core::LifeId, core::Vec2> orbit_centers;
+  std::map<core::LifeId, double> pending_burrows;
+  std::map<core::LifeId, core::Vec2> bubble_impulses;
+  std::vector<core::EntityId> radiation_sources;
+  std::vector<core::EntityId> laser_sources;
+  std::vector<std::pair<PetalSlot*, const PetalBehavior*>> active_petals;
+};
+
+struct WorldInstance::PetalAction {
+  PetalSlot& slot;
+  const PetalBehavior& behavior;
+  const PetalRarityRules* rules;
+  const sim::PlayerRecord* player;
+  sim::Body* owner;
+  const EntityProfile* owner_profile;
+  sim::Body* body;
+  EntityProfile* value;
+  const PlayerStats& life_stats;
+  const TalentEffects& talents;
+  core::Vec2 orbit_target;
+  double dt;
+  bool activate;
+  PetalPass& pass;
+
+  void detach() const {
+    slot.entity = {};
+    slot.start_reload(slot.reload_seconds * life_stats.reload_multiplier);
+  }
+  void advance_orbit() const {
+    body->position = advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
+  }
+  bool ready() const { return activate && slot.active_seconds + 1e-9 >= slot.activation_seconds; }
+};
+
+}  // namespace florr::world

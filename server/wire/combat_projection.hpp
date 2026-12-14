@@ -292,17 +292,6 @@ inline std::vector<std::uint8_t> healing_number_command(std::uint32_t handle,
   return combat_number_command(handle, amount, 3);
 }
 
-// Position is deliberately resolved by the frozen client, from the retained
-// entity. Keep the adapter for callers that also hold the authoritative impact.
-inline std::vector<std::uint8_t> damage_number_command(std::uint32_t handle,
-                                                       double amount,
-                                                       double x, double y) {
-  if (!std::isfinite(x) || !std::isfinite(y)) {
-    throw std::runtime_error("Invalid damage number position");
-  }
-  return damage_number_command(handle, amount);
-}
-
 // petal_descriptor reads the current petal ID as varuint (stored u8), then
 // rarity as u8. It selects the original petal renderer. Use after entity style.
 inline std::vector<std::uint8_t> petal_appearance_delta(std::uint32_t handle, std::uint32_t type,

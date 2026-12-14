@@ -141,14 +141,6 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   return result.bytes;
 }
 
-inline std::vector<std::uint8_t> profile_command(std::string_view token,
-                                                 std::string_view nickname) {
-  GuestProfile profile;
-  profile.token = token;
-  profile.nickname = nickname;
-  return profile_command(profile);
-}
-
 // f2357 command notice: original system-message consumer (UTF-8 C string + RGB).
 inline std::vector<std::uint8_t> notice_command(
     std::string_view message, std::array<std::uint8_t, 3> color = {255, 210, 120}) {

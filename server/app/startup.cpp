@@ -12,49 +12,15 @@
 
 namespace florr::app {
 namespace {
-constexpr char hex_digits[] = "0123456789abcdef";
-
-std::string quote(std::string_view value) {
-  std::string out;
-  out.reserve(value.size() + 2);
-  out.push_back('"');
-  for (const char raw : value) {
-    const auto byte = static_cast<unsigned char>(raw);
-    switch (byte) {
-      case '"':
-        out += "\\\"";
-        break;
-      case '\\':
-        out += "\\\\";
-        break;
-      case '\b':
-        out += "\\b";
-        break;
-      case '\f':
-        out += "\\f";
-        break;
-      case '\n':
-        out += "\\n";
-        break;
-      case '\r':
-        out += "\\r";
-        break;
-      case '\t':
-        out += "\\t";
-        break;
-      default:
-        if (byte < 0x20) {
-          out += "\\u00";
-          out.push_back(hex_digits[byte >> 4]);
-          out.push_back(hex_digits[byte & 15]);
-        } else {
-          out.push_back(raw);
-        }
-        break;
-    }
-  }
-  out.push_back('"');
-  return out;
+void write_world_identity(std::ostream& out, const StartupIdentity& identity) {
+  const auto& build = catalog::build_info();
+  out << ",\"worldMaps\":{\"index\":" << core::quote_json(identity.world_index_path.string())
+      << ",\"sha256\":" << core::quote_json(identity.world_index_sha256)
+      << ",\"gardenCompiledSha256\":" << core::quote_json(identity.runtime_map_sha256)
+      << ",\"resources\":" << identity.world_resource_count
+      << ",\"enabled\":" << identity.enabled_map_count << '}'
+      << ",\"revision\":" << core::quote_json(build.revision)
+      << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false");
 }
 
 std::string number(double value) {
@@ -76,7 +42,7 @@ std::string milliseconds_field(core::Nanoseconds value) {
 std::string cpu_record(const CpuUsage& cpu) {
   const auto& runtime = runtime_info();
   std::ostringstream out;
-  out << "{\"model\":" << quote(runtime.cpu_model) << ",\"logicalCores\":"
+  out << "{\"model\":" << core::quote_json(runtime.cpu_model) << ",\"logicalCores\":"
       << (runtime.logical_cores ? std::to_string(runtime.logical_cores) : "null")
       << ",\"physicalCores\":"
       << (runtime.physical_cores ? std::to_string(runtime.physical_cores) : "null")
@@ -166,45 +132,42 @@ std::string startup_record(const StartupIdentity& identity) {
   const auto mapping = identity.rules.coordinate_mapping();
   std::ostringstream out;
   out << "{\"event\":\"startup\""
-      << ",\"build\":" << quote(identity.client.build)
-      << ",\"worldMaps\":{\"index\":" << quote(identity.world_index_path.string())
-      << ",\"sha256\":" << quote(identity.world_index_sha256)
-      << ",\"gardenCompiledSha256\":" << quote(identity.runtime_map_sha256)
-      << ",\"resources\":" << identity.world_resource_count
-      << ",\"enabled\":" << identity.enabled_map_count << '}'
-      << ",\"revision\":" << quote(build.revision)
-      << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
-      << ",\"revisionSource\":" << quote(build.revision_source)
-      << ",\"buildType\":" << quote(build.build_type) << ",\"compiler\":" << quote(build.compiler)
-      << ",\"client\":{\"build\":" << quote(identity.client.build)
-      << ",\"manifest\":" << quote(identity.client.manifest)
-      << ",\"manifestSha256\":" << quote(identity.client.manifest_sha256)
-      << ",\"verifiedBy\":" << quote(identity.client.verified_by) << '}'
-      << ",\"rules\":{\"schema\":" << quote(identity.rules.identity().schema)
-      << ",\"id\":" << quote(identity.rules.identity().id)
-      << ",\"version\":" << quote(identity.rules.identity().version)
-      << ",\"sha256\":" << quote(identity.rules.identity().sha256) << ",\"parameters\":{";
+      << ",\"build\":" << core::quote_json(identity.client.build);
+  write_world_identity(out, identity);
+  out << ",\"revisionSource\":" << core::quote_json(build.revision_source)
+      << ",\"buildType\":" << core::quote_json(build.build_type)
+      << ",\"compiler\":" << core::quote_json(build.compiler)
+      << ",\"client\":{\"build\":" << core::quote_json(identity.client.build)
+      << ",\"manifest\":" << core::quote_json(identity.client.manifest)
+      << ",\"manifestSha256\":" << core::quote_json(identity.client.manifest_sha256)
+      << ",\"verifiedBy\":" << core::quote_json(identity.client.verified_by) << '}'
+      << ",\"rules\":{\"schema\":" << core::quote_json(identity.rules.identity().schema)
+      << ",\"id\":" << core::quote_json(identity.rules.identity().id)
+      << ",\"version\":" << core::quote_json(identity.rules.identity().version)
+      << ",\"sha256\":" << core::quote_json(identity.rules.identity().sha256)
+      << ",\"parameters\":{";
   bool first = true;
   for (const auto& [name, parameter] : identity.rules.parameters()) {
     if (!first) {
       out << ',';
     }
     first = false;
-    out << quote(name) << ":{\"value\":" << (parameter.value ? number(*parameter.value) : "null")
-        << ",\"unit\":" << quote(parameter.unit) << ",\"status\":" << quote(parameter.status)
-        << '}';
+    out << core::quote_json(name)
+        << ":{\"value\":" << (parameter.value ? number(*parameter.value) : "null")
+        << ",\"unit\":" << core::quote_json(parameter.unit)
+        << ",\"status\":" << core::quote_json(parameter.status) << '}';
   }
   out << "}}"
-      << ",\"map\":{\"schema\":" << quote(identity.map.identity.schema)
-      << ",\"id\":" << quote(identity.map.identity.id)
-      << ",\"version\":" << quote(identity.map.identity.version)
-      << ",\"sha256\":" << quote(identity.map.identity.sha256)
-      << ",\"status\":" << quote(identity.map.status)
-      << ",\"source\":{\"path\":" << quote(identity.map.source_path)
-      << ",\"sha256\":" << quote(identity.map.source_sha256)
+      << ",\"map\":{\"schema\":" << core::quote_json(identity.map.identity.schema)
+      << ",\"id\":" << core::quote_json(identity.map.identity.id)
+      << ",\"version\":" << core::quote_json(identity.map.identity.version)
+      << ",\"sha256\":" << core::quote_json(identity.map.identity.sha256)
+      << ",\"status\":" << core::quote_json(identity.map.status)
+      << ",\"source\":{\"path\":" << core::quote_json(identity.map.source_path)
+      << ",\"sha256\":" << core::quote_json(identity.map.source_sha256)
       << ",\"bytes\":" << identity.map.source_bytes << "},\"compiledSha256\":";
   if (identity.map.compiled_sha256) {
-    out << quote(identity.runtime_map_sha256);
+    out << core::quote_json(identity.runtime_map_sha256);
   } else {
     out << "null";
   }
@@ -215,25 +178,25 @@ std::string startup_record(const StartupIdentity& identity) {
       << ",\"minY\":" << (identity.garden ? identity.garden->playable_region().min_y : 0)
       << ",\"maxX\":" << (identity.garden ? identity.garden->playable_region().max_x : 0)
       << ",\"maxY\":" << (identity.garden ? identity.garden->playable_region().max_y : 0) << '}'
-      << '}' << ",\"catalog\":{\"schema\":" << quote(identity.content->schema())
-      << ",\"version\":" << quote(identity.content->version())
-      << ",\"sha256\":" << quote(identity.content->sha256())
+      << '}' << ",\"catalog\":{\"schema\":" << core::quote_json(identity.content->schema())
+      << ",\"version\":" << core::quote_json(identity.content->version())
+      << ",\"sha256\":" << core::quote_json(identity.content->sha256())
       << ",\"petals\":" << identity.content->petal_count()
       << ",\"mobs\":" << identity.content->mob_count()
       << ",\"exportedMobs\":" << identity.content->exported_mob_count() << '}'
       << ",\"coordinateScale\":{\"tileToSimulation\":"
-      << quote(core::scale_status_name(mapping.tile_to_sim_scale.status))
+      << core::quote_json(core::scale_status_name(mapping.tile_to_sim_scale.status))
       << ",\"simulationToWire\":"
-      << quote(core::scale_status_name(mapping.sim_to_wire_scale.status)) << '}'
+      << core::quote_json(core::scale_status_name(mapping.sim_to_wire_scale.status)) << '}'
       << ",\"simulation\":{\"stepMs\":" << milliseconds_field(identity.intervals.simulation_step)
       << ",\"publishMs\":" << milliseconds_field(identity.intervals.publish)
       << ",\"aiMs\":" << milliseconds_field(identity.intervals.ai)
       << ",\"saveBatchMs\":" << milliseconds_field(identity.intervals.save_batch)
       << ",\"maxCatchUpSteps\":" << identity.max_catch_up_steps << '}'
-      << ",\"paths\":{\"client\":" << quote(identity.client_path.string())
-      << ",\"rules\":" << quote(identity.rules_path.string())
-      << ",\"map\":" << quote(identity.map_path.string())
-      << ",\"catalog\":" << quote(identity.catalog_path.string()) << "}}";
+      << ",\"paths\":{\"client\":" << core::quote_json(identity.client_path.string())
+      << ",\"rules\":" << core::quote_json(identity.rules_path.string())
+      << ",\"map\":" << core::quote_json(identity.map_path.string())
+      << ",\"catalog\":" << core::quote_json(identity.catalog_path.string()) << "}}";
   return out.str();
 }
 
@@ -241,42 +204,36 @@ std::string health_record(const StartupIdentity& identity, const HealthMetrics& 
   const auto& build = catalog::build_info();
   const auto& runtime = runtime_info();
   std::ostringstream out;
-  out << "{\"build\":" << quote(identity.client.build) << ",\"stage\":\"W3.1-W3.6\""
-      << ",\"buildTime\":" << quote(build.build_time)
-      << ",\"buildType\":" << quote(build.build_type) << ",\"compiler\":" << quote(build.compiler)
-      << ",\"sourceSha256\":{";
+  out << "{\"build\":" << core::quote_json(identity.client.build) << ",\"stage\":\"W3.1-W3.6\""
+      << ",\"buildTime\":" << core::quote_json(build.build_time)
+      << ",\"buildType\":" << core::quote_json(build.build_type)
+      << ",\"compiler\":" << core::quote_json(build.compiler) << ",\"sourceSha256\":{";
   bool first = true;
   for (const auto& source : build.source_sha256) {
     if (!first) {
       out << ',';
     }
     first = false;
-    out << quote(source.path) << ':' << quote(source.sha256);
+    out << core::quote_json(source.path) << ':' << core::quote_json(source.sha256);
   }
-  out << "},\"environment\":{\"os\":" << quote(runtime.os)
-      << ",\"osRelease\":" << quote(runtime.os_release)
-      << ",\"osVersion\":" << quote(runtime.os_version)
-      << ",\"architecture\":" << quote(runtime.architecture)
+  out << "},\"environment\":{\"os\":" << core::quote_json(runtime.os)
+      << ",\"osRelease\":" << core::quote_json(runtime.os_release)
+      << ",\"osVersion\":" << core::quote_json(runtime.os_version)
+      << ",\"architecture\":" << core::quote_json(runtime.architecture)
       << "},\"cpu\":" << cpu_record(metrics.cpu) << ",\"worldThreads\":"
       << (metrics.world_threads ? std::to_string(metrics.world_threads) : "null")
-      << ",\"worldWorkerThreads\":" << metrics.world_worker_threads
-      << ",\"worldMaps\":{\"index\":" << quote(identity.world_index_path.string())
-      << ",\"sha256\":" << quote(identity.world_index_sha256)
-      << ",\"gardenCompiledSha256\":" << quote(identity.runtime_map_sha256)
-      << ",\"resources\":" << identity.world_resource_count
-      << ",\"enabled\":" << identity.enabled_map_count << '}'
-      << ",\"revision\":" << quote(build.revision)
-      << ",\"revisionDirty\":" << (build.revision_dirty ? "true" : "false")
-      << ",\"rules\":{\"id\":" << quote(identity.rules.identity().id)
-      << ",\"version\":" << quote(identity.rules.identity().version)
-      << ",\"sha256\":" << quote(identity.rules.identity().sha256) << '}'
-      << ",\"map\":{\"id\":" << quote(identity.map.identity.id)
-      << ",\"version\":" << quote(identity.map.identity.version)
-      << ",\"sha256\":" << quote(identity.map.identity.sha256)
-      << ",\"status\":" << quote(identity.map.status) << ",\"collisionPolygons\":"
+      << ",\"worldWorkerThreads\":" << metrics.world_worker_threads;
+  write_world_identity(out, identity);
+  out << ",\"rules\":{\"id\":" << core::quote_json(identity.rules.identity().id)
+      << ",\"version\":" << core::quote_json(identity.rules.identity().version)
+      << ",\"sha256\":" << core::quote_json(identity.rules.identity().sha256) << '}'
+      << ",\"map\":{\"id\":" << core::quote_json(identity.map.identity.id)
+      << ",\"version\":" << core::quote_json(identity.map.identity.version)
+      << ",\"sha256\":" << core::quote_json(identity.map.identity.sha256)
+      << ",\"status\":" << core::quote_json(identity.map.status) << ",\"collisionPolygons\":"
       << (identity.garden ? identity.garden->collision_shapes().size() : 0)
-      << "},\"catalog\":{\"version\":" << quote(identity.content->version())
-      << ",\"sha256\":" << quote(identity.content->sha256())
+      << "},\"catalog\":{\"version\":" << core::quote_json(identity.content->version())
+      << ",\"sha256\":" << core::quote_json(identity.content->sha256())
       << ",\"petals\":" << identity.content->petal_count()
       << ",\"mobs\":" << identity.content->mob_count() << "}}";
   return out.str();
@@ -287,8 +244,10 @@ std::string performance_record(const HealthMetrics& metrics, const TimingSummary
                                const PhaseSummary& phases) {
   std::string maps;
   for (const auto& [route, summary] : phases.maps) {
-    if (!maps.empty()) maps += ',';
-    maps += quote(route) + ":" + timing_record(summary);
+    if (!maps.empty()) {
+      maps += ',';
+    }
+    maps += core::quote_json(route) + ":" + timing_record(summary);
   }
   return "{\"windowMs\":" +
          std::to_string(
@@ -304,8 +263,8 @@ std::string performance_record(const HealthMetrics& metrics, const TimingSummary
          ",\"publishProfileRead\":" + timing_record(phases.profile_read) +
          ",\"worldProjection\":" + timing_record(phases.world_projection) +
          ",\"delivery\":" + timing_record(phases.delivery) +
-         ",\"aoi\":" + timing_record(phases.aoi) + ",\"snapshotEncoding\":" +
-         timing_record(phases.encoding) + ",\"maps\":{" + maps + "}}";
+         ",\"aoi\":" + timing_record(phases.aoi) +
+         ",\"snapshotEncoding\":" + timing_record(phases.encoding) + ",\"maps\":{" + maps + "}}";
 }
 
 }  // namespace florr::app

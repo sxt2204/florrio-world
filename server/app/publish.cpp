@@ -1,0 +1,649 @@
+#include "app/session.hpp"
+#include "app/session_profile.hpp"
+#include "app/world_projection.hpp"
+#include "app/world_router.hpp"
+#include "wire/combat_projection.hpp"
+#include "wire/projection.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <limits>
+
+namespace florr::app {
+
+Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
+                               std::span<const Bytes> records, std::span<const Bytes> commands,
+                               PhaseDurations* phases) {
+  PhaseTimer timer{phases ? phases->encoding : sessions_.phases.encoding};
+  return codec_.encode_server(
+      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands));
+}
+
+void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& views) {
+  auto& frames = result.frames;
+  std::size_t retained_records{};
+  std::size_t retained_bytes{};
+  for (const auto& entry : state_->pending) {
+    retained_records += entry.records.size() + entry.deleted.size();
+    retained_bytes += entry.deleted.size() * sizeof(std::uint32_t);
+    for (const auto& record : entry.records) {
+      retained_bytes += record.size();
+    }
+    for (const auto& command : entry.commands) {
+      retained_bytes += command.size();
+    }
+  }
+  // A wide Antennae view can fill the consumer's next frame by itself. Wait
+  // for its cumulative receipt before generating more work, leaving all
+  // projection caches and event cursors untouched. The next projection then
+  // describes the latest authority instead of retaining obsolete deltas.
+  // One complete view is always admitted, so the bound is this credit plus
+  // one world-capacity-limited projection, regardless of receipt latency.
+  if (state_->pending.size() >= 32 || retained_records >= 8192 || retained_bytes >= 256 * 1024) {
+    const auto tick = ++state_->world_tick;
+    const std::array<Bytes, 1> clock{world_clock_record()};
+    frames.push_back(encode_snapshot(tick, {}, clock, {}, &phases));
+    sent_ += frames.size();
+    return;
+  }
+  auto* world = state_->world;
+  std::vector<Bytes> records;
+  std::vector<Bytes> commands;
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::queued) {
+    state_->transfer_animation_started = std::chrono::steady_clock::now();
+    if (state_->transfer_source_spin_completed) {
+      state_->transfer_animation_started -= std::chrono::milliseconds(1000);
+      // Publish the final authoritative source endpoint even if the last
+      // simulation tick moved after the last ordinary source projection.
+      append_transfer_motion(*state_, 0, records);
+    } else {
+      records.push_back(
+          wire::warp_spin_delta(state_->transfer_source_handle, state_->transfer_source_flags));
+    }
+    state_->transfer_animation = LogicalSession::TransferAnimation::spinning;
+  }
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::retiring) {
+    records.push_back(
+        wire::warp_departed_delta(state_->transfer_source_handle, state_->transfer_source_flags));
+    state_->transfer_animation = LogicalSession::TransferAnimation::departing;
+  }
+  const auto animation_elapsed =
+      std::chrono::steady_clock::now() - state_->transfer_animation_started;
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::spinning &&
+      !state_->transfer_source_spin_completed) {
+    append_transfer_motion(
+        *state_, std::min(1.0, std::chrono::duration<double>(animation_elapsed).count()), records);
+  }
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::spinning &&
+      animation_elapsed >= std::chrono::milliseconds(1000)) {
+    records.push_back(
+        wire::warp_departure_delta(state_->transfer_source_handle, state_->transfer_source_flags));
+    commands.push_back(wire::warp_transition_command(true));
+    for (const auto& petal : state_->transfer_source_petals) {
+      records.push_back(wire::health_delta(petal.handle, 0, 1));
+      records.push_back(wire::entity_render_flags_delta(petal.handle, 1));
+    }
+    state_->transfer_source_petals.clear();
+    // The recording clears field67 with the disappearance update, while its
+    // independent camera coordinates remain at the departure location.
+    records.push_back(wire::view_delta(view_handle, 0));
+    state_->transfer_animation = LogicalSession::TransferAnimation::retiring;
+  }
+  const bool departing =
+      state_->transfer_animation == LogicalSession::TransferAnimation::spinning ||
+      state_->transfer_animation == LogicalSession::TransferAnimation::retiring ||
+      (state_->transfer_animation == LogicalSession::TransferAnimation::departing &&
+       animation_elapsed < std::chrono::milliseconds(2040));
+  if (state_->transfer_animation == LogicalSession::TransferAnimation::departing && !departing) {
+    state_->transfer_animation = LogicalSession::TransferAnimation::none;
+    state_->receipt_floor = state_->world_tick + 1;
+  }
+  if (const auto* record = world->players().find_account(state_->account)) {
+    if (state_->life.valid() && state_->life != record->life) {
+      state_->entity_handle = next_player_handle(state_->entity_handle);
+      state_->follow_pending = true;
+      state_->pending_input.reset();
+      state_->last_confirmed_tick = 0;
+      state_->receipt_floor = state_->world_tick + 1;
+    }
+    state_->life = record->life;
+    state_->body = record->body;
+  }
+  if (state_->pending_input && state_->life.valid() &&
+      state_->last_confirmed_tick >= state_->receipt_floor) {
+    world->enqueue_input(core::ConnectionId(state_->control_connection), state_->life,
+                         *state_->pending_input);
+    state_->pending_input.reset();
+  }
+  struct FeedbackEvent {
+    world::WorldEvent event;
+    std::uint32_t handle{};
+    double max_health{};
+    world::EntityKind kind{world::EntityKind::projectile};
+  };
+  std::vector<FeedbackEvent> feedback_events;
+  for (auto next = world->events_after(state_->event_cursor); next != world->events().end();
+       ++next) {
+    const auto& event = *next;
+    const bool instant_heal =
+        event.value > 0 &&
+        (event.cause == "petal-heal" || event.cause == "fang-heal" || event.cause == "lifesteal");
+    if (event.type != "health-change" || (event.value >= 0 && !instant_heal)) {
+      continue;
+    }
+    FeedbackEvent feedback{event};
+    if (const auto known = state_->wire_handles.find(event.entity);
+        known != state_->wire_handles.end()) {
+      feedback.handle = known->second;
+    }
+    if (const auto cached = state_->last_entities.find(event.entity);
+        cached != state_->last_entities.end()) {
+      feedback.max_health = cached->second.max_health;
+      feedback.kind = cached->second.kind;
+    }
+    feedback_events.push_back(std::move(feedback));
+  }
+  // A natural entrance already spent its cancelable 1000 ms in the source
+  // simulation. Direct developer transfers retain that spin as presentation;
+  // both paths keep the source image through native fade/view closure (~1040 ms).
+  std::vector<std::uint32_t> deleted;
+  if (!departing) {
+    deleted = std::move(state_->pending_deletions);
+    state_->pending_deletions.clear();
+    // Deletions precede records in the snapshot. A destination baseline can
+    // therefore use the source slots with newer generations in the same tick.
+    recycle_wire_handles(*state_, deleted);
+  }
+  const auto* player = world->players().find_life(state_->life);
+  // The client follows the zero-health body until the player leaves the run.
+  if (!departing && player != nullptr &&
+      std::as_const(*world).bodies().find(player->body) != nullptr) {
+    if (!state_->world_baseline || state_->spawn_pending) {
+      records = world_baseline_records(*state_, phases, state_->transfer_pending, views);
+      if (state_->transfer_pending) {
+        state_->receipt_floor = state_->world_tick + 1;
+        commands.push_back(wire::warp_transition_command(false));
+      }
+      state_->transfer_pending = false;
+      state_->spawn_pending = false;
+    } else {
+      records = world_delta_records(*state_, phases, views);
+      deleted.insert(deleted.end(), state_->pending_deletions.begin(),
+                     state_->pending_deletions.end());
+      state_->pending_deletions.clear();
+    }
+  }
+  if (!departing) {
+    for (auto next = world->events_after(state_->event_cursor); next != world->events().end();
+         ++next) {
+      const auto& event = *next;
+      if (event.type == "lightning-arc" && (state_->last_entities.contains(event.entity) ||
+                                            state_->last_entities.contains(event.attacker))) {
+        commands.push_back(wire::lightning_arc_command(static_cast<float>(event.source_position.x),
+                                                       static_cast<float>(event.source_position.y),
+                                                       static_cast<float>(event.position.x),
+                                                       static_cast<float>(event.position.y)));
+      }
+      if (event.type == "damage-dodged" && event.cause == "evasion") {
+        const auto target = state_->last_entities.find(event.entity);
+        const auto handle = state_->wire_handles.find(event.entity);
+        if (target != state_->last_entities.end() && handle != state_->wire_handles.end()) {
+          const auto kind = target->second.kind;
+          if (kind == world::EntityKind::player || kind == world::EntityKind::mob) {
+            commands.push_back(wire::combat_number_command(
+                handle->second, 0, kind == world::EntityKind::player ? 5 : 4));
+          }
+        }
+      }
+    }
+  }
+  const auto tick = ++state_->world_tick;
+  std::set<std::uint32_t> flashed;
+  for (auto& pending : feedback_events) {
+    if (!pending.handle) {
+      if (const auto known = state_->wire_handles.find(pending.event.entity);
+          known != state_->wire_handles.end()) {
+        pending.handle = known->second;
+      }
+    }
+    if (!pending.max_health) {
+      if (const auto cached = state_->last_entities.find(pending.event.entity);
+          cached != state_->last_entities.end()) {
+        pending.max_health = cached->second.max_health;
+        pending.kind = cached->second.kind;
+      }
+    }
+    if (!pending.handle || pending.max_health <= 0) {
+      continue;
+    }
+    if (pending.event.value < 0) {
+      const auto damage =
+          pending.event.hit_damage > 0 ? pending.event.hit_damage : -pending.event.value;
+      // Both Sewers recordings omit numeric flower damage, while retaining
+      // native Evade and healing labels. Mob damage retains its original color.
+      if (pending.kind == world::EntityKind::mob) {
+        const auto kind = pending.event.damage_kind == world::DamageKind::poison      ? 1
+                          : pending.event.damage_kind == world::DamageKind::lightning ? 2
+                                                                                      : 0;
+        commands.push_back(wire::combat_number_command(pending.handle, damage, kind));
+      }
+      // Recorded snapshots keep every damage number, but flash each target
+      // only for its first hit in that projection (before later hits merge).
+      // Command58 also shakes the followed flower's camera. Continuous poison
+      // uses effect50's purple state rather than an impact pulse every tick.
+      if (pending.event.damage_kind != world::DamageKind::poison &&
+          flashed.insert(pending.handle).second) {
+        commands.push_back(wire::hit_flash_command(pending.handle, damage, pending.max_health));
+      }
+    } else if (pending.kind == world::EntityKind::player ||
+               pending.kind == world::EntityKind::mob) {
+      commands.push_back(wire::healing_number_command(pending.handle, pending.event.value));
+    }
+  }
+  state_->event_cursor = world->event_cursor();
+  // Clocks are replaced in every live snapshot, so a resume needs only the
+  // retained entity changes and the next current clock, not old clock deltas.
+  records.push_back(world_clock_record());
+  // Like the recordings, combat commands follow the entity block in the same
+  // snapshot. Its tick tag suppresses effects when the projection is replayed.
+  frames.push_back(encode_snapshot(tick, deleted, records, commands, &phases));
+  // Retained projections replay in their original tick order. Later full
+  // records use a new generation, so even a delayed old delete cannot remove
+  // a slot's new occupant in the original client.
+  recycle_wire_handles(*state_, deleted);
+  records.pop_back();  // Clock records are ephemeral and never replayed.
+  if (!records.empty() || !deleted.empty() || !commands.empty()) {
+    state_->last_projection_tick = tick;
+    state_->pending.push_back({std::move(records), std::move(deleted), tick, std::move(commands)});
+  }
+  sent_ += frames.size();
+}
+
+void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick) {
+  if (state_->profile_version == state_->sent_profile_version) {
+    return;
+  }
+  std::vector<wire::ReliableCommand> commands;
+  // An older, unacknowledged page must not hide newly committed drops.
+  constexpr std::size_t page_size = 128;
+  auto cursor = state_->sent_profile_version;
+  while (cursor < state_->profile_version) {
+    const auto page = sessions_.guests_.pending_pickups(state_->identity, page_size, cursor);
+    for (const auto& pickup : page) {
+      if (pickup.version > state_->profile_version) {
+        break;
+      }
+      commands.push_back({++state_->reliable_sequence,
+                          wire::pickup_notice_command(pickup.type, pickup.rarity,
+                                                      static_cast<std::uint32_t>(pickup.count))});
+    }
+    if (page.size() < page_size) {
+      break;
+    }
+    cursor = page.back().version;
+  }
+  commands.push_back(
+      {++state_->reliable_sequence,
+       wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))});
+  frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
+  state_->sent_profile_version = state_->profile_version;
+  state_->track_profile(tick);
+}
+
+Result Session::resume_world() {
+  // Every projection-bearing snapshot belongs to one physical TCP stream.
+  // Taking over an existing pool must establish the same replay/rebuild barrier
+  // as reconnecting after the last socket closed, before emitting new ticks.
+  state_->publisher_connection = connection_;
+  // A closed socket may have queued a projection the client never read.
+  // Empty ticks alone cannot repair a missed delta/delete/generation, so
+  // an unconfirmed projection is replayed or rebuilt below. Reliable
+  // identity/profile commands remain one-time effects.
+  const auto next_tick = [this] {
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("World tick exhausted");
+    }
+    return ++state_->world_tick;
+  };
+  if (state_->last_confirmed_tick < state_->last_projection_tick) {
+    // A consumer that confirmed a tick keeps its retained world, so the
+    // resume replays the unconfirmed projections with their original
+    // ticks and in commit order. The native reader skips an already-read
+    // tick, including when the previous publisher delivered it before its
+    // receipt arrived. A new tick for an old record would apply it twice.
+    std::vector<Bytes> replay;
+    if (state_->last_confirmed_tick >= 1 && !state_->pending.empty()) {
+      for (const auto& entry : state_->pending) {
+        replay.push_back(wire::snapshot_frame(state_->epoch, entry.tick, state_->request_ack,
+                                              entry.deleted, entry.records, entry.commands));
+      }
+      // A fresh heartbeat acknowledges this physical socket after every
+      // retained projection has been queued on its ordered stream.
+      replay.push_back(
+          wire::snapshot_frame(state_->epoch, next_tick(), state_->request_ack, {}, {}));
+      ++state_->resync_count;
+    } else {
+      // Nothing was confirmed, so the consumer may hold no world at all.
+      // Delete every handle this world can own and reinstall the current
+      // state; the original delete path refuses generations the consumer
+      // never held, so the rebuild is safe in both cases.
+      const bool reset_transition =
+          state_->transfer_pending ||
+          std::any_of(state_->pending.begin(), state_->pending.end(),
+                      [](const auto& entry) { return !entry.commands.empty(); });
+      // Deliver missed social effects with their original ticks before the
+      // rebuild advances the consumer. Already-read ticks remain no-ops.
+      for (const auto& entry : state_->pending) {
+        if (entry.social) {
+          replay.push_back(wire::snapshot_frame(state_->epoch, entry.tick, state_->request_ack, {},
+                                                {}, entry.commands));
+        }
+      }
+      state_->pending.clear();
+      state_->social_projection.clear();
+      // current_world_records already installs the spawned player when
+      // the session crossed Ready, so a queued spawn must not duplicate
+      // that full record on the next publisher tick.
+      state_->spawn_pending = false;
+      state_->start_page_pending = false;
+      state_->start_page_map_pending = false;
+      ++state_->full_resyncs;
+      ++state_->resync_count;
+      state_->last_projection_tick = next_tick();
+      std::vector<std::uint32_t> rebuild_deleted{32769, 65537, 32770, 32771, state_->entity_handle};
+      if (state_->guild_handle) {
+        rebuild_deleted.push_back(state_->guild_handle);
+      }
+      if (state_->squad_handle) {
+        rebuild_deleted.push_back(state_->squad_handle);
+      }
+      state_->guild_handle = state_->squad_handle = 0;
+      rebuild_deleted.insert(rebuild_deleted.end(), state_->pending_deletions.begin(),
+                             state_->pending_deletions.end());
+      state_->pending_deletions.clear();
+      state_->transfer_pending = false;
+      state_->transfer_animation = LogicalSession::TransferAnimation::none;
+      state_->transfer_source_petals.clear();
+      state_->receipt_floor = state_->world_tick;
+      collect_region_deletions(*state_, rebuild_deleted);
+      recycle_wire_handles(*state_, rebuild_deleted);
+      auto rebuilt = current_world_records(*state_);
+      if (auto* world = state_->world;
+          world != nullptr && state_->playing && !state_->fixture_mode) {
+        PublishViews views(*state_->world);
+        rebuilt = world_baseline_records(*state_, sessions_.phases, true, views);
+      }
+      replay.push_back(wire::snapshot_frame(
+          state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt,
+          reset_transition ? std::vector<Bytes>{wire::warp_transition_command(false)}
+                           : std::vector<Bytes>{}));
+    }
+    if (!state_->profile_deliveries.empty()) {
+      const std::array<wire::ReliableCommand, 1> profile{{
+          {++state_->reliable_sequence,
+           wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
+      }};
+      replay.insert(replay.begin(), wire::reliable_frame(state_->epoch, profile));
+      state_->profile_deliveries.clear();
+      state_->track_profile(state_->world_tick);
+    }
+    // The stateful codec must see exactly the order delivered on this
+    // physical socket, including the profile prepended above.
+    for (auto& logical_frame : replay) {
+      logical_frame = codec_.encode_server(logical_frame);
+    }
+    sent_ += replay.size();
+    return {std::move(replay), false, {}};
+  }
+  // The consumer confirmed everything sent so far; it only needs the
+  // next ordered tick to continue its retained world.
+  ++sent_;
+  return {{codec_.encode_server(
+              wire::snapshot_frame(state_->epoch, next_tick(), state_->request_ack, {}, {}))},
+          false,
+          {}};
+}
+
+bool Session::publishes() const {
+  return identified_ && !closed_ && !state_->connections.empty() &&
+         *state_->connections.begin() == connection_;
+}
+
+Result Session::tick_projection(const store::PublishProfiles& profiles, bool& needs_world) {
+  // Only one socket publishes this group's ordered world stream. Other open
+  // sockets still accept the client's round-robin reliable requests.
+  if (!publishes()) {
+    return {};
+  }
+  if (!sessions_.current(state_)) {
+    // A replaced document stays connected but read-only. It still receives
+    // empty ordered snapshots so its original transport does not time out and
+    // reconnect into a fresh group, where it would steal authority back from
+    // the newer document; no world state is projected to it.
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      return {};
+    }
+    ++sent_;
+    return {{encode_snapshot(++state_->world_tick, {}, {})}, false, {}};
+  }
+  const auto& profile = profiles.at(state_->identity);
+  state_->profile_version = profile.version;
+  state_->squad_accounts = sessions_.reward_squad(state_->account);
+  state_->guild_accounts = sessions_.guild_map_members(*state_, profile.guild.get());
+  if (state_->publisher_connection != connection_) {
+    return resume_world();
+  }
+  if (state_->start_page_pending) {
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("World tick exhausted");
+    }
+    // f1501 retains the ECS and reliable stream. Remove the old projection
+    // and clear follow in one tick, preserving its existing region and view.
+    std::vector<Bytes> records{
+        wire::camera_delta(view_handle, state_->entity_x, state_->entity_y),
+        wire::view_delta(view_handle, 0, ready_view_flags),
+    };
+    std::vector<Bytes> commands;
+    if (state_->transfer_pending || state_->start_page_map_pending) {
+      // Leaving during departure deletes the retained source region/view too.
+      records = start_page_records(*state_);
+      if (state_->transfer_pending) {
+        commands.push_back(wire::warp_transition_command(false));
+      }
+      state_->transfer_pending = false;
+      state_->start_page_map_pending = false;
+    }
+    auto deleted = std::move(state_->pending_deletions);
+    state_->pending_deletions.clear();
+    state_->start_page_pending = false;
+    const auto tick = ++state_->world_tick;
+    state_->last_projection_tick = tick;
+    state_->pending.push_back({records, deleted, tick, commands});
+    std::vector<Bytes> frames;
+    append_profile_update(frames, tick);
+    frames.push_back(encode_snapshot(tick, deleted, records, commands));
+    recycle_wire_handles(*state_, deleted);
+    sent_ += frames.size();
+    return {std::move(frames), false, {}};
+  }
+  if (state_->world != nullptr && state_->playing && !state_->fixture_mode) {
+    if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+      throw std::runtime_error("World tick exhausted");
+    }
+    Result result;
+    append_profile_update(result.frames, state_->world_tick + 1);
+    needs_world = true;
+    return result;
+  }
+  if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
+    disconnect();
+    return {{}, true, "World tick exhausted"};
+  }
+  if (state_->spawn_pending) {
+    // Commit the start-page -> world transition as one authoritative
+    // projection. It is retained for a resume that never read this tick, and
+    // its tick is newer than every empty start-page tick.
+    auto records = spawned_world_records(*state_);
+    check_projection_capacity(*state_, records.size());
+    state_->spawn_pending = false;
+    const auto tick = ++state_->world_tick;
+    state_->last_projection_tick = tick;
+    state_->pending.push_back({records, {}, tick});
+    ++sent_;
+    return {{encode_snapshot(tick, {}, records)}, false, {}};
+  }
+  const auto tick = ++state_->world_tick;
+  std::vector<Bytes> frames;
+  append_profile_update(frames, tick);
+  frames.push_back(encode_snapshot(tick, {}, {}));
+  sent_ += frames.size();
+  return {std::move(frames), false, {}};
+}
+
+Result Session::tick() {
+  Publication publication{this};
+  sessions_.publish({&publication, 1});
+  if (publication.error) {
+    std::rethrow_exception(publication.error);
+  }
+  return std::move(publication.result);
+}
+
+void Sessions::publish(std::span<Publication> batch) {
+  // Finish transfers and their persistence before reading the profile snapshot.
+  // Only the elected publisher can mutate a logical group's projection.
+  std::vector<std::string> accounts;
+  accounts.reserve(batch.size());
+  for (auto& item : batch) {
+    auto& session = *item.session;
+    if (!session.publishes() || !current(session.state_)) {
+      continue;
+    }
+    try {
+      session.sync_world();
+      accounts.push_back(session.state_->identity);
+    } catch (...) {
+      item.error = std::current_exception();
+    }
+  }
+  store::PublishProfiles profiles;
+  const auto read_start = TimingWindow::Clock::now();
+  try {
+    profiles = guests_.publish_profiles(accounts);
+  } catch (...) {
+    // A failed batch read must not disconnect unrelated players.
+    for (auto& item : batch) {
+      auto& session = *item.session;
+      if (item.error || !session.publishes() || !current(session.state_)) {
+        continue;
+      }
+      try {
+        profiles.merge(guests_.publish_profiles({&session.state_->identity, 1}));
+      } catch (...) {
+        item.error = std::current_exception();
+      }
+    }
+  }
+  phases.profile_read += TimingWindow::Clock::now() - read_start;
+  struct Group {
+    PhaseDurations phases;
+    std::vector<Publication*> members;
+  };
+  std::map<world::WorldInstance*, Group> groups;
+  for (auto& item : batch) {
+    if (item.error) {
+      continue;
+    }
+    try {
+      bool needs_world{};
+      item.result = item.session->tick_projection(profiles, needs_world);
+      if (needs_world) {
+        groups[item.session->active_world()].members.push_back(&item);
+      }
+    } catch (...) {
+      item.error = std::current_exception();
+    }
+  }
+
+  // A map's lazy interest grid and input queue have one owner. Connections
+  // on different maps share neither codec state nor projection caches.
+  std::vector<std::function<void()>> jobs;
+  for (auto& [world, group] : groups) {
+    jobs.emplace_back([world, &group] {
+      PublishViews views(*world);
+      for (auto* item : group.members) {
+        try {
+          item->session->tick_world(item->result, group.phases, views);
+        } catch (...) {
+          item->error = std::current_exception();
+        }
+      }
+    });
+  }
+  {
+    PhaseTimer timer{phases.world_projection};
+    if (router_) {
+      router_->project(jobs);
+    } else {
+      for (const auto& job : jobs) {
+        job();
+      }
+    }
+  }
+  for (const auto& [world, group] : groups) {
+    phases.aoi += group.phases.aoi;
+    phases.encoding += group.phases.encoding;
+  }
+  // Social state spans maps and references the newly allocated flower handles.
+  for (auto& item : batch) {
+    if (item.error) {
+      continue;
+    }
+    try {
+      item.session->finish_tick(item.result, profiles);
+    } catch (...) {
+      item.error = std::current_exception();
+    }
+  }
+}
+
+void Session::finish_tick(Result& result, const store::PublishProfiles& profiles) {
+  if (result.close || !publishes() || !sessions_.current(state_)) {
+    return;
+  }
+  // Respect the same bounded projection credit as the world. Slow consumers
+  // retain an ordered backlog; roster state is recomputed when credit returns.
+  if (state_->pending.size() >= 32) {
+    return;
+  }
+  const auto append = [&](LogicalSession::PendingProjection projection) {
+    if (projection.commands.empty() && projection.records.empty() && projection.deleted.empty()) {
+      return;
+    }
+    if (state_->world_tick >= std::numeric_limits<std::uint32_t>::max() - 1) {
+      disconnect();
+      result.close = true;
+      result.reason = "World tick exhausted";
+      return;
+    }
+    const auto tick = ++state_->world_tick;
+    state_->last_projection_tick = tick;
+    projection.tick = tick;
+    recycle_wire_handles(*state_, projection.deleted);
+    result.frames.push_back(
+        encode_snapshot(tick, projection.deleted, projection.records, projection.commands));
+    state_->pending.push_back(std::move(projection));
+    ++sent_;
+  };
+  // Name tags target map-owned flower handles and retire with world records.
+  append(sessions_.project_guild_tags(*state_, profiles));
+  if (result.close || state_->pending.size() >= 32) {
+    return;
+  }
+  auto social = sessions_.project_social(*state_, profiles);
+  social.social = true;
+  append(std::move(social));
+}
+
+}  // namespace florr::app

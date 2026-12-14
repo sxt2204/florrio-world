@@ -1,0 +1,53 @@
+#pragma once
+
+#include "world/world_instance.hpp"
+
+#include <tuple>
+
+namespace florr::world {
+
+// A Battery discharge can resolve another batch during a hit. Each invocation
+// owns its own scratch buffers, retaliation state and interval budgets.
+struct WorldInstance::HealthPass {
+  explicit HealthPass(WorldInstance& instance) : world(instance) {}
+  void resolve(std::span<DamageEvent> changes);
+
+ private:
+  struct Hit {
+    DamageEvent& change;
+    sim::Body& body;
+    EntityProfile& victim;
+  };
+
+  void collect_connections(std::span<const DamageEvent> changes);
+  bool allied(const EntityProfile& first, const EntityProfile& second);
+  bool connected(const EntityProfile& candidate) const;
+  void split_damage(Hit hit);
+  bool begin_contact(DamageEvent& change);
+  void resolve_hit(Hit hit);
+  void heal(Hit hit);
+
+  // A blocked hit skips status effects. A hit reduced to zero can still apply them.
+  std::optional<double> hit_multiplier(Hit hit);
+  double mitigate_player_hit(Hit hit, double amount);
+  double apply_resistance(Hit hit, double amount);
+  double absorb_with_petals(Hit hit, double amount);
+
+  void provoke_mob(Hit hit, bool digger_attack);
+  void apply_statuses(Hit hit, const TalentEffects& source_talents);
+  void commit_damage(Hit hit, double amount, bool digger_attack);
+  void credit_damage(Hit hit, double applied, bool digger_attack);
+
+  WorldInstance& world;
+  bool contact_exchange_active{};
+  std::vector<DamageEvent> followups;
+  std::set<core::LifeId> psionic_players;
+  std::map<core::AccountId, std::vector<core::AccountId>> psionic_squads;
+  std::vector<std::size_t> psionic_candidates;
+  std::vector<core::EntityId> psionic_neighbors;
+  std::vector<const PetalSlot*> absorbers;
+  // Different poison sources in the same interval share each Lotus's finite DPS budget.
+  std::map<std::tuple<core::EntityId, std::size_t, double>, double> lotus_budgets;
+};
+
+}  // namespace florr::world

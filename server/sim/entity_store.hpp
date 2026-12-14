@@ -34,7 +34,7 @@ class EntityStore {
   [[nodiscard]] core::EntityId insert(core::LifeId life, core::Vec2 position);
 
   // Body addresses survive insertions during summons/projectile updates.
-  // Erasing the body or clearing the store still invalidates its address.
+  // Erasing the body invalidates its address.
   [[nodiscard]] Body* find(core::EntityId id);
   [[nodiscard]] const Body* find(core::EntityId id) const;
   [[nodiscard]] const Body* find_slot(std::size_t slot) const;
@@ -56,9 +56,7 @@ class EntityStore {
     }
   }
 
-  [[nodiscard]] core::WorldInstanceId world() const { return world_; }
   [[nodiscard]] std::size_t size() const { return size_; }
-  void clear();
 
  private:
   struct Slot {

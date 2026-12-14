@@ -7,28 +7,6 @@
 
 namespace florr::net {
 namespace {
-AccountResponse error(unsigned status, const std::string& code) {
-  return {status, "{\"error\":\"" + code + "\"}"};
-}
-
-std::string quote(std::string_view value) {
-  std::string result = "\"";
-  constexpr char hex[] = "0123456789abcdef";
-  for (const unsigned char c : value) {
-    if (c == '"' || c == '\\') {
-      result += '\\';
-      result += static_cast<char>(c);
-    } else if (c < 32) {
-      result += "\\u00";
-      result += hex[c >> 4];
-      result += hex[c & 15];
-    } else {
-      result += static_cast<char>(c);
-    }
-  }
-  return result + '"';
-}
-
 std::int64_t integer(std::string_view value, bool zero = false) {
   std::int64_t result{};
   const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), result);
@@ -71,26 +49,32 @@ AccountResponse list(std::string_view target, store::Guests& guests,
     if (i) {
       result += ',';
     }
-    result += "{\"id\":" + quote(std::to_string(bug.id)) + ",\"username\":" + quote(bug.username) +
-              ",\"title\":" + quote(bug.title) + ",\"description\":" + quote(bug.description) +
-              ",\"status\":" + quote(bug.status) + ",\"createdAt\":" + quote(bug.created_at + "Z") +
-              ",\"updatedAt\":" + quote(bug.updated_at + "Z") +
-              ",\"version\":" + quote(std::to_string(bug.version)) +
+    result += "{\"id\":" + core::quote_json(std::to_string(bug.id)) +
+              ",\"username\":" + core::quote_json(bug.username) +
+              ",\"title\":" + core::quote_json(bug.title) +
+              ",\"description\":" + core::quote_json(bug.description) +
+              ",\"status\":" + core::quote_json(bug.status) +
+              ",\"createdAt\":" + core::quote_json(bug.created_at + "Z") +
+              ",\"updatedAt\":" + core::quote_json(bug.updated_at + "Z") +
+              ",\"version\":" + core::quote_json(std::to_string(bug.version)) +
               ",\"replyCount\":" + std::to_string(bug.reply_count) + ",\"reward\":";
     if (bug.reward) {
       const auto kind = world::petal_from_client(bug.reward->type);
       const auto* petal = kind ? catalog.find_petal(*kind) : nullptr;
-      result += "{\"type\":" + std::to_string(bug.reward->type) + ",\"name\":" +
-                quote(petal ? petal->name : "Petal #" + std::to_string(bug.reward->type)) +
-                ",\"rarity\":" + std::to_string(bug.reward->rarity) +
-                ",\"count\":1,\"grantedAt\":" + quote(bug.reward->granted_at + "Z") + "}";
+      result +=
+          "{\"type\":" + std::to_string(bug.reward->type) + ",\"name\":" +
+          core::quote_json(petal ? petal->name : "Petal #" + std::to_string(bug.reward->type)) +
+          ",\"rarity\":" + std::to_string(bug.reward->rarity) +
+          ",\"count\":1,\"grantedAt\":" + core::quote_json(bug.reward->granted_at + "Z") + "}";
     } else {
       result += "null";
     }
     result += "}";
   }
-  return {200, result + "],\"nextBefore\":" +
-                   (reports.size() > 50 ? quote(std::to_string(reports[49].id)) : "null") + "}"};
+  return {200,
+          result + "],\"nextBefore\":" +
+              (reports.size() > 50 ? core::quote_json(std::to_string(reports[49].id)) : "null") +
+              "}"};
 }
 
 AccountResponse replies(std::string_view target, std::int64_t id, store::Guests& guests) {
@@ -114,19 +98,21 @@ AccountResponse replies(std::string_view target, std::int64_t id, store::Guests&
     if (i) {
       result += ',';
     }
-    result += "{\"id\":" + quote(std::to_string(reply.id)) +
-              ",\"username\":" + quote(reply.username) + ",\"content\":" + quote(reply.content) +
-              ",\"createdAt\":" + quote(reply.created_at + "Z") + "}";
+    result += "{\"id\":" + core::quote_json(std::to_string(reply.id)) +
+              ",\"username\":" + core::quote_json(reply.username) +
+              ",\"content\":" + core::quote_json(reply.content) +
+              ",\"createdAt\":" + core::quote_json(reply.created_at + "Z") + "}";
   }
   return {200,
           result + "],\"total\":" + std::to_string(page->total) + ",\"nextBefore\":" +
-              (page->replies.size() > 50 ? quote(std::to_string(page->replies[49].id)) : "null") +
+              (page->replies.size() > 50 ? core::quote_json(std::to_string(page->replies[49].id))
+                                         : "null") +
               "}"};
 }
 }  // namespace
 
 bool is_bug_route(std::string_view target) {
-  const auto route = target.substr(0, target.find('?'));
+  const auto route = route_path(target);
   return route == "/world/bugs" || route.starts_with("/world/bugs/");
 }
 
@@ -134,7 +120,7 @@ AccountResponse handle_bug_request(std::string_view method, std::string_view tar
                                    std::string_view authorization, std::string_view content_type,
                                    std::string_view body, store::Guests& guests,
                                    const world::WorldCatalog& catalog) {
-  const auto route = target.substr(0, target.find('?'));
+  const auto route = route_path(target);
   const bool collection = route == "/world/bugs";
   const bool identity = route == "/world/bugs/me";
   constexpr std::string_view prefix = "/world/bugs/";
@@ -162,25 +148,19 @@ AccountResponse handle_bug_request(std::string_view method, std::string_view tar
          method != "DELETE")) {
       return error(405, "method-not-allowed");
     }
-    if (!authorization.starts_with("Bearer ")) {
-      return error(401, "invalid-token");
-    }
-    const std::string actor(authorization.substr(7));
-    if (!guests.has_account(actor)) {
+    const auto actor = authenticated_account(authorization, guests);
+    if (actor.empty()) {
       return error(401, "invalid-token");
     }
     if (identity) {
-      return {200, "{\"username\":" + quote(guests.name(actor)) +
+      return {200, "{\"username\":" + core::quote_json(guests.name(actor)) +
                        ",\"isAdmin\":" + (guests.is_admin(actor) ? "true" : "false") + "}"};
     }
     if (!collection && !reply_route && !guests.is_admin(actor)) {
       return error(403, "admin-required");
     }
-    if (body.size() > 32768) {
-      return error(413, "request-too-large");
-    }
-    if (content_type != "application/json" && !content_type.starts_with("application/json;")) {
-      return error(415, "json-required");
+    if (auto failure = validate_json_body(body, content_type, 32768)) {
+      return *failure;
     }
     const auto input = core::parse_json(body);
     if (collection) {
@@ -189,7 +169,7 @@ AccountResponse handle_bug_request(std::string_view method, std::string_view tar
       if (!report.error.empty()) {
         return error(report.error == "invalid-token" ? 401 : 400, report.error);
       }
-      return {201, "{\"id\":" + quote(std::to_string(report.id)) + "}"};
+      return {201, "{\"id\":" + core::quote_json(std::to_string(report.id)) + "}"};
     }
     if (reply_route) {
       const auto id =
@@ -201,34 +181,20 @@ AccountResponse handle_bug_request(std::string_view method, std::string_view tar
                                                     : 400,
                      reply.error);
       }
-      return {201, "{\"id\":" + quote(std::to_string(reply.id)) + "}"};
+      return {201, "{\"id\":" + core::quote_json(std::to_string(reply.id)) + "}"};
     }
     if (reward_route) {
       const auto id =
           integer(route.substr(prefix.size(), route.size() - prefix.size() - reward_suffix.size()));
       const auto result = guests.reward_bug(actor, id);
-      if (result.committed) {
-        return {200, "{\"saved\":true}"};
-      }
-      return error(result.error == "admin-required"     ? 403
-                   : result.error == "unknown-bug"      ? 404
-                   : result.error == "already-rewarded" ? 409
-                                                        : 400,
-                   result.error);
+      return mutation_result(result);
     }
     const auto id = integer(route.substr(std::string_view("/world/bugs/").size()));
     const auto version = integer(input.at("version").as_string(), true);
     const auto result = guests.moderate_bug(
         actor, id, version,
         method == "PATCH" ? std::optional(input.at("status").as_string()) : std::nullopt);
-    if (result.committed) {
-      return {200, "{\"saved\":true}"};
-    }
-    return error(result.error == "admin-required"     ? 403
-                 : result.error == "unknown-bug"      ? 404
-                 : result.error == "version-conflict" ? 409
-                                                      : 400,
-                 result.error);
+    return mutation_result(result);
   } catch (const core::JsonError&) {
     return error(400, "invalid-request");
   }

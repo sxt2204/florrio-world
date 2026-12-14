@@ -1,6 +1,5 @@
 #include "net/admin_routes.hpp"
 
-#include "core/hash.hpp"
 #include "core/json.hpp"
 #include "core/level_stats.hpp"
 
@@ -9,28 +8,6 @@
 
 namespace florr::net {
 namespace {
-AccountResponse error(unsigned status, const std::string& code) {
-  return {status, "{\"error\":\"" + code + "\"}"};
-}
-
-std::string quote(std::string_view value) {
-  std::string result = "\"";
-  constexpr char hex[] = "0123456789abcdef";
-  for (const unsigned char c : value) {
-    if (c == '"' || c == '\\') {
-      result += '\\';
-      result += static_cast<char>(c);
-    } else if (c < 32) {
-      result += "\\u00";
-      result += hex[c >> 4];
-      result += hex[c & 15];
-    } else {
-      result += static_cast<char>(c);
-    }
-  }
-  return result + '"';
-}
-
 std::string inventory_json(const std::vector<store::InventoryEntry>& inventory) {
   std::string result = "[";
   for (const auto& item : inventory) {
@@ -46,18 +23,19 @@ std::string inventory_json(const std::vector<store::InventoryEntry>& inventory) 
 
 std::string user_json(const store::AdminUser& user, const app::Sessions& sessions) {
   const auto map = sessions.online_map(user.account);
-  return "{\"id\":" + quote(core::sha256_hex("passkey-user/1:" + user.account)) +
-         ",\"name\":" + quote(user.name) + ",\"createdAt\":" + quote(user.created_at) +
+  return "{\"id\":" + core::quote_json(store::public_account_id(user.account)) +
+         ",\"name\":" + core::quote_json(user.name) +
+         ",\"createdAt\":" + core::quote_json(user.created_at) +
          ",\"isAdmin\":" + (user.administrator ? "true" : "false") +
-         ",\"online\":" + (map ? "true" : "false") + ",\"map\":" + quote(map ? *map : user.map_id) +
-         ",\"guild\":" +
-         (user.guild_id.empty()
-              ? "null"
-              : "{\"id\":" + quote(user.guild_id) + ",\"name\":" + quote(user.guild_name) +
-                    ",\"tag\":" + quote(user.guild_tag) + "}") +
+         ",\"online\":" + (map ? "true" : "false") +
+         ",\"map\":" + core::quote_json(map ? *map : user.map_id) + ",\"guild\":" +
+         (user.guild_id.empty() ? "null"
+                                : "{\"id\":" + core::quote_json(user.guild_id) +
+                                      ",\"name\":" + core::quote_json(user.guild_name) +
+                                      ",\"tag\":" + core::quote_json(user.guild_tag) + "}") +
          ",\"level\":" + std::to_string(core::level_from_experience(user.experience)) +
          ",\"experience\":" + std::to_string(user.experience) +
-         ",\"version\":" + quote(std::to_string(user.version)) + "}";
+         ",\"version\":" + core::quote_json(std::to_string(user.version)) + "}";
 }
 
 std::uint64_t version_of(const core::JsonValue& input) {
@@ -95,20 +73,10 @@ std::vector<store::InventoryEntry> inventory_of(const core::JsonValue& value,
   return result;
 }
 
-AccountResponse mutation_result(const store::AdminResult& result) {
-  if (result.committed) {
-    return {200, "{\"saved\":true}"};
-  }
-  return error(result.error == "admin-required"     ? 403
-               : result.error == "unknown-user"     ? 404
-               : result.error == "version-conflict" ? 409
-                                                    : 400,
-               result.error);
-}
 }  // namespace
 
 bool is_admin_route(std::string_view target) {
-  const auto path = target.substr(0, target.find('?'));
+  const auto path = route_path(target);
   return path == "/world/admin" || path.starts_with("/world/admin/");
 }
 
@@ -120,24 +88,21 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
   if (!is_admin_route(target)) {
     return error(404, "unknown-route");
   }
-  if (!authorization.starts_with("Bearer ")) {
-    return error(401, "invalid-token");
-  }
-  const std::string actor(authorization.substr(7));
-  if (!guests.has_account(actor)) {
+  const auto actor = authenticated_account(authorization, guests);
+  if (actor.empty()) {
     return error(401, "invalid-token");
   }
   if (!guests.is_admin(actor)) {
     return error(403, "admin-required");
   }
-  const auto route = target.substr(0, target.find('?'));
+  const auto route = route_path(target);
   if (route == "/world/admin/performance") {
     return method == "GET" ? AccountResponse{200, performance()} : error(405, "method-not-allowed");
   }
   if (method == "GET") {
     if (route == "/world/admin/settings") {
       const auto settings = guests.world_settings(true);
-      return {200, "{\"version\":" + quote(std::to_string(settings.version)) +
+      return {200, "{\"version\":" + core::quote_json(std::to_string(settings.version)) +
                        ",\"allowGuests\":" + (settings.allow_guests ? "true" : "false") +
                        ",\"baseDropMultiplier\":" + std::to_string(settings.base_drop_multiplier) +
                        ",\"bugRewardPool\":" + inventory_json(settings.bug_reward_pool) + "}"};
@@ -154,7 +119,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     }
     if (route == "/world/admin/starter-grant") {
       const auto grant = guests.starter_grant();
-      return {200, "{\"version\":" + quote(std::to_string(grant.version)) +
+      return {200, "{\"version\":" + core::quote_json(std::to_string(grant.version)) +
                        ",\"inventory\":" + inventory_json(grant.inventory) + "}"};
     }
     if (route == "/world/admin/catalog") {
@@ -166,7 +131,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
           result += ',';
         }
         result += "{\"type\":" + std::to_string(world::client_petal(petal.kind)) +
-                  ",\"name\":" + quote(petal.name) + ",\"rarities\":[";
+                  ",\"name\":" + core::quote_json(petal.name) + ",\"rarities\":[";
         for (const auto& rarity : world::rarity_registry) {
           if (!petal.rarities[rarity.kind]) {
             continue;
@@ -184,7 +149,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     if (route.starts_with(prefix)) {
       const auto id = route.substr(prefix.size());
       for (const auto& user : guests.admin_users()) {
-        if (core::sha256_hex("passkey-user/1:" + user.account) == id) {
+        if (store::public_account_id(user.account) == id) {
           auto result = user_json(user, sessions);
           result.pop_back();
           return {200, result + ",\"inventory\":" + inventory_json(guests.inventory(user.account)) +
@@ -199,11 +164,8 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
   if (method != "PATCH" && method != "PUT" && !notice) {
     return error(405, "method-not-allowed");
   }
-  if (body.size() > 131072) {
-    return error(413, "request-too-large");
-  }
-  if (content_type != "application/json" && !content_type.starts_with("application/json;")) {
-    return error(415, "json-required");
+  if (auto failure = validate_json_body(body, content_type, 131072)) {
+    return *failure;
   }
   try {
     const auto input = core::parse_json(body);

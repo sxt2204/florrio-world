@@ -1,7 +1,8 @@
 #include "app/session.hpp"
+#include "app/world_projection.hpp"
+#include "core/text.hpp"
 #include "app/world_router.hpp"
 #include "wire/projection.hpp"
-#include "core/hash.hpp"
 #include "wire/identity.hpp"
 #include "wire/reader.hpp"
 #include "wire/social.hpp"
@@ -35,38 +36,6 @@ std::pair<std::string_view, std::string_view> word(std::string_view value) {
              ? std::pair{value, std::string_view{}}
              : std::pair{value.substr(0, space), trim(value.substr(space + 1))};
 }
-bool valid_message(std::string_view text, std::size_t max_characters = 200,
-                   std::size_t max_bytes = 512, bool multiline = false) {
-  if (text.empty() || text.size() > max_bytes) return false;
-  std::size_t characters{};
-  for (std::size_t index = 0; index < text.size();) {
-    const auto lead = static_cast<unsigned char>(text[index++]);
-    std::uint32_t point{};
-    unsigned extra{};
-    if (lead < 0x80) {
-      if ((lead < 0x20 && !(multiline && lead == '\n')) || lead == 0x7f) return false;
-      point = lead;
-    } else if (lead >= 0xc2 && lead <= 0xdf) {
-      point = lead & 0x1fu; extra = 1;
-    } else if (lead >= 0xe0 && lead <= 0xef) {
-      point = lead & 0x0fu; extra = 2;
-    } else if (lead >= 0xf0 && lead <= 0xf4) {
-      point = lead & 7u; extra = 3;
-    } else {
-      return false;
-    }
-    if (index + extra > text.size()) return false;
-    for (unsigned part = 0; part < extra; ++part) {
-      const auto next = static_cast<unsigned char>(text[index++]);
-      if ((next & 0xc0u) != 0x80u) return false;
-      point = (point << 6) | (next & 0x3fu);
-    }
-    if ((extra == 2 && point < 0x800) || (extra == 3 && point < 0x10000) ||
-        point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return false;
-    if (++characters > max_characters) return false;
-  }
-  return true;
-}
 core::Vec2 social_position(const LogicalSession& state) {
   if (state.world) {
     if (const auto* player = state.world->players().find_account(state.account)) {
@@ -87,7 +56,7 @@ std::string display_name(const LogicalSession& state) {
   return state.name.empty() ? "Guest" : state.name;
 }
 std::uint32_t social_id(std::string_view identity) {
-  const auto digest = core::sha256_hex("passkey-user/1:" + std::string(identity));
+  const auto digest = store::public_account_id(identity);
   std::uint32_t value{};
   std::from_chars(digest.data(), digest.data() + 8, value, 16);
   return value ? value : 1;
@@ -168,7 +137,7 @@ void Sessions::social_notice(LogicalSession& state, std::string_view message) {
 }
 
 std::size_t Sessions::broadcast_notice(std::string_view message, std::array<std::uint8_t, 3> color) {
-  if (!valid_message(message, 512, 512, true) || trim(message).empty()) {
+  if (!core::valid_message(message, 512, 512, true) || trim(message).empty()) {
     throw std::invalid_argument("Invalid system notice");
   }
   const auto command = wire::notice_command(message, color);
@@ -224,7 +193,7 @@ void Sessions::receive_social(LogicalSession& state, std::uint32_t command,
   state.chat_credit -= 1;
   text = std::string(trim(text));
   const bool is_command = slash || (!text.empty() && text.front() == '/');
-  if (!valid_message(text, is_command ? 384 : 200, is_command ? 1152 : 512, is_command)) {
+  if (!core::valid_message(text, is_command ? 384 : 200, is_command ? 1152 : 512, is_command)) {
     social_notice(state, "Message is empty, too long, or contains invalid text.");
     return;
   }
@@ -235,7 +204,7 @@ void Sessions::receive_social(LogicalSession& state, std::uint32_t command,
 
 void Sessions::chat_message(LogicalSession& state, std::string message, std::uint32_t channel,
                             std::string target) {
-  if (!valid_message(message)) {
+  if (!core::valid_message(message)) {
     social_notice(state, "Message is empty, too long, or contains invalid text.");
     return;
   }
@@ -288,7 +257,7 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
   chat.channel = channel;
   chat.message = message;
   chat.sender_name = guests_.is_admin(state.identity) ? "[ADMIN] " + display_name(state) : display_name(state);
-  chat.sender_account = core::sha256_hex("passkey-user/1:" + state.identity);
+  chat.sender_account = store::public_account_id(state.identity);
   chat.level = world::level_from_experience(guests_.experience(state.identity));
   if (channel == 3) chat.whisper_target = display_name(*recipients.front());
   std::size_t delivered{};
@@ -303,21 +272,21 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
     chat.sender_flower = flower == recipient->wire_handles.end() ? 0 : flower->second;
     // f2418 compares the sender identity with the local view entity, while the
     // overhead bubble independently attaches to the actual flower entity.
-    chat.sender_id = recipient.get() == &state ? 32770 : chat.sender_flower;
+    chat.sender_id = recipient.get() == &state ? view_handle : chat.sender_flower;
     chat.bubble_position = state.playing && chat.sender_flower
                                ? std::optional{social_position(state)} : std::nullopt;
-    chat.bubble_region = chat.bubble_position ? 32771 : 0;
+    chat.bubble_region = chat.bubble_position ? region_handle : 0;
     queue_social(*recipient, wire::chat_message_command(chat));
-    if (channel == 3) recipient->whisper_reply = core::sha256_hex("passkey-user/1:" + state.identity);
+    if (channel == 3) recipient->whisper_reply = chat.sender_account;
     ++delivered;
   }
   if (channel == 3) {
     if (!delivered) social_notice(state, "Whisper target is unavailable.");
     else {
       chat.sender_flower = state.playing ? state.entity_handle : 0;
-      chat.sender_id = 32770;
+      chat.sender_id = view_handle;
       chat.bubble_position = state.playing ? std::optional{social_position(state)} : std::nullopt;
-      chat.bubble_region = chat.bubble_position ? 32771 : 0;
+      chat.bubble_region = chat.bubble_position ? region_handle : 0;
       queue_social(state, wire::chat_message_command(chat));
     }
   }
@@ -540,7 +509,7 @@ void Sessions::chat_command(LogicalSession& state, std::string_view message) {
     return;
   }
   if (command == "guild-motd") {
-    if (!arguments.empty() && !valid_message(arguments, 256, 1024, true)) return fail_arguments();
+    if (!core::valid_guild_motd(arguments)) return fail_arguments();
     const auto result = guests_.set_guild_motd(state.identity, std::string(arguments));
     social_notice(state, result.committed ? "MOTD updated." : social_error(result.error));
     return;
@@ -562,7 +531,7 @@ void Sessions::chat_command(LogicalSession& state, std::string_view message) {
     if (!arguments.empty()) return fail_arguments();
     for (const auto& [identity, weak] : by_identity_) {
       if (auto player = weak.lock(); player && !player->connections.empty() && nearby(state, *player))
-        social_notice(state, display_name(*player) + " " + core::sha256_hex("passkey-user/1:" + identity));
+        social_notice(state, display_name(*player) + " " + store::public_account_id(identity));
     }
     return;
   }
@@ -669,7 +638,7 @@ LogicalSession::PendingProjection Sessions::project_social(
     value.name = guild->name;
     value.tag = guild->tag;
     value.motd = guild->motd;
-    value.leader = core::sha256_hex("passkey-user/1:" + guild->leader);
+    value.leader = store::public_account_id(guild->leader);
     struct Member {
       const store::GuildMember* member;
       std::shared_ptr<LogicalSession> player;
@@ -688,7 +657,7 @@ LogicalSession::PendingProjection Sessions::project_social(
       const auto& member = *members[index].member;
       const auto& player = members[index].player;
       value.member_names[index] = member.name;
-      value.member_accounts[index] = core::sha256_hex("passkey-user/1:" + member.account);
+      value.member_accounts[index] = store::public_account_id(member.account);
       value.member_ids[index] = social_id(member.account);
       value.member_flags[index] = 1 | (member.account == guild->leader ? 2 : 0) | (player ? 4 | 32 : 0);
       value.member_maps[index] = player && player->world
@@ -736,7 +705,7 @@ LogicalSession::PendingProjection Sessions::project_social(
     guild_invite = wire::SocialGuildInvite{profile.invite_tag, profile.invite_name};
   }
   if (inviter || guild_invite || state.social_projection.contains(13))
-    changed(13, wire::social_invites_delta(32770, inviter, guild_invite));
+    changed(13, wire::social_invites_delta(view_handle, inviter, guild_invite));
   std::size_t bytes{};
   while (!state.social_outbox.empty() && result.commands.size() < 32 && bytes < 16 * 1024) {
     bytes += state.social_outbox.front().size();

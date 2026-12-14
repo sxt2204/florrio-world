@@ -40,7 +40,6 @@ class RulesPackage {
   [[nodiscard]] const std::map<std::string, Parameter, std::less<>>& parameters() const {
     return parameters_;
   }
-  [[nodiscard]] bool has(std::string_view name) const;
   [[nodiscard]] const Parameter& parameter(std::string_view name) const;
   [[nodiscard]] double numeric_parameter(std::string_view name) const;
   [[nodiscard]] const std::vector<std::string>& unknowns() const { return unknowns_; }

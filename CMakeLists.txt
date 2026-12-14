@@ -37,18 +37,44 @@ add_library(
   server/core/spatial.cpp
   server/sim/authority.cpp
   server/sim/entity_store.cpp
+  server/sim/player_session.cpp
   server/sim/replay.cpp
   server/sim/state_digest.cpp
-  server/sim/player_session.cpp
-  server/world/instances.cpp
-  server/world/garden_map.cpp
-  server/world/world_instance.cpp
-  server/world/world_catalog.cpp
+  server/world/behavior_catalog.cpp
   server/world/behavior_types.cpp
-  server/world/combat.cpp
-  server/world/mob_ai.cpp
-  server/world/petal_abilities.cpp
+  server/world/combat/contacts.cpp
+  server/world/combat/deaths.cpp
+  server/world/combat/health.cpp
+  server/world/combat/hit_effects.cpp
+  server/world/combat/mitigation.cpp
+  server/world/combat/projectiles.cpp
+  server/world/combat/stats.cpp
+  server/world/drops.cpp
+  server/world/entities.cpp
+  server/world/fixtures.cpp
+  server/world/garden_map.cpp
+  server/world/instances.cpp
+  server/world/mobs/ai.cpp
+  server/world/mobs/attacks.cpp
+  server/world/mobs/missiles.cpp
+  server/world/mobs/movement.cpp
+  server/world/mobs/summons.cpp
+  server/world/mobs/targeting.cpp
+  server/world/petals/abilities.cpp
+  server/world/petals/area_effects.cpp
+  server/world/petals/launch.cpp
+  server/world/petals/lifecycle.cpp
+  server/world/petals/loadout.cpp
+  server/world/petals/orbit.cpp
+  server/world/petals/preparation.cpp
+  server/world/players.cpp
   server/world/spatial_constraints.cpp
+  server/world/spawning.cpp
+  server/world/termite_mound.cpp
+  server/world/travel.cpp
+  server/world/visibility.cpp
+  server/world/world_catalog.cpp
+  server/world/world_instance.cpp
 )
 target_include_directories(world_core PUBLIC server)
 add_dependencies(world_core world_protocol_check)
@@ -59,24 +85,36 @@ else()
   target_compile_options(world_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 endif()
 
-# world_app: package identity, catalog loading and session/protocol application
+# world_server: package identity, catalog loading and session/protocol application
 # logic. This is where the wire layer becomes visible.
 add_library(
   world_server STATIC
-  server/auth/passkey.cpp
-  server/app/session.cpp
-  server/app/social.cpp
   server/app/performance.cpp
+  server/app/publish.cpp
+  server/app/requests.cpp
+  server/app/rewards.cpp
   server/app/runtime_info.cpp
-  server/app/world_router.cpp
-  server/app/termite_mounds.cpp
+  server/app/session.cpp
+  server/app/session_diagnostics.cpp
+  server/app/session_profile.cpp
+  server/app/session_world.cpp
+  server/app/social.cpp
   server/app/startup.cpp
+  server/app/termite_mounds.cpp
+  server/app/world_projection.cpp
+  server/app/world_router.cpp
+  server/auth/passkey.cpp
   server/catalog/package.cpp
-  server/store/guests.cpp
-  server/store/password.cpp
   server/net/account_routes.cpp
   server/net/admin_routes.cpp
   server/net/bug_routes.cpp
+  server/store/administration.cpp
+  server/store/economy.cpp
+  server/store/guests.cpp
+  server/store/password.cpp
+  server/store/progress.cpp
+  server/store/schema.cpp
+  server/store/social.cpp
   "${WORLD_BUILD_INFO_SOURCE}"
 )
 add_dependencies(world_server world_build_identity)

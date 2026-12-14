@@ -3,17 +3,9 @@
 #include "core/json.hpp"
 
 namespace florr::net {
-namespace {
-std::string_view route(std::string_view target) {
-  return target.substr(0, target.find('?'));
-}
-AccountResponse error(unsigned status, const std::string& code) {
-  return {status, "{\"error\":\"" + code + "\"}"};
-}
-}  // namespace
 
 bool is_account_route(std::string_view target) {
-  const auto path = route(target);
+  const auto path = route_path(target);
   return path == "/world/accounts/register" || path == "/world/accounts/token" ||
          path == "/world/accounts/verify" || path == "/world/accounts/policy";
 }
@@ -24,7 +16,7 @@ AccountResponse handle_account_request(std::string_view method, std::string_view
   if (!is_account_route(target)) {
     return error(404, "unknown-route");
   }
-  if (route(target) == "/world/accounts/policy") {
+  if (route_path(target) == "/world/accounts/policy") {
     if (method != "GET") {
       return error(405, "method-not-allowed");
     }
@@ -34,11 +26,8 @@ AccountResponse handle_account_request(std::string_view method, std::string_view
   if (method != "POST") {
     return error(405, "method-not-allowed");
   }
-  if (body.size() > 4096) {
-    return error(413, "request-too-large");
-  }
-  if (content_type != "application/json" && !content_type.starts_with("application/json;")) {
-    return error(415, "json-required");
+  if (auto failure = validate_json_body(body, content_type, 4096)) {
+    return *failure;
   }
   core::JsonValue input;
   try {
@@ -49,7 +38,7 @@ AccountResponse handle_account_request(std::string_view method, std::string_view
   if (!input.is_object()) {
     return error(400, "invalid-request");
   }
-  if (route(target) == "/world/accounts/verify") {
+  if (route_path(target) == "/world/accounts/verify") {
     const auto* token = input.find("token");
     if (!token || !token->is_string()) {
       return error(400, "invalid-request");
@@ -62,7 +51,7 @@ AccountResponse handle_account_request(std::string_view method, std::string_view
   if (!name || !name->is_string() || !password || !password->is_string()) {
     return error(400, "invalid-request");
   }
-  const bool registration = route(target) == "/world/accounts/register";
+  const bool registration = route_path(target) == "/world/accounts/register";
   const auto account = registration
                            ? guests.register_account(name->as_string(), password->as_string())
                            : guests.account_token(name->as_string(), password->as_string());

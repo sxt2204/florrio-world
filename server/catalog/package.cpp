@@ -159,8 +159,6 @@ RulesPackage RulesPackage::load(const std::filesystem::path& path) {
   return package;
 }
 
-bool RulesPackage::has(std::string_view name) const { return parameters_.contains(name); }
-
 const Parameter& RulesPackage::parameter(std::string_view name) const {
   const auto found = parameters_.find(name);
   if (found == parameters_.end()) {

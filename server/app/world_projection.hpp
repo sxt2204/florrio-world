@@ -1,0 +1,61 @@
+#pragma once
+
+#include "app/session.hpp"
+
+namespace florr::app {
+
+// One map, one publish pass. Only selected entities are materialized, and
+// references remain stable while another observer extends the cache.
+class PublishViews {
+ public:
+  explicit PublishViews(const world::WorldInstance& world) : world_(world) {}
+
+  const world::WorldEntityView* find(core::EntityId id) {
+    if (id.slot >= slots_.size()) {
+      slots_.resize(id.slot + 1);
+    }
+    auto& slot = slots_[id.slot];
+    if (slot && slot->id == id) {
+      return slot;
+    }
+    auto value = world_.view(id);
+    if (!value) {
+      return nullptr;
+    }
+    slot = &entities_.emplace_back(std::move(*value));
+    return slot;
+  }
+
+ private:
+  const world::WorldInstance& world_;
+  std::deque<world::WorldEntityView> entities_;
+  std::vector<const world::WorldEntityView*> slots_;
+};
+
+inline constexpr std::uint32_t region_handle = 32771;
+inline constexpr std::uint32_t view_handle = 32770;
+// Field 89 bit 2 is the original client's start-page gate: with this bit set
+// and no local player entity the title screen reaches status 0 and draws the
+// Ready button. Clearing it enters the world. This is an observed consumer
+// state, not a value the host writes into browser memory.
+inline constexpr std::uint8_t ready_view_flags = 4;
+
+std::uint16_t wire_angle(const world::WorldEntityView& entity);
+Bytes world_clock_record();
+void append_transfer_motion(LogicalSession& state, double seconds, std::vector<Bytes>& records);
+std::vector<Bytes> spawned_world_records(const LogicalSession& state);
+std::vector<Bytes> start_page_records(LogicalSession& state);
+std::vector<Bytes> current_world_records(LogicalSession& state);
+void recycle_wire_handles(LogicalSession& state, std::span<const std::uint32_t> deleted);
+void clear_petal_slots(LogicalSession& state, std::vector<std::uint32_t>& deleted);
+std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations& phases,
+                                          bool include_region, PublishViews& views);
+std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& phases,
+                                       PublishViews& views);
+
+void clear_entity_cache(LogicalSession& state);
+void collect_region_deletions(LogicalSession& state, std::vector<std::uint32_t>& deleted);
+std::uint32_t next_player_handle(std::uint32_t handle);
+void check_projection_capacity(const LogicalSession& state, std::size_t additional);
+
+}  // namespace florr::app

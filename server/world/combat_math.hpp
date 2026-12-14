@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/math.hpp"
-#include "world/catalog_types.hpp"
+#include "world/world_catalog.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,6 +14,8 @@ namespace florr::world {
 // deterministic contract: changing one changes replay digests.
 inline constexpr double player_radius = 25;
 inline constexpr double mob_radius = 30;
+inline constexpr double default_missile_speed = 320;
+inline constexpr double default_missile_lifetime = 3.0;
 inline constexpr double tau = 6.28318530717958647692;
 inline constexpr double velocity_epsilon = 2.220446049250313e-16;
 inline constexpr std::size_t maximum_event_log = 2048;

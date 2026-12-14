@@ -172,7 +172,6 @@ class ByteWriter {
     return *this;
   }
   void reserve(std::size_t size) { bytes.reserve(size); }
-  [[nodiscard]] std::size_t size() const { return bytes.size(); }
   [[nodiscard]] std::vector<std::uint8_t> take() { return std::move(bytes); }
 
  private:

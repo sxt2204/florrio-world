@@ -11,6 +11,11 @@
 #include <thread>
 
 namespace florr::app {
+namespace {
+bool is_main_map(std::string_view map) {
+  return std::ranges::find(main_maps, map) != main_maps.end();
+}
+}  // namespace
 class WorldRouter::Workers {
  public:
   ~Workers() {
@@ -275,10 +280,23 @@ world::WorldInstance* WorldRouter::world_for(core::AccountId account) const {
   const auto found = owners_.find(account);
   return found == owners_.end() ? &primary_ : found->second;
 }
+std::string WorldRouter::persistent_map(core::AccountId account) const {
+  if (const auto found = last_main_maps_.find(account); found != last_main_maps_.end()) {
+    return found->second;
+  }
+  const auto* current = world_for(account);
+  for (const auto& [id, mound] : termite_mounds_) {
+    (void)id;
+    if (mound.interior == current) return mound.source->map().map_id();
+  }
+  const auto& map = current->map().map_id();
+  return is_main_map(map) ? map : primary_.map().map_id();
+}
+
 void WorldRouter::remember(core::AccountId account, world::WorldInstance& world) {
   owners_[account] = &world;
   const auto& map = world.map().map_id();
-  if (map == "garden" || map == "desert" || map == "ocean" || map == "jungle" || map == "hel") {
+  if (is_main_map(map)) {
     last_main_maps_[account] = map;
   }
 }
@@ -293,12 +311,16 @@ bool WorldRouter::restore_map(core::AccountId account, const std::string& map) {
   remember(account, *destination);
   return true;
 }
+void WorldRouter::enter_start_map(core::AccountId account, world::WorldInstance& destination) {
+  remember(account, destination);
+  warp_armed_[account] = false;
+  warp_lives_.erase(account);
+  warp_ingress_.erase(account);
+}
 void WorldRouter::reset_document(core::AccountId account, const std::string& saved_map) {
   const auto remembered = last_main_maps_.find(account);
   const auto map = remembered != last_main_maps_.end() ? remembered->second : saved_map;
-  const bool main_map = map == "garden" || map == "desert" || map == "ocean" ||
-                        map == "jungle" || map == "hel";
-  auto* destination = main_map ? ensure_world(map) : &primary_;
+  auto* destination = is_main_map(map) ? ensure_world(map) : &primary_;
   if (!destination) destination = &primary_;
   auto* source = world_for(account);
   confirm_projection(account, *source);
@@ -308,10 +330,7 @@ void WorldRouter::reset_document(core::AccountId account, const std::string& sav
     instance->clear_checkpoint(account);
     instance->set_reentry_point(account, std::nullopt);
   }
-  remember(account, *destination);
-  warp_armed_[account] = false;
-  warp_lives_.erase(account);
-  warp_ingress_.erase(account);
+  enter_start_map(account, *destination);
 }
 bool WorldRouter::select_start_map(core::AccountId account, const std::string& map) {
   auto* destination = ensure_world(map);
@@ -324,10 +343,7 @@ bool WorldRouter::select_start_map(core::AccountId account, const std::string& m
     // A fresh document can reach the home page while its previous document's
     // player still exists. Release that life before another Ready can join.
     source->expire_account(account);
-    remember(account, *destination);
-    warp_armed_[account] = false;
-    warp_lives_.erase(account);
-    warp_ingress_.erase(account);
+    enter_start_map(account, *destination);
   }
   return true;
 }
@@ -377,8 +393,13 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
     return result;
   }
   auto* source = world_for(account);
-  TransferOperation result{key,     source->map().map_id(), destination, destination_point, "",
-                           account, expected_life};
+  TransferOperation result;
+  result.key = key;
+  result.source = source->map().map_id();
+  result.destination = destination;
+  result.destination_point = destination_point;
+  result.account = account;
+  result.source_life = expected_life;
   for (const auto& [route, instance] : worlds_) {
     if (instance == source) {
       result.source = route;
@@ -456,9 +477,7 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
   result.phase = TransferPhase::active;
   remember(account, *target);
   const auto& map = target->map().map_id();
-  const bool main_map = map == "garden" || map == "desert" || map == "ocean" ||
-                        map == "jungle" || map == "hel";
-  target->set_reentry_point(account, main_map ? std::nullopt : std::optional{*reserved});
+  target->set_reentry_point(account, is_main_map(map) ? std::nullopt : std::optional{*reserved});
   warp_armed_[account] = false;
   result.destination_life = target->players().find_account(account)->life;
   warp_lives_[account] = result.destination_life;

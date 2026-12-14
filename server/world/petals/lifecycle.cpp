@@ -1,0 +1,275 @@
+#include "world/world_instance.hpp"
+
+#include "world/rarity_radius.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+namespace florr::world {
+
+core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
+  const auto* player = players_.find_life(slot.owner_life);
+  const auto* owner = player ? store_.find(player->body) : nullptr;
+  if (!owner || player->phase != sim::PlayerPhase::alive) {
+    return {};
+  }
+  if (slot.kind == Petal::mimic || !petal_enabled(slot) ||
+      !spend_mana(slot, mana_cost(slot), "petal-spawn")) {
+    return {};
+  }
+  const auto position = owner->position;
+  const double health = slot.health * talent_stats(player->account).petal_health;
+  const auto entity = spawn_entity(EntityKind::petal, slot.name, position, slot.radius, health,
+                                   player->account, slot.owner_life);
+  auto& value = profiles_.at(entity);
+  value.orbit = !petal_definition(slot.kind).passive;
+  value.orbit_radius = value.orbit ? combat_rules_.neutral_radius : 0;
+  value.orbit_phase = slot.phase;
+  value.petal = slot.kind;
+  value.rarity = slot.rarity;
+  value.damage = slot.damage;
+  value.previous_position = position;
+  if (slot.behavior == nullptr) {
+    slot.behavior = &petal_behavior(slot.kind);
+  }
+  const auto& behavior_value = *slot.behavior;
+  const auto& rules = definition_for_rarity(slot.kind, slot.rarity);
+  if (rules && !rules->health) {
+    value.orbit = false;
+    value.orbit_radius = 0;
+  }
+  if (slot.kind == Petal::nazar || slot.kind == Petal::battery) {
+    slot.charges = static_cast<int>(rarity_attribute(rules, "charges", 3));
+  }
+  switch (behavior_value.ability) {
+    case PetalAbility::poison:
+      value.poison_on_hit =
+          rarity_attribute(rules, "poison_per_second", rarity_attribute(rules, "poison", 0)) *
+          behavior_value.param("hitShare", 1.0);
+      value.poison_seconds = rarity_attribute(rules, "poison_duration_seconds",
+                                              behavior_value.param("poisonSeconds", 3.0));
+      value.slow_on_hit = behavior_value.param("slowFactor", 1.0);
+      value.slow_seconds = behavior_value.param("slowSeconds", 0);
+      break;
+    case PetalAbility::lightning:
+      value.chain_bounces = static_cast<int>(rarity_attribute(rules, "bounces", 0));
+      value.chain_damage = rarity_attribute(rules, "lightning", 0);
+      break;
+    case PetalAbility::knockback:
+      value.knockback_amount =
+          rarity_attribute(rules, "knockback", behavior_value.param("knockback", 300));
+      break;
+    case PetalAbility::web:
+      value.slow_on_hit = behavior_value.param("slowFactor", 1.0);
+      value.slow_seconds = 0;
+      break;
+    case PetalAbility::armor:
+      value.armor = rarity_attribute(rules, "armor", behavior_value.param("armor", 0));
+      break;
+    default:
+      break;
+  }
+  if (slot.kind == Petal::bur) {
+    value.armor_debuff_on_hit = std::abs(rarity_attribute(rules, "armor_debuff", 0));
+    value.armor_debuff_seconds = rarity_attribute(rules, "duration", 3);
+  }
+  if (behavior_value.param("slowFactor", 1.0) < 1.0 &&
+      behavior_value.ability == PetalAbility::contact) {
+    value.slow_on_hit = behavior_value.param("slowFactor", 1.0);
+    value.slow_seconds = behavior_value.param("slowSeconds", 1.0);
+  }
+  slot.entity = entity;
+  if (slot.kind == Petal::beetle_egg || slot.kind == Petal::ant_egg) {
+    slot.entering_orbit = true;
+  }
+  slot.reload_remaining = 0;
+  slot.swapped_reload = false;
+  slot.healing_ready = true;
+  slot.active_seconds = 0;
+  slot.travel_distance = 0;
+  slot.travel_origin_known = false;
+  return entity;
+}
+
+void WorldInstance::configure_petal(PetalSlot& slot, Petal kind, Rarity rarity) {
+  const auto& definition = petal_definition(kind);
+  const auto& rules = *definition.rarities[rarity];
+  slot.kind = kind;
+  slot.rarity = rarity;
+  slot.name = definition.name;
+  slot.effect = definition.effect;
+  slot.behavior = &petal_behavior(kind);
+  slot.radius = kind == Petal::wax && rules.attributes.contains("radius")
+                    ? rules.attributes.at("radius")
+                    : definition.simulation_radius;
+  slot.health = rules.health.value_or(1.0);
+  slot.damage = rules.damage.value_or(kind == Petal::blueberries ||
+                                              (kind == Petal::mjolnir && rarity == Rarity::unique)
+                                          ? rules.attributes.at("damage_lightning")
+                                          : 0.0);
+  slot.heal = rules.heal.value_or(0);
+  slot.activation_seconds = rules.activation_seconds.value_or(0);
+  slot.reload_seconds = rules.reload_seconds.value_or(0);
+}
+
+void WorldInstance::remove_petal_summons(PetalSlot& slot) {
+  const auto summons = std::exchange(slot.summons, {});
+  for (const auto entity : summons) {
+    erase_entity(entity);
+  }
+}
+
+void WorldInstance::break_petal(core::EntityId entity, std::string cause,
+                                core::QuadTree* placement) {
+  auto* value = profile(entity);
+  const auto* body = store_.find(entity);
+  if (!value || !body) {
+    return;
+  }
+  record("petal-broken", entity, body->life, body->position, 0, std::move(cause));
+  const auto& ability = petal_behavior(value->petal);
+  if (ability.ability == PetalAbility::web && !value->native_web) {
+    // Both a completed flight and destruction of the unlaunched petal deploy
+    // the native ground entity. Reload begins below, after deployment.
+    const auto position = body->position;
+    const auto kind = value->petal;
+    const auto rarity = value->rarity;
+    const auto life = value->owner_life;
+    const auto owner = value->owner;
+    const auto* rules = definition_for_rarity(kind, rarity);
+    const auto attr = [&](const char* key, double fallback) {
+      if (!rules) {
+        return fallback;
+      }
+      const auto found = rules->attributes.find(key);
+      return found == rules->attributes.end() ? fallback : found->second;
+    };
+    const auto ground =
+        spawn_ground_petal(kind, rarity, position, attr("radius", 60), attr("duration", 10),
+                           attr("damage_per_second_lightning", 0), life);
+    if (auto* deployed = profile(ground)) {
+      deployed->owner = owner;
+    }
+  }
+  if (value->health <= 0 && ability.defined && ability.ability == PetalAbility::explode_on_break) {
+    explode_petal(entity, *value, body->position);
+  }
+  core::EntityId summoned;
+  if (ability.ability == PetalAbility::summon && ability.activation == PetalActivation::on_break &&
+      ability.summon_kind != Mob::none && value->owner.valid()) {
+    const auto position = body->position;
+    const auto owner = value->owner;
+    const auto life = value->owner_life;
+    const auto rarity = value->rarity;
+    auto summon_kind = ability.summon_kind;
+    if (value->petal == Petal::ant_egg && !petals_disabled(life) &&
+        std::ranges::any_of(petal_slots_, [&](const auto& slot) {
+          return slot.owner_life == life && slot.kind == Petal::relic && petal_enabled(slot);
+        })) {
+      summon_kind = Mob::termite_soldier;
+    }
+    summoned = spawn_mob_near(summon_kind, rarity, position,
+                              summoned_mob_radius_scale(summon_kind, rarity), placement);
+    if (summoned.valid()) {
+      auto& minion = profiles_.at(summoned);
+      minion.petal = value->petal;
+      minion.owner = owner;
+      minion.owner_life = life;
+      if (const auto* rules = definition_for_rarity(value->petal, rarity)) {
+        if (const auto health = rules->attributes.find("mob_health");
+            health != rules->attributes.end()) {
+          minion.max_health = health->second;
+        }
+        if (const auto damage = rules->attributes.find("mob_damage");
+            damage != rules->attributes.end()) {
+          minion.damage = damage->second;
+        }
+      }
+      minion.max_health *= talent_stats(owner).summoner;
+      minion.damage *= talent_stats(owner).summoner;
+      minion.health = minion.max_health;
+      record("petal-summon", summoned, life, position, 1, std::string(mob_sid(summon_kind)));
+    }
+  }
+  for (auto& slot : petal_slots_) {
+    if (slot.entity == entity) {
+      slot.entity = {};
+      if (summoned.valid()) {
+        slot.summons.push_back(summoned);
+      }
+      const auto* player = players_.find_life(slot.owner_life);
+      const double reload = player ? player_stats(player->life).reload_multiplier : 1;
+      slot.start_reload(summoned.valid() ? 0 : slot.reload_seconds * reload);
+      slot.active_seconds = 0;
+      break;
+    }
+  }
+  erase_entity(entity);
+}
+
+core::EntityId WorldInstance::spawn_petal(core::LifeId owner_life, Petal kind, core::Vec2 position,
+                                          double radius, double health, double orbit_radius,
+                                          double orbit_phase) {
+  const auto& definition = petal_definition(kind);
+  if (!owner_life.valid() || !(orbit_radius >= 0) || !std::isfinite(orbit_phase) || !(radius > 0) ||
+      !(health > 0) || !position.finite()) {
+    throw std::invalid_argument("Invalid petal spawn");
+  }
+  const auto& first = definition.rarities[Rarity::common];
+  PetalSlot slot;
+  slot.owner_life = owner_life;
+  slot.name = definition.name;
+  slot.kind = definition.kind;
+  slot.effect = definition.effect;
+  slot.radius = radius;
+  slot.health = health;
+  slot.damage = first && first->damage ? *first->damage : 0.0;
+  slot.heal = first && first->heal ? *first->heal : 0.0;
+  slot.activation_seconds = first && first->activation_seconds ? *first->activation_seconds : 0.0;
+  slot.phase = orbit_phase;
+  slot.reload_seconds = first && first->reload_seconds ? *first->reload_seconds : 0.0;
+  slot.behavior = &petal_behavior(kind);
+  const auto entity = materialize_petal(slot);
+  if (!entity.valid()) {
+    throw std::invalid_argument("Petal owner is not alive");
+  }
+  profiles_.at(entity).orbit_radius = orbit_radius;
+  petal_slots_.push_back(std::move(slot));
+  return entity;
+}
+
+core::EntityId WorldInstance::spawn_petal_from_catalog(core::LifeId owner_life, Petal kind,
+                                                       Rarity rarity, core::Vec2 position,
+                                                       double orbit_radius, double orbit_phase) {
+  const auto& definition = petal_definition(kind);
+  if (!definition.rarities[rarity]) {
+    throw std::invalid_argument("Petal rarity is not present in the catalog: " +
+                                std::string(petal_sid(kind)));
+  }
+  const auto* player = players_.find_life(owner_life);
+  if (!player || player->phase != sim::PlayerPhase::alive || !position.finite() ||
+      orbit_radius < 0 || !std::isfinite(orbit_radius) || !std::isfinite(orbit_phase)) {
+    throw std::invalid_argument("Invalid petal owner or position");
+  }
+  PetalSlot slot;
+  slot.owner_life = owner_life;
+  slot.phase = orbit_phase;
+  configure_petal(slot, kind, rarity);
+  slot.mimic = kind == Petal::mimic;
+  const auto entity = materialize_petal(slot);
+  if (auto* body = store_.find(entity)) {
+    body->position = position;
+  }
+  if (auto* value = profile(entity)) {
+    value->previous_position = position;
+    if (value->orbit) {
+      value->orbit_radius = orbit_radius;
+    }
+  }
+  petal_slots_.push_back(std::move(slot));
+  return entity;
+}
+
+}  // namespace florr::world

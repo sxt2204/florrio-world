@@ -34,7 +34,6 @@ class Sha256 {
   bool finalized_{};
 };
 
-[[nodiscard]] std::string sha256_hex_bytes(std::span<const std::uint8_t> bytes);
 [[nodiscard]] std::string sha256_hex(std::string_view text);
 // Lower-case hexadecimal encoding, used for logging and fixtures.
 [[nodiscard]] std::string hex_encode(std::span<const std::uint8_t> bytes);

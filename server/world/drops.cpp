@@ -1,0 +1,201 @@
+#include "world/world_instance.hpp"
+
+#include "world/combat_math.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+
+namespace florr::world {
+
+void WorldInstance::commit_mob_defeats() {
+  if ((!mob_defeat_handler_ && !defeat_batch_) || elapsed_ < next_defeat_commit_) {
+    return;
+  }
+  while (!pending_mob_defeats_.empty()) {
+    if (defeat_batch_) {
+      const auto count = std::min<std::size_t>(128, pending_mob_defeats_.size());
+      const auto end = pending_mob_defeats_.begin() + static_cast<std::ptrdiff_t>(count);
+      const std::vector<MobDefeat> batch(pending_mob_defeats_.begin(), end);
+      if (!external_call([&] { return defeat_batch_(batch); })) {
+        next_defeat_commit_ = elapsed_ + 0.5;
+        return;
+      }
+      pending_mob_defeats_.erase(pending_mob_defeats_.begin(), end);
+      continue;
+    }
+    if (!external_call([&] { return mob_defeat_handler_(pending_mob_defeats_.front()); })) {
+      next_defeat_commit_ = elapsed_ + 0.5;
+      return;
+    }
+    pending_mob_defeats_.pop_front();
+  }
+}
+
+void WorldInstance::update_drops(double dt) {
+  // Garden/Ant-Hell-2: cards share a birth position, then ease into their
+  // polygon. Merge searches are delayed so the initial spread remains visible.
+  for (auto& drop : drops_) {
+    auto* body = store_.find(drop.entity);
+    if (!body) {
+      continue;
+    }
+    drop.destination += body->position - drop.position;
+    drop.position = body->position;
+    const auto movement = (drop.destination - drop.position) * -std::expm1(-9 * dt);
+    drop.position = map_->resolve_move(drop.position, movement, 35);
+    body->position = drop.position;
+  }
+  std::set<core::EntityId> merged;
+  std::optional<core::QuadTree> merge_index;
+  std::vector<std::size_t> candidates;
+  for (auto target = drops_.rbegin(); target != drops_.rend(); ++target) {
+    auto* target_profile = profile(target->entity);
+    if (merged.contains(target->entity) || target->pickup_attempted || !target_profile ||
+        (target_profile->lifetime > 0 && elapsed_ >= target_profile->lifetime) ||
+        elapsed_ < target->next_merge_time) {
+      continue;
+    }
+    target->next_merge_time = elapsed_ + 0.5;
+    if (!merge_index) {
+      auto bounds = map_->bounds();
+      for (const auto& drop : drops_) {
+        bounds.min_x = std::min(bounds.min_x, drop.position.x);
+        bounds.min_y = std::min(bounds.min_y, drop.position.y);
+        bounds.max_x = std::max(bounds.max_x, drop.position.x);
+        bounds.max_y = std::max(bounds.max_y, drop.position.y);
+      }
+      merge_index.emplace(bounds, 16, 12);
+      for (std::size_t index = 0; index < drops_.size(); ++index) {
+        merge_index->insert(index, core::aabb_around(drops_[index].position, 0));
+      }
+    }
+    // Vector indices preserve the original oldest-source-first merge order.
+    // Include off-map drops too: fixture spawns and external moves may leave them there.
+    merge_index->query(core::aabb_around(target->position, 150), candidates);
+    for (const auto index : candidates) {
+      const auto& source = drops_[index];
+      const auto* source_profile = profile(source.entity);
+      if (source.entity == target->entity || merged.contains(source.entity) ||
+          source.pickup_attempted || !source_profile ||
+          (source_profile->lifetime > 0 && elapsed_ >= source_profile->lifetime) ||
+          source.owner != target->owner || source.kind != target->kind ||
+          source.rarity != target->rarity || (source.position - target->position).length() > 150 ||
+          source.count > std::numeric_limits<std::uint32_t>::max() - target->count) {
+        continue;
+      }
+      target->count += source.count;
+      target_profile->drop_count = static_cast<std::uint32_t>(target->count);
+      if (target_profile->lifetime > 0) {
+        target_profile->lifetime = source_profile->lifetime > 0 ? std::max(target_profile->lifetime,
+                                                                           source_profile->lifetime)
+                                                                : 0;
+      }
+      record("drop-merged", source.entity, source.owner, target->position,
+             static_cast<double>(source.count), target->key, target->entity);
+      merged.insert(source.entity);
+      merge_index->remove(index);
+    }
+  }
+  for (const auto entity : merged) {
+    erase_entity(entity);
+  }
+}
+
+void WorldInstance::collect_drops() {
+  std::vector<core::EntityId> collected;
+  std::vector<PickupRequest> requests;
+  const auto flush = [&] {
+    if (requests.empty()) {
+      return;
+    }
+    std::vector<bool> results;
+    try {
+      results = external_call([&] {
+        if (pickup_batch_) {
+          return pickup_batch_(requests);
+        }
+        const auto& request = requests.front();
+        return std::vector<bool>{pickup_handler_(request.account, *request.drop)};
+      });
+    } catch (const std::exception&) {
+      // An unconfirmed transaction must leave the original drop available for retry.
+    }
+    for (std::size_t i = 0; i < requests.size(); ++i) {
+      const auto [account, item] = requests[i];
+      const auto& drop = *item;
+      const auto& player = players_.records().at(account);
+      if (i < results.size() && results[i]) {
+        record("pickup", drop.entity, player.life, drop.position, static_cast<double>(drop.count),
+               drop.key, player.body, account, player.life);
+        collected.push_back(drop.entity);
+      } else if (auto* value = profile(drop.entity)) {
+        value->next_action_time = elapsed_ + 0.5;
+        record("pickup-pending", drop.entity, player.life, drop.position, 0,
+               "commit-not-successful", player.body, account, player.life);
+      }
+    }
+    requests.clear();
+  };
+  for (auto& drop : drops_) {
+    auto* value = profile(drop.entity);
+    if (value && value->lifetime > 0 && elapsed_ >= value->lifetime) {
+      flush();
+      collected.push_back(drop.entity);
+      continue;
+    }
+    if ((!pickup_handler_ && !pickup_batch_) || !value || value->next_action_time > elapsed_) {
+      continue;
+    }
+    for (const auto& [account, player] : players_.records()) {
+      if (drop.owner.valid() && drop.owner != player.life) {
+        continue;
+      }
+      const auto* body = store_.find(player.body);
+      if (player.phase != sim::PlayerPhase::alive || !body || !body->alive ||
+          (body->position - drop.position).length() >
+              combat_rules_.pickup_radius * player_stats(player.life).pickup_multiplier +
+                  player_stats(player.life).pickup_bonus + talent_stats(account).pickup) {
+        continue;
+      }
+      drop.pickup_attempted = true;
+      requests.push_back({account, &drop});
+      if (!pickup_batch_ || requests.size() == 128) {
+        flush();
+      }
+      // Account ordering only arbitrates contenders in the same simulation
+      // tick. Durable uniqueness is enforced by the transaction handler.
+      break;
+    }
+  }
+  flush();
+  for (const auto entity : collected) {
+    erase_entity(entity);
+  }
+}
+
+core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 position,
+                                         core::LifeId owner, std::uint64_t count) {
+  const auto& definition = petal_definition(kind);
+  (void)client_rarity(rarity);
+  if (drops_.size() >= maximum_drops || !position.finite() || count == 0 ||
+      count > std::numeric_limits<std::uint32_t>::max() ||
+      drop_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
+    throw std::invalid_argument("Invalid or saturated world drop");
+  }
+  const auto entity = spawn_entity(EntityKind::drop, definition.name, position, 35, 1, {}, owner);
+  auto& value = profiles_.at(entity);
+  value.rarity = rarity;
+  value.petal = definition.kind;
+  value.drop_count = static_cast<std::uint32_t>(count);
+  // Leave time for the native arrival animation before proximity collection.
+  // A drop created by settle_deaths must survive this tick's pickup phase.
+  value.next_action_time = elapsed_ + 0.3;
+  const auto key =
+      drop_epoch_ + ":" + std::to_string(id_.value()) + ":drop:" + std::to_string(++drop_sequence_);
+  drops_.push_back({entity, rarity, position, owner, key, kind, count, position, elapsed_ + 0.5});
+  return entity;
+}
+
+}  // namespace florr::world

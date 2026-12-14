@@ -12,34 +12,6 @@ using Nanoseconds = std::int64_t;
   return value * 1'000'000;
 }
 
-// Injectable monotonic time. Simulation code never calls std::chrono directly;
-// tests advance a ManualMonotonicClock and get identical scheduling decisions.
-class MonotonicClock {
- public:
-  virtual ~MonotonicClock() = default;
-  [[nodiscard]] virtual Nanoseconds now() const = 0;
-};
-
-class SteadyMonotonicClock final : public MonotonicClock {
- public:
-  [[nodiscard]] Nanoseconds now() const override {
-    return std::chrono::duration_cast<std::chrono::nanoseconds>(
-               std::chrono::steady_clock::now().time_since_epoch())
-        .count();
-  }
-};
-
-class ManualMonotonicClock final : public MonotonicClock {
- public:
-  explicit ManualMonotonicClock(Nanoseconds start = 0) : now_(start) {}
-  [[nodiscard]] Nanoseconds now() const override { return now_; }
-  void set(Nanoseconds value) { now_ = value; }
-  void advance(Nanoseconds amount) { now_ = now_ + amount; }
-
- private:
-  Nanoseconds now_{};
-};
-
 // Separate real-world clock for deadlines that must survive a paused or
 // suspended process (daily challenge, shop rotation, credential expiry).
 class WallClock {
@@ -61,7 +33,6 @@ class ManualWallClock final : public WallClock {
  public:
   explicit ManualWallClock(std::int64_t start = 0) : now_(start) {}
   [[nodiscard]] std::int64_t unix_milliseconds() const override { return now_; }
-  void set(std::int64_t value) { now_ = value; }
   void advance(std::int64_t amount) { now_ += amount; }
 
  private:
@@ -102,14 +73,7 @@ class FixedScheduler {
 
   [[nodiscard]] AdvanceResult advance(Nanoseconds now);
 
-  [[nodiscard]] const Intervals& intervals() const { return intervals_; }
-  [[nodiscard]] std::uint32_t max_catch_up_steps() const { return max_catch_up_steps_; }
   [[nodiscard]] std::uint64_t tick() const { return tick_; }
-  [[nodiscard]] bool started() const { return started_; }
-  [[nodiscard]] Nanoseconds last_now() const { return last_now_; }
-  [[nodiscard]] std::uint64_t total_discarded_steps() const { return discarded_steps_; }
-  [[nodiscard]] std::uint64_t total_resyncs() const { return resyncs_; }
-  [[nodiscard]] std::uint64_t total_backward_jumps() const { return backward_jumps_; }
 
  private:
   Intervals intervals_;
@@ -120,9 +84,6 @@ class FixedScheduler {
   Nanoseconds ai_accumulator_{};
   Nanoseconds save_accumulator_{};
   std::uint64_t tick_{};
-  std::uint64_t discarded_steps_{};
-  std::uint64_t resyncs_{};
-  std::uint64_t backward_jumps_{};
   bool started_{};
 };
 
@@ -133,15 +94,12 @@ class WallTimer {
   WallTimer(const WallClock& clock, std::int64_t period_milliseconds);
 
   [[nodiscard]] bool due();
-  [[nodiscard]] std::int64_t period_milliseconds() const { return period_; }
-  [[nodiscard]] std::int64_t resyncs() const { return resyncs_; }
 
  private:
   const WallClock& clock_;
   std::int64_t period_;
   std::int64_t last_now_{};
   std::int64_t next_deadline_{};
-  std::int64_t resyncs_{};
   bool started_{};
 };
 

@@ -28,6 +28,8 @@ inline constexpr std::uint32_t assign_secondary = 14;
 inline constexpr std::uint32_t unequip_to_inventory = 23;
 }  // namespace equipment_operation
 
+[[nodiscard]] std::string public_account_id(std::string_view token);
+
 struct Guest {
   std::string token;
   bool restored;

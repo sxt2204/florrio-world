@@ -87,19 +87,8 @@ bool EntityStore::erase(core::EntityId id) {
 std::vector<Body> EntityStore::snapshot() const {
   std::vector<Body> bodies;
   bodies.reserve(size_);
-  for (const auto& entry : slots_) {
-    if (entry.body) {
-      bodies.push_back(*entry.body);
-    }
-  }
+  for_each([&](const Body& body) { bodies.push_back(body); });
   return bodies;
-}
-
-void EntityStore::clear() {
-  slots_.clear();
-  slots_.emplace_back();
-  free_.clear();
-  size_ = 0;
 }
 
 }  // namespace florr::sim

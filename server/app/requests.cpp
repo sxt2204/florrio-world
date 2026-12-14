@@ -1,0 +1,509 @@
+#include "app/session.hpp"
+#include "app/session_profile.hpp"
+#include "app/world_projection.hpp"
+#include "core/hash.hpp"
+#include "wire/passkey.hpp"
+#include "wire/projection.hpp"
+#include "wire/requests.hpp"
+
+#include <algorithm>
+#include <limits>
+#include <random>
+
+namespace florr::app {
+
+namespace client_command = wire::protocol::client_command;
+namespace server_command = wire::protocol::server_command;
+namespace {
+// Durable operation IDs remain stable across randomized client wire IDs.
+std::uint32_t equipment_operation(std::uint32_t command) {
+  switch (command) {
+    case client_command::swap_equipment:
+      return store::equipment_operation::swap;
+    case client_command::select_loadout:
+      return store::equipment_operation::select_loadout;
+    case client_command::equip_from_inventory:
+      return store::equipment_operation::equip_from_inventory;
+    case client_command::assign_secondary:
+      return store::equipment_operation::assign_secondary;
+    case client_command::unequip_to_inventory:
+      return store::equipment_operation::unequip_to_inventory;
+    default:
+      throw std::logic_error("Unexpected equipment request");
+  }
+}
+
+std::string name_feedback(const std::string& error) {
+  if (error == "name-taken") {
+    return "Nickname already taken.";
+  }
+  if (error == "name-permanent") {
+    return "This name is permanent and cannot be changed later.";
+  }
+  if (error == "invalid-name") {
+    return "Your name must be alphanumeric or _-, and contain 3~13 chars.";
+  }
+  return "Internal error, try again later.";
+}
+
+bool available_petal(const world::WorldInstance* instance, const store::EquipmentEntry& item) {
+  if (!item.type || !instance || !instance->catalog()) {
+    return true;
+  }
+  const auto type = world::petal_from_client(item.type);
+  const auto rarity = world::rarity_from_client(item.rarity);
+  return type && rarity && instance->catalog()->petal(*type).rarities[*rarity];
+}
+
+std::string operation_key(const LogicalSession& state, const wire::ClientRequest& request) {
+  return state.connection_token + ":" + std::to_string(request.sequence);
+}
+}  // namespace
+
+struct Session::Feedback {
+  LogicalSession& state;
+  std::vector<wire::ReliableCommand> commands;
+  bool profile_changed{};
+  bool settings_changed{};
+  std::string name_error;
+
+  explicit Feedback(LogicalSession& session) : state(session) {}
+  void send(Bytes command) { commands.push_back({++state.reliable_sequence, std::move(command)}); }
+  void reject(const std::string& reason) {
+    send(wire::notice_command("Action rejected: " + reason));
+  }
+};
+
+Result Session::receive_reliable(const Bytes& frame) {
+  // Check the epoch before parsing the potentially large command body.
+  // Other baselines cannot advance this connection's cumulative ACK.
+  wire::Reader envelope(frame);
+  (void)envelope.u8();
+  if (envelope.varuint() != state_->epoch) {
+    ++state_->stale_frames;
+    return {};
+  }
+  const auto batch = wire::parse_client_requests(frame);
+  Feedback feedback(*state_);
+  for (const auto& request : batch.records) {
+    if (!request.sequence) {
+      continue;  // known transient records have no W1 side effect.
+    }
+    if (request.sequence <= state_->request_ack) {
+      ++state_->duplicate_requests;
+      continue;
+    }
+    if (request.sequence != state_->request_ack + 1) {
+      ++state_->gap_requests;
+      continue;
+    }
+    handle_request(request, feedback);
+    ++state_->accepted_requests;
+    state_->request_ack = request.sequence;
+  }
+  if (batch.opaque_tail) {
+    const auto& request = *batch.opaque_tail;
+    state_->last_unsupported_payload = core::hex_encode(request.bytes);
+    return unsupported(request.command, "Unsupported reliable request " +
+                                            std::to_string(request.command) + " at sequence " +
+                                            std::to_string(request.sequence));
+  }
+  if (!feedback.name_error.empty()) {
+    feedback.send(wire::notice_command(name_feedback(feedback.name_error)));
+  }
+  if (feedback.settings_changed) {
+    feedback.send(wire::player_settings_command(stored_settings(sessions_.guests_, *state_)));
+  }
+  if (feedback.profile_changed) {
+    feedback.send(
+        wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_)));
+    state_->profile_version = sessions_.guests_.profile_version(state_->identity);
+    state_->sent_profile_version = state_->profile_version;
+    state_->track_profile(state_->world_tick + 1);
+  }
+  if (!feedback.commands.empty()) {
+    ++sent_;
+    return {
+        {codec_.encode_server(wire::reliable_frame(state_->epoch, feedback.commands))}, false, {}};
+  }
+  return {};
+}
+
+void Session::handle_request(const wire::ClientRequest& request, Feedback& feedback) {
+  switch (request.command) {
+    case client_command::passkey_challenge:
+    case client_command::passkey_create:
+    case client_command::passkey_get:
+      handle_passkey(request, feedback);
+      break;
+    case client_command::input:
+      handle_input(request);
+      break;
+    case client_command::settings:
+      handle_settings(request, feedback);
+      break;
+    case client_command::swap_equipment:
+    case client_command::craft:
+    case client_command::select_loadout:
+    case client_command::equip_from_inventory:
+    case client_command::assign_secondary:
+    case client_command::unequip_to_inventory:
+      handle_equipment(request, feedback);
+      break;
+    case client_command::renderer_state:
+      ++state_->renderer_state_requests;
+      break;
+    case client_command::renderer_scale:
+      ++state_->scale_telemetry_requests;
+      break;
+    case client_command::initialize:
+      if (!state_->playing) {
+        // Play as guest clears the native account-ready flag even when the
+        // preconnected socket has already received its preview profile.
+        feedback.send(
+            wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_)));
+      }
+      break;
+    case client_command::ready:
+      if (request.payload == Bytes{1} && !state_->playing) {
+        // The native Ready button queues its request with a single 1.
+        // Entering the world is the authoritative session transition; it
+        // is never inferred from a client-side gate or written into the
+        // browser. The next publisher tick commits the spawn records.
+        state_->playing = true;
+        state_->spawn_pending = true;
+        state_->control_connection = connection_;
+        if (auto* world = state_->world; world != nullptr) {
+          // Effects before the Ready transition are not part of this view.
+          state_->event_cursor = world->event_cursor();
+          world->enqueue_join(state_->account, core::ConnectionId(connection_));
+        }
+      }
+      break;
+    case client_command::continue_after_death:
+      if (state_->playing && state_->life.valid()) {
+        // Continue precedes the shared leave-run request.
+        if (auto* world = state_->world; world != nullptr) {
+          const auto* player = world->players().find_life(state_->life);
+          if (player != nullptr && player->phase == sim::PlayerPhase::dead) {
+            leave_world();
+          }
+        }
+      }
+      break;
+    case client_command::leave_run:
+      if (state_->playing) {
+        leave_world();
+      }
+      break;
+    case client_command::select_map: {
+      const auto error = select_start_map(wire::Reader(request.payload).varuint());
+      if (!error.empty()) {
+        feedback.reject(error);
+      }
+      break;
+    }
+    case client_command::activate_bonus: {
+      const auto key = operation_key(*state_, request);
+      const auto outcome =
+          sessions_.guests_.activate_bonus(state_->identity, key, sessions_.unix_seconds());
+      // Both manual and native auto activation use opcode 11. Re-send
+      // the authoritative profile even if another socket already activated it.
+      feedback.profile_changed = true;
+      if (!outcome.committed) {
+        feedback.reject(outcome.error);
+      }
+      break;
+    }
+    case client_command::nickname: {
+      // The original title dialog submits its permanent nickname as one
+      // C string. Accept it once, persist it, and project the accepted
+      // name through the profile and world entity names.
+      wire::Reader fields(request.payload);
+      const auto requested = fields.cstring(64);
+      if (!fields.empty()) {
+        feedback.name_error = "invalid-name";
+      } else {
+        const auto outcome = sessions_.guests_.set_name(state_->identity, requested);
+        if (outcome.committed) {
+          state_->name = outcome.name;
+          state_->profile_version = outcome.version;
+          feedback.profile_changed = true;
+          if (auto* world = state_->world; world != nullptr) {
+            world->enqueue_name(state_->account, outcome.name);
+          }
+        } else {
+          feedback.name_error = outcome.error;
+          feedback.profile_changed = true;
+        }
+      }
+      break;
+    }
+    case client_command::buy_talent:
+    case client_command::refund_talent:
+    case client_command::reset_talents: {
+      std::optional<std::uint32_t> talent;
+      if (request.command != client_command::reset_talents) {
+        talent = wire::Reader(request.payload).varuint();
+      }
+      const auto key = operation_key(*state_, request);
+      const auto outcome = sessions_.guests_.change_talents(
+          state_->identity, key, talent, request.command != client_command::refund_talent);
+      if (outcome.committed) {
+        if (state_->world) {
+          state_->world->enqueue_talents(state_->account,
+                                         sessions_.guests_.talents(state_->identity));
+        }
+        clear_petal_slots(*state_, state_->pending_deletions);
+        refresh_equipment();
+      } else {
+        feedback.reject(outcome.error);
+      }
+      feedback.profile_changed = true;
+      break;
+    }
+    default:
+      sessions_.receive_social(*state_, request.command, request.payload);
+      break;
+  }
+}
+
+void Session::handle_input(const wire::ClientRequest& request) {
+  ++state_->input_requests;
+  wire::Reader fields(request.payload);
+  const auto buttons = fields.varuint();
+  if (buttons > std::numeric_limits<std::uint8_t>::max()) {
+    throw std::runtime_error("Unsupported input button flags");
+  }
+  const auto angle = fields.f32();
+  const auto distance = fields.f32();
+  const auto field3 = fields.u8();
+  const auto zoom = fields.f32();
+  const sim::PlayerInput input{
+      request.sequence, static_cast<std::uint8_t>(buttons), angle, distance, field3, zoom};
+  const auto control = core::ConnectionId(
+      state_->control_connection != 0 ? state_->control_connection : connection_);
+  if (auto* world = state_->world; world != nullptr && state_->life.valid() &&
+                                   state_->last_confirmed_tick >= state_->receipt_floor) {
+    world->enqueue_input(control, state_->life, input);
+  } else if (!state_->life.valid() && state_->receipt_floor == 0) {
+    state_->pending_input = input;
+  }
+}
+
+void Session::handle_passkey(const wire::ClientRequest& request, Feedback& feedback) {
+  bool authenticated{};
+  try {
+    if (!sessions_.passkeys_.enabled() || state_->playing) {
+      throw std::runtime_error("Passkey requires the title screen and a configured origin");
+    }
+    if (request.command == client_command::passkey_challenge) {
+      state_->passkey_challenge = auth::Challenge::create();
+      feedback.send(wire::passkey_challenge_command(state_->passkey_challenge.bytes));
+    } else {
+      const auto challenge = state_->passkey_challenge.consume();
+      if (request.command == client_command::passkey_create) {
+        const auto credential = wire::parse_passkey_create(request.payload);
+        auth::verify_registration(sessions_.passkeys_, challenge, credential.public_key,
+                                  credential.algorithm, credential.client_data);
+        if (!sessions_.guests_.add_passkey(
+                {auth::base64url(credential.credential_id), state_->identity,
+                 auth::base64url(credential.public_key), store::public_account_id(state_->identity),
+                 credential.algorithm, 0})) {
+          throw std::runtime_error("Passkey registration could not be committed");
+        }
+      } else {
+        const auto assertion = wire::parse_passkey_get(request.payload);
+        const auto credential = sessions_.guests_.passkey(auth::base64url(assertion.credential_id));
+        if (!credential || assertion.user_handle != credential->user_handle) {
+          throw std::runtime_error("Unknown Passkey");
+        }
+        const auto counter = auth::verify_assertion(
+            sessions_.passkeys_, challenge, auth::unbase64url(credential->public_key),
+            credential->algorithm, assertion.client_data, assertion.authenticator_data,
+            assertion.signature, credential->sign_count);
+        if (!sessions_.guests_.advance_passkey_counter(credential->credential_id,
+                                                       credential->sign_count, counter)) {
+          throw std::runtime_error("Passkey counter changed");
+        }
+        if (credential->account != state_->identity) {
+          // Preserve this document's reliable stream and every pooled
+          // socket. Its world projection is replaced on the next tick.
+          const auto previous = sessions_.by_identity_.find(state_->identity);
+          if (previous != sessions_.by_identity_.end() && previous->second.lock() == state_) {
+            sessions_.by_identity_.erase(previous);
+          }
+          sessions_.bind_identity(*state_, credential->account);
+          sessions_.by_identity_[state_->identity] = state_;
+          sessions_.known_accounts_[state_->account] = state_->identity;
+          state_->pending.clear();
+          state_->pending_input.reset();
+          state_->pending_deletions.push_back(region_handle);
+          state_->pending_deletions.push_back(view_handle);
+          clear_entity_cache(*state_);
+          state_->event_cursor = state_->world ? state_->world->event_cursor() : 0;
+          state_->start_page_pending = true;
+          state_->start_page_map_pending = true;
+          state_->world_baseline = false;
+          state_->receipt_floor = state_->world_tick + 1;
+        }
+        feedback.send(wire::identity_command(state_->identity));
+        feedback.send(wire::player_settings_command(stored_settings(sessions_.guests_, *state_)));
+      }
+      authenticated = true;
+    }
+  } catch (const std::exception&) {
+    state_->passkey_challenge.bytes.clear();
+    feedback.send(wire::Writer{}.varuint(server_command::passkey_failed).bytes);
+    feedback.send(wire::notice_command("Passkey authentication failed. Please try again."));
+  }
+  if (authenticated) {
+    feedback.profile_changed = true;
+  }
+}
+
+void Session::handle_settings(const wire::ClientRequest& request, Feedback& feedback) {
+  const auto settings = wire::parse_player_settings(request.payload);
+  auto social = state_->social_settings;
+  const auto merge = [](bool& value, const std::optional<bool>& update) {
+    if (update) {
+      value = *update;
+    }
+  };
+  merge(social.auto_join_squads, settings.auto_join_squads);
+  merge(social.receive_squad_invites, settings.receive_squad_invites);
+  merge(social.local_chat, settings.local_chat);
+  merge(social.whispers, settings.whispers);
+  merge(social.squad_chat, settings.squad_chat);
+  merge(social.guild_chat, settings.guild_chat);
+  if (settings.auto_join_squads || settings.receive_squad_invites || settings.local_chat ||
+      settings.whispers || settings.squad_chat || settings.guild_chat) {
+    if (sessions_.guests_.save_social_settings(state_->identity, social)) {
+      state_->social_settings = social;
+      if (!social.receive_squad_invites) {
+        sessions_.squad_invites_.erase(state_->identity);
+      }
+      feedback.settings_changed = true;
+    }
+  }
+  std::vector<store::SavedLoadout> loadouts;
+  bool valid = true;
+  for (const auto& saved : settings.loadouts) {
+    store::SavedLoadout loadout;
+    loadout.index = saved.index;
+    loadout.zoom = saved.zoom;
+    for (std::uint32_t slot = 0; slot < saved.equipment.size(); ++slot) {
+      const auto& item = saved.equipment[slot];
+      if (!item.type) {
+        continue;
+      }
+      loadout.equipment.push_back({slot, item.type, item.rarity});
+      if (!available_petal(state_->world, loadout.equipment.back())) {
+        valid = false;
+      }
+    }
+    loadouts.push_back(std::move(loadout));
+  }
+  if (!loadouts.empty() || settings.auto_save || settings.auto_activate_bonus ||
+      !settings.extra_fields.empty()) {
+    store::EconomyResult outcome;
+    if (valid) {
+      const auto key = operation_key(*state_, request);
+      outcome =
+          sessions_.guests_.save_settings(state_->identity, key, loadouts, settings.auto_save,
+                                          settings.auto_activate_bonus, settings.extra_fields);
+    } else {
+      outcome.error = "invalid-loadout";
+    }
+    if (!outcome.error.empty()) {
+      feedback.reject(outcome.error);
+    } else if (settings.hide_other_petals) {
+      state_->hide_other_petals = *settings.hide_other_petals;
+    }
+    feedback.settings_changed = true;
+  }
+}
+
+void Session::handle_equipment(const wire::ClientRequest& request, Feedback& feedback) {
+  wire::Reader fields(request.payload);
+  const auto key = operation_key(*state_, request);
+  const auto descriptor = [&](std::uint32_t slot) {
+    const auto type = fields.varuint();
+    const int rarity = type ? fields.u8() : 0;
+    return store::EquipmentEntry{slot, type, rarity};
+  };
+  store::EconomyResult outcome;
+  if (request.command == client_command::craft) {
+    const auto selected = fields.varuint();
+    const auto observed = fields.varuint();
+    const auto item = descriptor(0);
+    bool valid = true;
+    if (const auto* world = state_->world; world && world->catalog()) {
+      const auto type = world::petal_from_client(item.type);
+      const auto from = world::rarity_from_client(item.rarity);
+      const auto to = world::rarity_from_client(item.rarity + 1);
+      valid = type && from && to && world->catalog()->petal(*type).rarities[*from] &&
+              world->catalog()->petal(*type).rarities[*to];
+    }
+    if (valid) {
+      std::mt19937 random(std::random_device{}());
+      outcome = sessions_.guests_.craft(
+          state_->identity, key, item.type, item.rarity, selected, observed, [&] {
+            return store::CraftRoll{std::generate_canonical<double, 32>(random),
+                                    std::uniform_int_distribution<std::uint32_t>(1, 4)(random)};
+          });
+    } else {
+      outcome.error = "invalid-craft";
+    }
+    // Native craft result: bool, source descriptor, outputs, consumed.
+    // The following profile supplies the authoritative absolute inventory.
+    auto result = wire::Writer{}
+                      .varuint(server_command::craft_result)
+                      .u8(outcome.success ? 1 : 0)
+                      .varuint(item.type);
+    if (item.type) {
+      result.u8(static_cast<std::uint8_t>(item.rarity));
+    }
+    result.varuint(outcome.produced).varuint(outcome.consumed);
+    feedback.send(result.bytes);
+  } else {
+    std::vector<store::EquipmentEntry> items;
+    std::optional<std::uint32_t> loadout_index;
+    if (request.command == client_command::select_loadout) {
+      loadout_index = fields.u8();
+      for (std::uint32_t slot = 0; slot < 20; ++slot) {
+        const auto item = descriptor(slot);
+        if (item.type) {
+          items.push_back(item);
+        }
+      }
+      // Empty saved loadouts still need an explicit empty descriptor.
+      if (items.empty()) {
+        items.push_back({0, 0, 0});
+      }
+    } else {
+      const auto slot = fields.u8();
+      items.push_back(descriptor(slot));
+      if (request.command == client_command::swap_equipment) {
+        const auto other = fields.u8();
+        items.push_back(descriptor(other));
+      }
+    }
+    const auto valid = std::all_of(items.begin(), items.end(), [&](const auto& item) {
+      return available_petal(state_->world, item);
+    });
+    if (valid) {
+      outcome = sessions_.guests_.change_equipment(
+          state_->identity, key, equipment_operation(request.command), items, loadout_index);
+    } else {
+      outcome.error = "invalid-equipment";
+    }
+    refresh_equipment();
+  }
+  feedback.profile_changed = true;
+  if (!outcome.error.empty()) {
+    feedback.reject(outcome.error);
+  }
+}
+
+}  // namespace florr::app

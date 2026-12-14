@@ -43,6 +43,14 @@ struct Vec2 {
   [[nodiscard]] double dot(Vec2 other) const { return x * other.x + y * other.y; }
 };
 
+[[nodiscard]] constexpr Vec2 rotate(Vec2 value, double cosine, double sine) {
+  return {value.x * cosine - value.y * sine, value.x * sine + value.y * cosine};
+}
+
+[[nodiscard]] inline Vec2 rotate(Vec2 value, double radians) {
+  return rotate(value, std::cos(radians), std::sin(radians));
+}
+
 // Unit vector, or the fallback when the input is zero, non-finite, or shorter
 // than the caller's threshold. Callers pass an explicit threshold because the
 // official "stop" threshold is not recovered yet.
@@ -52,19 +60,6 @@ struct Vec2 {
     return fallback;
   }
   return {value.x / length, value.y / length};
-}
-
-// Clamp the vector length while preserving its direction. A zero-length input
-// is returned unchanged.
-[[nodiscard]] inline Vec2 clamp_length(Vec2 value, double limit) {
-  if (!value.finite() || !(limit > 0)) {
-    return {};
-  }
-  const double length = value.length();
-  if (length <= limit) {
-    return value;
-  }
-  return value * (limit / length);
 }
 
 // Project a point onto the closed disc of `arena_radius - body_radius` around

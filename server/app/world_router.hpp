@@ -3,6 +3,7 @@
 #include "app/performance.hpp"
 #include "world/world_instance.hpp"
 
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -10,9 +11,13 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace florr::app {
+
+// f482's native main-map table; this selector is distinct from resource kind.
+inline constexpr std::array<std::string_view, 5> main_maps{"garden", "desert", "ocean", "jungle", "hel"};
 
 enum class TransferPhase {
   requested,
@@ -81,6 +86,7 @@ class WorldRouter {
   bool position_at_warp(core::AccountId account, std::uint32_t object_id);
 
  private:
+  void enter_start_map(core::AccountId account, world::WorldInstance& destination);
   class Workers;
   world::WorldInstance* ensure_world(const std::string& map);
   TransferOperation transfer_to(core::AccountId account, core::ConnectionId connection,

@@ -1,0 +1,424 @@
+#include "world/world_instance.hpp"
+
+#include "world/combat_math.hpp"
+#include "world/combat/damage.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace florr::world {
+
+void WorldInstance::apply_petal_on_death(core::LifeId life) {
+  if (petals_disabled(life)) {
+    return;
+  }
+  for (const auto& slot : petal_slots_) {
+    if (slot.owner_life != life || slot.kind == Petal::none || !petal_enabled(slot)) {
+      continue;
+    }
+    const auto& behavior_value = petal_behavior(slot.kind);
+    if (!behavior_value.defined) {
+      continue;
+    }
+    if (behavior_value.ability != PetalAbility::revive &&
+        behavior_value.ability != PetalAbility::undead) {
+      continue;
+    }
+    if (behavior_value.activation != PetalActivation::on_death &&
+        behavior_value.activation != PetalActivation::passive) {
+      continue;
+    }
+    record("petal-on-death", slot.entity, life, {}, 0, std::string(petal_sid(slot.kind)));
+    break;
+  }
+}
+
+void WorldInstance::settle_deaths() {
+  // Damage from death effects is queued for the next health pass. Snapshot
+  // only depleted IDs in slot order and recheck them after earlier removals.
+  std::vector<core::EntityId> depleted;
+  for (const auto& [id, value] : profiles_) {
+    if (value.health <= 0) {
+      depleted.push_back(id);
+    }
+  }
+  if (depleted.empty()) {
+    return;
+  }
+  EntityQuery targets(*this);
+  bool relationships_ready{};
+  std::map<core::EntityId, std::vector<core::EntityId>> shared_segments;
+  std::map<core::EntityId, std::vector<core::EntityId>> followers;
+  for (const auto id : depleted) {
+    auto* body = store_.find(id);
+    const auto* value = profile(id);
+    if (!body || !body->alive || !value || value->health > 0) {
+      continue;
+    }
+    const auto kind = value->kind;
+    const auto life = body->life;
+    const auto position = body->position;
+
+    if (kind == EntityKind::player) {
+      if (value->status.undead(elapsed_)) {
+        continue;  // Bandage keeps a 0-health flower alive until it expires.
+      }
+      apply_petal_on_death(life);
+      apply_death(life);
+      continue;
+    }
+    if (kind == EntityKind::petal) {
+      break_petal(id, "contact-damage");
+      continue;
+    }
+    if (kind != EntityKind::mob) {
+      erase_entity(id);
+      continue;
+    }
+    if (value->map_object != MapObjectKind::none) {
+      record("map-object-destroyed", id, life, position, 0,
+             std::string(map_object_definition(value->map_object).sid));
+      erase_entity(id);
+      continue;  // Map-only targets never grant mob XP or catalogue drops.
+    }
+    if (value->health_owner.valid()) {
+      erase_entity(id);
+      continue;  // Leech body segments never award independent loot or XP.
+    }
+    if (value->mob == Mob::ant_egg && hatch_ant_egg(id)) {
+      continue;
+    }
+    auto* found = mob_brains_.find(id);
+    if (found && found->undead_until > elapsed_) {
+      continue;
+    }
+    if (found && found->behavior) {
+      const auto& mob_behavior = *found->behavior;
+      if (value->mob == Mob::ant_hole) {
+        mob_summon(id, const_cast<EntityProfile&>(*value), *found);
+      } else if (value->mob == Mob::dandelion) {
+        release_dandelion_missiles(id, const_cast<EntityProfile&>(*value), *found, true);
+      }
+      if (value->mob == Mob::bubble) {
+        // The wiki establishes radial force, but not its radius or magnitude.
+        // Keep those local values explicit; this burst does not queue invented damage.
+        const double reach = mob_behavior.mechanic("deathKnockbackRadius", value->radius + 150);
+        const double impulse = mob_behavior.mechanic("deathKnockbackSpeed", 600);
+        for (auto& [other, target] : profiles_) {
+          auto* target_body = store_.find(other);
+          if (!target_body || !target_body->alive || other == id || target.health <= 0 ||
+              (target.kind != EntityKind::player && target.kind != EntityKind::mob) ||
+              target.mob == Mob::sponge || target.map_object != MapObjectKind::none ||
+              (target.kind == EntityKind::mob &&
+               behavior(target.mob).mechanic("immovable", 0) != 0)) {
+            continue;
+          }
+          const auto offset = target_body->position - position;
+          if (offset.length() > reach + target.radius) {
+            continue;
+          }
+          target.knockback += core::normalized_or(offset, {1, 0}, 1e-9) * impulse;
+        }
+        record("mob-knockback-burst", id, life, position, reach, "bubble-death");
+      }
+      if (const auto* explode = mob_behavior.ability(MobAbilityKind::explode_on_death)) {
+        const double radius = explode->radius > 0 ? explode->radius : 120;
+        for (const auto& other : store_.snapshot()) {
+          if (!other.alive || other.id == id) {
+            continue;
+          }
+          auto* other_profile = profile(other.id);
+          if (!other_profile || other_profile->kind != EntityKind::player) {
+            continue;
+          }
+          const double distance = (other.position - position).length();
+          if (distance > radius) {
+            continue;
+          }
+          DamageEvent event;
+          event.target = other.id;
+          event.attacker = id;
+          event.amount = -explode->damage;
+          event.cause = "explode";
+          apply_damage(event);
+        }
+        record("mob-explode", id, life, position, radius, "death");
+      }
+      for (const auto& ability : mob_behavior.abilities) {
+        if (ability.kind == MobAbilityKind::summon && ability.trigger == MobTrigger::on_death) {
+          mob_summon(id, const_cast<EntityProfile&>(*value), *found);
+        }
+      }
+    }
+
+    if (value->mob == Mob::digger && found) {
+      if (const auto parent = contributions_.find(found->summoner);
+          parent != contributions_.end()) {
+        for (const auto& [account, contribution] : parent->second) {
+          contributions_[id][account] = std::max(contributions_[id][account], contribution);
+        }
+      }
+    }
+    if (found) {
+      if (const auto credit = contributions_.find(id); credit != contributions_.end()) {
+        for (const auto child : found->summons) {
+          if (const auto* dependent = profile(child); dependent && dependent->mob == Mob::digger) {
+            for (const auto& [account, contribution] : credit->second) {
+              contributions_[child][account] =
+                  std::max(contributions_[child][account], contribution);
+            }
+          }
+        }
+      }
+    }
+    const auto damage = last_damage_.find(id);
+    const auto detail = damage == last_damage_.end() ? DamageEvent{} : damage->second;
+    const auto* killer = detail.owner.valid() ? players_.find_account(detail.owner)
+                                              : players_.find_life(detail.attacker_life);
+    const auto* killer_body = killer ? store_.find(killer->body) : nullptr;
+    const auto* killer_profile = killer ? profile(killer->body) : nullptr;
+    const bool living_killer =
+        killer && killer->phase == sim::PlayerPhase::alive && killer_body && killer_body->alive &&
+        killer_profile && killer_profile->health > 0 &&
+        (!detail.attacker_life.valid() || detail.attacker_life == killer->life);
+    if (living_killer && value->mob != Mob::beetle_mummy && value->owner != killer->account &&
+        !petals_disabled(killer->life)) {
+      for (const auto& slot : petal_slots_) {
+        if (slot.owner_life != killer->life || slot.kind != Petal::totem || !petal_enabled(slot)) {
+          continue;
+        }
+        auto* totem = profile(slot.entity);
+        if (!totem || totem->health <= 0) {
+          continue;
+        }
+        const auto* rules = definition_for_rarity(slot.kind, slot.rarity);
+        const double duration = rarity_attribute(rules, "duration", 10);
+        totem->healing_stack_expiry.push_back(elapsed_ + duration);
+        totem->petal_counter = static_cast<double>(totem->healing_stack_expiry.size());
+        const auto* totem_body = store_.find(slot.entity);
+        record("totem-stack", slot.entity, killer->life,
+               totem_body ? totem_body->position : killer_body->position, totem->petal_counter,
+               "mob-last-hit", id, killer->account, killer->life);
+      }
+    }
+    if (!relationships_ready) {
+      // Death-created chains have new heads outside this pass's snapshot.
+      // Existing dependants only lose links during settlement.
+      for (const auto& [other, other_profile] : profiles_) {
+        if (other_profile.health_owner.valid()) {
+          shared_segments[other_profile.health_owner].push_back(other);
+        }
+      }
+      for (const auto& [other, other_brain] : mob_brains_) {
+        if (other_brain.leader.valid()) {
+          followers[other_brain.leader].push_back(other);
+        }
+      }
+      relationships_ready = true;
+    }
+    if (const auto segments = shared_segments.find(id); segments != shared_segments.end()) {
+      for (const auto segment : segments->second) {
+        erase_entity(segment);
+      }
+    }
+    if (const auto children = followers.find(id); children != followers.end()) {
+      for (const auto other : children->second) {
+        auto* child = mob_brains_.find(other);
+        if (other == id || !child || child->leader != id) {
+          continue;
+        }
+        auto& other_brain = *child;
+        other_brain.leader = {};
+        const auto* successor = profile(other);
+        const auto* successor_behavior = other_brain.behavior;
+        const bool retaliates = successor && successor_behavior &&
+                                successor_behavior->aggro != MobAggro::passive &&
+                                (!successor_behavior->aggro_min_rarity ||
+                                 client_rarity(successor->rarity) >=
+                                     client_rarity(*successor_behavior->aggro_min_rarity));
+        // Garden-SuperHornet: Rare successors keep wandering at25; Epic+
+        // successors turn toward the cutter and pursue at300.
+        if (living_killer && retaliates) {
+          other_brain.target = killer->body;
+          other_brain.aggro = true;
+          other_brain.provoked = true;
+          other_brain.memory_until = elapsed_ + aggro_memory_seconds;
+          other_brain.sampled_target = {};
+          other_brain.movement_velocity = {};
+        }
+        record("mob-promoted", other, {}, position, 0, "segment-leader");
+      }
+    }
+    record("death", id, life, position, 0, detail.cause, detail.attacker, detail.owner,
+           detail.attacker_life);
+    if (value->owner.valid()) {
+      erase_entity(id);
+      continue;
+    }
+    const auto active_player = [&](core::AccountId account) -> const sim::PlayerRecord* {
+      const auto* player = players_.find_account(account);
+      const auto* player_body = player ? store_.find(player->body) : nullptr;
+      const auto* player_profile = player ? profile(player->body) : nullptr;
+      return player && player->phase == sim::PlayerPhase::alive && player->controller.valid() &&
+                     player_body && player_body->alive && player_profile &&
+                     player_profile->health > 0
+                 ? player
+                 : nullptr;
+    };
+    const auto mob = value->mob;
+    const auto rarity = value->rarity;
+    const bool high_rarity = rarity >= Rarity::super;
+    const std::size_t places = high_rarity ? 15 : 4;
+    const double minimum_damage = value->max_health * (high_rarity ? 0.01 : 0.05);
+    std::vector<std::pair<core::AccountId, double>> ranked;
+    const auto& contributions = contributions_[id];
+    for (const auto& [account, contribution] : contributions) {
+      record("reward-contribution", id, life, position, contribution, "mob-damage", {}, account);
+      if (contribution > 0 && contribution + 1e-9 >= minimum_damage && active_player(account)) {
+        ranked.emplace_back(account, contribution);
+      }
+    }
+    const auto winners = std::min(places, ranked.size());
+    std::partial_sort(ranked.begin(), ranked.begin() + static_cast<std::ptrdiff_t>(winners),
+                      ranked.end(), [](const auto& left, const auto& right) {
+                        return left.second != right.second ? left.second > right.second
+                                                           : left.first < right.first;
+                      });
+    std::set<core::AccountId> rewarded;
+    for (std::size_t index = 0; index < winners; ++index) {
+      const auto account = ranked[index].first;
+      rewarded.insert(account);
+      auto members = squad_handler_ ? squad_for(account) : std::vector<core::AccountId>{};
+      for (const auto member : members) {
+        if (active_player(member)) {
+          rewarded.insert(member);
+        }
+      }
+    }
+    std::vector<std::pair<core::AccountId, core::LifeId>> recipients;
+    for (const auto account : rewarded) {
+      recipients.emplace_back(account, active_player(account)->life);
+    }
+    // Centipede bodies have no exported stat/drop rows, but each segment earns
+    // the same rewards as its head, including a body promoted after a cut.
+    const auto reward_mob = [mob] {
+      switch (mob) {
+        case Mob::centipede_body:
+          return Mob::centipede;
+        case Mob::centipede_evil_body:
+          return Mob::centipede_evil;
+        case Mob::centipede_desert_body:
+          return Mob::centipede_desert;
+        case Mob::centipede_hel_body:
+          return Mob::centipede_hel;
+        default:
+          return mob;
+      }
+    }();
+    const auto& definition = mob_definition(reward_mob);
+    if (mob_defeat_handler_ || defeat_batch_) {
+      for (const auto& [account, recipient_life] : recipients) {
+        (void)recipient_life;
+        pending_mob_defeats_.push_back({
+            account,
+            mob,
+            rarity,
+            drop_epoch_ + ":" + std::to_string(id_.value()) + ":defeat:" + std::to_string(id.slot) +
+                ":" + std::to_string(id.generation) + ":account:" + std::to_string(account.value()),
+            mob_experience(definition, rarity),
+        });
+      }
+    }
+    // Unattributed environmental deaths retain their single public loot roll.
+    // Damage belonging only to departed/dead players must not become public loot.
+    if (contributions.empty()) {
+      recipients.emplace_back();
+    }
+    erase_entity(id);
+    bool capacity_reached{};
+    const auto base_rolls = base_drop_multiplier();
+    for (const auto& [account, recipient_life] : recipients) {
+      const auto first_drop = drops_.size();
+      std::uint32_t multiplier = 1;
+      if (account.valid()) {
+        if (client_rarity(rarity) <= client_rarity(Rarity::ultra) && drop_multiplier_handler_) {
+          multiplier =
+              std::clamp(external_call([&] { return drop_multiplier_handler_(account); }), 1u, 3u);
+        }
+        // Legendary Clover rolls once per rewarded mob and adds one attempt
+        // per base copy, alongside the daily Bonus.
+        const auto extra_chance = player_stats(recipient_life).extra_drop_chance;
+        if (extra_chance > 0 &&
+            rng_.unit(core::RngStream::effects) < std::clamp(extra_chance, 0.0, 1.0)) {
+          ++multiplier;
+        }
+      }
+      const auto rolls = static_cast<std::uint64_t>(base_rolls) * multiplier;
+      std::optional<Rarity> magic_cap;
+      for (const auto& slot : petal_slots_) {
+        if (slot.owner_life == recipient_life && slot.kind == Petal::orb && petal_enabled(slot) &&
+            (!magic_cap || slot.rarity > *magic_cap)) {
+          magic_cap = slot.rarity;
+        }
+      }
+      if (!definition.drops.empty() &&
+          (drops_.size() >= maximum_drops || store_.size() >= maximum_entities)) {
+        record("drop-capacity", id, life, position, 0, "mob-death");
+        break;
+      }
+      std::map<std::pair<Petal, Rarity>, std::uint64_t> quantities;
+      std::vector<std::pair<Petal, Rarity>> reward_order;
+      for (const auto& loot : definition.drops) {
+        // Base multiplier and personal Bonus both add independent rolls,
+        // including misses, rarity selection and Orb conversions.
+        for (std::uint64_t roll = 0; roll < rolls; ++roll) {
+          const auto reward = loot.reward(rarity, rng_.unit(core::RngStream::effects), magic_cap);
+          if (!reward) {
+            continue;
+          }
+          const auto [quantity, inserted] = quantities.try_emplace(*reward, 0);
+          if (inserted) {
+            reward_order.push_back(*reward);
+          }
+          ++quantity->second;
+        }
+      }
+      // Preserve first-success order while spawning already combined stacks.
+      for (const auto& reward : reward_order) {
+        auto remaining = quantities.at(reward);
+        while (remaining > 0) {
+          if (drops_.size() >= maximum_drops || store_.size() >= maximum_entities) {
+            record("drop-capacity", id, life, position, 0, "mob-death");
+            capacity_reached = true;
+            break;
+          }
+          const auto count = std::min(
+              remaining, static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max()));
+          const auto drop =
+              spawn_drop(reward.first, reward.second, position, recipient_life, count);
+          profiles_.at(drop).lifetime = elapsed_ + mob_drop_lifetime;
+          record("drop-created", drop, recipient_life, position, static_cast<double>(count),
+                 "mob-death", id, account);
+          remaining -= count;
+        }
+        if (capacity_reached) {
+          break;
+        }
+      }
+      const auto count = drops_.size() - first_drop;
+      if (count > 1) {
+        for (std::size_t index = 0; index < count; ++index) {
+          const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
+          drops_[first_drop + index].destination =
+              map_->resolve_move(position, core::Vec2{std::cos(angle), std::sin(angle)} * 75, 35);
+        }
+      }
+      if (capacity_reached) {
+        break;
+      }
+    }
+  }
+}
+
+}  // namespace florr::world

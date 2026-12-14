@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sim/entity_store.hpp"
+#include "sim/player_input.hpp"
 
 #include <functional>
 #include <map>
@@ -18,7 +19,7 @@ enum class ActivateStatus : std::uint8_t {
   life_owned,
 };
 
-enum class InputStatus : std::uint8_t { applied, stopped, rejected };
+using InputStatus = InputApplyStatus;
 
 enum class InputError : std::uint8_t {
   none,
@@ -36,7 +37,6 @@ struct InputResult {
   core::Vec2 position;
 };
 
-[[nodiscard]] std::string_view activate_status_name(ActivateStatus status);
 [[nodiscard]] std::string_view input_error_name(InputError error);
 
 // G1 control authority: a connection may only move the body its current life
@@ -74,8 +74,6 @@ class LifeAuthority {
 
   [[nodiscard]] std::optional<core::LifeId> current_life(core::ConnectionId connection) const;
   [[nodiscard]] std::optional<core::EntityId> body_of(core::ConnectionId connection) const;
-  [[nodiscard]] const EntityStore& store() const { return store_; }
-  [[nodiscard]] std::uint64_t rejected_inputs() const { return rejected_inputs_; }
 
   struct Ticket {
     core::AccountId account;
@@ -91,7 +89,6 @@ class LifeAuthority {
   std::map<core::ConnectionId, Ticket> tickets_;
   std::map<core::LifeId, core::ConnectionId> life_owner_;
   std::map<core::LifeId, core::EntityId> life_bodies_;
-  std::uint64_t rejected_inputs_{};
 };
 
 }  // namespace florr::sim

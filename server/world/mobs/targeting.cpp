@@ -1,0 +1,325 @@
+#include "world/world_instance.hpp"
+
+#include "world/mobs/targets.hpp"
+#include "world/combat/damage.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace florr::world {
+
+namespace {
+// LOCAL: wiki specifies losing sight and eventual Honey immunity, without
+// durations. Retain a six-second sight grace and cumulative Honey exposure.
+constexpr double local_honey_immunity_exposure_seconds = 6.0;
+constexpr double fallback_aggro_radius = 550;
+}  // namespace
+
+void WorldInstance::collect_mob_targets(MobTargets& candidates) {
+  candidates.player_positions.reserve(players_.records().size());
+  candidates.player_targets.reserve(players_.records().size());
+  for (const auto& [account, player] : players_.records()) {
+    (void)account;
+    if (player.phase != sim::PlayerPhase::alive) {
+      continue;
+    }
+    const auto* body = store_.find(player.body);
+    if (body) {
+      candidates.player_positions.push_back(body->position);
+    }
+    const auto* flower = profile(player.body);
+    if (body && flower) {
+      candidates.player_targets.push_back(
+          {body, flower, player_stats(body->life).aggro_multiplier});
+    }
+  }
+  for (const auto& [entity, candidate] : profiles_) {
+    if (candidate.kind == EntityKind::mob && is_friendly_body(candidate)) {
+      candidates.summoned_targets.push_back(entity);
+    }
+    if (candidate.kind == EntityKind::mob && candidate.map_object == MapObjectKind::none &&
+        !is_mecha_mob(candidate.mob) && behavior(candidate.mob).aggro != MobAggro::npc &&
+        behavior(candidate.mob).aggro != MobAggro::object) {
+      candidates.non_mecha_targets.push_back(entity);
+    }
+    if (candidate.kind == EntityKind::petal && candidate.petal == Petal::honey &&
+        !candidate.orbit) {
+      candidates.honey_targets.push_back(entity);
+    }
+  }
+}
+
+const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::EntityId entity,
+                                                  EntityProfile& mob, MobBrain& brain,
+                                                  sim::Body* body, double mob_dt) {
+  const auto& value = *brain.behavior;
+  auto& targets = candidates.targets;
+  const double aggro_memory = value.mechanic("aggroMemorySeconds", aggro_memory_seconds);
+  // Aggression gate: Common/Unusual bees are passive even though the record's
+  // base state is neutral.
+  const bool rarity_allows_aggro =
+      !value.aggro_min_rarity ||
+      client_rarity(mob.rarity) >= client_rarity(*value.aggro_min_rarity);
+  const bool friendly = mob.owner.valid() || value.aggro == MobAggro::ally;
+  const bool always_passive = value.mechanic("neverLeavesPassive", 0) != 0;
+  if (always_passive) {
+    brain.target = {};
+    brain.aggro = brain.provoked = false;
+  }
+  const bool can_aggro = rarity_allows_aggro && value.aggro != MobAggro::npc &&
+                         value.aggro != MobAggro::object && !friendly && !always_passive;
+  if (const auto* previous_target = brain.target.valid() ? profile(brain.target) : nullptr;
+      previous_target && previous_target->petal == Petal::honey && !previous_target->orbit &&
+      previous_target->health > 0 &&
+      brain.honey_exposure_seconds < local_honey_immunity_exposure_seconds) {
+    brain.honey_exposure_seconds += mob_dt;
+    if (brain.honey_exposure_seconds >= local_honey_immunity_exposure_seconds) {
+      record("mob-honey-immune", entity, mob.owner_life, body->position,
+             brain.honey_exposure_seconds, "cumulative-exposure");
+    }
+  }
+  const bool accepts_honey = !friendly && !(mob.mob == Mob::moth && brain.fled) &&
+                             brain.honey_exposure_seconds < local_honey_immunity_exposure_seconds &&
+                             value.idle != MobIdle::stationary && value.aggro != MobAggro::npc &&
+                             value.aggro != MobAggro::object && mob.mob != Mob::hornet &&
+                             mob.mob != Mob::bumble_bee && mob.mob != Mob::sandstorm &&
+                             mob.mob != Mob::bubble;
+  const auto honey_target = [&](core::EntityId candidate_id, const EntityProfile& candidate) {
+    if (!accepts_honey || candidate.kind != EntityKind::petal || candidate.petal != Petal::honey ||
+        candidate.orbit || candidate.health <= 0) {
+      return false;
+    }
+    const auto* rules = definition_for_rarity(Petal::honey, candidate.rarity);
+    const auto* honey_body = store_.find(candidate_id);
+    if (!rules || !honey_body || !honey_body->alive) {
+      return false;
+    }
+    const auto limit = rules->attributes.find("max_mob_rarity_index");
+    if (limit == rules->attributes.end() || client_rarity(mob.rarity) > limit->second) {
+      return false;
+    }
+    return (honey_body->position - body->position).length() <=
+           std::max(candidate.effect_radius, candidate.radius) + mob.radius;
+  };
+  const auto visible_target = [&](core::EntityId candidate_id, const EntityProfile& candidate) {
+    if (candidate.invisible) {
+      return false;
+    }
+    if (mob.mob == Mob::mecha_flower && candidate.kind == EntityKind::mob &&
+        is_mecha_mob(candidate.mob)) {
+      return false;
+    }
+    if (candidate.kind != EntityKind::player) {
+      return true;
+    }
+    const auto* candidate_body = store_.find(candidate_id);
+    return candidate_body && candidate.status.burrow_until <= elapsed_ &&
+           !map_->petals_disabled(candidate_body->position);
+  };
+
+  // Retain or acquire a target.
+  const sim::Body* target = brain.target.valid() ? store_.find(brain.target) : nullptr;
+  if (target && !target->alive) {
+    target = nullptr;
+  }
+  if (target) {
+    const auto* target_profile = profile(brain.target);
+    const bool valid =
+        target_profile && target_profile->health > 0 &&
+        visible_target(brain.target, *target_profile) &&
+        (friendly ? summon_target(mob, *target_profile, candidates.summon_squads)
+                  : target_profile->kind == EntityKind::player ||
+                        (target_profile->kind == EntityKind::mob &&
+                         (is_friendly_body(*target_profile) ||
+                          (mob.mob == Mob::mecha_flower &&
+                           target_profile->map_object == MapObjectKind::none &&
+                           !is_mecha_mob(target_profile->mob) &&
+                           behavior(target_profile->mob).aggro != MobAggro::npc &&
+                           behavior(target_profile->mob).aggro != MobAggro::object))) ||
+                        honey_target(brain.target, *target_profile));
+    if (!valid) {
+      target = nullptr;
+      brain.target = {};
+      brain.aggro = false;
+      brain.provoked = false;
+      brain.fled = false;
+      brain.sampled_target = {};
+      brain.dash_until = 0;
+      brain.special_until = 0;
+      brain.lay_pause_until = 0;
+      brain.egg_pending = false;
+      brain.attached = {};
+      brain.movement_velocity = {};
+    }
+  }
+  if (!target && brain.target.valid()) {
+    brain.target = {};
+    brain.aggro = false;
+    brain.provoked = false;
+    brain.fled = false;
+    brain.egg_pending = false;
+    brain.lay_pause_until = 0;
+  }
+  const auto aggro_radius = [&] {
+    static constexpr std::array<MobParameters::Key, rarity_count> rarity_keys{
+        "aggroRadiusRarity0", "aggroRadiusRarity1", "aggroRadiusRarity2", "aggroRadiusRarity3",
+        "aggroRadiusRarity4", "aggroRadiusRarity5", "aggroRadiusRarity6", "aggroRadiusRarity7",
+        "aggroRadiusRarity8", "aggroRadiusRarity9"};
+    const double fallback = mob.aggro_radius > 0 ? mob.aggro_radius : fallback_aggro_radius;
+    double radius = value.mechanic("aggroRadius", fallback);
+    radius += mob.radius * value.mechanic("aggroRadiusPerRadius", 0);
+    radius *= value.mechanic("aggroRadiusScale", 1.0);
+    radius *= std::pow(value.mechanic("aggroRadiusRarityScale", 1.0), client_rarity(mob.rarity));
+    return value.mechanic(rarity_keys.at(client_rarity(mob.rarity)), radius);
+  };
+  if (target && value.mechanic("retainTargetUntilDeath", 0) == 0 && !brain.attached.valid()) {
+    const auto* candidate = profile(brain.target);
+    const double visibility = candidate && candidate->kind == EntityKind::player
+                                  ? player_stats(target->life).aggro_multiplier
+                                  : 1.0;
+    const double target_radius =
+        (candidate ? candidate->radius : 0) * value.mechanic("aggroIncludesTargetRadius", 0);
+    const double distance = (target->position - body->position).length();
+    // Jungle shooters have a wider range for retaining an existing lock
+    // than for acquiring it. Their recorded exits follow distance, rather
+    // than the generic six-second out-of-sight grace.
+    const double retention =
+        (aggro_radius() * visibility + target_radius) * value.mechanic("aggroRetentionScale", 1);
+    if (distance < retention) {
+      brain.memory_until = elapsed_ + aggro_memory;
+    } else if (aggro_memory <= 0 || elapsed_ >= brain.memory_until) {
+      record("mob-disengage", entity, mob.owner_life, body->position, distance - target_radius,
+             "out-of-sight");
+      target = nullptr;
+      brain.target = {};
+      brain.aggro = false;
+      brain.provoked = false;
+      brain.fled = false;
+    }
+  }
+  // A placed Honey has its own health and becomes the preferred target;
+  // passive and neutral mobs do not need their ordinary aggression gate.
+  if (accepts_honey) {
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto honey : candidates.honey_targets) {
+      const auto* candidate = profile(honey);
+      if (!candidate || !honey_target(honey, *candidate)) {
+        continue;
+      }
+      const auto* honey_body = store_.find(honey);
+      const double distance = (honey_body->position - body->position).length();
+      if (distance < best) {
+        best = distance;
+        brain.target = honey;
+        target = honey_body;
+        brain.aggro = true;
+        brain.memory_until = elapsed_ + aggro_memory;
+      }
+    }
+  }
+  if (!target && can_aggro &&
+      (!candidates.player_targets.empty() || !candidates.summoned_targets.empty() ||
+       (mob.mob == Mob::mecha_flower && !candidates.non_mecha_targets.empty())) &&
+      (value.aggro == MobAggro::aggressive || brain.aggro ||
+       (value.mechanics.contains("sightAggroMinRarity") &&
+        client_rarity(mob.rarity) >= value.mechanic("sightAggroMinRarity")) ||
+       (value.aggro == MobAggro::passive && brain.provoked))) {
+    double best = std::numeric_limits<double>::infinity();
+    const double radius = aggro_radius();
+    const double target_radius_factor = value.mechanic("aggroIncludesTargetRadius", 0);
+    const auto consider = [&](const sim::Body& candidate, const EntityProfile& target_profile,
+                              double visibility) {
+      if (!candidate.alive || target_profile.health <= 0) {
+        return;
+      }
+      const double distance = (candidate.position - body->position).length() -
+                              target_profile.radius * target_radius_factor;
+      if (distance < radius * visibility && distance < best &&
+          visible_target(candidate.id, target_profile)) {
+        best = distance;
+        brain.target = candidate.id;
+        brain.aggro = true;
+        brain.memory_until = elapsed_ + aggro_memory;
+      }
+    };
+    for (const auto& player : candidates.player_targets) {
+      consider(*player.body, *player.profile, player.visibility);
+    }
+    if (!candidates.summoned_targets.empty() ||
+        (mob.mob == Mob::mecha_flower && !candidates.non_mecha_targets.empty())) {
+      const double query_radius =
+          radius + std::max(0.0, target_radius_factor - 1) * targets.maximum_radius();
+      targets.query(core::aabb_around(body->position, query_radius), candidates.nearby_targets);
+      const auto consider_mobs = [&](const auto& eligible) {
+        if (eligible.empty()) {
+          return;
+        }
+        for (const auto slot : candidates.nearby_targets) {
+          const auto* other = store_.find_slot(slot);
+          if (other && std::binary_search(eligible.begin(), eligible.end(), other->id)) {
+            if (const auto* other_profile = profile(other->id)) {
+              consider(*other, *other_profile, 1);
+            }
+          }
+        }
+      };
+      consider_mobs(candidates.summoned_targets);
+      if (mob.mob == Mob::mecha_flower) {
+        consider_mobs(candidates.non_mecha_targets);
+      }
+    }
+  } else if (!target && friendly && !always_passive) {
+    const double radius = aggro_radius();
+    double best = radius;
+    int best_priority = std::numeric_limits<int>::max();
+    const bool prioritizes_mobs =
+        mob.owner.valid() &&
+        (mob.mob == Mob::ant_soldier || mob.mob == Mob::termite_soldier || mob.mob == Mob::beetle);
+    targets.query(core::aabb_around(body->position, radius), candidates.nearby_targets);
+    for (const auto slot : candidates.nearby_targets) {
+      const auto* other = store_.find_slot(slot);
+      if (!other || !other->alive) {
+        continue;
+      }
+      const auto* candidate_profile = profile(other->id);
+      if (!candidate_profile || candidate_profile->health <= 0 ||
+          !visible_target(other->id, *candidate_profile) ||
+          !summon_target(mob, *candidate_profile, candidates.summon_squads)) {
+        continue;
+      }
+      const double distance = (other->position - body->position).length();
+      const auto aggression = prioritizes_mobs && candidate_profile->mob != Mob::none
+                                  ? behavior(candidate_profile->mob).aggro
+                                  : MobAggro::passive;
+      const int priority = !prioritizes_mobs                    ? 0
+                           : aggression == MobAggro::aggressive ? 0
+                           : aggression == MobAggro::neutral    ? 1
+                                                                : 2;
+      if (distance < radius &&
+          (priority < best_priority || (priority == best_priority && distance < best))) {
+        best = distance;
+        best_priority = priority;
+        brain.target = other->id;
+        brain.aggro = true;
+        brain.memory_until = elapsed_ + aggro_memory;
+      }
+    }
+  }
+  if (brain.target.valid()) {
+    target = store_.find(brain.target);
+    if (!target) {
+      brain.target = {};
+    }
+  }
+  if (brain.aggro && elapsed_ > brain.memory_until &&
+      value.mechanic("retainTargetUntilDeath", 0) == 0 && !brain.attached.valid()) {
+    brain.aggro = false;
+    brain.provoked = false;
+    brain.fled = false;
+  }
+
+  return target;
+}
+
+}  // namespace florr::world

@@ -203,7 +203,9 @@ struct Host {
       for (std::size_t i = 0; i < batch.size(); ++i) {
         const auto& connection = publishers[i];
         try {
-          if (batch[i].error) std::rethrow_exception(batch[i].error);
+          if (batch[i].error) {
+            std::rethrow_exception(batch[i].error);
+          }
           connection->deliver(std::move(batch[i].result));
         } catch (const std::exception&) {
           ++projection_failures;
@@ -500,42 +502,34 @@ void Connection::start() {
           });
           return;
         }
-        if (florr::net::is_bug_route(
-                std::string_view(request.target().data(), request.target().size()))) {
+        const std::string_view method = request.method_string();
+        const std::string_view target = request.target();
+        const std::string_view authorization = request[http::field::authorization];
+        const std::string_view type = request[http::field::content_type];
+        if (florr::net::is_bug_route(target)) {
           try {
-            const auto method = request.method_string();
-            const auto target = request.target();
-            const auto authorization = request[http::field::authorization];
-            const auto type = request[http::field::content_type];
-            auto result = florr::net::handle_bug_request(
-                {method.data(), method.size()}, {target.data(), target.size()},
-                {authorization.data(), authorization.size()}, {type.data(), type.size()},
-                request.body(), self->host.guests, *self->host.startup.content);
+            auto result =
+                florr::net::handle_bug_request(method, target, authorization, type, request.body(),
+                                               self->host.guests, *self->host.startup.content);
             self->respond(result.status, std::move(result.body));
           } catch (const std::exception&) {
             self->respond(503, "{\"error\":\"bugs-unavailable\"}");
           }
           return;
         }
-        if (florr::net::is_admin_route(
-                std::string_view(request.target().data(), request.target().size()))) {
+        if (florr::net::is_admin_route(target)) {
           try {
-            const auto method = request.method_string();
-            const auto target = request.target();
-            const auto authorization = request[http::field::authorization];
-            const auto type = request[http::field::content_type];
             auto result = florr::net::handle_admin_request(
-                {method.data(), method.size()}, {target.data(), target.size()},
-                {authorization.data(), authorization.size()}, {type.data(), type.size()},
-                request.body(), self->host.guests, self->host.sessions, *self->host.startup.content,
-                [&host = self->host] {
+                method, target, authorization, type, request.body(), self->host.guests,
+                self->host.sessions, *self->host.startup.content, [&host = self->host] {
                   const auto now = std::chrono::steady_clock::now();
                   const auto step = std::chrono::nanoseconds(host.intervals.simulation_step);
                   const auto publish = std::chrono::nanoseconds(host.intervals.publish);
                   florr::app::PhaseSummary phases{
                       host.database_timings.summarize(step, now),
                       host.aoi_timings.summarize(publish, now),
-                      host.encoding_timings.summarize(publish, now), {},
+                      host.encoding_timings.summarize(publish, now),
+                      {},
                       host.profile_read_timings.summarize(publish, now),
                       host.world_projection_timings.summarize(publish, now),
                       host.delivery_timings.summarize(publish, now)};
@@ -555,24 +549,18 @@ void Connection::start() {
           }
           return;
         }
-        if (florr::net::is_account_route(
-                std::string_view(request.target().data(), request.target().size()))) {
+        if (florr::net::is_account_route(target)) {
           if (self->host.account_requests >= 8) {
             self->respond(429, "{\"error\":\"too-many-requests\"}");
             return;
           }
           ++self->host.account_requests;
           // Password derivation must never block world simulation or socket I/O.
-          asio::post(self->host.account_workers, [self]() {
+          asio::post(self->host.account_workers, [self, method, target, type]() {
             florr::net::AccountResponse result;
             try {
-              const auto& request = self->request;
-              const auto method = request.method_string();
-              const auto target = request.target();
-              const auto type = request[http::field::content_type];
-              result = florr::net::handle_account_request(
-                  {method.data(), method.size()}, {target.data(), target.size()},
-                  {type.data(), type.size()}, request.body(), self->host.guests);
+              result = florr::net::handle_account_request(method, target, type,
+                                                          self->request.body(), self->host.guests);
             } catch (const std::exception&) {
               result = {503, "{\"error\":\"account-unavailable\"}"};
             }
@@ -594,9 +582,6 @@ void Connection::start() {
                                                              self->host.router.worker_threads(),
                                                              self->host.cpu_usage.usage()});
         }
-        const std::string_view method(request.method_string().data(),
-                                      request.method_string().size());
-        const std::string_view target(request.target().data(), request.target().size());
         const auto dev = florr::net::handle_dev_request({method, target}, self->host.dev);
         if (dev.handled) {
           status = dev.status;

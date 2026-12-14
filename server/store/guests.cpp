@@ -1,391 +1,32 @@
 #include "store/guests.hpp"
 
+#include "store/account_queries.hpp"
+#include "store/sqlite.hpp"
 #include "core/hash.hpp"
-#include "core/level_stats.hpp"
+#include "core/rng.hpp"
 #include "store/password.hpp"
 
-#include <algorithm>
-#include <bit>
-#include <cmath>
 #include <limits>
 #include <map>
-#include <optional>
-#include <random>
-#include <stdexcept>
-#include <string_view>
-#include <utility>
 
 namespace florr::store {
-namespace {
-// The client uses 64-bit profile XP and also converts it to double for display.
-constexpr std::int64_t maximum_experience = (std::int64_t{1} << 53) - 1;
+std::string public_account_id(std::string_view token) {
+  return core::sha256_hex("passkey-user/1:" + std::string(token));
+}
 
-void check(int rc, sqlite3* db) {
-  if (rc != SQLITE_OK && rc != SQLITE_DONE && rc != SQLITE_ROW) {
-    throw std::runtime_error(sqlite3_errmsg(db));
-  }
-}
-void execute(sqlite3* db, const char* sql) {
-  check(sqlite3_exec(db, sql, nullptr, nullptr, nullptr), db);
-}
-struct Statement {
-  sqlite3_stmt* value{};
-  Statement(sqlite3* db, const char* sql) {
-    check(sqlite3_prepare_v2(db, sql, -1, &value, nullptr), db);
-  }
-  ~Statement() { sqlite3_finalize(value); }
-  void text(sqlite3* db, int index, const std::string& text_value) {
-    check(sqlite3_bind_text(value, index, text_value.data(), static_cast<int>(text_value.size()),
-                            SQLITE_TRANSIENT),
-          db);
-  }
-  void integer(sqlite3* db, int index, std::int64_t number) {
-    check(sqlite3_bind_int64(value, index, number), db);
-  }
-  void real(sqlite3* db, int index, double number) {
-    check(sqlite3_bind_double(value, index, number), db);
-  }
-  void blob(sqlite3* db, int index, const std::vector<std::uint8_t>& bytes) {
-    const void* data = bytes.empty() ? static_cast<const void*>("") : bytes.data();
-    check(sqlite3_bind_blob(value, index, data,
-                            static_cast<int>(bytes.size()), SQLITE_TRANSIENT), db);
-  }
-  int step(sqlite3* db) {
-    const auto rc = sqlite3_step(value);
-    check(rc, db);
-    return rc;
-  }
-};
-// BEGIN IMMEDIATE serializes drop claims and balance checks across connections.
-// Any failure, including a busy writer or failed commit, rolls the work back.
-struct Transaction {
-  sqlite3* db;
-  bool committed{};
-  enum class Mode { write, read };
-  explicit Transaction(sqlite3* database, Mode mode = Mode::write) : db(database) {
-    execute(db, mode == Mode::read ? "BEGIN" : "BEGIN IMMEDIATE");
-  }
-  ~Transaction() {
-    if (!committed) {
-      sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr);
-    }
-  }
-  void commit() {
-    execute(db, "COMMIT");
-    committed = true;
-  }
-};
-std::string column_text(sqlite3_stmt* statement, int column) {
-  const auto* value = sqlite3_column_text(statement, column);
-  const auto length = sqlite3_column_bytes(statement, column);
-  return value ? std::string(reinterpret_cast<const char*>(value), static_cast<std::size_t>(length))
-               : std::string{};
-}
-std::string random_token() {
-  std::random_device entropy;
-  std::string value;
-  constexpr char hex[] = "0123456789abcdef";
-  for (int i = 0; i < 8; ++i) {
-    auto word = entropy();
-    for (int j = 0; j < 8; ++j) {
-      value += hex[word & 15];
-      word >>= 4;
-    }
-  }
-  return value;
-}
 bool bounded_text(const std::string& value, std::size_t maximum) {
   return !value.empty() && value.size() <= maximum && value.find('\0') == std::string::npos;
 }
 
-constexpr char migration_1[] =
-    "CREATE TABLE IF NOT EXISTS guests("
-    "token TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);";
-constexpr char migration_2[] =
-    "CREATE TABLE profiles("
-    "account TEXT PRIMARY KEY REFERENCES guests(token),"
-    "version INTEGER NOT NULL DEFAULT 0 CHECK(typeof(version)='integer' AND version>=0));"
-    "INSERT INTO profiles(account) SELECT token FROM guests;"
-    "CREATE TABLE inventory("
-    "account TEXT NOT NULL REFERENCES guests(token),"
-    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 65535),"
-    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
-    "count INTEGER NOT NULL CHECK(typeof(count)='integer' AND count>=0),"
-    "PRIMARY KEY(account,type,rarity));"
-    "CREATE TABLE pickup_operations("
-    "id INTEGER PRIMARY KEY, drop_key TEXT NOT NULL UNIQUE,"
-    "account TEXT NOT NULL REFERENCES guests(token),"
-    "fingerprint TEXT NOT NULL, rules_version TEXT NOT NULL,"
-    "type INTEGER NOT NULL, rarity INTEGER NOT NULL,"
-    "quantity INTEGER NOT NULL CHECK(typeof(quantity)='integer' AND quantity>0),"
-    "profile_version INTEGER NOT NULL CHECK(typeof(profile_version)='integer' AND profile_version>0),"
-    "balance_after INTEGER NOT NULL CHECK(typeof(balance_after)='integer' AND balance_after>=0),"
-    "committed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(account,drop_key));"
-    "CREATE TRIGGER pickup_operations_immutable_update BEFORE UPDATE ON pickup_operations "
-    "BEGIN SELECT RAISE(ABORT,'Immutable pickup operation'); END;"
-    "CREATE TRIGGER pickup_operations_immutable_delete BEFORE DELETE ON pickup_operations "
-    "BEGIN SELECT RAISE(ABORT,'Immutable pickup operation'); END;"
-    "CREATE TABLE pickup_outbox("
-    "operation_id INTEGER PRIMARY KEY REFERENCES pickup_operations(id),"
-    "delivered INTEGER NOT NULL DEFAULT 0 CHECK(delivered IN(0,1)));"
-    "CREATE TABLE schema_migrations("
-    "version INTEGER PRIMARY KEY, checksum TEXT NOT NULL,"
-    "applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);";
-constexpr char migration_3[] =
-    "ALTER TABLE profiles ADD COLUMN starter_granted INTEGER NOT NULL DEFAULT 0 "
-    "CHECK(starter_granted IN(0,1));"
-    "CREATE TABLE equipment("
-    "account TEXT NOT NULL REFERENCES guests(token),"
-    "slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 19),"
-    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 65535),"
-    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
-    "PRIMARY KEY(account,slot));";
-
-constexpr char migration_4[] =
-    "CREATE TABLE economy_operations("
-    "account TEXT NOT NULL REFERENCES guests(token), operation_key TEXT NOT NULL,"
-    "fingerprint TEXT NOT NULL, version INTEGER NOT NULL, success INTEGER NOT NULL,"
-    "produced INTEGER NOT NULL, consumed INTEGER NOT NULL, error TEXT NOT NULL,"
-    "committed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(account,operation_key));";
-
-constexpr char migration_5[] = "CREATE TABLE mob_defeats("
-                               "account TEXT NOT NULL REFERENCES profiles(account),"
-                               "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 84 AND type<>57),"
-                               "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
-                               "count INTEGER NOT NULL CHECK(count BETWEEN 1 AND 4294967295),"
-                               "PRIMARY KEY(account,type,rarity));";
-
-constexpr char migration_6[] =
-    "ALTER TABLE profiles ADD COLUMN experience INTEGER NOT NULL DEFAULT 0 CHECK(experience>=0);"
-    "CREATE TABLE mob_defeat_events("
-    "key TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES profiles(account)) WITHOUT ROWID;";
-
-// The original dialog states 3~13 chars from [A-Za-z0-9_-], at least three
-// alphanumeric chars and no consecutive _- pair. A nickname is permanent and
-// unique; SQLite NOCASE is sufficient because the accepted alphabet is ASCII.
-constexpr char migration_7[] =
-    "ALTER TABLE profiles ADD COLUMN name TEXT;"
-    "CREATE UNIQUE INDEX profiles_name_unique ON profiles(name COLLATE NOCASE) "
-    "WHERE name IS NOT NULL;";
-
-constexpr char migration_8[] =
-    "CREATE TABLE world_progress("
-    "account TEXT PRIMARY KEY REFERENCES guests(token), map_id TEXT NOT NULL,"
-    "checkpoint_map TEXT NOT NULL, checkpoint_id TEXT NOT NULL, tier INTEGER NOT NULL,"
-    "last_touched INTEGER NOT NULL CHECK(last_touched>=0),"
-    "death_count INTEGER NOT NULL CHECK(death_count>=0), eligible INTEGER NOT NULL CHECK(eligible IN(0,1)));";
-
-constexpr char migration_9[] =
-    "CREATE TABLE talents("
-    "account TEXT NOT NULL REFERENCES profiles(account), id INTEGER NOT NULL,"
-    "PRIMARY KEY(account,id));";
-
-constexpr char migration_10[] =
-    "CREATE TABLE visited_maps("
-    "account TEXT NOT NULL REFERENCES profiles(account), map_id TEXT NOT NULL,"
-    "PRIMARY KEY(account,map_id));"
-    // Existing World accounts began in Garden before visit history existed.
-    "INSERT OR IGNORE INTO visited_maps(account,map_id) SELECT account,'garden' FROM world_progress;"
-    "INSERT OR IGNORE INTO visited_maps(account,map_id) "
-    "SELECT account,map_id FROM world_progress WHERE length(map_id)>0;"
-    "INSERT OR IGNORE INTO visited_maps(account,map_id) "
-    "SELECT account,checkpoint_map FROM world_progress WHERE length(checkpoint_map)>0;"
-    "CREATE TABLE player_settings("
-    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
-    "auto_save INTEGER NOT NULL DEFAULT 1 CHECK(auto_save IN(0,1)),"
-    "selected_loadout INTEGER CHECK(selected_loadout BETWEEN 0 AND 19));"
-    "CREATE TABLE saved_loadouts("
-    "account TEXT NOT NULL REFERENCES profiles(account),"
-    "loadout_index INTEGER NOT NULL CHECK(loadout_index BETWEEN 0 AND 19),"
-    "zoom REAL NOT NULL CHECK(zoom>=0), PRIMARY KEY(account,loadout_index));"
-    "CREATE TABLE saved_loadout_equipment("
-    "account TEXT NOT NULL, loadout_index INTEGER NOT NULL,"
-    "slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 19),"
-    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
-    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
-    "PRIMARY KEY(account,loadout_index,slot),"
-    "FOREIGN KEY(account,loadout_index) REFERENCES saved_loadouts(account,loadout_index) "
-    "ON DELETE CASCADE);";
-
-constexpr char migration_11[] =
-    "CREATE TABLE passkeys("
-    "credential_id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES profiles(account),"
-    "public_key TEXT NOT NULL, user_handle TEXT NOT NULL,"
-    "algorithm INTEGER NOT NULL CHECK(algorithm IN(-7,-257)),"
-    "sign_count INTEGER NOT NULL DEFAULT 0 CHECK(sign_count BETWEEN 0 AND 4294967295));"
-    "CREATE INDEX passkeys_account ON passkeys(account);";
-
-constexpr char migration_12[] =
-    "CREATE TABLE guilds("
-    "id TEXT PRIMARY KEY, name TEXT NOT NULL, tag TEXT NOT NULL COLLATE NOCASE UNIQUE,"
-    "motd TEXT NOT NULL DEFAULT '', leader TEXT NOT NULL,"
-    "FOREIGN KEY(id,leader) REFERENCES guild_members(guild_id,account) "
-    "DEFERRABLE INITIALLY DEFERRED);"
-    "CREATE TABLE guild_members("
-    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
-    "guild_id TEXT NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,"
-    "UNIQUE(guild_id,account));"
-    "CREATE INDEX guild_members_guild ON guild_members(guild_id);"
-    "CREATE TABLE guild_invites("
-    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
-    "guild_id TEXT NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,"
-    "expires_at INTEGER NOT NULL CHECK(typeof(expires_at)='integer'));"
-    "CREATE TABLE blocked_accounts("
-    "account TEXT NOT NULL REFERENCES profiles(account),"
-    "target TEXT NOT NULL REFERENCES profiles(account), CHECK(account<>target),"
-    "PRIMARY KEY(account,target));";
-
-// The original schema 12 deployment predates social preferences. Some later
-// schema 12 databases already have this table; retain their saved flags while
-// adding it for the deployed guild-only variant. Never rewrite prior checksums.
-constexpr char migration_13[] =
-    "CREATE TABLE IF NOT EXISTS social_settings("
-    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
-    "auto_join_squads INTEGER NOT NULL DEFAULT 0 CHECK(auto_join_squads IN(0,1)),"
-    "receive_squad_invites INTEGER NOT NULL DEFAULT 1 CHECK(receive_squad_invites IN(0,1)),"
-    "local_chat INTEGER NOT NULL DEFAULT 1 CHECK(local_chat IN(0,1)),"
-    "whispers INTEGER NOT NULL DEFAULT 1 CHECK(whispers IN(0,1)),"
-    "squad_chat INTEGER NOT NULL DEFAULT 1 CHECK(squad_chat IN(0,1)),"
-    "guild_chat INTEGER NOT NULL DEFAULT 1 CHECK(guild_chat IN(0,1)));";
-
-constexpr char migration_14[] =
-    "ALTER TABLE player_settings ADD COLUMN auto_activate_bonus INTEGER NOT NULL DEFAULT 1 "
-    "CHECK(auto_activate_bonus IN(0,1));"
-    "CREATE TABLE account_bonus("
-    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
-    "activated_at REAL NOT NULL CHECK(activated_at>=0),"
-    "streak INTEGER NOT NULL CHECK(typeof(streak)='integer' AND streak BETWEEN 1 AND 7));";
-
-constexpr char migration_15[] = "CREATE TABLE account_passwords("
-                                "account TEXT PRIMARY KEY REFERENCES profiles(account),"
-                                "scheme TEXT NOT NULL CHECK(scheme='scrypt/1'),"
-                                "salt TEXT NOT NULL CHECK(length(salt)=32),"
-                                "digest TEXT NOT NULL CHECK(length(digest)=64));";
-
-constexpr char migration_16[] =
-    "ALTER TABLE guests ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0 CHECK(is_admin IN(0,1));"
-    "CREATE TABLE starter_grant("
-    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
-    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
-    "count INTEGER NOT NULL CHECK(typeof(count)='integer' AND count BETWEEN 1 AND 4294967295),"
-    "PRIMARY KEY(type,rarity));"
-    "INSERT INTO starter_grant(type,rarity,count) VALUES(1,0,5),(5,0,1);"
-    "CREATE TABLE starter_grant_config("
-    "id INTEGER PRIMARY KEY CHECK(id=1),"
-    "version INTEGER NOT NULL CHECK(typeof(version)='integer' AND version>=0));"
-    "INSERT INTO starter_grant_config(id,version) VALUES(1,0);";
-
-constexpr char migration_17[] =
-    "CREATE TABLE world_settings("
-    "id INTEGER PRIMARY KEY CHECK(id=1),"
-    "version INTEGER NOT NULL CHECK(typeof(version)='integer' AND version>=0),"
-    "allow_guests INTEGER NOT NULL CHECK(allow_guests IN(0,1)));"
-    "INSERT INTO world_settings(id,version,allow_guests) VALUES(1,0,1);";
-
-constexpr char migration_18[] =
-    "ALTER TABLE world_settings ADD COLUMN base_drop_multiplier INTEGER NOT NULL DEFAULT 1 "
-    "CHECK(typeof(base_drop_multiplier)='integer' AND base_drop_multiplier BETWEEN 1 AND 4294967295);";
-
-constexpr char migration_19[] =
-    "CREATE TABLE bug_reports("
-    "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-    "account TEXT NOT NULL REFERENCES profiles(account),"
-    "username TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL,"
-    "status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in-progress','resolved','closed')),"
-    "version INTEGER NOT NULL DEFAULT 0 CHECK(typeof(version)='integer' AND version>=0),"
-    "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-    "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
-    "CREATE INDEX bug_reports_status ON bug_reports(status,id);";
-
-constexpr char migration_20[] =
-    "CREATE TABLE bug_replies("
-    "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-    "bug_id INTEGER NOT NULL REFERENCES bug_reports(id) ON DELETE CASCADE,"
-    "account TEXT NOT NULL REFERENCES profiles(account),"
-    "username TEXT NOT NULL,content TEXT NOT NULL,"
-    "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
-    "CREATE INDEX bug_replies_bug ON bug_replies(bug_id,id);";
-
-constexpr char migration_21[] =
-    "CREATE TABLE bug_reward_pool("
-    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
-    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),PRIMARY KEY(type,rarity));"
-    // Keep receipts after report deletion; report IDs are never reused.
-    "CREATE TABLE bug_rewards("
-    "bug_id INTEGER PRIMARY KEY,"
-    "account TEXT NOT NULL REFERENCES profiles(account),"
-    "administrator TEXT NOT NULL REFERENCES profiles(account),"
-    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
-    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 0 AND 9),"
-    "granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
-    "CREATE TRIGGER bug_rewards_immutable_update BEFORE UPDATE ON bug_rewards "
-    "BEGIN SELECT RAISE(ABORT,'Immutable bug reward'); END;"
-    "CREATE TRIGGER bug_rewards_immutable_delete BEFORE DELETE ON bug_rewards "
-    "BEGIN SELECT RAISE(ABORT,'Immutable bug reward'); END;";
-
-// Historical delivered rows never re-enter the queue. Only backfill pending claims.
-constexpr char migration_22[] =
-    "ALTER TABLE pickup_outbox ADD COLUMN account TEXT;"
-    "ALTER TABLE pickup_outbox ADD COLUMN profile_version INTEGER;"
-    "UPDATE pickup_outbox SET (account,profile_version)=(SELECT account,profile_version FROM pickup_operations "
-    "WHERE id=operation_id) WHERE delivered=0;"
-    "CREATE INDEX pickup_pending_account ON pickup_outbox(account,profile_version) WHERE delivered=0;";
-
-constexpr char migration_23[] =
-    "CREATE TABLE IF NOT EXISTS player_setting_fields("
-    "account TEXT NOT NULL REFERENCES profiles(account),"
-    "tag INTEGER NOT NULL CHECK(tag BETWEEN 1 AND 255 AND tag<>2),"
-    "value BLOB NOT NULL CHECK(typeof(value)='blob' AND length(value)<=4096),"
-    "PRIMARY KEY(account,tag));";
-
-bool valid_bug_text(const std::string& text, std::size_t maximum, bool multiline) {
-  if (!bounded_text(text, maximum)) {
-    return false;
-  }
-  bool content{};
-  for (const unsigned char c : text) {
-    if ((c < 32 && !(multiline && (c == '\n' || c == '\r' || c == '\t'))) || c == 127) {
-      return false;
-    }
-    content = content || c > 32;
-  }
-  return content;
-}
-
 bool administrator(sqlite3* db, const std::string& token) {
-  Statement query(db, "SELECT is_admin FROM guests WHERE token=?1");
-  query.text(db, 1, token);
-  return query.step(db) == SQLITE_ROW && sqlite3_column_int(query.value, 0) == 1;
-}
-
-bool valid_admin_inventory(const std::vector<InventoryEntry>& inventory) {
-  std::set<std::pair<std::uint32_t, int>> seen;
-  for (const auto& item : inventory) {
-    if (item.type < 1 || item.type > 118 || item.rarity < 0 || item.rarity > 9 || item.count < 0 ||
-        item.count > std::numeric_limits<std::uint32_t>::max() ||
-        !seen.emplace(item.type, item.rarity).second) {
-      return false;
-    }
-  }
-  return true;
-}
-
-Bonus read_bonus(sqlite3* db, const std::string& token) {
-  Statement query(db, "SELECT activated_at,streak FROM account_bonus WHERE account=?1");
-  query.text(db, 1, token);
-  Bonus result;
-  if (query.step(db) == SQLITE_ROW) {
-    result.activated_at = sqlite3_column_double(query.value, 0);
-    result.streak = static_cast<std::uint32_t>(sqlite3_column_int(query.value, 1));
-  }
-  return result;
+  Statement query(db, "SELECT is_admin FROM guests WHERE token=?1", token);
+  return query.step() == SQLITE_ROW && sqlite3_column_int(query.value, 0) == 1;
 }
 
 core::TalentSet read_talents(sqlite3* db, const std::string& token) {
-  Statement query(db, "SELECT id FROM talents WHERE account=?1 ORDER BY id");
-  query.text(db, 1, token);
+  Statement query(db, "SELECT id FROM talents WHERE account=?1 ORDER BY id", token);
   core::TalentSet result;
-  while (query.step(db) == SQLITE_ROW) {
+  while (query.step() == SQLITE_ROW) {
     result.insert(static_cast<std::uint32_t>(sqlite3_column_int(query.value, 0)));
   }
   return result;
@@ -417,259 +58,85 @@ bool valid_nickname(const std::string& value) {
 }
 
 std::vector<EquipmentEntry> read_equipment(sqlite3* db, const std::string& token) {
-  Statement select(db, "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot");
-  select.text(db, 1, token);
+  Statement select(db, "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot",
+                   token);
   std::vector<EquipmentEntry> result;
-  while (select.step(db) == SQLITE_ROW) {
+  while (select.step() == SQLITE_ROW) {
     result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(select.value, 0)),
                       static_cast<std::uint32_t>(sqlite3_column_int(select.value, 1)),
                       sqlite3_column_int(select.value, 2)});
   }
   return result;
 }
-std::int64_t owned(sqlite3* db, const std::string& token, std::uint32_t type, int rarity) {
-  Statement query(db, "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3");
-  query.text(db, 1, token);
-  query.integer(db, 2, type);
-  query.integer(db, 3, rarity);
-  return query.step(db) == SQLITE_ROW ? sqlite3_column_int64(query.value, 0) : 0;
-}
-std::optional<EconomyResult> replay_economy(sqlite3* db, const std::string& token,
-                                            const std::string& key,
-                                            const std::string& fingerprint) {
-  Statement query(db, "SELECT fingerprint,version,success,produced,consumed,error "
-                      "FROM economy_operations WHERE account=?1 AND operation_key=?2");
-  query.text(db, 1, token);
-  query.text(db, 2, key);
-  if (query.step(db) != SQLITE_ROW) {
-    return std::nullopt;
-  }
-  if (column_text(query.value, 0) != fingerprint) {
-    return EconomyResult{false, false, false, 0, 0, 0, "operation-conflict"};
-  }
-  return EconomyResult{true,
-                       true,
-                       sqlite3_column_int(query.value, 2) != 0,
-                       static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 1)),
-                       static_cast<std::uint32_t>(sqlite3_column_int(query.value, 3)),
-                       static_cast<std::uint32_t>(sqlite3_column_int(query.value, 4)),
-                       column_text(query.value, 5)};
-}
-void finish_economy(sqlite3* db, const std::string& token, const std::string& key,
-                    const std::string& fingerprint, EconomyResult& result) {
-  Statement advance(db, "UPDATE profiles SET version=version+1 WHERE account=?1 "
-                        "AND version<9223372036854775807");
-  advance.text(db, 1, token);
-  advance.step(db);
-  if (sqlite3_changes(db) != 1) {
-    throw std::runtime_error("Economy profile version exhausted");
-  }
-  Statement version(db, "SELECT version FROM profiles WHERE account=?1");
-  version.text(db, 1, token);
-  version.step(db);
-  result.version = static_cast<std::uint64_t>(sqlite3_column_int64(version.value, 0));
-  Statement record(db,
-                   "INSERT INTO economy_operations "
-                   "(account,operation_key,fingerprint,version,success,produced,consumed,error) "
-                   "VALUES(?1,?2,?3,?4,?5,?6,?7,?8)");
-  record.text(db, 1, token);
-  record.text(db, 2, key);
-  record.text(db, 3, fingerprint);
-  record.integer(db, 4, static_cast<std::int64_t>(result.version));
-  record.integer(db, 5, result.success);
-  record.integer(db, 6, result.produced);
-  record.integer(db, 7, result.consumed);
-  record.text(db, 8, result.error);
-  record.step(db);
-  result.committed = true;
+std::int64_t owned(sqlite3* db, const std::string& token, std::int64_t type, int rarity) {
+  Statement query(db, "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3",
+                  token, type, rarity);
+  return query.step() == SQLITE_ROW ? sqlite3_column_int64(query.value, 0) : 0;
 }
 
-void record_migration(sqlite3* db, int version, std::string_view sql) {
-  Statement insert(db, "INSERT INTO schema_migrations(version,checksum) VALUES(?1,?2)");
-  insert.integer(db, 1, version);
-  insert.text(db, 2, core::sha256_hex(sql));
-  insert.step(db);
+bool has_profile(sqlite3* db, const std::string& token) {
+  Statement profile(db, "SELECT 1 FROM profiles WHERE account=?1", token);
+  return profile.step() == SQLITE_ROW;
 }
-}  // namespace
 
-Guests::Guests(const std::filesystem::path& path) {
-  if (path.has_parent_path()) {
-    std::filesystem::create_directories(path.parent_path());
-  }
-  try {
-    check(sqlite3_open_v2(path.string().c_str(), &db_,
-                          SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
-                          nullptr),
-          db_);
-    check(sqlite3_busy_timeout(db_, 250), db_);
-    int schema;
-    {
-      Statement version(db_, "PRAGMA user_version");
-      version.step(db_);
-      schema = sqlite3_column_int(version.value, 0);
-    }
-    if (schema > 23) {
-      throw std::runtime_error("Unsupported guest database schema");
-    }
-    execute(db_, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
-    Transaction migration(db_);
-    // A second process may have migrated after our first read while we waited
-    // for this write lock. Always make the decision from the locked database.
-    {
-      Statement version(db_, "PRAGMA user_version");
-      version.step(db_);
-      schema = sqlite3_column_int(version.value, 0);
-    }
-    if (schema > 23) {
-      throw std::runtime_error("Unsupported guest database schema");
-    }
-    if (schema < 1) {
-      execute(db_, migration_1);
-    }
-    if (schema < 2) {
-      execute(db_, migration_2);
-      record_migration(db_, 1, migration_1);
-      record_migration(db_, 2, migration_2);
-      execute(db_, "PRAGMA user_version=2");
-    }
-    if (schema < 3) {
-      execute(db_, migration_3);
-      record_migration(db_, 3, migration_3);
-      execute(db_, "PRAGMA user_version=3");
-    }
-    if (schema < 4) {
-      execute(db_, migration_4);
-      record_migration(db_, 4, migration_4);
-      execute(db_, "PRAGMA user_version=4");
-    }
-    if (schema < 5) {
-      execute(db_, migration_5);
-      record_migration(db_, 5, migration_5);
-      execute(db_, "PRAGMA user_version=5");
-    }
-    if (schema < 6) {
-      execute(db_, migration_6);
-      record_migration(db_, 6, migration_6);
-      execute(db_, "PRAGMA user_version=6");
-    }
-    if (schema < 7) {
-      execute(db_, migration_7);
-      record_migration(db_, 7, migration_7);
-      execute(db_, "PRAGMA user_version=7");
-    }
-    if (schema < 8) {
-      execute(db_, migration_8);
-      record_migration(db_, 8, migration_8);
-      execute(db_, "PRAGMA user_version=8");
-    }
-    if (schema < 9) {
-      execute(db_, migration_9);
-      record_migration(db_, 9, migration_9);
-      execute(db_, "PRAGMA user_version=9");
-    }
-    if (schema < 10) {
-      execute(db_, migration_10);
-      record_migration(db_, 10, migration_10);
-      execute(db_, "PRAGMA user_version=10");
-    }
-    if (schema < 11) {
-      execute(db_, migration_11);
-      record_migration(db_, 11, migration_11);
-      execute(db_, "PRAGMA user_version=11");
-    }
-    if (schema < 12) {
-      execute(db_, migration_12);
-      record_migration(db_, 12, migration_12);
-      execute(db_, "PRAGMA user_version=12");
-    }
-    if (schema < 13) {
-      execute(db_, migration_13);
-      record_migration(db_, 13, migration_13);
-      execute(db_, "PRAGMA user_version=13");
-    }
-    if (schema < 14) {
-      execute(db_, migration_14);
-      record_migration(db_, 14, migration_14);
-      execute(db_, "PRAGMA user_version=14");
-    }
-    if (schema < 15) {
-      execute(db_, migration_15);
-      record_migration(db_, 15, migration_15);
-      execute(db_, "PRAGMA user_version=15");
-    }
-    if (schema < 16) {
-      execute(db_, migration_16);
-      record_migration(db_, 16, migration_16);
-      execute(db_, "PRAGMA user_version=16");
-    }
-    if (schema < 17) {
-      execute(db_, migration_17);
-      record_migration(db_, 17, migration_17);
-      execute(db_, "PRAGMA user_version=17");
-    }
-    if (schema < 18) {
-      execute(db_, migration_18);
-      record_migration(db_, 18, migration_18);
-      execute(db_, "PRAGMA user_version=18");
-    }
-    if (schema < 19) {
-      execute(db_, migration_19);
-      record_migration(db_, 19, migration_19);
-      execute(db_, "PRAGMA user_version=19");
-    }
-    if (schema < 20) {
-      execute(db_, migration_20);
-      record_migration(db_, 20, migration_20);
-      execute(db_, "PRAGMA user_version=20");
-    }
-    if (schema < 21) {
-      execute(db_, migration_21);
-      record_migration(db_, 21, migration_21);
-      execute(db_, "PRAGMA user_version=21");
-    }
-    if (schema < 22) {
-      execute(db_, migration_22);
-      record_migration(db_, 22, migration_22);
-      execute(db_, "PRAGMA user_version=22");
-    }
-    if (schema < 23) {
-      execute(db_, migration_23);
-      record_migration(db_, 23, migration_23);
-      execute(db_, "PRAGMA user_version=23");
-    }
-    migration.commit();
-  } catch (...) {
-    sqlite3_close(db_);
-    db_ = nullptr;
-    throw;
-  }
+void set_balance(sqlite3* db, const std::string& token, std::int64_t type, int rarity,
+                 std::int64_t count) {
+  run(db,
+      "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
+      "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count",
+      token, type, rarity, count);
 }
-Guests::~Guests() {
-  sqlite3_close(db_);
+
+void insert_equipment(sqlite3* db, const std::string& token, std::uint32_t slot, std::int64_t type,
+                      int rarity) {
+  run(db, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)", token, slot, type,
+      rarity);
+}
+
+bool within_talent_budget(const core::TalentSet& talents, std::uint32_t level) {
+  std::uint32_t spent{};
+  for (const auto id : talents) {
+    spent += core::talent_definition(id)->cost;
+  }
+  return spent <= level - 1 + level / 5 + 8 * (level / 10);
+}
+
+void remap_equipment(sqlite3* db, const std::string& token, std::uint32_t old_slots,
+                     std::uint32_t new_slots, InventoryCheck check_inventory) {
+  const auto equipped = read_equipment(db, token);
+  run(db, "DELETE FROM equipment WHERE account=?1", token);
+  std::map<std::pair<std::uint32_t, int>, std::int64_t> used;
+  for (const auto& item : equipped) {
+    const bool reserve = item.slot >= old_slots;
+    const auto index = reserve ? item.slot - old_slots : item.slot;
+    if (index >= new_slots) {
+      continue;
+    }
+    if (check_inventory == InventoryCheck::required &&
+        ++used[{item.type, item.rarity}] > owned(db, token, item.type, item.rarity)) {
+      continue;
+    }
+    insert_equipment(db, token, index + (reserve ? new_slots : 0), item.type, item.rarity);
+  }
 }
 Guest Guests::identify(const std::string& token) {
   std::lock_guard lock(mutex_);
   if (bounded_text(token, 128)) {
     bool restored{};
     {
-      Statement find(db_, "SELECT token FROM guests WHERE token=?1");
-      find.text(db_, 1, token);
-      restored = find.step(db_) == SQLITE_ROW;
+      Statement find(db_, "SELECT token FROM guests WHERE token=?1", token);
+      restored = find.step() == SQLITE_ROW;
     }
     if (restored) {
       ensure_starter_locked(token);
       return {token, true};
     }
   }
-  Guest guest{random_token(), false};
+  Guest guest{core::random_token(), false};
   Transaction transaction(db_);
   {
-    Statement insert(db_, "INSERT INTO guests(token) VALUES(?1)");
-    insert.text(db_, 1, guest.token);
-    insert.step(db_);
-    Statement profile(db_, "INSERT INTO profiles(account) VALUES(?1)");
-    profile.text(db_, 1, guest.token);
-    profile.step(db_);
+    run(db_, "INSERT INTO guests(token) VALUES(?1)", guest.token);
+    run(db_, "INSERT INTO profiles(account) VALUES(?1)", guest.token);
   }
   transaction.commit();
   ensure_starter_locked(guest.token);
@@ -686,27 +153,19 @@ AccountResult Guests::register_account(const std::string& value, const std::stri
   // Password work must happen outside the shared store lock.
   const auto verifier = hash_password(password);
   std::lock_guard lock(mutex_);
-  const auto token = random_token();
+  const auto token = core::random_token();
   {
     Transaction transaction(db_);
-    Statement taken(db_, "SELECT account FROM profiles WHERE name=?1 COLLATE NOCASE");
-    taken.text(db_, 1, value);
-    if (taken.step(db_) == SQLITE_ROW) {
+    Statement taken(db_, "SELECT account FROM profiles WHERE name=?1 COLLATE NOCASE", value);
+    if (taken.step() == SQLITE_ROW) {
       return {false, {}, {}, "name-taken"};
     }
-    Statement guest(db_, "INSERT INTO guests(token) VALUES(?1)");
-    guest.text(db_, 1, token);
-    guest.step(db_);
-    Statement profile(db_, "INSERT INTO profiles(account,name,version) VALUES(?1,?2,1)");
-    profile.text(db_, 1, token);
-    profile.text(db_, 2, value);
-    profile.step(db_);
-    Statement credential(db_, "INSERT INTO account_passwords(account,scheme,salt,digest) "
-                              "VALUES(?1,'scrypt/1',?2,?3)");
-    credential.text(db_, 1, token);
-    credential.text(db_, 2, verifier.salt);
-    credential.text(db_, 3, verifier.digest);
-    credential.step(db_);
+    run(db_, "INSERT INTO guests(token) VALUES(?1)", token);
+    run(db_, "INSERT INTO profiles(account,name,version) VALUES(?1,?2,1)", token, value);
+    run(db_,
+        "INSERT INTO account_passwords(account,scheme,salt,digest) "
+        "VALUES(?1,'scrypt/1',?2,?3)",
+        token, verifier.salt, verifier.digest);
     transaction.commit();
   }
   ensure_starter_locked(token);
@@ -722,11 +181,12 @@ AccountResult Guests::account_token(const std::string& value, const std::string&
   PasswordHash verifier{std::string(32, '0'), std::string(64, '0')};
   {
     std::lock_guard lock(mutex_);
-    Statement query(db_, "SELECT p.account,p.name,a.salt,a.digest FROM profiles p "
-                         "JOIN account_passwords a ON a.account=p.account "
-                         "WHERE p.name=?1 COLLATE NOCASE AND a.scheme='scrypt/1'");
-    query.text(db_, 1, value);
-    if (query.step(db_) == SQLITE_ROW) {
+    Statement query(db_,
+                    "SELECT p.account,p.name,a.salt,a.digest FROM profiles p "
+                    "JOIN account_passwords a ON a.account=p.account "
+                    "WHERE p.name=?1 COLLATE NOCASE AND a.scheme='scrypt/1'",
+                    value);
+    if (query.step() == SQLITE_ROW) {
       result.token = column_text(query.value, 0);
       result.name = column_text(query.value, 1);
       verifier = {column_text(query.value, 2), column_text(query.value, 3)};
@@ -744,24 +204,23 @@ bool Guests::has_account(const std::string& token) const {
     return false;
   }
   std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT 1 FROM profiles WHERE account=?1");
-  query.text(db_, 1, token);
-  return query.step(db_) == SQLITE_ROW;
+  Statement query(db_, "SELECT 1 FROM profiles WHERE account=?1", token);
+  return query.step() == SQLITE_ROW;
 }
 
 bool Guests::has_passkey(const std::string& token) const {
   std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT 1 FROM passkeys WHERE account=?1 LIMIT 1");
-  query.text(db_, 1, token);
-  return query.step(db_) == SQLITE_ROW;
+  Statement query(db_, "SELECT 1 FROM passkeys WHERE account=?1 LIMIT 1", token);
+  return query.step() == SQLITE_ROW;
 }
 
 std::optional<Passkey> Guests::passkey(const std::string& credential_id) const {
   std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT account,public_key,user_handle,algorithm,sign_count FROM passkeys "
-                       "WHERE credential_id=?1");
-  query.text(db_, 1, credential_id);
-  if (query.step(db_) != SQLITE_ROW) {
+  Statement query(db_,
+                  "SELECT account,public_key,user_handle,algorithm,sign_count FROM passkeys "
+                  "WHERE credential_id=?1",
+                  credential_id);
+  if (query.step() != SQLITE_ROW) {
     return std::nullopt;
   }
   return Passkey{credential_id,
@@ -780,28 +239,21 @@ bool Guests::add_passkey(const Passkey& credential) {
   }
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
-  Statement limit(db_, "SELECT count(*) FROM passkeys WHERE account=?1");
-  limit.text(db_, 1, credential.account);
-  limit.step(db_);
+  Statement limit(db_, "SELECT count(*) FROM passkeys WHERE account=?1", credential.account);
+  limit.step();
   if (sqlite3_column_int(limit.value, 0) >= 10) {
     return false;
   }
-  Statement insert(db_,
-                   "INSERT INTO passkeys(credential_id,account,public_key,user_handle,algorithm) "
-                   "SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM profiles WHERE account=?2) "
-                   "ON CONFLICT(credential_id) DO NOTHING");
-  insert.text(db_, 1, credential.credential_id);
-  insert.text(db_, 2, credential.account);
-  insert.text(db_, 3, credential.public_key);
-  insert.text(db_, 4, credential.user_handle);
-  insert.integer(db_, 5, credential.algorithm);
-  insert.step(db_);
+  run(db_,
+      "INSERT INTO passkeys(credential_id,account,public_key,user_handle,algorithm) "
+      "SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM profiles WHERE account=?2) "
+      "ON CONFLICT(credential_id) DO NOTHING",
+      credential.credential_id, credential.account, credential.public_key, credential.user_handle,
+      credential.algorithm);
   if (sqlite3_changes(db_) != 1) {
     return false;
   }
-  Statement profile(db_, "UPDATE profiles SET version=version+1 WHERE account=?1");
-  profile.text(db_, 1, credential.account);
-  profile.step(db_);
+  run(db_, "UPDATE profiles SET version=version+1 WHERE account=?1", credential.account);
   transaction.commit();
   return true;
 }
@@ -812,12 +264,8 @@ bool Guests::advance_passkey_counter(const std::string& credential_id, std::uint
     return false;
   }
   std::lock_guard lock(mutex_);
-  Statement update(db_,
-                   "UPDATE passkeys SET sign_count=?1 WHERE credential_id=?2 AND sign_count=?3");
-  update.integer(db_, 1, next);
-  update.text(db_, 2, credential_id);
-  update.integer(db_, 3, previous);
-  update.step(db_);
+  run(db_, "UPDATE passkeys SET sign_count=?1 WHERE credential_id=?2 AND sign_count=?3", next,
+      credential_id, previous);
   return sqlite3_changes(db_) == 1;
 }
 
@@ -830,9 +278,8 @@ bool Guests::ensure_starter_locked(const std::string& token) {
   Transaction transaction(db_);
   std::int64_t version{};
   {
-    Statement profile(db_, "SELECT starter_granted,version FROM profiles WHERE account=?1");
-    profile.text(db_, 1, token);
-    if (profile.step(db_) != SQLITE_ROW) {
+    Statement profile(db_, "SELECT starter_granted,version FROM profiles WHERE account=?1", token);
+    if (profile.step() != SQLITE_ROW) {
       return false;
     }
     if (sqlite3_column_int(profile.value, 0)) {
@@ -846,43 +293,20 @@ bool Guests::ensure_starter_locked(const std::string& token) {
   }
   Statement grant(db_, "SELECT type,rarity,count FROM starter_grant ORDER BY type,rarity");
   int slot = 0;
-  while (grant.step(db_) == SQLITE_ROW) {
+  while (grant.step() == SQLITE_ROW) {
     const auto type = sqlite3_column_int64(grant.value, 0);
     const auto rarity = sqlite3_column_int(grant.value, 1);
     const auto quantity = sqlite3_column_int64(grant.value, 2);
-    std::int64_t current{};
-    {
-      Statement select(db_,
-                       "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3");
-      select.text(db_, 1, token);
-      select.integer(db_, 2, type);
-      select.integer(db_, 3, rarity);
-      if (select.step(db_) == SQLITE_ROW) {
-        current = sqlite3_column_int64(select.value, 0);
-      }
-    }
+    const auto current = owned(db_, token, type, rarity);
     if (current > std::numeric_limits<std::uint32_t>::max() - quantity) {
       throw std::overflow_error("Starter inventory overflow");
     }
-    Statement insert(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
-                          "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
-    insert.text(db_, 1, token);
-    insert.integer(db_, 2, type);
-    insert.integer(db_, 3, rarity);
-    insert.integer(db_, 4, current + quantity);
-    insert.step(db_);
+    set_balance(db_, token, type, rarity, current + quantity);
     for (std::int64_t copy = 0; copy < quantity && slot < 5; ++copy, ++slot) {
-      Statement equip(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
-      equip.text(db_, 1, token);
-      equip.integer(db_, 2, slot);
-      equip.integer(db_, 3, type);
-      equip.integer(db_, 4, rarity);
-      equip.step(db_);
+      insert_equipment(db_, token, slot, type, rarity);
     }
   }
-  Statement update(db_, "UPDATE profiles SET starter_granted=1,version=version+1 WHERE account=?1");
-  update.text(db_, 1, token);
-  update.step(db_);
+  run(db_, "UPDATE profiles SET starter_granted=1,version=version+1 WHERE account=?1", token);
   transaction.commit();
   return true;
 }
@@ -892,1146 +316,16 @@ bool Guests::is_admin(const std::string& token) const {
   return administrator(db_, token);
 }
 
-bool valid_bug_status(std::string_view status) {
-  return status == "open" || status == "in-progress" || status == "resolved" || status == "closed";
-}
-
-std::vector<BugReport> Guests::bug_reports(std::int64_t before, const std::string& status) const {
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT b.id,b.username,b.title,b.description,b.status,b.created_at,"
-                       "b.updated_at,b.version,"
-                       "(SELECT count(*) FROM bug_replies WHERE bug_id=b.id),"
-                       "r.type,r.rarity,r.granted_at FROM bug_reports b "
-                       "LEFT JOIN bug_rewards r ON r.bug_id=b.id "
-                       "WHERE (?1=0 OR b.id<?1) AND (?2='' OR b.status=?2) "
-                       "ORDER BY b.id DESC LIMIT 51");
-  query.integer(db_, 1, before);
-  query.text(db_, 2, status);
-  std::vector<BugReport> reports;
-  while (query.step(db_) == SQLITE_ROW) {
-    reports.push_back({sqlite3_column_int64(query.value, 0), column_text(query.value, 1),
-                       column_text(query.value, 2), column_text(query.value, 3),
-                       column_text(query.value, 4), column_text(query.value, 5),
-                       column_text(query.value, 6), sqlite3_column_int64(query.value, 7),
-                       sqlite3_column_int64(query.value, 8), std::nullopt});
-    if (sqlite3_column_type(query.value, 9) != SQLITE_NULL) {
-      reports.back().reward =
-          BugReward{static_cast<std::uint32_t>(sqlite3_column_int(query.value, 9)),
-                    sqlite3_column_int(query.value, 10), column_text(query.value, 11)};
-    }
-  }
-  return reports;
-}
-
-BugResult Guests::report_bug(const std::string& actor, const std::string& title,
-                             const std::string& description) {
-  if (!valid_bug_text(title, 300, false) || !valid_bug_text(description, 12000, true)) {
-    return {0, "invalid-report"};
-  }
-  std::lock_guard lock(mutex_);
-  // Select the reporter's name from the authenticated profile in the same write.
-  Statement insert(db_, "INSERT INTO bug_reports(account,username,title,description) "
-                        "SELECT account,coalesce(name,''),?2,?3 FROM profiles WHERE account=?1");
-  insert.text(db_, 1, actor);
-  insert.text(db_, 2, title);
-  insert.text(db_, 3, description);
-  insert.step(db_);
-  if (sqlite3_changes(db_) != 1) {
-    return {0, "invalid-token"};
-  }
-  return {sqlite3_last_insert_rowid(db_), {}};
-}
-
-std::optional<BugReplies> Guests::bug_replies(std::int64_t bug, std::int64_t before) const {
-  std::lock_guard lock(mutex_);
-  Statement find(db_, "SELECT (SELECT count(*) FROM bug_replies WHERE bug_id=bug_reports.id) "
-                      "FROM bug_reports WHERE id=?1");
-  find.integer(db_, 1, bug);
-  if (find.step(db_) != SQLITE_ROW) {
-    return std::nullopt;
-  }
-  BugReplies result{{}, sqlite3_column_int64(find.value, 0)};
-  Statement query(db_, "SELECT id,username,content,created_at FROM bug_replies "
-                       "WHERE bug_id=?1 AND (?2=0 OR id<?2) ORDER BY id DESC LIMIT 51");
-  query.integer(db_, 1, bug);
-  query.integer(db_, 2, before);
-  while (query.step(db_) == SQLITE_ROW) {
-    result.replies.push_back({sqlite3_column_int64(query.value, 0), column_text(query.value, 1),
-                              column_text(query.value, 2), column_text(query.value, 3)});
-  }
-  return result;
-}
-
-BugResult Guests::reply_to_bug(const std::string& actor, std::int64_t bug,
-                               const std::string& content) {
-  if (bug <= 0 || !valid_bug_text(content, 12000, true)) {
-    return {0, "invalid-reply"};
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  Statement author(db_, "SELECT name FROM profiles WHERE account=?1");
-  author.text(db_, 1, actor);
-  if (author.step(db_) != SQLITE_ROW) {
-    return {0, "invalid-token"};
-  }
-  Statement find(db_, "SELECT 1 FROM bug_reports WHERE id=?1");
-  find.integer(db_, 1, bug);
-  if (find.step(db_) != SQLITE_ROW) {
-    return {0, "unknown-bug"};
-  }
-  Statement insert(db_, "INSERT INTO bug_replies(bug_id,account,username,content) "
-                        "SELECT ?1,account,coalesce(name,''),?3 FROM profiles WHERE account=?2");
-  insert.integer(db_, 1, bug);
-  insert.text(db_, 2, actor);
-  insert.text(db_, 3, content);
-  insert.step(db_);
-  const auto id = sqlite3_last_insert_rowid(db_);
-  transaction.commit();
-  return {id, {}};
-}
-
-AdminResult Guests::reward_bug(const std::string& actor, std::int64_t bug) {
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (!administrator(db_, actor)) {
-    return {false, "admin-required"};
-  }
-  Statement report(db_, "SELECT account FROM bug_reports WHERE id=?1");
-  report.integer(db_, 1, bug);
-  if (report.step(db_) != SQLITE_ROW) {
-    return {false, "unknown-bug"};
-  }
-  const auto account = column_text(report.value, 0);
-  Statement receipt(db_, "SELECT 1 FROM bug_rewards WHERE bug_id=?1");
-  receipt.integer(db_, 1, bug);
-  if (receipt.step(db_) == SQLITE_ROW) {
-    return {false, "already-rewarded"};
-  }
-  std::vector<InventoryEntry> pool;
-  Statement choices(db_, "SELECT type,rarity FROM bug_reward_pool ORDER BY type,rarity");
-  while (choices.step(db_) == SQLITE_ROW) {
-    pool.push_back({static_cast<std::uint32_t>(sqlite3_column_int(choices.value, 0)),
-                    sqlite3_column_int(choices.value, 1), 1});
-  }
-  if (pool.empty()) {
-    return {false, "empty-reward-pool"};
-  }
-  std::random_device entropy;
-  const auto& chosen =
-      pool[std::uniform_int_distribution<std::size_t>(0, pool.size() - 1)(entropy)];
-  Statement profile(db_, "SELECT version FROM profiles WHERE account=?1");
-  profile.text(db_, 1, account);
-  profile.step(db_);
-  const auto version = sqlite3_column_int64(profile.value, 0);
-  Statement balance(db_, "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3");
-  balance.text(db_, 1, account);
-  balance.integer(db_, 2, chosen.type);
-  balance.integer(db_, 3, chosen.rarity);
-  const auto count = balance.step(db_) == SQLITE_ROW ? sqlite3_column_int64(balance.value, 0) : 0;
-  if (version == std::numeric_limits<std::int64_t>::max() ||
-      count >= std::numeric_limits<std::uint32_t>::max()) {
-    return {false, "integer-overflow"};
-  }
-  Statement inventory(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
-                           "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
-  inventory.text(db_, 1, account);
-  inventory.integer(db_, 2, chosen.type);
-  inventory.integer(db_, 3, chosen.rarity);
-  inventory.integer(db_, 4, count + 1);
-  inventory.step(db_);
-  Statement update(db_, "UPDATE profiles SET version=version+1 WHERE account=?1");
-  update.text(db_, 1, account);
-  update.step(db_);
-  Statement grant(db_, "INSERT INTO bug_rewards(bug_id,account,administrator,type,rarity) "
-                       "VALUES(?1,?2,?3,?4,?5)");
-  grant.integer(db_, 1, bug);
-  grant.text(db_, 2, account);
-  grant.text(db_, 3, actor);
-  grant.integer(db_, 4, chosen.type);
-  grant.integer(db_, 5, chosen.rarity);
-  grant.step(db_);
-  transaction.commit();
-  return {true, {}};
-}
-
-AdminResult Guests::moderate_bug(const std::string& actor, std::int64_t id, std::int64_t version,
-                                 const std::optional<std::string>& status) {
-  if (id <= 0 || version < 0 || (status && !valid_bug_status(*status))) {
-    return {false, "invalid-request"};
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (!administrator(db_, actor)) {
-    return {false, "admin-required"};
-  }
-  Statement find(db_, "SELECT version FROM bug_reports WHERE id=?1");
-  find.integer(db_, 1, id);
-  if (find.step(db_) != SQLITE_ROW) {
-    return {false, "unknown-bug"};
-  }
-  if (sqlite3_column_int64(find.value, 0) != version ||
-      version == std::numeric_limits<std::int64_t>::max()) {
-    return {false, "version-conflict"};
-  }
-  if (status) {
-    Statement update(db_, "UPDATE bug_reports SET status=?2,version=version+1,"
-                          "updated_at=CURRENT_TIMESTAMP WHERE id=?1");
-    update.integer(db_, 1, id);
-    update.text(db_, 2, *status);
-    update.step(db_);
-  } else {
-    Statement remove(db_, "DELETE FROM bug_reports WHERE id=?1");
-    remove.integer(db_, 1, id);
-    remove.step(db_);
-  }
-  transaction.commit();
-  return {true, {}};
-}
-
-std::vector<AdminUser> Guests::admin_users() const {
-  std::lock_guard lock(mutex_);
-  Statement query(
-      db_,
-      "SELECT g.token,COALESCE(p.name,''),g.created_at,COALESCE(w.map_id,''),"
-      "COALESCE(c.id,''),COALESCE(c.name,''),COALESCE(c.tag,''),p.experience,p.version,g.is_admin "
-      "FROM guests g JOIN profiles p ON p.account=g.token "
-      "LEFT JOIN world_progress w ON w.account=g.token "
-      "LEFT JOIN guild_members m ON m.account=g.token "
-      "LEFT JOIN guilds c ON c.id=m.guild_id ORDER BY g.created_at DESC,g.token");
-  std::vector<AdminUser> users;
-  while (query.step(db_) == SQLITE_ROW) {
-    users.push_back({column_text(query.value, 0), column_text(query.value, 1),
-                     column_text(query.value, 2), column_text(query.value, 3),
-                     column_text(query.value, 4), column_text(query.value, 5),
-                     column_text(query.value, 6), sqlite3_column_int64(query.value, 7),
-                     static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 8)),
-                     sqlite3_column_int(query.value, 9) != 0});
-  }
-  return users;
-}
-
-StarterGrant Guests::starter_grant() const {
-  std::lock_guard lock(mutex_);
-  StarterGrant result;
-  Statement version(db_, "SELECT version FROM starter_grant_config WHERE id=1");
-  version.step(db_);
-  result.version = static_cast<std::uint64_t>(sqlite3_column_int64(version.value, 0));
-  Statement query(db_, "SELECT type,rarity,count FROM starter_grant ORDER BY type,rarity");
-  while (query.step(db_) == SQLITE_ROW) {
-    result.inventory.push_back({static_cast<std::uint32_t>(sqlite3_column_int(query.value, 0)),
-                                sqlite3_column_int(query.value, 1),
-                                sqlite3_column_int64(query.value, 2)});
-  }
-  return result;
-}
-
-WorldSettings Guests::world_settings(bool include_reward_pool) const {
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier "
-                       "FROM world_settings WHERE id=1");
-  if (query.step(db_) != SQLITE_ROW) {
-    throw std::runtime_error("Missing world settings");
-  }
-  WorldSettings result{static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 0)),
-                       sqlite3_column_int(query.value, 1) != 0,
-                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 2)),
-                       {}};
-  if (include_reward_pool) {
-    Statement pool(db_, "SELECT type,rarity FROM bug_reward_pool ORDER BY type,rarity");
-    while (pool.step(db_) == SQLITE_ROW) {
-      result.bug_reward_pool.push_back(
-          {static_cast<std::uint32_t>(sqlite3_column_int(pool.value, 0)),
-           sqlite3_column_int(pool.value, 1), 1});
-    }
-  }
-  return result;
-}
-
-AdminResult
-Guests::admin_update_settings(const std::string& actor, std::uint64_t version, bool allow_guests,
-                              std::int64_t base_drop_multiplier,
-                              const std::optional<std::vector<InventoryEntry>>& reward_pool) {
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (!administrator(db_, actor)) {
-    return {false, "admin-required"};
-  }
-  if (base_drop_multiplier < 1 ||
-      base_drop_multiplier > std::numeric_limits<std::uint32_t>::max()) {
-    return {false, "invalid-drop-multiplier"};
-  }
-  if (reward_pool && (reward_pool->size() > 1180 || !valid_admin_inventory(*reward_pool) ||
-                      std::any_of(reward_pool->begin(), reward_pool->end(),
-                                  [](const auto& item) { return item.count != 1; }))) {
-    return {false, "invalid-reward-pool"};
-  }
-  Statement update(db_, "UPDATE world_settings SET allow_guests=?1,base_drop_multiplier=?2,"
-                        "version=version+1 WHERE id=1 "
-                        "AND version=?3 AND version<9223372036854775807");
-  update.integer(db_, 1, allow_guests);
-  update.integer(db_, 2, base_drop_multiplier);
-  update.integer(db_, 3, static_cast<std::int64_t>(version));
-  update.step(db_);
-  if (sqlite3_changes(db_) != 1) {
-    return {false, "version-conflict"};
-  }
-  if (reward_pool) {
-    execute(db_, "DELETE FROM bug_reward_pool");
-    for (const auto& item : *reward_pool) {
-      Statement insert(db_, "INSERT INTO bug_reward_pool(type,rarity) VALUES(?1,?2)");
-      insert.integer(db_, 1, item.type);
-      insert.integer(db_, 2, item.rarity);
-      insert.step(db_);
-    }
-  }
-  transaction.commit();
-  return {true, {}};
-}
-
-AdminResult Guests::admin_update_starter(const std::string& actor, std::uint64_t version,
-                                         const std::vector<InventoryEntry>& inventory) {
-  if (!valid_admin_inventory(inventory)) {
-    return {false, "invalid-inventory"};
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (!administrator(db_, actor)) {
-    return {false, "admin-required"};
-  }
-  Statement advance(db_, "UPDATE starter_grant_config SET version=version+1 WHERE id=1 "
-                         "AND version=?1 AND version<9223372036854775807");
-  advance.integer(db_, 1, static_cast<std::int64_t>(version));
-  advance.step(db_);
-  if (sqlite3_changes(db_) != 1) {
-    return {false, "version-conflict"};
-  }
-  execute(db_, "DELETE FROM starter_grant");
-  for (const auto& item : inventory) {
-    if (item.count == 0) {
-      continue;
-    }
-    Statement insert(db_, "INSERT INTO starter_grant(type,rarity,count) VALUES(?1,?2,?3)");
-    insert.integer(db_, 1, item.type);
-    insert.integer(db_, 2, item.rarity);
-    insert.integer(db_, 3, item.count);
-    insert.step(db_);
-  }
-  transaction.commit();
-  return {true, {}};
-}
-
-AdminResult Guests::admin_update_user(const std::string& actor, const std::string& account,
-                                      std::uint64_t version,
-                                      const std::vector<InventoryEntry>& inventory,
-                                      std::optional<std::uint32_t> level) {
-  if (!valid_admin_inventory(inventory) ||
-      (level && (*level < 1 || *level > core::level_experience_thresholds.size()))) {
-    return {false, "invalid-profile"};
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (!administrator(db_, actor)) {
-    return {false, "admin-required"};
-  }
-  Statement profile(db_, "SELECT version,experience FROM profiles WHERE account=?1");
-  profile.text(db_, 1, account);
-  if (profile.step(db_) != SQLITE_ROW) {
-    return {false, "unknown-user"};
-  }
-  if (static_cast<std::uint64_t>(sqlite3_column_int64(profile.value, 0)) != version ||
-      version >= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-    return {false, "version-conflict"};
-  }
-  const auto previous_level = core::level_from_experience(sqlite3_column_int64(profile.value, 1));
-  const auto before_talents = read_talents(db_, account);
-  const auto old_slots = core::talent_effects(before_talents).slots;
-  auto new_slots = old_slots;
-  if (level && *level < previous_level) {
-    std::uint32_t spent{};
-    for (const auto id : before_talents) {
-      spent += core::talent_definition(id)->cost;
-    }
-    const auto earned = *level - 1 + *level / 5 + 8 * (*level / 10);
-    if (spent > earned) {
-      Statement clear(db_, "DELETE FROM talents WHERE account=?1");
-      clear.text(db_, 1, account);
-      clear.step(db_);
-      new_slots = core::talent_effects({}).slots;
-    }
-  }
-  for (const auto& item : inventory) {
-    Statement update(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
-                          "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
-    update.text(db_, 1, account);
-    update.integer(db_, 2, item.type);
-    update.integer(db_, 3, item.rarity);
-    update.integer(db_, 4, item.count);
-    update.step(db_);
-  }
-  const auto equipped = read_equipment(db_, account);
-  Statement clear(db_, "DELETE FROM equipment WHERE account=?1");
-  clear.text(db_, 1, account);
-  clear.step(db_);
-  std::map<std::pair<std::uint32_t, int>, std::int64_t> used;
-  for (const auto& item : equipped) {
-    const bool reserve = item.slot >= old_slots;
-    const auto index = reserve ? item.slot - old_slots : item.slot;
-    if (index >= new_slots ||
-        ++used[{item.type, item.rarity}] > owned(db_, account, item.type, item.rarity)) {
-      continue;
-    }
-    Statement insert(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
-    insert.text(db_, 1, account);
-    insert.integer(db_, 2, index + (reserve ? new_slots : 0));
-    insert.integer(db_, 3, item.type);
-    insert.integer(db_, 4, item.rarity);
-    insert.step(db_);
-  }
-  Statement update(db_, "UPDATE profiles SET version=version+1,experience=?2 WHERE account=?1");
-  update.text(db_, 1, account);
-  // Saving inventory alone preserves progress within the current level.
-  update.integer(db_, 2,
-                 level && *level != previous_level
-                     ? core::level_experience_thresholds.at(*level - 1)
-                     : sqlite3_column_int64(profile.value, 1));
-  update.step(db_);
-  transaction.commit();
-  return {true, {}};
-}
-
-std::vector<EquipmentEntry> Guests::equipment(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  return read_equipment(db_, token);
-}
-
-core::TalentSet Guests::talents(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  return read_talents(db_, token);
-}
-
-EconomyResult Guests::change_talents(const std::string& token, const std::string& key,
-                                    std::optional<std::uint32_t> talent, bool unlock) {
-  if (!bounded_text(key, 256) || (talent && !core::talent_definition(*talent))) {
-    return {false, false, false, 0, 0, 0, "invalid-talent"};
-  }
-  const auto fingerprint = talent ? "talent/1:" + std::to_string(*talent) +
-                                       (unlock ? ":unlock" : ":refund")
-                                 : "talent/1:reset";
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
-    return *replay;
-  }
-  auto after = read_talents(db_, token);
-  const auto old_slots = core::talent_effects(after).slots;
-  Statement profile(db_, "SELECT experience FROM profiles WHERE account=?1");
-  profile.text(db_, 1, token);
-  if (profile.step(db_) != SQLITE_ROW) {
-    return {false, false, false, 0, 0, 0, "unknown-account"};
-  }
-  if (!talent) {
-    after.clear();
-  } else if (unlock) {
-    const auto* definition = core::talent_definition(*talent);
-    for (const auto dependency : definition->deps) {
-      if (!after.contains(dependency)) {
-        return {false, false, false, 0, 0, 0, "talent-prerequisite"};
-      }
-    }
-    after.insert(*talent);
-    std::uint32_t spent{};
-    for (const auto id : after) {
-      spent += core::talent_definition(id)->cost;
-    }
-    const auto level = core::level_from_experience(sqlite3_column_int64(profile.value, 0));
-    const auto earned = level - 1 + level / 5 + 8 * (level / 10);
-    if (spent > earned) {
-      return {false, false, false, 0, 0, 0, "insufficient-talent-points"};
-    }
-  } else {
-    after.erase(*talent);
-    bool removed;
-    do {
-      removed = false;
-      for (const auto& definition : core::talent_definitions()) {
-        if (after.contains(definition.id) &&
-            std::any_of(definition.deps.begin(), definition.deps.end(),
-                        [&](auto dependency) { return !after.contains(dependency); })) {
-          after.erase(definition.id);
-          removed = true;
-        }
-      }
-    } while (removed);
-  }
-  Statement remove(db_, "DELETE FROM talents WHERE account=?1");
-  remove.text(db_, 1, token);
-  remove.step(db_);
-  for (const auto id : after) {
-    Statement insert(db_, "INSERT INTO talents(account,id) VALUES(?1,?2)");
-    insert.text(db_, 1, token);
-    insert.integer(db_, 2, id);
-    insert.step(db_);
-  }
-  const auto new_slots = core::talent_effects(after).slots;
-  if (new_slots != old_slots) {
-    const auto equipped = read_equipment(db_, token);
-    Statement clear(db_, "DELETE FROM equipment WHERE account=?1");
-    clear.text(db_, 1, token);
-    clear.step(db_);
-    for (const auto& item : equipped) {
-      const bool reserve = item.slot >= old_slots;
-      const auto index = reserve ? item.slot - old_slots : item.slot;
-      if (index >= new_slots) continue;
-      Statement insert(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
-      insert.text(db_, 1, token);
-      insert.integer(db_, 2, index + (reserve ? new_slots : 0));
-      insert.integer(db_, 3, item.type);
-      insert.integer(db_, 4, item.rarity);
-      insert.step(db_);
-    }
-  }
-  EconomyResult result;
-  result.success = true;
-  finish_economy(db_, token, key, fingerprint, result);
-  transaction.commit();
-  return result;
-}
-
-EconomyResult Guests::change_equipment(const std::string& token, const std::string& key,
-                                       std::uint32_t operation,
-                                       const std::vector<EquipmentEntry>& items,
-                                       std::optional<std::uint32_t> loadout_index) {
-  if (!bounded_text(key, 256) || items.empty() || items.size() > 20 ||
-      (loadout_index &&
-       (operation != equipment_operation::select_loadout || *loadout_index >= 20))) {
-    return {false, false, false, 0, 0, 0, "invalid-equipment"};
-  }
-  std::string fingerprint = "equipment/1:" + std::to_string(operation);
-  if (loadout_index) {
-    fingerprint += ":loadout=" + std::to_string(*loadout_index);
-  }
-  for (const auto& item : items) {
-    if (item.slot >= 20 || item.type > 118 || item.rarity < 0 || item.rarity > 9) {
-      return {false, false, false, 0, 0, 0, "invalid-equipment"};
-    }
-    fingerprint += ":" + std::to_string(item.slot) + "," + std::to_string(item.type) + "," +
-                   std::to_string(item.rarity);
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
-    return *replay;
-  }
-  const auto slots = core::talent_effects(read_talents(db_, token)).slots;
-  for (const auto& item : items) {
-    if (item.slot >= 2 * slots) {
-      return {false, false, false, 0, 0, 0, "invalid-equipment"};
-    }
-  }
-  auto before = read_equipment(db_, token);
-  std::map<std::uint32_t, EquipmentEntry> after;
-  for (const auto& item : before) {
-    after[item.slot] = item;
-  }
-  const auto matches = [&](const EquipmentEntry& expected) {
-    const auto found = after.find(expected.slot);
-    return found == after.end() ? expected.type == 0 : found->second == expected;
-  };
-  const auto set = [&](const EquipmentEntry& item) {
-    if (item.type) {
-      after[item.slot] = item;
-    } else {
-      after.erase(item.slot);
-    }
-  };
-  if ((operation == equipment_operation::equip_from_inventory ||
-       operation == equipment_operation::assign_secondary) &&
-      items.size() == 1) {
-    set(items[0]);
-  } else if (operation == equipment_operation::unequip_to_inventory && items.size() == 1 &&
-             matches(items[0])) {
-    after.erase(items[0].slot);
-  } else if (operation == equipment_operation::swap && items.size() == 2 &&
-             items[0].slot != items[1].slot && matches(items[0]) && matches(items[1])) {
-    set({items[0].slot, items[1].type, items[1].rarity});
-    set({items[1].slot, items[0].type, items[0].rarity});
-  } else if (operation == equipment_operation::select_loadout) {
-    after.clear();
-    for (const auto& item : items) {
-      set(item);
-    }
-  } else {
-    return {false, false, false, 0, 0, 0, "stale-equipment"};
-  }
-  std::map<std::pair<std::uint32_t, int>, std::int64_t> used;
-  for (const auto& [slot, item] : after) {
-    if (++used[{item.type, item.rarity}] > owned(db_, token, item.type, item.rarity)) {
-      return {false, false, false, 0, 0, 0, "item-not-available"};
-    }
-  }
-  Statement remove(db_, "DELETE FROM equipment WHERE account=?1");
-  remove.text(db_, 1, token);
-  remove.step(db_);
-  for (const auto& [slot, item] : after) {
-    Statement insert(db_, "INSERT INTO equipment(account,slot,type,rarity) VALUES(?1,?2,?3,?4)");
-    insert.text(db_, 1, token);
-    insert.integer(db_, 2, slot);
-    insert.integer(db_, 3, item.type);
-    insert.integer(db_, 4, item.rarity);
-    insert.step(db_);
-  }
-  if (loadout_index) {
-    Statement select(db_, "INSERT INTO player_settings(account,selected_loadout) VALUES(?1,?2) "
-                          "ON CONFLICT(account) DO UPDATE SET selected_loadout=excluded.selected_loadout");
-    select.text(db_, 1, token);
-    select.integer(db_, 2, *loadout_index);
-    select.step(db_);
-  }
-  EconomyResult result;
-  result.success = true;
-  finish_economy(db_, token, key, fingerprint, result);
-  transaction.commit();
-  return result;
-}
-
-PlayerSettings Guests::settings(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  PlayerSettings result;
-  Statement settings(db_, "SELECT auto_save,selected_loadout,auto_activate_bonus "
-                          "FROM player_settings WHERE account=?1");
-  settings.text(db_, 1, token);
-  if (settings.step(db_) == SQLITE_ROW) {
-    result.auto_save = sqlite3_column_int(settings.value, 0) != 0;
-    if (sqlite3_column_type(settings.value, 1) != SQLITE_NULL) {
-      result.selected_loadout = static_cast<std::uint32_t>(sqlite3_column_int(settings.value, 1));
-    }
-    result.auto_activate_bonus = sqlite3_column_int(settings.value, 2) != 0;
-  }
-  Statement loadouts(db_, "SELECT loadout_index,zoom FROM saved_loadouts "
-                          "WHERE account=?1 ORDER BY loadout_index");
-  loadouts.text(db_, 1, token);
-  while (loadouts.step(db_) == SQLITE_ROW) {
-    SavedLoadout loadout;
-    loadout.index = static_cast<std::uint32_t>(sqlite3_column_int(loadouts.value, 0));
-    loadout.zoom = static_cast<float>(sqlite3_column_double(loadouts.value, 1));
-    Statement items(db_, "SELECT slot,type,rarity FROM saved_loadout_equipment "
-                        "WHERE account=?1 AND loadout_index=?2 ORDER BY slot");
-    items.text(db_, 1, token);
-    items.integer(db_, 2, loadout.index);
-    while (items.step(db_) == SQLITE_ROW) {
-      loadout.equipment.push_back({static_cast<std::uint32_t>(sqlite3_column_int(items.value, 0)),
-                                   static_cast<std::uint32_t>(sqlite3_column_int(items.value, 1)),
-                                   sqlite3_column_int(items.value, 2)});
-    }
-    result.loadouts.push_back(std::move(loadout));
-  }
-  Statement fields(db_, "SELECT tag,value FROM player_setting_fields WHERE account=?1 ORDER BY tag");
-  fields.text(db_, 1, token);
-  while (fields.step(db_) == SQLITE_ROW) {
-    const auto tag = static_cast<std::uint32_t>(sqlite3_column_int(fields.value, 0));
-    const auto size = sqlite3_column_bytes(fields.value, 1);
-    const auto* bytes = static_cast<const std::uint8_t*>(sqlite3_column_blob(fields.value, 1));
-    auto& field = result.extra_fields[tag];
-    if (size > 0) field.assign(bytes, bytes + size);
-    if (tag == 11 && field.size() == 1) result.hide_other_petals = (field[0] & 1) != 0;
-  }
-  return result;
-}
-
-bool Bonus::available(double now) const {
-  return std::isfinite(now) && now >= 0 && (!activated_at || now >= *activated_at + cooldown);
-}
-
-std::uint32_t Bonus::multiplier(double now) const {
-  if (!activated_at || !std::isfinite(now) || now < *activated_at ||
-      now >= *activated_at + duration) {
-    return 1;
-  }
-  return streak != 0 && streak % 7 == 0 ? 3 : 2;
-}
-
-Bonus Guests::bonus(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  return read_bonus(db_, token);
-}
-
-EconomyResult Guests::activate_bonus(const std::string& token, const std::string& key, double now) {
-  if (!bounded_text(key, 256) || !std::isfinite(now) || now < 0) {
-    return {false, false, false, 0, 0, 0, "invalid-bonus"};
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  constexpr auto fingerprint = "activate-bonus/1";
-  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
-    return *replay;
-  }
-  Statement profile(db_, "SELECT 1 FROM profiles WHERE account=?1");
-  profile.text(db_, 1, token);
-  if (profile.step(db_) != SQLITE_ROW) {
-    return {false, false, false, 0, 0, 0, "unknown-account"};
-  }
-  const auto previous = read_bonus(db_, token);
-  EconomyResult result;
-  result.success = previous.available(now);
-  if (result.success) {
-    const auto streak = previous.activated_at && now < *previous.activated_at + Bonus::streak_expiry
-                            ? previous.streak % 7 + 1
-                            : 1;
-    Statement update(db_, "INSERT INTO account_bonus(account,activated_at,streak) VALUES(?1,?2,?3) "
-                          "ON CONFLICT(account) DO UPDATE SET activated_at=excluded.activated_at,"
-                          "streak=excluded.streak");
-    update.text(db_, 1, token);
-    update.real(db_, 2, now);
-    update.integer(db_, 3, streak);
-    update.step(db_);
-  } else {
-    result.error = "bonus-unavailable";
-  }
-  // Rejected activations are durable too: retrying that request after the
-  // cooldown must not turn it into a new activation.
-  finish_economy(db_, token, key, fingerprint, result);
-  transaction.commit();
-  return result;
-}
-
-SocialSettings Guests::social_settings(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  SocialSettings result;
-  Statement query(db_, "SELECT auto_join_squads,receive_squad_invites,local_chat,whispers,"
-                       "squad_chat,guild_chat FROM social_settings WHERE account=?1");
-  query.text(db_, 1, token);
-  if (query.step(db_) == SQLITE_ROW) {
-    result.auto_join_squads = sqlite3_column_int(query.value, 0) != 0;
-    result.receive_squad_invites = sqlite3_column_int(query.value, 1) != 0;
-    result.local_chat = sqlite3_column_int(query.value, 2) != 0;
-    result.whispers = sqlite3_column_int(query.value, 3) != 0;
-    result.squad_chat = sqlite3_column_int(query.value, 4) != 0;
-    result.guild_chat = sqlite3_column_int(query.value, 5) != 0;
-  }
-  return result;
-}
-
-bool Guests::save_social_settings(const std::string& token, const SocialSettings& settings) {
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  Statement profile(db_, "SELECT 1 FROM profiles WHERE account=?1");
-  profile.text(db_, 1, token);
-  if (profile.step(db_) != SQLITE_ROW) return false;
-  Statement update(db_, "INSERT INTO social_settings(account,auto_join_squads,receive_squad_invites,"
-                        "local_chat,whispers,squad_chat,guild_chat) VALUES(?1,?2,?3,?4,?5,?6,?7) "
-                        "ON CONFLICT(account) DO UPDATE SET "
-                        "auto_join_squads=excluded.auto_join_squads,"
-                        "receive_squad_invites=excluded.receive_squad_invites,"
-                        "local_chat=excluded.local_chat,whispers=excluded.whispers,"
-                        "squad_chat=excluded.squad_chat,guild_chat=excluded.guild_chat");
-  update.text(db_, 1, token);
-  update.integer(db_, 2, settings.auto_join_squads);
-  update.integer(db_, 3, settings.receive_squad_invites);
-  update.integer(db_, 4, settings.local_chat);
-  update.integer(db_, 5, settings.whispers);
-  update.integer(db_, 6, settings.squad_chat);
-  update.integer(db_, 7, settings.guild_chat);
-  update.step(db_);
-  transaction.commit();
-  return true;
-}
-
-EconomyResult Guests::save_settings(const std::string& token, const std::string& key,
-                                    const std::vector<SavedLoadout>& loadouts,
-                                    std::optional<bool> auto_save,
-                                    std::optional<bool> auto_activate_bonus,
-                                    const std::map<std::uint32_t, std::vector<std::uint8_t>>&
-                                        extra_fields) {
-  if (!bounded_text(key, 256) || loadouts.size() > 20 || extra_fields.size() > 64 ||
-      (loadouts.empty() && !auto_save && !auto_activate_bonus && extra_fields.empty())) {
-    return {false, false, false, 0, 0, 0, "invalid-settings"};
-  }
-  auto normalized = loadouts;
-  std::sort(normalized.begin(), normalized.end(),
-            [](const auto& left, const auto& right) { return left.index < right.index; });
-  std::string fingerprint = "settings/1:auto=" +
-                            (auto_save ? std::to_string(*auto_save) : std::string("unchanged"));
-  if (auto_activate_bonus) {
-    fingerprint += ":bonus=" + std::to_string(*auto_activate_bonus);
-  }
-  std::size_t field_bytes{};
-  for (const auto& [tag, bytes] : extra_fields) {
-    field_bytes += bytes.size();
-    if (tag == 0 || tag > 255 || tag == 2 || bytes.size() > 4096 || field_bytes > 8192 ||
-        (tag == 11 && (bytes.size() != 1 || bytes[0] > 1))) {
-      return {false, false, false, 0, 0, 0, "invalid-settings"};
-    }
-    fingerprint += ":field=" + std::to_string(tag) + "," + std::to_string(bytes.size());
-    for (const auto byte : bytes) fingerprint += "," + std::to_string(byte);
-  }
-  std::optional<std::uint32_t> previous;
-  for (auto& loadout : normalized) {
-    if (loadout.index >= 20 || previous == loadout.index || !std::isfinite(loadout.zoom) ||
-        loadout.zoom < 0 || loadout.equipment.size() > 20) {
-      return {false, false, false, 0, 0, 0, "invalid-settings"};
-    }
-    previous = loadout.index;
-    std::sort(loadout.equipment.begin(), loadout.equipment.end(),
-              [](const auto& left, const auto& right) { return left.slot < right.slot; });
-    std::optional<std::uint32_t> previous_slot;
-    for (const auto& item : loadout.equipment) {
-      if (item.slot >= 20 || previous_slot == item.slot || item.type > 118 || item.rarity < 0 ||
-          item.rarity > 9) {
-        return {false, false, false, 0, 0, 0, "invalid-settings"};
-      }
-      previous_slot = item.slot;
-    }
-    std::erase_if(loadout.equipment, [](const auto& item) { return item.type == 0; });
-    fingerprint += ":" + std::to_string(loadout.index) + "," +
-                   std::to_string(std::bit_cast<std::uint32_t>(loadout.zoom));
-    for (const auto& item : loadout.equipment) {
-      fingerprint += ":" + std::to_string(item.slot) + "," + std::to_string(item.type) + "," +
-                     std::to_string(item.rarity);
-    }
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
-    return *replay;
-  }
-  Statement profile(db_, "SELECT 1 FROM profiles WHERE account=?1");
-  profile.text(db_, 1, token);
-  if (profile.step(db_) != SQLITE_ROW) {
-    return {false, false, false, 0, 0, 0, "unknown-account"};
-  }
-  if (auto_save) {
-    Statement update(db_, "INSERT INTO player_settings(account,auto_save) VALUES(?1,?2) "
-                          "ON CONFLICT(account) DO UPDATE SET auto_save=excluded.auto_save");
-    update.text(db_, 1, token);
-    update.integer(db_, 2, *auto_save);
-    update.step(db_);
-  }
-  if (auto_activate_bonus) {
-    Statement update(db_, "INSERT INTO player_settings(account,auto_activate_bonus) VALUES(?1,?2) "
-                          "ON CONFLICT(account) DO UPDATE SET "
-                          "auto_activate_bonus=excluded.auto_activate_bonus");
-    update.text(db_, 1, token);
-    update.integer(db_, 2, *auto_activate_bonus);
-    update.step(db_);
-  }
-  for (const auto& [tag, bytes] : extra_fields) {
-    Statement update(db_, "INSERT INTO player_setting_fields(account,tag,value) VALUES(?1,?2,?3) "
-                          "ON CONFLICT(account,tag) DO UPDATE SET value=excluded.value");
-    update.text(db_, 1, token);
-    update.integer(db_, 2, tag);
-    update.blob(db_, 3, bytes);
-    update.step(db_);
-  }
-  if (!extra_fields.empty()) {
-    Statement size(db_, "SELECT count(*),coalesce(sum(length(value)),0) "
-                         "FROM player_setting_fields WHERE account=?1");
-    size.text(db_, 1, token);
-    size.step(db_);
-    if (sqlite3_column_int(size.value, 0) > 64 || sqlite3_column_int(size.value, 1) > 8192) {
-      return {false, false, false, 0, 0, 0, "invalid-settings"};
-    }
-  }
-  for (const auto& loadout : normalized) {
-    Statement header(db_, "INSERT INTO saved_loadouts(account,loadout_index,zoom) VALUES(?1,?2,?3) "
-                          "ON CONFLICT(account,loadout_index) DO UPDATE SET zoom=excluded.zoom");
-    header.text(db_, 1, token);
-    header.integer(db_, 2, loadout.index);
-    header.real(db_, 3, loadout.zoom);
-    header.step(db_);
-    Statement clear(db_, "DELETE FROM saved_loadout_equipment WHERE account=?1 AND loadout_index=?2");
-    clear.text(db_, 1, token);
-    clear.integer(db_, 2, loadout.index);
-    clear.step(db_);
-    for (const auto& item : loadout.equipment) {
-      Statement insert(db_, "INSERT INTO saved_loadout_equipment(account,loadout_index,slot,type,rarity) "
-                            "VALUES(?1,?2,?3,?4,?5)");
-      insert.text(db_, 1, token);
-      insert.integer(db_, 2, loadout.index);
-      insert.integer(db_, 3, item.slot);
-      insert.integer(db_, 4, item.type);
-      insert.integer(db_, 5, item.rarity);
-      insert.step(db_);
-    }
-  }
-  EconomyResult result;
-  result.success = true;
-  finish_economy(db_, token, key, fingerprint, result);
-  transaction.commit();
-  return result;
-}
-
-EconomyResult Guests::craft(const std::string& token, const std::string& key, std::uint32_t type,
-                            int rarity, std::uint32_t selected, std::uint32_t observed_count,
-                            const std::function<CraftRoll()>& next_roll) {
-  // LOCAL-CHOICE: five-material attempts, 64% / 2^rarity chance, 1..4 loss.
-  // Official server pity/boost rules remain unknown; this never consumes equipment.
-  if (!bounded_text(key, 256) || type == 0 || type > 118 || rarity < 0 || rarity > 7 ||
-      (type == 1 && rarity == 0) || selected < 5 || !next_roll) {
-    return {false, false, false, 0, 0, 0, "invalid-craft"};
-  }
-  const auto fingerprint = "craft/1:" + std::to_string(type) + ":" + std::to_string(rarity) + ":" +
-                           std::to_string(selected) + ":" + std::to_string(observed_count);
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (const auto replay = replay_economy(db_, token, key, fingerprint)) {
-    return *replay;
-  }
-  const auto count = owned(db_, token, type, rarity);
-  std::int64_t equipped{};
-  for (const auto& item : read_equipment(db_, token)) {
-    if (item.type == type && item.rarity == rarity) {
-      ++equipped;
-    }
-  }
-  if (count - equipped < selected) {
-    return {false, false, false, 0, 0, 0, "insufficient-materials"};
-  }
-  EconomyResult result;
-  const auto target = owned(db_, token, type, rarity + 1);
-  // Craft-All command 7 selects any count, including nonmultiples of five.
-  // Reuse failed attempts' survivors until fewer than five selected copies remain;
-  // command 34 reports the aggregate output and loss (e.g. 36 -> 2 outputs, 35 loss).
-  // Each attempt draws independently, after the durable replay and ownership checks.
-  const auto chance = std::ldexp(0.64, -rarity);
-  while (selected - result.consumed >= 5) {
-    const auto roll = next_roll();
-    if (!std::isfinite(roll.value) || roll.value < 0 || roll.value >= 1 || roll.failure_loss < 1 ||
-        roll.failure_loss > 4) {
-      return {false, false, false, 0, 0, 0, "invalid-craft"};
-    }
-    if (roll.value < chance) {
-      ++result.produced;
-      result.consumed += 5;
-      if (static_cast<std::uint64_t>(target) + result.produced >
-          std::numeric_limits<std::uint32_t>::max()) {
-        return {false, false, false, 0, 0, 0, "inventory-overflow"};
-      }
-    } else {
-      result.consumed += roll.failure_loss;
-    }
-  }
-  result.success = result.produced != 0;
-  Statement consume(db_, "UPDATE inventory SET count=count-?4 "
-                         "WHERE account=?1 AND type=?2 AND rarity=?3");
-  consume.text(db_, 1, token);
-  consume.integer(db_, 2, type);
-  consume.integer(db_, 3, rarity);
-  consume.integer(db_, 4, result.consumed);
-  consume.step(db_);
-  if (result.produced) {
-    Statement produce(db_,
-                      "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
-                      "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+excluded.count");
-    produce.text(db_, 1, token);
-    produce.integer(db_, 2, type);
-    produce.integer(db_, 3, rarity + 1);
-    produce.integer(db_, 4, result.produced);
-    produce.step(db_);
-  }
-  finish_economy(db_, token, key, fingerprint, result);
-  transaction.commit();
-  return result;
-}
-
-PickupResult Guests::pickup(const std::string& token, const std::string& drop_key,
-                            std::uint32_t type, int rarity, std::int64_t count,
-                            const std::string& rules_version) {
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  auto result = pickup_locked(token, drop_key, type, rarity, count, rules_version,
-                              std::numeric_limits<std::int64_t>::max());
-  transaction.commit();
-  return result;
-}
-
-std::vector<bool> Guests::claim_pickups(std::span<const PickupClaim> claims,
-                                        const std::string& rules_version) {
-  std::vector<bool> committed;
-  committed.reserve(claims.size());
-  if (claims.empty()) return committed;
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  for (const auto& claim : claims) {
-    // Check the wire balance limit under the same write lock as all earlier claims.
-    committed.push_back(pickup_locked(claim.token, claim.key, claim.type, claim.rarity,
-                                      claim.count, rules_version,
-                                      std::numeric_limits<std::uint32_t>::max()).committed);
-  }
-  transaction.commit();
-  return committed;
-}
-
-PickupResult Guests::pickup_locked(const std::string& token, const std::string& drop_key,
-                                   std::uint32_t type, int rarity, std::int64_t count,
-                                   const std::string& rules_version, std::int64_t max_balance) {
-  if (!bounded_text(token, 128) || !bounded_text(drop_key, 256) ||
-      !bounded_text(rules_version, 128) || type == 0 || type > 65535 || rarity < 0 || rarity > 9 ||
-      count <= 0) {
-    return {false, false, 0, 0, "invalid-pickup"};
-  }
-  const auto fingerprint = core::sha256_hex(
-      std::to_string(type) + "/" + std::to_string(rarity) + "/" + std::to_string(count) + "/" +
-      std::to_string(rules_version.size()) + ":" + rules_version);
-  {
-    Statement operation(
-        db_, "SELECT account,fingerprint,profile_version,balance_after FROM pickup_operations "
-             "WHERE drop_key=?1");
-    operation.text(db_, 1, drop_key);
-    if (operation.step(db_) == SQLITE_ROW) {
-      if (column_text(operation.value, 0) != token) {
-        return {false, false, 0, 0, "drop-already-claimed"};
-      }
-      if (column_text(operation.value, 1) != fingerprint) {
-        return {false, false, 0, 0, "operation-conflict"};
-      }
-      return {true,
-              true,
-              static_cast<std::uint64_t>(sqlite3_column_int64(operation.value, 2)),
-              sqlite3_column_int64(operation.value, 3),
-              {}};
-    }
-  }
-  std::int64_t version;
-  {
-    Statement profile(db_, "SELECT version FROM profiles WHERE account=?1");
-    profile.text(db_, 1, token);
-    if (profile.step(db_) != SQLITE_ROW) {
-      return {false, false, 0, 0, "unknown-account"};
-    }
-    version = sqlite3_column_int64(profile.value, 0);
-  }
-  std::int64_t current = 0;
-  {
-    Statement balance(db_,
-                      "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3");
-    balance.text(db_, 1, token);
-    balance.integer(db_, 2, type);
-    balance.integer(db_, 3, rarity);
-    if (balance.step(db_) == SQLITE_ROW) {
-      current = sqlite3_column_int64(balance.value, 0);
-    }
-  }
-  constexpr auto maximum = std::numeric_limits<std::int64_t>::max();
-  if (version == maximum || current > max_balance - count) {
-    return {false, false, 0, 0, "integer-overflow"};
-  }
-  ++version;
-  const auto after = current + count;
-  {
-    Statement balance(db_, "INSERT INTO inventory(account,type,rarity,count) VALUES(?1,?2,?3,?4) "
-                           "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count");
-    balance.text(db_, 1, token);
-    balance.integer(db_, 2, type);
-    balance.integer(db_, 3, rarity);
-    balance.integer(db_, 4, after);
-    balance.step(db_);
-    Statement profile(db_, "UPDATE profiles SET version=?1 WHERE account=?2");
-    profile.integer(db_, 1, version);
-    profile.text(db_, 2, token);
-    profile.step(db_);
-    Statement operation(
-        db_, "INSERT INTO pickup_operations(drop_key,account,fingerprint,rules_version,type,rarity,"
-             "quantity,profile_version,balance_after) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)");
-    operation.text(db_, 1, drop_key);
-    operation.text(db_, 2, token);
-    operation.text(db_, 3, fingerprint);
-    operation.text(db_, 4, rules_version);
-    operation.integer(db_, 5, type);
-    operation.integer(db_, 6, rarity);
-    operation.integer(db_, 7, count);
-    operation.integer(db_, 8, version);
-    operation.integer(db_, 9, after);
-    operation.step(db_);
-    Statement outbox(db_, "INSERT INTO pickup_outbox(operation_id,account,profile_version) "
-                          "VALUES(last_insert_rowid(),?1,?2)");
-    outbox.text(db_, 1, token);
-    outbox.integer(db_, 2, version);
-    outbox.step(db_);
-  }
-  return {true, false, static_cast<std::uint64_t>(version), after, {}};
-}
-
-std::vector<InventoryEntry> Guests::inventory(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  Statement select(db_,
-                   "SELECT type,rarity,count FROM inventory WHERE account=?1 ORDER BY type,rarity");
-  select.text(db_, 1, token);
-  std::vector<InventoryEntry> result;
-  while (select.step(db_) == SQLITE_ROW) {
-    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int64(select.value, 0)),
-                      sqlite3_column_int(select.value, 1), sqlite3_column_int64(select.value, 2)});
-  }
-  return result;
-}
-
-void Guests::record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
-                               std::uint8_t rarity, std::uint32_t experience) {
-  const DefeatReward reward{token, key, type, rarity, experience};
-  record_mob_defeats({&reward, 1});
-}
-
-void Guests::record_mob_defeats(std::span<const DefeatReward> rewards) {
-  if (rewards.empty()) return;
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  for (const auto& [token, key, type, rarity, experience] : rewards) {
-    Statement receipt(db_, "INSERT INTO mob_defeat_events(key,account) VALUES(?1,?2) "
-                           "ON CONFLICT(key) DO NOTHING");
-    receipt.text(db_, 1, key);
-    receipt.text(db_, 2, token);
-    receipt.step(db_);
-    if (sqlite3_changes(db_) == 0) {
-      continue;
-    }
-    Statement count(db_, "INSERT INTO mob_defeats(account,type,rarity,count) VALUES(?1,?2,?3,1) "
-                         "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1 "
-                         "WHERE count<4294967295");
-    count.text(db_, 1, token);
-    count.integer(db_, 2, type);
-    count.integer(db_, 3, rarity);
-    count.step(db_);
-    if (sqlite3_changes(db_) != 0 || experience != 0) {
-      Statement advance(db_, "UPDATE profiles SET version=version+1, "
-                             "experience=MIN(experience,?3)+?2 WHERE account=?1 "
-                             "AND version<9223372036854775807");
-      advance.text(db_, 1, token);
-      advance.integer(db_, 2, experience);
-      advance.integer(db_, 3, maximum_experience - experience);
-      advance.step(db_);
-      if (sqlite3_changes(db_) != 1) {
-        throw std::runtime_error("Mob defeat profile version exhausted");
-      }
-    }
-  }
-  transaction.commit();
-}
-
-std::vector<MobDefeatCount> Guests::mob_defeats(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT type,rarity,count FROM mob_defeats WHERE account=?1 "
-                        "ORDER BY type,rarity");
-  select.text(db_, 1, token);
-  std::vector<MobDefeatCount> result;
-  while (select.step(db_) == SQLITE_ROW) {
-    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(select.value, 0)),
-                      static_cast<std::uint8_t>(sqlite3_column_int(select.value, 1)),
-                      static_cast<std::uint32_t>(sqlite3_column_int64(select.value, 2))});
-  }
-  return result;
-}
-
 std::int64_t Guests::experience(const std::string& token) const {
   std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT experience FROM profiles WHERE account=?1");
-  select.text(db_, 1, token);
-  return select.step(db_) == SQLITE_ROW ? sqlite3_column_int64(select.value, 0) : 0;
+  Statement select(db_, "SELECT experience FROM profiles WHERE account=?1", token);
+  return select.step() == SQLITE_ROW ? sqlite3_column_int64(select.value, 0) : 0;
 }
 
 std::string Guests::name(const std::string& token) const {
   std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT name FROM profiles WHERE account=?1");
-  select.text(db_, 1, token);
-  return select.step(db_) == SQLITE_ROW ? column_text(select.value, 0) : std::string{};
+  Statement select(db_, "SELECT name FROM profiles WHERE account=?1", token);
+  return select.step() == SQLITE_ROW ? column_text(select.value, 0) : std::string{};
 }
 
 NameResult Guests::set_name(const std::string& token, const std::string& value) {
@@ -2043,9 +337,8 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
   std::string current;
   std::int64_t version{};
   {
-    Statement profile(db_, "SELECT name,version FROM profiles WHERE account=?1");
-    profile.text(db_, 1, token);
-    if (profile.step(db_) != SQLITE_ROW) {
+    Statement profile(db_, "SELECT name,version FROM profiles WHERE account=?1", token);
+    if (profile.step() != SQLITE_ROW) {
       return {false, false, 0, {}, "unknown-account"};
     }
     current = column_text(profile.value, 0);
@@ -2060,10 +353,9 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
   }
   {
     Statement taken(db_,
-                    "SELECT account FROM profiles WHERE name=?1 COLLATE NOCASE AND account<>?2");
-    taken.text(db_, 1, value);
-    taken.text(db_, 2, token);
-    if (taken.step(db_) == SQLITE_ROW) {
+                    "SELECT account FROM profiles WHERE name=?1 COLLATE NOCASE AND account<>?2",
+                    value, token);
+    if (taken.step() == SQLITE_ROW) {
       return {false, false, 0, {}, "name-taken"};
     }
   }
@@ -2073,19 +365,17 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
   {
     // Only an unset name can be committed; a concurrent writer's value is
     // preserved instead of overwritten.
-    Statement update(db_, "UPDATE profiles SET name=?1,version=version+1 "
-                          "WHERE account=?2 AND name IS NULL");
-    update.text(db_, 1, value);
-    update.text(db_, 2, token);
-    update.step(db_);
+    run(db_,
+        "UPDATE profiles SET name=?1,version=version+1 "
+        "WHERE account=?2 AND name IS NULL",
+        value, token);
     if (sqlite3_changes(db_) != 1) {
       return {false, false, 0, {}, "name-permanent"};
     }
   }
   {
-    Statement read(db_, "SELECT version FROM profiles WHERE account=?1");
-    read.text(db_, 1, token);
-    read.step(db_);
+    Statement read(db_, "SELECT version FROM profiles WHERE account=?1", token);
+    read.step();
     version = sqlite3_column_int64(read.value, 0);
   }
   transaction.commit();
@@ -2094,449 +384,10 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
 
 std::uint64_t Guests::profile_version(const std::string& token) const {
   std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT version FROM profiles WHERE account=?1");
-  select.text(db_, 1, token);
-  return select.step(db_) == SQLITE_ROW
+  Statement select(db_, "SELECT version FROM profiles WHERE account=?1", token);
+  return select.step() == SQLITE_ROW
              ? static_cast<std::uint64_t>(sqlite3_column_int64(select.value, 0))
              : 0;
 }
 
-std::uint64_t Guests::pickup_count() const {
-  std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT count(*) FROM pickup_operations");
-  select.step(db_);
-  return static_cast<std::uint64_t>(sqlite3_column_int64(select.value, 0));
-}
-
-std::vector<PickupOutbox> Guests::pending_pickups(const std::string& token,
-                                                  std::size_t limit,
-                                                  std::uint64_t after_version) const {
-  std::lock_guard lock(mutex_);
-  Statement select(db_, "SELECT p.drop_key,p.type,p.rarity,p.quantity,o.profile_version "
-                        "FROM pickup_outbox o CROSS JOIN pickup_operations p ON p.id=o.operation_id "
-                        "WHERE o.account=?1 AND o.delivered=0 AND o.profile_version>?3 "
-                        "ORDER BY o.profile_version LIMIT ?2");
-  select.text(db_, 1, token);
-  select.integer(db_, 2, static_cast<std::int64_t>(std::min<std::size_t>(limit, 1024)));
-  select.integer(db_, 3, static_cast<std::int64_t>(after_version));
-  std::vector<PickupOutbox> result;
-  while (select.step(db_) == SQLITE_ROW) {
-    result.push_back({column_text(select.value, 0),
-                      static_cast<std::uint32_t>(sqlite3_column_int64(select.value, 1)),
-                      sqlite3_column_int(select.value, 2), sqlite3_column_int64(select.value, 3),
-                      static_cast<std::uint64_t>(sqlite3_column_int64(select.value, 4))});
-  }
-  return result;
-}
-
-bool Guests::acknowledge_pickups_through(const std::string& token, std::uint64_t version) {
-  std::lock_guard lock(mutex_);
-  Statement update(db_, "UPDATE pickup_outbox SET delivered=1 WHERE operation_id IN ("
-                        "SELECT operation_id FROM pickup_outbox WHERE account=?1 AND delivered=0 "
-                        "AND profile_version<=?2 ORDER BY profile_version LIMIT 128)");
-  update.text(db_, 1, token);
-  update.integer(db_, 2, static_cast<std::int64_t>(version));
-  update.step(db_);
-  return sqlite3_changes(db_) == 128;
-}
-
-void Guests::acknowledge_pickup(const std::string& token, const std::string& drop_key) {
-  std::lock_guard lock(mutex_);
-  Statement update(db_, "UPDATE pickup_outbox SET delivered=1 WHERE operation_id IN("
-                        "SELECT id FROM pickup_operations WHERE account=?1 AND drop_key=?2)");
-  update.text(db_, 1, token);
-  update.text(db_, 2, drop_key);
-  update.step(db_);
-}
-
-std::optional<WorldProgress> Guests::world_progress(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  Statement query(
-      db_, "SELECT map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible "
-           "FROM world_progress WHERE account=?1");
-  query.text(db_, 1, token);
-  if (query.step(db_) != SQLITE_ROW) {
-    return std::nullopt;
-  }
-  return WorldProgress{column_text(query.value, 0),
-                       column_text(query.value, 1),
-                       column_text(query.value, 2),
-                       sqlite3_column_int(query.value, 3),
-                       static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 4)),
-                       static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 5)),
-                       sqlite3_column_int(query.value, 6) != 0};
-}
-std::vector<std::string> Guests::visited_maps(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT map_id FROM visited_maps WHERE account=?1 ORDER BY map_id");
-  query.text(db_, 1, token);
-  std::vector<std::string> result;
-  while (query.step(db_) == SQLITE_ROW) {
-    result.push_back(column_text(query.value, 0));
-  }
-  return result;
-}
-void Guests::save_world_progress(const std::string& token, const WorldProgress& progress) {
-  if (!bounded_text(progress.map_id, 64) || progress.checkpoint_map.size() > 64 ||
-      progress.checkpoint_id.size() > 128 || progress.tier < 0 ||
-      progress.last_touched > 9223372036854775807ULL ||
-      progress.death_count > 9223372036854775807ULL) {
-    throw std::invalid_argument("Invalid world progress");
-  }
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  Statement visit(db_, "INSERT INTO visited_maps(account,map_id) VALUES(?1,?2) ON CONFLICT DO NOTHING");
-  visit.text(db_, 1, token);
-  visit.text(db_, 2, progress.map_id);
-  visit.step(db_);
-  if (sqlite3_changes(db_) != 0) {
-    Statement version(db_, "UPDATE profiles SET version=version+1 WHERE account=?1 "
-                           "AND version<9223372036854775807");
-    version.text(db_, 1, token);
-    version.step(db_);
-    if (sqlite3_changes(db_) != 1) throw std::runtime_error("Profile version exhausted");
-  }
-  Statement update(
-      db_,
-      "INSERT INTO world_progress(account,map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible) "
-      "VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(account) DO UPDATE SET "
-      "map_id=excluded.map_id,checkpoint_map=excluded.checkpoint_map,checkpoint_id=excluded.checkpoint_id,"
-      "tier=excluded.tier,last_touched=excluded.last_touched,death_count=excluded.death_count,eligible=excluded.eligible");
-  update.text(db_, 1, token);
-  update.text(db_, 2, progress.map_id);
-  update.text(db_, 3, progress.checkpoint_map);
-  update.text(db_, 4, progress.checkpoint_id);
-  update.integer(db_, 5, progress.tier);
-  update.integer(db_, 6, static_cast<std::int64_t>(progress.last_touched));
-  update.integer(db_, 7, static_cast<std::int64_t>(progress.death_count));
-  update.integer(db_, 8, progress.eligible);
-  update.step(db_);
-  transaction.commit();
-}
-
-namespace {
-std::string member_guild(sqlite3* db, const std::string& account) {
-  Statement query(db, "SELECT guild_id FROM guild_members WHERE account=?1");
-  query.text(db, 1, account);
-  return query.step(db) == SQLITE_ROW ? column_text(query.value, 0) : std::string{};
-}
-std::optional<Guild> read_guild(sqlite3* db, const std::string& id) {
-  if (id.empty()) {
-    return std::nullopt;
-  }
-  Statement query(db, "SELECT id,name,tag,motd,leader FROM guilds WHERE id=?1");
-  query.text(db, 1, id);
-  if (query.step(db) != SQLITE_ROW) return std::nullopt;
-  Guild result{column_text(query.value, 0), column_text(query.value, 1),
-               column_text(query.value, 2), column_text(query.value, 3),
-               column_text(query.value, 4), {}};
-  Statement members(db, "SELECT p.account,p.name,p.experience FROM guild_members m "
-                        "JOIN profiles p ON p.account=m.account WHERE m.guild_id=?1 "
-                        "ORDER BY (p.account=(SELECT leader FROM guilds WHERE id=?1)) DESC,p.account");
-  members.text(db, 1, id);
-  while (members.step(db) == SQLITE_ROW) {
-    result.members.push_back({column_text(members.value, 0), column_text(members.value, 1),
-                              sqlite3_column_int64(members.value, 2)});
-  }
-  return result;
-}
-std::optional<std::string> social_name(sqlite3* db, const std::string& account) {
-  Statement query(db, "SELECT name FROM profiles WHERE account=?1");
-  query.text(db, 1, account);
-  if (query.step(db) != SQLITE_ROW) return std::nullopt;
-  return column_text(query.value, 0);
-}
-std::int64_t social_now(sqlite3* db) {
-  Statement query(db, "SELECT CAST(strftime('%s','now') AS INTEGER)");
-  query.step(db);
-  return sqlite3_column_int64(query.value, 0);
-}
-bool valid_guild_tag(const std::string& tag) {
-  return tag.size() >= 2 && tag.size() <= 4 &&
-         std::all_of(tag.begin(), tag.end(), [](unsigned char ch) {
-           return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-                  (ch >= '0' && ch <= '9');
-         });
-}
-bool valid_motd(const std::string& text) {
-  if (text.size() > 1024) return false;
-  std::size_t characters{};
-  for (std::size_t i = 0; i < text.size();) {
-    const auto first = static_cast<unsigned char>(text[i++]);
-    std::uint32_t value{};
-    unsigned continuation{};
-    if (first < 0x80) {
-      if ((first < 0x20 && first != '\n') || first == 0x7f) return false;
-      value = first;
-    } else if (first >= 0xc2 && first <= 0xdf) {
-      value = first & 0x1f; continuation = 1;
-    } else if (first >= 0xe0 && first <= 0xef) {
-      value = first & 0x0f; continuation = 2;
-    } else if (first >= 0xf0 && first <= 0xf4) {
-      value = first & 0x07; continuation = 3;
-    } else {
-      return false;
-    }
-    const auto width = continuation;
-    while (continuation--) {
-      if (i == text.size()) return false;
-      const auto next = static_cast<unsigned char>(text[i++]);
-      if ((next & 0xc0) != 0x80) return false;
-      value = (value << 6) | (next & 0x3f);
-    }
-    if ((width == 2 && value < 0x800) || (width == 3 && value < 0x10000) ||
-        (value >= 0xd800 && value <= 0xdfff) || value > 0x10ffff || ++characters > 256) {
-      return false;
-    }
-  }
-  return true;
-}
-// A local storage bound, not a reconstruction of the official guild capacity.
-constexpr std::size_t social_storage_limit = 1024;
-constexpr std::size_t guild_member_limit = 100;  // Frozen native guild roster capacity.
-}
-
-std::optional<std::string> Guests::account_by_name(const std::string& value) const {
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT account FROM profiles WHERE name=?1 COLLATE NOCASE");
-  query.text(db_, 1, value);
-  if (query.step(db_) != SQLITE_ROW) return std::nullopt;
-  return column_text(query.value, 0);
-}
-std::optional<std::string> Guests::account_by_public_id(const std::string& id) const {
-  if (id.size() != 64 || id.find_first_not_of("0123456789abcdef") != std::string::npos) {
-    return std::nullopt;
-  }
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT account FROM profiles ORDER BY account");
-  while (query.step(db_) == SQLITE_ROW) {
-    auto account = column_text(query.value, 0);
-    if (core::sha256_hex("passkey-user/1:" + account) == id) return account;
-  }
-  return std::nullopt;
-}
-PublishProfiles Guests::publish_profiles(std::span<const std::string> accounts) const {
-  PublishProfiles profiles;
-  if (accounts.empty()) return profiles;
-  std::lock_guard lock(mutex_);
-  // Hold the WAL read lock once per batch. Release it before world projection
-  // or any transfer writes, and share a single roster among guild members.
-  Transaction snapshot(db_, Transaction::Mode::read);
-  Statement query(db_, "SELECT p.version,m.guild_id,g.tag,g.name FROM profiles p "
-                       "LEFT JOIN guild_members m ON m.account=p.account "
-                       "LEFT JOIN guild_invites i ON i.account=p.account AND "
-                       "i.expires_at>CAST(strftime('%s','now') AS INTEGER) "
-                       "LEFT JOIN guilds g ON g.id=i.guild_id WHERE p.account=?1");
-  std::map<std::string, std::shared_ptr<const Guild>> guilds;
-  for (const auto& account : accounts) {
-    auto& profile = profiles[account];
-    query.text(db_, 1, account);
-    if (query.step(db_) == SQLITE_ROW) {
-      profile.version = static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 0));
-      if (const auto id = column_text(query.value, 1); !id.empty()) {
-        auto [it, inserted] = guilds.try_emplace(id);
-        if (inserted) {
-          if (auto guild = read_guild(db_, id)) it->second = std::make_shared<Guild>(std::move(*guild));
-        }
-        profile.guild = it->second;
-      }
-      profile.invite_tag = column_text(query.value, 2);
-      profile.invite_name = column_text(query.value, 3);
-    }
-    check(sqlite3_reset(query.value), db_);
-  }
-  snapshot.commit();
-  return profiles;
-}
-std::optional<Guild> Guests::guild(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  return read_guild(db_, member_guild(db_, token));
-}
-std::string Guests::guild_tag(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT g.tag FROM guild_members m JOIN guilds g ON g.id=m.guild_id "
-                       "WHERE m.account=?1");
-  query.text(db_, 1, token);
-  return query.step(db_) == SQLITE_ROW ? column_text(query.value, 0) : std::string{};
-}
-std::uint64_t Guests::guild_revision() const {
-  std::lock_guard lock(mutex_);
-  return guild_revision_;
-}
-std::optional<Guild> Guests::guild_invite(const std::string& token) const {
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT guild_id FROM guild_invites WHERE account=?1 AND "
-                       "expires_at>CAST(strftime('%s','now') AS INTEGER)");
-  query.text(db_, 1, token);
-  if (query.step(db_) != SQLITE_ROW) return std::nullopt;
-  return read_guild(db_, column_text(query.value, 0));
-}
-SocialResult Guests::create_guild(const std::string& actor, const std::string& name_value,
-                                  const std::string& tag) {
-  if (!valid_nickname(name_value)) return {false, "invalid-guild-name"};
-  if (!valid_guild_tag(tag)) return {false, "invalid-guild-tag"};
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  const auto actor_name = social_name(db_, actor);
-  if (!actor_name) return {false, "unknown-account"};
-  if (actor_name->empty()) return {false, "name-required"};
-  if (!member_guild(db_, actor).empty()) return {false, "already-in-guild"};
-  Statement taken(db_, "SELECT id FROM guilds WHERE tag=?1 COLLATE NOCASE");
-  taken.text(db_, 1, tag);
-  if (taken.step(db_) == SQLITE_ROW) return {false, "guild-tag-taken"};
-  const auto id = random_token();
-  Statement create(db_, "INSERT INTO guilds(id,name,tag,leader) VALUES(?1,?2,?3,?4)");
-  create.text(db_, 1, id); create.text(db_, 2, name_value);
-  create.text(db_, 3, tag); create.text(db_, 4, actor); create.step(db_);
-  Statement member(db_, "INSERT INTO guild_members(account,guild_id) VALUES(?1,?2)");
-  member.text(db_, 1, actor); member.text(db_, 2, id); member.step(db_);
-  Statement clear(db_, "DELETE FROM guild_invites WHERE account=?1");
-  clear.text(db_, 1, actor); clear.step(db_);
-  transaction.commit();
-  ++guild_revision_;
-  return {true, {}};
-}
-SocialResult Guests::invite_guild(const std::string& actor, const std::string& target,
-                                  std::int64_t lifetime_seconds) {
-  if (actor == target) return {false, "target-self"};
-  if (lifetime_seconds < 1 || lifetime_seconds > 86400) return {false, "invalid-invite-lifetime"};
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  const auto current = read_guild(db_, member_guild(db_, actor));
-  if (!current) return {false, "not-in-guild"};
-  if (current->leader != actor) return {false, "must-be-leader"};
-  if (current->members.size() >= guild_member_limit) return {false, "guild-full"};
-  const auto target_name = social_name(db_, target);
-  if (!target_name) return {false, "target-not-found"};
-  if (target_name->empty()) return {false, "name-required"};
-  if (!member_guild(db_, target).empty()) return {false, "already-in-guild"};
-  const auto now = social_now(db_);
-  Statement pending(db_, "SELECT expires_at FROM guild_invites WHERE account=?1");
-  pending.text(db_, 1, target);
-  if (pending.step(db_) == SQLITE_ROW && sqlite3_column_int64(pending.value, 0) > now) {
-    return {false, "pending-guild-invite"};
-  }
-  Statement invite(db_, "INSERT INTO guild_invites(account,guild_id,expires_at) VALUES(?1,?2,?3) "
-                        "ON CONFLICT(account) DO UPDATE SET guild_id=excluded.guild_id, "
-                        "expires_at=excluded.expires_at");
-  invite.text(db_, 1, target); invite.text(db_, 2, current->id);
-  invite.integer(db_, 3, now + lifetime_seconds); invite.step(db_);
-  transaction.commit();
-  return {true, {}};
-}
-SocialResult Guests::accept_guild(const std::string& actor) {
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  const auto actor_name = social_name(db_, actor);
-  if (!actor_name) return {false, "unknown-account"};
-  if (actor_name->empty()) return {false, "name-required"};
-  if (!member_guild(db_, actor).empty()) return {false, "already-in-guild"};
-  Statement invite(db_, "SELECT guild_id FROM guild_invites WHERE account=?1 AND "
-                        "expires_at>CAST(strftime('%s','now') AS INTEGER)");
-  invite.text(db_, 1, actor);
-  if (invite.step(db_) != SQLITE_ROW) return {false, "guild-invite-expired"};
-  const auto current = read_guild(db_, column_text(invite.value, 0));
-  if (!current) return {false, "guild-invite-expired"};
-  if (current->members.size() >= guild_member_limit) return {false, "guild-full"};
-  Statement member(db_, "INSERT INTO guild_members(account,guild_id) VALUES(?1,?2)");
-  member.text(db_, 1, actor); member.text(db_, 2, current->id); member.step(db_);
-  Statement clear(db_, "DELETE FROM guild_invites WHERE account=?1");
-  clear.text(db_, 1, actor); clear.step(db_);
-  transaction.commit();
-  ++guild_revision_;
-  return {true, {}};
-}
-SocialResult Guests::leave_guild(const std::string& actor) {
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  const auto current = read_guild(db_, member_guild(db_, actor));
-  if (!current) return {false, "not-in-guild"};
-  if (current->leader == actor) {
-    if (current->members.size() != 1) return {false, "leader-cannot-leave"};
-    Statement erase(db_, "DELETE FROM guilds WHERE id=?1");
-    erase.text(db_, 1, current->id); erase.step(db_);
-  } else {
-    Statement erase(db_, "DELETE FROM guild_members WHERE account=?1");
-    erase.text(db_, 1, actor); erase.step(db_);
-  }
-  transaction.commit();
-  ++guild_revision_;
-  return {true, {}};
-}
-SocialResult Guests::kick_guild(const std::string& actor, const std::string& target) {
-  if (actor == target) return {false, "guild-cannot-kick-self"};
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  const auto current = read_guild(db_, member_guild(db_, actor));
-  if (!current) return {false, "not-in-guild"};
-  if (current->leader != actor) return {false, "must-be-leader"};
-  if (member_guild(db_, target) != current->id) return {false, "target-not-in-guild"};
-  Statement erase(db_, "DELETE FROM guild_members WHERE account=?1");
-  erase.text(db_, 1, target); erase.step(db_);
-  transaction.commit();
-  ++guild_revision_;
-  return {true, {}};
-}
-SocialResult Guests::transfer_guild(const std::string& actor, const std::string& target) {
-  if (actor == target) return {false, "target-self"};
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  const auto current = read_guild(db_, member_guild(db_, actor));
-  if (!current) return {false, "not-in-guild"};
-  if (current->leader != actor) return {false, "must-be-leader"};
-  if (member_guild(db_, target) != current->id) return {false, "target-not-in-guild"};
-  Statement update(db_, "UPDATE guilds SET leader=?1 WHERE id=?2");
-  update.text(db_, 1, target); update.text(db_, 2, current->id); update.step(db_);
-  transaction.commit();
-  return {true, {}};
-}
-SocialResult Guests::set_guild_motd(const std::string& actor, const std::string& text) {
-  if (!valid_motd(text)) return {false, "invalid-guild-motd"};
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  const auto current = read_guild(db_, member_guild(db_, actor));
-  if (!current) return {false, "not-in-guild"};
-  if (current->leader != actor) return {false, "must-be-leader"};
-  Statement update(db_, "UPDATE guilds SET motd=?1 WHERE id=?2");
-  update.text(db_, 1, text); update.text(db_, 2, current->id); update.step(db_);
-  transaction.commit();
-  return {true, {}};
-}
-std::vector<std::string> Guests::blocked_accounts(const std::string& actor) const {
-  std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT target FROM blocked_accounts WHERE account=?1 ORDER BY target");
-  query.text(db_, 1, actor);
-  std::vector<std::string> result;
-  while (query.step(db_) == SQLITE_ROW) result.push_back(column_text(query.value, 0));
-  return result;
-}
-SocialResult Guests::set_blocked(const std::string& actor, const std::string& target, bool blocked) {
-  if (actor == target) return {false, "target-self"};
-  std::lock_guard lock(mutex_);
-  Transaction transaction(db_);
-  if (!social_name(db_, actor)) return {false, "unknown-account"};
-  if (!social_name(db_, target)) return {false, "target-not-found"};
-  if (blocked) {
-    Statement count(db_, "SELECT count(*) FROM blocked_accounts WHERE account=?1 AND target<>?2");
-    count.text(db_, 1, actor); count.text(db_, 2, target); count.step(db_);
-    if (sqlite3_column_int64(count.value, 0) >= static_cast<std::int64_t>(social_storage_limit)) {
-      return {false, "block-list-full"};
-    }
-    Statement insert(db_, "INSERT INTO blocked_accounts(account,target) VALUES(?1,?2) "
-                          "ON CONFLICT DO NOTHING");
-    insert.text(db_, 1, actor); insert.text(db_, 2, target); insert.step(db_);
-  } else {
-    Statement erase(db_, "DELETE FROM blocked_accounts WHERE account=?1 AND target=?2");
-    erase.text(db_, 1, actor); erase.text(db_, 2, target); erase.step(db_);
-    if (sqlite3_changes(db_) == 0) return {false, "blocked-player-not-found"};
-  }
-  transaction.commit();
-  return {true, {}};
-}
-std::size_t Guests::clear_blocks(const std::string& actor) {
-  std::lock_guard lock(mutex_);
-  Statement erase(db_, "DELETE FROM blocked_accounts WHERE account=?1");
-  erase.text(db_, 1, actor); erase.step(db_);
-  return static_cast<std::size_t>(sqlite3_changes(db_));
-}
 }  // namespace florr::store

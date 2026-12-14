@@ -1,0 +1,576 @@
+#include "world/world_instance.hpp"
+
+#include "world/petals/action.hpp"
+#include "world/combat_math.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace florr::world {
+
+namespace {
+// LOCAL-CHOICE: both wikis establish eventual despawn, but neither the export
+// nor these recordings identifies how long a dropped Uranium remains alive.
+constexpr double local_uranium_ground_seconds = 30.0;
+}  // namespace
+
+void WorldInstance::consume_petal(PetalAction& action, const char* cause) {
+  auto& slot = action.slot;
+  break_petal(slot.entity, cause);
+  slot.attack_timer = elapsed_ + slot.reload_seconds * action.life_stats.reload_multiplier;
+}
+
+void WorldInstance::apply_ability(PetalAction& action) {
+  auto& slot = action.slot;
+  const auto& behavior_value = action.behavior;
+  auto* body = action.body;
+  auto* value = action.value;
+  const auto* player = action.player;
+  auto* owner = action.owner;
+  switch (behavior_value.ability) {
+    case PetalAbility::heal_burst: {
+      return heal_burst(action);
+    }
+    case PetalAbility::projectile:
+    case PetalAbility::bouncing_projectile:
+    case PetalAbility::multi_projectile: {
+      return launch_petal(action);
+    }
+    case PetalAbility::web: {
+      if (!action.ready()) {
+        action.advance_orbit();
+        break;
+      }
+      // Garden-3: the existing petal flies radially away from its flower,
+      // retaining its orbit velocity. Mouse aim does not steer the launch.
+      // LOCAL-FIT: 2200 is the radial impulse fit, not a decoded constant.
+      const auto outward = core::normalized_or(body->position - owner->position,
+                                               {std::cos(slot.phase), std::sin(slot.phase)}, 1e-9);
+      value->velocity =
+          value->orbit_velocity * 1000 + outward * behavior_value.param("launchImpulse", 2200);
+      value->web_flight = true;
+      value->orbit = false;
+      record("web-launched", slot.entity, slot.owner_life, body->position, value->velocity.length(),
+             "petal-web");
+      break;
+    }
+    case PetalAbility::summon: {
+      return summon_from_petal(action);
+    }
+    case PetalAbility::teleport: {
+      if ((!player->attack && !player->defend) ||
+          slot.active_seconds + 1e-9 < slot.activation_seconds) {
+        action.advance_orbit();
+        break;
+      }
+      // Place the anchor on the ground and free the orbit slot.
+      record("petal-anchor", slot.entity, slot.owner_life, owner->position, 0, "ankh");
+      slot.placed = spawn_entity(EntityKind::petal, slot.name, owner->position, value->radius,
+                                 value->health, player->account, slot.owner_life);
+      {
+        auto& anchor = profiles_.at(slot.placed);
+        anchor.petal = slot.kind;
+        anchor.rarity = slot.rarity;
+        anchor.orbit = false;
+        anchor.lifetime = 0;
+        anchor.effect_radius = behavior_value.param("radius", 24);
+      }
+      erase_entity(slot.entity);
+      action.detach();
+      break;
+    }
+    case PetalAbility::radiation: {
+      action.advance_orbit();
+      if (slot.active_seconds + 1e-9 >= slot.activation_seconds) {
+        value->effect_radius = behavior_value.param("radius", 220);
+        if (player->attack || player->defend) {
+          // Attack or defend places the same native entity on the ground.
+          // Unlike Honey, Uranium frees the slot immediately: it can reload
+          // and deploy further copies, and survives removal from the loadout.
+          value->orbit = false;
+          value->orbit_velocity = {};
+          value->lifetime =
+              elapsed_ + behavior_value.param("groundLifetime", local_uranium_ground_seconds);
+          record("ground-petal", slot.entity, slot.owner_life, body->position, value->effect_radius,
+                 "uranium");
+          slot.placed = {};
+          action.detach();
+          slot.active_seconds = 0;
+        } else {
+          action.pass.radiation_sources.push_back(slot.entity);
+        }
+      }
+      break;
+    }
+    case PetalAbility::heal_aura: {
+      action.advance_orbit();
+      if (slot.kind == Petal::leaf || slot.kind == Petal::yucca || slot.kind == Petal::starfish) {
+        break;
+      }
+      double healing_seconds = action.dt;
+      if (slot.kind == Petal::totem) {
+        healing_seconds = 0;
+        for (const double expiry : value->healing_stack_expiry) {
+          healing_seconds += std::clamp(expiry - (elapsed_ - action.dt), 0.0, action.dt);
+        }
+        std::erase_if(value->healing_stack_expiry,
+                      [&](double expiry) { return expiry <= elapsed_ + 1e-9; });
+        value->petal_counter = static_cast<double>(value->healing_stack_expiry.size());
+        if (healing_seconds <= 0) {
+          break;
+        }
+      }
+      // Tooltip healing is a per-second rate, including the non-linear
+      // Ultra+ scaling exported by the frozen client. Integrate actual time;
+      // the old quarter-strength pulse also ignored the petal's rarity.
+      {
+        const double radius = behavior_value.param("radius", 200);
+        const double heal = rarity_attribute(action.rules, "heal_per_second",
+                                             behavior_value.param("healPerSecond", slot.heal)) *
+                            healing_seconds;
+        for (const auto& [account, other] : players_.records()) {
+          (void)account;
+          if (other.phase != sim::PlayerPhase::alive) {
+            continue;
+          }
+          // Only Monstera shares this passive healing with nearby flowers.
+          if (slot.kind != Petal::monstera && other.life != slot.owner_life) {
+            continue;
+          }
+          const auto* other_body = store_.find(other.body);
+          const auto* other_profile = profile(other.body);
+          if (!other_body || !other_profile) {
+            continue;
+          }
+          if ((other_body->position - owner->position).length() > radius) {
+            continue;
+          }
+          if (other_profile->health >= other_profile->max_health &&
+              (slot.kind != Petal::totem || action.life_stats.shield_conversion <= 0)) {
+            continue;
+          }
+          // Basil boosts its owner's healing; Medic also applies to allies.
+          const double heal_multiplier = other.life == slot.owner_life
+                                             ? action.life_stats.heal_multiplier
+                                             : action.talents.medic;
+          pending_health_.push_back({other.body, slot.entity, player->account, slot.owner_life,
+                                     heal * heal_multiplier, DamageKind::true_damage,
+                                     "petal-heal-aura"});
+        }
+      }
+      break;
+    }
+    case PetalAbility::debuff_aura: {
+      action.advance_orbit();
+      if (slot.kind == Petal::honey) {
+        if (action.ready()) {
+          // Keep the original native petal entity at its drop position. Mob
+          // targeting reads this ground Honey instead of taunting the flower.
+          value->orbit = false;
+          value->effect_radius = behavior_value.param("radius", 220.0);
+          value->lifetime = 0;
+          slot.placed = slot.entity;
+          action.detach();
+          record("ground-petal", slot.placed, slot.owner_life, body->position, value->effect_radius,
+                 "honey");
+        }
+        break;
+      }
+      if (slot.kind == Petal::poo) {
+        // Poo reduces its owner's detection range through derived stats.
+        // Emitting a taunt here inverted its documented effect.
+        break;
+      }
+      if (slot.active_seconds + 1e-9 >= slot.activation_seconds && elapsed_ >= slot.attack_timer) {
+        provoke_mobs(slot.entity, player->account, slot.owner_life, body->position,
+                     rarity_attribute(action.rules, "radius", behavior_value.param("radius", 300)),
+                     true);
+        slot.attack_timer = elapsed_ + 1.0;
+      }
+      break;
+    }
+    case PetalAbility::knockback: {
+      action.advance_orbit();
+      // Sewers' nine four-Bubble bursts fit 1400 units/s per petal, using
+      // the preceding flower/petal endpoints. Sum before integration so
+      // opposing Bubbles cancel and slot order cannot change the direction.
+      const bool bubble = slot.kind == Petal::bubble || slot.kind == Petal::magic_bubble;
+      if (bubble && player->defend && slot.active_seconds + 1e-9 >= slot.activation_seconds) {
+        const auto orbit_outward = core::Vec2{std::cos(slot.phase), std::sin(slot.phase)};
+        const auto outward =
+            core::normalized_or(value->previous_position - action.owner_profile->previous_position,
+                                orbit_outward, 1e-9);
+        const auto direction =
+            slot.kind == Petal::magic_bubble
+                ? core::normalized_or(
+                      owner->position - action.owner_profile->previous_position,
+                      player->aimDistance > 1e-3
+                          ? core::Vec2{std::cos(player->aimAngle), std::sin(player->aimAngle)}
+                          : core::Vec2{},
+                      1e-9)
+                : outward * -1;
+        const double speed = behavior_value.param("propelSpeed", 1400);
+        action.pass.bubble_impulses[slot.owner_life] += direction * speed;
+        record("petal-propel", slot.entity, slot.owner_life, owner->position, speed, "bubble");
+        consume_petal(action, "petal-propel");
+      }
+      break;
+    }
+    case PetalAbility::block: {
+      action.advance_orbit();
+      if (slot.kind == Petal::shovel && player->defend &&
+          slot.active_seconds + 1e-9 >= slot.activation_seconds) {
+        const double seconds = behavior_value.param("burrowSeconds", 2.0);
+        // Ground petals deploy before the flower retracts its orbit. Commit
+        // burrowing after this pass so equipped-slot order cannot suppress
+        // a ready Uranium's simultaneous defensive deployment.
+        action.pass.pending_burrows[slot.owner_life] =
+            std::max(action.pass.pending_burrows[slot.owner_life], elapsed_ + seconds);
+        record("petal-burrow", slot.entity, slot.owner_life, owner->position, seconds, "shovel");
+        consume_petal(action, "petal-burrow");
+      }
+      break;
+    }
+    case PetalAbility::revive: {
+      // Yggdrasil acts on a fallen flower; it never cancels its owner's death.
+      // The original client already renders the petal, corpse and new life.
+      if (map_->map_id() == "hel" || slot.active_seconds + 1e-9 < slot.activation_seconds) {
+        action.advance_orbit();
+        break;
+      }
+      const sim::PlayerRecord* fallen = nullptr;
+      double nearest = behavior_value.param("searchRadius", 220);
+      for (const auto& [account, other] : players_.records()) {
+        if (other.phase != sim::PlayerPhase::dead || !other.controller.valid() ||
+            unrevivable_until_[account] > elapsed_) {
+          continue;
+        }
+        const auto* corpse = store_.find(other.body);
+        if (!corpse) {
+          continue;
+        }
+        const double distance = (corpse->position - owner->position).length();
+        if (distance < nearest) {
+          nearest = distance;
+          fallen = &other;
+        }
+      }
+      const auto* corpse = fallen ? store_.find(fallen->body) : nullptr;
+      if (!corpse) {
+        action.advance_orbit();
+        break;
+      }
+      if ((corpse->position - body->position).length() > 50) {
+        body->position += core::normalized_or(corpse->position - body->position, {1, 0}, 1e-9) *
+                          std::min(300 * action.dt, (corpse->position - body->position).length());
+        break;
+      }
+      rescue_queue_.push_back({player->controller, player->life, fallen->life,
+                               rarity_attribute(action.rules, "unrevivable_duration", 600)});
+      consume_petal(action, "yggdrasil-rescue");
+      break;
+    }
+    case PetalAbility::contact:
+    case PetalAbility::lightning:
+    case PetalAbility::poison:
+    case PetalAbility::armor:
+    case PetalAbility::absorb:
+    case PetalAbility::reflect:
+    case PetalAbility::undead:
+    case PetalAbility::mana: {
+      return update_contact_petal(action);
+    }
+    case PetalAbility::buff:
+    case PetalAbility::transform:
+    case PetalAbility::passive:
+    case PetalAbility::explode_on_break:
+      if (slot.kind == Petal::moon) {
+        // The Moon is an orbit anchor: it stays where it was placed.
+        break;
+      }
+      action.advance_orbit();
+      if (slot.kind == Petal::compass) {
+        // Compass is the observed petal whose native angle field carries a
+        // needle heading. Broken rarities never acquire a tracking target.
+        if (client_rarity(slot.rarity) < client_rarity(Rarity::ultra)) {
+          break;
+        }
+        const sim::Body* magnet = nullptr;
+        if (slot.rarity == Rarity::ultra) {
+          // LOCAL-CHOICE: the magnetic interference radius is undocumented.
+          double nearest = behavior_value.param("magnetRange", 400.0);
+          action.pass.targets.query(core::aabb_around(owner->position, nearest),
+                                    action.pass.nearby_targets);
+          for (const auto other_slot : action.pass.nearby_targets) {
+            const auto* other = store_.find_slot(other_slot);
+            if (!other) {
+              continue;
+            }
+            const auto* candidate = profile(other->id);
+            if (!candidate || !other->alive || candidate->petal != Petal::magnet ||
+                candidate->health <= 0) {
+              continue;
+            }
+            const double distance = (other->position - owner->position).length();
+            if (distance < nearest) {
+              nearest = distance;
+              magnet = other;
+            }
+          }
+        }
+        if (magnet) {
+          body->facing = core::normalized_or(magnet->position - body->position, body->facing, 1e-9);
+          break;
+        }
+        if (slot.active_seconds + 1e-9 < slot.activation_seconds ||
+            elapsed_ + 1e-9 < slot.ability_timer) {
+          break;
+        }
+        const sim::Body* target = nullptr;
+        double nearest = std::numeric_limits<double>::max();
+        for (const auto& other : store_.snapshot()) {
+          const auto* candidate = profile(other.id);
+          if (!candidate || !other.alive || !is_hostile_mob_body(*candidate) ||
+              !(client_rarity(candidate->rarity) >= client_rarity(Rarity::super) ||
+                (client_rarity(slot.rarity) >= client_rarity(Rarity::eternal) &&
+                 candidate->mob == Mob::square))) {
+            continue;
+          }
+          const double distance = (other.position - owner->position).length();
+          if (distance < nearest) {
+            nearest = distance;
+            target = store_.find(other.id);
+          }
+        }
+        if (target) {
+          body->facing =
+              core::normalized_or(target->position - owner->position, body->facing, 1e-9);
+        } else {
+          const double angle = tau * rng_.unit(core::RngStream::effects);
+          body->facing = {std::cos(angle), std::sin(angle)};
+        }
+        slot.ability_timer = elapsed_ + std::max(0.001, slot.activation_seconds);
+        break;
+      }
+      body->facing = {std::cos(slot.phase), std::sin(slot.phase)};
+      break;
+  }
+}
+
+void WorldInstance::heal_burst(PetalAction& action) {
+  auto& slot = action.slot;
+  const auto& behavior_value = action.behavior;
+  auto* body = action.body;
+  auto* value = action.value;
+  const auto* player = action.player;
+  auto* owner = action.owner;
+  if (slot.kind == Petal::fang) {
+    // Fang heals from successful enemy damage in the contact pipeline;
+    // it never leaves its orbit to chase an injured flower.
+    action.advance_orbit();
+    return;
+  }
+  // Account for heals already queued this tick so surplus Roses return
+  // to orbit instead of all being consumed by the same small wound.
+  const auto missing_health = [&](core::EntityId target, const EntityProfile& target_profile) {
+    double health = target_profile.health;
+    for (const auto& change : pending_health_) {
+      if (change.target == target && change.amount > 0) {
+        health += change.amount * std::clamp(1.0 - target_profile.status.heal_reduction, 0.0, 1.0);
+      }
+    }
+    return std::max(0.0, target_profile.max_health - health);
+  };
+  const double windup = slot.activation_seconds;
+  if (slot.active_seconds + 1e-9 < windup) {
+    action.advance_orbit();
+    return;
+  }
+  core::EntityId heal_target;
+  double missing = missing_health(player->body, *action.owner_profile);
+  if (missing > 0) {
+    heal_target = player->body;
+  }
+  const double radius = behavior_value.param("searchRadius", 220);
+  if (!heal_target.valid() && map_->map_id() != "hel" && map_->map_id() != "rift" &&
+      !(flower_appearance(slot.owner_life) & 512u)) {
+    for (const auto& [account, other] : players_.records()) {
+      (void)account;
+      if (other.phase != sim::PlayerPhase::alive || other.life == slot.owner_life) {
+        continue;
+      }
+      const auto* other_body = store_.find(other.body);
+      if (!other_body || (other_body->position - owner->position).length() > radius) {
+        continue;
+      }
+      const auto* other_profile = profile(other.body);
+      if (!other_profile || other_profile->health >= other_profile->max_health) {
+        continue;
+      }
+      const double current_missing = missing_health(other.body, *other_profile);
+      // Appearance scans equipped slots. Only a better candidate needs
+      // the Corruption check, after range and pending heals are known.
+      if (current_missing > missing && !(flower_appearance(other.life) & 512u)) {
+        missing = current_missing;
+        heal_target = other.body;
+      }
+    }
+  }
+  if (!heal_target.valid()) {
+    action.advance_orbit();
+    return;
+  }
+  const auto* target_body = store_.find(heal_target);
+  const auto* target_profile_value = profile(heal_target);
+  if (!target_body || !target_profile_value) {
+    return;
+  }
+  const double contact_radius = target_profile_value->radius + value->radius + 2;
+  const auto before = body->position;
+  body->position =
+      advance_orbit_spring(body->position, target_body->position, value->orbit_velocity, action.dt);
+  const auto travel = body->position - before;
+  const double fraction =
+      travel.squared_length() > 1e-9
+          ? std::clamp((target_body->position - before).dot(travel) / travel.squared_length(), 0.0,
+                       1.0)
+          : 0;
+  if ((target_body->position - (before + travel * fraction)).length() > contact_radius) {
+    body->facing = core::normalized_or(target_body->position - body->position, body->facing, 1e-9);
+    return;
+  }
+  auto* target_profile = profile(heal_target);
+  if (!target_profile || target_profile->health >= target_profile->max_health) {
+    return;
+  }
+  // Basil only boosts its own flower's healing received. Medic still
+  // applies when an equipped Rose/Dahlia heals another flower.
+  const double heal = slot.heal * (heal_target == player->body ? action.life_stats.heal_multiplier
+                                                               : action.talents.medic);
+  if (heal > 0) {
+    pending_health_.push_back({heal_target, slot.entity, player->account, slot.owner_life, heal,
+                               DamageKind::true_damage, "petal-heal"});
+    record("petal-heal", slot.entity, slot.owner_life, body->position, heal);
+  }
+  consume_petal(action, "petal-heal");
+}
+
+void WorldInstance::update_contact_petal(PetalAction& action) {
+  auto& slot = action.slot;
+  const auto& behavior_value = action.behavior;
+  auto* body = action.body;
+  auto* value = action.value;
+  const auto* player = action.player;
+  auto* owner = action.owner;
+  if (slot.kind == Petal::laser) {
+    // The native angle uses the preceding petal and flower endpoints,
+    // rather than the phase or the newly integrated orbit position.
+    body->facing = core::normalized_or(body->position - action.owner_profile->previous_position,
+                                       body->facing, 1e-9);
+    action.advance_orbit();
+    action.pass.laser_sources.push_back(slot.entity);
+    return;
+  }
+  if (slot.kind == Petal::pollen) {
+    if (action.ready()) {
+      body->position = action.orbit_target;
+      value->orbit = false;
+      value->orbit_velocity = {};
+      value->previous_position = body->position;
+      value->lifetime = elapsed_ + behavior_value.param("groundLifetime", 5);
+      record("ground-petal", slot.entity, slot.owner_life, body->position, value->radius, "pollen");
+      slot.placed = {};
+      action.detach();
+      slot.active_seconds = 0;
+    } else {
+      action.advance_orbit();
+    }
+    return;
+  }
+  if (slot.kind == Petal::magic_eye) {
+    if (player->attack && slot.active_seconds + 1e-9 >= slot.activation_seconds &&
+        elapsed_ + 1e-9 >= slot.ability_timer && mana_[slot.owner_life] > 1e-9) {
+      const double cost = mana_[slot.owner_life] * 0.5;
+      if (spawn_lightning(slot.entity, player->account, slot.owner_life, owner->position,
+                          cost * rarity_attribute(action.rules, "lightning_per_mana", 0) *
+                              action.life_stats.damage_multiplier,
+                          static_cast<int>(rarity_attribute(action.rules, "bounces", 7)),
+                          behavior_value.param("range", 600), 0.3)) {
+        spend_mana(slot, cost, "magic-eye");
+        slot.ability_timer = elapsed_ + slot.activation_seconds;
+      }
+    }
+    return;
+  }
+  if (slot.kind == Petal::shell) {
+    if (slot.active_seconds + 1e-9 < slot.activation_seconds) {
+      action.advance_orbit();
+      return;
+    }
+    core::EntityId recipient = player->body;
+    double lowest_shield = action.owner_profile->status.shield;
+    // LOCAL-CHOICE: select an ally with less shield within the existing
+    // healing search range; the wiki does not specify recipient priority.
+    const double search_radius = behavior_value.param("searchRadius", 220.0);
+    for (const auto& [account, ally] : players_.records()) {
+      (void)account;
+      const auto* ally_body = store_.find(ally.body);
+      const auto* ally_profile = profile(ally.body);
+      if (ally.phase == sim::PlayerPhase::alive && ally_body && ally_profile &&
+          ally_profile->status.burrow_until <= elapsed_ &&
+          (ally_body->position - owner->position).length() < search_radius &&
+          ally_profile->status.shield < lowest_shield) {
+        lowest_shield = ally_profile->status.shield;
+        recipient = ally.body;
+      }
+    }
+    const auto* recipient_body = store_.find(recipient);
+    auto* recipient_profile = profile(recipient);
+    if (!recipient_body || !recipient_profile) {
+      return;
+    }
+    const auto offset = recipient_body->position - body->position;
+    if (offset.length() > recipient_profile->radius + value->radius + 2) {
+      const auto heading = core::normalized_or(offset, {1, 0}, 1e-9);
+      body->position +=
+          heading *
+          std::min(offset.length(), action.dt * behavior_value.param("approachSpeed", 300.0));
+      return;
+    }
+    const double shield = rarity_attribute(action.rules, "shield", 0);
+    recipient_profile->status.shield += shield;
+    recipient_profile->status.shield_max =
+        std::max(recipient_profile->status.shield_max, recipient_profile->status.shield);
+    record("petal-shield", slot.entity, slot.owner_life, body->position, shield, "shell",
+           recipient);
+    consume_petal(action, "shell-shield");
+    return;
+  }
+  if (slot.kind != Petal::orb) {
+    action.advance_orbit();
+    return;
+  }
+  const auto current_stats = player_stats(slot.owner_life);
+  auto& mana = mana_[slot.owner_life];
+  if (slot.active_seconds + 1e-9 < slot.activation_seconds || current_stats.max_mana <= 0 ||
+      mana + 1e-9 >= current_stats.max_mana) {
+    action.advance_orbit();
+    return;
+  }
+  const auto to_owner = owner->position - body->position;
+  if (to_owner.length() > action.owner_profile->radius + value->radius + 2) {
+    const auto heading = core::normalized_or(to_owner, {1, 0}, 1e-9);
+    body->position =
+        advance_orbit_spring(body->position, owner->position, value->orbit_velocity, action.dt);
+    body->facing = heading;
+    return;
+  }
+  const double gain =
+      std::min(rarity_attribute(action.rules, "mana", 0), current_stats.max_mana - mana);
+  mana += gain;
+  record("mana-grant", slot.entity, slot.owner_life, body->position, gain, "orb");
+  consume_petal(action, "orb");
+}
+
+}  // namespace florr::world

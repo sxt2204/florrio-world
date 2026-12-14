@@ -1,0 +1,127 @@
+#include "world/world_instance.hpp"
+#include "world/combat_math.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+namespace florr::world {
+
+const EntityProfile* WorldInstance::profile(core::EntityId id) const {
+  return profiles_.find(id);
+}
+
+EntityProfile* WorldInstance::profile(core::EntityId id) {
+  return profiles_.find(id);
+}
+
+core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, core::Vec2 position,
+                                           double radius, double health, core::AccountId owner,
+                                           core::LifeId owner_life) {
+  if (!position.finite() || !(radius > 0) || !(health >= 0) || !std::isfinite(radius) ||
+      !std::isfinite(health) || store_.size() >= maximum_entities) {
+    throw std::invalid_argument("Invalid or saturated world entity spawn");
+  }
+  const auto entity = store_.insert(owner_life.valid() ? owner_life : lives_.next(), position);
+  interest_index_state_ = InterestIndex::unavailable;
+  EntityProfile value;
+  value.kind = kind;
+  value.name = std::move(name);
+  value.radius = radius;
+  value.display_radius = radius;
+  value.health = health;
+  value.max_health = health;
+  value.owner = owner;
+  value.owner_life = owner_life;
+  value.previous_position = position;
+  profiles_[entity] = std::move(value);
+  refresh_entity_query(entity);
+  if (owner_life.valid()) {
+    lives_.observe(owner_life);
+  }
+  return entity;
+}
+
+bool WorldInstance::erase_entity(core::EntityId entity) {
+  if (auto* found = mob_brains_.find(entity)) {
+    const auto cogwheels = found->cogwheels;
+    for (const auto cog : cogwheels) {
+      erase_entity(cog);
+    }
+  }
+  if (const auto* value = profile(entity);
+      value && value->petal == Petal::cog && value->projectile_source.valid()) {
+    if (auto* parent = mob_brains_.find(value->projectile_source)) {
+      for (std::size_t index = 0; index < parent->cogwheels.size(); ++index) {
+        if (parent->cogwheels[index] != entity) {
+          continue;
+        }
+        parent->cogwheels[index] = {};
+        const auto* rules = definition_for_rarity(Petal::cog, value->rarity);
+        parent->cogwheel_reload_at[index] =
+            elapsed_ + (rules ? rules->reload_seconds.value_or(0) : 0);
+        break;
+      }
+    }
+  }
+  release_petal_effects(entity);
+  if (!store_.erase(entity)) {
+    return false;
+  }
+  refresh_entity_query(entity);
+  if (const auto* value = profile(entity);
+      value && value->kind == EntityKind::mob && value->owner.valid()) {
+    for (auto& slot : petal_slots_) {
+      if (std::erase(slot.summons, entity) == 0 || !slot.summons.empty() || !slot.behavior ||
+          slot.behavior->activation != PetalActivation::on_break) {
+        continue;
+      }
+      const auto* player = players_.find_life(slot.owner_life);
+      const double reload = player ? player_stats(player->life).reload_multiplier : 1;
+      slot.start_reload(slot.reload_seconds * reload);
+      slot.active_seconds = 0;
+    }
+  }
+  // A Silverfish can die during this tick's contact pass. Release its Garbage
+  // before projecting the snapshot so field44 never names a deleted carrier.
+  if (auto* carrier = mob_brains_.find(entity)) {
+    const auto child = carrier->carrying;
+    if (auto* value = profile(child); value && value->mob == Mob::garbage &&
+                                      value->projectile_attached &&
+                                      value->projectile_source == entity) {
+      value->projectile_attached = false;
+      value->projectile_source = {};
+      value->projectile_offset = {};
+      if (auto* carried = mob_brains_.find(child)) {
+        carried->carrier = {};
+      }
+    }
+  }
+  if (auto* brain = mob_brains_.find(entity)) {
+    if (auto* parent = mob_brains_.find(brain->summoner)) {
+      std::erase(parent->summons, entity);
+    }
+    mob_brains_.erase(entity);
+  }
+  interest_index_state_ = InterestIndex::unavailable;
+  if (const auto* found = profile(entity)) {
+    const auto& value = *found;
+    if (value.mob == Mob::termite_mound) {
+      termite_mound_ids_.erase(entity);
+    }
+    if (value.spawn_area) {
+      auto& slot = spawn_slots_.at(*value.spawn_area);
+      --slot.population;
+      slot.next_spawn =
+          std::max(slot.next_spawn, elapsed_ + mob_respawn_seconds + slot.area->extra_spawn_delay);
+    }
+    if (value.kind == EntityKind::drop) {
+      std::erase_if(drops_, [entity](const auto& drop) { return drop.entity == entity; });
+    }
+    profiles_.erase(entity);
+  }
+  return true;
+}
+
+}  // namespace florr::world

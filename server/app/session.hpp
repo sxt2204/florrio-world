@@ -24,6 +24,10 @@
 #include <vector>
 #include <utility>
 
+namespace florr::wire {
+struct ClientRequest;
+}
+
 namespace florr::app {
 class WorldRouter;
 class Session;
@@ -306,6 +310,15 @@ class Session {
   std::uint64_t connection_{};
   bool identified_{}, closed_{};
   std::uint64_t received_{}, sent_{};
+  Result identify(const Bytes& frame);
+  Result receive_receipt(const Bytes& frame);
+  Result receive_reliable(const Bytes& frame);
+  struct Feedback;
+  void handle_request(const wire::ClientRequest& request, Feedback& feedback);
+  void handle_input(const wire::ClientRequest& request);
+  void handle_passkey(const wire::ClientRequest& request, Feedback& feedback);
+  void handle_settings(const wire::ClientRequest& request, Feedback& feedback);
+  void handle_equipment(const wire::ClientRequest& request, Feedback& feedback);
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
   Bytes encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,

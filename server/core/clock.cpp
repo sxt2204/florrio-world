@@ -39,7 +39,6 @@ AdvanceResult FixedScheduler::advance(Nanoseconds now) {
   if (now < last_now_) {
     // A monotonic source that moves backwards is a bug or a host suspend with a
     // coarse clock. Re-baseline and never replay the interval as game time.
-    ++backward_jumps_;
     ++result.backward_jumps;
     last_now_ = now;
     return result;
@@ -51,10 +50,8 @@ AdvanceResult FixedScheduler::advance(Nanoseconds now) {
   const Nanoseconds applied = delta < cap ? delta : cap;
   if (delta > applied) {
     const Nanoseconds dropped = delta - applied;
-    ++resyncs_;
     result.resyncs = 1;
     result.discarded_steps = static_cast<std::uint64_t>(dropped / intervals_.simulation_step);
-    discarded_steps_ = saturating_add(discarded_steps_, result.discarded_steps);
   }
   accumulator_ += applied;
   const auto steps = static_cast<std::uint64_t>(accumulator_ / intervals_.simulation_step);
@@ -65,21 +62,15 @@ AdvanceResult FixedScheduler::advance(Nanoseconds now) {
   result.steps = static_cast<std::uint32_t>(bounded);
   tick_ = saturating_add(tick_, bounded);
   const Nanoseconds simulated = static_cast<Nanoseconds>(bounded) * intervals_.simulation_step;
-  publish_accumulator_ += simulated;
-  if (publish_accumulator_ >= intervals_.publish) {
-    publish_accumulator_ %= intervals_.publish;
-    result.publish = true;
-  }
-  ai_accumulator_ += simulated;
-  if (ai_accumulator_ >= intervals_.ai) {
-    ai_accumulator_ %= intervals_.ai;
-    result.ai = true;
-  }
-  save_accumulator_ += simulated;
-  if (save_accumulator_ >= intervals_.save_batch) {
-    save_accumulator_ %= intervals_.save_batch;
-    result.save = true;
-  }
+  const auto due = [simulated](Nanoseconds& accumulator, Nanoseconds interval) {
+    accumulator += simulated;
+    if (accumulator < interval) return false;
+    accumulator %= interval;
+    return true;
+  };
+  result.publish = due(publish_accumulator_, intervals_.publish);
+  result.ai = due(ai_accumulator_, intervals_.ai);
+  result.save = due(save_accumulator_, intervals_.save_batch);
   return result;
 }
 
@@ -92,14 +83,8 @@ WallTimer::WallTimer(const WallClock& clock, std::int64_t period_milliseconds)
 
 bool WallTimer::due() {
   const auto now = clock_.unix_milliseconds();
-  if (!started_) {
+  if (!started_ || now < last_now_) {
     started_ = true;
-    last_now_ = now;
-    next_deadline_ = saturating_add(now, period_);
-    return false;
-  }
-  if (now < last_now_) {
-    ++resyncs_;
     last_now_ = now;
     next_deadline_ = saturating_add(now, period_);
     return false;

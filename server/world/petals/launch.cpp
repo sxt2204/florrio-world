@@ -1,0 +1,312 @@
+#include "world/world_instance.hpp"
+
+#include "world/petals/action.hpp"
+#include "world/combat_math.hpp"
+#include "world/rarity_radius.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace florr::world {
+
+namespace {
+core::Vec2 advance_pearl_leash(core::Vec2 position, core::Vec2 owner, core::Vec2 follow_target,
+                               core::Vec2& velocity, double dt) {
+  // Jungle-2 fits a 1.4 units/ms outward impulse inside 200. Outside 1000
+  // it instead uses the shared spring's saturated .035 units/ms^2 toward
+  // the rotating orbit target, followed by the same .992/ms drag.
+  // Keep the original 15--45 ms samples exact; normalize other caller step
+  // sizes around 30 ms so a host's tick rate cannot multiply the leash force.
+  const bool normalized = dt < .015 || dt > .045;
+  const auto count = normalized ? std::max(1, static_cast<int>(std::ceil(dt / .03))) : 1;
+  const double seconds = dt / count;
+  const double impulse = 1.4 * (normalized ? seconds / .03 : 1.0);
+  const double damping = std::pow(.992, seconds * 1000);
+  for (int index = 0; index < count; ++index) {
+    const auto offset = position - owner;
+    const double distance = offset.length();
+    const auto outward = core::normalized_or(offset, {1, 0}, 1e-9);
+    if (distance < 200) {
+      velocity += outward * impulse;
+    } else if (distance > 1000) {
+      velocity += core::normalized_or(follow_target - position, {-outward.x, -outward.y}, 1e-9) *
+                  (35 * seconds);
+    }
+    position += velocity * (125 * (1 - damping));
+    velocity = velocity * damping;
+  }
+  return position;
+}
+
+}  // namespace
+
+void WorldInstance::launch_petal(PetalAction& action) {
+  auto& slot = action.slot;
+  const auto& behavior_value = action.behavior;
+  auto* body = action.body;
+  auto* value = action.value;
+  const auto* player = action.player;
+  auto* owner = action.owner;
+  if (slot.kind == Petal::pearl) {
+    if (player->attack && slot.active_seconds + 1e-9 >= slot.activation_seconds) {
+      // This remains the equipped native type-32 petal, with the same
+      // HP and handle. Dropping it never starts a projectile TTL/reload.
+      if (slot.placed != slot.entity) {
+        slot.placed = slot.entity;
+        record("pearl-deployed", slot.entity, slot.owner_life, body->position);
+      }
+      // A deployed Pearl's far leash follows a rotating target.
+      // Jungle-2 measures radius 215 for this owner. Interpreting
+      // that as neutral + range bonuses is a numerical reconstruction;
+      // the recording does not expose the owner's talent allocation.
+      const auto follow_target =
+          action.orbit_target + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
+                                    (action.talents.reach + action.life_stats.attack_range_bonus);
+      body->position = advance_pearl_leash(body->position, action.owner_profile->previous_position,
+                                           follow_target, value->orbit_velocity, action.dt);
+    } else {
+      if (slot.placed == slot.entity) {
+        slot.placed = {};
+        record("pearl-return", slot.entity, slot.owner_life, body->position);
+      }
+      action.advance_orbit();
+    }
+    return;
+  }
+  const bool missile = slot.kind == Petal::missile || slot.kind == Petal::magic_missile ||
+                       slot.kind == Petal::mecha_missile;
+  if (missile) {
+    const auto facing_center = slot.kind == Petal::magic_missile
+                                   ? owner->position
+                                   : action.owner_profile->previous_position;
+    body->facing = core::normalized_or(body->position - facing_center,
+                                       {std::cos(slot.phase), std::sin(slot.phase)}, 1e-9);
+  }
+  if (!action.ready()) {
+    action.advance_orbit();
+    return;
+  }
+  auto aim =
+      missile ? body->facing : core::Vec2{std::cos(player->aimAngle), std::sin(player->aimAngle)};
+  // Missile auto-aim: angle slightly toward the closest hostile mob.
+  const double aim_range = behavior_value.param("aimRange", 320);
+  if (slot.kind != Petal::mecha_missile) {
+    double best = aim_range;
+    core::Vec2 best_point{};
+    bool found{};
+    const double cone = behavior_value.param("aimCone", 0.9);
+    action.pass.targets.query(core::aabb_around(body->position, aim_range),
+                              action.pass.nearby_targets);
+    for (const auto candidate : action.pass.nearby_targets) {
+      const auto* other = store_.find_slot(candidate);
+      if (!other || !other->alive) {
+        continue;
+      }
+      const auto offset = other->position - body->position;
+      const double distance = offset.length();
+      if (distance >= best) {
+        continue;
+      }
+      const auto* target_profile = profile(other->id);
+      if (!target_profile || target_profile->health <= 0 || !is_hostile_mob_body(*target_profile) ||
+          mob_underground(other->id)) {
+        continue;
+      }
+      const auto desired = core::normalized_or(offset, aim, 1e-9);
+      if (std::acos(std::clamp(desired.dot(aim), -1.0, 1.0)) > cone) {
+        continue;
+      }
+      best = distance;
+      best_point = other->position;
+      found = true;
+    }
+    if (found) {
+      const auto desired = core::normalized_or(best_point - body->position, aim, 1e-9);
+      aim = desired;
+    }
+  }
+  const int count = behavior_value.ability == PetalAbility::multi_projectile
+                        ? static_cast<int>(petal_copies(slot.owner_life, slot.kind, slot.rarity,
+                                                        slot.loadout_slot))
+                        : 1;
+  const double speed = behavior_value.param("speed", combat_rules_.projectile_speed);
+  if (missile) {
+    const auto launched = slot.entity;
+    const bool recorded_flight = slot.kind == Petal::missile || slot.kind == Petal::mecha_missile;
+    auto launch_velocity = value->orbit_velocity;
+    if (recorded_flight) {
+      // The launch interval still applies the orbit spring's force,
+      // then the projectile integrator advances this same body once.
+      (void)advance_orbit_spring(body->position, action.orbit_target, launch_velocity, action.dt);
+      launch_velocity = launch_velocity * (1000 / std::pow(.992, action.dt * 1000));
+    }
+    value->kind = EntityKind::projectile;
+    value->orbit = false;
+    value->orbit_velocity = {};
+    value->velocity = aim * speed;
+    value->projectile_heading = aim;
+    value->projectile_age = 0;
+    if (recorded_flight) {
+      value->velocity =
+          launch_velocity +
+          aim * behavior_value.param("launchImpulse", slot.kind == Petal::missile ? 2000 : 1000);
+      if (slot.kind == Petal::missile) {
+        value->projectile_cruise_speed = speed;
+        value->petal_projectile_inertia = value->velocity - aim * speed;
+      } else {
+        value->petal_projectile_acceleration = behavior_value.param("acceleration", 4000);
+      }
+    }
+    value->lifetime = behavior_value.param("lifetime", combat_rules_.projectile_lifetime);
+    value->damage = slot.damage * action.life_stats.damage_multiplier;
+    value->effect_radius = behavior_value.param("homingRange", 500);
+    value->projectile_source = player->body;
+    body->facing = aim;
+    record("projectile-launched", launched, slot.owner_life, body->position, value->damage,
+           "petal-launch", launched, player->account, slot.owner_life);
+    action.detach();
+    slot.active_seconds = 0;
+    return;
+  }
+  const double spread = count > 1 ? tau / static_cast<double>(count) : 0;
+  const double base_angle = std::atan2(aim.y, aim.x);
+  for (int index = 0; index < count; ++index) {
+    const double angle = base_angle + spread * static_cast<double>(index);
+    const core::Vec2 direction{std::cos(angle), std::sin(angle)};
+    const auto projectile = spawn_effect_petal(
+        slot.kind, slot.rarity, slot.name, body->position, slot.radius, direction * speed,
+        behavior_value.param("lifetime", combat_rules_.projectile_lifetime), slot.owner_life,
+        player->account);
+    auto& projectile_profile = profiles_.at(projectile);
+    projectile_profile.health = value->health;
+    projectile_profile.max_health = value->max_health;
+    projectile_profile.damage = slot.damage * action.life_stats.damage_multiplier;
+    projectile_profile.bounces = static_cast<int>(behavior_value.param("bounces", 0));
+    projectile_profile.piercing = behavior_value.param("pierce", 0) > 0;
+    projectile_profile.chain_bounces = static_cast<int>(behavior_value.param("chain", 0));
+    projectile_profile.chain_damage = projectile_profile.damage;
+    projectile_profile.poison_on_hit = rarity_attribute(action.rules, "poison", 0);
+    projectile_profile.poison_seconds = projectile_profile.poison_on_hit > 0 ? 3.0 : 0;
+    projectile_profile.homing = behavior_value.param("homing", 0) > 0;
+    projectile_profile.effect_radius = behavior_value.param("homingRange", 500);
+    if (store_.find(projectile)) {
+      store_.find(projectile)->facing = direction;
+    }
+    record("projectile-launched", projectile, slot.owner_life, body->position,
+           projectile_profile.damage, "petal-launch", slot.entity, player->account,
+           slot.owner_life);
+  }
+  consume_petal(action, "petal-launch");
+}
+
+void WorldInstance::summon_from_petal(PetalAction& action) {
+  auto& slot = action.slot;
+  const auto& behavior_value = action.behavior;
+  const auto* player = action.player;
+  auto* owner = action.owner;
+  if (!action.ready()) {
+    action.advance_orbit();
+    return;
+  }
+  if (slot.kind == Petal::champion_crown) {
+    // Champion's Crown hands out Basic petals; the world layer grants them
+    // as pickups because inventory lives in the session layer.
+    if (elapsed_ < slot.attack_timer) {
+      return;
+    }
+    const double radius = behavior_value.param("radius", 320);
+    const int limit = static_cast<int>(behavior_value.param("limit", 25));
+    int granted = 0;
+    for (const auto& [account, other] : players_.records()) {
+      (void)account;
+      if (other.phase != sim::PlayerPhase::alive || granted >= limit) {
+        continue;
+      }
+      const auto* other_body = store_.find(other.body);
+      if (!other_body) {
+        continue;
+      }
+      if ((other_body->position - owner->position).length() > radius) {
+        continue;
+      }
+      const auto quantity = base_drop_multiplier();
+      spawn_drop(Petal::basic, Rarity::super, other_body->position, other.life, quantity);
+      ++granted;
+      record("champion-grant", slot.entity, slot.owner_life, other_body->position, quantity,
+             "champion-crown");
+    }
+    slot.attack_timer = elapsed_ + 60.0;
+    return;
+  }
+  if (behavior_value.summon_kind != Mob::none) {
+    const bool continuous = slot.kind == Petal::stick || slot.kind == Petal::magic_stick;
+    const bool magic = slot.kind == Petal::magic_stick;
+    if (magic) {
+      if (!action.pass.magic_summons) {
+        action.pass.magic_summons.emplace();
+        for (const auto& [entity, mob] : profiles_) {
+          (void)entity;
+          if (mob.kind == EntityKind::mob && mob.petal == Petal::magic_stick && mob.health > 0) {
+            ++(*action.pass.magic_summons)[mob.owner_life];
+          }
+        }
+      }
+      if (static_cast<long>((*action.pass.magic_summons)[slot.owner_life]) >=
+              static_cast<long>(behavior_value.param("maxSummons", 15)) ||
+          mana_[slot.owner_life] + 1e-9 < rarity_attribute(action.rules, "spawn_mana_cost", 0)) {
+        return;
+      }
+    }
+    // Desert: one allied Sandstorm every 5 s, each alive for 20 s. The
+    // exported count of four is the steady-state population of one Stick,
+    // not a four-mob volley followed by a reload.
+    const int count =
+        continuous ? 1 : std::max(1, static_cast<int>(behavior_value.param("count", 1)));
+    if (continuous) {
+      action.advance_orbit();
+    }
+    for (int index = 0; index < count; ++index) {
+      const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
+      const auto spawn_position =
+          owner->position + core::Vec2{std::cos(angle), std::sin(angle)} * 60;
+      const auto summoned =
+          spawn_mob_near(behavior_value.summon_kind, slot.rarity, spawn_position,
+                         summoned_mob_radius_scale(behavior_value.summon_kind, slot.rarity));
+      if (!summoned.valid()) {
+        continue;
+      }
+      if (magic && !spend_mana(slot, rarity_attribute(action.rules, "spawn_mana_cost", 0),
+                               "sandstorm-spawn")) {
+        erase_entity(summoned);
+        continue;
+      }
+      auto& summoned_profile = profiles_.at(summoned);
+      summoned_profile.petal = slot.kind;
+      summoned_profile.owner = player->account;
+      summoned_profile.owner_life = slot.owner_life;
+      summoned_profile.max_health =
+          rarity_attribute(action.rules, "mob_health", summoned_profile.max_health);
+      summoned_profile.damage =
+          rarity_attribute(action.rules, "mob_damage", summoned_profile.damage);
+      summoned_profile.max_health *= action.talents.summoner;
+      summoned_profile.damage *= action.talents.summoner;
+      summoned_profile.health = summoned_profile.max_health;
+      if (magic) {
+        ++(*action.pass.magic_summons)[slot.owner_life];
+      }
+      if (const double duration = rarity_attribute(action.rules, "duration", 0); duration > 0) {
+        summoned_profile.lifetime = elapsed_ + duration;
+      }
+      slot.summons.push_back(summoned);
+      record("petal-summon", summoned, slot.owner_life, spawn_position, 1,
+             std::string(mob_sid(behavior_value.summon_kind)));
+    }
+    if (continuous) {
+      slot.active_seconds = std::max(0.0, slot.active_seconds - slot.activation_seconds);
+      return;
+    }
+  }
+  consume_petal(action, "petal-summon");
+}
+
+}  // namespace florr::world

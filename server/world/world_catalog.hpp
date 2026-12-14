@@ -71,9 +71,18 @@ struct MobDropDefinition {
       magic_chances{};
 
   [[nodiscard]] std::optional<Rarity> roll(Rarity mob_rarity, double sample) const;
-  [[nodiscard]] std::optional<std::pair<Petal, Rarity>> reward(
-      Rarity mob_rarity, double sample, std::optional<Rarity> magic_cap = {}) const;
+  [[nodiscard]] std::optional<std::pair<Petal, Rarity>>
+  reward(Rarity mob_rarity, double sample, std::optional<Rarity> magic_cap = {}) const;
 };
+
+// Accepts either a row pointer or a rarity table entry.
+inline double rarity_attribute(const auto& row, std::string_view key, double fallback) {
+  if (!row) {
+    return fallback;
+  }
+  const auto found = row->attributes.find(key);
+  return found == row->attributes.end() ? fallback : found->second;
+}
 
 struct MobDefinition {
   Mob kind{Mob::none};
@@ -103,10 +112,7 @@ class WorldCatalog {
 
   [[nodiscard]] const std::string& schema() const { return schema_; }
   [[nodiscard]] const std::string& version() const { return version_; }
-  [[nodiscard]] const std::string& build() const { return build_; }
   [[nodiscard]] const std::string& sha256() const { return sha256_; }
-  [[nodiscard]] const std::string& behavior_version() const { return behavior_version_; }
-  [[nodiscard]] const std::string& behavior_sha256() const { return behavior_sha256_; }
   [[nodiscard]] bool has_behaviors() const { return !mob_behaviors_.empty(); }
   [[nodiscard]] std::size_t petal_count() const { return petals_.size(); }
   [[nodiscard]] std::size_t mob_count() const { return mobs_.size(); }
@@ -127,18 +133,13 @@ class WorldCatalog {
   [[nodiscard]] std::size_t defined_mob_behaviors() const;
   [[nodiscard]] std::size_t defined_petal_behaviors() const;
 
-  [[nodiscard]] const std::vector<Petal>& starting_petals() const {
-    return starting_petals_;
-  }
+  [[nodiscard]] const std::vector<Petal>& starting_petals() const { return starting_petals_; }
 
  private:
-  friend class BehaviorLoader;
+  void load_behaviors(const std::filesystem::path& path);
   std::string schema_;
   std::string version_;
-  std::string build_;
   std::string sha256_;
-  std::string behavior_version_;
-  std::string behavior_sha256_;
   std::vector<PetalDefinition> petals_;
   std::vector<MobDefinition> mobs_;
   // Keep package order for enumeration. Indices survive catalog copies and moves.

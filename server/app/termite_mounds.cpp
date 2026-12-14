@@ -10,20 +10,6 @@ bool termite(world::Mob mob) {
 }
 }  // namespace
 
-std::string WorldRouter::persistent_map(core::AccountId account) const {
-  if (const auto found = last_main_maps_.find(account); found != last_main_maps_.end()) {
-    return found->second;
-  }
-  const auto* current = world_for(account);
-  for (const auto& [id, mound] : termite_mounds_) {
-    (void)id;
-    if (mound.interior == current) return mound.source->map().map_id();
-  }
-  const auto& map = current->map().map_id();
-  return map == "garden" || map == "desert" || map == "ocean" || map == "jungle" || map == "hel"
-             ? map : primary_.map().map_id();
-}
-
 WorldRouter::TermiteMound* WorldRouter::open_termite_mound(
     world::WorldInstance& source, core::EntityId entrance) {
   if (const auto existing = termite_mounds_.find(entrance); existing != termite_mounds_.end()) {

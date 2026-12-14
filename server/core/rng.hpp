@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <random>
 #include <span>
-#include <string_view>
+#include <string>
 
 namespace florr::core {
 
@@ -21,8 +21,6 @@ enum class RngStream : std::uint8_t {
 
 inline constexpr std::size_t rng_stream_count = 4;
 
-[[nodiscard]] std::string_view rng_stream_name(RngStream stream);
-
 // SplitMix64. The state transition and finalizer are the reference algorithm;
 // the stream derivation below is local engineering, not an official server
 // implementation.
@@ -31,15 +29,10 @@ class RngStreams {
   explicit RngStreams(std::uint64_t seed);
 
   [[nodiscard]] std::uint64_t uniform_u64(RngStream stream);
-  [[nodiscard]] std::uint32_t uniform_u32(RngStream stream);
   // Uniform in [0, 1) with 53 bits of precision.
   [[nodiscard]] double unit(RngStream stream);
   // Uniform integer in [0, bound). Throws std::invalid_argument for bound == 0.
   [[nodiscard]] std::uint64_t below(RngStream stream, std::uint64_t bound);
-
-  // Replace one stream's state without changing another stream. Used when a
-  // world instance or economy request owns a derived seed.
-  void reseed(RngStream stream, std::uint64_t seed);
 
   [[nodiscard]] std::uint64_t seed() const { return seed_; }
   [[nodiscard]] std::uint64_t draws(RngStream stream) const;
@@ -72,5 +65,8 @@ class SystemEntropy final : public EntropySource {
  private:
   std::random_device device_;
 };
+
+// Session, guest and guild tokens use system entropy independently of simulation streams.
+[[nodiscard]] std::string random_token();
 
 }  // namespace florr::core

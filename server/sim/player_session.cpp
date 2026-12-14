@@ -11,8 +11,8 @@ constexpr double maximum_tick_seconds = 1.0;
 
 PlayerRegistry::PlayerRegistry(EntityStore& store, LifeAuthority& authority,
                                core::WorldInstanceId world, core::IdSequence<core::LifeTag>& lives)
-    : store_(store), authority_(authority), world_(world), lives_(lives) {
-  if (!world_.valid()) {
+    : store_(store), authority_(authority), lives_(lives) {
+  if (!world.valid()) {
     throw std::invalid_argument("PlayerRegistry requires a world instance");
   }
 }
@@ -60,39 +60,31 @@ JoinResult PlayerRegistry::join(core::AccountId account, core::ConnectionId conn
   if (!account.valid() || !connection.valid()) {
     return {false, false, PlayerPhase::none, {}, {}, "invalid-identity"};
   }
-  if (auto* existing = find_account_mut(account)) {
-    if (existing->phase == PlayerPhase::departed) {
-      existing->phase = PlayerPhase::none;
-      (void)spawn_body(*existing, spawn);
-      bind_controller(*existing, connection);
-      return {true, false, existing->phase, existing->life, existing->body, {}};
-    }
-    const bool rebound = existing->controller != connection;
-    bind_controller(*existing, connection);
-    return {true, rebound, existing->phase, existing->life, existing->body, {}};
-  }
   auto& record = records_[account];
-  record.account = account;
-  (void)spawn_body(record, spawn);
+  const bool new_life = record.phase == PlayerPhase::none || record.phase == PlayerPhase::departed;
+  const bool rebound = !new_life && record.controller != connection;
+  if (new_life) {
+    record.account = account;
+    record.phase = PlayerPhase::none;
+    (void)spawn_body(record, spawn);
+  }
   bind_controller(record, connection);
-  return {true, false, record.phase, record.life, record.body, {}};
+  return {true, rebound, record.phase, record.life, record.body, {}};
 }
+
+namespace {
+bool can_move(const PlayerRecord* record, core::LifeId life, double dt, double max_speed,
+              double full_scale, double stop_threshold) {
+  return record && record->life == life && record->phase == PlayerPhase::alive && dt > 0 &&
+         dt <= maximum_tick_seconds && max_speed > 0 && full_scale > 0 && stop_threshold >= 0;
+}
+}  // namespace
 
 InputApplyStatus PlayerRegistry::apply_input(core::ConnectionId connection, core::LifeId life,
                                              const PlayerInput& input, double dt, double max_speed,
                                              double full_scale, double stop_threshold) {
   auto* record = find_connection_mut(connection);
-  if (record == nullptr) {
-    return InputApplyStatus::rejected;
-  }
-  if (record->life != life) {
-    return InputApplyStatus::rejected;
-  }
-  if (record->phase != PlayerPhase::alive) {
-    return InputApplyStatus::rejected;
-  }
-  if (!input.finite() || !(dt > 0) || dt > maximum_tick_seconds || !(max_speed > 0) ||
-      !(full_scale > 0) || !(stop_threshold >= 0)) {
+  if (!can_move(record, life, dt, max_speed, full_scale, stop_threshold) || !input.finite()) {
     return InputApplyStatus::rejected;
   }
   if (input.sequence <= record->lastInputSequence) {
@@ -106,40 +98,36 @@ InputApplyStatus PlayerRegistry::apply_input(core::ConnectionId connection, core
   record->aimAngle = input.angle;
   record->aimDistance = input.distance;
   record->orbit_speed_control = input.orbit_speed_multiplier();
-  return continue_input(connection, life, dt, max_speed, full_scale, stop_threshold);
+  return advance_player(*record, dt, max_speed, full_scale, stop_threshold);
 }
 
 InputApplyStatus PlayerRegistry::continue_input(core::ConnectionId connection, core::LifeId life,
-                                                 double dt, double max_speed, double full_scale,
-                                                 double stop_threshold) {
+                                                double dt, double max_speed, double full_scale,
+                                                double stop_threshold) {
   const auto* record = find_connection(connection);
-  if (!record || record->life != life || record->phase != PlayerPhase::alive ||
-      !record->lastInputSequence || !(dt > 0) || dt > maximum_tick_seconds ||
-      !(max_speed > 0) || !(full_scale > 0) || !(stop_threshold >= 0)) {
+  if (!can_move(record, life, dt, max_speed, full_scale, stop_threshold) ||
+      !record->lastInputSequence) {
     return InputApplyStatus::rejected;
   }
-  if (record->aimDistance <= stop_threshold) {
+  return advance_player(*record, dt, max_speed, full_scale, stop_threshold);
+}
+
+InputApplyStatus PlayerRegistry::advance_player(const PlayerRecord& record, double dt,
+                                                double max_speed, double full_scale,
+                                                double stop_threshold) {
+  if (record.aimDistance <= stop_threshold) {
     return InputApplyStatus::stopped;
   }
   // Frozen f1937 scales movement by clamp(pointerDistance / 100, 0, 1).
   // The target distance is a speed control, so a near pointer must slow down
   // across the whole final 100 units rather than move at full speed until one tick away.
-  const double strength = std::clamp(record->aimDistance / full_scale, 0.0, 1.0);
-  const double distance = std::min(max_speed * dt * strength, record->aimDistance);
+  const double strength = std::clamp(record.aimDistance / full_scale, 0.0, 1.0);
+  const double distance = std::min(max_speed * dt * strength, record.aimDistance);
   if (!(distance > 0)) {
     return InputApplyStatus::stopped;
   }
-  const auto direction = core::Vec2{std::cos(record->aimAngle), std::sin(record->aimAngle)};
-  const auto result = authority_.move(connection, life, direction, distance);
-  switch (result.status) {
-    case InputStatus::applied:
-      return InputApplyStatus::applied;
-    case InputStatus::stopped:
-      return InputApplyStatus::stopped;
-    case InputStatus::rejected:
-      return InputApplyStatus::rejected;
-  }
-  return InputApplyStatus::rejected;
+  const auto direction = core::Vec2{std::cos(record.aimAngle), std::sin(record.aimAngle)};
+  return authority_.move(record.controller, record.life, direction, distance).status;
 }
 
 DeathResult PlayerRegistry::kill(core::LifeId life) {
@@ -193,22 +181,7 @@ LeaveResult PlayerRegistry::leave(core::ConnectionId connection, LeaveKind kind)
   if (record == nullptr) {
     return {false, false, PlayerPhase::none, "unauthorized-connection"};
   }
-  record->attack = false;
-  record->defend = false;
-  record->controller = {};
-  connections_.erase(connection);
-  authority_.release(connection);
-  if (kind == LeaveKind::disconnected) {
-    return {true, false, record->phase, {}};
-  }
-  if (record->body.valid() && store_.find(record->body) != nullptr) {
-    store_.erase(record->body);
-  }
-  life_accounts_.erase(record->life);
-  record->phase = PlayerPhase::departed;
-  record->life = {};
-  record->body = {};
-  return {true, true, record->phase, {}};
+  return release_player(*record, kind);
 }
 
 LeaveResult PlayerRegistry::expire(core::AccountId account) {
@@ -216,34 +189,26 @@ LeaveResult PlayerRegistry::expire(core::AccountId account) {
   if (record == nullptr) {
     return {false, false, PlayerPhase::none, "unknown-account"};
   }
-  if (record->controller.valid()) {
-    connections_.erase(record->controller);
-    authority_.release(record->controller);
-  }
-  record->controller = {};
-  if (record->body.valid() && store_.find(record->body) != nullptr) {
-    store_.erase(record->body);
-  }
-  life_accounts_.erase(record->life);
-  record->phase = PlayerPhase::departed;
-  record->life = {};
-  record->body = {};
-  record->attack = false;
-  record->defend = false;
-  return {true, true, record->phase, {}};
+  return release_player(*record, LeaveKind::expired);
 }
 
-JoinResult PlayerRegistry::reattach(core::AccountId account, core::ConnectionId connection) {
-  auto* record = find_account_mut(account);
-  if (record == nullptr) {
-    return {false, false, PlayerPhase::none, {}, {}, "unknown-account"};
+LeaveResult PlayerRegistry::release_player(PlayerRecord& record, LeaveKind kind) {
+  if (record.controller.valid()) {
+    connections_.erase(record.controller);
+    authority_.release(record.controller);
   }
-  if (!connection.valid()) {
-    return {false, false, record->phase, record->life, record->body, "invalid-identity"};
+  record.controller = {};
+  record.attack = false;
+  record.defend = false;
+  if (kind == LeaveKind::disconnected) {
+    return {true, false, record.phase, {}};
   }
-  const bool rebound = record->controller != connection;
-  bind_controller(*record, connection);
-  return {true, rebound, record->phase, record->life, record->body, {}};
+  store_.erase(record.body);
+  life_accounts_.erase(record.life);
+  record.phase = PlayerPhase::departed;
+  record.life = {};
+  record.body = {};
+  return {true, true, record.phase, {}};
 }
 
 const PlayerRecord* PlayerRegistry::find_account(core::AccountId account) const {
@@ -271,8 +236,8 @@ PlayerRecord* PlayerRegistry::find_life_mut(core::LifeId life) {
   return found == life_accounts_.end() ? nullptr : find_account_mut(found->second);
 }
 std::size_t PlayerRegistry::live_count() const {
-  return static_cast<std::size_t>(std::count_if(
-      records_.begin(), records_.end(),
-      [](const auto& entry) { return entry.second.phase == PlayerPhase::alive; }));
+  return static_cast<std::size_t>(
+      std::count_if(records_.begin(), records_.end(),
+                    [](const auto& entry) { return entry.second.phase == PlayerPhase::alive; }));
 }
 }  // namespace florr::sim

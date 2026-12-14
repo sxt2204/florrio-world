@@ -15,22 +15,6 @@ InputResult rejected(InputResult result, InputError error, core::Vec2 position) 
 }
 }  // namespace
 
-std::string_view activate_status_name(ActivateStatus status) {
-  switch (status) {
-    case ActivateStatus::activated:
-      return "activated";
-    case ActivateStatus::invalid_identity:
-      return "invalid-identity";
-    case ActivateStatus::unknown_body:
-      return "unknown-body";
-    case ActivateStatus::life_mismatch:
-      return "life-mismatch";
-    case ActivateStatus::life_owned:
-      return "life-owned";
-  }
-  return "unknown";
-}
-
 std::string_view input_error_name(InputError error) {
   switch (error) {
     case InputError::none:
@@ -122,7 +106,6 @@ InputResult LifeAuthority::move(core::ConnectionId connection, core::LifeId life
   InputResult result;
   const auto found = tickets_.find(connection);
   if (found == tickets_.end()) {
-    ++rejected_inputs_;
     return rejected(result, InputError::unauthorized_connection, {});
   }
   auto* body = store_.find(found->second.body);
@@ -130,28 +113,22 @@ InputResult LifeAuthority::move(core::ConnectionId connection, core::LifeId life
   if (found->second.life != life) {
     // The connection has moved on to a newer life; input for the old one is
     // stale and must not reach the new body.
-    ++rejected_inputs_;
     return rejected(result, InputError::stale_life, known);
   }
   if (body == nullptr) {
-    ++rejected_inputs_;
     return rejected(result, InputError::stale_life, known);
   }
   if (body->life != life) {
-    ++rejected_inputs_;
     return rejected(result, InputError::stale_life, body->position);
   }
   if (!body->alive) {
-    ++rejected_inputs_;
     return rejected(result, InputError::dead, body->position);
   }
   result.position = body->position;
   if (!direction.finite() || !std::isfinite(distance)) {
-    ++rejected_inputs_;
     return rejected(result, InputError::non_finite, body->position);
   }
   if (distance < 0 || distance > max_input_distance_) {
-    ++rejected_inputs_;
     return rejected(result, InputError::invalid_distance, body->position);
   }
   const auto unit = core::normalized_or(direction, {}, core::tiny_speed);
@@ -162,13 +139,11 @@ InputResult LifeAuthority::move(core::ConnectionId connection, core::LifeId life
   const core::Vec2 target{body->position.x + unit.x * distance,
                           body->position.y + unit.y * distance};
   if (!target.finite()) {
-    ++rejected_inputs_;
     return rejected(result, InputError::non_finite, body->position);
   }
   const auto resolved =
       movement_filter_ ? movement_filter_(body->id, body->position, target) : target;
   if (!resolved.finite()) {
-    ++rejected_inputs_;
     return rejected(result, InputError::non_finite, body->position);
   }
   body->position = resolved;

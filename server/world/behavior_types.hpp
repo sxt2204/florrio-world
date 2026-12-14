@@ -221,8 +221,6 @@ struct PetalBuff {
   double mana{};
   double poison_resistance{};
   double extra_drop_chance{};
-
-  [[nodiscard]] bool neutral() const;
 };
 
 struct PetalBehavior {
@@ -241,16 +239,8 @@ struct PetalBehavior {
   [[nodiscard]] double param(PetalParameters::Key key, double fallback = 0) const {
     return params.find(key).value_or(fallback);
   }
-  [[nodiscard]] bool activated(bool attacking, bool defending, bool injured) const;
 };
 
-[[nodiscard]] std::string_view mob_aggro_name(MobAggro value);
-[[nodiscard]] std::string_view mob_idle_name(MobIdle value);
-[[nodiscard]] std::string_view mob_pursuit_name(MobPursuit value);
-[[nodiscard]] std::string_view mob_speed_name(MobSpeedClass value);
 [[nodiscard]] std::string_view mob_ability_name(MobAbilityKind value);
-[[nodiscard]] std::string_view mob_defense_name(MobDefenseKind value);
-[[nodiscard]] std::string_view petal_ability_name(PetalAbility value);
-[[nodiscard]] std::string_view petal_activation_name(PetalActivation value);
 
 }  // namespace florr::world

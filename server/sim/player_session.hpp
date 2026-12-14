@@ -92,9 +92,6 @@ class PlayerRegistry {
   [[nodiscard]] RespawnResult respawn(core::ConnectionId connection, core::LifeId life,
                                       core::Vec2 spawn);
   [[nodiscard]] LeaveResult leave(core::ConnectionId connection, LeaveKind kind);
-  // Re-binds control after a physical reconnect. It does not create a second
-  // body and does not change the LifeId.
-  [[nodiscard]] JoinResult reattach(core::AccountId account, core::ConnectionId connection);
   // Session expiry removes the body through the same world tick as any other
   // leave. It releases any stale control ticket first.
   [[nodiscard]] LeaveResult expire(core::AccountId account);
@@ -106,6 +103,9 @@ class PlayerRegistry {
   [[nodiscard]] std::size_t live_count() const;
 
  private:
+  LeaveResult release_player(PlayerRecord& record, LeaveKind kind);
+  InputApplyStatus advance_player(const PlayerRecord& record, double dt, double max_speed,
+                                  double full_scale, double stop_threshold);
   [[nodiscard]] PlayerRecord* find_account_mut(core::AccountId account);
   [[nodiscard]] PlayerRecord* find_connection_mut(core::ConnectionId connection);
   [[nodiscard]] PlayerRecord* find_life_mut(core::LifeId life);
@@ -114,7 +114,6 @@ class PlayerRegistry {
 
   EntityStore& store_;
   LifeAuthority& authority_;
-  core::WorldInstanceId world_;
   core::IdSequence<core::LifeTag>& lives_;
   std::map<core::AccountId, PlayerRecord> records_;
   std::map<core::ConnectionId, core::AccountId> connections_;

@@ -1,16 +1,8 @@
 #pragma once
 
-#include "store/guests.hpp"
-
-#include <string>
-#include <string_view>
+#include "net/http.hpp"
 
 namespace florr::net {
-
-struct AccountResponse {
-  unsigned status{};
-  std::string body;
-};
 
 [[nodiscard]] bool is_account_route(std::string_view target);
 [[nodiscard]] AccountResponse handle_account_request(std::string_view method,

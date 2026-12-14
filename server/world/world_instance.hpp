@@ -8,9 +8,8 @@
 #include "sim/entity_table.hpp"
 #include "sim/player_input.hpp"
 #include "sim/player_session.hpp"
-#include "world/behavior_types.hpp"
+#include "world/entities.hpp"
 #include "world/garden_map.hpp"
-#include "world/status_effects.hpp"
 #include "world/talents.hpp"
 #include "world/level_stats.hpp"
 #include "world/world_catalog.hpp"
@@ -32,406 +31,7 @@
 namespace florr::world {
 
 core::Vec2 advance_orbit_spring(core::Vec2 position, core::Vec2 target, core::Vec2& velocity,
-                               double dt);
-
-enum class EntityKind : std::uint8_t {
-  player,
-  petal,
-  mob,
-  projectile,
-  drop
-};
-
-[[nodiscard]] inline const char* entity_kind_name(EntityKind kind) {
-  switch (kind) {
-    case EntityKind::player:
-      return "player";
-    case EntityKind::petal:
-      return "petal";
-    case EntityKind::mob:
-      return "mob";
-    case EntityKind::projectile:
-      return "projectile";
-    case EntityKind::drop:
-      return "drop";
-  }
-  return "unknown";
-}
-
-[[nodiscard]] inline std::uint32_t client_entity_type(EntityKind kind, Petal petal, Mob mob,
-                                                      MapObjectKind object = MapObjectKind::none) {
-  if (object != MapObjectKind::none) {
-    return client_map_object(object);
-  }
-  return kind == EntityKind::mob ? client_mob(mob) : client_petal(petal);
-}
-
-// Orbit speed and stance radii are measured from Sewers and Desert trajectories.
-// Other defaults remain local until separately calibrated.
-struct CombatRules {
-  double orbit_speed{2.5};
-  double neutral_radius{65};
-  double attack_radius{130};
-  double defend_radius{40};
-  double pickup_radius{65};
-  double mob_speed{65};
-  double mob_aggro_radius{550};
-  double projectile_speed{500};
-  double projectile_lifetime{1.8};
-  double missile_activation{0.5};
-  double rose_activation{1.5};
-  double rose_heal{7.5};
-  double respawn_protection{3};
-};
-
-struct SpongeDamage {
-  double remaining{};
-  double per_second{};
-  bool lightning{};
-};
-
-struct EntityProfile {
-  EntityKind kind{EntityKind::mob};
-  std::string name;
-  double radius{25};
-  double display_radius{25};
-  double health{1};
-  double max_health{1};
-  core::AccountId owner;
-  core::LifeId owner_life;
-  bool orbit{};
-  double orbit_radius{};
-  double orbit_phase{};
-  Rarity rarity{Rarity::common};
-  Petal petal{Petal::none};
-  Mob mob{Mob::none};
-  MapObjectKind map_object{MapObjectKind::none};
-  double damage{};
-  double speed{};
-  double aggro_radius{};
-  core::Vec2 velocity;
-  // Orbit spring velocity uses units/millisecond in the recorded motion fit.
-  core::Vec2 orbit_velocity;
-  core::EntityId attraction_target;
-  double attraction_until{};
-  core::Vec2 knockback;
-  // Recoil travel and placement/attachment corrections applied this tick,
-  // excluded when recovering control velocity for the next contact impulse.
-  core::Vec2 knockback_displacement;
-  core::Vec2 previous_position;
-  core::Vec2 reachable_position;
-  double reachable_radius{-1};
-  double lifetime{};
-  double next_action_time{};
-  std::optional<std::pair<Mob, Rarity>> killer_mob;
-  bool poison_death{};
-  std::optional<std::size_t> spawn_area;  // Set for mobs counted in a spawn area's population.
-  // Combat and status state shared by every body kind. Armor is catalogue
-  // Armor for mobs, and equipped-petal armor for flowers. Evasion is 0..1.
-  double armor{};
-  double evasion{};
-  bool invisible{};
-  StatusEffects status;
-  // Projectile / aura payload. A projectile or ground petal carries exactly the
-  // effects its source petal or mob attack describes.
-  double effect_radius{};
-  double poison_on_hit{};
-  double poison_seconds{};
-  double armor_debuff_on_hit{};
-  double armor_debuff_seconds{};
-  bool armor_debuff_stacks{};
-  double heal_reduction_on_hit{};
-  double heal_reduction_seconds{};
-  double slow_on_hit{1};
-  double slow_seconds{};
-  bool slow_electric{};
-  int bounces{};
-  int chain_bounces{};
-  double chain_damage{};
-  bool homing{};
-  bool piercing{};
-  bool hostile{};
-  core::EntityId ignore;
-  double growth{};
-  double knockback_amount{};
-  bool segment{};
-  double heal_on_hit{};
-  std::map<core::EntityId, double> contact_cooldowns;
-  std::uint8_t native_projectile_type{};
-  core::EntityId projectile_source;
-  bool native_web{};
-  // Web keeps its orbiting petal handle and HP throughout its damped flight.
-  bool web_flight{};
-  bool projectile_attached{};
-  core::Vec2 projectile_offset;
-  // Leech segments keep their own collision bodies while sharing head health/status.
-  core::EntityId health_owner;
-  core::Vec2 projectile_heading;
-  double projectile_age{};
-  double projectile_curve_amplitude{};
-  double projectile_curve_frequency{};
-  // Wasp's curve clock starts when the mounted missile is created.
-  double projectile_curve_phase{};
-  // Recorded mob shots approach a cruising velocity after launch. Zero keeps
-  // the existing constant-velocity path for other projectile families.
-  double projectile_cruise_speed{};
-  double projectile_speed_response{};
-  // Factory petal shots retain launch inertia independently of their facing.
-  core::Vec2 petal_projectile_inertia;
-  double petal_projectile_acceleration{};
-  std::vector<SpongeDamage> sponge_damage;
-  std::vector<double> healing_stack_expiry;
-  double petal_counter{};
-  std::uint32_t death_appearance_flags{};
-  // Source portal charge keeps this flower authoritative and movable until
-  // the cancelable one-second entrance completes. The native renderer owns spin.
-  bool portal_charging{};
-  // Set by the router only for an armed source entrance. Arrival portals must
-  // not pull a new life back into another transfer.
-  std::optional<core::Vec2> portal_center;
-  std::uint32_t drop_count{1};
-};
-
-// Per-mob decision state. Kept outside EntityProfile so projection code never
-// depends on AI internals and so a body can be re-used without stale timers.
-struct MobBrain {
-  const MobBehavior* behavior{};
-  bool aggro{};
-  bool provoked{};
-  core::EntityId target;
-  double memory_until{};
-  core::Vec2 home;
-  double home_radius{};
-  bool returning_home{};
-  core::Vec2 wander_direction{1, 0};
-  bool idle_heading_initialized{};
-  double idle_curve_turn{};
-  core::Vec2 movement_velocity;
-  double wander_until{};
-  double idle_pulse_period{};
-  double idle_pulse_time{};
-  double phase{};
-  double attack_timer{};
-  double dash_until{};
-  double dash_cooldown{};
-  core::Vec2 dash_direction{1, 0};
-  bool underground{};
-  double burrow_until{};
-  double burrow_state_changed_at{};
-  double surface_at{};
-  double trail_timer{};
-  double summon_timer{};
-  double lightning_timer{};
-  double teleport_timer{};
-  double aura_timer{};
-  core::EntityId leader;
-  core::EntityId carrying;
-  bool carry_spawned{};
-  core::EntityId carrier;
-  double flee_until{};
-  core::EntityId attached;
-  double attach_angle{};
-  double follow_distance{};
-  double undead_until{};
-  bool fled{};
-  bool mitigation_initialized{};
-  int mitigation_charges{};
-  double mitigation_timer{};
-  double last_damage_time{};
-  // Wild summons belong to one spawning mob, independently of petal owners.
-  core::EntityId summoner;
-  Mob summoner_kind{Mob::none};
-  std::vector<core::EntityId> summons;
-  double hatch_at{};
-  double hatch_time{};
-  double lay_pause_until{};
-  bool egg_pending{};
-  double lowest_health_fraction{1};
-  std::map<Mob, int> summons_released;
-  core::EntityId sampled_target;
-  // Level-of-detail scheduling: skipped interval accumulates here and is
-  // integrated on the next AI pass so movement stays equivalent.
-  double lod_pending_dt{};
-  core::Vec2 sampled_target_position;
-  double target_sample_time{};
-  double special_started{};
-  double special_until{};
-  double special_cooldown{};
-  core::Vec2 spin_center;
-  int special_shots{};
-  int fired_projectiles{};
-  bool dandelion_seeded{};
-  bool dandelion_firing{};
-  bool spider_weaving{};
-  bool aura_open{};
-  std::vector<core::EntityId> cogwheels;
-  std::vector<double> cogwheel_reload_at;
-  double cogwheel_step_progress{};
-  double cogwheel_phase{};
-  std::vector<core::EntityId> dandelion_seeds;
-  double honey_exposure_seconds{};
-  int burst_shots{};
-  double burst_timer{};
-  double drain_timer{};
-  bool defensive{};
-  core::EntityId mounted_projectile;
-  double mounted_projectile_ready{};
-  double shot_release_at{};
-  double shot_recovery_until{};
-  core::Vec2 shot_direction;
-  double strafe_direction{1};
-};
-
-[[nodiscard]] inline bool is_friendly_body(const EntityProfile& profile) {
-  return profile.kind == EntityKind::player || profile.owner.valid() ||
-         (profile.kind == EntityKind::mob && profile.mob == Mob::digger);
-}
-[[nodiscard]] inline bool is_hostile_mob_body(const EntityProfile& profile) {
-  return profile.kind == EntityKind::mob && !is_friendly_body(profile);
-}
-[[nodiscard]] inline bool is_psionic_mob(Mob mob) {
-  return mob == Mob::termite_baby || mob == Mob::termite_worker ||
-         mob == Mob::termite_soldier || mob == Mob::termite_overmind;
-}
-[[nodiscard]] inline bool is_mecha_mob(Mob kind) {
-  return kind == Mob::mecha_flower || kind == Mob::wasp_mecha ||
-         kind == Mob::spider_mecha || kind == Mob::crab_mecha;
-}
-[[nodiscard]] inline bool is_friendly_target_body(const EntityProfile& profile) {
-  return profile.kind == EntityKind::player ||
-         (profile.kind == EntityKind::petal && (profile.orbit || profile.web_flight) &&
-          profile.health > 0 && !profile.hostile) ||
-         ((profile.kind == EntityKind::mob || profile.kind == EntityKind::projectile) &&
-          is_friendly_body(profile));
-}
-
-struct WorldEntityView {
-  core::EntityId id;
-  core::LifeId life;
-  EntityKind kind{EntityKind::mob};
-  std::string name;
-  core::Vec2 position;
-  core::Vec2 facing;
-  double radius{25};
-  double health{1};
-  double max_health{1};
-  bool alive{true};
-  core::AccountId owner;
-  Petal petal{Petal::none};
-  Mob mob{Mob::none};
-  Rarity rarity{Rarity::common};
-  core::LifeId owner_life;
-  double collision_radius{25};
-  bool attack{};
-  bool defend{};
-  MapObjectKind map_object{MapObjectKind::none};
-  bool invulnerable{};
-  std::uint32_t appearance_flags{};
-  std::uint8_t native_projectile_type{};
-  core::EntityId projectile_source;
-  double shield{};
-  bool native_web{};
-  std::uint16_t effect_flags{};
-  bool projectile_attached{};
-  core::Vec2 projectile_offset;
-  std::uint8_t mob_state{};
-  core::EntityId segment_leader;
-  bool segmented{};
-  double second_chance_active_remaining{};
-  double second_chance_active_duration{};
-  double second_chance_cooldown_remaining{};
-  double second_chance_cooldown_duration{};
-  std::uint32_t drop_count{1};
-  std::uint32_t level{1};
-  double mana{};
-  double max_mana{};
-  std::uint8_t petal_flags{};
-  double orbit_speed{};
-  std::uint8_t mob_flags{};
-};
-
-struct PetalStateView {
-  core::LifeId owner_life;
-  core::EntityId entity;
-  std::string name;
-  Petal kind{Petal::none};
-  double phase{};
-  double reload_remaining{};
-  double reload_seconds{};
-  std::size_t loadout_slot{};
-};
-
-struct WorldEvent {
-  std::uint64_t tick{};
-  std::string type;
-  core::EntityId entity;
-  core::LifeId life;
-  core::Vec2 position;
-  double value{};
-  std::uint64_t sequence{};
-  std::string cause;
-  core::EntityId attacker;
-  core::AccountId owner;
-  core::LifeId attacker_life;
-  double health_after{};
-  core::Vec2 source_position;
-  // Native feedback retains overkill; value remains the actual health delta.
-  double hit_damage{};
-  DamageKind damage_kind{DamageKind::physical};
-};
-
-struct DroppedItem {
-  core::EntityId entity;
-  std::string item;
-  Rarity rarity{Rarity::common};
-  core::Vec2 position;
-  core::LifeId owner;
-  std::string key;
-  Petal kind{Petal::none};
-  std::uint64_t count{1};
-  core::Vec2 destination;
-  double next_merge_time{};
-  bool pickup_attempted{};
-};
-
-// One queued damage application. Mitigation (armor, evasion, shield, status)
-// happens in apply_health_changes after every contact of the tick is known.
-struct DamageEvent {
-  core::EntityId target;
-  core::EntityId attacker;
-  core::AccountId owner;
-  core::LifeId attacker_life;
-  double amount{};
-  DamageKind kind{DamageKind::physical};
-  std::string cause;
-  double armor_pierce{};
-  double lifesteal{};
-  double slow_factor{1};
-  double slow_seconds{};
-  Rarity slow_rarity{Rarity::common};
-  bool slow_electric{};
-  double armor_debuff{};
-  double armor_debuff_seconds{};
-  double heal_reduction{};
-  double heal_reduction_seconds{};
-  double poison_dps{};
-  double poison_seconds{};
-  double knockback{};
-  int chain{};
-  double chain_damage{};
-  // The time represented by a continuous damage application (for flat DPS negation).
-  double interval_seconds{};
-  double interval_start{};
-  Mob poison_mob{Mob::none};
-  bool armor_debuff_stacks{};
-  // A petal/mob pair queues alternating hits, up to ten per tick. Keep
-  // their order and read both participants' remaining health at application
-  // time; outgoing contact damage is stored before petal-health scaling.
-  core::EntityId contact_petal{};
-  core::EntityId contact_mob{};
-  // Shared damage enters each recipient's mitigation once, without splitting again.
-  bool psionic_shared{};
-};
+                                double dt);
 
 struct JoinQueueEntry {
   core::AccountId account;
@@ -451,9 +51,6 @@ struct RespawnQueueEntry {
   core::LifeId life;
 };
 
-// One authoritative world. Network callbacks enqueue work; step() applies the
-// documented provisional phases. The pickup callback commits durable state
-// synchronously before a drop is removed or a pickup event becomes visible.
 struct LoadoutPetal {
   Petal kind{Petal::none};
   Rarity rarity{Rarity::common};
@@ -515,6 +112,9 @@ struct TransferPlayer {
   double mana{};
 };
 
+// One authoritative world. Network callbacks enqueue work; step() applies the
+// documented provisional phases. The pickup callback commits durable state
+// synchronously before a drop is removed or a pickup event becomes visible.
 class WorldInstance {
  public:
   WorldInstance(core::WorldInstanceId id, GardenMap map, std::uint64_t seed = 1,
@@ -560,9 +160,9 @@ class WorldInstance {
   bool populate_termite_mound(Rarity rarity);
   [[nodiscard]] std::optional<core::Vec2> termite_mound_landing(core::AccountId account);
   bool evacuate_termite_mound(WorldInstance& destination, core::Vec2 position,
-                             const std::map<core::LifeId, core::LifeId>& returned_lives);
+                              const std::map<core::LifeId, core::LifeId>& returned_lives);
   void complete_termite_mound(core::EntityId mound,
-                             const std::map<core::AccountId, double>& contributions);
+                              const std::map<core::AccountId, double>& contributions);
   void credit_diggers(const std::map<core::AccountId, double>& contributions);
   [[nodiscard]] const CheckpointProgress* checkpoint_progress(core::AccountId account) const;
   void restore_checkpoint(core::AccountId account, const CheckpointProgress& progress);
@@ -574,7 +174,6 @@ class WorldInstance {
   }
   [[nodiscard]] PlayerStats player_stats(core::LifeId life) const;
   [[nodiscard]] int absorb_charges(core::LifeId life) const;
-  void set_catalog(std::shared_ptr<const WorldCatalog> catalog);
   void set_combat_rules(const CombatRules& rules);
   using DefeatBatch = std::function<bool(std::span<const MobDefeat>)>;
   using PickupBatch = std::function<std::vector<bool>(std::span<const PickupRequest>)>;
@@ -655,8 +254,8 @@ class WorldInstance {
   core::EntityId spawn_petal_from_catalog(core::LifeId owner_life, Petal kind, Rarity rarity,
                                           core::Vec2 position, double orbit_radius,
                                           double orbit_phase);
-  core::EntityId spawn_drop(Petal kind, Rarity rarity, core::Vec2 position,
-                            core::LifeId owner = {}, std::uint64_t count = 1);
+  core::EntityId spawn_drop(Petal kind, Rarity rarity, core::Vec2 position, core::LifeId owner = {},
+                            std::uint64_t count = 1);
   bool erase_entity(core::EntityId entity);
   void ensure_dev_fixture(core::Vec2 spawn);
 
@@ -707,18 +306,22 @@ class WorldInstance {
     double active_seconds{};
     double attack_timer{};
     double ability_timer{};
-    double orbit_scale{1};
     double travel_distance{};
     core::Vec2 travel_origin;
     bool travel_origin_known{};
     int charges{};
     core::EntityId placed{};
-    core::EntityId anchor{};
     std::vector<core::EntityId> summons;
     // New petals and returning Egg shells cannot displace an existing phase anchor.
     bool entering_orbit{};
     bool disabled{};
     bool mimic{};
+
+    void start_reload(double duration, bool swapped = false) {
+      reload_duration = duration;
+      reload_remaining = duration;
+      swapped_reload = swapped;
+    }
   };
 
   [[nodiscard]] PetalSlot* active_root(core::LifeId life);
@@ -733,10 +336,17 @@ class WorldInstance {
   bool apply_input(const InputQueueEntry& entry, double dt, bool continuing = false);
   void equip_initial_petals(core::LifeId life);
   void recharge_petals(core::LifeId life);
-  void equip_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item,
-                  core::Vec2 position, bool swapped);
+  EntityProfile new_player_profile(core::AccountId account, core::LifeId life) const;
+  Loadout initial_loadout(core::AccountId account) const;
+  void apply_pending_talents();
+  void apply_pending_loadouts();
+  void equip_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item, bool swapped);
+  unsigned orbit_copies(core::LifeId life, Petal kind, Rarity rarity, std::size_t index) const;
+  [[nodiscard]] bool has_orbit_copy(core::LifeId life, std::size_t index, unsigned copy) const;
+  PetalSlot make_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item, unsigned copy,
+                      unsigned copies);
   [[nodiscard]] unsigned petal_copies(core::LifeId life, Petal kind, Rarity rarity,
-                                       std::size_t slot) const;
+                                      std::size_t slot) const;
   void space_equipped_petals(core::LifeId life, double phase, bool preserve_phase = false);
   core::EntityId materialize_petal(PetalSlot& slot);
   void break_petal(core::EntityId entity, std::string cause, core::QuadTree* placement = nullptr);
@@ -781,6 +391,16 @@ class WorldInstance {
     bool ready{};
   };
   [[nodiscard]] core::QuadTree* prepare_mob_placement(MobPlacementIndex* placement);
+  struct MobTargets;
+  struct MobMotion;
+  struct MobAttack;
+  void collect_mob_targets(MobTargets& candidates);
+  const sim::Body* select_mob_target(MobTargets& candidates, core::EntityId entity,
+                                     EntityProfile& mob, MobBrain& brain, sim::Body* body,
+                                     double mob_dt);
+  void move_mob(MobTargets& candidates, core::EntityId entity, EntityProfile& mob, MobBrain& brain,
+                sim::Body* body, const sim::Body* target_body, double mob_dt);
+  void position_mob(MobTargets& candidates, sim::Body& body, double radius, core::Vec2 position);
   void update_mob_attack(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                          MobPlacementIndex& placement, double dt);
   void update_mecha_cogwheels(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
@@ -794,8 +414,6 @@ class WorldInstance {
                        core::Vec2 position, double damage, int bounces, double radius,
                        double shock_seconds, core::EntityId first_target = {});
   void apply_damage(const DamageEvent& event);
-  void apply_contact_damage(core::EntityId attacker, core::EntityId target, EntityProfile& source,
-                            EntityProfile& victim, std::string cause);
   core::EntityId spawn_ground_petal(Petal kind, Rarity rarity, core::Vec2 position, double radius,
                                     double lifetime, double damage, core::LifeId owner_life = {});
   core::EntityId spawn_effect_petal(Petal kind, Rarity rarity, std::string name,
@@ -808,11 +426,22 @@ class WorldInstance {
   [[nodiscard]] double mana_cost(const PetalSlot& slot) const;
   bool spend_mana(const PetalSlot& slot, double cost, std::string_view cause);
   void configure_petal(PetalSlot& slot, Petal kind, Rarity rarity);
+  struct PetalPass;
+  struct PetalAction;
+  void disable_slot(PetalSlot& slot);
+  void prepare_petals(PetalPass& pass, double dt);
+  void consume_petal(PetalAction& action, const char* cause);
+  void apply_ability(PetalAction& action);
+  void heal_burst(PetalAction& action);
+  void launch_petal(PetalAction& action);
+  void summon_from_petal(PetalAction& action);
+  void update_contact_petal(PetalAction& action);
+  void apply_lasers(const std::vector<core::EntityId>& laser_sources, double dt);
+  void apply_radiation(std::vector<core::EntityId>& radiation_sources, double dt);
   void apply_petal_on_death(core::LifeId life);
-  void apply_petal_on_hit(core::LifeId life, core::EntityId attacker);
-  void trigger_web_contact(core::EntityId entity, EntityProfile& web, EntityProfile& other);
-  void trigger_lightning_petal(core::EntityId entity, EntityProfile& petal, EntityProfile& target);
+  void apply_petal_on_hit(core::LifeId life);
   void explode_petal(core::EntityId entity, EntityProfile& petal, core::Vec2 position);
+  EntityProfile* ground_effect_target(EntityProfile& part, bool hostile);
   void update_ground_petals(double dt);
   void refresh_web_slow();
   [[nodiscard]] const MobBehavior& behavior(Mob kind) const;
@@ -823,14 +452,15 @@ class WorldInstance {
   void initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
   void initialize_mounted_missile(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
   void release_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
-                                 bool all);
+                                  bool all);
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,
                     double radius, bool force);
   void update_knockback(double dt);
-  [[nodiscard]] bool summon_target(
-      const EntityProfile& summon, const EntityProfile& candidate,
-      std::map<core::AccountId, std::vector<core::AccountId>>& squads) const;
+  [[nodiscard]] bool
+  summon_target(const EntityProfile& summon, const EntityProfile& candidate,
+                std::map<core::AccountId, std::vector<core::AccountId>>& squads) const;
   void resolve_contacts(double dt);
+  struct HealthPass;
   void apply_health_changes();
   void settle_deaths();
   void commit_mob_defeats();
@@ -855,7 +485,7 @@ class WorldInstance {
   core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position, double radius,
                                        core::QuadTree* index = nullptr);
   core::EntityId spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
-                               double radius_scale = 1.0, core::QuadTree* index = nullptr);
+                                double radius_scale = 1.0, core::QuadTree* index = nullptr);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
   void rebuild_snapshot(bool bodies_only = false);
@@ -917,7 +547,9 @@ class WorldInstance {
   SquadHandler squad_handler_;
   bool squad_snapshot_{};
   std::vector<core::AccountId> squad_for(core::AccountId account) const {
-    if (squad_snapshot_) return squad_handler_(account);
+    if (squad_snapshot_) {
+      return squad_handler_(account);
+    }
     return external_call([&] { return squad_handler_(account); });
   }
   DropMultiplierHandler drop_multiplier_handler_;
@@ -928,7 +560,11 @@ class WorldInstance {
   std::uint64_t drop_sequence_{};
   std::uint64_t event_sequence_{};
   double elapsed_{};
-  enum class InterestIndex { unavailable, pending, current };
+  enum class InterestIndex {
+    unavailable,
+    pending,
+    current
+  };
   core::QuadTree entity_index_;
   core::SnapshotGrid snapshot_grid_;
   // Post-step AOI is read-only until the next mutation. Store each center once,
