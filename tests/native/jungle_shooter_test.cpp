@@ -181,6 +181,7 @@ void shooter_lock_hysteresis() {
             "losing a lock does not permit reacquisition in the retention-only band");
       place_at(acquisition);
       world->step(.03);
+      if (rarity == w::Rarity::legendary) world->step(.03);  // 1500 units is half rate.
       verify(world->view(mob)->mob_state == 1, "entering sight reacquires the flower");
       world->profile(flower)->invisible = true;
       world->step(.03);

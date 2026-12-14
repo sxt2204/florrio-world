@@ -186,12 +186,15 @@ void ant_detection_boundaries() {
     const auto flower = player(*world).body;
     const core::Vec2 start{1000, 1000};
     const auto ant = world->spawn_mob_from_catalog(sample.kind, sample.rarity, start);
+    // Hold the distance for a full LOD cycle, including the 3300-unit case.
+    world->profile(ant)->status.slow_factor = 0;
+    world->profile(ant)->status.slow_until = 1;
     world->bodies().find(flower)->position = start + core::Vec2{sample.distance + 20, 0};
-    world->step(.03);
+    for (int i = 0; i < 8; ++i) world->step(.03);
     check(world->view(ant)->mob_state == 0, "an unprovoked ant outside calibrated sight stays idle");
     world->bodies().find(ant)->position = start;
     world->bodies().find(flower)->position = start + core::Vec2{sample.distance - 20, 0};
-    world->step(.03);
+    for (int i = 0; i < 8; ++i) world->step(.03);
     check(world->view(ant)->mob_state == 1, "an unprovoked ant acquires a flower inside its sight");
   }
 }

@@ -177,7 +177,7 @@ void garbage_concurrent_and_lifetime_budgets() {
 
 void super_garbage_health_thresholds() {
   auto world = make_world();
-  const auto bag = world->spawn_mob_from_catalog(w::Mob::garbage, w::Rarity::super, {1800, 1800});
+  const auto bag = world->spawn_mob_from_catalog(w::Mob::garbage, w::Rarity::super, {1800, 3000});
   world->step(.01);
   auto* value = world->profile(bag);
   value->health = value->max_health * .95;

@@ -17,7 +17,7 @@ constexpr double fallback_aggro_radius = 550;
 }  // namespace
 
 void WorldInstance::collect_mob_targets(MobTargets& candidates) {
-  candidates.player_positions.reserve(players_.records().size());
+  candidates.lod_views.reserve(players_.records().size());
   candidates.player_targets.reserve(players_.records().size());
   for (const auto& [account, player] : players_.records()) {
     (void)account;
@@ -25,13 +25,27 @@ void WorldInstance::collect_mob_targets(MobTargets& candidates) {
       continue;
     }
     const auto* body = store_.find(player.body);
-    if (body) {
-      candidates.player_positions.push_back(body->position);
+    if (!body || !body->alive) {
+      continue;
     }
-    const auto* flower = profile(player.body);
-    if (body && flower) {
-      candidates.player_targets.push_back(
-          {body, flower, player_stats(body->life).aggro_multiplier});
+    const auto stats = player_stats(body->life);
+    const auto half_extents = player_view_extents(stats.vision_delta, player.camera_zoom);
+    const auto bounds = [&](double scale) {
+      const auto min = body->position - half_extents * scale;
+      const auto max = body->position + half_extents * scale;
+      return core::Aabb{min.x, min.y, max.x, max.y};
+    };
+    candidates.lod_views.push_back({bounds(1.25), bounds(2.5)});
+    if (const auto* flower = profile(player.body)) {
+      candidates.player_targets.push_back({body, flower, stats.aggro_multiplier});
+    }
+  }
+  // Small groups fit in a short contiguous scan. Index larger groups once
+  // per step by their outer rectangles, keeping the inner test exact.
+  if (candidates.lod_views.size() > 8) {
+    auto& grid = candidates.lod_grid.emplace(map_->bounds());
+    for (std::uint32_t i = 0; i < candidates.lod_views.size(); ++i) {
+      grid.insert(i, candidates.lod_views[i].half_rate);
     }
   }
   for (const auto& [entity, candidate] : profiles_) {

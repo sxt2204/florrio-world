@@ -160,7 +160,8 @@ void flower_native_cogs_and_contacts() {
 
 void flower_excludes_mecha_targets() {
   auto world = make_world();
-  const auto origin = center(*world) + core::Vec2{2000, 0};
+  world->profile(player(*world).body)->invisible = true;
+  const auto origin = center(*world) + core::Vec2{1200, 0};
   const auto source = world->spawn_mob_from_catalog(w::Mob::mecha_flower, w::Rarity::common,
                                                      origin);
   freeze(*world, source);
@@ -472,6 +473,8 @@ void homing_query_order_boundaries_and_live_transforms() {
 void summon_queries_see_in_phase_movement_and_spawns() {
   for (const bool spawn_target : {false, true}) {
     auto world = make_world();
+    // All three mobs must run on the same tick, including the index primer.
+    world->bodies().find(player(*world).body)->position = {2000, 2400};
     const auto allied = [&](core::Vec2 position) {
       const auto entity = world->spawn_mob(w::Mob::ant_worker, position, 1, 1000);
       auto* value = world->profile(entity);
@@ -481,7 +484,7 @@ void summon_queries_see_in_phase_movement_and_spawns() {
       value->aggro_radius = 600;
       return entity;
     };
-    allied({1000, 1000});  // Initialize the index before the second mob updates.
+    allied({1000, 2000});  // Initialize the index before the second mob updates.
     core::EntityId target;
     if (spawn_target) {
       target = world->spawn_mob_from_catalog(w::Mob::silverfish, w::Rarity::common, {2700, 3000});

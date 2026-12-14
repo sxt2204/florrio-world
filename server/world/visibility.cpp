@@ -9,6 +9,14 @@
 
 namespace florr::world {
 
+core::Vec2 player_view_extents(double vision_delta, double camera_zoom) {
+  // Native input zoom is capped at 1.2 / server zoom. Garden-3's entry
+  // edges give the base half-extents (docs/protocol/evidence/squad-visibility-fixes.md).
+  const double vision = 1 + vision_delta;
+  const double zoom = std::clamp(camera_zoom, 1.0, std::max(1.0, 1.2 * vision));
+  return {1100 * vision / zoom, 630 * vision / zoom};
+}
+
 std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   const auto* body = store_.find(id);
   const auto* value = profile(id);

@@ -32,6 +32,7 @@ namespace florr::world {
 
 core::Vec2 advance_orbit_spring(core::Vec2 position, core::Vec2 target, core::Vec2& velocity,
                                 double dt);
+[[nodiscard]] core::Vec2 player_view_extents(double vision_delta, double camera_zoom);
 
 struct JoinQueueEntry {
   core::AccountId account;
@@ -362,9 +363,6 @@ class WorldInstance {
   void remove_orphans();
   void update_petals(double dt);
   void update_mobs(double dt);
-  // Ticks between AI passes for a mob at this position. 1 means every tick.
-  [[nodiscard]] unsigned mob_lod_stride(core::Vec2 position, const MobBrain& brain,
-                                        std::span<const core::Vec2> player_positions) const;
   void update_projectiles(double dt);
   void update_statuses(double dt);
   // A lazy, phase-local broad phase. Queries retain EntityStore's slot order;

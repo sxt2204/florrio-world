@@ -490,29 +490,62 @@ void staggered_mob_updates() {
   world.enqueue_fixture("empty");
   world.step(0.05);
   // Diggers lose a fixed fraction of max health per simulated second.
+  // Hold them still so each slot tests the same vertical view boundary.
   std::vector<core::EntityId> diggers;
   for (int i = 0; i < 8; ++i) {
     diggers.push_back(world.spawn_mob_from_catalog(w::Mob::digger, w::Rarity::common,
-                                                    {25000.0 + i * 500, 3000}));
+                                                    {25000.0 + i * 300, 3000}));
+    world.profile(diggers.back())->status.shock_until = 100;
   }
-  for (int i = 0; i < 8; ++i) {
-    world.step(0.05);
-    const auto updated = std::count_if(diggers.begin(), diggers.end(), [&](auto id) {
-      const auto* value = world.profile(id);
-      return value->health < value->max_health;
-    });
-    check(updated == i + 1, "each distant slot runs once across eight successive ticks");
-  }
-  world.bodies().find(player(world).body)->position = {26500, 1000};
   const auto lifetime = content_catalog()->mob_behavior(w::Mob::digger).mechanic("lifespanSeconds");
-  for (int i = 9; i <= 10; ++i) {
-    world.step(0.05);
-    for (const auto id : diggers) {
-      const auto* value = world.profile(id);
-      check(std::abs(value->health / value->max_health - (1 - i * 0.05 / lifetime)) < 1e-10,
-            "near a live player, pending time is consumed exactly once and AI runs every tick");
+  const auto start = world.tick();
+  std::vector<double> expected(diggers.size(), 1);
+  const auto check_stride = [&](unsigned stride) {
+    for (int i = 0; i < 8; ++i) {
+      world.step(0.05);
+      for (std::size_t j = 0; j < diggers.size(); ++j) {
+        const auto id = diggers[j];
+        const auto* value = world.profile(id);
+        if (world.tick() % stride == id.slot % stride) {
+          expected[j] = 1 - (world.tick() - start) * 0.05 / lifetime;
+        }
+        check(std::abs(value->health / value->max_health - expected[j]) < 1e-10,
+              "LOD stride " + std::to_string(stride) + " preserves slot phase and elapsed time");
+      }
     }
+  };
+  auto* flower = world.bodies().find(player(world).body);
+  flower->position = {26050, 3000 + 630 * 2.5 + 1};
+  check_stride(8);
+  flower->position.y -= 1;
+  check_stride(2);
+  flower->position.y = 3000 + 630 * 1.25;
+  check_stride(1);
+  world.enqueue_input(core::ConnectionId(1), player(world).life, {1, 0, 0, 0, 255, 1.2});
+  check_stride(2);
+
+  // The first player still sees the outer tier. A second, unzoomed
+  // player covers all eight at full rate through the spatial index.
+  for (unsigned i = 2; i <= 10; ++i) {
+    world.enqueue_join(core::AccountId(i), core::ConnectionId(i));
   }
+  world.step(0.05);
+  const auto* second = world.players().find_account(core::AccountId(2));
+  world.bodies().find(second->body)->position = {26050, 2400};
+  check_stride(1);
+  world.bodies().find(second->body)->position = {18000, 2400};
+  check_stride(2);
+  world.bodies().find(player(world).body)->position = {26050, 4900};
+  check_stride(8);
+
+  // With no viewers, even mobs at the spawn point use the slowest tier.
+  for (unsigned i = 1; i <= 10; ++i) {
+    world.enqueue_leave(core::ConnectionId(i), sim::LeaveKind::voluntary);
+  }
+  for (const auto id : diggers) {
+    world.bodies().find(id)->position.x -= 22000;
+  }
+  check_stride(8);
 }
 
 void summons_ignore_world_structures() {
@@ -1015,7 +1048,7 @@ void dandelion_finite_spiral_and_death_burst() {
               "the first seed uses local slot0 rather than selecting a target-facing slot");
       }
     }
-    instance->bodies().find(flower)->position = {1000, 1000};
+    instance->bodies().find(flower)->position = {2200, 3000};
     instance->profile(flower)->invisible = true;
     step(*instance, 3);
     check(events(*instance, "mob-attack") == 1, "the next seed waits the0.2s cadence");
@@ -1122,6 +1155,8 @@ void garden_spider_weaving_and_speed() {
       instance->spawn_mob_from_catalog(w::Mob::spider, w::Rarity::legendary, {5000, 3000});
   step(*instance, 10);
   check(events(*instance, "ground-petal") == 0, "an idle moving Legendary Spider does not weave");
+  // At 2000 units the first acquisition attempt runs on the spider's parity.
+  if ((instance->tick() + 1) % 2 != spider.slot % 2) step(*instance, 1);
   instance->bodies().find(flower)->position =
       instance->bodies().find(spider)->position - core::Vec2{2000, 0};
   step(*instance, 1);
@@ -1246,7 +1281,7 @@ void spider_web_continuous_slow() {
 
 void garden_ant_hole_births_home_and_no_impulse() {
   auto instance = calibration_world();
-  const core::Vec2 centre{4400, 3000};
+  const core::Vec2 centre{4200, 3000};
   const auto hole = instance->spawn_mob_from_catalog(w::Mob::ant_hole, w::Rarity::unusual, centre);
   step(*instance, 1);
   const auto initial_events = instance->events();
@@ -1315,6 +1350,7 @@ void garden_ant_hole_births_home_and_no_impulse() {
 
   for (const auto kind : {w::Mob::ant_baby, w::Mob::ant_worker}) {
     auto home = calibration_world();
+    home->bodies().find(player(*home).body)->position = centre + core::Vec2{300, 700};
     const auto parent = home->spawn_mob_from_catalog(w::Mob::ant_hole, w::Rarity::common, centre);
     step(*home, 1);
     core::EntityId child;
@@ -1406,7 +1442,7 @@ void garden_neutral_rarity_and_motion() {
       instance->enqueue_loadout(player(*instance).account, {});
       step(*instance, 1);
       const auto flower = player(*instance).body;
-      instance->bodies().find(flower)->position = {5900, 3000};
+      instance->bodies().find(flower)->position = {5300, 3000};
       const auto mob = instance->spawn_mob_from_catalog(kind, rarity, {4300, 3000});
       instance->profile(mob)->armor = 0;
       step(*instance, 20);
@@ -1504,6 +1540,7 @@ void garden_centipede_cut_rarity_gate() {
       }
     }
     instance->profile(successor)->knockback = {};
+    instance->bodies().find(flower)->position = {5400, 4500};
     instance->bodies().find(successor)->position = {4300, 4500};
     step(*instance, 20);
     const auto before = instance->bodies().find(successor)->position;
@@ -1523,7 +1560,6 @@ void garden_centipede_slow_idle_curve() {
   auto instance = calibration_world();
   instance->enqueue_loadout(player(*instance).account, {});
   step(*instance, 1);
-  instance->bodies().find(player(*instance).body)->position = {6100, 6100};
   const auto head =
       instance->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::rare, {3200, 3000});
   // Isolate the heading/drive from the chain's initial collision transients.
@@ -1536,6 +1572,7 @@ void garden_centipede_slow_idle_curve() {
   double turn_min = 1e9, turn_max = -1e9, slowest = 1e9, fastest = 0;
   for (int tick = 0; tick < 1400; ++tick) {
     const auto before = *instance->bodies().find(head);
+    instance->bodies().find(player(*instance).body)->position = before.position + core::Vec2{900, 0};
     step(*instance, 1);
     const auto after = *instance->bodies().find(head);
     const double turn =
@@ -1559,7 +1596,7 @@ void garden_centipede_slow_idle_curve() {
 void bumble_continuous_sine_flight() {
   for (const auto rarity : {w::Rarity::common, w::Rarity::unusual, w::Rarity::legendary}) {
     auto instance = calibration_world();
-    instance->bodies().find(player(*instance).body)->position = {6100, 6100};
+    instance->bodies().find(player(*instance).body)->position = {4100, 3000};
     const auto bee = instance->spawn_mob_from_catalog(w::Mob::bumble_bee, rarity, {3200, 3000});
     step(*instance, 12);
     double angle_min = 1e9, angle_max = -1e9, slowest = 1e9, fastest = 0;
@@ -1567,6 +1604,7 @@ void bumble_continuous_sine_flight() {
     double previous_turn = 0, angle = 0;
     for (int tick = 0; tick < 80; ++tick) {
       const auto before = *instance->bodies().find(bee);
+      instance->bodies().find(player(*instance).body)->position = before.position + core::Vec2{900, 0};
       step(*instance, 1);
       const auto after = *instance->bodies().find(bee);
       const double speed = (after.position - before.position).length() / .05;
@@ -1702,7 +1740,7 @@ void centipede_follow_speed_and_rock_ejection() {
 void bumble_pollen_properties() {
   for (const auto rarity : {w::Rarity::common, w::Rarity::legendary}) {
     auto instance = calibration_world();
-    const auto bee = instance->spawn_mob_from_catalog(w::Mob::bumble_bee, rarity, {4500, 3000});
+    const auto bee = instance->spawn_mob_from_catalog(w::Mob::bumble_bee, rarity, {3600, 3000});
     instance->profile(bee)->owner = player(*instance).account;
     instance->profile(bee)->owner_life = player(*instance).life;
     step(*instance, 12);
@@ -1909,7 +1947,10 @@ void recorded_ant_hell_motion() {
       const auto origin = instance->bodies().find(player(*instance).body)->position;
       const auto mob = instance->spawn_mob_from_catalog(w::Mob::spider, bracket.rarity,
           origin + core::Vec2{inside ? bracket.inside : bracket.outside, 0});
-      instance->step(.05);
+      // Sample a complete two-tick cycle without drifting across the sight boundary.
+      instance->profile(mob)->status.slow_factor = 0;
+      instance->profile(mob)->status.slow_until = 1;
+      step(*instance, 2);
       const bool alerted = (instance->view(mob)->mob_state & 1) != 0;
       check(alerted == inside,
             "Garden-3 Spider acquisition brackets hold across Common through Epic");
@@ -2176,7 +2217,7 @@ void desert_scorpion_tail_lifecycle() {
   intercepted->enqueue_loadout(player(*intercepted).account, {});
   step(*intercepted, 1);
   const auto mob = intercepted->spawn_mob_from_catalog(w::Mob::scorpion, w::Rarity::epic,
-                                                       {5000, 5000});
+                                                       {4200, 3000});
   step(*intercepted, 1);
   for (const auto& entity : intercepted->visible_entities()) {
     if (entity.projectile_source == mob) intercepted->erase_entity(entity.id);
@@ -2191,7 +2232,7 @@ void desert_fire_burrow_finite_swarm() {
   auto instance = calibration_world();
   const auto flower = player(*instance).body;
   instance->enqueue_loadout(player(*instance).account, {});
-  instance->profile(flower)->health = instance->profile(flower)->max_health = 1e12;
+  instance->profile(flower)->status.invulnerable_until = 100;
   step(*instance, 1);
   const auto burrow = instance->spawn_mob_from_catalog(w::Mob::fire_ant_burrow,
                                                        w::Rarity::rare, {3500, 3000});
@@ -2208,6 +2249,9 @@ void desert_fire_burrow_finite_swarm() {
   check(std::abs(instance->profile(burrow)->radius - radius / 2) < 1e-8 &&
             (instance->bodies().find(flower)->position - core::Vec2{3500, 3000}).length() < 1e-8,
         "the Fire Burrow halves its native radius when triggered and has no solid hitbox");
+  // Keep the burrow in view without killing soldiers through body contact.
+  instance->profile(flower)->invisible = true;
+  instance->bodies().find(flower)->position = {2300, 3000};
   step(*instance, 30);
   check(mobs_of_kind(*instance, w::Mob::fire_ant_soldier) == 30,
         "one triggered Fire Burrow releases thirty Soldiers in1.5 seconds");
@@ -2229,7 +2273,7 @@ void desert_fire_burrow_finite_swarm() {
 void desert_centipede_burrow_cascade() {
   auto instance = calibration_world();
   instance->enqueue_loadout(player(*instance).account, {});
-  instance->profile(player(*instance).body)->health = 1e12;
+  instance->profile(player(*instance).body)->status.invulnerable_until = 100;
   step(*instance, 1);
   const auto head = instance->spawn_mob_from_catalog(w::Mob::centipede_desert,
                                                      w::Rarity::epic, {3500, 3000});

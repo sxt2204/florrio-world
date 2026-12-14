@@ -18,7 +18,13 @@ struct WorldInstance::MobTargets {
     double visibility;
   };
   std::vector<PlayerTarget> player_targets;
-  std::vector<core::Vec2> player_positions;
+  struct LodView {
+    core::Aabb full_rate;
+    core::Aabb half_rate;
+  };
+  std::vector<LodView> lod_views;
+  std::optional<core::SnapshotGrid> lod_grid;
+  [[nodiscard]] bool lod_due(core::Vec2 position, std::uint32_t slot, std::uint64_t tick) const;
   std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
   std::vector<core::EntityId> summoned_targets;
   std::vector<core::EntityId> non_mecha_targets;

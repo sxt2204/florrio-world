@@ -96,44 +96,24 @@ void WorldInstance::update_mecha_cogwheels(core::EntityId entity, EntityProfile&
   }
 }
 
-unsigned WorldInstance::mob_lod_stride(core::Vec2 position, const MobBrain& brain,
-                                       std::span<const core::Vec2> player_positions) const {
-  // A mob that is fighting or fleeing must run every tick: its timers and
-  // attack windows are compared against elapsed time, and delaying them would
-  // change combat outcomes rather than just sampling rate.
-  if (brain.target.valid() || brain.provoked || brain.flee_until > elapsed_) {
-    return 1;
+bool WorldInstance::MobTargets::lod_due(core::Vec2 position, std::uint32_t slot,
+                                       std::uint64_t tick) const {
+  // Matching low three bits runs every tier. Otherwise matching parity
+  // needs only the outer view, and opposite parity needs the inner view.
+  const auto phase = tick ^ slot;
+  if ((phase & 7) == 0) return true;
+  const bool half_rate_due = (phase & 1) == 0;
+  const auto point = core::aabb_around(position, 0);
+  if (!lod_grid) {
+    return std::ranges::any_of(lod_views, [&](const LodView& view) {
+      return (half_rate_due ? view.half_rate : view.full_rate).contains(point);
+    });
   }
-  // Followers sample their leader every tick, including the Desert Centipede's
-  // 0.05-second burial wave. Coarse updates compound that delay along the chain.
-  if (brain.leader.valid()) {
-    return 1;
-  }
-  // Anything a live player could plausibly interact with stays full rate.
-  const auto within = [](core::Vec2 delta, double radius) {
-    const double squared = delta.squared_length();
-    const double limit = radius * radius;
-    // Match hypot's rounding for positions on the cadence boundary.
-    if (std::abs(squared - limit) <= limit * 1e-14) {
-      return delta.length() <= radius;
-    }
-    return squared <= limit;
-  };
-  for (const auto center : player_positions) {
-    if (within(center - position, 6000)) {
-      return 1;
-    }
-  }
-  // Otherwise the cadence depends only on the mob's own position, so the same
-  // mob advances at the same rate whether or not anyone is watching.
-  const auto offset = position - spawn_point();
-  if (within(offset, 12000)) {
-    return 2;
-  }
-  if (within(offset, 20000)) {
-    return 4;
-  }
-  return 8;
+  bool due = false;
+  lod_grid->for_each(point, [&](std::uint32_t index) {
+    due = due || half_rate_due || lod_views[index].full_rate.contains(point);
+  });
+  return due;
 }
 
 void WorldInstance::update_mobs(double dt) {
@@ -208,15 +188,11 @@ void WorldInstance::update_mobs(double dt) {
       continue;
     }
 
-    // Level of detail: the world holds thousands of mobs but a player can only
-    // see a fraction of them. Distant mobs are advanced on a coarser cadence and
-    // the skipped interval is accumulated, then integrated on the pass that runs.
-    // Movement therefore keeps the same distance per simulated second; only the
-    // sampling rate drops. Mobs near a live player, and any mob that currently
-    // holds a target, always run every tick so combat stays responsive.
-    // Spread the 1/2/4/8-tick cadences across stable slots without consuming RNG.
-    const auto phase_mask = mob_lod_stride(body->position, brain, candidates.player_positions) - 1;
-    if ((tick_ & phase_mask) != (entity.slot & phase_mask)) {
+    // Combat timers and follower chains (including the Centipede burial
+    // wave) need every tick. Other mobs integrate skipped time on their slot.
+    const bool full_rate = brain.target.valid() || brain.provoked ||
+                           brain.flee_until > elapsed_ || brain.leader.valid();
+    if (!full_rate && !candidates.lod_due(body->position, entity.slot, tick_)) {
       brain.lod_pending_dt += dt;
       continue;
     }
