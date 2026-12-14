@@ -222,7 +222,18 @@ void WorldInstance::InterestGrid::rebuild(const WorldInstance& world) {
 }
 
 std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center, double radius) const {
-  const auto bounds = core::aabb_around(center, radius);
+  return interest_ids_impl(center, {radius, radius}, radius);
+}
+
+std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center,
+                                                     core::Vec2 half_extents) const {
+  return interest_ids_impl(center, half_extents, std::nullopt);
+}
+
+std::vector<core::EntityId> WorldInstance::interest_ids_impl(
+    core::Vec2 center, core::Vec2 half_extents, std::optional<double> circular_radius) const {
+  const core::Aabb bounds{center.x - half_extents.x, center.y - half_extents.y,
+                          center.x + half_extents.x, center.y + half_extents.y};
   if (!bounds.valid()) {
     throw std::invalid_argument("Invalid interest region");
   }
@@ -240,7 +251,14 @@ std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center, doubl
     return false;
   };
   const auto consider = [&](const sim::Body& body, const EntityProfile* value) {
-    if (!value || (body.position - center).length() > radius + value->display_radius) {
+    if (!value) {
+      return;
+    }
+    const auto offset = body.position - center;
+    const core::Vec2 gap{std::max(0.0, std::abs(offset.x) - half_extents.x),
+                         std::max(0.0, std::abs(offset.y) - half_extents.y)};
+    if (circular_radius ? offset.length() > *circular_radius + value->display_radius
+                        : gap.squared_length() > value->display_radius * value->display_radius) {
       return;
     }
     selected.push_back(body.id);

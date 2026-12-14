@@ -138,7 +138,7 @@ std::vector<MapMobWeight> parse_mob_weights(std::string_view value) {
       {"desert",
        {{"cactus", 1}, {"sandstorm", 1}, {"beetle", 1}, {"scorpion", 1},
         {"ladybug_shiny", 1}, {"fire_ant_baby", 1}, {"fire_ant_worker", 1},
-        {"fire_ant_soldier", 1}}},
+        {"fire_ant_soldier", 1}, {"centipede_desert", 0.25}, {"fire_ant_burrow", 0.25}}},
       {"ocean", {{"bubble", 1}, {"jellyfish", 1}, {"sponge", 1}, {"shell", 1},
                  {"starfish", 1}, {"crab", 1}, {"leech", 1}}},
       {"jungle",

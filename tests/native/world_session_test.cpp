@@ -70,8 +70,8 @@ Bytes requests(std::initializer_list<Request> records) {
   return wire::Writer{}.u8(transport::client_reliable).varuint(0).append(body.bytes).bytes;
 }
 Bytes input(float angle, float distance, std::uint8_t buttons = 4,
-            std::uint8_t rotation_control = 255) {
-  return wire::Writer{}.u8(buttons).f32(angle).f32(distance).u8(rotation_control).f32(1).bytes;
+            std::uint8_t rotation_control = 255, float zoom = 1) {
+  return wire::Writer{}.u8(buttons).f32(angle).f32(distance).u8(rotation_control).f32(zoom).bytes;
 }
 
 // This observer reads only the frozen protocol envelope and full profile. The
@@ -103,6 +103,9 @@ struct Client {
     wire::Equipment equipment{};
     wire::TalentBits talents{};
     std::map<std::uint32_t, TalentStatus> status_labels;
+    std::array<std::uint32_t, 4> squad_flowers{}, squad_ids{};
+    std::array<std::uint8_t, 4> squad_flags{};
+    std::array<std::string, 4> squad_names{}, squad_guild_tags{};
   };
   app::Session session;
   wire::Codec codec;
@@ -132,7 +135,10 @@ struct Client {
   explicit Client(app::Sessions& sessions) : session(sessions) {}
 
   bool read_combat_feedback(std::uint32_t command, wire::Reader& reader) {
-    if (command == server_command::hit_flash) {
+    if (command == server_command::notice) {
+      notices.push_back(reader.cstring());
+      (void)reader.take(3);
+    } else if (command == server_command::hit_flash) {
       const auto handle = reader.u32();
       const auto amount = reader.u8();
       require(handle != 0, "Invalid native hit flash");
@@ -172,6 +178,34 @@ struct Client {
       }
       field += encoded ^ tags::xor_mask;
       switch (field) {
+        case entity_field::squad_invite:
+          if (reader.u8()) (void)reader.cstring();
+          break;
+        case entity_field::guild_invite:
+          if (reader.u8()) {
+            (void)reader.cstring();
+            (void)reader.cstring();
+          }
+          break;
+        case entity_field::squad_member_flowers:
+        case entity_field::squad_member_ids:
+        case entity_field::squad_member_flags:
+        case entity_field::squad_member_names:
+        case entity_field::squad_member_guild_tags: {
+          std::uint32_t slot{};
+          for (;;) {
+            const auto encoded = reader.varuint();
+            if (encoded == tags::end) break;
+            slot += encoded ^ tags::xor_mask;
+            require(slot >= 1 && slot <= 4, "Squad roster index outside native capacity");
+            if (field == entity_field::squad_member_flowers) entity.squad_flowers[slot - 1] = reader.u32();
+            else if (field == entity_field::squad_member_ids) entity.squad_ids[slot - 1] = reader.u32();
+            else if (field == entity_field::squad_member_flags) entity.squad_flags[slot - 1] = reader.u8();
+            else if (field == entity_field::squad_member_names) entity.squad_names[slot - 1] = reader.cstring();
+            else entity.squad_guild_tags[slot - 1] = reader.cstring();
+          }
+          break;
+        }
         case entity_field::player_level:
           entity.level = reader.varuint();
           break;
@@ -2219,6 +2253,60 @@ void saved_loadout_switches(const std::filesystem::path& path) {
           "A fresh document must restore native saved presets, desired rarity and zoom");
 }
 
+void squad_authoritative_status(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(20), garden(), 73, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client alice(sessions), bob(sessions);
+  const auto alice_identity = guests.identify("").token;
+  const auto bob_identity = guests.identify("").token;
+  require(guests.set_name(alice_identity, "Alice").committed &&
+              guests.set_name(bob_identity, "Bobby").committed,
+          "Cannot name squad projection fixture");
+  alice.identify(alice_identity);
+  bob.identify(bob_identity);
+  alice.send(requests({{1, client_command::ready, {1}}}));
+  bob.send(requests({{1, client_command::ready, {1}}}));
+  world.step(.05);
+  alice.publish();
+  bob.publish();
+  alice.send(requests({{2, client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes}}));
+  bob.send(requests({{2, client_command::squad_accept, {}}}));
+  alice.publish();
+  require(std::ranges::any_of(alice.notices, [](const auto& text) {
+            return text == "You invited Bobby to the squad.";
+          }), "Native squad fixture invitation failed");
+  const auto member = [&]() -> const Client::EntityRecord& {
+    const auto found = std::ranges::find_if(alice.entities, [](const auto& entry) {
+      return entry.second.squad_names[0] == "Bobby";
+    });
+    require(found != alice.entities.end(), "Missing native squad roster");
+    return found->second;
+  };
+  const auto* player = world.players().find_account(bob.session.account());
+  const auto old_life = player->life;
+  world.bodies().find(player->body)->position = {6500, 6500};
+  for (unsigned tick = 0; tick < 80; ++tick) world.step(.05);
+  alice.publish();
+  const auto old_flower = member().squad_flowers[0];
+  require(old_flower && member().squad_flags[0] == 5 && alice.entities.contains(old_flower),
+          "A distant living squad member must retain its native flower and alive fallback");
+  world.enqueue_kill(old_life);
+  world.step(.05);
+  alice.publish();  // Bob has not published his death.
+  require(member().squad_flags[0] == 1 && member().squad_flowers[0] == 0,
+          "Squad status must observe authoritative death before its member publishes");
+  world.enqueue_respawn(player->controller, old_life);
+  world.step(.05);
+  alice.publish();  // Bob still has the previous logical body.
+  require(member().squad_flags[0] == 5 && member().squad_flowers[0] &&
+              member().squad_flowers[0] != old_flower &&
+              alice.entities.contains(member().squad_flowers[0]),
+          "Squad status must resolve the current authoritative flower after an unpublished respawn");
+}
+
 void antennae_visibility(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(16), garden(), 59, content_catalog());
@@ -2232,10 +2320,16 @@ void antennae_visibility(const std::filesystem::path& path) {
   advance(world, client);
   const auto player = sole_player(world);
   const auto center = world.bodies().find(player.body)->position;
-  const auto far = center + core::Vec2{6500, 0};
+  const auto far = center + core::Vec2{2000, 0};
   const auto drop = world.spawn_drop(w::Petal::basic, w::Rarity::common, far);
   const auto edge = world.spawn_drop(w::Petal::rose, w::Rarity::common,
-                                     center + core::Vec2{4100, 0});
+                                     center + core::Vec2{1236, 0});
+  const auto corner = world.spawn_drop(w::Petal::rose, w::Rarity::common,
+                                       center + core::Vec2{1220, 750});
+  const auto above = world.spawn_drop(w::Petal::rose, w::Rarity::common,
+                                      center + core::Vec2{0, 800});
+  const auto outside_corner = world.spawn_drop(w::Petal::rose, w::Rarity::common,
+                                               center + core::Vec2{1270, 800});
   const auto visible_at = [&](core::Vec2 position) {
     return std::any_of(client.entities.begin(), client.entities.end(), [&](const auto& entry) {
       return entry.second.drop && entry.second.x == static_cast<float>(position.x) &&
@@ -2243,9 +2337,27 @@ void antennae_visibility(const std::filesystem::path& path) {
     });
   };
   advance(world, client);
-  require(!visible_at(far) && visible_at(world.bodies().find(edge)->position),
+  require(!visible_at(far) && visible_at(world.bodies().find(edge)->position) &&
+              visible_at(world.bodies().find(corner)->position) &&
+              !visible_at(world.bodies().find(above)->position) &&
+              !visible_at(world.bodies().find(outside_corner)->position),
           "Normal vision must cull distant entities and keep bodies intersecting its edge");
-  client.send(requests({{2, client_command::equip_from_inventory, {0, 17, 7}}}));
+  client.send(requests({{2, client_command::input, input(0, 0, 0, 255, 1.2f)}}));
+  advance(world, client);
+  require(!visible_at(world.bodies().find(edge)->position) &&
+              !visible_at(world.bodies().find(corner)->position) && client.entities.at(32770).zoom == 1,
+          "Native user zoom must shrink interest without multiplying server camera zoom again");
+  const auto zoomed = world.players().find_life(player.life)->camera_zoom;
+  world.enqueue_input(player.controller, player.life, {1, 0, 0, 0, 255, 1});
+  advance(world, client);
+  require(world.players().find_life(player.life)->camera_zoom == zoomed,
+          "A stale input sequence must not overwrite accepted camera zoom");
+  world.enqueue_input(player.controller, player.life, {3, 0, 0, 0, 255, std::nan("")});
+  advance(world, client);
+  require(world.players().find_life(player.life)->camera_zoom == zoomed,
+          "A non-finite input must not poison camera bounds");
+  client.send(requests({{3, client_command::input, input(0, 0, 0, 255, 1)},
+                        {4, client_command::equip_from_inventory, {0, 17, 7}}}));
   advance(world, client);
   require(visible_at(far) && client.entities.at(32770).zoom < 1,
           "Equipping Antennae must expand entity selection with the native camera zoom");
@@ -2253,20 +2365,34 @@ void antennae_visibility(const std::filesystem::path& path) {
   advance(world, client);
   require(visible_at(world.bodies().find(drop)->position),
           "Distant visible entities must continue receiving position deltas");
-  client.send(requests({{3, client_command::leave_run, {}}}));
+  client.send(requests({{5, client_command::leave_run, {}}}));
   advance(world, client);
-  client.send(requests({{4, client_command::ready, {1}}}));
+  client.send(requests({{6, client_command::ready, {1}}}));
   advance(world, client);
   require(visible_at(world.bodies().find(drop)->position),
           "Ready with saved Antennae must use expanded interest for the full baseline");
-  client.send(requests({{5, client_command::equip_from_inventory, {0, 100, 7}}}));
+  client.send(requests({{7, client_command::equip_from_inventory, {0, 100, 7}}}));
   advance(world, client);
   require(visible_at(world.bodies().find(drop)->position),
           "Mecha Antennae must expand interest using the same vision calculation");
-  client.send(requests({{6, client_command::unequip_to_inventory, {0, 100, 7}}}));
+  client.send(requests({{8, client_command::unequip_to_inventory, {0, 100, 7}}}));
   advance(world, client);
   require(!visible_at(world.bodies().find(drop)->position) && client.entities.at(32770).zoom == 1,
           "Unequipping vision equipment must retire distant entities and restore camera zoom");
+  client.send(requests({{9, client_command::input, input(0, 0, 0, 255, 1.2f)}}));
+  advance(world, client);
+  const auto before_respawn = sole_player(world);
+  world.enqueue_kill(before_respawn.life);
+  world.step(.05);
+  world.enqueue_respawn(before_respawn.controller, before_respawn.life);
+  world.step(.05);
+  const auto after_respawn = sole_player(world);
+  require(after_respawn.life != before_respawn.life && after_respawn.camera_zoom == 1,
+          "Respawn must reset the previous life's user camera zoom");
+  world.enqueue_input(after_respawn.controller, before_respawn.life, {999, 0, 0, 0, 255, 10});
+  world.step(.05);
+  require(sole_player(world).camera_zoom == 1,
+          "A delayed input for the dead life must not shrink the successor's interest");
 }
 
 void antennae_slow_consumer(const std::filesystem::path& path) {
@@ -2286,7 +2412,7 @@ void antennae_slow_consumer(const std::filesystem::path& path) {
   core::EntityId moving;
   for (unsigned index = 0; index < 4200; ++index) {
     const auto entity = world.spawn_mob(w::Mob::rock,
-        center + core::Vec2{6500.0 + index % 70, static_cast<double>(index / 70)}, 30, 75);
+        center + core::Vec2{1700.0 + index % 70, static_cast<double>(index / 70)}, 30, 75);
     if (!index) moving = entity;
   }
   client.publish(false);
@@ -2294,7 +2420,7 @@ void antennae_slow_consumer(const std::filesystem::path& path) {
                         [](const auto& entry) { return entry.second.mob_type != 0; }) == 4200,
           "The first wide projection must contain every visible entity before throttling");
   const auto visible = std::find_if(client.entities.begin(), client.entities.end(),
-      [&](const auto& entry) { return entry.second.x == static_cast<float>(center.x + 6500) &&
+      [&](const auto& entry) { return entry.second.x == static_cast<float>(center.x + 1700) &&
                                      entry.second.y == static_cast<float>(center.y); });
   require(visible != client.entities.end(), "Cannot find the moving wide-view entity");
   const auto handle = visible->first;
@@ -2351,7 +2477,7 @@ void antennae_repeated_switches(const std::filesystem::path& path) {
   constexpr unsigned mob_count = 4200;
   for (unsigned index = 0; index < mob_count; ++index) {
     world.spawn_mob(w::Mob::rock,
-        center + core::Vec2{6500.0 + (index % 70) * 100, (index / 70) * 100.0}, 30, 75);
+        center + core::Vec2{1700.0 + (index % 70) * 5, (index / 70) * 5.0}, 30, 75);
   }
   std::uint32_t sequence = 1;
   std::map<std::uint32_t, std::uint32_t> previous_generations;
@@ -2819,6 +2945,7 @@ int main() {
     egg_summon_slot_projection(temporary.path / "beetle-egg.sqlite", w::Petal::beetle_egg);
     egg_summon_slot_projection(temporary.path / "ant-egg.sqlite", w::Petal::ant_egg);
     saved_loadout_switches(temporary.path / "saved-loadouts.sqlite");
+    squad_authoritative_status(temporary.path / "squad-status.sqlite");
     antennae_visibility(temporary.path / "antennae.sqlite");
     antennae_slow_consumer(temporary.path / "antennae-slow-consumer.sqlite");
     antennae_repeated_switches(temporary.path / "antennae-switches.sqlite");

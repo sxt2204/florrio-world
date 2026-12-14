@@ -221,10 +221,6 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
       followups.push_back(followup);
     }
   }
-  if (change.chain > 0 && change.chain_damage > 0) {
-    world.spawn_lightning(change.attacker, change.owner, change.attacker_life, body.position,
-                          change.chain_damage, change.chain, 260, 0.3);
-  }
 }
 
 void WorldInstance::HealthPass::credit_damage(Hit hit, double applied, bool digger_attack) {

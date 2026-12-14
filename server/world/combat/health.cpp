@@ -102,6 +102,22 @@ bool WorldInstance::HealthPass::begin_contact(DamageEvent& change) {
 
 void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   auto [change, body, victim] = hit;
+  if (change.amount <= 0 && change.kind == DamageKind::physical && !change.psionic_shared) {
+    const auto* source = world.profile(change.attacker);
+    if (source && source->kind == EntityKind::petal && source->petal == Petal::claw) {
+      // Evaluate each exchange against the victim's current HP, after the
+      // preceding exchange. Only ordinary damage scales with petal durability.
+      const bool flower = victim.kind == EntityKind::player || victim.mob == Mob::mecha_flower ||
+                          victim.mob == Mob::gambler;
+      const double scale = flower ? 0.5 : 1;
+      change.amount *= scale;
+      if (victim.health > victim.max_health * 0.8) {
+        change.amount -=
+            rarity_attribute(world.definition_for_rarity(Petal::claw, source->rarity),
+                             "extra_damage", 0) * scale;
+      }
+    }
+  }
   const auto multiplier = hit_multiplier(hit);
   if (!multiplier) {
     return;
@@ -161,12 +177,18 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
     amount -= absorbed;
   }
   if (amount <= 0 && change.poison_dps <= 0 && change.armor_debuff == 0 &&
-      change.heal_reduction == 0 && std::abs(change.slow_factor - 1) < 1e-9) {
+      change.heal_reduction == 0 && std::abs(change.slow_factor - 1) < 1e-9 &&
+      (change.chain <= 0 || change.chain_damage <= 0)) {
     return;
   }
   apply_statuses(hit, source_talents);
   if (amount > 0) {
     commit_damage(hit, amount, digger_attack);
+  }
+  // Electricity is a separate payload, even when Fly evades physical contact.
+  if (change.chain > 0 && change.chain_damage > 0) {
+    world.spawn_lightning(change.attacker, change.owner, change.attacker_life, body.position,
+                          change.chain_damage, change.chain, 260, 0.3);
   }
 }
 

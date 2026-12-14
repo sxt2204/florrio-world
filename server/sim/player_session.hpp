@@ -28,6 +28,7 @@ struct PlayerRecord {
   double aimAngle{};
   double aimDistance{};
   double orbit_speed_control{1};  // Accepted input's 30%..100% rotation multiplier.
+  double camera_zoom{1};  // Native renderer's user zoom, before server vision scale.
 };
 
 struct JoinResult {

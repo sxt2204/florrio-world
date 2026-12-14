@@ -46,6 +46,20 @@ struct WorldInstance::PetalAction {
   void advance_orbit() const {
     body->position = advance_orbit_spring(body->position, orbit_target, value->orbit_velocity, dt);
   }
+  bool approach_recipient(core::Vec2 target, double contact_radius) const {
+    const auto before = body->position;
+    body->position = advance_orbit_spring(before, target, value->orbit_velocity, dt);
+    const auto travel = body->position - before;
+    const double fraction = travel.squared_length() > 1e-9
+                                ? std::clamp((target - before).dot(travel) /
+                                                 travel.squared_length(), 0.0, 1.0)
+                                : 0;
+    const bool reached = (target - (before + travel * fraction)).length() <= contact_radius;
+    if (!reached) {
+      body->facing = core::normalized_or(target - body->position, body->facing, 1e-9);
+    }
+    return reached;
+  }
   bool ready() const { return activate && slot.active_seconds + 1e-9 >= slot.activation_seconds; }
 };
 

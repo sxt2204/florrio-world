@@ -1,0 +1,230 @@
+{
+  "schema": "world.recorded-visibility/1",
+  "build": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "method": "Complete, non-overlapping full records paired with same-frame explicit camera coordinates; full transmission is not assumed to be an entity birth or an AOI entry.",
+  "implementation": {
+    "halfWidth": 1100,
+    "halfHeight": 630,
+    "fixedWorldPadding": 128,
+    "formula": "halfExtent = calibratedBase * (1 + visionDelta) / clampedInputZoom + 128"
+  },
+  "limitations": [
+    "Known-layout census only; unknown full layouts are never assigned guessed lengths.",
+    "Segments 12/13 are excluded because visible tail dependencies retain leaders beyond the view.",
+    "Full records include real births, baseline/resume retransmissions and visibility entries; maxima are not treated as exact AOI boundaries.",
+    "Both recordings send input.zoom=1, so non-unit input zoom follows original native static instructions rather than a recording fit.",
+    "Rare camera jumps and projection transitions exceed the fitted dense boundary; the calibration is an approximate sending allowance, not a recovered official server constant."
+  ],
+  "recordings": [
+    {
+      "recording": "data/local/recording/Garden-2",
+      "eventsSha256": "61fe8a7c806b7e5c477a1cce29ab881f34f7b5a92ebd4c5a10530f60121b994a",
+      "frames": 15667,
+      "acceptedFullRecords": 15755,
+      "extractionDiagnostics": {
+        "acceptedFullRecords": 15755,
+        "acceptedCompleteSparseRecords": 463829,
+        "duplicateEstablishedRecordAnchorsSkipped": 14408,
+        "fullInteriorAnchorsRejected": 8183,
+        "sparseInteriorAnchorsRejected": 0,
+        "overlappingFullCandidatesRejected": 0,
+        "incompleteSparseCandidatesRejected": 7300,
+        "invalidSparseOrFollowingBoundaryRejected": 0,
+        "overlappingSparseCandidatesRejected": 0,
+        "conflictingGeometryFields": 0,
+        "framesWithoutExplicitClockUpdate": 5
+      },
+      "exclusions": {
+        "segmentFulls": 585
+      },
+      "inputZoomCounts": {
+        "1.0": 11007
+      },
+      "allNonSegmentFulls": {
+        "count": 3795,
+        "xNearSurface": {
+          "0.5": 1146.627197265625,
+          "0.9": 3096.208984375,
+          "0.99": 3215.8125,
+          "1": 4316.0439453125
+        },
+        "xMaximumWitness": {
+          "connection": "page:89064.60",
+          "epoch": 1,
+          "sequence": 13449,
+          "tick": 953076,
+          "relativeMs": 172035,
+          "offset": 501,
+          "endOffset": 548,
+          "handle": 8039701,
+          "radius": 90.0,
+          "type": 3,
+          "x": -4406.0439453125,
+          "y": 1789.20703125
+        },
+        "yNearSurface": {
+          "0.5": 1448.11328125,
+          "0.9": 1807.841796875,
+          "0.99": 1910.009765625,
+          "1": 2694.296875
+        },
+        "yMaximumWitness": {
+          "connection": "page:89064.58",
+          "epoch": 1,
+          "sequence": 13370,
+          "tick": 953058,
+          "relativeMs": 171612,
+          "offset": 495,
+          "endOffset": 542,
+          "handle": 7908466,
+          "radius": 57.0,
+          "type": 3,
+          "x": 1384.986328125,
+          "y": 2751.296875
+        }
+      },
+      "stableUltraAntennaeMatchedCameraFulls": {
+        "count": 848,
+        "xNearSurface": {
+          "0.5": 1440.2556648254395,
+          "0.9": 3113.1711502075195,
+          "0.99": 3150.9619140625,
+          "1": 3693.2895584106445
+        },
+        "xMaximumWitness": {
+          "connection": "page:89064.58",
+          "epoch": 1,
+          "sequence": 13463,
+          "tick": 953078,
+          "relativeMs": 172135,
+          "offset": 641,
+          "endOffset": 687,
+          "handle": 7747604,
+          "radius": 84.64305877685547,
+          "type": 1,
+          "x": -3777.9326171875,
+          "y": -379.8125
+        },
+        "yNearSurface": {
+          "0.5": 1774.564453125,
+          "0.9": 1810.62109375,
+          "0.99": 1908.146484375,
+          "1": 2058.7324295043945
+        },
+        "yMaximumWitness": {
+          "connection": "page:89064.59",
+          "epoch": 1,
+          "sequence": 10605,
+          "tick": 952463,
+          "relativeMs": 155001,
+          "offset": 506,
+          "endOffset": 552,
+          "handle": 11608959,
+          "radius": 55.40038299560547,
+          "type": 1,
+          "x": 1431.982421875,
+          "y": 2114.1328125
+        }
+      }
+    },
+    {
+      "recording": "data/local/recording/Garden-3",
+      "eventsSha256": "3b680d430464b9b41d371cb71ae6bc73aa23a76168bc26456d81cac05b2a8b8c",
+      "frames": 16647,
+      "acceptedFullRecords": 20968,
+      "extractionDiagnostics": {},
+      "exclusions": {
+        "segmentFulls": 1404
+      },
+      "inputZoomCounts": {
+        "1.0": 11036
+      },
+      "allNonSegmentFulls": {
+        "count": 6163,
+        "xNearSurface": {
+          "0.5": 1156.1416015625,
+          "0.9": 3123.564453125,
+          "0.99": 3147.025390625,
+          "1": 3201.810546875
+        },
+        "xMaximumWitness": {
+          "connection": "page:24014.75",
+          "epoch": 1,
+          "sequence": 68215,
+          "tick": 3726301,
+          "relativeMs": 529058,
+          "offset": 93,
+          "endOffset": 139,
+          "handle": 53281859,
+          "radius": 57.0,
+          "type": 36,
+          "x": -3258.810546875,
+          "y": 585.5234375
+        },
+        "yNearSurface": {
+          "0.5": 756.8828125,
+          "0.9": 1801.78125,
+          "0.99": 1826.62890625,
+          "1": 1889.1484375
+        },
+        "yMaximumWitness": {
+          "connection": "page:24014.72",
+          "epoch": 1,
+          "sequence": 45828,
+          "tick": 3720953,
+          "relativeMs": 379804,
+          "offset": 560,
+          "endOffset": 607,
+          "handle": 43265580,
+          "radius": 90.0,
+          "type": 11,
+          "x": 195.419921875,
+          "y": 1979.1484375
+        }
+      },
+      "stableUltraAntennaeMatchedCameraFulls": {
+        "count": 1332,
+        "xNearSurface": {
+          "0.5": 1978.646484375,
+          "0.9": 3136.9296875,
+          "0.99": 3160.0703125,
+          "1": 3188.943359375
+        },
+        "xMaximumWitness": {
+          "connection": "page:24014.74",
+          "epoch": 1,
+          "sequence": 5276,
+          "tick": 3712185,
+          "relativeMs": 136260,
+          "offset": 1040,
+          "endOffset": 1086,
+          "handle": 44280924,
+          "radius": 36.0,
+          "type": 36,
+          "x": 3224.943359375,
+          "y": 1402.70703125
+        },
+        "yNearSurface": {
+          "0.5": 1776.623046875,
+          "0.9": 1809.09375,
+          "0.99": 1843.078125,
+          "1": 1875.6015625
+        },
+        "yMaximumWitness": {
+          "connection": "page:24014.72",
+          "epoch": 1,
+          "sequence": 38812,
+          "tick": 3719423,
+          "relativeMs": 337071,
+          "offset": 1215,
+          "endOffset": 1261,
+          "handle": 53485807,
+          "radius": 36.0,
+          "type": 36,
+          "x": 287.3125,
+          "y": 1911.6015625
+        }
+      }
+    }
+  ]
+}

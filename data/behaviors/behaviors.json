@@ -3495,7 +3495,7 @@
     "count": 3
    },
    "summary": "A three-part contact petal whose parts orbit farther out than most petals, so it hits mobs from a longer distance.",
-   "notes": "One Orange consists of three oranges in a single petal slot: one orbits at a normal distance from the flower and the other two orbit farther out, with the trio slowly spinning around itself while orbiting the user. In defensive (right click) mode the parts do not interact with anything. The petal reaches further than most others but is otherwise ordinary contact damage.",
+   "notes": "One Orange consists of three oranges in a single petal slot: one orbits at a normal distance from the flower and the other two orbit farther out, with the trio slowly spinning around itself while orbiting the user. The parts retain contact damage in defensive mode and use the shared petal-attraction spring. The petal reaches further than most others but is otherwise ordinary contact damage. The defensive non-interaction claim in the crawled wiki is superseded by the current gameplay correction.",
    "evidence": [
     "reference/wiki/en/petals/Orange.md#Function"
    ],

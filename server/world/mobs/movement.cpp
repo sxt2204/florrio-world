@@ -70,7 +70,8 @@ struct WorldInstance::MobMotion {
   const MobBehavior& behavior{*brain.behavior};
 
   bool step(bool fleeing);
-  void advance_motion(core::Vec2 desired, double response_override = -1);
+  void advance_motion(core::Vec2 desired, double response_override = -1,
+                      double distance_limit = std::numeric_limits<double>::infinity());
   void approach(core::Vec2 direction, double turn_rate, double speed_limit);
   bool attack_motion();
   bool follow_summoner();
@@ -119,7 +120,8 @@ bool WorldInstance::MobMotion::step(bool fleeing) {
   return true;
 }
 
-void WorldInstance::MobMotion::advance_motion(core::Vec2 desired, double response_override) {
+void WorldInstance::MobMotion::advance_motion(core::Vec2 desired, double response_override,
+                                             double distance_limit) {
   const double turn_rate = behavior.mechanic("carryTurnRate", 0);
   if (brain.carrying.valid() && turn_rate > 0 && desired.squared_length() > 1e-9) {
     const auto facing = core::normalized_or(body->facing, {1, 0}, 1e-9);
@@ -135,11 +137,21 @@ void WorldInstance::MobMotion::advance_motion(core::Vec2 desired, double respons
   } else {
     brain.movement_velocity = desired;
   }
+  // Finite arrival distances apply to the integrated motion, including its
+  // inertia. Capping only the desired speed still lets the old velocity carry
+  // a pursuer across its destination and reverse its heading every tick.
+  if (displacement.squared_length() > distance_limit * distance_limit) {
+    displacement = core::normalized_or(displacement, {}, 1e-9) * distance_limit;
+    brain.movement_velocity = {};
+  }
+  const auto before = body->position;
   world.position_mob(candidates, *body, mob.radius,
                      world.map_->resolve_mob_move(body->position, displacement, mob.radius));
-  if (behavior.mechanic("reverseAtWall", 0) != 0 && displacement.squared_length() > 1e-9 &&
-      (body->position - mob.previous_position - mob.knockback_displacement).squared_length() <
-          displacement.squared_length() * 0.25) {
+  const auto blocked_motion = displacement - (body->position - before);
+  if (behavior.mechanic("reverseAtWall", 0) != 0 && blocked_motion.squared_length() > 1e-9 &&
+      blocked_motion.dot(desired) > 0) {
+    // A diagonal wall hit can still slide sideways. Reverse once when the
+    // wall clips the current drive, then let its old inward inertia decay.
     brain.wander_direction = brain.wander_direction * -1;
   }
   if ((mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::mantis) && target_body) {
@@ -168,7 +180,7 @@ void WorldInstance::MobMotion::approach(core::Vec2 direction, double turn_rate,
   // fit to inferred drive; the 1.4 rad/s limit and 350 speed are measured.
   const double scale =
       behavior.mechanic("turnCosineSpeed", 0) != 0 ? std::abs(heading.dot(direction)) : 1;
-  advance_motion(heading * std::min(speed * scale, speed_limit));
+  advance_motion(heading * std::min(speed * scale, speed_limit), -1, speed_limit * mob_dt);
 }
 
 bool WorldInstance::MobMotion::attack_motion() {
@@ -588,7 +600,7 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
   if (const auto* target_profile = world.profile(brain.target);
       behavior.pursuit == MobPursuit::none && target_profile &&
       target_profile->petal == Petal::honey) {
-    move(direction, 1.0);
+    approach(direction, 0, distance / mob_dt);
     return;
   }
   switch (behavior.pursuit) {
@@ -597,15 +609,16 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
     case MobPursuit::direct:
     case MobPursuit::phase: {
       const double turn_rate = behavior.mechanic("pursuitTurnRate", 0);
-      if (turn_rate > 0) {
-        approach(direction, turn_rate, std::numeric_limits<double>::infinity());
-      } else if (mob.mob == Mob::scorpion && mob.rarity >= Rarity::legendary &&
-                 distance < behavior.mechanic("standoff", 500)) {
-        advance_motion(direction * (-behavior.mechanic("retreatSpeed", 250) *
-                                    mob.status.movement_scale(world.elapsed_)));
+      if (mob.mob == Mob::scorpion && mob.rarity >= Rarity::legendary) {
+        const double gap = distance - behavior.mechanic("standoff", 500);
+        const double remaining = std::abs(gap);
+        const double radial_speed = gap >= 0 ? speed
+            : behavior.mechanic("retreatSpeed", 250) * mob.status.movement_scale(world.elapsed_);
+        const auto heading = gap >= 0 ? direction : direction * -1;
+        advance_motion(heading * std::min(radial_speed, remaining / mob_dt), -1, remaining);
         body->facing = direction;
       } else {
-        move(direction, 1.0);
+        approach(direction, turn_rate, distance / mob_dt);
       }
       break;
     }

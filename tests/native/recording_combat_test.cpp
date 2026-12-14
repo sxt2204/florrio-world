@@ -1109,10 +1109,116 @@ void sewers_second_chance_and_sponge_swap() {
   check(near(world->profile(flower)->health, after_swap),
         "cleared Sponge damage does not return after Second Chance expires");
 }
+void fly_contact_payloads_and_damage_channels() {
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{200, 0};
+  const auto fly = world->spawn_mob(w::Mob::fly, point, 14, 10000);
+  auto* victim = world->profile(fly);
+  victim->evasion = 1;
+  victim->damage = victim->armor = 0;
+  victim->status.shock_until = 100;
+  const auto iris = contact_petal(*world, w::Petal::iris, point);
+  world->profile(iris)->damage = 5;
+  world->profile(iris)->poison_on_hit = 20;
+  world->profile(iris)->poison_seconds = 3;
+  world->step(.01);
+  check(near(victim->health, 10000) && near(victim->status.poison_dps, 20),
+        "Fly evades Iris contact damage but cannot evade its poison payload");
+  world->erase_entity(iris);
+  world->step(.05);
+  check(near(victim->health, 9999), "poison ticks damage a Fly with guaranteed physical evasion");
+
+  for (const auto kind : {w::DamageKind::physical, w::DamageKind::lightning}) {
+    const auto before = victim->health;
+    const auto petal = contact_petal(*world, kind == w::DamageKind::physical
+                                                ? w::Petal::basic : w::Petal::blueberries, point);
+    world->profile(petal)->damage = 30;
+    world->step(.01);
+    const auto expected = kind == w::DamageKind::physical ? .2 : 300.2;
+    check(near(victim->health, before - expected),
+          "only physical damage can produce a Fly Miss; poison and electricity always land");
+    world->erase_entity(petal);
+  }
+
+  const auto electric = contact_petal(*world, w::Petal::basic, point);
+  world->profile(electric)->damage = 1;
+  world->profile(electric)->chain_bounces = 1;
+  world->profile(electric)->chain_damage = 7;
+  const auto before = victim->health;
+  world->step(.01);
+  check(victim->health < before - 7,
+        "a physical Miss cannot discard an independent electric contact payload");
+}
+
+void claw_extra_damage_per_exchange() {
+  auto world = make_world();
+  const auto point = center(*world) + core::Vec2{200, 0};
+  const auto claw = contact_petal(*world, w::Petal::claw, point);
+  auto* source = world->profile(claw);
+  source->damage = 5;
+  source->health = source->max_health = 1000;
+  const auto target = dummy(*world, point, 1000);
+  world->profile(target)->armor = 5;
+  world->profile(target)->damage = 20;
+  world->step(.01);
+  check(near(world->profile(target)->health, 700.3) && near(source->health, 800),
+        "Claw rechecks the 80% threshold each exchange and its combined damage takes armor once");
+
+  auto armored = make_world();
+  const auto armored_point = center(*armored) + core::Vec2{200, 0};
+  const auto blocked_claw = contact_petal(*armored, w::Petal::claw, armored_point);
+  armored->profile(blocked_claw)->damage = 5;
+  const auto protected_target = dummy(*armored, armored_point, 1000);
+  armored->profile(protected_target)->armor = 200;
+  armored->step(.01);
+  check(near(armored->profile(protected_target)->health, 1000),
+        "Armor can fully block Claw's combined ordinary and extra physical damage");
+
+  auto worn = make_world();
+  const auto worn_point = center(*worn) + core::Vec2{200, 0};
+  const auto worn_claw = contact_petal(*worn, w::Petal::claw, worn_point);
+  worn->profile(worn_claw)->damage = 5;
+  worn->profile(worn_claw)->health = 5;
+  const auto sturdy = dummy(*worn, worn_point, 100000);
+  worn->step(.01);
+  check(near(worn->profile(sturdy)->health, 100000 - 10 * 100.25),
+        "Claw's exported extra damage stays fixed while ordinary damage scales with durability");
+
+  auto rare = make_world();
+  const auto rare_point = center(*rare) + core::Vec2{200, 0};
+  const auto rare_claw = contact_petal(*rare, w::Petal::claw, rare_point);
+  rare->profile(rare_claw)->rarity = w::Rarity::rare;
+  rare->profile(rare_claw)->damage = 45;
+  const auto rare_target = dummy(*rare, rare_point, 100000);
+  rare->step(.01);
+  check(near(rare->profile(rare_target)->health, 100000 - 10 * 945),
+        "Claw reads the current rarity's exported extra damage instead of a Common constant");
+
+  for (const auto mob : {w::Mob::mecha_flower, w::Mob::gambler}) {
+    auto flowers = make_world();
+    const auto p = center(*flowers) + core::Vec2{200, 0};
+    const auto petal = contact_petal(*flowers, w::Petal::claw, p);
+    flowers->profile(petal)->damage = 5;
+    // Mecha Flower still creates Cogs while shocked; isolate the damage rule
+    // from durability lost to their overlapping contacts.
+    flowers->profile(petal)->armor = 1000000;
+    const auto flower = flowers->spawn_mob(mob, p, 5, 10000);
+    flowers->profile(flower)->armor = 10;
+    flowers->profile(flower)->damage = 0;
+    flowers->profile(flower)->status.shock_until = 100;
+    flowers->step(.01);
+    check(near(flowers->profile(flower)->health, 9575),
+          "Claw's combined damage is halved against non-player flowers before armor (mob " +
+              std::to_string(static_cast<int>(mob)) + ", health " +
+              std::to_string(flowers->profile(flower)->health) + ")");
+  }
+}
 }  // namespace
 
 int main() {
   petal_health_scaled_contacts();
+  fly_contact_payloads_and_damage_channels();
+  claw_extra_damage_per_exchange();
   mitigated_mob_armor();
   damaged_petal_projectile();
   lightning_factions_and_projectile_bounces();

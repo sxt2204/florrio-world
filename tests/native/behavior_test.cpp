@@ -2309,6 +2309,88 @@ void desert_beetle_turn_and_nazar_mitigation() {
   }
 }
 
+void pursuit_arrival_and_wall_reversal() {
+  for (const double starting_distance : {499.0, 501.0, 540.0}) {
+    auto instance = calibration_world();
+    instance->enqueue_loadout(player(*instance).account, {});
+    step(*instance, 1);
+    instance->bodies().find(player(*instance).body)->position = {3000, 3000};
+    const auto scorpion = instance->spawn_mob_from_catalog(w::Mob::scorpion,
+        w::Rarity::legendary, {3000 + starting_distance, 3000});
+    instance->profile(scorpion)->damage = 0;
+    // Keep the target fixed and harmless. The first missile's recoil can settle
+    // before this window; the next missile is still on its four-second reload.
+    instance->profile(player(*instance).body)->status.invulnerable_until = 1000;
+    for (int tick = 0; tick < 55; ++tick) {
+      step(*instance, 1);
+    }
+    const auto settled = instance->bodies().find(scorpion)->position;
+    double excursion = 0;
+    for (int tick = 0; tick < 5; ++tick) {
+      step(*instance, 1);
+      excursion = std::max(excursion,
+          (instance->bodies().find(scorpion)->position - settled).length());
+    }
+    check(excursion < 1e-3,
+          "a Scorpion holds its standoff without alternating full-speed pursuit and retreat: " +
+              std::to_string(starting_distance) + ", excursion=" + std::to_string(excursion));
+    check(std::abs((settled - instance->bodies().find(player(*instance).body)->position).length()
+                   - 500) < 1e-3,
+          "Scorpion arrives at its recorded standoff from either side: " +
+              std::to_string((settled - instance->bodies().find(player(*instance).body)->position)
+                                 .length()));
+  }
+
+  // Honey has no physical collision response. Both a direct pursuer and a
+  // passive mob using the Honey-only pursuit path must stop at its centre.
+  for (const auto kind : {w::Mob::ant_worker, w::Mob::ant_baby}) {
+    auto instance = calibration_world();
+    instance->enqueue_loadout(player(*instance).account, {});
+    step(*instance, 1);
+    const auto bait = instance->spawn_entity(w::EntityKind::petal, "Arrival honey", {3200, 3000},
+                                            1, 1e9, player(*instance).account,
+                                            player(*instance).life);
+    instance->profile(bait)->petal = w::Petal::honey;
+    instance->profile(bait)->rarity = w::Rarity::common;
+    const auto pursuer = instance->spawn_mob_from_catalog(kind, w::Rarity::common, {3199, 3000});
+    instance->profile(pursuer)->damage = 0;
+    for (int tick = 0; tick < 10; ++tick) step(*instance, 1);
+    const auto settled = instance->bodies().find(pursuer)->position;
+    double excursion = 0;
+    for (int tick = 0; tick < 10; ++tick) {
+      step(*instance, 1);
+      excursion = std::max(excursion,
+          (instance->bodies().find(pursuer)->position - settled).length());
+    }
+    const auto label = std::string(w::mob_sid(kind));
+    check((settled - instance->bodies().find(bait)->position).length() < 1e-6,
+          "a Honey target is reached by " + label);
+    check(excursion < 1e-6,
+          "Honey pursuit settles without centre overshoot: " + label);
+  }
+
+  auto wall = calibration_world();
+  wall->enqueue_loadout(player(*wall).account, {});
+  step(*wall, 1);
+  const auto head = wall->spawn_mob(w::Mob::centipede_desert, {3000, 3000}, 18, 1e9);
+  step(*wall, 1);
+  auto* head_body = wall->bodies().find(head);
+  const auto heading = head_body->facing;
+  const bool vertical_wall = std::abs(heading.x) > std::abs(heading.y);
+  const bool low_side = vertical_wall ? heading.x < 0 : heading.y < 0;
+  const core::Vec2 normal = vertical_wall ? core::Vec2{low_side ? 1.0 : -1.0, 0}
+                                         : core::Vec2{0, low_side ? 1.0 : -1.0};
+  const double boundary = low_side ? 18 : 6382;
+  const core::Vec2 on_wall = vertical_wall ? core::Vec2{boundary, 3000}
+                                          : core::Vec2{3000, boundary};
+  head_body->position = on_wall;
+  wall->bodies().find(player(*wall).body)->position = on_wall + normal * 400;
+  for (int tick = 0; tick < 30; ++tick) step(*wall, 1);
+  check((wall->bodies().find(head)->position - on_wall).dot(normal) > 100,
+        "an inertial wandering Centipede reverses once and leaves the wall: " +
+            std::to_string((wall->bodies().find(head)->position - on_wall).dot(normal)));
+}
+
 }  // namespace
 
 int main() {
@@ -2365,6 +2447,7 @@ int main() {
     desert_fire_burrow_finite_swarm();
     desert_centipede_burrow_cascade();
     desert_beetle_turn_and_nazar_mitigation();
+    pursuit_arrival_and_wall_reversal();
   } catch (const std::exception& error) {
     std::cerr << "behaviour test threw: " << error.what() << '\n';
     return 1;

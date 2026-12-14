@@ -118,7 +118,8 @@ void WorldInstance::update_petals(double dt) {
     // when attacking; they still retract normally in the defensive stance.
     if ((slot.kind == Petal::magnet || slot.kind == Petal::rose || slot.kind == Petal::dahlia ||
          slot.kind == Petal::poo || slot.kind == Petal::plank || slot.kind == Petal::root ||
-         slot.kind == Petal::bubble || slot.kind == Petal::orb ||
+         slot.kind == Petal::bubble || slot.kind == Petal::orb || slot.kind == Petal::shell ||
+         slot.kind == Petal::cotton || slot.kind == Petal::sponge || slot.kind == Petal::powder ||
          behavior_value.ability == PetalAbility::projectile ||
          behavior_value.ability == PetalAbility::multi_projectile ||
          behavior_value.ability == PetalAbility::bouncing_projectile) &&
@@ -195,8 +196,6 @@ void WorldInstance::update_petals(double dt) {
                            tau * static_cast<double>(slot.copy_index) / slot.copies;
       orbit_target += core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} * cluster_radius;
       orbit_target += core::Vec2{std::cos(angle), std::sin(angle)} * cluster_radius;
-      // Defensive Oranges still draw, but have no body interactions.
-      value->orbit = value->orbit && !defending_stance;
     }
     if (owner_profile->status.burrow_until > elapsed_ && !wearable) {
       body->position =
@@ -246,10 +245,10 @@ void WorldInstance::update_petals(double dt) {
       }
     }
     // Lentil affects ordinary damaging petals (including itself), never fired
-    // projectiles or fixed orbit layouts. Its exported bonus is already a
+    // projectiles. Its exported bonus is already a
     // distance; multiplying it by eight inflated Ultra Lentils' reach.
     const bool attracted =
-        slot.damage > 0 && !wearable && slot.kind != Petal::orange && slot.kind != Petal::wing &&
+        slot.damage > 0 && !wearable && slot.kind != Petal::wing &&
         slot.kind != Petal::pollen && behavior_value.ability != PetalAbility::projectile &&
         behavior_value.ability != PetalAbility::multi_projectile &&
         behavior_value.ability != PetalAbility::bouncing_projectile &&

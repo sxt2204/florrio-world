@@ -62,7 +62,16 @@ void pool_contract() {
   check(weight(forest, w::Mob::termite_baby) == 0 && weight(forest, w::Mob::termite_worker) == 0 &&
             weight(forest, w::Mob::termite_soldier) == 0,
         "termites stay in explicit outdoor zones and mounds instead of the ordinary pool");
-  for (const auto pool : {"desert", "ocean", "sewers"}) {
+  const auto desert = fixture("desert", "desert");
+  const auto& dunes = desert.spawn_areas().front();
+  check(std::abs(weight(dunes, w::Mob::centipede_desert) - .25 / 8.5) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::fire_ant_burrow) - .25 / 8.5) < 1e-12,
+        "Desert's ordinary pool includes rare Centipede heads and Fire Ant Burrows");
+  const auto concentrated = fixture("desert", "desert:1;fire_ant_burrow:0.025");
+  check(std::abs(weight(concentrated.spawn_areas().front(), w::Mob::fire_ant_burrow) -
+                 (.25 / 8.5 + .025)) < 1e-12,
+        "explicit TMJ burrow additions retain their weight alongside the ordinary pool");
+  for (const auto pool : {"ocean", "sewers"}) {
     const auto map = fixture("fixture", pool);
     const auto& choices = map.spawn_areas().front().mobs;
     for (const auto& choice : choices) {
@@ -90,8 +99,9 @@ void sample_pool(std::string_view biome, std::size_t expected_capacity,
       }
       if (world.profile(entity.id)->segment) {
         ++segments;
-        check(entity.mob ==
-                  (biome == "garden" ? w::Mob::centipede_body : w::Mob::centipede_evil_body),
+        check(entity.mob == (biome == "garden" ? w::Mob::centipede_body
+                              : biome == "desert" ? w::Mob::centipede_desert_body
+                                                  : w::Mob::centipede_evil_body),
               "natural Centipede chains retain the correct native body identity");
       } else {
         ++counts[entity.mob];
@@ -105,15 +115,21 @@ void sample_pool(std::string_view biome, std::size_t expected_capacity,
   for (const auto& choice : area.mobs) {
     const double observed = static_cast<double>(counts[choice.kind]) / static_cast<double>(heads);
     check(std::abs(observed - choice.weight) < 0.025,
-          std::string(biome) + " sampled ratio disagrees with the encounter fit: " +
+          std::string(biome) + " sampled ratio disagrees with the configured pool: " +
               std::string(w::mob_sid(choice.kind)));
   }
-  const auto centipede = biome == "garden" ? w::Mob::centipede : w::Mob::centipede_evil;
+  const auto centipede = biome == "garden" ? w::Mob::centipede
+                          : biome == "desert" ? w::Mob::centipede_desert
+                                              : w::Mob::centipede_evil;
   const double fraction = static_cast<double>(counts[centipede]) / static_cast<double>(heads);
   check(fraction > 0.015 && fraction < 0.04 && segments > 0,
-        "Centipedes remain available at roughly 2-2.5 percent of natural head spawns");
+        "Centipedes remain a rare, nonzero share of natural head spawns");
   if (biome == "jungle") {
     check(counts[w::Mob::centipede] == 0, "Jungle never spawns Garden Centipedes");
+  }
+  if (biome == "desert") {
+    check(counts[w::Mob::fire_ant_burrow] > 0,
+          "Fire Ant Burrows naturally spawn without requiring a special TMJ zone");
   }
   std::cout << biome << " sampled heads=" << heads << " centipedes=" << counts[centipede]
             << " segments=" << segments << '\n';
@@ -147,6 +163,7 @@ int main() {
         w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
     sample_pool("garden", 32, catalog);
     sample_pool("jungle", 34, catalog);
+    sample_pool("desert", 35, catalog);
     w::WorldInstance unchanged(core::WorldInstanceId(1), fixture("fixture", "rock"), 1, catalog);
     check(unchanged.spawn_area_status().front().capacity == 35,
           "other maps keep the previous area-to-population scale");

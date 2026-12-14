@@ -1049,8 +1049,8 @@ void special_orbits() {
   action(*oranges, 2, sim::input_defend_bit);
   oranges->step(.05);
   for (const auto& slot : oranges->petal_states()) {
-    check(oranges->profile(slot.entity) && !oranges->profile(slot.entity)->orbit,
-          "defending Oranges retain their sprites without body interactions");
+    check(oranges->profile(slot.entity) && oranges->profile(slot.entity)->orbit,
+          "defending Oranges retain their contact bodies");
   }
 
   auto faster_world = make_world();
@@ -1131,6 +1131,56 @@ void healing_activation_and_attack_radius() {
   steps(*world, 60);
   check(near(world->profile(ally)->health, 17.5),
         "Basil does not amplify Rose healing received by another flower");
+}
+
+void orange_defense_and_attraction() {
+  auto world = make_world();
+  auto rules = world->combat_rules();
+  rules.orbit_speed = .001;
+  world->set_combat_rules(rules);
+  const auto center = world->bodies().find(player(*world).body)->position;
+  const auto orange = world->spawn_petal_from_catalog(player(*world).life, w::Petal::orange,
+      w::Rarity::unusual, center + core::Vec2{140, 0}, 40, 0);
+  const auto target = world->spawn_mob(w::Mob::rock, center + core::Vec2{170, 0}, 5, 100000);
+  world->profile(target)->damage = world->profile(target)->armor = 0;
+  action(*world, 1, sim::input_defend_bit);
+  world->step(.01);
+  check(world->profile(orange)->attraction_target == target,
+        "each defensive Orange part acquires a mob through ordinary petal attraction");
+  for (int tick = 0; tick < 30; ++tick) world->step(.01);
+  check(world->profile(orange) && world->profile(orange)->orbit &&
+            world->profile(target)->health < 100000,
+        "defensive Orange attraction leads to real contact damage");
+}
+
+void defensive_petals_and_moving_shell() {
+  for (const auto kind : {w::Petal::shell, w::Petal::cotton, w::Petal::sponge}) {
+    auto world = make_world();
+    const auto petal = spawn(*world, kind, w::Rarity::unusual);
+    action(*world, 1, sim::input_attack_bit);
+    world->step(.05);
+    check(near(world->profile(petal)->orbit_radius, world->combat_rules().neutral_radius),
+          std::string(w::petal_sid(kind)) + " keeps its neutral radius during attack");
+    action(*world, 2, sim::input_defend_bit);
+    world->step(.05);
+    check(near(world->profile(petal)->orbit_radius, world->combat_rules().defend_radius),
+          std::string(w::petal_sid(kind)) + " still retracts during defend");
+  }
+
+  for (const double dt : {.01, .05}) {
+    auto world = make_world();
+    const auto owner = player(*world).body;
+    const auto origin = world->bodies().find(owner)->position;
+    const auto shell = world->spawn_petal_from_catalog(player(*world).life, w::Petal::shell,
+        w::Rarity::common, origin + core::Vec2{-65, 0}, 65, 0);
+    world->enqueue_input(core::ConnectionId(1), player(*world).life,
+                          {1, sim::input_attack_bit, 0, 100, 255, 1});
+    for (int tick = 0; tick < static_cast<int>(3 / dt) && world->profile(shell); ++tick)
+      world->step(dt);
+    check(!world->profile(shell) && world->profile(owner)->status.shield > 0 &&
+              (world->bodies().find(owner)->position - origin).length() > 300,
+          "Shell catches and shields a moving flower using the Rose/Dahlia swept spring");
+  }
 }
 
 void root_accumulation_and_cog_steps() {
@@ -1257,7 +1307,7 @@ void shell_shield_and_shovel_burrow() {
   spawn(*burrow, w::Petal::shovel);
   const auto basic = spawn(*burrow, w::Petal::basic);
   action(*burrow, 1, sim::input_defend_bit);
-  steps(*burrow, 40);
+  burrow->step(.05);
   check(burrow->profile(player(*burrow).body)->status.burrow_until > burrow->elapsed(),
         "a ready Shovel enters the distinct underground simulation state");
   check(burrow->view(player(*burrow).body)->effect_flags == 8,
@@ -1274,6 +1324,21 @@ void shell_shield_and_shovel_burrow() {
   const auto reloaded = burrow->petal_states().back().entity;
   check(burrow->profile(reloaded) && burrow->profile(reloaded)->orbit,
         "petal interactions resume after the post-burrow recharge completes");
+
+  auto waiting = make_world();
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::shovel, w::Rarity::common};
+  waiting->enqueue_loadout(core::AccountId(1), loadout);
+  waiting->step(.05);
+  action(*waiting, 1, sim::input_defend_bit);
+  while (waiting->petal_states()[0].reload_remaining > .05 + 1e-9) {
+    waiting->step(.05);
+    check(waiting->profile(player(*waiting).body)->status.burrow_until <= waiting->elapsed(),
+          "holding defend cannot bypass Shovel's recharge");
+  }
+  waiting->step(.05);
+  check(waiting->profile(player(*waiting).body)->status.burrow_until > waiting->elapsed(),
+        "holding defend burrows on the same tick Shovel's real cooldown completes");
 }
 
 void uranium_rate_and_activation() {
@@ -2190,6 +2255,8 @@ int main() {
   powder_cap_and_compass_tracking();
   ability_queries_preserve_magnet_timing_and_powder_edges();
   shell_shield_and_shovel_burrow();
+  orange_defense_and_attraction();
+  defensive_petals_and_moving_shell();
   uranium_rate_and_activation();
   uranium_ground_lifecycle();
   uranium_owner_groups_and_poison_talent();

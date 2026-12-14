@@ -687,11 +687,21 @@ LogicalSession::PendingProjection Sessions::project_social(
       if (member == profiles.end()) value.member_guild_tags[index] = guests_.guild_tag(identity);
       else if (member->second.guild) value.member_guild_tags[index] = member->second.guild->tag;
       value.member_ids[index] = social_id(identity);
-      if (player && player->playing && player->world == state.world) {
-        if (const auto flower = state.wire_handles.find(player->body); flower != state.wire_handles.end())
-          value.member_flowers[index] = flower->second;
+      bool alive{};
+      if (player && player->world) {
+        // A member's logical life/body can lag death or respawn until that
+        // member publishes. Resolve the same authority used by minimap interest.
+        const auto* flower = player->world->players().find_account(player->account);
+        alive = flower && flower->phase == sim::PlayerPhase::alive;
+        if (alive && player->world == state.world) {
+          if (const auto handle = state.wire_handles.find(flower->body);
+              handle != state.wire_handles.end())
+            value.member_flowers[index] = handle->second;
+        }
       }
-      value.member_flags[index] = 1;
+      // f869 renders an absent living flower as '?' with bit4; without it the
+      // native HUD retains a death portrait. Present flowers supply health.
+      value.member_flags[index] = 1 | (alive ? 4 : 0);
       ++index;
     }
     changed(23, wire::social_squad_delta(state.squad_handle, value));

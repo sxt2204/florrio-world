@@ -237,6 +237,8 @@ class WorldInstance {
   // Ordered candidates including required owners and segment leaders.
   // view() still decides whether a candidate has a visible representation.
   [[nodiscard]] std::vector<core::EntityId> interest_ids(core::Vec2 center, double radius) const;
+  [[nodiscard]] std::vector<core::EntityId> interest_ids(core::Vec2 center,
+                                                       core::Vec2 half_extents) const;
   [[nodiscard]] std::vector<WorldEntityView> entities_in_interest(core::Vec2 center,
                                                                   double radius) const;
   [[nodiscard]] const EntityProfile* profile(core::EntityId id) const;
@@ -265,6 +267,8 @@ class WorldInstance {
   [[nodiscard]] std::vector<SpawnAreaStatus> spawn_area_status() const;
 
  private:
+  [[nodiscard]] std::vector<core::EntityId> interest_ids_impl(
+      core::Vec2 center, core::Vec2 half_extents, std::optional<double> circular_radius) const;
   template <typename Callback>
   auto external_call(Callback&& callback) const {
     if (!callback_dispatcher_) {

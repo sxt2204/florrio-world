@@ -170,7 +170,9 @@ std::optional<double> WorldInstance::HealthPass::hit_multiplier(Hit hit) {
     if (roll < victim.evasion) {
       world.record("damage-dodged", body.id, body.life, body.position, 0, "evasion",
                    change.attacker, change.owner, change.attacker_life);
-      return std::nullopt;
+      return victim.kind == EntityKind::mob && victim.mob == Mob::fly
+                 ? std::optional<double>{0}
+                 : std::nullopt;
     }
   }
   return damage_multiplier;

@@ -486,10 +486,17 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
   return records;
 }
 
-double world_interest_radius(const LogicalSession& state) {
-  // Field 90 zooms the native camera out as vision grows. Use the same
-  // authoritative scale for selection so Antennae never reveal an empty ring.
-  return 4096 * (1 + state.world->player_stats(state.life).vision_delta);
+core::Vec2 world_interest_extents(const LogicalSession& state) {
+  const auto vision = 1 + state.world->player_stats(state.life).vision_delta;
+  const auto* player = state.world->players().find_life(state.life);
+  // The native renderer multiplies server camera zoom by the input zoom,
+  // clamping user zoom to [1, 1.2 / server zoom]. Keep both scales separate.
+  const auto zoom = std::clamp(player ? player->camera_zoom : 1.0, 1.0,
+                               std::max(1.0, 1.2 * vision));
+  // Garden-3's non-segment entry edges fit 1100 x 630 at zoom=1 after vision
+  // scaling. Keep a 128-world-unit allowance for tick/camera motion and radius.
+  // See docs/protocol/evidence/squad-visibility-fixes.md.
+  return {1100 * vision / zoom + 128, 630 * vision / zoom + 128};
 }
 
 bool hidden_other_petal(const LogicalSession& state, const world::WorldEntityView& entity) {
@@ -502,7 +509,7 @@ std::vector<const world::WorldEntityView*> world_interest_entities(const Logical
                                                                    PhaseDurations& phases,
                                                                    PublishViews& views) {
   PhaseTimer timer{phases.aoi};
-  auto ids = state.world->interest_ids(center, world_interest_radius(state));
+  auto ids = state.world->interest_ids(center, world_interest_extents(state));
   const auto interest_count = ids.size();
   // Native squad/guild minimap references need flower transforms beyond vision.
   for (const auto* accounts : {&state.squad_accounts, &state.guild_accounts}) {

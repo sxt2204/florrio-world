@@ -219,8 +219,8 @@ void WorldInstance::apply_ability(PetalAction& action) {
     }
     case PetalAbility::block: {
       action.advance_orbit();
-      if (slot.kind == Petal::shovel && player->defend &&
-          slot.active_seconds + 1e-9 >= slot.activation_seconds) {
+      // Shovel's exported 2000 ms is its underground duration, not a windup.
+      if (slot.kind == Petal::shovel && player->defend) {
         const double seconds = behavior_value.param("burrowSeconds", 2.0);
         // Ground petals deploy before the flower retracts its orbit. Commit
         // burrowing after this pass so equipped-slot order cannot suppress
@@ -427,17 +427,7 @@ void WorldInstance::heal_burst(PetalAction& action) {
     return;
   }
   const double contact_radius = target_profile_value->radius + value->radius + 2;
-  const auto before = body->position;
-  body->position =
-      advance_orbit_spring(body->position, target_body->position, value->orbit_velocity, action.dt);
-  const auto travel = body->position - before;
-  const double fraction =
-      travel.squared_length() > 1e-9
-          ? std::clamp((target_body->position - before).dot(travel) / travel.squared_length(), 0.0,
-                       1.0)
-          : 0;
-  if ((target_body->position - (before + travel * fraction)).length() > contact_radius) {
-    body->facing = core::normalized_or(target_body->position - body->position, body->facing, 1e-9);
+  if (!action.approach_recipient(target_body->position, contact_radius)) {
     return;
   }
   auto* target_profile = profile(heal_target);
@@ -530,12 +520,8 @@ void WorldInstance::update_contact_petal(PetalAction& action) {
     if (!recipient_body || !recipient_profile) {
       return;
     }
-    const auto offset = recipient_body->position - body->position;
-    if (offset.length() > recipient_profile->radius + value->radius + 2) {
-      const auto heading = core::normalized_or(offset, {1, 0}, 1e-9);
-      body->position +=
-          heading *
-          std::min(offset.length(), action.dt * behavior_value.param("approachSpeed", 300.0));
+    if (!action.approach_recipient(recipient_body->position,
+                                   recipient_profile->radius + value->radius + 2)) {
       return;
     }
     const double shield = rarity_attribute(action.rules, "shield", 0);
