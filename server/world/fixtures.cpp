@@ -28,6 +28,29 @@ void WorldInstance::ensure_dev_fixture(core::Vec2 spawn) {
 }
 
 void WorldInstance::apply_fixture(std::string_view name) {
+  if (name == "pyramid-map" || name == "pyramid-shift" ||
+      name == "pyramid-bulb" || name == "pyramid-light") {
+    if (map_->map_id() != "pyramid") return;
+    if (name == "pyramid-shift") {
+      begin_pyramid_shift();
+      return;
+    }
+    for (const auto& [account, player] : players_.records()) {
+      const auto* body = store_.find(player.body);
+      if (!body || player.phase != sim::PlayerPhase::alive) continue;
+      if (name == "pyramid-map") {
+        spawn_map_pickup(map_->resolve_move(body->position, {0, -160}, 35));
+      } else {
+        auto loadout = initial_loadout(account);
+        for (auto& item : loadout) {
+          if (item.kind == Petal::bulb) item = {};
+        }
+        if (name == "pyramid-bulb") loadout[0] = {Petal::bulb, Rarity::epic};
+        enqueue_loadout(account, loadout);
+      }
+    }
+    return;
+  }
   if (name == "default") {
     ensure_dev_fixture(map_->spawn_point());
     return;

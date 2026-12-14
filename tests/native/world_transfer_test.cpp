@@ -298,7 +298,7 @@ void every_static_edge_commits_once_and_changes_life() {
           label + ": destination confirmation did not close transfer");
     ++count;
   }
-  check(count == 21, "enabled static-edge denominator changed without acceptance");
+  check(count == 22, "enabled static-edge denominator changed without acceptance");
 }
 
 void every_static_source_warp_triggers_and_arrival_is_debounced() {
@@ -364,7 +364,7 @@ void every_static_source_warp_triggers_and_arrival_is_debounced() {
           label + ": arrival instantly retriggered the return warp");
     ++count;
   }
-  check(count == 21, "not every enabled static warp was triggered");
+  check(count == 22, "not every enabled static warp was triggered");
 }
 
 core::Vec2 outside_portal(const world::WorldInstance& instance, const world::MapWarp& warp) {
@@ -571,7 +571,7 @@ void failure_and_reconnect_keep_one_authoritative_source() {
   };
   reject("missing-map", "", before.life, fixture.connection, "missing");
   reject("crystal_room", "from_garden", before.life, fixture.connection, "disabled-special");
-  reject("pyramid", "to_desert", before.life, fixture.connection, "dynamic");
+  reject("br/pyramid", "to_desert", before.life, fixture.connection, "dynamic");
   reject("desert", "missing-point", before.life, fixture.connection, "missing-point");
   reject("desert", "to_garden", core::LifeId(before.life.value() + 1), fixture.connection,
          "stale-life");

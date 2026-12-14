@@ -21,6 +21,9 @@ void WorldInstance::HealthPass::provoke_mob(Hit hit, bool digger_attack) {
   if (!found || !found->behavior) {
     return;
   }
+  if (!found->target.valid() && !world.pyramid_illuminated(body.position, victim.radius)) {
+    return;
+  }
   auto& brain = *found;
   const bool firefly_radiation =
       (victim.mob == Mob::firefly || victim.mob == Mob::firefly_magic) &&
@@ -159,6 +162,32 @@ void WorldInstance::HealthPass::apply_statuses(Hit hit, const TalentEffects& sou
 void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digger_attack) {
   auto [change, body, victim] = hit;
   const auto before = victim.health;
+  if (victim.kind == EntityKind::mob) {
+    auto* brain = world.mob_brains_.find(body.id);
+    if (brain && victim.status.undead(world.elapsed_)) {
+      // Undead still accepts slows and knockback, and resisted hits count
+      // toward loot contribution without creating damage-based healing.
+      credit_damage(hit, -amount, digger_attack, false);
+      world.last_damage_[change.target] = change;
+      world.record("damage-blocked", body.id, body.life, body.position, amount, "mob-undead",
+                   change.attacker, change.owner, change.attacker_life);
+      return;
+    }
+    if (brain && brain->behavior && brain->undead_until == 0 && amount >= before &&
+        before > 0 && brain->behavior->ability(MobAbilityKind::undead_revive)) {
+      const auto& rules = world.mob_definition(victim.mob).rarities[victim.rarity];
+      const double duration =
+          rarity_attribute(rules, "undead_duration", client_rarity(victim.rarity) + 1);
+      brain->undead_until = world.elapsed_ + duration;
+      victim.status.undead_until = brain->undead_until;
+      victim.status.undead_duration = duration;
+      victim.status.shield = 0;
+      amount = std::max(0.0, before - 1);
+      world.last_damage_[change.target] = change;
+      world.record("mob-undead", body.id, body.life, body.position, duration, "fatal-damage",
+                   change.attacker, change.owner, change.attacker_life);
+    }
+  }
   if (victim.kind == EntityKind::player && amount >= before) {
     const auto talent = world.talent_stats(victim.owner);
     if (talent.second_chance_seconds > 0 &&
@@ -252,7 +281,8 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
   }
 }
 
-void WorldInstance::HealthPass::credit_damage(Hit hit, double applied, bool digger_attack) {
+void WorldInstance::HealthPass::credit_damage(Hit hit, double applied, bool digger_attack,
+                                              bool healing) {
   const auto& change = hit.change;
   if (change.owner.valid()) {
     const auto* source = world.players_.find_life(change.attacker_life);
@@ -270,7 +300,7 @@ void WorldInstance::HealthPass::credit_damage(Hit hit, double applied, bool digg
     }
     const auto* attacking_petal = world.profile(change.attacker);
     const auto* flower = world.players_.find_life(change.attacker_life);
-    if (attacking_petal && attacking_petal->petal == Petal::fang && flower &&
+    if (healing && attacking_petal && attacking_petal->petal == Petal::fang && flower &&
         flower->phase == sim::PlayerPhase::alive &&
         (change.cause == "petal-contact" || change.cause == "projectile-contact")) {
       const auto* rules = world.definition_for_rarity(Petal::fang, attacking_petal->rarity);

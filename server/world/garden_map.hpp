@@ -5,6 +5,7 @@
 #include "world/catalog_types.hpp"
 #include "world/map_objects.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -55,8 +56,12 @@ struct MapSpawnArea {
   std::optional<Rarity> force_rarity, max_rarity;
   MapShape shape;
   bool point_spawn{};
+  // Procedural Pyramid difficulty bands are unions of equal-sized rooms.
+  std::vector<core::Aabb> spawn_rectangles;
+  std::optional<std::size_t> capacity_override;
 
   [[nodiscard]] bool contains(core::Vec2 position) const;
+  [[nodiscard]] core::Vec2 sample_position(double horizontal, double vertical) const;
 };
 
 struct MapCheckpoint {
@@ -95,9 +100,11 @@ class GardenMap {
                                       std::string_view expected_sha256 = {});
   [[nodiscard]] static GardenMap load_from_text(std::string_view text,
                                                 std::string_view expected_sha256 = {});
+  [[nodiscard]] static GardenMap generate_pyramid(std::uint32_t seed);
 
   [[nodiscard]] const std::string& map_id() const { return map_id_; }
   [[nodiscard]] const std::string& source_sha256() const { return source_sha256_; }
+  [[nodiscard]] std::uint32_t pyramid_seed() const { return pyramid_seed_; }
   [[nodiscard]] int width() const { return width_; }
   [[nodiscard]] int height() const { return height_; }
   [[nodiscard]] double tile_size() const { return tile_size_; }
@@ -152,6 +159,7 @@ class GardenMap {
 
   std::string map_id_;
   std::string source_sha256_;
+  std::uint32_t pyramid_seed_{};
   int width_{};
   int height_{};
   double tile_size_{512};

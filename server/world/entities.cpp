@@ -24,6 +24,7 @@ core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, co
     throw std::invalid_argument("Invalid or saturated world entity spawn");
   }
   const auto entity = store_.insert(owner_life.valid() ? owner_life : lives_.next(), position);
+  pyramid_light_dirty_ = true;
   interest_index_state_ = InterestIndex::unavailable;
   EntityProfile value;
   value.kind = kind;
@@ -69,6 +70,8 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   if (!store_.erase(entity)) {
     return false;
   }
+  pyramid_light_dirty_ = true;
+  pyramid_light_radii_.erase(entity);
   refresh_entity_query(entity);
   if (const auto* value = profile(entity);
       value && value->kind == EntityKind::mob && value->owner.valid()) {

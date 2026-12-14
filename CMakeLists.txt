@@ -67,6 +67,8 @@ add_library(
   server/world/petals/loadout.cpp
   server/world/petals/orbit.cpp
   server/world/petals/preparation.cpp
+  server/world/pyramid.cpp
+  server/world/pyramid_map.cpp
   server/world/players.cpp
   server/world/spatial_constraints.cpp
   server/world/spawning.cpp
@@ -351,6 +353,15 @@ if(BUILD_TESTING)
     world_factory_behavior_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
   )
   add_test(NAME world_factory_behavior COMMAND world_factory_behavior_test)
+
+  foreach(pyramid_case IN ITEMS map lifecycle behavior)
+    add_executable(world_pyramid_${pyramid_case}_test tests/native/pyramid_${pyramid_case}_test.cpp)
+    target_link_libraries(world_pyramid_${pyramid_case}_test PRIVATE world_server)
+    target_compile_definitions(
+      world_pyramid_${pyramid_case}_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME world_pyramid_${pyramid_case} COMMAND world_pyramid_${pyramid_case}_test)
+  endforeach()
 
   foreach(world_case IN ITEMS continuity transfer route_session spatial_constraints parallel)
     add_executable(world_${world_case}_test tests/native/world_${world_case}_test.cpp)

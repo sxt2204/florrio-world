@@ -117,7 +117,7 @@ SUMMON_RULES = {
     "hornet": {"minRarity": "super", "interval": 2.5, "count": 5},
     "wasp": {"minRarity": "super", "interval": 2.5, "count": 5},
     "wasp_mecha": {"minRarity": "super", "interval": 2.5, "count": 5},
-    "beetle_pharaoh": {"minRarity": "super", "interval": 2.0},
+    "beetle_pharaoh": {"minRarity": "super", "interval": 1.0},
     "garbage": {"interval": 10.0},
 }
 
@@ -138,6 +138,11 @@ MOB_MECHANIC_COPY = {
     "lifespanSeconds": "lifespanSeconds",
     "idlePulseMinSeconds": "idlePulseMinSeconds",
     "idlePulseMaxSeconds": "idlePulseMaxSeconds",
+    "idleTurnRate": "idleTurnRate",
+    "summonRadius": "summonRadius",
+    "summonBurrowSeconds": "summonBurrowSeconds",
+    "shellLingerSeconds": "shellLingerSeconds",
+    "tombMummyChance": "tombMummyChance",
     "idlePulsePower": "idlePulsePower",
     "standoffIncludesRadii": "standoffIncludesRadii",
     "standoffRadiusScale": "standoffRadiusScale",

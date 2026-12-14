@@ -53,6 +53,7 @@ void WorldInstance::update_drops(double dt) {
   for (auto target = drops_.rbegin(); target != drops_.rend(); ++target) {
     auto* target_profile = profile(target->entity);
     if (merged.contains(target->entity) || target->pickup_attempted || !target_profile ||
+        target_profile->map_pickup ||
         (target_profile->lifetime > 0 && elapsed_ >= target_profile->lifetime) ||
         elapsed_ < target->next_merge_time) {
       continue;
@@ -78,7 +79,7 @@ void WorldInstance::update_drops(double dt) {
       const auto& source = drops_[index];
       const auto* source_profile = profile(source.entity);
       if (source.entity == target->entity || merged.contains(source.entity) ||
-          source.pickup_attempted || !source_profile ||
+          source.pickup_attempted || !source_profile || source_profile->map_pickup ||
           (source_profile->lifetime > 0 && elapsed_ >= source_profile->lifetime) ||
           source.owner != target->owner || source.kind != target->kind ||
           source.rarity != target->rarity || (source.position - target->position).length() > 150 ||
@@ -145,7 +146,25 @@ void WorldInstance::collect_drops() {
       collected.push_back(drop.entity);
       continue;
     }
-    if ((!pickup_handler_ && !pickup_batch_) || !value || value->next_action_time > elapsed_) {
+    if (!value || value->next_action_time > elapsed_) {
+      continue;
+    }
+    if (value->map_pickup) {
+      for (const auto& [account, player] : players_.records()) {
+        const auto* body = store_.find(player.body);
+        if (player.phase != sim::PlayerPhase::alive || !body || !body->alive ||
+            (body->position - drop.position).length() > player_radius + value->radius) {
+          continue;
+        }
+        pyramid_maps_.insert(account);
+        record("pickup", drop.entity, player.life, drop.position, 1, "pyramid-map",
+               player.body, account, player.life);
+        collected.push_back(drop.entity);
+        break;
+      }
+      continue;
+    }
+    if (!pickup_handler_ && !pickup_batch_) {
       continue;
     }
     for (const auto& [account, player] : players_.records()) {
@@ -195,6 +214,20 @@ core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 p
   const auto key =
       drop_epoch_ + ":" + std::to_string(id_.value()) + ":drop:" + std::to_string(++drop_sequence_);
   drops_.push_back({entity, rarity, position, owner, key, kind, count, position, elapsed_ + 0.5});
+  return entity;
+}
+
+core::EntityId WorldInstance::spawn_map_pickup(core::Vec2 position) {
+  if (map_->map_id() != "pyramid" || drops_.size() >= maximum_drops ||
+      !position.finite() || map_->blocked(position, 35)) {
+    throw std::invalid_argument("Invalid Pyramid Map pickup");
+  }
+  const auto entity = spawn_entity(EntityKind::drop, "Map", position, 35, 1);
+  auto& value = profiles_.at(entity);
+  value.map_pickup = true;
+  value.next_action_time = elapsed_ + 0.3;
+  drops_.push_back({entity, Rarity::common, position, {}, "pyramid-map", Petal::none, 1,
+                    position, elapsed_ + 0.5});
   return entity;
 }
 

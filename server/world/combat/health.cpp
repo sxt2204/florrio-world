@@ -108,6 +108,12 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
       (victim.health <= 0 || victim.status.undead(world.elapsed_))) {
     return;
   }
+  if (victim.kind == EntityKind::mob &&
+      ((victim.mob == Mob::tomb && victim.health <= 0) ||
+       (change.amount > 0 && (victim.status.undead(world.elapsed_) ||
+                              (victim.health <= 0 && victim.status.undead_duration > 0))))) {
+    return;
+  }
   // Entry and transfer discard the provisional shells before the first reload.
   if (change.cause == "blood-stinger-spawn" && !world.profile(change.attacker)) {
     return;

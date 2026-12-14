@@ -131,10 +131,21 @@ class WorldInstance {
 
   [[nodiscard]] core::WorldInstanceId id() const { return id_; }
   [[nodiscard]] const GardenMap& map() const { return *map_; }
+  [[nodiscard]] std::uint64_t map_revision() const { return map_revision_; }
+  [[nodiscard]] bool pyramid_changing() const { return pyramid_reset_at_ > 0; }
+  [[nodiscard]] bool pyramid_has_map(core::AccountId account) const {
+    return pyramid_maps_.contains(account);
+  }
+  [[nodiscard]] double pyramid_light_radius(core::EntityId entity) const;
+  [[nodiscard]] bool pyramid_illuminated(core::Vec2 point, double radius = 0) const;
+  // The same lifecycle is used by timed shifts and development fixtures.
+  void begin_pyramid_shift();
+  core::EntityId spawn_map_pickup(core::Vec2 position);
   [[nodiscard]] std::uint64_t tick() const { return tick_; }
   [[nodiscard]] const sim::EntityStore& bodies() const { return store_; }
   [[nodiscard]] sim::EntityStore& bodies() {
     interest_index_state_ = InterestIndex::unavailable;
+    pyramid_light_dirty_ = true;
     return store_;
   }
   [[nodiscard]] const sim::PlayerRegistry& players() const { return players_; }
@@ -482,6 +493,10 @@ class WorldInstance {
   void collect_drops();
   void update_spawn_areas();
   void update_checkpoints();
+  void update_pyramid();
+  void reset_pyramid();
+  void rebuild_spawn_slots();
+  void rebuild_pyramid_lights() const;
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600, bool attached = false);
   void resolve_body_collisions(double dt);
@@ -513,6 +528,19 @@ class WorldInstance {
 
   core::WorldInstanceId id_;
   std::shared_ptr<const GardenMap> map_;
+  std::uint64_t map_revision_{1};
+  double pyramid_next_shift_{7200};
+  double pyramid_reset_at_{};
+  double pyramid_next_map_{300};
+  std::set<core::AccountId> pyramid_maps_;
+  struct PyramidLight {
+    core::Vec2 position;
+    double radius{};
+  };
+  mutable std::vector<PyramidLight> pyramid_lights_;
+  mutable sim::EntityTable<double> pyramid_light_radii_;
+  mutable std::optional<core::QuadTree> pyramid_light_index_;
+  mutable bool pyramid_light_dirty_{true};
   std::shared_ptr<const WorldCatalog> catalog_;
   core::IdSequence<core::LifeTag> lives_;
   sim::EntityStore store_;

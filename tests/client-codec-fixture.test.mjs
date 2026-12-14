@@ -33,6 +33,8 @@ test('codec golden fixtures retain frozen-client identity and exact original sam
   const report = JSON.parse(json);
   const manifest = JSON.parse(manifestBytes);
   assert.equal(report.status, 'passed');
+  assert.equal(report.runtime.engine, 'WebAssembly');
+  assert.deepEqual(report.importCalls, []);
   assert.equal(report.buildHash, manifest.buildHash);
   assert.equal(report.manifestSha256, createHash('sha256').update(manifestBytes).digest('hex'));
   assert.equal(report.specification, `protocol/builds/${report.buildHash.slice(0, 8)}.json`);

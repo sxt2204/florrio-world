@@ -197,7 +197,7 @@
     "move": "Moderately Fast.",
     "attack": "Body Damage",
     "summary": "Neutral Beetle variant that nullifies the next few damage instances by 98% and becomes aggressive on sight at Ultra+.",
-    "notes": "Neutral until damaged or provoked (Light Bulb, Uranium, Honey) or, at Ultra and above, until a player or friendly unit enters its aggression radius; a provoked Nazar Beetle chases until its target dies. It mitigates damage instances by -98% using charges: 3 charges from Common to Ultra, each reloading at a 1 second interval, and 15 charges at Super and above. Passive movement is periodic random straight lines; aggressive movement is straight toward its target. Desert contains only two unprovoked Nazar Beetles (Common and Epic); neutral retaliation and Ultra sight aggression follow the current English wiki, not these two idle sightings.",
+    "notes": "Neutral until damaged or provoked (Light Bulb, Uranium, Honey) or, at Ultra and above, until a player or friendly unit enters its aggression radius; a provoked Nazar Beetle chases until its target dies. It mitigates damage instances by -98% using charges: 3 charges from Common to Ultra, each reloading at a 1 second interval, and 15 charges at Super and above. Pyramid tracks resolve chase speed 350 and maximum turn rate 1.4 rad/s, including passive turns while nearly stationary. Passive speeds pulse to about 121 with a roughly 3.14 second period. Waveform, response and radius formula are explicit local fits documented in docs/protocol/pyramid-mobs.md.",
     "rarityGates": [
       {
         "minRarity": "ultra",
@@ -210,12 +210,15 @@
     ],
     "unknowns": [
       "whether charges reload simultaneously or one at a time",
-      "aggression radius"
+      "Aggression radius 500+10*bodyRadius is a local fit constrained by Pyramid illumination.",
+      "Squared-cosine idle drive, uniform random headings and period distribution are reconstruction fits."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Beetle_-_Nazar.md",
       "reference/wiki/en/areas/Pyramid.md",
-      "docs/protocol/evidence/desert-mob-audit.json"
+      "docs/protocol/evidence/desert-mob-audit.json",
+      "docs/protocol/evidence/pyramid-mob-audit.json",
+      "docs/protocol/pyramid-mobs.md"
     ],
     "aggro": "neutral",
     "aggroMinRarity": null,
@@ -236,7 +239,19 @@
       "mitigationPercent": -98,
       "chargeReloadSeconds": 1,
       "sightAggroMinRarity": 6,
-      "retainTargetUntilDeath": true
+      "retainTargetUntilDeath": true,
+      "chaseSpeed": 350,
+      "idleSpeed": 125,
+      "idlePulseMinSeconds": 3.1,
+      "idlePulseMaxSeconds": 3.3,
+      "idlePulsePower": 2,
+      "idleTurnRate": 1.4,
+      "pursuitTurnRate": 1.4,
+      "turnCosineSpeed": true,
+      "movementResponse": 8,
+      "faceMovementDrive": true,
+      "aggroRadius": 500,
+      "aggroRadiusPerRadius": 10
     },
     "segments": null,
     "family": "beetle"
@@ -780,7 +795,7 @@
     "move": "Moderately Fast.",
     "attack": "Body Damage",
     "summary": "Aggressive Pyramid beetle that survives its first fatal hit as Undead, staying at 1 health for a rarity-scaled duration.",
-    "notes": "When it takes fatal damage for the first time the Mummy Beetle enters Undead, remaining on 1 health and unable to take fatal damage until the effect expires; the duration scales from 1 second at Common to 10 seconds at Unique. It becomes aggressive when a player or friendly unit enters its radius, or when damaged or provoked, then chases directly at moderate speed. Mummy Beetles summoned by a Super+ Pharaoh Beetle or by the Unique Pharaoh's Crown start at 1 health and turn Undead on any damage instead.",
+    "notes": "When it takes fatal damage for the first time the Mummy Beetle enters Undead, remaining on 1 health until the effect expires; the original client catalog states durations 1 through 10 seconds and Pyramid observes Common through Ultra. Slows and knockback still apply, and resisted damage still counts toward loot contribution. Chase speed is 350 and turns cap at 1.4 rad/s. Pharaoh offspring are observed with health1/effect28 at underground emergence and die about 6 seconds later, so those summons start Undead immediately; this current recording takes precedence over the English page's on-first-damage description. See docs/protocol/pyramid-mobs.md for measured values and explicit local fits.",
     "rarityGates": [
       {
         "minRarity": "super",
@@ -788,12 +803,15 @@
       }
     ],
     "unknowns": [
-      "aggression radius",
-      "whether Undead also refreshes the mob's movement or targeting"
+      "Aggression radius 500+10*bodyRadius is a local fit constrained by Pyramid illumination.",
+      "Squared-cosine idle drive, uniform random headings and period distribution are reconstruction fits.",
+      "Unobserved Super through Unique Undead duration follows the original client catalog."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Beetle_-_Mummy.md",
-      "reference/wiki/en/areas/Pyramid.md"
+      "reference/wiki/en/areas/Pyramid.md",
+      "docs/protocol/evidence/pyramid-mob-audit.json",
+      "docs/protocol/pyramid-mobs.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -821,7 +839,19 @@
       },
       "reviveHealth": 1,
       "reviveOncePerLife": true,
-      "summonedStartHealth": 1
+      "summonedStartHealth": 1,
+      "chaseSpeed": 350,
+      "idleSpeed": 125,
+      "idlePulseMinSeconds": 3.1,
+      "idlePulseMaxSeconds": 3.3,
+      "idlePulsePower": 2,
+      "idleTurnRate": 1.4,
+      "pursuitTurnRate": 1.4,
+      "turnCosineSpeed": true,
+      "movementResponse": 8,
+      "faceMovementDrive": true,
+      "aggroRadius": 500,
+      "aggroRadiusPerRadius": 10
     },
     "segments": null,
     "family": "beetle"
@@ -833,7 +863,7 @@
     "move": "Moderately fast.",
     "attack": "Body Damage",
     "summary": "Super-and-above Pyramid boss beetle that periodically summons undead Mummy Beetles two rarities below itself.",
-    "notes": "The Pharaoh Beetle only exists at Super and above, where it replaces a Super Mummy Beetle spawn; it turns slowly, wanders passively, and becomes aggressive when a player or unit enters its radius or when provoked. It periodically summons Mummy Beetles from underground at random points near itself, and those summons are two rarities lower than the Pharaoh, so a Super Pharaoh produces Mythic Mummy Beetles that start at 1 health and turn Undead on any damage. The summon is the same ability granted by the Pharaoh's Crown.",
+    "notes": "The Pharaoh Beetle only exists at Super and above, where it replaces a Super Mummy Beetle spawn. The recorded Super chases at350 and turns at1.4 rad/s. It summons one Mummy two rarities lower about every second, at random nearby points; visible offspring distances reach1774 around a radius520 Pharaoh. Summons start at1HP already Undead, remain underground about0.5s and expire at their catalog Undead duration. A local uniform-area disk of radius1800 reconstructs the observed spread, with bounded terrain retries. The original client catalog also gives Pharaoh itself Undead durations1..10s; its fatal transition is not witnessed in Pyramid.",
     "rarityGates": [
       {
         "minRarity": "super",
@@ -841,13 +871,17 @@
       }
     ],
     "unknowns": [
-      "summon interval and summon count per cycle",
-      "how many summons can be alive at once",
-      "aggression radius"
+      "Summon radius1800 and uniform-area distribution are local fits; visibility censors the exact outer bound and RNG law.",
+      "No independent living-summon cap is observed; one per second with6s Undead lifetime naturally bounds a Super's population.",
+      "Aggression radius 500+10*bodyRadius is a local fit constrained by Pyramid illumination.",
+      "Passive motion follows the measured Mummy/Nazar family fit; the sole recorded Pharaoh is already aggressive."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Beetle_-_Pharaoh.md",
-      "reference/wiki/en/areas/Pyramid.md"
+      "reference/wiki/en/areas/Pyramid.md",
+      "reference/wiki/zh/mobs/甲虫（法老）.md",
+      "docs/protocol/evidence/pyramid-mob-audit.json",
+      "docs/protocol/pyramid-mobs.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "super",
@@ -856,45 +890,61 @@
     "speedClass": "moderately_fast",
     "attackKinds": [
       "contact",
+      "undead_revive",
       "summon"
     ],
     "defenseKinds": [],
     "spawns": [
       {
         "mob": "beetle_mummy",
-        "count": null,
+        "count": 1,
         "trigger": "periodic",
-        "intervalSeconds": null
+        "intervalSeconds": 1
       }
     ],
     "mechanics": {
       "summonRarityDelta": -2,
+      "summonRadius": 1800,
+      "summonBurrowSeconds": 0.5,
       "summonedMummyStartHealth": 1,
-      "summonedMummyUndeadOnAnyDamage": true,
-      "turnsSlowly": true
+      "summonedMummyStartsUndead": true,
+      "turnsSlowly": true,
+      "chaseSpeed": 350,
+      "idleSpeed": 125,
+      "idlePulseMinSeconds": 3.1,
+      "idlePulseMaxSeconds": 3.3,
+      "idlePulsePower": 2,
+      "idleTurnRate": 1.4,
+      "pursuitTurnRate": 1.4,
+      "turnCosineSpeed": true,
+      "movementResponse": 8,
+      "faceMovementDrive": true,
+      "aggroRadius": 500,
+      "aggroRadiusPerRadius": 10
     },
     "segments": null,
     "family": "beetle"
   },
   {
     "sid": "tomb",
-    "page": "mobs/棺材.md",
+    "page": "petals/Tomb.md",
     "status": "",
     "move": "",
     "attack": "",
-    "summary": "Stationary Pyramid obstacle-mob that leaves a collisionless shell on death and may release a Mummy Beetle or a Pharaoh Beetle.",
-    "notes": "The zh page calls the Tomb a 障碍型生物: it spawns inside the Pyramid, often in dead ends, never moves, and deals only ordinary body damage. When destroyed it leaves a collisionless shell that stays for a while, and has a chance to release one Mummy Beetle, or rarely a Pharaoh Beetle. Since 2026-01-24 the zh page states the released Mummy Beetle is two rarities below the Tomb, while the English Pyramid page says it equals the Tomb's rarity, so the rarity offset is left unresolved here.",
+    "summary": "Stationary Pyramid obstacle-mob that leaves a collisionless shell for about4 seconds and may release one same-rarity Mummy Beetle.",
+    "notes": "Never moves and deals ordinary body damage. At death the original client opens the Tomb from health0 without changing mob_flags; the empty collisionless shell remains for about4s. Same-frame near-center births in the Pyramid recording confirm same-rarity Mummies at Common, Unusual, Mythic and Ultra, resolving the conflicting Chinese two-tier-lower changelog in favor of the current English page. One25% opening roll is an explicit local choice, not an extracted probability. No Pharaoh release is established by the higher-priority English page or this recording.",
     "rarityGates": [],
     "unknowns": [
-      "rarity of the released Mummy Beetle (equal per en Pyramid page, 2 lower per zh changelog since 2026-01-24)",
-      "chance to release a Mummy Beetle and a Pharaoh Beetle",
-      "how long the shell lingers",
-      "whether the shell keeps a hitbox for projectiles"
+      "Chance to release a Mummy Beetle;25% is a local choice because censored visibility cannot identify a population probability.",
+      "The Chinese Wiki's rare Pharaoh release is not corroborated by the current English page or recording."
     ],
     "evidence": [
       "reference/wiki/zh/mobs/棺材.md",
+      "reference/wiki/en/petals/Tomb.md",
       "reference/wiki/en/areas/Pyramid.md",
-      "reference/wiki/en/mobs/Beetle_-_Mummy.md"
+      "reference/wiki/en/mobs/Beetle_-_Mummy.md",
+      "docs/protocol/evidence/pyramid-mob-audit.json",
+      "docs/protocol/pyramid-mobs.md"
     ],
     "aggro": "passive",
     "aggroMinRarity": null,
@@ -911,19 +961,15 @@
         "count": 1,
         "trigger": "on_death",
         "intervalSeconds": null
-      },
-      {
-        "mob": "beetle_pharaoh",
-        "count": 1,
-        "trigger": "on_death",
-        "intervalSeconds": null
       }
     ],
     "mechanics": {
       "leavesShellOnDeath": true,
       "shellHasNoCollision": true,
-      "shellLingerSeconds": null,
-      "mummyRarityDelta": null
+      "shellLingerSeconds": 4,
+      "tombMummyChance": 0.25,
+      "immovable": true,
+      "mummyRarityDelta": 0
     },
     "segments": null,
     "family": "pyramid_prop"

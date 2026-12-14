@@ -37,24 +37,31 @@ WorldInstance::WorldInstance(core::WorldInstanceId id, std::shared_ptr<const Gar
   if (!id_.valid() || !map_) {
     throw std::invalid_argument("WorldInstance requires a valid identity");
   }
+  rebuild_spawn_slots();
+  authority_.set_movement_filter([this](core::EntityId body, core::Vec2 from, core::Vec2 target) {
+    const auto* profile_value = profile(body);
+    const double radius = profile_value ? profile_value->radius : player_radius;
+    return map_->resolve_move(from, target - from, radius);
+  });
+}
+
+void WorldInstance::rebuild_spawn_slots() {
+  spawn_slots_.clear();
   spawn_slots_.reserve(map_->spawn_areas().size());
   // Recording windows contain about 1.3 heads / million square units at
   // TMJ density 1.4. These rounded local fits retain regional density ratios;
   // body segments do not consume independent natural-spawn slots.
   const double area_per_mob = map_->map_id() == "garden"   ? 1'100'000.0
                               : map_->map_id() == "jungle" ? 1'050'000.0
+                              : map_->map_id() == "pyramid" ? 700'000.0
                                                            : 1'000'000.0;
   for (const auto& area : map_->spawn_areas()) {
     const double capacity =
         std::min(std::max(1.0, std::ceil(area.area / area_per_mob * area.density)),
                  static_cast<double>(maximum_ecology_mobs));
-    spawn_slots_.push_back({&area, area.extra_spawn_delay, static_cast<std::size_t>(capacity)});
+    spawn_slots_.push_back(
+        {&area, area.extra_spawn_delay, area.capacity_override.value_or(static_cast<std::size_t>(capacity))});
   }
-  authority_.set_movement_filter([this](core::EntityId body, core::Vec2 from, core::Vec2 target) {
-    const auto* profile_value = profile(body);
-    const double radius = profile_value ? profile_value->radius : player_radius;
-    return map_->resolve_move(from, target - from, radius);
-  });
 }
 
 std::uint32_t WorldInstance::base_drop_multiplier() const {
@@ -144,6 +151,8 @@ void WorldInstance::enqueue_fixture(std::string name) {
       name != "recorded-sewers-battery" && name != "recorded-dandelion-death" &&
       name != "recorded-poison-contact" && name != "recorded-worm" && name != "disabled-petals" &&
       name != "target-dummy" && name != "lightning-contact" && name != "bandage-undead" &&
+      name != "pyramid-map" && name != "pyramid-shift" && name != "pyramid-bulb" &&
+      name != "pyramid-light" &&
       name != "disabled-bandage") {
     throw std::invalid_argument("Unknown world fixture");
   }
@@ -205,6 +214,7 @@ void WorldInstance::step(double dt) {
   }
   ++tick_;
   interest_index_state_ = InterestIndex::unavailable;
+  pyramid_light_dirty_ = true;
   elapsed_ += dt;
   std::erase_if(psionic_slots_, [&](const auto& entry) {
     return entry.second.until <= elapsed_ + 1e-9;
@@ -256,6 +266,7 @@ void WorldInstance::step(double dt) {
     apply_respawn({connection, life});
   }
   respawn_queue_.clear();
+  update_pyramid();
   for (auto& [entity, value] : profiles_) {
     if (const auto* body = store_.find(entity)) {
       value.previous_position = body->position;
@@ -285,6 +296,7 @@ void WorldInstance::step(double dt) {
   update_statuses(dt);
   update_mana(dt);
   update_petals(dt);
+  pyramid_light_dirty_ = true;
   while (!rescue_queue_.empty()) {
     const auto request = rescue_queue_.front();
     rescue_queue_.pop_front();
@@ -308,6 +320,7 @@ void WorldInstance::step(double dt) {
   // Most ticks and unobserved maps do not publish. Build the post-step
   // index only on the first interest query for this tick.
   interest_index_state_ = InterestIndex::pending;
+  pyramid_light_dirty_ = true;
   std::erase_if(last_damage_, [this](const auto& entry) { return !store_.find(entry.first); });
   std::erase_if(contributions_, [this](const auto& entry) { return !store_.find(entry.first); });
 }

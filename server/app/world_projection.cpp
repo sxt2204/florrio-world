@@ -2,6 +2,7 @@
 #include "app/world_projection.hpp"
 #include "wire/combat_projection.hpp"
 #include "wire/projection.hpp"
+#include "wire/pyramid_projection.hpp"
 #include "world/level_stats.hpp"
 
 #include <algorithm>
@@ -11,6 +12,12 @@
 #include <set>
 
 namespace florr::app {
+
+namespace {
+std::uint32_t map_seed(const world::WorldInstance* world) {
+  return world && world->map().map_id() == "pyramid" ? world->map().pyramid_seed() : 1;
+}
+}
 
 std::uint16_t wire_angle(const world::WorldEntityView& entity) {
   // Player flowers stay upright; facing still drives authoritative movement
@@ -31,6 +38,19 @@ Bytes world_clock_record() {
           .count(),
       std::floor(std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch())
                      .count()));
+}
+
+void append_pyramid_map_command(LogicalSession& state, std::vector<Bytes>& commands, bool force) {
+  if (!state.world || state.world->map().map_id() != "pyramid") {
+    state.pyramid_map_key.reset();
+    return;
+  }
+  // The minimap compares the key with the region's entity handle, not its seed.
+  const auto key = state.world->pyramid_has_map(state.account) ? region_handle : ~region_handle;
+  if (force || state.pyramid_map_key != key) {
+    commands.push_back(wire::pyramid_map_command(key));
+    state.pyramid_map_key = key;
+  }
 }
 
 void append_transfer_motion(LogicalSession& state, double seconds, std::vector<Bytes>& records) {
@@ -82,7 +102,8 @@ std::vector<Bytes> start_page_records(LogicalSession& state) {
   return {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
-          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1),
+          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1,
+          map_seed(state.world)),
       world_clock_record(),
       wire::camera_delta(view_handle, state.entity_x, state.entity_y),
       wire::view_delta(view_handle, 0, ready_view_flags),
@@ -100,7 +121,8 @@ std::vector<Bytes> current_world_records(LogicalSession& state) {
   const std::vector<Bytes> region{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
-          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1),
+          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1,
+          map_seed(state.world)),
       world_clock_record(),
   };
   if (state.projection_phase == static_cast<std::uint8_t>(ProjectionStep::deleted)) {
@@ -145,6 +167,7 @@ void clear_entity_cache(LogicalSession& state) {
   state.last_equipment.clear();
   state.last_talents.clear();
   state.retiring_entities.clear();
+  state.pyramid_map_key.reset();
 }
 
 void collect_region_deletions(LogicalSession& state, std::vector<std::uint32_t>& deleted) {
@@ -289,7 +312,8 @@ std::uint8_t mob_render_layer(world::Mob kind) {
 std::vector<Bytes> world_region_records(const LogicalSession& state) {
   return {
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
-      wire::map_region_delta(region_handle, wire::map_resource_kind(state.world->map().map_id())),
+      wire::map_region_delta(region_handle, wire::map_resource_kind(state.world->map().map_id()),
+                             map_seed(state.world)),
       world_clock_record(),
   };
 }
@@ -524,8 +548,10 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
             wire::segment_leader_delta(handle, visible_handle(state, entity.segment_leader)));
       }
     } else if (entity.kind == Kind::drop) {
-      records.push_back(wire::drop_appearance_delta(handle, world::client_petal(entity.petal),
-                                                    world::client_rarity(entity.rarity)));
+      records.push_back(entity.map_pickup
+                            ? wire::map_pickup_appearance_delta(handle)
+                            : wire::drop_appearance_delta(handle, world::client_petal(entity.petal),
+                                                          world::client_rarity(entity.rarity)));
       records.push_back(wire::drop_state_delta(handle, false, entity.drop_count));
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
@@ -604,6 +630,10 @@ std::vector<const world::WorldEntityView*> world_interest_entities(const Logical
         entity->owner_life != state.life) {
       continue;
     }
+    if (entity->kind == world::EntityKind::mob && !entity->owner.valid() &&
+        !state.world->pyramid_illuminated(entity->position, entity->radius)) {
+      continue;
+    }
     entities.push_back(entity);
   }
   return entities;
@@ -618,7 +648,12 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
     records = world_region_records(state);
   } else {
     records.push_back(wire::map_region_delta(
-        region_handle, wire::map_resource_kind(state.world->map().map_id())));
+        region_handle, wire::map_resource_kind(state.world->map().map_id()), map_seed(state.world)));
+  }
+  state.map_revision = state.world->map_revision();
+  state.map_changing = state.world->pyramid_changing();
+  if (state.world->map().map_id() == "pyramid") {
+    records.push_back(wire::map_changing_delta(region_handle, state.map_changing));
   }
   const auto* world = state.world;
   const auto* player = world->players().find_life(state.life);
@@ -657,6 +692,15 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
   const auto* world = state.world;
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
+  if (state.map_revision != world->map_revision()) {
+    records.push_back(wire::map_region_delta(
+        region_handle, wire::map_resource_kind(world->map().map_id()), map_seed(world)));
+    state.map_revision = world->map_revision();
+  }
+  if (state.map_changing != world->pyramid_changing()) {
+    state.map_changing = world->pyramid_changing();
+    records.push_back(wire::map_changing_delta(region_handle, state.map_changing));
+  }
   const auto* player = world->players().find_life(state.life);
   const auto* player_body =
       player != nullptr && player->body.valid() ? world->bodies().find(player->body) : nullptr;

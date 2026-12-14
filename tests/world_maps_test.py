@@ -52,9 +52,13 @@ class FrozenWorldMapsTest(unittest.TestCase):
     def test_static_routes_resolve_by_name_without_inventing_reverse_edges(self):
         edges = self.index["staticWarps"]
         self.assertEqual(len(edges), 41)
-        self.assertEqual(sum(e["enabled"] for e in edges), 21)
+        self.assertEqual(sum(e["enabled"] for e in edges), 22)
         self.assertEqual({e["targetMap"] for e in edges if e["status"] == "dynamic-map-unresolved"},
-                         {"pyramid", "br/pyramid"})
+                         {"br/pyramid"})
+        pyramid = next(e for e in edges if e["targetMap"] == "pyramid")
+        self.assertTrue(pyramid["enabled"])
+        self.assertEqual(pyramid["status"], "runtime-generated")
+        self.assertEqual((pyramid["sourceId"], pyramid["targetName"]), (458, "to_desert"))
         by_id = {e["mapId"]: self.compiled(e) for e in self.index["maps"]}
         for edge in edges:
             source = next(o for o in by_id[edge["sourceMap"]]["warps"]
@@ -72,7 +76,12 @@ class FrozenWorldMapsTest(unittest.TestCase):
 
     def test_historical_resources_route_names_and_implemented_maps_are_independent(self):
         entries = {e["mapId"]: e for e in self.index["maps"]}
-        self.assertEqual(set(self.index["enabledMaps"]), MAPS.ENABLED)
+        self.assertEqual(set(self.index["enabledMaps"]), MAPS.ENABLED | MAPS.ENABLED_DYNAMIC)
+        dynamic = {e["mapId"]: e for e in self.index["dynamicMaps"]}
+        self.assertTrue(dynamic["pyramid"]["enabled"])
+        self.assertTrue(dynamic["pyramid"]["implemented"])
+        self.assertFalse(dynamic["pyramid"]["present"])
+        self.assertFalse(dynamic["br/pyramid"]["enabled"])
         self.assertTrue(entries["crystal_room"]["status"]["routeConfigured"])
         self.assertFalse(entries["crystal_room"]["enabled"])
         for name in ["a", "b", "pvp1", "pvp2", "pvp3", "battle_royale"]:

@@ -42,6 +42,8 @@ inline constexpr std::uint8_t ready_view_flags = 4;
 
 std::uint16_t wire_angle(const world::WorldEntityView& entity);
 Bytes world_clock_record();
+void append_pyramid_map_command(LogicalSession& state, std::vector<Bytes>& commands,
+                                bool force = false);
 void append_transfer_motion(LogicalSession& state, double seconds, std::vector<Bytes>& records);
 std::vector<Bytes> spawned_world_records(const LogicalSession& state);
 std::vector<Bytes> start_page_records(LogicalSession& state);

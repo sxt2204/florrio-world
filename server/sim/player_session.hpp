@@ -96,6 +96,7 @@ class PlayerRegistry {
   // Session expiry removes the body through the same world tick as any other
   // leave. It releases any stale control ticket first.
   [[nodiscard]] LeaveResult expire(core::AccountId account);
+  [[nodiscard]] bool relocate(core::LifeId life, core::Vec2 position);
 
   [[nodiscard]] const PlayerRecord* find_account(core::AccountId account) const;
   [[nodiscard]] const PlayerRecord* find_connection(core::ConnectionId connection) const;

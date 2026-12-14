@@ -28,13 +28,19 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     if (store_.size() >= maximum_entities) {
       return core::EntityId{};
     }
-    const double angle =
-        tau * static_cast<double>(ordinal) / static_cast<double>(std::max(1, count));
+    const double angle = mob.mob == Mob::beetle_pharaoh
+                             ? rng_.unit(core::RngStream::ecology) * tau
+                             : tau * static_cast<double>(ordinal) /
+                                   static_cast<double>(std::max(1, count));
     const auto position =
         mob.mob == Mob::fire_ant_burrow
             ? origin + core::Vec2{std::cos(angle), std::sin(angle)} *
                            (std::sqrt(rng_.unit(core::RngStream::ecology)) * brain.home_radius)
-        : mob.mob == Mob::ant_hole ? origin
+        : mob.mob == Mob::ant_hole || mob.mob == Mob::tomb ? origin
+        : mob.mob == Mob::beetle_pharaoh
+            ? origin + core::Vec2{std::cos(angle), std::sin(angle)} *
+                           (std::sqrt(rng_.unit(core::RngStream::ecology)) *
+                            brain.behavior->mechanic("summonRadius", 1800))
         : mob.mob == Mob::ant_queen && kind == Mob::ant_egg
             ? origin - facing * mob.radius
             : origin + core::Vec2{std::cos(angle), std::sin(angle)} * (mob.radius + 18);
@@ -43,7 +49,8 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     // damage wave. Body overlap is intentional; normal collision resolves it.
     const bool laid_egg = mob.mob == Mob::ant_queen && kind == Mob::ant_egg;
     const bool exact_position =
-        laid_egg || mob.mob == Mob::ant_hole || mob.mob == Mob::fire_ant_burrow;
+        laid_egg || mob.mob == Mob::ant_hole || mob.mob == Mob::fire_ant_burrow ||
+        mob.mob == Mob::tomb || mob.mob == Mob::beetle_pharaoh;
     const auto radius = exact_position ? sample_mob_radius(kind, rarity) : 0.0;
     if (exact_position && map_->mob_blocked(position, radius)) {
       return core::EntityId{};
@@ -75,6 +82,17 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     if (mob.mob == Mob::ant_queen && kind == Mob::ant_egg) {
       child_brain.hatch_at = elapsed_ + brain.behavior->mechanic("eggHatchSeconds", 1.0);
     }
+    if (mob.mob == Mob::beetle_pharaoh && kind == Mob::beetle_mummy) {
+      const auto& rules = mob_definition(kind).rarities[rarity];
+      const double duration = rarity_attribute(rules, "undead_duration", client_rarity(rarity) + 1);
+      child.health = 1;
+      child.status.undead_until = child_brain.undead_until = elapsed_ + duration;
+      child.status.undead_duration = duration;
+      child_brain.underground = true;
+      child_brain.surface_at = elapsed_ + brain.behavior->mechanic("summonBurrowSeconds", .5);
+      child_brain.hatch_time = elapsed_;
+      record("mob-undead", spawned, child.owner_life, position, duration, "pharaoh-summon");
+    }
     if (mob.mob == Mob::rock) {
       child.knockback = core::Vec2{std::cos(angle), std::sin(angle)} *
                         brain.behavior->mechanic("rockEjectSpeed", 400);
@@ -83,6 +101,36 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
            std::string(mob_sid(kind)));
     return spawned;
   };
+
+  if (mob.mob == Mob::tomb) {
+    // The recording resolves the English wiki's same-rarity release. One
+    // roll belongs to the opening, independent of how long its shell remains.
+    if (mob.health <= 0 && !brain.summons_released.contains(Mob::tomb)) {
+      brain.summons_released[Mob::tomb] = 1;
+      if (rng_.unit(core::RngStream::ecology) <
+          brain.behavior->mechanic("tombMummyChance", .25)) {
+        spawn_child(Mob::beetle_mummy, mob.rarity, 0, 1);
+      }
+    }
+    return;
+  }
+  if (mob.mob == Mob::beetle_pharaoh) {
+    const auto* summon = brain.behavior->ability(MobAbilityKind::summon);
+    if (!summon || !summon->active_for(mob.rarity) || elapsed_ + 1e-9 < brain.summon_timer) {
+      return;
+    }
+    brain.summon_timer = elapsed_ + std::max(.05, summon->interval_seconds);
+    const auto rarity = *rarity_from_client(
+        std::max(0, static_cast<int>(client_rarity(mob.rarity)) - 2));
+    // Underground births can overlap living bodies. Terrain still must fit
+    // the real radius; bounded retries keep a wall-adjacent boss inexpensive.
+    for (int attempt = 0; attempt < 4; ++attempt) {
+      if (spawn_child(Mob::beetle_mummy, rarity, 0, 1).valid()) {
+        break;
+      }
+    }
+    return;
+  }
 
   if (mob.mob == Mob::fire_ant_burrow) {
     const int total = static_cast<int>(brain.behavior->mechanic("maxSpawnedSoldiers", 30));

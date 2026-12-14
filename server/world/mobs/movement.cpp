@@ -372,6 +372,15 @@ bool WorldInstance::MobMotion::follow_leader() {
 }
 
 bool WorldInstance::MobMotion::burrow() {
+  if (mob.mob == Mob::beetle_mummy && brain.underground && brain.surface_at > 0) {
+    brain.movement_velocity = {};
+    if (world.elapsed_ + 1e-9 < brain.surface_at) {
+      return true;
+    }
+    brain.underground = false;
+    brain.surface_at = 0;
+    world.record("mob-surface", entity, body->life, body->position, 0, "pharaoh-summon");
+  }
   if (mob.mob == Mob::centipede_desert ||
       (mob.mob == Mob::centipede_desert_body && !brain.leader.valid())) {
     if (brain.burrow_until <= 0) {
@@ -509,7 +518,17 @@ void WorldInstance::MobMotion::idle() {
         const double drive = behavior.mechanic("idleSpeed", 125) *
                              std::pow(wave, behavior.mechanic("idlePulsePower", 2)) *
                              mob.status.movement_scale(world.elapsed_);
-        advance_motion(brain.wander_direction * drive);
+        const double turn_rate = behavior.mechanic("idleTurnRate", 0);
+        const auto heading =
+            turn_rate > 0 ? turn_towards(core::normalized_or(body->facing, {1, 0}, 1e-9),
+                                        brain.wander_direction, turn_rate * mob_dt)
+                          : brain.wander_direction;
+        advance_motion(heading * drive);
+        if (turn_rate > 0) {
+          // Pyramid beetles keep turning at the same 1.4 rad/s cap even
+          // during the nearly stationary portion of the wandering pulse.
+          body->facing = heading;
+        }
         break;
       }
       const double idle_amplitude = behavior.mechanic("idleSineAmplitude", 0);

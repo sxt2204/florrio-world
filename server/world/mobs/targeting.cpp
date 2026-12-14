@@ -214,7 +214,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
   }
   // A placed Honey has its own health and becomes the preferred target;
   // passive and neutral mobs do not need their ordinary aggression gate.
-  if (accepts_honey) {
+  if (accepts_honey && (target || pyramid_illuminated(body->position, mob.radius))) {
     double best = std::numeric_limits<double>::infinity();
     for (const auto honey : candidates.honey_targets) {
       const auto* candidate = profile(honey);
@@ -232,7 +232,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       }
     }
   }
-  if (!target && can_aggro &&
+  if (!target && can_aggro && pyramid_illuminated(body->position, mob.radius) &&
       (!candidates.player_targets.empty() || !candidates.summoned_targets.empty() ||
        (mob.mob == Mob::mecha_flower && !candidates.non_mecha_targets.empty())) &&
       (value.aggro == MobAggro::aggressive || brain.aggro ||

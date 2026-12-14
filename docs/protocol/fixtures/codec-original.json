@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "status": "passed",
   "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
-  "timestamp": "2026-12-09T17:03:24.259Z",
+  "timestamp": "2026-12-14T17:49:21.384Z",
   "manifestSha256": "89ab475b8993701e7c90aee5fb9f4dfb17900055cd69d28b83d5ca8dada6042a",
   "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
   "producer": "tools/client/codec-probe.mjs",
   "specification": "protocol/builds/52618cae.json",
-  "specSha256": "e790777946b4f155870d1ae77bb4b7d6cb20a155998f0f8f2ccd0a36aa788813",
+  "specSha256": "9a228b044412969e0815574062b1349e55f9b26c9037ff68ad6a400d20f3c05d",
   "operations": [
     {
       "name": "encode_client",
@@ -60,11 +60,15 @@
     "evidence": "reference/52618cae/evidence/codec/codec-facts.json"
   },
   "limitations": [
-    "Original functions are called through their existing exported table; no live socket or UI state is changed.",
+    "Original functions are called through their existing exported table in an isolated WebAssembly instance; no constructors, main, browser, socket or imported function is invoked.",
     "Empty frames and opcode >= 100 are observations only: the local service deliberately rejects them before advancing codec state.",
     "The inverse branches are original implementation branches invoked as controlled probes, not observations of official server traffic."
   ],
-  "browserVersion": "158.0.8127.108",
+  "runtime": {
+    "engine": "WebAssembly",
+    "node": "v26.13.1"
+  },
+  "importCalls": [],
   "samples": [
     {
       "operation": "encode_client",

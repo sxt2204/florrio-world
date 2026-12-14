@@ -5,8 +5,6 @@ import { createHash } from 'node:crypto';
 import { codec } from './protocol.mjs';
 import { codecLayout } from './runtime-layout.mjs';
 import { root, verifyReference } from './verify.mjs';
-import { startWorldHost } from './serve.mjs';
-import { launchBrowser, observedPage } from './browser.mjs';
 
 // Invoke only the frozen codec functions, using owned scratch buffers. These
 // calls never touch a live socket's state or supply state to the game/UI.
@@ -78,66 +76,68 @@ const report = {
     evidence: 'reference/52618cae/evidence/codec/codec-facts.json',
   },
   limitations: [
-    'Original functions are called through their existing exported table; no live socket or UI state is changed.',
+    'Original functions are called through their existing exported table in an isolated WebAssembly instance; no constructors, main, browser, socket or imported function is invoked.',
     'Empty frames and opcode >= 100 are observations only: the local service deliberately rejects them before advancing codec state.',
     'The inverse branches are original implementation branches invoked as controlled probes, not observations of official server traffic.',
   ],
 };
-let host, browser;
 try {
-  host = await startWorldHost({ staticOnly: true });
-  browser = await launchBrowser();
-  report.browserVersion = browser.version();
-  const observed = await observedPage(browser, host.url);
-  report.samples = await observed.page.evaluate(
-    ({ operations, cases, initial, codecLayout }) => {
-      const stateByChain = new Map();
-      const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
-      const table = Module.asm[codecLayout.tableExport];
-      if (!(table instanceof WebAssembly.Table))
-        throw new Error(`Missing original exported function table ${codecLayout.tableExport}`);
-      return cases.map((test) => {
-        const op = operations.find((x) => x.name === test.operation);
-        const key = `${test.operation}/${test.chain}`;
-        const before = stateByChain.get(key) ?? initial;
-        const payload = Module._malloc(Math.max(1, test.input.length));
-        const states = Module._malloc(8);
-        const argument = Module._malloc(16);
-        try {
-          Module.HEAPU8.set(test.input, payload);
-          Module.HEAPU32.set(before, states >>> 2);
-          Module.HEAPU32.set([payload, test.input.length, states, op.flag], argument >>> 2);
-          table.get(op.slot)(argument);
-          const after = Array.from(Module.HEAPU32.slice(states >>> 2, (states >>> 2) + 2));
-          stateByChain.set(key, after);
-          return {
-            operation: test.operation,
-            chain: test.chain,
-            acceptedByLocalPolicy: test.valid,
-            inputHex: hex(test.input),
-            outputHex: hex(Module.HEAPU8.slice(payload, payload + test.input.length)),
-            before,
-            after,
-          };
-        } finally {
-          Module._free(argument);
-          Module._free(states);
-          Module._free(payload);
-        }
-      });
-    },
-    { operations, cases, initial, codecLayout },
-  );
+  const source = await readFile(path.join(root, 'reference', manifest.buildHash.slice(0, 8), 'client.wasm'));
+  assert.equal(createHash('sha256').update(source).digest('hex'), report.wasmSha256);
+  const module = await WebAssembly.compile(source);
+  const imports = {};
+  report.runtime = { engine: 'WebAssembly', node: process.version };
+  report.importCalls = [];
+  for (const item of WebAssembly.Module.imports(module)) {
+    assert.equal(item.kind, 'function');
+    imports[item.module] ??= {};
+    imports[item.module][item.name] = () => {
+      report.importCalls.push(item.module + '.' + item.name);
+      throw new Error('Unexpected original import ' + report.importCalls.at(-1));
+    };
+  }
+  const { exports: e } = await WebAssembly.instantiate(module, imports);
+  const table = e[codecLayout.tableExport];
+  assert.ok(table instanceof WebAssembly.Table,
+    `Missing original exported function table ${codecLayout.tableExport}`);
+  const stateByChain = new Map();
+  const hex = bytes => Buffer.from(bytes).toString('hex');
+  report.samples = cases.map(test => {
+    const op = operations.find(x => x.name === test.operation);
+    const key = `${test.operation}/${test.chain}`;
+    const before = stateByChain.get(key) ?? initial;
+    const payload = e.Qf(Math.max(1, test.input.length));
+    const states = e.Qf(8);
+    const argument = e.Qf(16);
+    try {
+      new Uint8Array(e.Nf.buffer).set(test.input, payload);
+      new Uint32Array(e.Nf.buffer).set(before, states >>> 2);
+      new Uint32Array(e.Nf.buffer).set([payload, test.input.length, states, op.flag], argument >>> 2);
+      table.get(op.slot)(argument);
+      const after = Array.from(new Uint32Array(e.Nf.buffer, states, 2));
+      stateByChain.set(key, after);
+      return {
+        operation: test.operation,
+        chain: test.chain,
+        acceptedByLocalPolicy: test.valid,
+        inputHex: hex(test.input),
+        outputHex: hex(new Uint8Array(e.Nf.buffer, payload, test.input.length)),
+        before,
+        after,
+      };
+    } finally {
+      e.Pf(argument);
+      e.Pf(states);
+      e.Pf(payload);
+    }
+  });
   assert.equal(report.samples.length, cases.length);
-  assert.deepEqual(observed.external, []);
-  assert.deepEqual(observed.errors, []);
+  assert.deepEqual(report.importCalls, []);
   report.status = 'passed';
 } catch (error) {
   report.failure = { message: error.message, stack: error.stack };
   process.exitCode = 1;
 } finally {
-  await browser?.close();
-  await host?.close();
   const localReport = path.join(root, 'reports/local/codec-probe');
   await mkdir(localReport, { recursive: true });
   await writeFile(path.join(localReport, 'report.json'), JSON.stringify(report, null, 2) + '\n');

@@ -123,12 +123,12 @@ void WorldInstance::update_spawn_areas() {
       bool supported = true;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
         ++slot.attempted_positions;
-        const core::Vec2 position =
-            area.point_spawn ? area.points.front()
-                             : core::Vec2{std::lerp(area.bounds.min_x, area.bounds.max_x,
-                                                    rng_.unit(core::RngStream::ecology)),
-                                          std::lerp(area.bounds.min_y, area.bounds.max_y,
-                                                    rng_.unit(core::RngStream::ecology))};
+        core::Vec2 position = area.points.front();
+        if (!area.point_spawn) {
+          const double horizontal = rng_.unit(core::RngStream::ecology);
+          const double vertical = rng_.unit(core::RngStream::ecology);
+          position = area.sample_position(horizontal, vertical);
+        }
         double nearby_luck = 0;
         for (const auto& [account, player] : players_.records()) {
           (void)account;

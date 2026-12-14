@@ -23,6 +23,7 @@ SPEC.loader.exec_module(TILED)
 ENABLED = {"training_grounds", "garden", "desert", "ocean", "jungle", "ant_hell",
            "sewers", "factory"}
 DYNAMIC = {"pyramid", "br/pyramid"}
+ENABLED_DYNAMIC = {"pyramid"}
 RARITIES = ["common", "unusual", "rare", "epic", "legendary", "mythic", "ultra",
             "super", "eternal", "unique"]
 KNOWN_OBJECTS = {"", "rect", "collision", "shortcut", "spawn_mobs", "checkpoint", "warp",
@@ -286,9 +287,10 @@ def compile_snapshot(snapshot, output, overlays=None):
                     "sourceObjectId": warp["id"], "sourceName": warp["name"],
                     "targetMap": target, "targetName": warp["warpPoint"],
                     "targetId": matches[0]["objectId"] if len(matches) == 1 else None,
-                    "enabled": name in ENABLED and target in ENABLED}
+                    "enabled": name in ENABLED and target in ENABLED | ENABLED_DYNAMIC}
             if target in DYNAMIC:
-                edge["status"] = "dynamic-map-unresolved"
+                edge["status"] = ("runtime-generated" if target in ENABLED_DYNAMIC
+                                  else "dynamic-map-unresolved")
             elif len(matches) != 1:
                 edge["status"] = "unresolved"
                 errors.append({"map": name, "id": warp["id"],
@@ -296,10 +298,12 @@ def compile_snapshot(snapshot, output, overlays=None):
             else:
                 edge["status"] = "resolved"
             graph.append(edge)
-    unresolved = [{"mapId": name, "status": "dynamic-map-unresolved",
+    unresolved = [{"mapId": name, "status": ("runtime-generated" if name in ENABLED_DYNAMIC
+                                            else "dynamic-map-unresolved"),
                    "routeGroup": route_groups.get(name),
                    "present": False, "routeConfigured": name in route_groups,
-                   "clientNamePresent": name in names, "liveObserved": False, "implemented": False}
+                   "clientNamePresent": name in names, "liveObserved": False,
+                   "implemented": name in ENABLED_DYNAMIC, "enabled": name in ENABLED_DYNAMIC}
                   for name in sorted(DYNAMIC)]
     index = {"schema": "world.map-index/1", "snapshot": source_label,
              "wasmSha256": manifest["wasmSha256"],
@@ -308,7 +312,7 @@ def compile_snapshot(snapshot, output, overlays=None):
                            "sha256": TILED.sha(Path(__file__).read_bytes()),
                            "geometrySha256": TILED.sha((HERE / "import.py").read_bytes())},
              "routes": matrix, "maps": entries, "staticWarps": graph,
-             "dynamicMaps": unresolved, "enabledMaps": sorted(ENABLED),
+             "dynamicMaps": unresolved, "enabledMaps": sorted(ENABLED | ENABLED_DYNAMIC),
              "evidenceBoundary": "route/name presence is static evidence; liveObserved excludes local fixtures"}
     if len(entries) != 29 or not ENABLED.issubset(results):
         errors.append({"map": None, "error": "frozen snapshot requires all 29 maps and enabled inputs"})

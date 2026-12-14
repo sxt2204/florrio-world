@@ -218,9 +218,11 @@ Result Session::identify(const Bytes& frame) {
                         wire::passkey_challenge_command(state_->passkey_challenge.bytes)});
   }
   auto records = current_world_records(*state_);
+  std::vector<Bytes> snapshot_commands;
   if (auto* world = state_->world; world != nullptr && state_->playing && state_->life.valid()) {
     PublishViews views(*state_->world);
     records = world_baseline_records(*state_, sessions_.phases, true, views);
+    append_pyramid_map_command(*state_, snapshot_commands, true);
   }
   state_->world_tick = 1;
   state_->last_projection_tick = 1;
@@ -228,7 +230,8 @@ Result Session::identify(const Bytes& frame) {
   sent_ += 3;
   return {{codec_.encode_server(wire::reliable_frame(state_->epoch, commands)),
            codec_.encode_server(wire::snapshot_frame(state_->epoch, state_->world_tick,
-                                                     state_->request_ack, {}, records)),
+                                                     state_->request_ack, {}, records,
+                                                     snapshot_commands)),
            codec_.encode_server(wire::connection_token_frame(state_->connection_token))},
           false,
           {}};

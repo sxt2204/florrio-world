@@ -88,6 +88,9 @@ void WorldInstance::settle_deaths() {
       continue;
     }
     auto* found = mob_brains_.find(id);
+    if (found && found->tomb_open) {
+      continue;
+    }
     if (found && found->undead_until > elapsed_) {
       continue;
     }
@@ -333,7 +336,25 @@ void WorldInstance::settle_deaths() {
     if (contributions.empty()) {
       recipients.emplace_back();
     }
-    erase_entity(id);
+    const bool illuminated = pyramid_illuminated(position, value->radius);
+    if (mob == Mob::tomb && found) {
+      found->tomb_open = true;
+      found->target = {};
+      found->aggro = found->provoked = false;
+      found->movement_velocity = {};
+      auto& shell = profiles_.at(id);
+      shell.lifetime = elapsed_ + found->behavior->mechanic("shellLingerSeconds", 4);
+      shell.knockback = {};
+      shell.damage = 0;
+      shell.status.poison_effects.clear();
+      shell.status.poison_dps = 0;
+      record("mob-tomb-open", id, life, position, shell.lifetime - elapsed_, "tomb-shell");
+    } else {
+      erase_entity(id);
+    }
+    if (!illuminated) {
+      continue;
+    }
     bool capacity_reached{};
     const auto base_rolls = base_drop_multiplier();
     for (const auto& [account, recipient_life] : recipients) {

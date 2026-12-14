@@ -124,6 +124,7 @@ class WorldRouter {
   std::map<std::pair<core::AccountId, std::string>, TransferOperation> operations_;
   std::map<core::AccountId, bool> warp_armed_;
   std::map<core::AccountId, core::LifeId> warp_lives_;
+  std::map<core::AccountId, std::uint64_t> warp_map_revisions_;
   struct WarpIngress {
     core::LifeId life;
     std::string portal;

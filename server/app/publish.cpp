@@ -163,6 +163,7 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
       std::as_const(*world).bodies().find(player->body) != nullptr) {
     if (!state_->world_baseline || state_->spawn_pending) {
       records = world_baseline_records(*state_, phases, state_->transfer_pending, views);
+      append_pyramid_map_command(*state_, commands, true);
       if (state_->transfer_pending) {
         state_->receipt_floor = state_->world_tick + 1;
         commands.push_back(wire::warp_transition_command(false));
@@ -171,6 +172,7 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
       state_->spawn_pending = false;
     } else {
       records = world_delta_records(*state_, phases, views);
+      append_pyramid_map_command(*state_, commands);
       deleted.insert(deleted.end(), state_->pending_deletions.begin(),
                      state_->pending_deletions.end());
       state_->pending_deletions.clear();
@@ -380,10 +382,13 @@ Result Session::resume_world() {
         PublishViews views(*state_->world);
         rebuilt = world_baseline_records(*state_, sessions_.phases, true, views);
       }
-      replay.push_back(wire::snapshot_frame(
-          state_->epoch, state_->world_tick, state_->request_ack, rebuild_deleted, rebuilt,
-          reset_transition ? std::vector<Bytes>{wire::warp_transition_command(false)}
-                           : std::vector<Bytes>{}));
+      std::vector<Bytes> rebuild_commands;
+      if (reset_transition) {
+        rebuild_commands.push_back(wire::warp_transition_command(false));
+      }
+      append_pyramid_map_command(*state_, rebuild_commands, true);
+      replay.push_back(wire::snapshot_frame(state_->epoch, state_->world_tick, state_->request_ack,
+                                            rebuild_deleted, rebuilt, rebuild_commands));
     }
     if (!state_->profile_deliveries.empty()) {
       const std::array<wire::ReliableCommand, 1> profile{{

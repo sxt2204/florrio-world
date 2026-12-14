@@ -118,7 +118,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       std::max(0.0, value->status.undead_until - elapsed_),
       value->status.undead_duration,
       unrevivable != unrevivable_until_.end() ? std::max(0.0, unrevivable->second - elapsed_) : 0,
-      unrevivable_duration != unrevivable_duration_.end() ? unrevivable_duration->second : 0};
+      unrevivable_duration != unrevivable_duration_.end() ? unrevivable_duration->second : 0,
+      value->map_pickup};
 }
 
 std::vector<PetalStateView> WorldInstance::petal_states() const {

@@ -168,6 +168,7 @@ struct EntityProfile {
   // not pull a new life back into another transfer.
   std::optional<core::Vec2> portal_center;
   std::uint32_t drop_count{1};
+  bool map_pickup{};
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -212,6 +213,7 @@ struct MobBrain {
   double attach_angle{};
   double follow_distance{};
   double undead_until{};
+  bool tomb_open{};
   bool fled{};
   bool mitigation_initialized{};
   int mitigation_charges{};
@@ -332,6 +334,7 @@ struct WorldEntityView {
   double undead_duration{};
   double unrevivable_remaining{};
   double unrevivable_duration{};
+  bool map_pickup{};
 };
 
 struct PetalStateView {

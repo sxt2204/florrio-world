@@ -32,12 +32,15 @@ class RecognitionTests(unittest.TestCase):
         extracted = json.loads(output)
         archived = read_json(f'protocol/builds/{BUILD}.json')
         archived['transport'].update(server_compressed=2, snapshot_command_footer_prefix_bytes=1)
-        # Social names are independently reviewed native UI consumer mappings;
+        # Social and Pyramid names are reviewed native UI consumer mappings;
         # the structural recognizer retains its own baseline vocabulary. Compare
         # their merged result without weakening any original group equality.
         social = read_json(f'docs/protocol/social-{BUILD}.json')
+        pyramid = read_json('docs/protocol/evidence/pyramid-protocol-audit.json')
         self.assertEqual(social['buildHash'], extracted['buildHash'])
         self.assertEqual(social['source']['wasmSha256'], extracted['evidence']['wasmSha256'])
+        self.assertEqual(pyramid['buildHash'], extracted['buildHash'])
+        self.assertEqual(pyramid['source']['sha256'], extracted['evidence']['wasmSha256'])
         self.assertEqual(extracted['unnamedFieldTypes']['69'], 'indexed_string')
         self.assertEqual(extracted['unnamedFieldTypes']['79'], 'indexed_u32')
         for group in ('clientCommands', 'clientPayloads', 'serverCommands',
@@ -45,6 +48,13 @@ class RecognitionTests(unittest.TestCase):
             extracted[group].update(social[group])
         for field in social['entityFields'].values():
             extracted['unnamedFieldTypes'].pop(str(field['id']), None)
+        for group in ('serverCommands', 'serverPayloads', 'entityFields'):
+            extracted[group].update(pyramid[group])
+        for name, identity in pyramid['serverCommands'].items():
+            self.assertEqual(extracted['unnamedServerPayloads'].pop(str(identity)),
+                             pyramid['serverPayloads'][name])
+        for field in pyramid['entityFields'].values():
+            self.assertEqual(extracted['unnamedFieldTypes'].pop(str(field['id'])), field['type'])
         self.assertEqual(extracted['recognition']['unresolved'], {})
         for group in ('buildHash', 'snapshotDate', 'codec', 'reserved', 'transport', 'tags',
                       'reliableKeyHex', 'reliableKeySha256', 'fixedInteger', 'clientCommands',

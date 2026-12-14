@@ -36,7 +36,7 @@ struct WorldInstance::HealthPass {
   void provoke_mob(Hit hit, bool digger_attack);
   void apply_statuses(Hit hit, const TalentEffects& source_talents);
   void commit_damage(Hit hit, double amount, bool digger_attack);
-  void credit_damage(Hit hit, double applied, bool digger_attack);
+  void credit_damage(Hit hit, double applied, bool digger_attack, bool healing = true);
 
   WorldInstance& world;
   bool contact_exchange_active{};

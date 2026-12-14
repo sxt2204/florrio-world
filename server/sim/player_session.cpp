@@ -238,6 +238,16 @@ PlayerRecord* PlayerRegistry::find_life_mut(core::LifeId life) {
   const auto found = life_accounts_.find(life);
   return found == life_accounts_.end() ? nullptr : find_account_mut(found->second);
 }
+bool PlayerRegistry::relocate(core::LifeId life, core::Vec2 position) {
+  auto* record = find_life_mut(life);
+  auto* body = record ? store_.find(record->body) : nullptr;
+  if (!record || !body || !position.finite()) return false;
+  body->position = position;
+  record->aimDistance = 0;
+  record->attack = false;
+  record->defend = false;
+  return true;
+}
 std::size_t PlayerRegistry::live_count() const {
   return static_cast<std::size_t>(
       std::count_if(records_.begin(), records_.end(),

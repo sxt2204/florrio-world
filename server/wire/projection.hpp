@@ -107,6 +107,9 @@ inline std::uint16_t map_resource_kind(std::string_view name) {
   if (name == "factory") {
     return 19;
   }
+  if (name == "pyramid") {
+    return 20;
+  }
   throw std::invalid_argument("Map resource is not enabled in this release");
 }
 

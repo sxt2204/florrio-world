@@ -125,6 +125,8 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
                    name == "recorded-worm" || name == "disabled-petals" ||
                    name == "recorded-sewers-battery" || name == "target-dummy" ||
                    name == "lightning-contact" || name == "bandage-undead" ||
+                   name == "pyramid-map" || name == "pyramid-shift" ||
+                   name == "pyramid-bulb" || name == "pyramid-light" ||
                    name == "disabled-bandage") {
           world->enqueue_fixture(std::string(name));
         } else {

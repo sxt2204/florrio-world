@@ -36,6 +36,7 @@ void WorldInstance::expire_account(core::AccountId account) {
   second_chance_ready_.erase(account);
   unrevivable_until_.erase(account);
   unrevivable_duration_.erase(account);
+  pyramid_maps_.erase(account);
   if (const auto* player = players_.find_account(account)) {
     const auto life = player->life;
     const auto connection = player->controller;
@@ -196,6 +197,7 @@ void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
     return;
   }
   if (result.bodyRemoved) {
+    pyramid_maps_.erase(account);
     unrevivable_until_.erase(account);
     unrevivable_duration_.erase(account);
     resize_loadout(account, slots, talent_stats(account).slots);

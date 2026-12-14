@@ -5,6 +5,7 @@
 #include "wire/identity.hpp"
 #include "wire/protocol.hpp"
 #include "wire/projection.hpp"
+#include "wire/pyramid_projection.hpp"
 #include "wire/requests.hpp"
 
 #include <sqlite3.h>
@@ -535,6 +536,106 @@ void scorpion_projectile_projection(florr::store::Guests& guests,
   check(instance.profile(mob) != nullptr, "Scorpion projection fixture lost its source");
 }
 
+void pyramid_native_projection(florr::store::Guests& guests,
+                               const std::shared_ptr<world::WorldCatalog>& catalog) {
+  constexpr std::uint32_t map_handle = 32771;
+  auto map = world::GardenMap::load_from_text(
+      R"({"schema":"world.compiled-map/1","mapId":"pyramid",
+      "source":{"sha256":"pyramid-projection"},"grid":{"width":8,"height":8,"tileWidth":512},
+      "bounds":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+      "playableRegion":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+      "spawn":[1000,1000],"collision":[],"spawnAreas":[],"checkpoints":[],
+      "warps":[],"respawnAreas":[]})");
+  world::WorldInstance instance(core::WorldInstanceId(988), std::move(map), 77, catalog);
+  app::Sessions sessions(guests, &instance, "pyramid-projection");
+  Client first(sessions), second(sessions);
+  first.hello(guests.identify("").token);
+  first.send(request(1, client_command::ready, {1}));
+  instance.enqueue_fixture("empty");
+  instance.step(.01);
+  first.tick();
+  check(first.contains_record(wire::map_region_delta(32771, 20, 0)) &&
+            first.contains_record(wire::map_changing_delta(32771, false)) &&
+            first.contains_record(wire::pyramid_map_command(~map_handle)),
+        "Pyramid baseline must use native map kind20, seed and warning state");
+  const auto receipt = [](Client& client) {
+    client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
+  };
+  receipt(first);
+  second.hello(guests.identify("").token);
+  second.send(request(1, client_command::ready, {1}));
+  instance.step(.01);
+  first.tick();
+  second.tick();
+  receipt(first);
+  receipt(second);
+  const auto* player = instance.players().find_account(first.session.account());
+  const auto origin = std::as_const(instance).bodies().find(player->body)->position;
+  const auto* observer = instance.players().find_account(second.session.account());
+  instance.bodies().find(observer->body)->position = origin + core::Vec2{0, 700};
+  const auto mob = instance.spawn_mob_from_catalog(
+      world::Mob::tomb, world::Rarity::common, origin + core::Vec2{900, 0});
+  const auto pickup = instance.spawn_map_pickup(origin + core::Vec2{120, 0});
+  instance.step(.4);
+  first.tick();
+  const auto appearance = wire::map_pickup_appearance_delta(1);
+  check(first.contains_record(app::Bytes(appearance.begin() + 4, appearance.end())),
+        "A Map must use the native special-loot descriptor");
+  const auto tomb = wire::mob_appearance_delta(1, world::client_mob(world::Mob::tomb), 0);
+  check(!first.contains_record(app::Bytes(tomb.begin() + 4, tomb.end())),
+        "An unlit mob must be omitted from the Pyramid view");
+  receipt(first);
+  instance.bodies().find(player->body)->position = origin + core::Vec2{120, 0};
+  instance.step(.01);
+  first.tick();
+  second.tick();
+  check(!instance.profile(pickup) && instance.pyramid_has_map(first.session.account()) &&
+            !instance.pyramid_has_map(second.session.account()) &&
+            first.contains_record(wire::pyramid_map_command(map_handle)) &&
+            !second.contains_record(wire::pyramid_map_command(map_handle)),
+        "Only the flower touching Map may unlock its native minimap");
+  receipt(first);
+  receipt(second);
+  instance.bodies().find(player->body)->position = origin + core::Vec2{650, 0};
+  instance.step(.01);
+  first.tick();
+  check(first.contains_record(app::Bytes(tomb.begin() + 4, tomb.end())),
+        "A mob entering the lit region must receive its original native appearance");
+  receipt(first);
+  instance.begin_pyramid_shift();
+  first.tick();
+  check(first.contains_record(wire::map_changing_delta(32771, true)),
+        "Sand warning must use the original region changing field");
+  receipt(first);
+  const auto life = player->life;
+  for (unsigned i = 0; i < 11; ++i) instance.step(1);
+  first.tick();
+  check(first.contains_record(wire::map_region_delta(32771, 20, instance.map().pyramid_seed())) &&
+            first.contains_record(wire::map_changing_delta(32771, false)) &&
+            first.contains_record(wire::pyramid_map_command(~map_handle)) &&
+            instance.players().find_account(first.session.account())->life == life &&
+            !instance.profile(mob),
+        "A sand shift must publish the new native maze without replacing the flower's life");
+  receipt(first);
+  instance.spawn_map_pickup(std::as_const(instance).bodies().find(player->body)->position);
+  instance.step(.4);
+  first.tick();
+  check(first.contains_record(wire::pyramid_map_command(map_handle)),
+        "A new Map must unlock the replacement maze");
+  first.session.disconnect();
+  Client resumed(sessions);
+  resumed.send(wire::Writer{}.u8(transport::resume_hello).cstring(first.connection_token).bytes);
+  check(resumed.contains_record(wire::pyramid_map_command(map_handle)),
+        "An unconfirmed Map command must survive ordered projection replay");
+  receipt(resumed);
+  resumed.session.forget_confirmation();
+  resumed.session.disconnect();
+  Client rebuilt(sessions);
+  rebuilt.send(wire::Writer{}.u8(transport::resume_hello).cstring(first.connection_token).bytes);
+  check(rebuilt.contains_record(wire::pyramid_map_command(map_handle)),
+        "A full reconnect rebuild must restore the player's Map command");
+}
+
 int main() {
   const auto database =
       std::filesystem::temp_directory_path() /
@@ -674,7 +775,7 @@ int main() {
             "Repeated operation mutated the destination a second time");
       const auto inventory_before = guests.inventory(token);
       auto failure =
-          core::parse_json(client.session.request_transfer("pyramid", "", "route-test-bad"));
+          core::parse_json(client.session.request_transfer("br/pyramid", "", "route-test-bad"));
       check(failure.at("status").as_string() == "rejected" &&
                 router.world_for(account) == destination &&
                 destination->players().find_account(account)->body == body_id &&
@@ -809,6 +910,7 @@ int main() {
       automatic_portal_projection(guests, router, garden, sessions);
       termite_mound_projection(guests, catalog, root);
       scorpion_projectile_projection(guests, catalog, root);
+      pyramid_native_projection(guests, catalog);
     }
     {
       florr::store::Guests guests(database);

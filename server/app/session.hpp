@@ -103,6 +103,9 @@ struct LogicalSession {
   };
   std::array<PetalSlotProjection, world::active_loadout_slots> petal_slots{};
   float view_zoom{1};
+  std::uint64_t map_revision{};
+  bool map_changing{};
+  std::optional<std::uint32_t> pyramid_map_key;
   std::map<core::EntityId, world::WorldEntityView> last_entities;
   struct RetiringEntity {
     double expires{};

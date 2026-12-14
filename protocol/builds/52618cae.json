@@ -151,6 +151,7 @@
     "craft_result": 45,
     "warp_start": 10,
     "warp_end": 6,
+    "map_unlock": 52,
     "lightning_arc": 62,
     "hit_flash": 97,
     "combat_number": 5,
@@ -332,6 +333,9 @@
     ],
     "warp_start": [],
     "warp_end": [],
+    "map_unlock": [
+      "I"
+    ],
     "lightning_arc": [
       "f",
       "f",
@@ -508,6 +512,10 @@
     "map_resource": {
       "id": 40,
       "type": "pair"
+    },
+    "map_changing": {
+      "id": 41,
+      "type": "B"
     },
     "view_follow": {
       "id": 44,

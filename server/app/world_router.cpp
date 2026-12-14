@@ -249,6 +249,17 @@ void WorldRouter::load_maps(const std::filesystem::path& index) {
     }
     register_map(std::move(map));
   }
+  if (const auto* dynamic = root.find("dynamicMaps")) {
+    for (const auto& entry : dynamic->items()) {
+      const auto* enabled = entry.find("enabled");
+      if (entry.at("mapId").as_string() != "pyramid" || !enabled || !enabled->as_bool()) {
+        continue;
+      }
+      auto pyramid = std::make_shared<world::GardenMap>(world::GardenMap::generate_pyramid(1));
+      pyramid->prepare_navigation();
+      register_map(std::move(pyramid));
+    }
+  }
   primary_.map().prepare_navigation();
 }
 void WorldRouter::set_initializer(std::function<void(world::WorldInstance&)> initializer) {
@@ -575,8 +586,10 @@ void WorldRouter::step(double dt) {
         continue;
       }
       remember(account, *instance);
-      if (warp_lives_[account] != player.life) {
+      if (warp_lives_[account] != player.life ||
+          warp_map_revisions_[account] != instance->map_revision()) {
         warp_lives_[account] = player.life;
+        warp_map_revisions_[account] = instance->map_revision();
         warp_armed_[account] = false;
         warp_ingress_.erase(account);
       }

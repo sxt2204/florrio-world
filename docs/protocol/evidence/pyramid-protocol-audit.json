@@ -1,0 +1,481 @@
+{
+  "schema": "world.pyramid-protocol-audit/2",
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "source": {
+    "path": "reference/52618cae/client.wasm",
+    "sha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42"
+  },
+  "method": "Original Wasm with export-only instrumentation; direct command/drop decoders invoke no imports. Snapshot replay invokes the original world constructor and consumer with inert environment imports; no main, browser or socket.",
+  "exportsAdded": {
+    "dispatch": 2418,
+    "specialDrop": 2371,
+    "ctor": 1514,
+    "world": 1568
+  },
+  "importCalls": [],
+  "unlock": [
+    {
+      "regionHandle": 32771,
+      "granted": false,
+      "storedKey": 4294934524,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 32771,
+      "granted": true,
+      "storedKey": 32771,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 32771,
+      "granted": false,
+      "storedKey": 4294934524,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 65539,
+      "granted": false,
+      "storedKey": 4294901756,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 65539,
+      "granted": true,
+      "storedKey": 65539,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 65539,
+      "granted": false,
+      "storedKey": 4294901756,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 98307,
+      "granted": false,
+      "storedKey": 4294868988,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 98307,
+      "granted": true,
+      "storedKey": 98307,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 98307,
+      "granted": false,
+      "storedKey": 4294868988,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 4294967295,
+      "granted": false,
+      "storedKey": 0,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 4294967295,
+      "granted": true,
+      "storedKey": 4294967295,
+      "present": 1,
+      "bytesRead": 5
+    },
+    {
+      "regionHandle": 4294967295,
+      "granted": false,
+      "storedKey": 0,
+      "present": 1,
+      "bytesRead": 5
+    }
+  ],
+  "serverCommands": {
+    "map_unlock": 52
+  },
+  "serverPayloads": {
+    "map_unlock": [
+      "I"
+    ]
+  },
+  "entityFields": {
+    "map_changing": {
+      "id": 41,
+      "type": "B"
+    }
+  },
+  "mapUnlockTarget": "u32(u32(regionComponent)+28), the region entity handle; regionComponent+28 is the independent maze seed.",
+  "snapshotReplay": {
+    "dispatcherWorldOffset": 8,
+    "rendererOwnerFromQueueWorld": 1396,
+    "rendererOwnerFromDispatchWorld": 1388,
+    "samples": [
+      {
+        "name": "baseline-revokes",
+        "tick": 1,
+        "key": 4294934524,
+        "expectedKey": 4294934524,
+        "packetHex": "01010100070000000000000000000234fefff9ff00000000",
+        "maxTick": 1,
+        "storedKey": 4294934524,
+        "present": 1
+      },
+      {
+        "name": "pickup-grants",
+        "tick": 2,
+        "key": 32771,
+        "expectedKey": 32771,
+        "packetHex": "010102000700000000000000000003340100060000000000",
+        "maxTick": 2,
+        "storedKey": 32771,
+        "present": 1
+      },
+      {
+        "name": "duplicate-does-not-revoke",
+        "tick": 2,
+        "key": 4294934524,
+        "expectedKey": 32771,
+        "packetHex": "01010200070000000000000000000334fefff9ff00000000",
+        "maxTick": 2,
+        "storedKey": 32771,
+        "present": 1
+      },
+      {
+        "name": "old-tick-does-not-revoke",
+        "tick": 1,
+        "key": 4294934524,
+        "expectedKey": 32771,
+        "packetHex": "01010100070000000000000000000234fefff9ff00000000",
+        "maxTick": 2,
+        "storedKey": 32771,
+        "present": 1
+      },
+      {
+        "name": "new-tick-revokes",
+        "tick": 3,
+        "key": 4294934524,
+        "expectedKey": 4294934524,
+        "packetHex": "01010300070000000000000000000434fefff9ff00000000",
+        "maxTick": 3,
+        "storedKey": 4294934524,
+        "present": 1
+      }
+    ],
+    "imports": [
+      {
+        "name": "a.a",
+        "count": 14
+      },
+      {
+        "name": "a.c",
+        "count": 10
+      }
+    ],
+    "inertAsmConstants": [
+      4614215,
+      4614309,
+      4624956,
+      4625006,
+      4626668,
+      4626717,
+      4626764,
+      4626812,
+      4632807
+    ]
+  },
+  "mapDrop": {
+    "outerVariant": 1,
+    "specialEnum": 0,
+    "storedVariant": 1,
+    "payloadHex": "0100",
+    "specialPayloadBytesRead": 1
+  },
+  "nativeLight": {
+    "playerBase": 200,
+    "summonBase": 150,
+    "uncollectedDropBase": 25,
+    "portalBase": 200,
+    "bulbBaseByRarity": [
+      200,
+      300,
+      400,
+      500,
+      600,
+      700,
+      800,
+      900,
+      2000,
+      2000
+    ],
+    "radius": "base + interpolatedBodyRadius * radiusComponent[92]",
+    "drawnRadius": "(radius + 25) * lightAnimationMultiplier",
+    "cache": {
+      "controls": 5319092,
+      "entries": 5319096,
+      "count": 5319100,
+      "mask": 5319104,
+      "entryBytes": 28,
+      "handle": 0,
+      "x": 4,
+      "y": 8,
+      "radius": 12,
+      "animationMultiplier": 16,
+      "present": 20,
+      "alpha": 24
+    }
+  },
+  "evidence": {
+    "mapUnlock": {
+      "function": 2418,
+      "instructionRange": [
+        19193,
+        19277
+      ],
+      "sha256": "1d7004fdc88a3dabafff60b0225e4dd079f20b407bc24708125eed073873eb56",
+      "checkedSequences": [
+        [
+          "i32.load offset=1388",
+          "local.tee 0",
+          "i32.const 25040",
+          "i32.add"
+        ],
+        [
+          "local.get 1",
+          "i32.const 15",
+          "i32.rotl",
+          "i32.store"
+        ],
+        [
+          "local.get 0",
+          "i32.const 1",
+          "i32.store8 offset=25044"
+        ]
+      ]
+    },
+    "snapshotDispatchOwner": {
+      "function": 1568,
+      "instructionRange": [
+        25,
+        29
+      ],
+      "sha256": "8f562ae7d994de278e4003eea8588f91a18162e7fca7146d47e1ee0c8eba596b",
+      "checkedSequences": [
+        [
+          "local.get 0",
+          "i32.const 8",
+          "i32.add",
+          "local.set 25"
+        ]
+      ]
+    },
+    "snapshotDispatchSequence": {
+      "function": 1568,
+      "instructionRange": [
+        62543,
+        62561
+      ],
+      "sha256": "b409c404f2d7442f009bcf57417eefb5635cb8556079423f48772718bd451645",
+      "checkedSequences": [
+        [
+          "local.get 4",
+          "i32.const 1",
+          "i32.sub",
+          "local.get 26",
+          "i32.le_u",
+          "local.set 2"
+        ],
+        [
+          "local.get 25",
+          "local.get 3",
+          "local.get 2",
+          "call 2418"
+        ]
+      ]
+    },
+    "minimapGate": {
+      "function": 2242,
+      "instructionRange": [
+        8232,
+        8256
+      ],
+      "sha256": "fa9d845c19673108431d74add6825ef8007b05d5a4e6fa612fa1eed76a12c1b3",
+      "checkedSequences": [
+        [
+          "i32.const 25044",
+          "i32.add",
+          "i32.load8_u"
+        ],
+        [
+          "local.get 3",
+          "i32.load",
+          "i32.load offset=28",
+          "i32.eq",
+          "i32.and"
+        ],
+        [
+          "i32.load offset=340",
+          "i32.load8_u offset=133"
+        ]
+      ]
+    },
+    "mapLabel": {
+      "function": 5356,
+      "instructionRange": [
+        2471,
+        2485
+      ],
+      "sha256": "352f3ceb1db1be70981ac5a76461b99220a9a175317a8d8a311a3c1b5de28cbc",
+      "checkedSequences": [
+        [
+          "i64.const 38655086895",
+          "call 386"
+        ]
+      ]
+    },
+    "changingFlag": {
+      "function": 3969,
+      "instructionRange": [
+        3618,
+        3623
+      ],
+      "sha256": "d3e3ccab780af3562a10320a35b517e84181d0337dd2ec30fc4f6d17cc346b47",
+      "checkedSequences": [
+        [
+          "local.get 13",
+          "i32.load8_u offset=40",
+          "i32.const 1",
+          "i32.and",
+          "select"
+        ]
+      ]
+    },
+    "changingDecoder": {
+      "function": 1568,
+      "instructionRange": [
+        34297,
+        34351
+      ],
+      "sha256": "e5f352a88e341ade94d662925caae45de0665b8a34ee30bea493432d97d7b0d6",
+      "checkedSequences": [
+        [
+          "local.get 10",
+          "call 1065",
+          "local.set 4"
+        ],
+        [
+          "i32.load8_u",
+          "i32.const 1",
+          "i32.and",
+          "local.set 1"
+        ],
+        [
+          "local.get 4",
+          "local.get 1",
+          "i32.store8 offset=40"
+        ]
+      ]
+    },
+    "changingLabel": {
+      "function": 3969,
+      "instructionRange": [
+        3789,
+        3791
+      ],
+      "sha256": "cdaf8ad887f871751ee69856d73650b6996d66c02bd76d1118a9a36b149ed0ac",
+      "checkedSequences": [
+        [
+          "i64.const 64424901932",
+          "call 399"
+        ]
+      ]
+    },
+    "lightSources": {
+      "function": 2421,
+      "instructionRange": [
+        11525,
+        11688
+      ],
+      "sha256": "05bb3d965fe39082440a9471922cb38e8968120e22189a929fce55bcc6948461",
+      "checkedSequences": [
+        [
+          "f32.const 0x1.9p+7",
+          "local.set 27"
+        ],
+        [
+          "i32.load8_u offset=57",
+          "i32.const 2",
+          "i32.and",
+          "br_if 0"
+        ],
+        [
+          "i32.load offset=100",
+          "local.tee 0",
+          "if",
+          "f32.const 0x1.2cp+7"
+        ],
+        [
+          "i32.const 55",
+          "i32.ne",
+          "br_if 0",
+          "f32.const 0x1.f4p+10"
+        ],
+        [
+          "i32.const 100",
+          "i32.mul",
+          "i32.const 200",
+          "i32.add"
+        ],
+        [
+          "i32.load8_u offset=36",
+          "br_if 0",
+          "f32.const 0x1.9p+4"
+        ],
+        [
+          "f32.load offset=92",
+          "f32.mul",
+          "f32.add"
+        ],
+        [
+          "i32.load8_u offset=12",
+          "i32.eqz",
+          "br_if 1"
+        ]
+      ]
+    },
+    "lightCircle": {
+      "function": 2421,
+      "instructionRange": [
+        17891,
+        17918
+      ],
+      "sha256": "fb4d3b31290380aef3859011171d2768772a50c67a8c5431219cc70e137c5843",
+      "checkedSequences": [
+        [
+          "f32.load offset=12",
+          "local.set 29"
+        ],
+        [
+          "local.get 28",
+          "local.get 29",
+          "f32.const 0x1.9p+4",
+          "f32.add",
+          "f32.mul"
+        ]
+      ]
+    }
+  },
+  "limitations": [
+    "Light constants and renderer consumers are source-checked; this probe does not execute the full scene renderer.",
+    "Light radius is independent of the effects render multiplier and of Bulb aggro range.",
+    "Complementing the region entity handle revokes this handle match; command52 itself has no clear-present operation."
+  ]
+}

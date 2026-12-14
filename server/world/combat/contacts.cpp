@@ -94,7 +94,8 @@ void WorldInstance::resolve_contacts(double dt) {
       }
       const auto target = second->id;
       const auto* second_profile = profile(target);
-      if (!second_profile) {
+      if (!second_profile ||
+          (second_profile->mob == Mob::tomb && second_profile->health <= 0)) {
         continue;
       }
       if (second_profile->kind == EntityKind::drop) {

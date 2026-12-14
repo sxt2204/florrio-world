@@ -12,11 +12,12 @@ import hashlib
 import json
 import math
 from pathlib import Path
-
-from tools.recording.audit.garden3_hornet import extract_checked
-from tools.recording.audit.garden3_web import requests
+import sys
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from tools.recording.audit.garden3_hornet import extract_checked
+from tools.recording.audit.garden3_web import requests
 
 
 def quantiles(values):

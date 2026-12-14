@@ -122,7 +122,9 @@ void WorldInstance::update_mobs(double dt) {
   auto& placement = candidates.placement;
   std::vector<core::EntityId> expired_summons;
   for (const auto& [entity, value] : profiles_) {
-    if (value.kind == EntityKind::mob && value.owner.valid() && value.lifetime > 0 &&
+    if (value.kind == EntityKind::mob &&
+        (value.owner.valid() || (value.mob == Mob::tomb && value.health <= 0)) &&
+        value.lifetime > 0 &&
         elapsed_ + 1e-9 >= value.lifetime) {
       expired_summons.push_back(entity);
     }
@@ -133,7 +135,9 @@ void WorldInstance::update_mobs(double dt) {
     if (value && body) {
       // Keep the native death/retirement projection, without rolling wild-mob
       // drops or granting a kill for a summon whose duration simply elapsed.
-      record("death", entity, value->owner_life, body->position, 0, "summon-expired");
+      if (value->mob != Mob::tomb) {
+        record("death", entity, value->owner_life, body->position, 0, "summon-expired");
+      }
     }
     erase_entity(entity);
   }
@@ -153,7 +157,7 @@ void WorldInstance::update_mobs(double dt) {
   collect_mob_targets(candidates);
   std::vector<std::vector<core::EntityId>> segments;
   for (auto& [entity, mob] : profiles_) {
-    if (mob.kind != EntityKind::mob || mob.map_object != MapObjectKind::none) {
+    if (mob.kind != EntityKind::mob || mob.map_object != MapObjectKind::none || mob.health <= 0) {
       continue;
     }
     auto* body = store_.find(entity);
@@ -205,7 +209,8 @@ void WorldInstance::update_mobs(double dt) {
     // Combat timers and follower chains (including the Centipede burial
     // wave) need every tick. Other mobs integrate skipped time on their slot.
     const bool full_rate = brain.target.valid() || brain.provoked ||
-                           brain.flee_until > elapsed_ || brain.leader.valid();
+                           brain.flee_until > elapsed_ || brain.leader.valid() ||
+                           mob.status.undead(elapsed_) || mob.mob == Mob::beetle_pharaoh;
     if (!full_rate && !candidates.lod_due(body->position, entity.slot, tick_)) {
       brain.lod_pending_dt += dt;
       continue;

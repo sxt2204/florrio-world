@@ -1,0 +1,218 @@
+{
+  "schema": "world.pyramid-protocol-audit/1",
+  "buildHash": "f7110071a60f81ca27e12ce7fd823fc74b22eb96",
+  "recording": "data/local/recording/Pyramid",
+  "eventsSha256": "3642c8b962843a59c0c141497da28d40f66fbe1087de08687011a408ec9a3a51",
+  "recordingClientLighting": {
+    "path": "data/local/blind-test/f7110071a60f81ca27e12ce7fd823fc74b22eb96/client.wasm",
+    "sha256": "895142b273568fad13afc2a89ae86375c1bd56dd8588814954e9a00a562b9a43",
+    "function": 2017,
+    "method": "Original recording-client instruction checks; not a frame measurement.",
+    "checkedSequences": [
+      {
+        "instruction": 13344,
+        "instructions": [
+          "f32.const 0x1.9p+7",
+          "local.set 30"
+        ]
+      },
+      {
+        "instruction": 13360,
+        "instructions": [
+          "f32.const 0x1.2cp+7",
+          "local.set 30"
+        ]
+      },
+      {
+        "instruction": 13379,
+        "instructions": [
+          "i32.const 55",
+          "i32.ne",
+          "br_if 0",
+          "f32.const 0x1.f4p+10"
+        ]
+      },
+      {
+        "instruction": 13385,
+        "instructions": [
+          "i32.const 2047",
+          "i32.gt_u",
+          "br_if 1"
+        ]
+      },
+      {
+        "instruction": 13391,
+        "instructions": [
+          "i32.const 100",
+          "i32.mul",
+          "i32.const 200",
+          "i32.add"
+        ]
+      },
+      {
+        "instruction": 13411,
+        "instructions": [
+          "i32.load8_u offset=36",
+          "br_if 0",
+          "f32.const 0x1.9p+4"
+        ]
+      },
+      {
+        "instruction": 13466,
+        "instructions": [
+          "f32.load offset=92",
+          "f32.mul",
+          "f32.add"
+        ]
+      },
+      {
+        "instruction": 19705,
+        "instructions": [
+          "f32.const 0x1.9p+4",
+          "f32.add",
+          "f32.mul"
+        ]
+      }
+    ],
+    "bases": {
+      "player": 200,
+      "summon": 150,
+      "drop": 25,
+      "portal": 200,
+      "bulb": [
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900,
+        2000,
+        2000
+      ]
+    },
+    "formula": "base + effective body radius; native circle adds 25 and multiplies by its animation factor"
+  },
+  "counts": {
+    "worldFrames": 11154,
+    "parseStops": 656,
+    "discardedCandidates": 0,
+    "records": 471493
+  },
+  "renderMultipliers": [],
+  "transitions": [
+    {
+      "connection": "page:40411.66",
+      "epoch": 0,
+      "tick": 155650,
+      "sequence": 7162,
+      "relativeMs": 66389,
+      "handle": 32877,
+      "offset": 27,
+      "endOffset": 35,
+      "boundary": "entity-block-cursor",
+      "field": 95,
+      "value": 2
+    },
+    {
+      "connection": "page:40411.66",
+      "epoch": 1,
+      "tick": 164331,
+      "sequence": 76708,
+      "relativeMs": 718405,
+      "handle": 1377891,
+      "offset": 227,
+      "endOffset": 240,
+      "boundary": "entity-block-cursor",
+      "field": 95,
+      "value": 4
+    },
+    {
+      "connection": "page:40411.66",
+      "epoch": 1,
+      "tick": 167251,
+      "sequence": 92372,
+      "relativeMs": 853430,
+      "handle": 1377891,
+      "offset": 713,
+      "endOffset": 741,
+      "boundary": "entity-block-cursor",
+      "field": 95,
+      "value": 0
+    },
+    {
+      "connection": "page:40411.66",
+      "epoch": 1,
+      "tick": 168996,
+      "sequence": 101825,
+      "relativeMs": 930879,
+      "handle": 1377891,
+      "offset": 166,
+      "endOffset": 179,
+      "boundary": "entity-block-cursor",
+      "field": 95,
+      "value": 4
+    },
+    {
+      "connection": "page:40411.66",
+      "epoch": 1,
+      "tick": 169016,
+      "sequence": 101920,
+      "relativeMs": 931703,
+      "handle": 1377891,
+      "offset": 332,
+      "endOffset": 360,
+      "boundary": "entity-block-cursor",
+      "field": 95,
+      "value": 0
+    },
+    {
+      "connection": "page:40411.66",
+      "epoch": 1,
+      "tick": 171241,
+      "sequence": 114426,
+      "relativeMs": 1031921,
+      "handle": 1377891,
+      "offset": 193,
+      "endOffset": 211,
+      "boundary": "entity-block-cursor",
+      "field": 95,
+      "value": 4
+    },
+    {
+      "connection": "page:40411.66",
+      "epoch": 1,
+      "tick": 171266,
+      "sequence": 114519,
+      "relativeMs": 1032932,
+      "handle": 1377891,
+      "offset": 835,
+      "endOffset": 863,
+      "boundary": "known-handle-candidate",
+      "field": 95,
+      "value": 0
+    },
+    {
+      "connection": "page:40411.66",
+      "epoch": 1,
+      "tick": 183246,
+      "sequence": 177122,
+      "relativeMs": 1596258,
+      "handle": 1377891,
+      "offset": 367,
+      "endOffset": 385,
+      "boundary": "entity-block-cursor",
+      "field": 95,
+      "value": 4
+    }
+  ],
+  "witnesses": {},
+  "limitations": [
+    "Only checked complete layouts and nonoverlapping boundary candidates are accepted.",
+    "Extended player and region/view full components remain unsupported.",
+    "The effects multiplier is not a light radius; native lighting uses entity kinds and body radius.",
+    "Appearance and disappearance do not establish entity birth or pickup by themselves.",
+    "Absence of a changing-state transition does not establish a reset interval."
+  ]
+}

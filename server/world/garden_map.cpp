@@ -324,7 +324,27 @@ bool MapShape::contains(core::Vec2 position, double point_radius) const {
   return points.size() >= 3 && inside_polygon(position, points);
 }
 bool MapSpawnArea::contains(core::Vec2 position) const {
+  if (!spawn_rectangles.empty()) {
+    const auto point = core::aabb_around(position, 0);
+    return std::ranges::any_of(spawn_rectangles,
+                               [&](const auto& rectangle) { return rectangle.contains(point); });
+  }
   return shape.contains(position, 1e-6);
+}
+
+core::Vec2 MapSpawnArea::sample_position(double horizontal, double vertical) const {
+  if (point_spawn) {
+    return points.front();
+  }
+  auto rectangle = bounds;
+  if (!spawn_rectangles.empty()) {
+    const double coordinate = horizontal * static_cast<double>(spawn_rectangles.size());
+    const auto index = std::min(static_cast<std::size_t>(coordinate), spawn_rectangles.size() - 1);
+    rectangle = spawn_rectangles[index];
+    horizontal = coordinate - static_cast<double>(index);
+  }
+  return {std::lerp(rectangle.min_x, rectangle.max_x, horizontal),
+          std::lerp(rectangle.min_y, rectangle.max_y, vertical)};
 }
 
 GardenMap GardenMap::load(const std::filesystem::path& path, std::string_view expected_sha256) {

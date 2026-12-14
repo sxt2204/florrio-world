@@ -354,6 +354,9 @@ void WorldInstance::provoke_mobs(core::EntityId source, core::AccountId owner, c
     if (gated && !force) {
       continue;
     }
+    if (!brain.target.valid() && !pyramid_illuminated(body->position, mob->radius)) {
+      continue;
+    }
     brain.aggro = true;
     brain.provoked = true;
     brain.memory_until = elapsed_ + aggro_memory_seconds;
@@ -383,6 +386,13 @@ void WorldInstance::update_statuses(double dt) {
         value.status.undead_until <= elapsed_ + 1e-9) {
       value.health = 0;
       expired_undead.push_back(body->life);
+      continue;
+    }
+    if (value.kind == EntityKind::mob && value.status.undead_until > 0 &&
+        value.status.undead_until <= elapsed_ + 1e-9) {
+      value.health = 0;
+      value.status.undead_until = 0;
+      record("mob-undead-expired", entity, body->life, body->position, 0, "undead-expired");
       continue;
     }
     // The head alone integrates poison; segment status is a mirrored view.
