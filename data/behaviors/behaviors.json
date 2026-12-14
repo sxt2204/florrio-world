@@ -758,33 +758,49 @@
      "kind": "poison_missile",
      "interval": 4.5,
      "speed": 1000,
+     "range": 1100,
      "poison": true
     }
    ],
    "family": "scorpion",
    "summary": "Aggressive desert mob whose missile carries poison; low rarities fire once then charge, Legendary+ keep their distance and fire repeatedly.",
-   "notes": "Common-Epic Scorpions shoot their single missile once, then charge directly at moderately fast speed; Legendary+ Scorpions instead hold a set distance like Hornet/Crab and fire periodically, with the strategy section giving one shot every 5 seconds. Firing applies recoil that pushes the Scorpion away from its target, and the missile's poison payload scales by rarity (total and per-second values live in the catalog). It is provoked by Uranium, Light Bulb or Honey, and unlike Hornet/Wasp it shoots Honey rather than eating it. Desert: native projectile type 3, radius 0.1*body radius and attached offset -0.2875*body radius. Cruise 1000, lifetime 3 seconds; launch 2250/response 8 and 4.5-second cadence are local fits. 375 forward and 250 retreat plateaus are measured; 500 standoff and 140 recoil remain local choices.",
+   "notes": "Common-Epic Scorpions shoot their single missile once, then charge directly at moderately fast speed; Legendary+ Scorpions instead hold a set distance like Hornet/Crab and fire periodically, with the strategy section giving one shot every 5 seconds. Desert type 3 launches forward from -0.2875 body radii after a 0.15 s aim lock. Launch 2400, cruise 1000, boost retention .992/ms. Armed and reloading shooters circle at 250 and approach at 375. Common through Epic charge after expending the tail.",
    "evidence": [
     "reference/wiki/en/mobs/Scorpion.md",
     "docs/protocol/evidence/desert-mob-audit.json",
     "docs/protocol/desert-mobs-calibration.md"
    ],
    "unknowns": [
-    "Intrinsic aggression radius, exact stand-off distance and firing windup/aim lock are unresolved.",
-    "Launch2250, response8/s, reload4s, cadence4.5s and recoil140 are local reconstruction parameters; publication phase and combat interruptions prevent exact recovery.",
-    "The250 movement plateau also occurs before low-rarity tail release; its complete state machine remains unresolved."
+    "Sight and range extrapolation, predictive lead and strafe switching are fits. The release frame has no consistent additional recoil impulse."
    ],
    "mechanics": {
-    "retreatSpeed": 250,
-    "missileLaunchSpeed": 2250,
+    "idlePulseMinSeconds": 2.8,
+    "idlePulseMaxSeconds": 3.6,
+    "idlePulsePower": 2,
+    "standoffIncludesRadii": 1,
+    "strafeSpeed": 250,
+    "strafeSwitchSeconds": 2.5,
+    "aggroRadiusRarityScale": 1.3,
+    "missileLaunchSpeed": 2400,
     "missileSpeedResponse": 8,
+    "missileWindupSeconds": 0.15,
+    "missileHoldSeconds": 0.35,
+    "missileRangeIncludesRadii": 1,
     "chaseSpeed": 375,
-    "idleSpeed": 120,
+    "idleSpeed": 125,
+    "aggroRadius": 650,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
     "movementResponse": 8,
     "faceMovementDrive": 1,
     "standoff": 500,
-    "missileRecoil": 140,
-    "missileReloadDelay": 4.0
+    "missileRecoil": 0,
+    "missileReloadDelay": 4.0,
+    "aggroRadiusRarity1": 780,
+    "aggroRadiusRarity2": 975,
+    "aggroRadiusRarity3": 1235,
+    "aggroRadiusRarity4": 1640,
+    "aggroRadiusRarity5": 2320
    }
   },
   "fire_ant_soldier": {
@@ -874,7 +890,7 @@
    ],
    "family": "sandstorm",
    "summary": "Passive desert drifter that moves erratically and phases through entities, gaining an inward pull on nearby entities at Super.",
-   "notes": "It moves in an erratic, random pattern and phases through every entity except walls and other Sandstorms, staying passive even when Honey, Light Bulb or Uranium is used on it. The Super+ Sandstorm applies a force pulling nearby entities (but not petals) into itself, which is its only attack beyond body damage. Because it ignores provocation and cannot be lured, it is fought where it spawns. Desert: passive native heading has 0.5*sin(7*t) oscillation (angular velocity about 3.5 rad/s); 450 drive and response 8 are a local velocity fit. Wild Common wire radii span 50.01..74.97. Jungle-2/Ant-Hell-3 owned Sandstorms remain native state0, so ownership must not bypass neverLeavesPassive. Their motion is passive wandering; no tight Egg-style owner leash is imposed without a clean follow transition.",
+   "notes": "Sandstorms stay passive even under Honey, Light Bulb or Uranium. Super+ Sandstorms pull nearby entities except petals. Desert wild Common radii span 50.01..74.97. The heading oscillates by 0.5*sin(7*t). Stick summons retain state 0. Desert 3737957..3738222 resolves two additive drives under 0.992/ms drag. The owner's movement input contributes up to 3750 units/s². Independent wandering contributes 3700*abs(sin(1.436*t + phase)) along the published heading. Each summon changes its base heading every 0.5..1 s.",
    "evidence": [
     "reference/wiki/en/mobs/Sandstorm.md",
     "docs/protocol/evidence/desert-mob-audit.json",
@@ -885,16 +901,22 @@
    "unknowns": [
     "Super pull radius and strength are unmeasured; no Super Sandstorm appears in this recording.",
     "The0.5rad/7rad-s sine is fitted between discrete base-heading changes; the full random heading law and phase scheduling remain unresolved.",
-    "Drive450 and response8/s are local fits; turning keeps observed velocity below the drive magnitude."
+    "Drive450 and response8/s are local fits; turning keeps observed velocity below the drive magnitude.",
+    "The distribution of summon turn intervals and initial phases is fitted. Off-screen corrections cannot be measured."
    ],
    "mechanics": {
     "idleContinuousSine": 1,
     "chaseSpeed": 450,
+    "summonChaseSpeed": 468.75,
+    "summonWanderSpeed": 462.5,
     "idleSpeed": 450,
+    "idleSpeedFrequency": 1.436,
     "movementResponse": 8,
     "faceMovementDrive": 1,
     "idleSineAmplitude": 0.5,
     "idleSineFrequency": 7,
+    "wanderMinSeconds": 0.5,
+    "wanderMaxSeconds": 1,
     "neverLeavesPassive": 1
    }
   },
@@ -1022,7 +1044,7 @@
    ],
    "family": "starfish",
    "summary": "Aggressive ocean mob that switches to a fleeing, rapidly regenerating defensive state below 50% health until Dandelion debuffs shut the healing off.",
-   "notes": "It turns aggressive when a flower or friendly unit enters its aggression radius, or when damaged by Uranium or provoked by Light Bulb/Honey. Below 50% health it enters its defensive position, moving away from its target while healing at 40% of maximum health per second. If enough Dandelion debuffs are stacked (about five for non-Super rarities) the healing is nullified and it stays aggressive instead of fleeing. The defensive state persists through healing above 50% until full health, unless healing is fully suppressed. Its limbs retract as it loses health. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
+   "notes": "It turns aggressive when a flower or friendly unit enters its aggression radius, or when damaged by Uranium or provoked by Light Bulb/Honey. Below 50% health it enters its defensive position, moving away from its target while healing at 40% of maximum health per second. If enough Dandelion debuffs are stacked (about five for non-Super rarities) the healing is nullified and it stays aggressive instead of fleeing. The defensive state persists through healing above 50% until full health, unless healing is fully suppressed. Its limbs retract as it loses health. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Ocean-2: spin 0.2 rad/s idle, ±0.3 pursuing, zero during defensive regeneration.",
    "evidence": [
     "reference/wiki/en/mobs/Starfish_(Mob).md",
     "docs/protocol/ocean-jungle-calibration.md"
@@ -1030,13 +1052,26 @@
    "unknowns": [
     "recorded healing-bar rate ~0.31–0.35 maxHP/s versus current wiki 0.4/s (possible unresolved effects/timing)",
     "exact Dandelion hit count needed for full suppression, especially Super+",
-    "defensive flee distance/target standoff"
+    "Ocean-2 defensive entry impulse near 1000 units/s is fitted from consecutive positions, including ticks 521960 and 522115."
    ],
    "mechanics": {
+    "idleSpinSpeed": 0.2,
+    "spinSpeed": 0.3,
+    "aggroRadiusRarityScale": 1.3,
     "chaseSpeed": 312.5,
+    "aggroRadius": 650,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
     "defensiveHealthFraction": 0.5,
     "regenPercentMaxHealthPerSecond": 40,
-    "fleeSpeed": 125
+    "fleeSpeed": 125,
+    "dashImpulseSpeed": 1000,
+    "aggroRadiusRarity1": 780,
+    "aggroRadiusRarity2": 975,
+    "aggroRadiusRarity3": 1235,
+    "aggroRadiusRarity4": 1640,
+    "aggroRadiusRarity5": 2320
    }
   },
   "crab": {
@@ -1047,29 +1082,52 @@
    "abilities": [
     {
      "kind": "dash",
-     "speed": 837.5
+     "speed": 812.5,
+     "range": 700
     }
    ],
    "family": "crab",
    "summary": "Aggressive ocean/jungle mob that circles its target at a set distance, then dashes in at very fast speed before resuming the strafe.",
-   "notes": "It becomes aggressive when a flower or friendly unit enters its aggression radius, or when Uranium or Light Bulb is used near it. In combat it circles its target at moderate speed keeping a set distance, may flip between counterclockwise and clockwise, and after a period of time dashes in the direction it faces at very fast speed for a few seconds before repeating the cycle. Its hitbox is larger than its sprite, so contact damage can land without visual overlap. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Dash1.4s is a local duration within a captured >=1.2s fixed-heading run; full cycle/standoff remain unresolved.",
+   "notes": "It becomes aggressive when a flower or friendly unit enters its aggression radius, or when Uranium or Light Bulb is used near it. In combat it circles its target at moderate speed keeping a set distance, may flip between counterclockwise and clockwise, and after a period of time dashes in the direction it faces at very fast speed for a few seconds before repeating the cycle. Its hitbox is larger than its sprite, so contact damage can land without visual overlap. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Ocean-2: forward speed about 337, tangential speed about 375. A dash keeps the launch heading for the full run.",
    "evidence": [
     "reference/wiki/en/mobs/Crab.md",
     "docs/protocol/ocean-jungle-calibration.md"
    ],
    "unknowns": [
-    "strafe time before a dash",
-    "dash duration in seconds (wiki says only 'a few seconds')",
-    "distance kept while strafing"
+    "The first dash delay, ten-second repeat interval and 500-unit orbit gap approximate variable runs. Ocean-2 shows about 0.3 s backing up, 1.5 s rushing and 0.3 s coasting."
    ],
    "mechanics": {
-    "chaseSpeed": 350,
-    "idleSpeed": 87.5,
-    "dashSeconds": 1.4,
-    "dashSpeed": 837.5,
-    "strafeSpeedScale": 1,
+    "standoffIncludesRadii": 1,
+    "strafeSpeed": 375,
+    "strafeSwitchSeconds": 2.5,
+    "aggroRadiusRarityScale": 1.3,
+    "chaseSpeed": 337.5,
+    "idleSpeed": 50,
+    "idleSpeedAmplitude": 0.75,
+    "idleSpeedFrequency": 2.875,
+    "aggroRadius": 650,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.5,
+    "idleSineFrequency": 2,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 4,
+    "wanderMaxSeconds": 8,
+    "standoff": 500,
+    "dashSeconds": 1.5,
+    "dashWindupSeconds": 0.3,
+    "dashWindupSpeed": 187.5,
+    "dashRecoverySeconds": 0.3,
+    "dashInterval": 10,
+    "dashSpeed": 812.5,
+    "dashRange": 700,
     "aggroRadiusRarity1": 780,
-    "aggroRadiusRarity2": 975
+    "aggroRadiusRarity2": 975,
+    "aggroRadiusRarity3": 1235,
+    "aggroRadiusRarity4": 1640,
+    "aggroRadiusRarity5": 2320
    }
   },
   "jellyfish": {
@@ -1084,27 +1142,48 @@
     },
     {
      "kind": "lightning_chain",
-     "interval": 2.2
+     "interval": 1,
+     "range": 500
     }
    ],
    "family": "jellyfish",
    "summary": "Slow aggressive ocean mob whose contact damage is lightning and which periodically discharges never-missing chain lightning, plus a petal-disabling shockwave at Super.",
-   "notes": "Its body deals lightning damage on contact, so armor (Bone, Root) and evasion (Poker Chip, Talisman of Evasion) are ineffective against it. It periodically discharges chain lightning at nearby players and friendly units, chaining onward as long as bounces remain (bounce count comes from the catalog), and the attack is instant and never misses. Passively it drifts in slow random circles; aggressively it approaches at slow speed and tries to hold a set distance like the Hornet. At Super+ it periodically fires a circular shockwave that temporarily disables the petals of affected flowers and deals no damage itself, preceded by erratic tentacle shaking. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants.",
+   "notes": "Its body deals lightning damage on contact, so armor (Bone, Root) and evasion (Poker Chip, Talisman of Evasion) are ineffective against it. It periodically discharges chain lightning at nearby Rubber petals and player bodies, preferring Rubber, chaining onward as long as bounces remain (bounce count comes from the catalog), and the attack is instant and never misses. Passively it drifts in slow random circles; aggressively it approaches at slow speed and tries to hold a set distance like the Hornet. At Super+ it periodically fires a circular shockwave that temporarily disables the petals of affected flowers and deals no damage itself, preceded by erratic tentacle shaking. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Ocean-2: spin 0.2 rad/s idle and about ±0.125 while engaged, with a stationary hold near the target.",
    "evidence": [
     "reference/wiki/en/mobs/Jellyfish.md",
     "docs/protocol/ocean-jungle-calibration.md"
    ],
    "unknowns": [
-    "chain lightning discharge interval",
-    "chain lightning search radius",
+    "Ocean-2 repeated discharges are about 1.00–1.04 s apart. First hops reach 498 units between edges. The 500-unit fit is also used for subsequent hops.",
     "shockwave interval and radius",
     "stand-off distance kept from target"
    ],
    "mechanics": {
+    "standoffIncludesRadii": 1,
+    "strafeSpeed": 0,
+    "idleSpinSpeed": 0.2,
+    "spinSpeed": 0.125,
+    "aggroRadiusRarityScale": 1.3,
     "chaseSpeed": 125,
-    "idleSpeed": 87.5,
+    "idleSpeed": 50,
+    "idleSpeedAmplitude": 0.75,
+    "idleSpeedFrequency": 2.875,
+    "aggroRadius": 650,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.5,
+    "idleSineFrequency": 2,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 4,
+    "wanderMaxSeconds": 8,
+    "standoff": 300,
     "aggroRadiusRarity1": 800,
-    "aggroRadiusRarity2": 1000
+    "aggroRadiusRarity2": 1000,
+    "aggroRadiusRarity3": 1235,
+    "aggroRadiusRarity4": 1640,
+    "aggroRadiusRarity5": 2320
    }
   },
   "digger": {
@@ -1411,19 +1490,27 @@
    ],
    "unknowns": [
     "Home leash distance and return hysteresis (local centre-distance defaults 1200/600)",
-    "Exact movement drive and inertia (565 units/s and 8/s local fits to observed 526..556 units/s steady segments)",
-    "Exact sine amplitude/frequency (local 1 rad / 3.2 rad/s)",
+    "Sight, drive speed and amplitude are fits. Sewers chase heading repeats after about 2.1 seconds.",
     "whether Evasion applies to hostile mob damage"
    ],
    "mechanics": {
-    "chaseSpeed": 565,
+    "homeReturnSpeed": 550,
+    "chaseSpeed": 562.5,
     "homeLeashDistance": 1200,
     "homeStopDistance": 600,
     "idleSpeed": 300,
+    "aggroRadius": 600,
+    "aggroRadiusPerRadius": 12,
+    "aggroIncludesTargetRadius": 1,
     "movementResponse": 8,
     "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.5,
+    "idleSineFrequency": 2,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 4,
+    "wanderMaxSeconds": 8,
     "sineAmplitude": 1,
-    "sineFrequency": 3.2,
+    "sineFrequency": 3,
     "retainTargetUntilDeath": 1
    }
   },
@@ -1468,7 +1555,7 @@
    ],
    "family": "mantis",
    "summary": "Aggressive Jungle mob that fires a three-pea burst which applies a stacking Armor Debuff on hit.",
-   "notes": "It fires its peas in a burst of three: the first aimed at the target's current position, the second where the target is moving, and the third in the direction the target would have gone had it moved the opposite way; if the target is standing still all three are fired straight at it. Each pea that hits a flower or friendly unit applies an Armor Debuff of -4 at Common, multiplied by three for every rarity, lasting 10 seconds, and debuffs from several Mantises stack additively. Like a Crab or Hornet it tries to hold a set distance from its target and only begins firing once it is close enough. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: drive300 beyond500+bodyRadius+targetRadius; within that boundary it strafes at50 without a broad retreat band and faces its target independently of velocity. Response8/s is the local motion integration fit. See docs/protocol/jungle-shooters-calibration.md. Jungle/Jungle-2 lock follow-up: body-size sight fit 16*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants. Jungle-2 type-6 flight: six bounded launch windows resolve centre emission from the previous body position, launch2000 converging to cruise600 with .992/ms retained boost and a .125s integration kernel. Existing bursts continue to a published source/flower distance near971; the unsupported generic620 firing cap is removed while the target remains valid. A distinct start-of-burst range is not identified.",
+   "notes": "It fires its peas in a burst of three: the first aimed at the target's current position, the second where the target is moving, and the third in the direction the target would have gone had it moved the opposite way; if the target is standing still all three are fired straight at it. Each pea that hits a flower or friendly unit applies an Armor Debuff of -4 at Common, multiplied by three for every rarity, lasting 10 seconds, and debuffs from several Mantises stack additively. Like a Crab or Hornet it tries to hold a set distance from its target and only begins firing once it is close enough. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: drive300 beyond500+bodyRadius+targetRadius; within that boundary it strafes at50 without a broad retreat band and faces its target independently of velocity. Response8/s is the local motion integration fit. See docs/protocol/jungle-shooters-calibration.md. Jungle/Jungle-2 lock follow-up: body-size sight fit 16*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants. Jungle-2 type-6 flight: six bounded launch windows resolve centre emission from the previous body position, launch2000 converging to cruise600 with .992/ms retained boost and a .125s integration kernel. Existing bursts continue to a published source/flower distance near971; the unsupported generic620 firing cap is removed while the target remains valid. A distinct start-of-burst range is not identified. Jungle-2: each pea has a separate 0.3 s direction lock and a release-frame recoil near 200. Consecutive launches are about 0.36–0.38 s apart.",
    "evidence": [
     "reference/wiki/en/mobs/Mantis.md",
     "docs/protocol/ocean-jungle-calibration.md",
@@ -1480,21 +1567,35 @@
    ],
    "unknowns": [
     "Exact prediction lead for the second/third pea and firing-range boundary remain unresolved.",
-    "The3.333s cycle and1/3s spacing are recording fits rather than recovered server ticks.",
+    "The burst cycle and separation use rounded server-time fits.",
     "Acquisition radius and 1.5 retention multiplier are rounded fits to clean C/E Mantis and C/U/R/E Wasp edges; high-rarity extrapolation, unseen allies and exact update-phase error remain unresolved."
    ],
    "mechanics": {
     "standoffIncludesRadii": 1,
+    "standoffRadiusScale": 1.25,
     "strafeSpeed": 50,
+    "strafeSwitchSeconds": 2.5,
+    "firstAttackDelay": 0,
+    "missileWindupSeconds": 0.3,
     "chaseSpeed": 300,
+    "idleSpeed": 50,
+    "idleSpeedAmplitude": 0.75,
+    "idleSpeedFrequency": 2.875,
     "aggroRadius": 0,
     "aggroRadiusPerRadius": 16,
     "aggroIncludesTargetRadius": 1,
     "aggroRetentionScale": 1.5,
     "aggroMemorySeconds": 0,
     "movementResponse": 8,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.5,
+    "idleSineFrequency": 2,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 4,
+    "wanderMaxSeconds": 8,
     "standoff": 500,
-    "peaBurstSpacingSeconds": 0.3333333333333333,
+    "missileRecoil": 200,
+    "peaBurstSpacingSeconds": 0.36,
     "peaLaunchSpeed": 2000,
     "peaSpeedResponse": 8
    }
@@ -2231,10 +2332,23 @@
     "Standoff distance, collision pushing, movement response and wander timing remain local reconstruction settings."
    ],
    "mechanics": {
+    "standoffIncludesRadii": 1,
+    "strafeSpeed": 312.5,
+    "strafeSwitchSeconds": 2.5,
     "aggroRadiusRarityScale": 1.3,
-    "chaseSpeed": 312,
-    "idleSpeed": 312,
+    "chaseSpeed": 312.5,
+    "idleSpeed": 312.5,
     "aggroRadius": 1040,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.5,
+    "idleSineFrequency": 2,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 4,
+    "wanderMaxSeconds": 8,
+    "standoff": 115,
     "aggroRadiusRarity1": 1240,
     "aggroRadiusRarity2": 1540,
     "aggroRadiusRarity3": 1960,
@@ -2253,8 +2367,9 @@
    "abilities": [
     {
      "kind": "homing_missile",
-     "interval": 1.8,
+     "interval": 2.1,
      "speed": 500,
+     "range": 1250,
      "homing": true
     },
     {
@@ -2271,7 +2386,7 @@
    ],
    "family": "wasp",
    "summary": "Aggressive Factory wasp that holds a set distance and fires homing Mecha Missiles that knock it backwards.",
-   "notes": "The Mecha Wasp keeps a set distance from its target like the Crab and Hornet, and once close enough it rotates and fires the Mecha Missile attached to its body, applying recoil that launches it away; it can fire from many angles because the missile homes. Legendary and above shoot noticeably faster. At Super and above it gains two special attacks: summoning up to five Ultra Mecha Wasps bound to it (only when fewer than five survive), and a clockwise circling barrage of Ultra Mecha Wasp missiles lasting several seconds.",
+   "notes": "The Mecha Wasp keeps a set distance from its target like the Crab and Hornet, and once close enough it rotates and fires the Mecha Missile attached to its body, applying recoil that launches it away; it can fire from many angles because the missile homes. Legendary and above shoot noticeably faster. At Super and above it gains two special attacks: summoning up to five Ultra Mecha Wasps bound to it (only when fewer than five survive), and a clockwise circling barrage of Ultra Mecha Wasp missiles lasting several seconds. Factory type 11: lock at ±60 degrees to the target, release after 0.3 s at 1000, then steer under thrust 4000 with .992/ms drag. The release frame includes recoil.",
    "evidence": [
     "reference/wiki/en/mobs/Mecha_Wasp.md",
     "docs/protocol/factory-mobs.md",
@@ -2283,16 +2398,41 @@
     "duration of the Super circling barrage",
     "cooldown of the summon attack",
     "Aggro center-distance fits are660/780/975/1240/1640/2320 for Common--Mythic; higher tiers use an unmeasured 1.3-per-tier extrapolation.",
-    "Missile steering, launch response, recoil magnitude and movement response remain local reconstruction settings."
+    "The homing target policy, range and the choice of launch side are fits."
    ],
    "mechanics": {
+    "standoffIncludesRadii": 1,
+    "standoffRadiusScale": 1.4,
+    "strafeSpeed": 50,
+    "strafeSwitchSeconds": 2.5,
     "aggroRadiusRarityScale": 1.3,
+    "missileLaunchSpeed": 1000,
+    "missileAcceleration": 4000,
+    "firstAttackDelay": 0,
+    "missileWindupSeconds": 0.3,
+    "missileHoldSeconds": 0.5,
     "missileIntervalRarity0": 3.5,
     "missileIntervalRarity1": 3.5,
     "missileIntervalRarity2": 3.5,
+    "missileRangeIncludesRadii": 1,
+    "missileIntervalRarity6": 2.1,
     "chaseSpeed": 300,
-    "idleSpeed": 85,
+    "idleSpeed": 50,
+    "idleSpeedAmplitude": 0.75,
+    "idleSpeedFrequency": 2.875,
     "aggroRadius": 660,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.5,
+    "idleSineFrequency": 2,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 4,
+    "wanderMaxSeconds": 8,
+    "standoff": 500,
+    "missileRecoil": 200,
+    "fastFireIntervalScale": 1,
     "missileReloadDelay": 0.5,
     "aggroRadiusRarity1": 780,
     "aggroRadiusRarity2": 975,
@@ -2394,13 +2534,29 @@
     "The native renderer gives laser length350 plus60 times rarity body scale. Collision half-width remains the existing local fallback42; the recording does not calibrate it or the server integration tick",
     "the set orbit distance",
     "laser tick interval",
-    "Aggro center-distance fits are620/770/960/1230/1625/2200 for Common--Mythic; higher tiers use an unmeasured 1.3-per-tier extrapolation. Crab chase336 selects the dominant cohort; observed359/375 cohorts are not separately resolved."
+    "Aggro center-distance fits are 620/770/960/1230/1625/2200 for Common through Mythic. Higher tiers use a 1.3-per-tier extrapolation. Factory movement fits use 337.5 forward and 375 tangentially."
    ],
    "mechanics": {
+    "standoffIncludesRadii": 1,
+    "standoffRadiusScale": 2,
+    "strafeSpeed": 375,
+    "strafeSwitchSeconds": 2.5,
     "aggroRadiusRarityScale": 1.3,
-    "chaseSpeed": 336,
-    "idleSpeed": 85,
+    "chaseSpeed": 337.5,
+    "idleSpeed": 50,
+    "idleSpeedAmplitude": 0.75,
+    "idleSpeedFrequency": 2.875,
     "aggroRadius": 620,
+    "aggroRetentionScale": 1.5,
+    "aggroMemorySeconds": 0,
+    "movementResponse": 8,
+    "faceMovementDrive": 1,
+    "idleSineAmplitude": 0.5,
+    "idleSineFrequency": 2,
+    "wanderPauseChance": 0,
+    "wanderMinSeconds": 4,
+    "wanderMaxSeconds": 8,
+    "standoff": 245,
     "aggroRadiusRarity1": 770,
     "aggroRadiusRarity2": 960,
     "aggroRadiusRarity3": 1230,

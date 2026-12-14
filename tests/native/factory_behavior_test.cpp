@@ -200,6 +200,8 @@ void wasp_mounted_homing_missile() {
   const auto missile = mounted.front();
   const auto initial = world->view(missile);
   const double radius = world->profile(source)->radius;
+  const auto locked = world->bodies().find(source)->facing;
+  check(near(locked.x, -.5), "Mecha Wasp turns its tail sixty degrees off the target line");
   check(near(initial->radius, radius * 11 / 30) &&
             near(initial->projectile_offset.x, -radius * 47 / 30) &&
             near(initial->projectile_offset.y, 0),
@@ -211,14 +213,22 @@ void wasp_mounted_homing_missile() {
             payload->native_projectile_type == 11 && payload->projectile_source == source,
         "release preserves the mounted handle and source and enables homing");
   if (!payload || payload->projectile_attached) return;
+  const auto aim = payload->projectile_heading;
+  const auto released = world->bodies().find(missile)->position;
+  const auto muzzle = center(*world) - core::Vec2{300, 0} + aim * (radius * 47 / 30);
+  check(near((released - muzzle).length(), 1000 * .125 * (1 - std::pow(.992, 10))) &&
+            near(payload->velocity.length(), 1000 * std::pow(.992, 10)),
+        "Factory type 11 advances from its previous mount under launch inertia");
   check(world->profile(source)->knockback.dot(payload->projectile_heading) < 0 &&
             world->bodies().find(source)->facing.dot(payload->projectile_heading) < -.99,
         "Mecha Wasp turns away and recoils opposite the missile");
-  const auto position = world->bodies().find(missile)->position;
-  world->bodies().find(player(*world).body)->position = position + core::Vec2{0, 250};
+  const auto before = payload->velocity;
+  world->bodies().find(player(*world).body)->position = released + core::Vec2{0, 750};
   world->step(.01);
-  check(world->profile(missile) && world->profile(missile)->velocity.y > 0,
-        "the released Mecha Missile steers toward a moving flower");
+  check(world->profile(missile) &&
+            near(world->profile(missile)->velocity.y, (before.y + 40) * std::pow(.992, 10)) &&
+            near(world->profile(missile)->velocity.x, before.x * std::pow(.992, 10)),
+        "Mecha Missile adds thrust toward its moving target while retaining launch momentum");
 }
 
 void spider_web_rarity_and_native_source() {

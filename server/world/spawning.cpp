@@ -303,13 +303,35 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
     }
     if (behavior_value.segment_body != Mob::none && behavior_value.segment_count > 1) {
       core::EntityId leader = entity;
-      const core::Vec2 spacing{radius * 2 + 0.01, 0};
+      // Garden, Jungle-2 and Desert all have 70/84/105/133 centre spacing
+      // even though Garden and Jungle have a larger collision radius.
+      const bool linked =
+          kind == Mob::centipede || kind == Mob::centipede_evil || kind == Mob::centipede_desert;
+      const double spacing = linked ? radius_for_rarity(70, rarity) : radius * 2 + 0.01;
+      auto previous = position;
+      core::Vec2 offset{-spacing, 0};
       // Body segments have no catalogue stat rows (status: missing); they
       // inherit the head's complete health, damage and armor instead.
       const double segment_health = std::max(1.0, value.max_health);
       for (int part = 1; part < behavior_value.segment_count; ++part) {
-        const auto segment_position =
-            free_near(position - spacing * static_cast<double>(part), radius, {}, index);
+        std::optional<core::Vec2> segment_position;
+        if (linked) {
+          // Bend around walls and other bodies before falling back to a
+          // nearby free point. Only the immediate predecessor may overlap.
+          for (int i = 0; i < 16; ++i) {
+            const int turn = i % 2 ? (i + 1) / 2 : -i / 2;
+            const auto candidate = previous + core::rotate(offset, turn * tau / 16);
+            if (position_available(candidate, radius, leader, index)) {
+              segment_position = candidate;
+              offset = candidate - previous;
+              break;
+            }
+          }
+        }
+        if (!segment_position) {
+          segment_position =
+              free_near(linked ? previous + offset : position + offset * part, radius, {}, index);
+        }
         if (!segment_position) {
           break;
         }
@@ -332,8 +354,14 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
         auto& brain = mob_brains_[segment];
         brain.behavior = &catalog_->mob_behavior(behavior_value.segment_body);
         brain.leader = leader;
-        brain.follow_distance = radius * 2 + 0.01;
+        if (linked) {
+          brain.segment_index = static_cast<std::uint8_t>(part);
+          store_.find(segment)->facing =
+              core::normalized_or(previous - *segment_position, {1, 0}, 1e-9);
+        }
+        brain.follow_distance = spacing;
         brain.home = *segment_position;
+        previous = *segment_position;
         brain.attack_timer = elapsed_ + 0.6;
         leader = segment;
         record("mob-segment", segment, {}, position, static_cast<double>(part), "segment");

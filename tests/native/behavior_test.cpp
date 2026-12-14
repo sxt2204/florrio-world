@@ -202,12 +202,13 @@ void mob_segments() {
     check(!instance->map().blocked(entity.position, head_radius),
           "Centipede segments fit the map with their scaled radius");
     for (const auto& other : instance->visible_entities()) {
-      if (other.id == entity.id || other.kind != w::EntityKind::mob) {
+      if (other.id == entity.id || other.kind != w::EntityKind::mob ||
+          entity.segment_leader == other.id || other.segment_leader == entity.id) {
         continue;
       }
       check((entity.position - other.position).length() + 1e-6 >=
                 entity.collision_radius + other.collision_radius,
-            "Centipede segments do not overlap other bodies");
+            "Centipede segments avoid overlap outside their immediate links");
     }
   }
   check(segments == 9, "Centipede spawns nine body segments behind its head");
@@ -1674,6 +1675,38 @@ void super_mob_spin_attacks() {
   }
 }
 
+void centipede_link_spacing() {
+  for (const auto kind : {w::Mob::centipede, w::Mob::centipede_evil, w::Mob::centipede_desert}) {
+    for (const auto rarity : {w::Rarity::common, w::Rarity::rare}) {
+      auto world = calibration_world();
+      const double scale = rarity == w::Rarity::common ? 1 : 1.5;
+      const double radius = kind == w::Mob::centipede_desert ? 35 : 38.5;
+      world->enqueue_loadout(player(*world).account, {});
+      step(*world, 1);
+      world->bodies().find(player(*world).body)->position = {3950, 3300};
+      const auto head = world->spawn_mob_from_catalog(kind, rarity, {3600, 3000});
+      for (int tick = 0; tick < 10; ++tick) {
+        int links = 0;
+        for (const auto& entity : world->visible_entities()) {
+          if (!entity.segment_leader.valid()) continue;
+          const auto* leader = world->bodies().find(entity.segment_leader);
+          const auto offset = leader->position - entity.position;
+          check(entity.radius == radius * scale && std::abs(offset.length() - 70 * scale) < 1e-6,
+                "Centipede links keep recorded spacing at spawn and through a turn");
+          if (tick > 0) {
+            check(offset.dot(entity.facing) > offset.length() - 1e-6,
+                  "a Centipede body faces its predecessor even as the link compresses");
+          }
+          ++links;
+        }
+        check(links == 9, "every link in a ten-part Centipede is present");
+        if (tick == 0) world->bodies().find(head)->position += core::Vec2{-12, 24};
+        step(*world, 1);
+      }
+    }
+  }
+}
+
 void centipede_follow_speed_and_rock_ejection() {
   auto chain = calibration_world();
   const auto head = chain->spawn_mob_from_catalog(w::Mob::centipede, w::Rarity::epic, {2600, 3000});
@@ -2192,9 +2225,14 @@ void desert_scorpion_tail_lifecycle() {
                   std::abs(shot->poison_on_hit - rules.attributes.at("missile_poison_per_second")) < 1e-8 &&
                   std::abs(shot->poison_seconds - 8.0 / 3) < 1e-8,
               "released Scorpion poison uses exported DPS and total/DPS duration");
-        check(shot->velocity.length() > 1750 && shot->velocity.length() < 2250 &&
+        const auto facing = instance->bodies().find(mob)->facing;
+        const double decay = std::pow(.992, 50);
+        const double travel = 50 + 1400 * .125 * (1 - decay) - .2875 * instance->profile(mob)->radius;
+        const auto offset = instance->bodies().find(tail)->position - core::Vec2{3500, 3000};
+        check(std::abs(shot->velocity.dot(facing) - (1000 + 1400 * decay)) < 1e-6 &&
+                  (offset - facing * travel).length() < 1e-6 &&
                   shot->projectile_cruise_speed == 1000 && shot->lifetime == 3,
-              "Scorpion release starts fast, decays toward1000 and has a three-second lifetime");
+              "Scorpion fires forward from the rear mount with the recorded launch boost");
         checked = true;
       }
       // Preserve the live target for the reload assertion: derived player
@@ -2362,27 +2400,19 @@ void pursuit_arrival_and_wall_reversal() {
     const auto scorpion = instance->spawn_mob_from_catalog(w::Mob::scorpion,
         w::Rarity::legendary, {3000 + starting_distance, 3000});
     instance->profile(scorpion)->damage = 0;
-    // Keep the target fixed and harmless. The first missile's recoil can settle
-    // before this window; the next missile is still on its four-second reload.
+    // The Legendary Scorpion resumes circling while its tail reloads.
     instance->profile(player(*instance).body)->status.invulnerable_until = 1000;
     for (int tick = 0; tick < 55; ++tick) {
       step(*instance, 1);
     }
-    const auto settled = instance->bodies().find(scorpion)->position;
-    double excursion = 0;
+    const auto start = instance->bodies().find(scorpion)->position;
+    const auto toward = core::normalized_or(core::Vec2{3000, 3000} - start, {}, 1e-9);
     for (int tick = 0; tick < 5; ++tick) {
       step(*instance, 1);
-      excursion = std::max(excursion,
-          (instance->bodies().find(scorpion)->position - settled).length());
     }
-    check(excursion < 1e-3,
-          "a Scorpion holds its standoff without alternating full-speed pursuit and retreat: " +
-              std::to_string(starting_distance) + ", excursion=" + std::to_string(excursion));
-    check(std::abs((settled - instance->bodies().find(player(*instance).body)->position).length()
-                   - 500) < 1e-3,
-          "Scorpion arrives at its recorded standoff from either side: " +
-              std::to_string((settled - instance->bodies().find(player(*instance).body)->position)
-                                 .length()));
+    const auto travel = instance->bodies().find(scorpion)->position - start;
+    check(travel.length() > 55 && travel.length() < 65 && std::abs(travel.dot(toward)) < 12,
+          "a reloading Scorpion strafes near 250 without radial reversals around 500");
   }
 
   // Honey has no physical collision response. Both a direct pursuer and a
@@ -2480,6 +2510,7 @@ int main() {
     garden_centipede_slow_idle_curve();
     bumble_continuous_sine_flight();
     super_mob_spin_attacks();
+    centipede_link_spacing();
     centipede_follow_speed_and_rock_ejection();
     bumble_pollen_properties();
     underground_target_selection();

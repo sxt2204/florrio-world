@@ -13,11 +13,10 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
                                                    core::EntityId reuse) {
   const auto* source_body = store_.find(source);
   const bool mantis_pea = mob.mob == Mob::mantis && ability.kind == MobAbilityKind::pea;
-  // Jungle-2 type-6 first points resolve the previous body centre, before
-  // this tick's shooter movement, without a forward muzzle offset.
-  const auto origin = mantis_pea    ? mob.previous_position
-                      : source_body ? source_body->position
-                                    : mob.previous_position;
+  // Desert, Factory and Jungle-2 resolve the muzzle from the previous transform.
+  const bool previous_origin = mantis_pea || mob.mob == Mob::scorpion || mob.mob == Mob::wasp_mecha;
+  const auto origin =
+      previous_origin || !source_body ? mob.previous_position : source_body->position;
   if (store_.size() >= maximum_entities && !profile(reuse)) {
     return {};
   }
@@ -83,7 +82,7 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
     }
     auto& projectile = profiles_.at(entity);
     if (entity == reuse) {
-      const double offset = mob.radius * (mob.mob == Mob::scorpion ? 0.2875 : 47.0 / 30.0);
+      const double offset = mob.radius * (mob.mob == Mob::scorpion ? -0.2875 : 47.0 / 30.0);
       store_.find(entity)->position = origin + aim * offset;
       refresh_entity_query(entity);
       projectile.previous_position = store_.find(entity)->position;
@@ -109,6 +108,12 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
     }
     if (mob.mob == Mob::wasp_mecha) {
       projectile.native_projectile_type = 11;
+      const auto& behavior = catalog_->mob_behavior(mob.mob);
+      projectile.velocity = aim * behavior.mechanic("missileLaunchSpeed");
+      projectile.petal_projectile_acceleration = behavior.mechanic("missileAcceleration");
+      if (const auto* brain = mob_brains_.find(source)) {
+        projectile.attraction_target = brain->target;
+      }
     }
     if (mob.mob == Mob::shell) {
       projectile.native_projectile_type = 8;

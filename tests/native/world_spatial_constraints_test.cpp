@@ -67,6 +67,7 @@ void check_geometry(const w::WorldInstance& instance, bool check_overlaps = true
           (second.kind != w::EntityKind::mob && second.kind != w::EntityKind::player)) {
         continue;
       }
+      if (first.segment_leader == second.id || second.segment_leader == first.id) continue;
       const double distance = (first.position - second.position).length();
       const double radii = first.collision_radius + second.collision_radius;
       // Binary32 contact admission can leave residuals below 0.001 units after

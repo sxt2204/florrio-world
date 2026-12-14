@@ -38877,7 +38877,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 38.5
       },
       "evidence": {
         "source": "reference/52618cae/exports/mobs.jsonl",
@@ -39232,7 +39232,7 @@
       "parentId": 14,
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 38.5
       },
       "evidence": {
         "source": "reference/52618cae/analysis/catalog-candidates.json",

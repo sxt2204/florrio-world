@@ -151,6 +151,7 @@ void WorldInstance::update_mobs(double dt) {
     hatch_ant_egg(egg, &placement);
   }
   collect_mob_targets(candidates);
+  std::vector<std::vector<core::EntityId>> segments;
   for (auto& [entity, mob] : profiles_) {
     if (mob.kind != EntityKind::mob || mob.map_object != MapObjectKind::none) {
       continue;
@@ -161,6 +162,15 @@ void WorldInstance::update_mobs(double dt) {
     }
 
     auto& brain = mob_brains_[entity];
+    if (brain.segment_index && brain.leader.valid()) {
+      // Recycled slots can put the tail before its head. Resolve links in
+      // chain order after the heads (including newly promoted heads) move.
+      if (segments.size() <= brain.segment_index) {
+        segments.resize(brain.segment_index + 1);
+      }
+      segments[brain.segment_index].push_back(entity);
+      continue;
+    }
     if (!brain.behavior) {
       const auto& definition = mob_definition(mob.mob);
       const auto& behavior = catalog_->mob_behavior(mob.mob);
@@ -171,8 +181,12 @@ void WorldInstance::update_mobs(double dt) {
       }
       brain.home = body->position;
       brain.wander_direction = {1, 0};
+      if (mob.mob == Mob::starfish) {
+        // Ocean-2 keeps the same spin direction across successive attacks.
+        brain.strafe_direction = rng_.unit(core::RngStream::ecology) < .5 ? -1 : 1;
+      }
       brain.wander_until = elapsed_ + brain.behavior->mechanic("wanderMinSeconds", 1.0);
-      brain.attack_timer = elapsed_ + 0.6;
+      brain.attack_timer = elapsed_ + brain.behavior->mechanic("firstAttackDelay", 0.6);
       brain.lightning_timer = elapsed_ + 1.0;
       brain.summon_timer =
           elapsed_ +
@@ -213,6 +227,7 @@ void WorldInstance::update_mobs(double dt) {
         elapsed_ - brain.last_damage_time <= mob_dt + 1e-9) {
       brain.fled = true;
     }
+    const bool was_defensive = brain.defensive;
     if (mob.mob == Mob::starfish) {
       const double fraction = mob.max_health > 0 ? mob.health / mob.max_health : 1;
       if (mob.status.heal_reduction >= 1 || fraction >= 1) {
@@ -310,8 +325,37 @@ void WorldInstance::update_mobs(double dt) {
       continue;
     }
 
+    const auto previous_target = brain.target;
     const auto* target = select_mob_target(candidates, entity, mob, brain, body, mob_dt);
+    if (mob.mob == Mob::starfish && target && brain.defensive && !was_defensive) {
+      // Ocean-2 521960, 522115: the retreat starts with a single impulse
+      // against the pursuit velocity, then continues under the flee drive.
+      const auto away = core::normalized_or(body->position - target->position, body->facing, 1e-9);
+      brain.movement_velocity += away * (value.mechanic("dashImpulseSpeed") *
+                                         mob.status.movement_scale(elapsed_));
+    }
+    if (previous_target != brain.target) {
+      brain.strafe_until = 0;
+      if (target && mob.mob == Mob::jellyfish) {
+        brain.strafe_direction = rng_.unit(core::RngStream::ecology) < .5 ? -1 : 1;
+      }
+      if (mob.mob == Mob::crab) {
+        brain.dash_until = 0;
+        brain.dash_cooldown = elapsed_ + 2;
+      }
+      if (mob.mob == Mob::mantis || mob.mob == Mob::wasp_mecha || mob.mob == Mob::scorpion) {
+        brain.shot_release_at = brain.shot_recovery_until = 0;
+        brain.burst_shots = 0;
+      }
+    }
     move_mob(candidates, entity, mob, brain, body, target, mob_dt);
+  }
+  for (const auto& layer : segments) {
+    for (const auto entity : layer) {
+      auto& brain = mob_brains_[entity];
+      auto& mob = profiles_.at(entity);
+      move_mob(candidates, entity, mob, brain, store_.find(entity), nullptr, dt);
+    }
   }
   // Iteration order must not leave the attached hitbox one movement tick
   // behind its carrier. Its network transform remains the native local offset.

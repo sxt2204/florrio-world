@@ -162,7 +162,8 @@ PETAL_RADIUS = {
 MOB_RADIUS = {"default": 30.0, "rock": 37.5, "ladybug": 33.5, "bee": 25.0, "ant_baby": 17.5,
               "ant_worker": 20.0, "ant_soldier": 20.0, "ant_queen": 40.0,
               "ant_hole": 40.0, "beetle": 40.0, "centipede": 38.5,
-              "centipede_body": 38.5, "spider": 17.0, "ant_egg": 30.0,
+              "centipede_body": 38.5, "centipede_evil": 38.5, "centipede_evil_body": 38.5,
+              "spider": 17.0, "ant_egg": 30.0,
               "fire_ant_egg": 18.0, "termite_egg": 18.0,
               # Ocean / Ocean-2 / Jungle boundary-checked full records.
               "shell": 40.0, "starfish": 32.0, "crab": 35.0, "jellyfish": 50.0,

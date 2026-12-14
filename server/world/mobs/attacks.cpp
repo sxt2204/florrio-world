@@ -36,6 +36,7 @@ struct WorldInstance::MobAttack {
   void damage_per_second(core::EntityId victim, double rate, DamageKind kind, const char* cause);
   void hit_player(core::EntityId victim, double damage, DamageKind kind, const char* cause);
   void fire_missiles(const MobAbility& ability, double range);
+  void recoil(core::Vec2 aim);
   void lightning(const MobAbility& ability, double range);
   void laser(const MobAbility& ability, double range);
   void ground_petal(const MobAbility& ability);
@@ -170,11 +171,6 @@ void WorldInstance::MobAttack::use_abilities() {
       continue;
     }
     double range = ability.range > 0 ? ability.range : 620;
-    if ((mob.mob == Mob::hornet || mob.mob == Mob::wasp) &&
-        behavior.mechanic("missileRangeIncludesRadii", 0) != 0) {
-      const auto* target_profile = world.profile(target_id);
-      range += mob.radius + (target_profile ? target_profile->radius : 0);
-    }
     switch (ability.kind) {
       case MobAbilityKind::missile:
       case MobAbilityKind::curved_missile:
@@ -183,6 +179,10 @@ void WorldInstance::MobAttack::use_abilities() {
       case MobAbilityKind::poison_missile:
       case MobAbilityKind::pea:
       case MobAbilityKind::dandelion_missile:
+        if (behavior.mechanic("missileRangeIncludesRadii", 0) != 0) {
+          const auto* target_profile = world.profile(target_id);
+          range += mob.radius + (target_profile ? target_profile->radius : 0);
+        }
         fire_missiles(ability, range);
         break;
       case MobAbilityKind::lightning_chain:
@@ -258,8 +258,9 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
   if (mob.mob == Mob::scorpion && mob.rarity < Rarity::legendary && brain.fired_projectiles > 0) {
     return;
   }
-  const bool rear_shooter = mob.mob == Mob::hornet || mob.mob == Mob::wasp;
-  const bool winding_up = rear_shooter && brain.shot_release_at > 0;
+  const bool rear_shooter =
+      mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_mecha;
+  const bool winding_up = brain.shot_release_at > 0;
   const bool mantis_burst = mob.mob == Mob::mantis && ability.kind == MobAbilityKind::pea;
   // Published type-6 launches continue through the retained-lock band,
   // including a third pea near 971 centre units. No separate 620-unit
@@ -274,25 +275,33 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
     return;
   }
   if (mantis_burst) {
-    if (brain.burst_shots == 0 && world.elapsed_ < brain.attack_timer) {
+    if (!winding_up) {
+      const double ready = brain.burst_shots == 0 ? brain.attack_timer : brain.burst_timer;
+      if (world.elapsed_ + 1e-9 < ready) {
+        return;
+      }
+      if (brain.burst_shots == 0) {
+        brain.attack_timer = world.elapsed_ + ability.interval_seconds;
+      }
+      const double lead = distance / (ability.speed > 0 ? ability.speed : 600);
+      const double sign = brain.burst_shots == 1 ? 1 : brain.burst_shots == 2 ? -1 : 0;
+      brain.shot_direction = core::normalized_or(
+          target_position + target_velocity * (sign * lead) - origin, {1, 0}, 1e-9);
+      world.store_.find(entity)->facing = brain.shot_direction;
+      const double windup = behavior.mechanic("missileWindupSeconds");
+      brain.shot_release_at = world.elapsed_ + windup;
+      brain.burst_timer = world.elapsed_ + behavior.mechanic("peaBurstSpacingSeconds");
+      brain.shot_recovery_until = brain.burst_timer;
+      world.record("mob-shot-windup", entity, mob.owner_life, origin, windup, "mantis");
       return;
     }
-    if (world.elapsed_ + 1e-9 < brain.burst_timer) {
-      return;
-    }
-    if (brain.burst_shots == 0) {
-      brain.attack_timer =
-          world.elapsed_ + (ability.interval_seconds > 0 ? ability.interval_seconds : 10.0 / 3.0);
-    }
-    const double lead = distance / (ability.speed > 0 ? ability.speed : 600);
-    const double sign = brain.burst_shots == 1 ? 1 : brain.burst_shots == 2 ? -1 : 0;
-    const auto aim = core::normalized_or(target_position + target_velocity * (sign * lead) - origin,
-                                         {1, 0}, 1e-9);
     auto shot = ability;
     shot.count = 1;
-    world.spawn_mob_projectile(entity, mob, shot, aim);
-    brain.burst_timer = world.elapsed_ + behavior.mechanic("peaBurstSpacingSeconds", 1.0 / 3.0);
-    if (++brain.burst_shots >= 3) {
+    if (world.spawn_mob_projectile(entity, mob, shot, brain.shot_direction).valid()) {
+      recoil(brain.shot_direction);
+    }
+    brain.shot_release_at = 0;
+    if (++brain.burst_shots >= ability.count) {
       brain.burst_shots = 0;
     }
     return;
@@ -301,7 +310,8 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
     return;
   }
   auto aim_position = target_position;
-  if (!winding_up && rear_shooter && mob.rarity >= Rarity::epic) {
+  if (!winding_up && (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::scorpion) &&
+      mob.rarity >= Rarity::epic) {
     const double shot_speed = behavior.mechanic(
         "missilePredictionSpeed", ability.speed > 0 ? ability.speed : default_missile_speed);
     // The recorded Hornet locks this intercept when it turns, before the
@@ -327,28 +337,31 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
     }
     aim_position += target_velocity * std::min(intercept, default_missile_lifetime);
   }
-  const auto aim =
+  auto aim =
       winding_up ? brain.shot_direction : core::normalized_or(aim_position - origin, {1, 0}, 1e-9);
+  if (!winding_up && mob.mob == Mob::wasp_mecha) {
+    // Factory type 11 departs at either side of the line of sight.
+    aim = core::rotate(aim, world.rng_.unit(core::RngStream::ecology) < .5 ? -tau / 6 : tau / 6);
+  }
   auto ability_value = ability;
   if (ability_value.count <= 1 && ability.kind == MobAbilityKind::shotgun_missile) {
     ability_value.count = 5;
   }
-  const bool mounted = mob.mob == Mob::hornet || mob.mob == Mob::wasp ||
-                       mob.mob == Mob::wasp_mecha || mob.mob == Mob::scorpion;
+  const bool mounted = rear_shooter || mob.mob == Mob::scorpion;
   if (mounted && !world.profile(brain.mounted_projectile)) {
     brain.shot_release_at = 0;
     return;
   }
   if (mounted) {
-    world.store_.find(entity)->facing = aim * -1;
+    world.store_.find(entity)->facing = rear_shooter ? aim * -1 : aim;
   }
-  const double windup = rear_shooter ? behavior.mechanic("missileWindupSeconds", 0.3) : 0;
-  if (rear_shooter && !winding_up && windup > 0) {
+  const double windup = mounted ? behavior.mechanic("missileWindupSeconds", 0.3) : 0;
+  if (!winding_up && windup > 0) {
     brain.shot_direction = aim;
     brain.shot_release_at = world.elapsed_ + windup;
     brain.shot_recovery_until = world.elapsed_ + behavior.mechanic("missileHoldSeconds", 0.5);
     world.record("mob-shot-windup", entity, mob.owner_life, origin, windup,
-                 mob.mob == Mob::wasp ? "wasp" : "hornet");
+                 std::string(mob_sid(mob.mob)));
     return;
   }
   world.spawn_mob_projectile(entity, mob, ability_value, aim,
@@ -362,23 +375,7 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
   double interval =
       ability.interval_seconds > 0 ? ability.interval_seconds : default_attack_interval;
   if (mounted) {
-    world.store_.find(entity)->facing = aim * -1;
-    const auto recoil = aim * -behavior.mechanic("missileRecoil", 140);
-    if (rear_shooter) {
-      // Garden-3's attachment-clear frame already includes this step's
-      // recoil travel. The general knockback pass has run, so integrate
-      // only this newly added impulse here rather than delaying a tick.
-      const double retention = std::pow(.992, dt * 1000);
-      auto* source = world.store_.find(entity);
-      const auto before = source->position;
-      source->position =
-          world.map_->resolve_mob_move(before, recoil * (.125 * (1 - retention)), mob.radius);
-      world.refresh_entity_query(entity);
-      mob.knockback_displacement += source->position - before;
-      mob.knockback += recoil * retention;
-    } else {
-      mob.knockback += recoil;
-    }
+    recoil(aim);
     if (mob.mob != Mob::scorpion && mob.rarity >= Rarity::legendary) {
       interval *= behavior.mechanic("fastFireIntervalScale", 0.65);
     }
@@ -393,6 +390,24 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
   brain.attack_timer = world.elapsed_ + std::max(0.0, interval - windup);
 }
 
+void WorldInstance::MobAttack::recoil(core::Vec2 aim) {
+  const double impulse = behavior.mechanic("missileRecoil", 140);
+  if (impulse <= 0) {
+    return;
+  }
+  // The general knockback pass has already run. The release frame includes
+  // the new impulse's travel, with only the residual velocity carried over.
+  const auto kick = aim * -impulse;
+  const double retention = std::pow(.992, dt * 1000);
+  auto* source = world.store_.find(entity);
+  const auto before = source->position;
+  source->position =
+      world.map_->resolve_mob_move(before, kick * (.125 * (1 - retention)), mob.radius);
+  world.refresh_entity_query(entity);
+  mob.knockback_displacement += source->position - before;
+  mob.knockback += kick * retention;
+}
+
 void WorldInstance::MobAttack::lightning(const MobAbility& ability, double range) {
   if (mob.mob == Mob::firefly || mob.mob == Mob::firefly_magic) {
     return;
@@ -400,7 +415,7 @@ void WorldInstance::MobAttack::lightning(const MobAbility& ability, double range
   if (mob.mob == Mob::jellyfish && !has_target) {
     return;
   }
-  if (world.elapsed_ < brain.lightning_timer) {
+  if (world.elapsed_ + 1e-9 < brain.lightning_timer) {
     return;
   }
   const auto& rules = world.mob_definition(mob.mob).rarities[mob.rarity];

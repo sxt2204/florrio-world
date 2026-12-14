@@ -316,6 +316,13 @@ void WorldInstance::resolve_body_collisions(double dt) {
     auto* brain = mob_brains_.find(fly.body->id);
     return brain && brain->summoner == garbage.body->id;
   };
+  const auto linked_to = [&](const ContactBody& segment, const ContactBody& other) {
+    if (!segment.profile->segment || other.profile->kind != EntityKind::mob) {
+      return false;
+    }
+    const auto* brain = mob_brains_.find(segment.body->id);
+    return brain && brain->segment_index && brain->leader == other.body->id;
+  };
   const auto push = [&](ContactBody& entry, core::Vec2 displacement) {
     if (!entry.dynamic) return;
     auto& body = *entry.body;
@@ -396,6 +403,10 @@ void WorldInstance::resolve_body_collisions(double dt) {
       const auto family_a = a.health_owner.valid() ? a.health_owner : left.body->id;
       const auto family_b = b.health_owner.valid() ? b.health_owner : right.body->id;
       if (family_a == family_b) continue;
+      // The link itself sets the separation of adjacent Centipede bodies.
+      if (linked_to(left, right) || linked_to(right, left)) {
+        continue;
+      }
       // Effects use the same PvE target gates as the damage pass. Friendly
       // petals must not push another flower or interfere with healing flights.
       const auto hits = [](const EntityProfile& effect, const EntityProfile& target) {

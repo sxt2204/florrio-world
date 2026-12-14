@@ -309,16 +309,50 @@ void summon_wander_follow_and_priorities() {
   world->erase_entity(hostile);
   world->erase_entity(passive);
   world->erase_entity(pet);
-  const auto wind = summon(*world, w::Mob::sandstorm, center + core::Vec2{-100, 0});
-  mob(*world, w::Mob::fire_ant_soldier, center + core::Vec2{300, 0});
+}
+
+void sandstorm_owner_input_and_wander() {
+  auto stationary = make_world();
+  auto moving = make_world();
+  const auto center = stationary->bodies().find(player(*stationary).body)->position;
+  const auto first = summon(*stationary, w::Mob::sandstorm, center);
+  const auto second = summon(*moving, w::Mob::sandstorm, center);
+  mob(*stationary, w::Mob::fire_ant_soldier, center + core::Vec2{450, 0});
+  mob(*moving, w::Mob::fire_ant_soldier, center - core::Vec2{450, 0});
   double travel{};
-  for (unsigned tick = 0; tick < 40; ++tick) {
-    const auto previous = world->bodies().find(wind)->position;
-    world->step(.03);
-    travel += (world->bodies().find(wind)->position - previous).length();
-    check(world->view(wind)->mob_state == 0, "owned Sandstorms never acquire an aggressive state");
+  unsigned turns{};
+  for (unsigned tick = 0; tick < 120; ++tick) {
+    const auto before = *stationary->view(first);
+    stationary->step(.03);
+    moving->step(.03);
+    const auto after = *stationary->view(first);
+    travel += (after.position - before.position).length();
+    if (tick && after.facing.dot(before.facing) < .98) ++turns;
+    check(after.mob_state == 0 && after.position == moving->view(second)->position,
+          "opposite nearby enemies leave the seeded Stick trajectory identical and passive");
   }
-  check(travel > 100, "owned Sandstorms retain their passive wandering motion");
+  check(travel > 550 && turns >= 2 && turns <= 7,
+        "a stationary owner leaves the Sandstorm wandering with periodic heading changes");
+
+  moving->enqueue_input(core::ConnectionId(1), player(*moving).life,
+                        {1, sim::input_baseline_bit, 0, 100});
+  for (unsigned tick = 0; tick < 20; ++tick) {
+    stationary->step(.03);
+    moving->step(.03);
+  }
+  const auto drift = moving->view(second)->position - stationary->view(first)->position;
+  check(drift.x > 220 && drift.x < 245 && near(drift.y, 0) &&
+            moving->view(second)->facing == stationary->view(first)->facing,
+        "the owner's command adds motion along its axis while preserving independent wander");
+  moving->enqueue_input(core::ConnectionId(1), player(*moving).life,
+                        {2, sim::input_baseline_bit, 0, 0});
+  for (unsigned tick = 0; tick < 40; ++tick) {
+    stationary->step(.03);
+    moving->step(.03);
+  }
+  const auto coast = moving->view(second)->position - stationary->view(first)->position;
+  check(near(coast.x, 468.75 * .6, .02) && near(coast.y, 0),
+        "stopping lets the added movement decay without dragging either summon back to center");
 }
 }  // namespace
 
@@ -331,5 +365,6 @@ int main() {
   worm_emerges_at_wall_endpoints();
   digger_is_ally_and_keeps_death_rewards();
   summon_wander_follow_and_priorities();
+  sandstorm_owner_input_and_wander();
   return failures ? 1 : 0;
 }

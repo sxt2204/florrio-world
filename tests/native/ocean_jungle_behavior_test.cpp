@@ -305,8 +305,9 @@ void starfish_defensive_latch() {
   world->step(.05);
   check(world->view(id)->mob_state == 3 && value->health > value->max_health * .5,
         "Starfish enters native state 3 below half health and retains it after healing above half");
-  check(near((world->bodies().find(id)->position - position).length() / .05, 125),
-        "a defensive Starfish flees at 125 world units per second");
+  const double flee_travel = (1000 + 125 * 8 * .05) * .125 * (1 - std::pow(.992, 50));
+  check(near((world->bodies().find(id)->position - position).x, flee_travel),
+        "defensive entry adds the Ocean-2 retreat impulse to the sustained flee drive");
   world->step(.1);
   check(world->view(id)->mob_state == 3,
         "Starfish's defensive state stays latched while its health is between half and full");
@@ -320,6 +321,120 @@ void starfish_defensive_latch() {
   world->step(.05);
   check(world->view(id)->mob_state == 1 && near(value->health, value->max_health * .3),
         "complete healing reduction keeps a damaged Starfish aggressive and prevents regeneration");
+}
+
+void ocean_spin_and_dash() {
+  for (const auto kind : {w::Mob::starfish, w::Mob::jellyfish}) {
+    auto world = make_world();
+    const auto id = world->spawn_mob_from_catalog(kind, w::Rarity::common,
+                                                  center(*world) + core::Vec2{1000, 0});
+    const auto initial = world->bodies().find(id)->facing;
+    steps(*world, 10);
+    const auto idle = world->bodies().find(id)->facing;
+    check(near(initial.dot(idle), std::cos(.1)), "Ocean idle spin advances at 0.2 rad/s");
+    world->bodies().find(id)->position = center(*world) + core::Vec2{350, 0};
+    steps(*world, 10);
+    const auto engaged = world->view(id)->facing;
+    const double rate = kind == w::Mob::starfish ? .3 : .125;
+    check(near(idle.dot(engaged), std::cos(.5 * rate)),
+          "Ocean pursuit rotation is independent of the steering direction");
+    if (kind == w::Mob::starfish) {
+      const auto start = world->view(id)->position;
+      world->profile(id)->health = .3 * world->profile(id)->max_health;
+      world->step(.04);
+      const double reversal = world->view(id)->position.x - start.x;
+      check(reversal > 25 && reversal < 30 && world->view(id)->mob_state == 3,
+            "a pursuing Starfish reverses on the first healing tick");
+      steps(*world, 20, .04);
+      const auto retreat = world->view(id)->position;
+      steps(*world, 10, .04);
+      check(engaged == world->view(id)->facing &&
+                near(world->view(id)->position.x - retreat.x, 125 * .4, .2),
+            "regeneration holds the angle and sustains retreat without repeating the impulse");
+      steps(*world, 20, .04);
+      const auto resumed = *world->view(id);
+      check(resumed.mob_state == 1 && resumed.facing != engaged &&
+                (resumed.facing - engaged).dot(engaged - idle) > 0,
+            "a healed Starfish resumes its original attack spin");
+    }
+  }
+  auto world = make_world();
+  const auto crab = world->spawn_mob_from_catalog(w::Mob::crab, w::Rarity::common,
+                                                  center(*world) + core::Vec2{400, 0});
+  steps(*world, 20);
+  const auto* body = world->bodies().find(crab);
+  const auto toward = core::normalized_or(center(*world) - body->position, {}, 1e-9);
+  check(body->facing.dot(toward) > .999 && std::abs(body->position.y - center(*world).y) > 150,
+        "a strafing Crab faces the flower while circling");
+  for (int tick = 0; tick < 60 && !has_event(*world, "mob-dash", crab); ++tick) {
+    world->step(.05);
+  }
+  check(has_event(*world, "mob-dash", crab), "the Crab enters a dash after circling");
+  const auto heading = world->bodies().find(crab)->facing;
+  const auto start = world->bodies().find(crab)->position;
+  world->bodies().find(player(*world).body)->position += core::Vec2{0, 150};
+  steps(*world, 4);
+  const auto backed_up = world->bodies().find(crab)->position;
+  check((backed_up - start).dot(heading) < -10, "Crab backs up along its locked heading");
+  steps(*world, 8);
+  check(near(heading.dot(world->bodies().find(crab)->facing), 1) &&
+            (world->bodies().find(crab)->position - backed_up).dot(heading) > 100,
+        "Crab rushes along its original heading when its target moves");
+}
+
+void jellyfish_chain_priority() {
+  auto world = make_world();
+  const auto origin = center(*world);
+  const auto jelly = world->spawn_mob_from_catalog(w::Mob::jellyfish, w::Rarity::common,
+                                                   origin + core::Vec2{330, 0});
+  const auto basic = contact(*world, origin + core::Vec2{200, 0}, 0);
+  const auto rubber = contact(*world, origin - core::Vec2{80, 0}, 0);
+  world->profile(rubber)->petal = w::Petal::rubber;
+  const auto ally = world->spawn_mob(w::Mob::ant_soldier, origin + core::Vec2{150, 0}, 10, 1000);
+  world->profile(ally)->owner = player(*world).account;
+  world->profile(ally)->owner_life = player(*world).life;
+  world->profile(ally)->status.shock_until = 100;
+  world->profile(jelly)->status.slow_until = 100;
+  world->profile(jelly)->status.slow_factor = 0;
+  std::vector<core::EntityId> arcs;
+  for (int tick = 0; tick < 30 && arcs.empty(); ++tick) {
+    world->step(.05);
+    for (const auto& event : world->events()) {
+      if (event.type == "lightning-arc") arcs.push_back(event.entity);
+    }
+  }
+  check(arcs == std::vector<core::EntityId>{rubber, player(*world).body},
+        "Jellyfish chains to a farther Rubber before the flower, skipping Basic and summons");
+  check(near(world->profile(basic)->health, 1000) && near(world->profile(ally)->health, 1000),
+        "ineligible neighbours take no chain damage");
+}
+
+void jellyfish_range_and_cadence() {
+  for (const auto rarity : {w::Rarity::common, w::Rarity::mythic}) {
+    auto world = make_world();
+    const auto flower = player(*world).body;
+    world->profile(flower)->status.invulnerable_until = 100;
+    const auto jelly = world->spawn_mob_from_catalog(w::Mob::jellyfish, rarity, center(*world));
+    auto* mob = world->profile(jelly);
+    mob->status.slow_until = 100;
+    mob->status.slow_factor = 0;
+    const double range = 500 + mob->radius + world->profile(flower)->radius;
+    world->bodies().find(jelly)->position = center(*world) + core::Vec2{range + 1, 0};
+    const auto arcs = [&] {
+      return std::ranges::count_if(world->events(), [&](const auto& event) {
+        return event.type == "lightning-arc" && event.attacker == jelly;
+      });
+    };
+    steps(*world, 21);
+    check(arcs() == 0, "Jellyfish cannot discharge across a 501-unit gap");
+    world->bodies().find(jelly)->position.x -= 2;
+    steps(*world, 20);
+    check(arcs() == 1, "Jellyfish can discharge across a 499-unit gap at both sizes");
+    steps(*world, 19);
+    check(arcs() == 1, "Jellyfish waits for its full discharge interval");
+    steps(*world, 1);
+    check(arcs() == 2, "Jellyfish repeats the discharge every second");
+  }
 }
 
 void jellyfish_lightning_and_rubber() {
@@ -575,11 +690,17 @@ void mantis_sequential_burst_and_aim() {
     world->profile(mantis)->status.slow_until = 100;
     const auto& attributes = catalog()->mob(w::Mob::mantis).rarities[rarity]->attributes;
     std::vector<PeaSample> shots;
+    PeaSample lock;
     std::set<core::EntityId> observed;
     const int ticks = rarity == w::Rarity::common ? 570 : 180;
     for (int tick = 1; tick <= ticks; ++tick) {
       move_up(*world, static_cast<std::uint32_t>(tick));
       world->step(dt);
+      for (const auto& event : world->events()) {
+        if (event.tick == world->tick() && event.entity == mantis && event.type == "mob-shot-windup") {
+          lock = {world->elapsed(), event.position, center(*world), {}};
+        }
+      }
       unsigned new_shots = 0;
       std::vector<core::EntityId> consumed;
       for (const auto& view : world->visible_entities()) {
@@ -592,8 +713,10 @@ void mantis_sequential_burst_and_aim() {
                   near(payload->damage, attributes.at("mantis_pea_damage")) &&
                   near(payload->max_health, attributes.at("mantis_pea_health")),
               "Mantis peas use recorded radius/launch boost and their own rarity's exported damage/health");
-        shots.push_back({world->elapsed(), world->bodies().find(mantis)->position,
-                         center(*world), payload->velocity});
+        check(near(world->elapsed() - lock.time, .3) &&
+                  world->profile(mantis)->knockback.dot(payload->velocity) < 0,
+              "each pea launches after a 300 ms lock and recoils on the release tick");
+        shots.push_back({world->elapsed(), lock.source, lock.target, payload->velocity});
         consumed.push_back(view.id);
       }
       check(new_shots <= 1, "Mantis fires its burst sequentially instead of a simultaneous radial volley");
@@ -610,10 +733,10 @@ void mantis_sequential_burst_and_aim() {
       const double lead = y_at_target_x - shot.target.y;
       check(index % 3 == 0 ? std::abs(lead) < 1e-5
                           : index % 3 == 1 ? lead > 40 : lead < -40,
-            "Mantis aims first at the current flower, then ahead of its motion, then against that motion");
+            "Mantis locks the flower's position, then leads its motion, then aims behind");
       if (index % 3 != 0) {
-        check(near(shot.time - shots[index - 1].time, 1.0 / 3, dt + 1e-6),
-              "successive peas within a Mantis burst are about one third of a second apart");
+        check(near(shot.time - shots[index - 1].time, .36, dt + 1e-6),
+              "successive Jungle-2 peas are about 360 ms apart");
       } else if (index >= 3) {
         check(near(shot.time - shots[index - 3].time, 10.0 / 3, 2 * dt + 1e-6),
               "Mantis burst starts repeat about every ten thirds of a second");
@@ -821,6 +944,9 @@ int main() {
   shell_shield_provocation_and_pearls();
   shell_regeneration_and_dash_decay();
   starfish_defensive_latch();
+  ocean_spin_and_dash();
+  jellyfish_chain_priority();
+  jellyfish_range_and_cadence();
   jellyfish_lightning_and_rubber();
   bur_petal_attraction();
   bur_uses_strongest_reduction_and_independent_expiry();

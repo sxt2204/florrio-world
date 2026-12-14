@@ -53,24 +53,32 @@ void approach_and_strafe() {
                                                    origin - core::Vec2{500, 0});
     world->profile(mob)->damage = 0;
     world->step(.03);
+    // Mantis locks immediately. Sample free movement between its bursts.
+    if (kind == w::Mob::mantis) {
+      for (unsigned tick = 0; tick < 60; ++tick) {
+        world->step(.03);
+        for (const auto& view : world->visible_entities()) {
+          if (view.projectile_source == mob) world->erase_entity(view.id);
+        }
+      }
+    }
     world->bodies().find(mob)->position = origin - core::Vec2{800, 0};
     auto previous = world->bodies().find(mob)->position;
     world->step(.03);
     check(world->bodies().find(mob)->position.x > previous.x,
           "a distant shooter advances toward its target");
     const double standoff = 500 + world->profile(mob)->radius + world->profile(flower)->radius;
-    // Disable attacks after target acquisition to isolate ordinary locomotion.
-    world->profile(flower)->invisible = false;
     world->bodies().find(mob)->position = origin - core::Vec2{standoff - 30, 0};
     bool tangent{};
-    for (unsigned tick = 0; tick < 16; ++tick) {
+    const unsigned free_ticks = kind == w::Mob::mantis ? 32 : 16;
+    for (unsigned tick = 0; tick < free_ticks; ++tick) {
       previous = world->bodies().find(mob)->position;
       world->step(.03);
       const auto* body = world->bodies().find(mob);
       const auto toward = core::normalized_or(origin - body->position, {1, 0}, 1e-9);
       const auto travel = body->position - previous;
-      if (travel.length() > .5 && body->facing.dot(toward) > .99 &&
-          std::abs(travel.dot(toward)) < .12 && travel.length() / .03 < 60) tangent = true;
+      if (std::abs(travel.length() / .03 - 50) < 5 && body->facing.dot(toward) > .99 &&
+          std::abs(travel.dot(toward)) < .12) tangent = true;
     }
     check(tangent, "nearby shooters strafe at about 50 while their heads track the target");
   }

@@ -87,8 +87,9 @@ void WorldInstance::update_projectiles(double dt) {
     }
     const bool missile_flight = value.petal == Petal::missile &&
                                 value.projectile_cruise_speed > 0 && value.owner_life.valid();
-    const bool mecha_flight = value.petal == Petal::mecha_missile &&
-                              value.petal_projectile_acceleration > 0 && value.owner_life.valid();
+    const bool mecha_flight = value.native_projectile_type == 11 ||
+                              (value.petal == Petal::mecha_missile &&
+                               value.petal_projectile_acceleration > 0 && value.owner_life.valid());
     const bool launch_step = (missile_flight || mecha_flight) && value.projectile_age == 0;
     const double flight_age = value.projectile_age;
     const bool native_launch_clock =
@@ -120,7 +121,20 @@ void WorldInstance::update_projectiles(double dt) {
       const auto found = antennae.find(value.owner_life);
       value.homing = found != antennae.end() && found->second >= client_rarity(value.rarity);
     }
-    if (value.homing) {
+    if (value.native_projectile_type == 11 && value.homing) {
+      // The sideways launch can put the missile well outside its own search
+      // radius. Keep the shooter's lock while the target remains visible.
+      const auto* target = store_.find(value.attraction_target);
+      const auto* victim = profile(value.attraction_target);
+      if (target && target->alive && victim && victim->health > 0 && !victim->invisible &&
+          victim->status.burrow_until <= elapsed_ && !mob_underground(target->id) &&
+          (victim->kind != EntityKind::player || !map_->petals_disabled(target->position))) {
+        thrust_heading =
+            core::normalized_or(target->position - body->position, thrust_heading, 1e-9);
+      } else {
+        value.homing = false;
+      }
+    } else if (value.homing) {
       const sim::Body* best{};
       double best_distance = value.effect_radius > 0 ? value.effect_radius : 500;
       targets.query(core::aabb_around(body->position, best_distance), nearby);
@@ -214,13 +228,11 @@ void WorldInstance::update_projectiles(double dt) {
       const double speed = value.velocity.length();
       const auto heading = core::normalized_or(value.velocity, body->facing, 1e-9);
       const double cruise = value.projectile_cruise_speed;
-      const bool native_boost = value.native_projectile_type == 2 ||
-                                value.native_projectile_type == 6 ||
-                                value.native_projectile_type == 7;
-      const double decay = native_boost ? std::pow(0.992, dt * 1000) : std::exp(-response * dt);
+      const double decay =
+          native_launch_clock ? std::pow(0.992, dt * 1000) : std::exp(-response * dt);
       // Garden-3 Hornet and Jungle-2 Mantis independently resolve the native
       // .992/ms retention and 125ms kernel for their 1400-unit launch boost.
-      const double travel = native_boost ? 0.125 * (1 - decay) : (1 - decay) / response;
+      const double travel = native_launch_clock ? 0.125 * (1 - decay) : (1 - decay) / response;
       body->position += heading * (cruise * dt + (speed - cruise) * travel);
       value.velocity = heading * (cruise + (speed - cruise) * decay);
     } else {
@@ -249,6 +261,7 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
   auto origin = position;
   const auto* source_profile = profile(source);
   const bool battery = source_profile && source_profile->petal == Petal::battery;
+  const bool jellyfish = source_profile && source_profile->mob == Mob::jellyfish;
   const double bounce_range =
       battery ? petal_behavior(Petal::battery).param("chainRange", 300) : radius;
   const auto* source_body = battery ? nullptr : store_.find(source);
@@ -260,10 +273,14 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
     core::EntityId best{};
     // Battery's first search measures flower-center to target-edge. Following
     // jumps measure edge to edge, and choose the nearest edge rather than center.
-    const auto* previous = index > 0 ? profile(last) : nullptr;
-    const double origin_radius = battery && previous ? previous->radius : 0;
+    // Ocean-2 Jellyfish arcs reach a gap of 498 across multiple body sizes.
+    const auto* previous = index > 0 ? profile(last) : source_profile;
+    const double origin_radius =
+        previous && (jellyfish || (battery && index > 0)) ? previous->radius : 0;
     double best_distance = index == 0 ? radius : bounce_range;
-    if (index == 0 && first_target.valid()) {
+    core::EntityId rubber;
+    double rubber_distance = best_distance;
+    if (!jellyfish && index == 0 && first_target.valid()) {
       const auto* first = store_.find(first_target);
       const auto* target = profile(first_target);
       if (first && first->alive && target && target->health > 0 &&
@@ -282,6 +299,26 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
       if (!target) {
         return;
       }
+      if (jellyfish) {
+        if (target->health <= 0 || target->invisible) {
+          return;
+        }
+        // Keep an independent nearest Rubber. A closer flower must not
+        // shrink its search radius or make the result depend on slot order.
+        if (target->kind == EntityKind::petal && target->petal == Petal::rubber && target->orbit &&
+            !target->hostile && target->owner.valid()) {
+          const double distance = offset.length() - origin_radius - target->radius;
+          if (distance <= rubber_distance) {
+            rubber_distance = distance;
+            rubber = body.id;
+          }
+          return;
+        }
+        if (target->kind != EntityKind::player || target->status.burrow_until > elapsed_ ||
+            map_->petals_disabled(body.position)) {
+          return;
+        }
+      }
       const bool missile = target->kind == EntityKind::projectile || target->native_projectile_type;
       const bool candidate =
           owner.valid() ? is_hostile_mob_body(*target) || (missile && target->hostile)
@@ -291,7 +328,7 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
            behavior(target->mob).mechanic("immuneMobEffects", 0) != 0)) {
         return;
       }
-      const double padding = battery ? origin_radius + target->radius : 0;
+      const double padding = battery || jellyfish ? origin_radius + target->radius : 0;
       if (std::abs(offset.x) > best_distance + padding ||
           std::abs(offset.y) > best_distance + padding) {
         return;
@@ -315,6 +352,9 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
       } else {
         store_.for_each(consider);
       }
+    }
+    if (rubber.valid()) {
+      best = rubber;
     }
     if (!best.valid()) {
       break;

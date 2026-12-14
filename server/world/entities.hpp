@@ -203,6 +203,7 @@ struct MobBrain {
   double teleport_timer{};
   double aura_timer{};
   core::EntityId leader;
+  std::uint8_t segment_index{};
   core::EntityId carrying;
   bool carry_spawned{};
   core::EntityId carrier;
@@ -258,6 +259,7 @@ struct MobBrain {
   double shot_recovery_until{};
   core::Vec2 shot_direction;
   double strafe_direction{1};
+  double strafe_until{};
 };
 
 [[nodiscard]] inline bool is_friendly_body(const EntityProfile& profile) {

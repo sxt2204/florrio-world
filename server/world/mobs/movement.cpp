@@ -78,6 +78,7 @@ struct WorldInstance::MobMotion {
   bool follow_leader();
   bool burrow();
   void idle();
+  void wander_summoned_storm();
   bool seek_cargo();
   void pursue(bool fleeing);
 };
@@ -98,7 +99,16 @@ void WorldInstance::move_mob(MobTargets& candidates, core::EntityId entity, Enti
       value.carry_mob != Mob::none && !brain.carrying.valid() && elapsed_ < brain.flee_until;
   const double speed = mob_speed_for(brain, mob);
   MobMotion motion{*this, candidates, entity, mob, brain, body, target_body, mob_dt, speed};
-  if (motion.step(fleeing)) {
+  const auto facing = body->facing;
+  const bool attack = motion.step(fleeing);
+  if (mob.mob == Mob::starfish || mob.mob == Mob::jellyfish) {
+    // Ocean-2 publishes spin even for stationary bodies. Steering and knockback
+    // do not set the sprite angle. A regenerating Starfish stops spinning.
+    const double spin = target_body ? value.mechanic("spinSpeed") * brain.strafe_direction
+                                    : value.mechanic("idleSpinSpeed");
+    body->facing = brain.defensive ? facing : core::rotate(facing, spin * mob_dt);
+  }
+  if (attack) {
     update_mob_attack(entity, mob, brain, candidates.placement, mob_dt);
   }
 }
@@ -130,7 +140,14 @@ void WorldInstance::MobMotion::advance_motion(core::Vec2 desired, double respons
   const double response =
       response_override >= 0 ? response_override : behavior.mechanic("movementResponse", 0);
   core::Vec2 displacement = desired * mob_dt;
-  if (response > 0) {
+  if (mob.mob == Mob::starfish || (mob.mob == Mob::sandstorm && mob.owner.valid())) {
+    // Ocean-2 and Desert positions resolve the drive at the start of the tick,
+    // followed by the same 125 ms drag integral as contact impulses.
+    const double retention = std::pow(.992, mob_dt * 1000);
+    brain.movement_velocity += desired * (response * mob_dt);
+    displacement = brain.movement_velocity * (.125 * (1 - retention));
+    brain.movement_velocity = brain.movement_velocity * retention;
+  } else if (response > 0) {
     const double decay = std::exp(-response * mob_dt);
     displacement += (brain.movement_velocity - desired) * ((1.0 - decay) / response);
     brain.movement_velocity = desired + (brain.movement_velocity - desired) * decay;
@@ -154,7 +171,10 @@ void WorldInstance::MobMotion::advance_motion(core::Vec2 desired, double respons
     // wall clips the current drive, then let its old inward inertia decay.
     brain.wander_direction = brain.wander_direction * -1;
   }
-  if ((mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::mantis) && target_body) {
+  if (target_body &&
+      (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::mantis ||
+       mob.mob == Mob::wasp_mecha || mob.mob == Mob::mecha_flower || mob.mob == Mob::scorpion ||
+       mob.mob == Mob::crab || mob.mob == Mob::crab_mecha)) {
     // Garden-2 954582: the head already faces the flower while recoil is
     // still carrying the body backward. Only the firing windup below
     // overrides this tracking with the locked, rear-facing shot direction.
@@ -194,10 +214,12 @@ bool WorldInstance::MobMotion::attack_motion() {
     return true;
   }
 
-  if ((mob.mob == Mob::hornet || mob.mob == Mob::wasp) &&
+  if ((mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_mecha ||
+       mob.mob == Mob::mantis || mob.mob == Mob::scorpion) &&
       (brain.shot_release_at > 0 || world.elapsed_ + 1e-9 < brain.shot_recovery_until)) {
     advance_motion({}, behavior.mechanic("missileWindupBrakeResponse", 8));
-    body->facing = brain.shot_direction * -1;
+    const bool forward = mob.mob == Mob::mantis || mob.mob == Mob::scorpion;
+    body->facing = brain.shot_direction * (forward ? 1 : -1);
     return true;
   }
 
@@ -247,9 +269,9 @@ bool WorldInstance::MobMotion::follow_summoner() {
           brain.returning_home = false;
           advance_motion({});
         } else {
-          advance_motion(
-              core::normalized_or(offset, body->facing, 1e-9) *
-              (behavior.mechanic("idleSpeed", 300) * mob.status.movement_scale(world.elapsed_)));
+          advance_motion(core::normalized_or(offset, body->facing, 1e-9) *
+                         (behavior.mechanic("homeReturnSpeed", 550) *
+                          mob.status.movement_scale(world.elapsed_)));
         }
         return true;
       }
@@ -321,7 +343,7 @@ bool WorldInstance::MobMotion::follow_leader() {
     const auto* leader = world.store_.find(brain.leader);
     if (leader && leader->alive) {
       const auto offset = leader->position - body->position;
-      const double gap = std::max(0.0, offset.length() - brain.follow_distance);
+      const double gap = offset.length() - brain.follow_distance;
       const auto heading = core::normalized_or(offset, body->facing, 1e-9);
       double follow_speed = speed;
       if (auto* head = world.mob_brains_.find(brain.leader)) {
@@ -331,11 +353,18 @@ bool WorldInstance::MobMotion::follow_leader() {
           brain.underground = head->underground;
           brain.burrow_state_changed_at = world.elapsed_;
         }
+        if (brain.segment_index) {
+          // A link constrains compression as well as stretch. Project the
+          // trailing body along the link, still respecting terrain.
+          advance_motion(heading * (gap / mob_dt), 0);
+          body->facing = heading;
+          return true;
+        }
         follow_speed = std::max(follow_speed, head->movement_velocity.length() +
                                                   behavior.mechanic("segmentCatchupMargin", 10) *
                                                       mob.status.movement_scale(world.elapsed_));
       }
-      advance_motion(heading * std::min(follow_speed, gap / mob_dt));
+      advance_motion(heading * std::clamp(gap / mob_dt, 0.0, follow_speed));
       return true;
     }
   }
@@ -389,7 +418,51 @@ bool WorldInstance::MobMotion::burrow() {
   return false;
 }
 
+void WorldInstance::MobMotion::wander_summoned_storm() {
+  // Desert 3737957..3738222: heading changes at a per-summon interval
+  // while the angular oscillation and speed pulse run continuously.
+  if (!brain.idle_heading_initialized) {
+    brain.idle_heading_initialized = true;
+    brain.idle_pulse_period = std::lerp(behavior.mechanic("wanderMinSeconds"),
+                                       behavior.mechanic("wanderMaxSeconds"),
+                                       world.rng_.unit(core::RngStream::ecology));
+    brain.phase = world.rng_.unit(core::RngStream::ecology) * tau;
+    brain.idle_pulse_time = world.rng_.unit(core::RngStream::ecology) * tau;
+    brain.wander_until = world.elapsed_;
+  }
+  if (world.elapsed_ >= brain.wander_until) {
+    const double angle = world.rng_.unit(core::RngStream::ecology) * tau;
+    brain.wander_direction = {std::cos(angle), std::sin(angle)};
+    brain.wander_until += brain.idle_pulse_period;
+  }
+  brain.phase += behavior.mechanic("idleSineFrequency") * mob_dt;
+  brain.idle_pulse_time += behavior.mechanic("idleSpeedFrequency") * mob_dt;
+  const auto heading = core::rotate(brain.wander_direction,
+                                    behavior.mechanic("idleSineAmplitude") * std::sin(brain.phase));
+  const double wander = behavior.mechanic("summonWanderSpeed") *
+                        std::abs(std::sin(brain.idle_pulse_time)) *
+                        mob.status.movement_scale(world.elapsed_);
+  auto drive = heading * wander;
+  // Stick adds the owner's movement command to each independent drift.
+  const auto* owner = world.players_.find_life(mob.owner_life);
+  if (owner && owner->phase == sim::PlayerPhase::alive && owner->controller.valid() &&
+      owner->aimDistance > 1e-3) {
+    const double strength = std::min(owner->aimDistance / 100.0, 1.0);
+    drive += core::Vec2{std::cos(owner->aimAngle), std::sin(owner->aimAngle)} * (speed * strength);
+  }
+  advance_motion(drive);
+  body->facing = heading;
+}
+
 void WorldInstance::MobMotion::idle() {
+  if (mob.mob == Mob::sandstorm && mob.owner.valid()) {
+    wander_summoned_storm();
+    return;
+  }
+  if (mob.mob == Mob::starfish) {
+    advance_motion({});
+    return;
+  }
   if (mob.owner.valid() && behavior.mechanic("ownerFollowDistance", 0) > 0) {
     const auto* owner = world.players_.find_life(mob.owner_life);
     const auto* owner_body = owner ? world.store_.find(owner->body) : nullptr;
@@ -446,6 +519,7 @@ void WorldInstance::MobMotion::idle() {
         const double angle = world.rng_.unit(core::RngStream::ecology) * tau;
         brain.wander_direction = {std::cos(angle), std::sin(angle)};
         brain.phase = world.rng_.unit(core::RngStream::ecology) * tau;
+        brain.idle_pulse_time = brain.phase;
         if (continuous_turn > 0) {
           // A passive promoted head keeps its existing direction instead
           // of reversing into its attached tail when the curve starts.
@@ -473,11 +547,11 @@ void WorldInstance::MobMotion::idle() {
         const double maximum = std::max(minimum, behavior.mechanic("wanderMaxSeconds", 3.4));
         brain.wander_until =
             world.elapsed_ +
-            (behavior.idle == MobIdle::curve_wander
+            (behavior.idle == MobIdle::curve_wander && idle_amplitude == 0
                  ? 2.4
                  : std::lerp(minimum, maximum, world.rng_.unit(core::RngStream::ecology)));
       }
-      if (behavior.idle == MobIdle::curve_wander && continuous_turn == 0) {
+      if (behavior.idle == MobIdle::curve_wander && continuous_turn == 0 && idle_amplitude == 0) {
         const double turn = behavior.mechanic("curveTurn", 0.9) * mob_dt;
         brain.wander_direction = core::rotate(brain.wander_direction, turn);
       }
@@ -490,7 +564,13 @@ void WorldInstance::MobMotion::idle() {
           behavior.mechanics.contains("idleSpeed")
               ? behavior.mechanic("idleSpeed") * mob.status.movement_scale(world.elapsed_)
               : speed * behavior.mechanic("idleSpeedScale", 0.45);
-      advance_motion(heading * idle_speed);
+      const double modulation = behavior.mechanic("idleSpeedAmplitude");
+      double drive = idle_speed;
+      if (modulation > 0) {
+        brain.idle_pulse_time += behavior.mechanic("idleSpeedFrequency") * mob_dt;
+        drive *= 1 + modulation * std::sin(brain.idle_pulse_time);
+      }
+      advance_motion(heading * drive);
       break;
     }
     case MobIdle::drift: {
@@ -603,23 +683,56 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
     approach(direction, 0, distance / mob_dt);
     return;
   }
+  if (mob.mob == Mob::crab) {
+    const double duration = behavior.mechanic("dashSeconds");
+    if (world.elapsed_ >= brain.dash_cooldown &&
+        distance <= behavior.mechanic("dashRange") + mob.radius) {
+      const double windup = behavior.mechanic("dashWindupSeconds");
+      brain.dash_direction = direction;
+      brain.dash_until = world.elapsed_ + windup + duration;
+      brain.dash_cooldown = world.elapsed_ + behavior.mechanic("dashInterval");
+      world.record("mob-dash", entity, body->life, body->position, windup, "dash");
+    }
+    // Ocean-2 holds one heading through a short backstep, rush and coast.
+    const double remaining = brain.dash_until - world.elapsed_;
+    if (brain.dash_until > 0 && remaining > -behavior.mechanic("dashRecoverySeconds") + 1e-9) {
+      double drive = 0;
+      if (remaining > duration + 1e-9) {
+        drive = -behavior.mechanic("dashWindupSpeed");
+      } else if (remaining > 1e-9) {
+        drive = behavior.mechanic("dashSpeed");
+      }
+      advance_motion(brain.dash_direction * (drive * mob.status.movement_scale(world.elapsed_)));
+      body->facing = brain.dash_direction;
+      return;
+    }
+  }
+  if (behavior.mechanic("standoffIncludesRadii", 0) != 0 &&
+      !(mob.mob == Mob::scorpion && mob.rarity < Rarity::legendary && brain.fired_projectiles)) {
+    if (world.elapsed_ >= brain.strafe_until &&
+        behavior.mechanics.contains("strafeSwitchSeconds")) {
+      brain.strafe_direction = world.rng_.unit(core::RngStream::ecology) < .5 ? -1 : 1;
+      brain.strafe_until = world.elapsed_ + behavior.mechanic("strafeSwitchSeconds");
+    }
+    const auto* victim = world.profile(target_body->id);
+    const double standoff = behavior.mechanic("standoff", 500) +
+                            mob.radius * behavior.mechanic("standoffRadiusScale", 1) +
+                            (victim ? victim->radius : player_radius);
+    if (distance > standoff) {
+      move(direction, 1.0);
+    } else {
+      advance_motion(tangent * (brain.strafe_direction * behavior.mechanic("strafeSpeed", 50) *
+                                mob.status.movement_scale(world.elapsed_)));
+    }
+    return;
+  }
   switch (behavior.pursuit) {
     case MobPursuit::none:
       break;
     case MobPursuit::direct:
     case MobPursuit::phase: {
       const double turn_rate = behavior.mechanic("pursuitTurnRate", 0);
-      if (mob.mob == Mob::scorpion && mob.rarity >= Rarity::legendary) {
-        const double gap = distance - behavior.mechanic("standoff", 500);
-        const double remaining = std::abs(gap);
-        const double radial_speed = gap >= 0 ? speed
-            : behavior.mechanic("retreatSpeed", 250) * mob.status.movement_scale(world.elapsed_);
-        const auto heading = gap >= 0 ? direction : direction * -1;
-        advance_motion(heading * std::min(radial_speed, remaining / mob_dt), -1, remaining);
-        body->facing = direction;
-      } else {
-        approach(direction, turn_rate, distance / mob_dt);
-      }
+      approach(direction, turn_rate, distance / mob_dt);
       break;
     }
     case MobPursuit::sine: {
@@ -630,34 +743,12 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
       move(heading, 1.0);
       break;
     }
+    case MobPursuit::strafe_dash:
     case MobPursuit::strafe: {
-      if (behavior.mechanic("standoffIncludesRadii", 0) != 0) {
-        const auto* victim = world.profile(target_body->id);
-        const double standoff = behavior.mechanic("standoff", 500) + mob.radius +
-                                (victim ? victim->radius : player_radius);
-        // Jungle-2 Wasp/Mantis circle at 50 while aiming at their target.
-        // Crossing the radius-sum boundary switches directly to pursuit;
-        // close targets do not trigger the generic retreat/hover band.
-        if (distance > standoff) {
-          move(direction, 1.0);
-        } else {
-          advance_motion(tangent * (behavior.mechanic("strafeSpeed", 50) *
-                                    mob.status.movement_scale(world.elapsed_)));
-        }
-        break;
-      }
       double standoff = behavior.mechanic("standoff", 120) * (mob.radius / mob_radius);
-      if (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::mantis ||
-          mob.mob == Mob::jellyfish) {
-        const auto* missile =
-            behavior.ability(mob.mob == Mob::wasp        ? MobAbilityKind::curved_missile
-                             : mob.mob == Mob::mantis    ? MobAbilityKind::pea
-                             : mob.mob == Mob::jellyfish ? MobAbilityKind::lightning_chain
-                                                         : MobAbilityKind::missile);
+      if (mob.mob == Mob::hornet) {
+        const auto* missile = behavior.ability(MobAbilityKind::missile);
         const double shot_range = missile && missile->range > 0 ? missile->range : 620;
-        // These are centre distances, as in the attack gate. Keep the whole
-        // local hover band within firing range; scaling by a Super body's
-        // radius alone otherwise makes it retreat beyond its own sight.
         standoff = std::min(standoff, shot_range / 1.15);
       }
       brain.phase += behavior.mechanic("strafeDirection", 1) * mob_dt;
@@ -667,37 +758,6 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
         move(direction * -1, behavior.mechanic("retreatSpeedScale", 0.9));
       } else {
         move(tangent, behavior.mechanic("strafeSpeedScale", 0.8));
-      }
-      break;
-    }
-    case MobPursuit::strafe_dash: {
-      const double standoff = behavior.mechanic("standoff", 130) * (mob.radius / mob_radius);
-      if (world.elapsed_ < brain.dash_until) {
-        const double dash_speed =
-            behavior.mechanics.contains("dashSpeed")
-                ? behavior.mechanic("dashSpeed") * mob.status.movement_scale(world.elapsed_)
-                : speed * behavior.mechanic("dashSpeedScale", 2.2);
-        advance_motion(brain.dash_direction * dash_speed);
-        break;
-      }
-      if (brain.dash_until > 0) {
-        brain.dash_until = 0;
-        brain.strafe_direction *= -1;
-      }
-      if (world.elapsed_ >= brain.dash_cooldown && distance < standoff * 2.5) {
-        brain.dash_until = world.elapsed_ + behavior.mechanic("dashSeconds", 0.9);
-        brain.dash_direction = core::normalized_or(body->facing, direction, 1e-9);
-        brain.dash_cooldown = world.elapsed_ + behavior.mechanic("dashInterval", 3.5);
-        world.record("mob-dash", entity, body->life, body->position, 0, "dash");
-        break;
-      }
-      if (distance > standoff * 1.15) {
-        move(direction, 1.0);
-      } else if (distance < standoff * 0.85) {
-        move(direction * -1, 0.9);
-      } else {
-        brain.phase += 0.8 * mob_dt * behavior.mechanic("strafeDirection", 1);
-        move(tangent * brain.strafe_direction, behavior.mechanic("strafeSpeedScale", 0.85));
       }
       break;
     }

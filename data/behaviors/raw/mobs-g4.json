@@ -390,8 +390,8 @@
       "petalCountPerRarity": 1,
       "petalCountMax": 10,
       "petalCountMaxRarity": "mythic",
-      "chaseSpeed": 312,
-      "idleSpeed": 312,
+      "chaseSpeed": 312.5,
+      "idleSpeed": 312.5,
       "aggroRadius": 1040,
       "aggroRadiusRarityScale": 1.3,
       "aggroRadiusRarity1": 1240,
@@ -404,7 +404,20 @@
       "cogwheelStepSeconds": 0.8,
       "orbitsTarget": true,
       "pushesOtherMobs": true,
-      "spawnRatePercentFactory": 9.8
+      "spawnRatePercentFactory": 9.8,
+      "aggroRetentionScale": 1.5,
+      "aggroMemorySeconds": 0,
+      "movementResponse": 8,
+      "idleSineAmplitude": 0.5,
+      "idleSineFrequency": 2,
+      "wanderPauseChance": 0,
+      "wanderMinSeconds": 4,
+      "wanderMaxSeconds": 8,
+      "faceMovementDrive": true,
+      "standoffIncludesRadii": true,
+      "strafeSwitchSeconds": 2.5,
+      "standoff": 115,
+      "strafeSpeed": 312.5
     },
     "segments": null,
     "family": "mecha"
@@ -416,7 +429,7 @@
     "move": "Moderate.",
     "attack": "Shoots out homing Missiles.",
     "summary": "Aggressive Factory wasp that holds a set distance and fires homing Mecha Missiles that knock it backwards.",
-    "notes": "The Mecha Wasp keeps a set distance from its target like the Crab and Hornet, and once close enough it rotates and fires the Mecha Missile attached to its body, applying recoil that launches it away; it can fire from many angles because the missile homes. Legendary and above shoot noticeably faster. At Super and above it gains two special attacks: summoning up to five Ultra Mecha Wasps bound to it (only when fewer than five survive), and a clockwise circling barrage of Ultra Mecha Wasp missiles lasting several seconds.",
+    "notes": "The Mecha Wasp keeps a set distance from its target like the Crab and Hornet, and once close enough it rotates and fires the Mecha Missile attached to its body, applying recoil that launches it away; it can fire from many angles because the missile homes. Legendary and above shoot noticeably faster. At Super and above it gains two special attacks: summoning up to five Ultra Mecha Wasps bound to it (only when fewer than five survive), and a clockwise circling barrage of Ultra Mecha Wasp missiles lasting several seconds. Factory type 11: lock at ±60 degrees to the target, release after 0.3 s at 1000, then steer under thrust 4000 with .992/ms drag. The release frame includes recoil.",
     "rarityGates": [
       {
         "minRarity": "legendary",
@@ -433,7 +446,7 @@
       "duration of the Super circling barrage",
       "cooldown of the summon attack",
       "Aggro center-distance fits are660/780/975/1240/1640/2320 for Common--Mythic; higher tiers use an unmeasured 1.3-per-tier extrapolation.",
-      "Missile steering, launch response, recoil magnitude and movement response remain local reconstruction settings."
+      "The homing target policy, range and the choice of launch side are fits."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Mecha_Wasp.md",
@@ -463,7 +476,7 @@
     "mechanics": {
       "missileHomes": true,
       "homing_missileSpeed": 500,
-      "idleSpeed": 85,
+      "idleSpeed": 50,
       "chaseSpeed": 300,
       "aggroRadius": 660,
       "aggroRadiusRarityScale": 1.3,
@@ -484,7 +497,34 @@
       "summonedMobRarity": "ultra",
       "summonMaxAlive": 5,
       "circlingBarrageMinRarity": "super",
-      "spawnRatePercentFactory": 39.2
+      "spawnRatePercentFactory": 39.2,
+      "aggroRetentionScale": 1.5,
+      "aggroMemorySeconds": 0,
+      "movementResponse": 8,
+      "idleSineAmplitude": 0.5,
+      "idleSineFrequency": 2,
+      "wanderPauseChance": 0,
+      "wanderMinSeconds": 4,
+      "wanderMaxSeconds": 8,
+      "faceMovementDrive": true,
+      "idleSpeedAmplitude": 0.75,
+      "idleSpeedFrequency": 2.875,
+      "standoffIncludesRadii": true,
+      "strafeSwitchSeconds": 2.5,
+      "standoff": 500,
+      "standoffRadiusScale": 1.4,
+      "strafeSpeed": 50,
+      "firstAttackDelay": 0,
+      "missileWindupSeconds": 0.3,
+      "missileHoldSeconds": 0.5,
+      "missileRecoil": 200,
+      "missileLaunchSpeed": 1000,
+      "missileAcceleration": 4000,
+      "homing_missileRange": 1250,
+      "missileRangeIncludesRadii": true,
+      "missileIntervalRarity6": 2.1,
+      "fastFireIntervalScale": 1,
+      "missileIntervalSeconds": 2.1
     },
     "segments": null,
     "family": "wasp"
@@ -601,7 +641,7 @@
       "The native renderer gives laser length350 plus60 times rarity body scale. Collision half-width remains the existing local fallback42; the recording does not calibrate it or the server integration tick",
       "the set orbit distance",
       "laser tick interval",
-      "Aggro center-distance fits are620/770/960/1230/1625/2200 for Common--Mythic; higher tiers use an unmeasured 1.3-per-tier extrapolation. Crab chase336 selects the dominant cohort; observed359/375 cohorts are not separately resolved."
+      "Aggro center-distance fits are 620/770/960/1230/1625/2200 for Common through Mythic. Higher tiers use a 1.3-per-tier extrapolation. Factory movement fits use 337.5 forward and 375 tangentially."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Mecha_Crab.md",
@@ -621,8 +661,8 @@
     "spawns": [],
     "mechanics": {
       "laserDamageType": "lightning",
-      "idleSpeed": 85,
-      "chaseSpeed": 336,
+      "idleSpeed": 50,
+      "chaseSpeed": 337.5,
       "aggroRadius": 620,
       "aggroRadiusRarityScale": 1.3,
       "aggroRadiusRarity1": 770,
@@ -635,7 +675,23 @@
       "orbitsTargetAtFixedDistance": true,
       "orbitDirectionSwitches": true,
       "laserHitsAllVictimsInPath": true,
-      "spawnRatePercentFactory": 19.6
+      "spawnRatePercentFactory": 19.6,
+      "aggroRetentionScale": 1.5,
+      "aggroMemorySeconds": 0,
+      "movementResponse": 8,
+      "idleSineAmplitude": 0.5,
+      "idleSineFrequency": 2,
+      "wanderPauseChance": 0,
+      "wanderMinSeconds": 4,
+      "wanderMaxSeconds": 8,
+      "faceMovementDrive": true,
+      "idleSpeedAmplitude": 0.75,
+      "idleSpeedFrequency": 2.875,
+      "standoffIncludesRadii": true,
+      "strafeSwitchSeconds": 2.5,
+      "standoff": 245,
+      "standoffRadiusScale": 2,
+      "strafeSpeed": 375
     },
     "segments": null,
     "family": "crab"
