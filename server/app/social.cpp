@@ -204,6 +204,33 @@ void Sessions::receive_social(LogicalSession& state, std::uint32_t command,
 
 void Sessions::chat_message(LogicalSession& state, std::string message, std::uint32_t channel,
                             std::string target) {
+  if (guests_.is_admin(state.identity) && message.starts_with("!all ")) {
+    if (!core::valid_message(message)) {
+      social_notice(state, "Message is empty, too long, or contains invalid text.");
+      return;
+    }
+    const auto text = "[ADMIN] " + display_name(state) + ": " + message.substr(5);
+    broadcast_notice(text, {255, 0, 0});
+    return;
+  }
+  if (channel == 5 && guests_.is_admin(state.identity)) {
+    if (!core::valid_message(message)) {
+      social_notice(state, "Message is empty, too long, or contains invalid text.");
+      return;
+    }
+    const auto text = "[ADMIN] " + display_name(state) + ": " + message;
+    broadcast_notice(text, {255, 0, 0});
+    return;
+  }
+  if (state.admin_broadcast && guests_.is_admin(state.identity)) {
+    if (!core::valid_message(message)) {
+      social_notice(state, "Message is empty, too long, or contains invalid text.");
+      return;
+    }
+    const auto text = "[ADMIN] " + display_name(state) + ": " + message;
+    broadcast_notice(text, {255, 0, 0});
+    return;
+  }
   if (!core::valid_message(message)) {
     social_notice(state, "Message is empty, too long, or contains invalid text.");
     return;
@@ -256,7 +283,7 @@ void Sessions::chat_message(LogicalSession& state, std::string message, std::uin
   wire::SocialChat chat;
   chat.channel = channel;
   chat.message = message;
-  chat.sender_name = guests_.is_admin(state.identity) ? "[ADMIN] " + display_name(state) : display_name(state);
+  chat.sender_name = display_name(state);
   chat.sender_account = store::public_account_id(state.identity);
   chat.level = world::level_from_experience(guests_.experience(state.identity));
   if (channel == 3) chat.whisper_target = display_name(*recipients.front());
@@ -445,7 +472,7 @@ void Sessions::chat_command(LogicalSession& state, std::string_view message) {
   const auto [first, rest] = word(arguments);
   const auto fail_arguments = [&] { social_notice(state, "Invalid number of arguments."); };
   if (command == "help") {
-    social_notice(state, "/local /map /global /squad /guild /w <name> <message> /r <message>");
+    social_notice(state, "/local /map /global /squad /guild /w <name> <message> /r <message>  (admin: /global = red server-wide)");
     social_notice(state, "/squad-invite <name> /squad-leave /guild-create <name> <tag> /guild-invite <name>");
     social_notice(state, "/guild-transfer-leader <name> /guild-motd <text> /unblock <name> /unblock-all /print-players");
     return;
@@ -463,6 +490,23 @@ void Sessions::chat_command(LogicalSession& state, std::string_view message) {
   if (command == "reply" || command == "r") {
     if (state.whisper_reply.empty()) social_notice(state, "No whisper to reply to.");
     else chat_message(state, std::string(arguments), 3, state.whisper_reply);
+    return;
+  }
+  if (command == "admin") {
+    if (!guests_.is_admin(state.identity)) {
+      social_notice(state, "Unknown command.");
+      return;
+    }
+    if (!arguments.empty()) {
+      const auto text = "[ADMIN] " + display_name(state) + ": " + std::string(arguments);
+      const auto recipients = broadcast_notice(text, {255, 0, 0});
+      social_notice(state, "Broadcast sent to " + std::to_string(recipients) + " players.");
+      return;
+    }
+    state.admin_broadcast = !state.admin_broadcast;
+    social_notice(state, state.admin_broadcast
+                             ? "Admin broadcast ON: chat lines now reach every player."
+                             : "Admin broadcast OFF: back to nearby chat.");
     return;
   }
   if (command == "squad-create") {

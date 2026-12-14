@@ -100,6 +100,13 @@ function renderUsers() {
         value.toLowerCase().includes(query),
       ),
   );
+  // ops: online-first - put players that are online at the top
+  filtered.sort((a, b) => {
+    const ao = a.online ? 1 : 0;
+    const bo = b.online ? 1 : 0;
+    if (ao !== bo) return bo - ao;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
   $('total-count').textContent = state.users.length;
   $('online-count').textContent = state.users.filter((user) => user.online).length;
   $('users').replaceChildren();
