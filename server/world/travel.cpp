@@ -122,6 +122,17 @@ std::optional<TransferPlayer> WorldInstance::transfer_snapshot(core::AccountId a
   if (const auto ready = second_chance_ready_.find(account); ready != second_chance_ready_.end()) {
     result.second_chance_remaining = std::max(0.0, ready->second - elapsed_);
   }
+  result.undead_remaining = std::max(0.0, value->status.undead_until - elapsed_);
+  result.undead_duration = value->status.undead_duration;
+  result.undead_unrevivable = value->status.undead_unrevivable;
+  result.undead_slot = value->status.undead_slot;
+  if (const auto until = unrevivable_until_.find(account); until != unrevivable_until_.end()) {
+    result.unrevivable_remaining = std::max(0.0, until->second - elapsed_);
+  }
+  if (const auto duration = unrevivable_duration_.find(account);
+      duration != unrevivable_duration_.end()) {
+    result.unrevivable_duration = duration->second;
+  }
   if (const auto* progress = checkpoint_progress(account)) {
     result.checkpoint = *progress;
   }
@@ -164,15 +175,25 @@ bool WorldInstance::detach_transfer(core::AccountId account, core::LifeId expect
   }
   remove_owned_entities(expected_life);
   remove_orphans();
+  unrevivable_until_.erase(account);
+  unrevivable_duration_.erase(account);
   record("transfer-detached", {}, expected_life, map_->spawn_point());
   interest_index_state_ = InterestIndex::unavailable;
   return true;
 }
 
 bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 position) {
+  const auto valid_timer = [](double remaining, double duration) {
+    return std::isfinite(remaining) && std::isfinite(duration) && remaining >= 0 &&
+           duration >= remaining;
+  };
   if (!incoming.connection.valid() || !incoming.life.valid() || !(incoming.health > 0) ||
       !std::isfinite(incoming.health) || !std::isfinite(incoming.max_health) ||
       !std::isfinite(incoming.mana) || incoming.mana < 0 ||
+      !valid_timer(incoming.undead_remaining, incoming.undead_duration) ||
+      !valid_timer(incoming.unrevivable_remaining, incoming.unrevivable_duration) ||
+      !std::isfinite(incoming.undead_unrevivable) || incoming.undead_unrevivable < 0 ||
+      (incoming.undead_slot && *incoming.undead_slot >= active_loadout_slots) ||
       !can_receive_transfer(incoming.account, position)) {
     return false;
   }
@@ -212,6 +233,19 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
   value.owner = incoming.account;
   value.owner_life = result.life;
   value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
+  if (incoming.undead_remaining > 0) {
+    value.status.undead_until = elapsed_ + incoming.undead_remaining;
+    value.status.undead_duration = incoming.undead_duration;
+    value.status.undead_unrevivable = incoming.undead_unrevivable;
+    value.status.undead_slot = incoming.undead_slot;
+  }
+  if (incoming.unrevivable_remaining > 0) {
+    unrevivable_until_[incoming.account] = elapsed_ + incoming.unrevivable_remaining;
+    unrevivable_duration_[incoming.account] = incoming.unrevivable_duration;
+  } else {
+    unrevivable_until_.erase(incoming.account);
+    unrevivable_duration_.erase(incoming.account);
+  }
   profiles_[result.body] = std::move(value);
   mana_[result.life] = incoming.mana;
   equip_initial_petals(result.life);

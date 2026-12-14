@@ -1,6 +1,7 @@
 #include "world/world_instance.hpp"
 
 #include "world/combat_math.hpp"
+#include "world/petals/action.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +30,36 @@ void WorldInstance::enqueue_loadout(core::AccountId account, const Loadout& load
 
 TalentEffects WorldInstance::talent_stats(core::AccountId account) const {
   const auto found = talents_.find(account);
-  return found == talents_.end() ? TalentEffects{} : talent_effects(found->second);
+  auto result = found == talents_.end() ? TalentEffects{} : talent_effects(found->second);
+  if (const auto locked = locked_bandage_slot(account)) {
+    result.slots = std::max(result.slots, *locked + 1);
+  }
+  return result;
+}
+
+std::optional<std::size_t> WorldInstance::locked_bandage_slot(core::AccountId account) const {
+  const auto* player = players_.find_account(account);
+  const auto* flower = player ? profile(player->body) : nullptr;
+  if (player && player->phase == sim::PlayerPhase::alive && flower &&
+      flower->status.undead_until > 0 && flower->status.undead_slot &&
+      *flower->status.undead_slot < active_loadout_slots) {
+    return flower->status.undead_slot;
+  }
+  return {};
+}
+
+void WorldInstance::resize_loadout(core::AccountId account, std::size_t before,
+                                   std::size_t after) {
+  const auto found = loadouts_.find(account);
+  if (before == after || found == loadouts_.end()) {
+    return;
+  }
+  Loadout next{};
+  for (std::size_t index = 0; index < std::min(before, after); ++index) {
+    next[index] = found->second[index];
+    next[after + index] = found->second[before + index];
+  }
+  found->second = next;
 }
 
 const TalentSet& WorldInstance::player_talents(core::AccountId account) const {
@@ -66,10 +96,7 @@ unsigned WorldInstance::petal_copies(core::LifeId life, Petal kind, Rarity rarit
                                      std::size_t index) const {
   const auto& definition = petal_definition(kind);
   const auto& rules = definition.rarities[rarity];
-  const unsigned original =
-      kind == Petal::mjolnir && rarity == Rarity::unique ? 1
-      : rules ? static_cast<unsigned>(std::max(1.0, rules->num_copies.value_or(1)))
-              : 1;
+  const unsigned original = natural_petal_copies(kind, rarity, rules ? &*rules : nullptr);
   const auto* player = players_.find_life(life);
   const auto talent = player ? talent_stats(player->account) : TalentEffects{};
   unsigned copies = original;
@@ -299,9 +326,9 @@ void WorldInstance::space_equipped_petals(core::LifeId life, double phase, bool 
   std::size_t orbit_positions = 0;
   for (const auto& [index, slots] : equipped) {
     (void)index;
-    const bool separate = slots.front()->kind == Petal::light ||
-                          slots.front()->kind == Petal::ant_egg ||
-                          slots.front()->kind == Petal::pollen;
+    const auto& slot = *slots.front();
+    const bool separate =
+        separate_orbit_copies(slot.kind, slot.rarity, definition_for_rarity(slot.kind, slot.rarity));
     orbit_positions += separate ? slots.size() : 1;
   }
   const auto yin_yangs =
@@ -320,9 +347,9 @@ void WorldInstance::space_equipped_petals(core::LifeId life, double phase, bool 
       std::size_t orbit_index = 0;
       for (const auto& [index, slots] : equipped) {
         (void)index;
-        const bool separate = slots.front()->kind == Petal::light ||
-                              slots.front()->kind == Petal::ant_egg ||
-                              slots.front()->kind == Petal::pollen;
+        const auto& first = *slots.front();
+        const bool separate = separate_orbit_copies(
+            first.kind, first.rarity, definition_for_rarity(first.kind, first.rarity));
         for (const auto* slot : slots) {
           if (!slot->entering_orbit && (!require_body || store_.find(slot->entity))) {
             initial_phase = slot->phase - step * static_cast<double>(orbit_index % columns);
@@ -348,9 +375,9 @@ void WorldInstance::space_equipped_petals(core::LifeId life, double phase, bool 
   std::size_t orbit_index = 0;
   for (auto& [index, slots] : equipped) {
     (void)index;
-    const bool separate = slots.front()->kind == Petal::light ||
-                          slots.front()->kind == Petal::ant_egg ||
-                          slots.front()->kind == Petal::pollen;
+    const auto& first = *slots.front();
+    const bool separate = separate_orbit_copies(
+        first.kind, first.rarity, definition_for_rarity(first.kind, first.rarity));
     for (auto* slot : slots) {
       slot->phase =
           std::fmod(initial_phase + step * static_cast<double>(orbit_index % columns), tau);
@@ -373,7 +400,11 @@ void WorldInstance::apply_pending_talents() {
     if (talents_[account] == talents) {
       continue;
     }
+    const auto previous_slots = talent_stats(account).slots;
     talents_[account] = talents;
+    if (locked_bandage_slot(account)) {
+      resize_loadout(account, previous_slots, talent_stats(account).slots);
+    }
     if (const auto* player = players_.find_account(account);
         player && player->phase == sim::PlayerPhase::alive) {
       const auto life = player->life;
@@ -437,6 +468,12 @@ void WorldInstance::apply_pending_loadouts() {
   // Apply committed account loadouts at a tick boundary; unchanged slots keep
   // their health/reload timers, so swapping cannot heal unrelated petals.
   for (const auto& [account, next] : pending_loadouts_) {
+    if (const auto locked = locked_bandage_slot(account)) {
+      const auto previous = initial_loadout(account);
+      if (next[*locked] != previous[*locked]) {
+        continue;
+      }
+    }
     const auto* player = players_.find_account(account);
     const auto* body = player ? store_.find(player->body) : nullptr;
     if (player && body && player->phase == sim::PlayerPhase::alive) {

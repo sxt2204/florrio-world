@@ -435,7 +435,7 @@ Result Session::tick_projection(const store::PublishProfiles& profiles, bool& ne
   }
   const auto& profile = profiles.at(state_->identity);
   state_->profile_version = profile.version;
-  state_->squad_accounts = sessions_.reward_squad(state_->account);
+  state_->squad_accounts = sessions_.squad_map_members(*state_);
   state_->guild_accounts = sessions_.guild_map_members(*state_, profile.guild.get());
   if (state_->publisher_connection != connection_) {
     return resume_world();
@@ -528,11 +528,13 @@ void Sessions::publish(std::span<Publication> batch) {
     }
     try {
       session.sync_world();
+      session.settle_equipment_slots();
       accounts.push_back(session.state_->identity);
     } catch (...) {
       item.error = std::current_exception();
     }
   }
+  reconcile_squads();
   store::PublishProfiles profiles;
   const auto read_start = TimingWindow::Clock::now();
   try {

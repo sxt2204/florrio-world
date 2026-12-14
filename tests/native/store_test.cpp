@@ -142,8 +142,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 23 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 23 &&
+  require(inspect.scalar("PRAGMA user_version") == 25 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 25 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -166,6 +166,8 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
   Database control(path);
   control.execute("DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
                   "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
+                  "ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                  "ALTER TABLE world_progress DROP COLUMN selected_map;"
                   "DELETE FROM schema_migrations WHERE version>=22; PRAGMA user_version=21;");
   Guests guests(path);
   const auto migrated = guests.pending_pickups(first);
@@ -679,15 +681,16 @@ void world_progress_restart(const std::filesystem::path& path) {
     token = guests.identify("").token;
     require(!guests.world_progress(token) && guests.visited_maps(token).empty(),
             "Fresh account has no fabricated checkpoint or visited map");
-    guests.save_world_progress(token, {"desert", "garden", "garden/10/161", 10, 123, 2, true});
+    guests.save_world_progress(token, {"desert", "garden", "garden/10/161", 10, 123, 2, true, "garden"});
     const auto before = guests.profile_version(token);
     guests.save_world_progress(token, {"factory", "garden", "garden/10/161", 10, 123, 3, true});
     require(guests.profile_version(token) == before + 1 && guests.pickup_count() == 0 &&
                 guests.visited_maps(token) == std::vector<std::string>{"desert", "factory"},
             "A first map visit must refresh the profile without minting an economic result");
     guests.save_world_progress(token, {"factory", "garden", "garden/10/161", 10, 124, 4, true});
-    require(guests.profile_version(token) == before + 1,
-            "Checkpoint updates in an already visited map must not repeatedly refresh the profile");
+    require(guests.profile_version(token) == before + 1 &&
+                guests.world_progress(token)->selected_map == "garden",
+            "Checkpoint updates must preserve the selected main map without refreshing the profile");
     Database fault(path);
     fault.execute(
         "CREATE TRIGGER fail_world_progress BEFORE UPDATE ON world_progress BEGIN SELECT RAISE(ABORT,'injected'); END;");
@@ -706,8 +709,28 @@ void world_progress_restart(const std::filesystem::path& path) {
   const auto restored = reopened.world_progress(token);
   require(restored && restored->map_id == "factory" && restored->checkpoint_map == "garden" &&
               restored->checkpoint_id == "garden/10/161" && restored->death_count == 4 &&
+              restored->selected_map == "garden" &&
               reopened.visited_maps(token) == std::vector<std::string>{"desert", "factory"},
-          "Map ownership and checkpoint identity must survive database restart");
+          "Map ownership, selected main map and checkpoint identity must survive database restart");
+}
+
+void selected_map_migration(const std::filesystem::path& path) {
+  std::string token;
+  {
+    florr::store::Guests guests(path);
+    token = guests.identify("").token;
+    guests.save_world_progress(token, {"desert", "", "", 0, 0, 0, true, "garden"});
+  }
+  {
+    Database old(path);
+    old.execute("ALTER TABLE world_progress DROP COLUMN selected_map;"
+                "ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                "DELETE FROM schema_migrations WHERE version>=24; PRAGMA user_version=23;");
+  }
+  florr::store::Guests migrated(path);
+  require(migrated.world_progress(token)->selected_map == "desert" &&
+              migrated.visited_maps(token) == std::vector<std::string>{"desert"},
+          "Existing map progress must seed the initial home selection without unlocking maps");
 }
 
 void saved_loadouts(const std::filesystem::path& path) {
@@ -926,7 +949,9 @@ void native_preferences_migration(const std::filesystem::path& path) {
   {
     Database old(path);
     old.execute("DROP TABLE player_setting_fields;"
-                "DELETE FROM schema_migrations WHERE version=23; PRAGMA user_version=22;");
+                "ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                "ALTER TABLE world_progress DROP COLUMN selected_map;"
+                "DELETE FROM schema_migrations WHERE version>=23; PRAGMA user_version=22;");
   }
   florr::store::Guests migrated(path);
   const auto settings = migrated.settings(token);
@@ -940,7 +965,7 @@ void native_preferences_migration(const std::filesystem::path& path) {
               migrated.settings(token).hide_other_petals,
           "Schema 22 upgrades preserve old preferences and enable raw native settings");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 23 &&
+  require(inspect.scalar("PRAGMA user_version") == 25 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=23") == 1,
           "Native settings migration commits its version and checksum once");
 }
@@ -957,6 +982,8 @@ void visited_maps_migration(const std::filesystem::path& path) {
     old.execute(
         "DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
         "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
+        "ALTER TABLE profiles DROP COLUMN equipment_slots;"
+        "ALTER TABLE world_progress DROP COLUMN selected_map;"
         "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
         "DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
         "ALTER TABLE guests DROP COLUMN is_admin;"
@@ -976,7 +1003,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 23 &&
+  require(inspect.scalar("PRAGMA user_version") == 25 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -1040,6 +1067,80 @@ void talent_transactions(const std::filesystem::path& path) {
           "Reset is free, durable and idempotent");
 }
 
+void deferred_equipment_slots(const std::filesystem::path& path) {
+  using namespace florr::store;
+  std::string token;
+  {
+    Guests guests(path);
+    token = guests.identify("").token;
+    Database control(path);
+    control.execute("UPDATE profiles SET experience=9007199254740991");
+    for (std::uint32_t id = 7; id <= 11; ++id) {
+      require(guests.change_talents(token, "slots-" + std::to_string(id), id).committed,
+              "Cannot prepare Bandage layout");
+    }
+    require(guests.pickup(token, "bandage", 103, 4).committed &&
+                guests.change_equipment(token, "free-basic",
+                                        equipment_operation::unequip_to_inventory,
+                                        {{0, 1, 0}}).committed &&
+                guests.change_equipment(token, "bandage-slot",
+                                        equipment_operation::equip_from_inventory,
+                                        {{7, 103, 4}}).committed &&
+                guests.change_equipment(token, "reserve-rose",
+                                        equipment_operation::assign_secondary,
+                                        {{10, 5, 0}}).committed,
+            "Cannot prepare locked primary and reserve slots");
+    require(guests.change_talents(token, "locked-reset", std::nullopt, true, 8).committed &&
+                guests.talents(token).empty() && guests.equipment_slots(token) == 8 &&
+                guests.equipment(token).back() == EquipmentEntry{8, 5, 0} &&
+                std::ranges::any_of(guests.equipment(token), [](const auto& item) {
+                  return item == EquipmentEntry{7, 103, 4};
+                }),
+            "Refunds must retain the locked slot and correctly reindex reserves");
+    require(guests.change_talents(token, "locked-again", std::nullopt, true, 8).committed &&
+                guests.equipment(token).back() == EquipmentEntry{8, 5, 0} &&
+                guests.change_equipment(token, "remaining-reserve",
+                                        equipment_operation::assign_secondary,
+                                        {{9, 1, 0}}).committed,
+            "Repeated refunds and reserve edits must use the effective layout width");
+  }
+  Guests reopened(path);
+  require(reopened.equipment_slots(token) == 8 &&
+              reopened.equipment(token).back() == EquipmentEntry{9, 1, 0},
+          "A restart must retain the deferred layout's unambiguous reserve indexes");
+  const auto before = reopened.profile_version(token);
+  require(reopened.settle_equipment_slots(token) && reopened.equipment_slots(token) == 5 &&
+              reopened.equipment(token).back() == EquipmentEntry{6, 1, 0} &&
+              std::ranges::any_of(reopened.equipment(token), [](const auto& item) {
+                return item == EquipmentEntry{5, 5, 0};
+              }) &&
+              !reopened.settle_equipment_slots(token) &&
+              reopened.profile_version(token) == before + 1,
+          "Ending the run completes the shrink once without moving reserves into primary slots");
+}
+
+void equipment_slots_migration(const std::filesystem::path& path) {
+  using namespace florr::store;
+  std::string token;
+  {
+    Guests guests(path);
+    token = guests.identify("").token;
+    Database control(path);
+    control.execute("UPDATE profiles SET experience=9007199254740991");
+    require(guests.change_talents(token, "slot-six", 7).committed &&
+                guests.change_equipment(token, "reserve",
+                                        equipment_operation::assign_secondary, {{6, 5, 0}}).committed,
+            "Cannot prepare pre-layout migration");
+    control.execute("ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                    "DELETE FROM schema_migrations WHERE version=25; PRAGMA user_version=24;");
+  }
+  Guests migrated(path);
+  require(migrated.equipment_slots(token) == 6 &&
+              migrated.equipment(token).back() == EquipmentEntry{6, 5, 0} &&
+              !migrated.settle_equipment_slots(token),
+          "Migration must infer existing layout widths without changing saved equipment");
+}
+
 int main() {
   try {
     TemporaryDirectory temporary;
@@ -1051,6 +1152,7 @@ int main() {
     starter_for_existing_accounts(temporary.path / "starter.sqlite");
     migrations(temporary.path / "migration.sqlite");
     world_progress_restart(temporary.path / "world-progress.sqlite");
+    selected_map_migration(temporary.path / "selected-map-migration.sqlite");
     visited_maps_migration(temporary.path / "visited-migration.sqlite");
     saved_loadouts(temporary.path / "saved-loadouts.sqlite");
     native_preferences(temporary.path / "native-settings.sqlite");
@@ -1060,6 +1162,8 @@ int main() {
     batch_crafting(temporary.path / "batch-craft.sqlite");
     concurrent_crafting(temporary.path / "craft-race.sqlite");
     talent_transactions(temporary.path / "talents.sqlite");
+    deferred_equipment_slots(temporary.path / "deferred-slots.sqlite");
+    equipment_slots_migration(temporary.path / "slot-migration.sqlite");
     std::cout
         << "Guest identity, pickup transactions, concurrency, rollback, restart and migrations passed\n";
   } catch (const std::exception& error) {

@@ -104,8 +104,9 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
   `activation_seconds`（A+B 中的 B）；`on_hit` / `on_break` / `on_death` 由对应事件驱动。
 * **弹道**：`projectile` / `multi_projectile` / `bouncing_projectile` 生成真实的 `projectile` 实体，
   继承伤害、穿透、弹跳、链电、毒、追踪与击退载荷；`web` 在飞行结束处生成地面蛛网。
-* **治疗**：`heal_burst`（Rose/Dahlia）等待 catalog 激活时间，再寻向受伤花朵并在接触时治疗，优先使用者；
-  `heal_aura`（Leaf/Starfish/Monstera/Totem/Yucca）按秒治疗半径内受伤的花。
+* **治疗**：`heal_burst`（Rose/Dahlia）等待 catalog 激活时间，再寻向可接受治疗的花朵并在接触时治疗，优先使用者；
+  `heal_aura`（Leaf/Starfish/Monstera/Totem/Yucca）按秒治疗半径内可接受治疗的花。
+  活跃 Amulet 可将满血后的治疗转换为护盾；死亡或 Undead 花朵不接受治疗与护盾。
 * **召唤**：Ant Egg / Beetle Egg / Stick / Pharaoh's Crown 等生成带 `owner` 的友方怪物，
   每个装备槽的每颗花瓣分别记录自己的召唤物。两种 Egg 每次破壳生成一只；召唤物存活时占住原蛋的位置，
   不开始装填，也不补出新蛋；死亡后才按当前 Reload 倍率开始该颗蛋的完整装填。
@@ -114,8 +115,13 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
   禁用（含 psionic）、撤下、Mimic 改变复制对象或天赋移除花瓣实例时，删除对应实例的召唤物。
   召唤物死亡保留死亡事件，但不结算野生怪物的掉落和击杀奖励。
 * **位移**：Bubble 在防御时把花朝花瓣朝向的反方向弹开；Shovel 在防御时钻地 2 s（无敌）。
-* **死亡交互**：`explode_on_break`（Broccoli/Coral）碎裂成子弹；`revive`（Yggdrasil）在死亡前原地复活；
-  `undead`（Bandage）把致命伤延迟为 0 血不死状态并减免 75% 身体伤害；
+  钻地只抑制普通花瓣；原客户端标记 `isPassive` 的装饰性花瓣保持就绪、外观和功能，
+  包括 Corruption、Bandage。地图禁用区域和怪物 Disable 仍按各自规则生效。
+* **死亡交互**：`explode_on_break`（Broccoli/Coral）碎裂成子弹；`revive`（Yggdrasil）装填完成后飞向同图可复活尸体，
+  贴住后开始激活计时，随后满血复活并给予 5 s 保护和对应 rarity 的禁止复活时长；
+  `undead`（Bandage）在 Second Chance 之后处理致命伤，使花朵保持 1 HP、可行动且不再受伤，
+  期间无法治疗或加盾，造成的身体伤害减少 75%，伤害不增加掉落贡献，到期死亡并禁止复活 30 s；
+  两者使用原客户端状态图标，字段和录像依据见 [Pyramid](recording/pyramid-revival.md)；
   `teleport`（Ankh）把花瓣放在地面，销毁时把花传送回锚点。
 
 ## 5. LOCAL-CHOICE 参数

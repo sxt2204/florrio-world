@@ -56,6 +56,10 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                                                 talent.second_chance_seconds > 0
                                             ? std::max(0.0, ready->second - elapsed_)
                                             : 0;
+  const auto unrevivable = unrevivable_until_.find(value->owner);
+  const auto unrevivable_duration = unrevivable_duration_.find(value->owner);
+  const bool bandage_effect = value->status.undead(elapsed_) ||
+                              (!body->alive && value->status.undead_duration > 0);
   return WorldEntityView{
       body->id,
       body->life,
@@ -86,6 +90,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       value->status.shield,
       value->native_web,
       static_cast<std::uint16_t>((value->status.poisoned(elapsed_) ? 1 : 0) |
+                                 (bandage_effect ? 20 : 0) |
                                  (underground ? 8 : 0) | (invulnerable ? 32 : 0)),
       attached,
       value->projectile_offset,
@@ -109,7 +114,11 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                                     : 0),
       player ? petal_rotation_speed(body->life) : 0,
       static_cast<std::uint8_t>((value->owner.valid() ? 1 : 0) |
-                                (value->mob == Mob::barrel && brain && brain->aura_open ? 2 : 0))};
+                                (value->mob == Mob::barrel && brain && brain->aura_open ? 2 : 0)),
+      std::max(0.0, value->status.undead_until - elapsed_),
+      value->status.undead_duration,
+      unrevivable != unrevivable_until_.end() ? std::max(0.0, unrevivable->second - elapsed_) : 0,
+      unrevivable_duration != unrevivable_duration_.end() ? unrevivable_duration->second : 0};
 }
 
 std::vector<PetalStateView> WorldInstance::petal_states() const {
@@ -124,17 +133,22 @@ std::vector<PetalStateView> WorldInstance::petal_states() const {
 std::array<PetalSlotStatus, active_loadout_slots>
 WorldInstance::petal_slot_status(core::LifeId life) const {
   std::array<PetalSlotStatus, active_loadout_slots> status{};
+  if (const auto* player = players_.find_life(life)) {
+    if (const auto locked = locked_bandage_slot(player->account)) {
+      status[*locked].locked = true;
+    }
+  }
   if (const auto blocked = psionic_slots_.find(life); blocked != psionic_slots_.end()) {
     status[blocked->second.index].disabled = true;
   }
   std::array<unsigned, active_loadout_slots> egg_copies{};
   const auto* root = active_root(life);
-  const bool suppressed = petals_disabled(life);
   for (const auto& slot : petal_slots_) {
     if (slot.owner_life != life || slot.loadout_slot >= status.size()) {
       continue;
     }
     auto& current = status[slot.loadout_slot];
+    const bool suppressed = petals_disabled(life, slot.kind);
     if (slot.copy_index < current.petals.size()) {
       current.petals[slot.copy_index] = slot.entity;
     }

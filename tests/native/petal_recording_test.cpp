@@ -512,6 +512,74 @@ void equipment_and_talent_changes_preserve_phase() {
         "re-spacing an entirely recharging loadout preserves a surviving slot's phase");
 }
 
+void duplicator_single_petals_use_separate_orbit_positions() {
+  constexpr double tau = 2 * std::numbers::pi;
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::basic, w::Rarity::common};
+  loadout[1] = {w::Petal::rock, w::Rarity::common};
+  loadout[2] = {w::Petal::stinger, w::Rarity::mythic};
+  auto world = make_world(loadout);
+  auto rules = world->combat_rules();
+  rules.orbit_speed = .001;
+  world->set_combat_rules(rules);
+  world->enqueue_talents(core::AccountId(1), {85, 90, 91});
+  world->step(.01);
+  const auto states = world->petal_states();
+  std::vector<double> basic, stinger;
+  double rock = 0;
+  for (const auto& slot : states) {
+    if (slot.loadout_slot == 0) basic.push_back(slot.phase);
+    if (slot.loadout_slot == 1) rock = slot.phase;
+    if (slot.loadout_slot == 2) stinger.push_back(slot.phase);
+  }
+  check(basic.size() == 2 && stinger.size() == 5,
+        "Duplicator adds one natural single Basic and two clustered Mythic Stingers");
+  if (basic.size() != 2 || stinger.size() != 5) return;
+  const auto gap = [&](double from, double to) {
+    return std::fmod(to - from + tau, tau);
+  };
+  check(near(gap(basic[0], basic[1]), tau / 4) &&
+            near(gap(basic[1], rock), tau / 4) &&
+            near(gap(rock, stinger.front()), tau / 4) &&
+            near(gap(stinger.front(), basic[0]), tau / 4),
+        "Duplicator's single-petal copies take the same orbit interval as other slots");
+  check(std::ranges::all_of(stinger, [&](double phase) {
+          return near(std::remainder(phase - stinger.front(), tau), 0);
+        }), "naturally multi-part Stingers retain their shared orbit position");
+  steps(*world, 65);
+  const auto center = world->bodies().find(player(*world).body)->position;
+  for (const auto& slot : world->petal_states()) {
+    if (slot.loadout_slot != 0) continue;
+    auto* body = world->bodies().find(slot.entity);
+    check(body != nullptr, "Duplicator's separate Basic copies complete their recharge");
+    if (!body) continue;
+    body->position = center;
+    world->profile(slot.entity)->orbit_velocity = {};
+  }
+  world->step(.05);
+  for (const auto& slot : world->petal_states()) {
+    if (slot.loadout_slot != 0 || !world->bodies().find(slot.entity)) continue;
+    const auto direction = core::normalized_or(
+        world->bodies().find(slot.entity)->position - center, {}, 1e-9);
+    check((direction - core::Vec2{std::cos(slot.phase), std::sin(slot.phase)}).length() < 1e-6,
+          "Duplicator's separated Basic copies use ordinary orbit targets without cluster offsets");
+  }
+
+  loadout = {};
+  loadout[0] = {w::Petal::mjolnir, w::Rarity::unique};
+  loadout[1] = {w::Petal::rock, w::Rarity::common};
+  auto hammer = make_world(loadout);
+  hammer->enqueue_talents(core::AccountId(1), {85, 90, 91, 92});
+  hammer->step(.01);
+  std::vector<double> hammers;
+  for (const auto& slot : hammer->petal_states()) {
+    if (slot.loadout_slot == 0) hammers.push_back(slot.phase);
+  }
+  check(hammers.size() == 2 &&
+            near(gap(hammers.front(), hammers.back()), tau / 3),
+        "Unique Mjolnir uses its single hammer count rather than inherited Fragment copies");
+}
+
 void simultaneous_buttons_activate_petals() {
   for (const auto kind : {w::Petal::missile, w::Petal::ankh, w::Petal::bubble, w::Petal::web}) {
     auto world = make_world();
@@ -707,6 +775,64 @@ void leaf_rate_and_owner() {
     check(!world->profile(leaf) && near(world->profile(body)->health, 10 + .5 *
                attribute(w::Petal::leaf, rarity, "heal_per_second")),
           "Leaf keeps healing once at its exported rate throughout recharge");
+  }
+}
+
+void amulet_heals_at_full_health() {
+  for (const auto kind : {w::Petal::leaf, w::Petal::yucca, w::Petal::monstera,
+                         w::Petal::rose, w::Petal::dahlia, w::Petal::starfish}) {
+    w::Loadout loadout{};
+    loadout[0] = {kind, w::Rarity::common};
+    loadout[1] = {w::Petal::amulet, w::Rarity::common};
+    auto world = make_world(loadout);
+    const auto flower = player(*world).body;
+    if (kind == w::Petal::yucca) action(*world, 1, sim::input_defend_bit);
+    steps(*world, 80);
+    const auto* owner = world->profile(flower);
+    check(near(owner->health, owner->max_health) &&
+              (kind == w::Petal::starfish ? near(owner->status.shield, 0)
+                                        : owner->status.shield > 0),
+          kind == w::Petal::starfish
+              ? "Starfish's health threshold still prevents full-health Amulet shielding"
+              : "full-health healing grants Amulet shields for " + std::string(w::petal_sid(kind)));
+  }
+
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::leaf, w::Rarity::common};
+  loadout[1] = {w::Petal::amulet, w::Rarity::common};
+  auto world = make_world(loadout);
+  const auto flower = player(*world).body;
+  core::EntityId amulet;
+  for (const auto& slot : world->petal_states()) {
+    if (slot.loadout_slot == 1) amulet = slot.entity;
+  }
+  world->profile(amulet)->health = 0;
+  world->profile(flower)->status.shield = 0;
+  world->profile(flower)->status.shield_max = 0;
+  steps(*world, 10);
+  check(near(world->profile(flower)->status.shield, 0) &&
+            near(world->player_stats(player(*world).life).shield_conversion, 0),
+        "a broken Amulet cannot convert full-health healing during recharge");
+  steps(*world, 40);
+  check(world->profile(flower)->status.shield > 0,
+        "Amulet resumes overheal conversion after its own recharge");
+
+  for (const auto kind : {w::Petal::rose, w::Petal::dahlia, w::Petal::monstera}) {
+    loadout = {};
+    loadout[0] = {kind, w::Rarity::common};
+    auto allies = make_world(loadout);
+    w::Loadout ally_loadout{};
+    ally_loadout[0] = {w::Petal::amulet, w::Rarity::common};
+    allies->enqueue_loadout(core::AccountId(2), ally_loadout);
+    allies->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+    allies->step(.05);
+    const auto ally = allies->players().find_account(core::AccountId(2))->body;
+    allies->bodies().find(ally)->position =
+        allies->bodies().find(player(*allies).body)->position + core::Vec2{100, 0};
+    steps(*allies, 100);
+    check(allies->profile(ally)->status.shield > 0 &&
+              near(allies->profile(player(*allies).body)->status.shield, 0),
+          "ally healing uses the recipient's Amulet for " + std::string(w::petal_sid(kind)));
   }
 }
 
@@ -1012,13 +1138,16 @@ void disabling_resets_petals_without_break_effects() {
   world->profile(flower)->status.burrow_until = world->elapsed() + 10;
   steps(*world, 60);
   const auto status = world->petal_slot_status(life);
-  check(std::all_of(status.begin(), status.begin() + 5,
-                    [](const auto& slot) { return !slot.disabled && near(slot.recharge_progress, 0); }),
-        "burrowing darkens every equipped petal without the special-attack cross");
-  check(near(world->player_stats(life).size_delta, 0) &&
+  for (std::size_t index = 0; index < 5; ++index) {
+    check(!status[index].disabled &&
+              near(status[index].recharge_progress, index == 1 ? 1 : 0),
+          "burrowing darkens ordinary petals while leaving decorative Air ready");
+  }
+  check(near(world->player_stats(life).size_delta,
+             attribute(w::Petal::air, w::Rarity::common, "flower_radius")) &&
             near(world->player_stats(life).pickup_bonus, 0) &&
             near(world->player_stats(life).armor, 0),
-        "disabled wearables and orbiting petals supply no flower bonuses");
+        "burrowing retains Air's size while suppressing ordinary petal bonuses");
   check(std::none_of(world->events().begin(), world->events().end(),
                      [](const auto& event) { return event.type == "petal-summon"; }),
         "disabling an Egg does not count as breaking or hatching it");
@@ -1405,6 +1534,72 @@ void shell_shield_and_shovel_burrow() {
   waiting->step(.05);
   check(waiting->profile(player(*waiting).body)->status.burrow_until > waiting->elapsed(),
         "holding defend burrows on the same tick Shovel's real cooldown completes");
+}
+
+void shovel_preserves_decorative_petals() {
+  unsigned checked = 0;
+  for (const auto& definition : catalog()->petals()) {
+    if (!definition.passive) continue;
+    ++checked;
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::shovel, w::Rarity::common};
+    loadout[1] = {definition.kind, w::Rarity::common};
+    loadout[2] = {w::Petal::basic, w::Rarity::common};
+    auto world = make_world(loadout);
+    auto control = make_world(loadout);
+    const auto life = player(*world).life;
+    const auto body = player(*world).body;
+    const auto initial = world->petal_states()[1];
+    const auto flower = *world->profile(body);
+    const auto before = world->player_stats(life);
+    const auto appearance = world->view(body)->appearance_flags;
+    const auto retained = [&] {
+      const auto current = world->petal_states()[1];
+      const auto expected = control->petal_states()[1];
+      const auto* petal = world->profile(current.entity);
+      const auto status = world->petal_slot_status(life)[1];
+      const auto expected_status = control->petal_slot_status(player(*control).life)[1];
+      // A Crown can consume and recharge normally while its wearer is buried.
+      check(current.entity.valid() == expected.entity.valid() &&
+                (!current.entity.valid() || (petal && !petal->orbit)) &&
+                near(current.reload_remaining, expected.reload_remaining) &&
+                near(current.phase, initial.phase) && !status.disabled &&
+                near(status.recharge_progress, expected_status.recharge_progress),
+            std::string(w::petal_sid(definition.kind)) +
+                " keeps its ordinary readiness and lifecycle through Shovel burrowing");
+      const auto after = world->player_stats(life);
+      check(near(after.vision_delta, before.vision_delta) &&
+                near(after.size_delta, before.size_delta) &&
+                near(after.body_damage, before.body_damage) &&
+                near(after.attack_range_bonus, before.attack_range_bonus) &&
+                near(after.collision_resistance, before.collision_resistance) &&
+                near(after.damage_multiplier, before.damage_multiplier) &&
+                near(world->profile(body)->max_health, flower.max_health) &&
+                near(world->profile(body)->radius, flower.radius) &&
+                world->view(body)->appearance_flags == appearance,
+            definition.name + " retains its stats and native face decoration");
+    };
+    retained();
+    action(*world, 1, sim::input_defend_bit);
+    world->step(.05);
+    control->step(.05);
+    check(world->profile(body)->status.burrow_until > world->elapsed(),
+          definition.name + " fixture activates a real Shovel");
+    retained();
+    action(*world, 2, 0);
+    steps(*world, 20);
+    steps(*control, 20);
+    retained();
+    check(!world->petal_states()[2].entity.valid() &&
+              near(world->petal_slot_status(life)[2].recharge_progress, 0),
+          "Shovel still suppresses ordinary petals while decorations remain active");
+    steps(*world, 22);
+    steps(*control, 22);
+    check(world->profile(body)->status.burrow_until <= world->elapsed(),
+          "Shovel emergence occurs after its actual duration");
+    retained();
+  }
+  check(checked == 15, "Shovel regression covers every native decorative petal kind");
 }
 
 void uranium_rate_and_activation() {
@@ -2298,6 +2493,7 @@ int main() {
   egg_spacing_handles_swap_and_yin_yang();
   egg_spacing_updates_with_rotation();
   equipment_and_talent_changes_preserve_phase();
+  duplicator_single_petals_use_separate_orbit_positions();
   simultaneous_buttons_activate_petals();
   summon_cleanup_follows_equipped_slots();
   mimic_reconfiguration_removes_its_summons();
@@ -2305,6 +2501,7 @@ int main() {
   psionic_disabling_clears_summons_without_hatching_shells();
   summoned_mob_deaths_do_not_roll_loot();
   leaf_rate_and_owner();
+  amulet_heals_at_full_health();
   continuous_healing_requires_first_recharge();
   basil_passive_healing_recipients();
   disc_collision_damage_resistance();
@@ -2322,6 +2519,7 @@ int main() {
   powder_cap_and_compass_tracking();
   ability_queries_preserve_magnet_timing_and_powder_edges();
   shell_shield_and_shovel_burrow();
+  shovel_preserves_decorative_petals();
   orange_defense_and_attraction();
   defensive_petals_and_moving_shell();
   uranium_rate_and_activation();

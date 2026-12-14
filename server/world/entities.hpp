@@ -328,6 +328,10 @@ struct WorldEntityView {
   std::uint8_t petal_flags{};
   double orbit_speed{};
   std::uint8_t mob_flags{};
+  double undead_remaining{};
+  double undead_duration{};
+  double unrevivable_remaining{};
+  double unrevivable_duration{};
 };
 
 struct PetalStateView {

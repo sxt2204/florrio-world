@@ -146,8 +146,7 @@ void WorldInstance::apply_ability(PetalAction& action) {
           if ((other_body->position - owner->position).length() > radius) {
             continue;
           }
-          if (other_profile->health >= other_profile->max_health &&
-              (slot.kind != Petal::totem || action.life_stats.shield_conversion <= 0)) {
+          if (petal_healing_capacity(*other_profile, stats(other.life), elapsed_) <= 0) {
             continue;
           }
           // Basil boosts its owner's healing; Medic also applies to allies.
@@ -233,27 +232,40 @@ void WorldInstance::apply_ability(PetalAction& action) {
       break;
     }
     case PetalAbility::revive: {
-      // Yggdrasil acts on a fallen flower; it never cancels its owner's death.
-      // The original client already renders the petal, corpse and new life.
-      if (map_->map_id() == "hel" || slot.active_seconds + 1e-9 < slot.activation_seconds) {
+      // Pyramid: acquire immediately after recharge, then charge on the corpse.
+      // An acquired leaf stays there when its flower moves out of search range.
+      if (map_->map_id() == "hel") {
         action.advance_orbit();
         break;
       }
-      const sim::PlayerRecord* fallen = nullptr;
-      double nearest = behavior_value.param("searchRadius", 220);
-      for (const auto& [account, other] : players_.records()) {
-        if (other.phase != sim::PlayerPhase::dead || !other.controller.valid() ||
-            unrevivable_until_[account] > elapsed_) {
-          continue;
+      const auto eligible = [&](const sim::PlayerRecord* candidate) {
+        if (!candidate || candidate->phase != sim::PlayerPhase::dead ||
+            !candidate->controller.valid() || !store_.find(candidate->body)) {
+          return false;
         }
-        const auto* corpse = store_.find(other.body);
-        if (!corpse) {
-          continue;
+        const auto cooldown = unrevivable_until_.find(candidate->account);
+        return cooldown == unrevivable_until_.end() || cooldown->second <= elapsed_;
+      };
+      const sim::PlayerRecord* fallen = players_.find_life(slot.revive_target);
+      if (!eligible(fallen)) {
+        fallen = nullptr;
+        slot.revive_target = {};
+        slot.revive_seconds = 0;
+        double nearest = behavior_value.param("searchRadius", 220);
+        for (const auto& [account, other] : players_.records()) {
+          (void)account;
+          if (!eligible(&other)) {
+            continue;
+          }
+          const auto* corpse = store_.find(other.body);
+          const double distance = (corpse->position - owner->position).length();
+          if (distance < nearest) {
+            nearest = distance;
+            fallen = &other;
+          }
         }
-        const double distance = (corpse->position - owner->position).length();
-        if (distance < nearest) {
-          nearest = distance;
-          fallen = &other;
+        if (fallen) {
+          slot.revive_target = fallen->life;
         }
       }
       const auto* corpse = fallen ? store_.find(fallen->body) : nullptr;
@@ -261,13 +273,19 @@ void WorldInstance::apply_ability(PetalAction& action) {
         action.advance_orbit();
         break;
       }
-      if ((corpse->position - body->position).length() > 50) {
-        body->position += core::normalized_or(corpse->position - body->position, {1, 0}, 1e-9) *
-                          std::min(300 * action.dt, (corpse->position - body->position).length());
+      const bool reached = action.approach_recipient(corpse->position, 5);
+      body->facing = {1, 0};
+      if (!reached) {
+        break;
+      }
+      body->position = corpse->position;
+      value->orbit_velocity = {};
+      slot.revive_seconds += action.dt;
+      if (slot.revive_seconds + 1e-9 < slot.activation_seconds) {
         break;
       }
       rescue_queue_.push_back({player->controller, player->life, fallen->life,
-                               rarity_attribute(action.rules, "unrevivable_duration", 600)});
+                               rarity_attribute(action.rules, "unrevivable_duration", 600), true});
       consume_petal(action, "yggdrasil-rescue");
       break;
     }
@@ -373,14 +391,15 @@ void WorldInstance::heal_burst(PetalAction& action) {
   }
   // Account for heals already queued this tick so surplus Roses return
   // to orbit instead of all being consumed by the same small wound.
-  const auto missing_health = [&](core::EntityId target, const EntityProfile& target_profile) {
-    double health = target_profile.health;
+  const auto healing_capacity = [&](core::EntityId target, const EntityProfile& target_profile,
+                                    core::LifeId life) {
+    double capacity = petal_healing_capacity(target_profile, stats(life), elapsed_);
     for (const auto& change : pending_health_) {
       if (change.target == target && change.amount > 0) {
-        health += change.amount * std::clamp(1.0 - target_profile.status.heal_reduction, 0.0, 1.0);
+        capacity -= change.amount * std::clamp(1.0 - target_profile.status.heal_reduction, 0.0, 1.0);
       }
     }
-    return std::max(0.0, target_profile.max_health - health);
+    return std::max(0.0, capacity);
   };
   const double windup = slot.activation_seconds;
   if (slot.active_seconds + 1e-9 < windup) {
@@ -388,7 +407,7 @@ void WorldInstance::heal_burst(PetalAction& action) {
     return;
   }
   core::EntityId heal_target;
-  double missing = missing_health(player->body, *action.owner_profile);
+  double missing = healing_capacity(player->body, *action.owner_profile, player->life);
   if (missing > 0) {
     heal_target = player->body;
   }
@@ -405,10 +424,10 @@ void WorldInstance::heal_burst(PetalAction& action) {
         continue;
       }
       const auto* other_profile = profile(other.body);
-      if (!other_profile || other_profile->health >= other_profile->max_health) {
+      if (!other_profile) {
         continue;
       }
-      const double current_missing = missing_health(other.body, *other_profile);
+      const double current_missing = healing_capacity(other.body, *other_profile, other.life);
       // Appearance scans equipped slots. Only a better candidate needs
       // the Corruption check, after range and pending heals are known.
       if (current_missing > missing && !(flower_appearance(other.life) & 512u)) {
@@ -431,7 +450,7 @@ void WorldInstance::heal_burst(PetalAction& action) {
     return;
   }
   auto* target_profile = profile(heal_target);
-  if (!target_profile || target_profile->health >= target_profile->max_health) {
+  if (!target_profile) {
     return;
   }
   // Basil only boosts its own flower's healing received. Medic still
@@ -498,8 +517,10 @@ void WorldInstance::update_contact_petal(PetalAction& action) {
       action.advance_orbit();
       return;
     }
-    core::EntityId recipient = player->body;
-    double lowest_shield = action.owner_profile->status.shield;
+    core::EntityId recipient =
+        action.owner_profile->status.undead(elapsed_) ? core::EntityId{} : player->body;
+    double lowest_shield = recipient.valid() ? action.owner_profile->status.shield
+                                             : std::numeric_limits<double>::max();
     // LOCAL-CHOICE: select an ally with less shield within the existing
     // healing search range; the wiki does not specify recipient priority.
     const double search_radius = behavior_value.param("searchRadius", 220.0);
@@ -508,6 +529,7 @@ void WorldInstance::update_contact_petal(PetalAction& action) {
       const auto* ally_body = store_.find(ally.body);
       const auto* ally_profile = profile(ally.body);
       if (ally.phase == sim::PlayerPhase::alive && ally_body && ally_profile &&
+          !ally_profile->status.undead(elapsed_) &&
           ally_profile->status.burrow_until <= elapsed_ &&
           (ally_body->position - owner->position).length() < search_radius &&
           ally_profile->status.shield < lowest_shield) {
@@ -518,6 +540,7 @@ void WorldInstance::update_contact_petal(PetalAction& action) {
     const auto* recipient_body = store_.find(recipient);
     auto* recipient_profile = profile(recipient);
     if (!recipient_body || !recipient_profile) {
+      action.advance_orbit();
       return;
     }
     if (!action.approach_recipient(recipient_body->position,

@@ -251,6 +251,39 @@ inline std::vector<std::uint8_t> talent_status_delta(
   }).finish();
 }
 
+struct PetalStatusLabel {
+  std::uint32_t type{};
+  std::uint8_t progress{};
+  bool operator==(const PetalStatusLabel&) const = default;
+};
+
+inline std::optional<PetalStatusLabel> petal_status_label(
+    std::uint32_t type, double remaining, double duration, bool cooldown) {
+  if (!type || !std::isfinite(remaining) || !std::isfinite(duration) || remaining < 0 ||
+      duration < 0 || (remaining > 0 && duration == 0)) {
+    throw std::runtime_error("Invalid petal status");
+  }
+  if (remaining == 0) return std::nullopt;
+  const auto fraction = static_cast<std::uint8_t>(
+      std::floor(std::clamp(remaining / duration, 0.0, 1.0) * 255.0) / 2);
+  return PetalStatusLabel{type, static_cast<std::uint8_t>(fraction | (cooldown ? 128 : 0))};
+}
+
+// Pyramid uses variant0, Common Bandage/Yggdrasil icons regardless of petal rarity.
+inline std::vector<std::uint8_t> petal_status_delta(
+    std::uint32_t handle, std::uint8_t index, std::optional<PetalStatusLabel> label) {
+  if (!handle || index == 0 || index > 16) {
+    throw std::runtime_error("Invalid native petal status label");
+  }
+  return SparseEntity(handle).field(protocol::entity_field::status_labels, [&](Writer& writer) {
+    writer.varuint(index ^ protocol::tags::xor_mask).u8(label ? 1 : 0);
+    if (label) {
+      writer.varuint(0).varuint(label->type).u8(0).u8(label->progress).varuint(0);
+    }
+    writer.varuint(protocol::tags::end);
+  }).finish();
+}
+
 // Jungle/Ocean-2 recordings truncate normalized hit damage and allow amount0.
 // The native client still flashes at its minimum strength when amount is zero.
 inline std::vector<std::uint8_t> hit_flash_command(std::uint32_t handle,

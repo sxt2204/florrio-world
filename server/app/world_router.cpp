@@ -293,6 +293,11 @@ std::string WorldRouter::persistent_map(core::AccountId account) const {
   return is_main_map(map) ? map : primary_.map().map_id();
 }
 
+std::string WorldRouter::selected_map(core::AccountId account) const {
+  const auto found = selected_maps_.find(account);
+  return found == selected_maps_.end() ? primary_.map().map_id() : found->second;
+}
+
 void WorldRouter::remember(core::AccountId account, world::WorldInstance& world) {
   owners_[account] = &world;
   const auto& map = world.map().map_id();
@@ -318,10 +323,11 @@ void WorldRouter::enter_start_map(core::AccountId account, world::WorldInstance&
   warp_ingress_.erase(account);
 }
 void WorldRouter::reset_document(core::AccountId account, const std::string& saved_map) {
-  const auto remembered = last_main_maps_.find(account);
-  const auto map = remembered != last_main_maps_.end() ? remembered->second : saved_map;
+  const auto remembered = selected_maps_.find(account);
+  const auto map = remembered != selected_maps_.end() ? remembered->second : saved_map;
   auto* destination = is_main_map(map) ? ensure_world(map) : &primary_;
   if (!destination) destination = &primary_;
+  selected_maps_[account] = destination->map().map_id();
   auto* source = world_for(account);
   confirm_projection(account, *source);
   source->expire_account(account);
@@ -335,6 +341,7 @@ void WorldRouter::reset_document(core::AccountId account, const std::string& sav
 bool WorldRouter::select_start_map(core::AccountId account, const std::string& map) {
   auto* destination = ensure_world(map);
   if (!destination) return false;
+  selected_maps_[account] = map;
   auto* source = world_for(account);
   // A committed transfer already moved ownership. Abandoning that run from
   // home closes its projection wait so a future run can use portals again.
@@ -346,6 +353,21 @@ bool WorldRouter::select_start_map(core::AccountId account, const std::string& m
     enter_start_map(account, *destination);
   }
   return true;
+}
+bool WorldRouter::abandon_termite_mound(core::AccountId account) {
+  auto* source = world_for(account);
+  for (const auto& [id, mound] : termite_mounds_) {
+    (void)id;
+    if (mound.interior != source) continue;
+    auto* destination = ensure_world(persistent_map(account));
+    if (!destination) destination = &primary_;
+    confirm_projection(account, *source);
+    source->expire_account(account);
+    source->set_reentry_point(account, std::nullopt);
+    enter_start_map(account, *destination);
+    return true;
+  }
+  return false;
 }
 std::optional<core::Vec2> WorldRouter::safe_point(const world::GardenMap& map, core::Vec2 origin) {
   if (!map.blocked(origin, 25)) {

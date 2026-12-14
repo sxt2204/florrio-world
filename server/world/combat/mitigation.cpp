@@ -150,7 +150,7 @@ std::optional<double> WorldInstance::HealthPass::hit_multiplier(Hit hit) {
       if (const auto* owner = world.players_.find_account(change.owner)) {
         for (const auto& slot : world.petal_slots_) {
           if (slot.owner_life != owner->life || !world.petal_enabled(slot) ||
-              world.petals_disabled(owner->life)) {
+              world.petals_disabled(owner->life, slot.kind)) {
             continue;
           }
           if (slot.kind == Petal::goggles) {
@@ -194,9 +194,6 @@ double WorldInstance::HealthPass::mitigate_player_hit(Hit hit, double amount) {
     // Body impacts trigger Battery immediately, including damage subsequently
     // deferred by Sponge. Poison, projectiles and Sponge repayments do not.
     world.apply_petal_on_hit(body.life);
-  }
-  if (victim.status.undead(world.elapsed_)) {
-    amount *= 0.25;  // Bandage: 75% body damage reduction while undead.
   }
   // Salt reflects a share of incoming mob damage before mitigation.
   for (const auto& slot : world.petal_slots_) {

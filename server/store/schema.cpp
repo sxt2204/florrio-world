@@ -252,6 +252,17 @@ constexpr const char* migrations[] = {
     "value BLOB NOT NULL CHECK(typeof(value)='blob' AND length(value)<=4096),"
     "PRIMARY KEY(account,tag));",
 
+    // Version 24
+    "ALTER TABLE world_progress ADD COLUMN selected_map TEXT NOT NULL DEFAULT '';"
+    "UPDATE world_progress SET selected_map=CASE "
+    "WHEN map_id IN('garden','desert','ocean','jungle','hel') THEN map_id ELSE 'garden' END;",
+
+    // Version 25: layout width can temporarily exceed refunded talent capacity.
+    "ALTER TABLE profiles ADD COLUMN equipment_slots INTEGER NOT NULL DEFAULT 5 "
+    "CHECK(typeof(equipment_slots)='integer' AND equipment_slots BETWEEN 5 AND 10);"
+    "UPDATE profiles SET equipment_slots=5+(SELECT count(*) FROM talents "
+    "WHERE talents.account=profiles.account AND id BETWEEN 7 AND 11);",
+
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

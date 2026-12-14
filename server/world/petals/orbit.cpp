@@ -182,8 +182,8 @@ void WorldInstance::update_petals(double dt) {
       const bool has_body = rules && (rules->health.has_value() || rules->damage.has_value());
       value->orbit = has_body && owner_profile->status.burrow_until <= elapsed_;
     }
-    if (!wearable && slot.copies > 1 && slot.kind != Petal::light && slot.kind != Petal::ant_egg &&
-        slot.kind != Petal::pollen && slot.kind != Petal::orange) {
+    if (!wearable && slot.copies > 1 && slot.kind != Petal::orange &&
+        !separate_orbit_copies(slot.kind, slot.rarity, rules ? &*rules : nullptr)) {
       const double angle = tau * static_cast<double>(slot.copy_index) / slot.copies;
       const double radius = slot.copies == 2 ? slot.radius : slot.radius * 1.35;
       orbit_target += core::Vec2{std::cos(angle), std::sin(angle)} * radius;
@@ -397,7 +397,7 @@ void WorldInstance::update_petals(double dt) {
     }
     value->status.burrow_until = std::max(value->status.burrow_until, until);
     for (auto& slot : petal_slots_) {
-      if (slot.owner_life == life) {
+      if (slot.owner_life == life && petals_disabled(life, slot.kind)) {
         disable_slot(slot);
       }
     }

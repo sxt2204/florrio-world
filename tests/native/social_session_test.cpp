@@ -9,6 +9,7 @@
 #include "wire/reader.hpp"
 #include "wire/reliable.hpp"
 #include "wire/requests.hpp"
+#include "wire/social.hpp"
 #include "wire/writer.hpp"
 
 #include <algorithm>
@@ -229,6 +230,51 @@ void clear(std::initializer_list<Client*> clients) {
 }
 void drain(std::initializer_list<Client*> clients) {
   for (auto* client : clients) client->poll();
+}
+std::optional<wire::SocialSquadProjection> squad_update(const std::vector<Bytes>& frames) {
+  std::optional<wire::SocialSquadProjection> result;
+  for (const auto& frame : frames) {
+    wire::Reader reader(frame);
+    if (reader.u8() != transport::world_snapshot) continue;
+    (void)reader.varuint();
+    (void)reader.varuint();
+    (void)reader.varuint();
+    wire::Reader projection(reader.take(reader.varuint()));
+    const auto deleted = projection.varuint();
+    (void)projection.take(transport::snapshot_deletion_prefix_bytes + deleted * 4 +
+                          transport::snapshot_entity_prefix_bytes);
+    if (!projection.u32() || projection.u8() != wire::protocol::entity_header::xor_mask ||
+        projection.varuint() != wire::protocol::tags::end ||
+        (projection.varuint() ^ wire::protocol::tags::xor_mask) !=
+            wire::protocol::entity_field::squad_member_flowers) continue;
+    wire::SocialSquadProjection value;
+    const auto indexed = [&](auto& values, auto read) {
+      for (auto& item : values) {
+        require((projection.varuint() ^ wire::protocol::tags::xor_mask) == 1,
+                "Squad projection skipped an indexed member");
+        item = read();
+      }
+      require(projection.varuint() == wire::protocol::tags::end,
+              "Squad projection exceeded its native member capacity");
+    };
+    indexed(value.member_flowers, [&] { return projection.u32(); });
+    require((projection.varuint() ^ wire::protocol::tags::xor_mask) == 1,
+            "Squad member IDs did not follow flower handles");
+    indexed(value.member_ids, [&] { return projection.u32(); });
+    require((projection.varuint() ^ wire::protocol::tags::xor_mask) == 1,
+            "Squad member names did not follow IDs");
+    indexed(value.member_names, [&] { return projection.cstring(); });
+    require((projection.varuint() ^ wire::protocol::tags::xor_mask) == 1,
+            "Squad guild tags did not follow names");
+    indexed(value.member_guild_tags, [&] { return projection.cstring(); });
+    require((projection.varuint() ^ wire::protocol::tags::xor_mask) == 1,
+            "Squad member flags did not follow guild tags");
+    indexed(value.member_flags, [&] { return projection.u8(); });
+    require(projection.varuint() == wire::protocol::tags::end,
+            "Squad projection contained an unexpected field");
+    result = std::move(value);
+  }
+  return result;
 }
 
 void channel_delivery(const std::filesystem::path& path) {
@@ -1031,8 +1077,8 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   require(sessions.reward_squad(alice->session.account()).empty() &&
               sessions.reward_squad(bob->session.account()).empty(),
           "Changing maps must remove the traveler and dissolve a one-member squad");
-  // A member on the home screen keeps the squad and rejoins its active roster
-  // on Ready, including after death.
+  // Returning home releases the active seat and remembers the original squad
+  // for Ready, including after death.
   router.remember(bob->session.account(), garden);
   bob->poll();
   auto eve = named(sessions, guests, "Evelyn");
@@ -1055,23 +1101,63 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   garden.step(0.05);
   drain({alice.get(), eve.get()});
   require(sessions.reward_squad(alice->session.account()).size() == 1,
-          "Squad membership must survive when the other members return home");
+          "Returning home must preserve the original squad's return intent");
   bob->control(client_command::ready, {1});
   eve->control(client_command::ready, {1});
   garden.step(0.05);
   drain({alice.get(), bob.get(), eve.get()});
   require(sessions.reward_squad(alice->session.account()).size() == 3,
           "Ready after Abandon must restore the existing squad without another invitation");
+  garden.bodies().find(garden.players().find_account(bob->session.account())->body)->position =
+      {6500, 6500};
+  for (unsigned step = 0; step < 80; ++step) garden.step(0.05);
+  alice->poll();
   garden.enqueue_kill(garden.players().find_account(bob->session.account())->life);
   garden.step(0.05);
+  const auto corpse = garden.players().find_account(bob->session.account())->body;
+  require(sessions.reward_squad(alice->session.account()).size() == 3 &&
+              sessions.reward_squad(bob->session.account()).size() == 3,
+          "A dead flower must remain in its squad until returning home");
+  const auto dead_squad = squad_update(alice->poll());
+  require(dead_squad.has_value(), "Death did not update the native squad roster");
+  const auto dead_name = std::find(dead_squad->member_names.begin(), dead_squad->member_names.end(), "Bobby");
+  require(dead_name != dead_squad->member_names.end(), "A corpse still in the run lost its squad marker");
+  const auto dead_index = static_cast<std::size_t>(dead_name - dead_squad->member_names.begin());
+  require(dead_squad->member_flowers[dead_index] != 0 && dead_squad->member_flags[dead_index] == 1,
+          "A distant corpse must retain its native flower link and death portrait");
   bob->poll();
+  bob->chat("dead-still-squad-chat", 1);
+  alice->poll();
+  require(alice->consumer.has("dead-still-squad-chat"), "Death removed active squad chat membership");
   bob->control(client_command::continue_after_death);
   garden.step(0.05);
+  require(!garden.bodies().find(corpse) && sessions.reward_squad(bob->session.account()).empty(),
+          "Continue must remove the corpse and release active squad membership");
+  const auto left_squad = squad_update(alice->poll());
+  require(left_squad && std::find(left_squad->member_names.begin(), left_squad->member_names.end(), "Bobby") ==
+                            left_squad->member_names.end(),
+          "A corpse marker must disappear when its player leaves the run");
   bob->control(client_command::ready, {1});
   garden.step(0.05);
   drain({alice.get(), bob.get(), eve.get()});
   require(sessions.reward_squad(alice->session.account()).size() == 3,
           "Death, Continue and Ready must preserve the existing squad");
+  const auto* eve_player = garden.players().find_account(eve->session.account());
+  const auto eve_life = eve_player->life;
+  garden.enqueue_kill(eve_life);
+  garden.step(0.05);
+  eve->poll();
+  require(sessions.reward_squad(alice->session.account()).size() == 3 &&
+              sessions.reward_squad(eve->session.account()).size() == 3,
+          "A corpse awaiting rescue lost its active squad seat");
+  const auto* alice_player = garden.players().find_account(alice->session.account());
+  garden.enqueue_rescue(alice_player->controller, alice_player->life, eve_life);
+  garden.step(0.05);
+  alice->poll();
+  require(garden.players().find_account(eve->session.account())->phase == florr::sim::PlayerPhase::alive &&
+              sessions.reward_squad(alice->session.account()).size() == 3,
+          "Rescue must retain the original squad before the revived player publishes");
+  eve->poll();
 
   const auto bob_life = garden.players().find_account(bob->session.account())->life;
   bob->session.disconnect();
@@ -1111,6 +1197,98 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   require(already_read.count("transfer-unconfirmed-chat") == 1,
           "Map transfer replay duplicated an already displayed social effect");
 }
+
+void squad_return_capacity_and_maps(const std::filesystem::path& path) {
+  {
+    florr::store::Guests guests(path.string() + ".capacity");
+    const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
+        std::filesystem::path(WORLD_SOURCE_ROOT) / "data/catalog/catalog.json"));
+    world::WorldInstance garden(core::WorldInstanceId(1), map("garden"), 1, catalog);
+    app::Sessions sessions(guests, &garden);
+    auto alice = named(sessions, guests, "Alice");
+    auto bob = named(sessions, guests, "Bobby");
+    auto eve = named(sessions, guests, "Evelyn");
+    auto dana = named(sessions, guests, "Dana");
+    auto fifth = named(sessions, guests, "Fifth");
+    for (auto* client : {alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()})
+      client->control(client_command::ready, {1});
+    garden.step(0.05);
+    for (auto* client : {bob.get(), eve.get(), dana.get()}) {
+      alice->control(client_command::squad_invite, wire::Writer{}.cstring(
+          guests.name(client->identity)).bytes);
+      client->control(client_command::squad_accept);
+    }
+    require(sessions.reward_squad(alice->session.account()).size() == 4, "Cannot fill the death-return fixture");
+    drain({alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()});
+    garden.enqueue_kill(garden.players().find_account(bob->session.account())->life);
+    garden.step(0.05);
+    alice->control(client_command::squad_invite, wire::Writer{}.cstring("Fifth").bytes);
+    fifth->control(client_command::squad_accept);
+    require(sessions.reward_squad(alice->session.account()).size() == 4 &&
+                sessions.reward_squad(bob->session.account()).size() == 4 &&
+                sessions.reward_squad(fifth->session.account()).empty(),
+            "A dead flower must occupy its squad seat until Continue or Abandon");
+    bob->control(client_command::continue_after_death);
+    garden.step(0.05);
+    alice->control(client_command::squad_invite, wire::Writer{}.cstring("Fifth").bytes);
+    fifth->control(client_command::squad_accept);
+    require(sessions.reward_squad(alice->session.account()).size() == 4 &&
+                sessions.reward_squad(bob->session.account()).empty(),
+            "Continue did not release a squad seat for a new flower");
+    bob->control(client_command::ready, {1});
+    garden.step(0.05);
+    drain({alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()});
+    require(sessions.reward_squad(alice->session.account()).size() == 4 &&
+                sessions.reward_squad(bob->session.account()).empty() && bob->consumer.has("Squad is full"),
+            "Returning after death must not exceed the original squad's capacity");
+  }
+  {
+    florr::store::Guests guests(path.string() + ".maps");
+    const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
+        std::filesystem::path(WORLD_SOURCE_ROOT) / "data/catalog/catalog.json"));
+    world::WorldInstance garden(core::WorldInstanceId(1), map("garden"), 1, catalog);
+    world::WorldInstance desert(core::WorldInstanceId(2), map("desert"), 2, catalog);
+    app::WorldRouter router(garden, catalog);
+    app::Sessions sessions(guests, &garden, "social-test/1", &router);
+    auto alice = named(sessions, guests, "Alice");
+    auto bob = named(sessions, guests, "Bobby");
+    auto eve = named(sessions, guests, "Evelyn");
+    auto target = named(sessions, guests, "Target");
+    for (auto* client : {alice.get(), bob.get(), eve.get(), target.get()})
+      client->control(client_command::ready, {1});
+    garden.step(0.05);
+    for (auto* client : {bob.get(), eve.get()}) {
+      alice->control(client_command::squad_invite, wire::Writer{}.cstring(
+          guests.name(client->identity)).bytes);
+      client->control(client_command::squad_accept);
+    }
+    alice->control(client_command::squad_invite, wire::Writer{}.cstring("Target").bytes);
+    router.remember(alice->session.account(), desert);
+    target->control(client_command::squad_accept);
+    require(sessions.reward_squad(target->session.account()).empty() &&
+                sessions.reward_squad(bob->session.account()).size() == 2,
+            "An invitation from a traveler must not join a squad across authoritative worlds");
+    bob->control(client_command::squad_invite, wire::Writer{}.cstring("Target").bytes);
+    router.remember(target->session.account(), desert);
+    target->control(client_command::squad_accept);
+    require(sessions.reward_squad(target->session.account()).empty() &&
+                sessions.reward_squad(bob->session.account()).size() == 2,
+            "An unsynchronized invite recipient joined a squad on another map");
+    garden.enqueue_kill(garden.players().find_account(bob->session.account())->life);
+    garden.step(0.05);
+    bob->poll();
+    bob->control(client_command::continue_after_death);
+    garden.step(0.05);
+    router.remember(bob->session.account(), desert);
+    bob->poll();
+    bob->control(client_command::ready, {1});
+    desert.step(0.05);
+    drain({bob.get(), eve.get()});
+    require(sessions.reward_squad(bob->session.account()).empty() &&
+                sessions.reward_squad(eve->session.account()).empty(),
+            "Death-return membership survived a change of map");
+  }
+}
 }  // namespace
 int main() {
   try {
@@ -1128,6 +1306,7 @@ int main() {
     guild_tag_cache_invalidation(temporary.path / "guild-tags.sqlite");
     distant_guild_members(temporary.path / "guild-minimap.sqlite");
     distant_squad_and_transfer_replay(temporary.path / "minimap-transfer.sqlite");
+    squad_return_capacity_and_maps(temporary.path / "death-return.sqlite");
     std::cout << "Social channels, membership, validation, duplicate requests and pooled replay passed\n";
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

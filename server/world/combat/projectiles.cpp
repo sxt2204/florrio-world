@@ -110,7 +110,7 @@ void WorldInstance::update_projectiles(double dt) {
       if (!antennae_ready) {
         for (const auto& slot : petal_slots_) {
           if (slot.loadout_slot >= active_loadout_slots || slot.kind != Petal::mecha_antennae ||
-              !petal_enabled(slot) || petals_disabled(slot.owner_life)) {
+              !petal_enabled(slot) || petals_disabled(slot.owner_life, slot.kind)) {
             continue;
           }
           auto& rarity = antennae[slot.owner_life];

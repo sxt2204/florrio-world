@@ -458,7 +458,18 @@ void yggdrasil_rescue() {
   const auto old_life = player(world, 2).life;
   world.enqueue_kill(old_life);
   world.step(0.05);
-  for (int tick = 0; tick < 150 && player(world, 2).phase != sim::PlayerPhase::alive; ++tick) {
+  for (int tick = 0; tick < 110; ++tick) world.step(0.05);
+  check(player(world, 2).phase == sim::PlayerPhase::dead,
+        "Yggdrasil must not skip the activation delay after attaching to a corpse");
+  const auto petals = world.petal_states();
+  check(std::ranges::any_of(petals, [&](const auto& petal) {
+          return petal.kind == w::Petal::yggdrasil &&
+                 (world.bodies().find(petal.entity)->position -
+                  world.bodies().find(player(world, 2).body)->position).length() < 5 &&
+                 world.bodies().find(petal.entity)->facing == core::Vec2{1, 0};
+        }), "Recharged Yggdrasil must attach to a revivable corpse before activation finishes");
+  move_to(world, {2000, 2000});
+  for (int tick = 0; tick < 130 && player(world, 2).phase != sim::PlayerPhase::alive; ++tick) {
     world.step(0.05);
   }
   check(player(world, 2).phase == sim::PlayerPhase::alive && player(world, 2).life != old_life,
@@ -468,6 +479,9 @@ void yggdrasil_rescue() {
   check(world.profile(player(world, 2).body)->health ==
             world.profile(player(world, 2).body)->max_health,
         "rescued player receives full health");
+  check(world.view(player(world, 2).body)->invulnerable &&
+            world.view(player(world, 2).body)->unrevivable_remaining > 599,
+        "Yggdrasil applies five-second protection and its rarity-specific revival lockout");
   const auto next_life = player(world, 2).life;
   world.enqueue_kill(next_life);
   world.step(0.05);
@@ -480,6 +494,184 @@ void yggdrasil_rescue() {
   world.step(0.05);
   check(player(world).phase == sim::PlayerPhase::dead,
         "carrying Yggdrasil does not cancel its owner's death");
+}
+
+void bandage_death_and_revival() {
+  w::WorldInstance world(core::WorldInstanceId(6), fixture(), 1, catalog());
+  world.enqueue_fixture("empty");
+  w::Loadout equipped{};
+  equipped[0] = {w::Petal::bandage, w::Rarity::common};
+  equipped[1] = {w::Petal::shell, w::Rarity::legendary};
+  world.enqueue_loadout(core::AccountId(1), equipped);
+  world.enqueue_loadout(core::AccountId(2), {});
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world.enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  world.step(.05);
+  move_to(world, {1000, 1000});
+  move_to(world, {1100, 1000}, 2);
+  const auto flower = player(world).body;
+  const auto life = player(world).life;
+  const auto target = world.spawn_mob(w::Mob::rock, {1500, 1000}, 25, 1000);
+  world.profile(target)->armor = 0;
+  world.profile(target)->damage = 0;
+  move_to(world, {1480, 1000});
+  world.step(.05);
+  const auto ordinary_damage = 1000 - world.profile(target)->health;
+  check(ordinary_damage > 0, "Body contact fixture must damage its target");
+  move_to(world, {1000, 1000});
+  world.profile(flower)->status.invulnerable_until = 0;
+  const auto incoming = world.spawn_entity(w::EntityKind::projectile, "incoming",
+      world.bodies().find(flower)->position, 1, 100);
+  world.profile(incoming)->petal = w::Petal::missile;
+  world.profile(incoming)->hostile = true;
+  world.profile(incoming)->damage = 10000;
+  world.profile(incoming)->lifetime = 1;
+  world.step(.05);
+  check(player(world).phase == sim::PlayerPhase::alive && world.profile(flower)->health == 1,
+        "Bandage delays lethal damage while retaining an active flower");
+  world.profile(target)->health = 1000;
+  move_to(world, {1480, 1000});
+  world.step(.05);
+  check(std::abs(world.profile(target)->health - (1000 - ordinary_damage * .25)) < 1e-6,
+        "Undead reduces outgoing flower body damage by seventy-five percent");
+  move_to(world, {1000, 1000});
+  world.enqueue_kill(player(world, 2).life);
+  world.step(.05);
+  world.enqueue_rescue(core::ConnectionId(1), life, player(world, 2).life);
+  world.step(.05);
+  check(player(world, 2).phase == sim::PlayerPhase::alive,
+        "An Undead flower can still rescue another fallen player");
+  for (int tick = 0; tick < 30; ++tick) world.step(.05);
+  check(player(world).phase == sim::PlayerPhase::dead &&
+            world.view(flower)->unrevivable_remaining > 29 &&
+            world.view(flower)->unrevivable_duration == 30,
+        "Bandage expiration starts the thirty-second revival lockout");
+  world.enqueue_rescue(core::ConnectionId(2), player(world, 2).life, life);
+  world.step(.05);
+  check(player(world).phase == sim::PlayerPhase::dead,
+        "Yggdrasil cannot revive a Bandage corpse during its lockout");
+  for (int tick = 0; tick < 610; ++tick) world.step(.05);
+  world.enqueue_rescue(core::ConnectionId(2), player(world, 2).life, life);
+  world.step(.05);
+  check(player(world).phase == sim::PlayerPhase::alive,
+        "A Bandage corpse becomes revivable when its lockout expires");
+}
+
+void revival_state_survives_transfer() {
+  w::WorldInstance source(core::WorldInstanceId(7), fixture("source"), 1, catalog());
+  w::WorldInstance destination(core::WorldInstanceId(8), fixture("destination"), 2, catalog());
+  source.enqueue_fixture("empty");
+  destination.enqueue_fixture("empty");
+  w::Loadout equipped{};
+  equipped[0] = {w::Petal::bandage, w::Rarity::common};
+  source.enqueue_loadout(core::AccountId(1), equipped);
+  source.enqueue_loadout(core::AccountId(2), {});
+  source.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  source.enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  source.step(.05);
+  destination.step(.8);
+  move_to(source, {1000, 1000});
+  move_to(source, {1100, 1000}, 2);
+  source.enqueue_kill(player(source, 2).life);
+  source.step(.05);
+  source.enqueue_rescue(core::ConnectionId(1), player(source).life, player(source, 2).life);
+  source.step(.05);
+  const auto rescued = source.transfer_snapshot(core::AccountId(2));
+  if (!rescued) throw std::runtime_error("Missing revived transfer snapshot");
+  check(source.detach_transfer(core::AccountId(2), rescued->life) &&
+            destination.accept_transfer(*rescued, {1000, 1000}),
+        "A rescued flower can transfer between worlds");
+  const auto rescued_view = destination.view(player(destination, 2).body);
+  check(std::abs(rescued_view->unrevivable_remaining - rescued->unrevivable_remaining) < 1e-6 &&
+            rescued_view->unrevivable_duration == 600,
+        "A transfer preserves revival cooldown progress across different world clocks");
+  destination.enqueue_leave(core::ConnectionId(2), sim::LeaveKind::disconnected);
+  destination.step(.05);
+  destination.enqueue_join(core::AccountId(2), core::ConnectionId(22));
+  destination.step(.05);
+  check(destination.view(player(destination, 2).body)->unrevivable_remaining > 599,
+        "Automatic reconnect must retain the current run's revival lockout");
+  destination.enqueue_leave(core::ConnectionId(22), sim::LeaveKind::voluntary);
+  destination.step(.05);
+  destination.enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  destination.step(.05);
+  check(destination.view(player(destination, 2).body)->unrevivable_remaining == 0,
+        "Leaving a run must clear revival lockout before the next run");
+
+  const auto flower = player(source).body;
+  source.profile(flower)->status.invulnerable_until = 0;
+  const auto incoming = source.spawn_entity(w::EntityKind::projectile, "incoming",
+      source.bodies().find(flower)->position, 1, 100);
+  source.profile(incoming)->petal = w::Petal::missile;
+  source.profile(incoming)->hostile = true;
+  source.profile(incoming)->damage = 10000;
+  source.profile(incoming)->lifetime = 1;
+  source.step(.05);
+  const auto undead = source.transfer_snapshot(core::AccountId(1));
+  if (!undead) throw std::runtime_error("Missing Undead transfer snapshot");
+  check(undead->undead_remaining > 0 &&
+            source.detach_transfer(core::AccountId(1), undead->life) &&
+            destination.accept_transfer(*undead, {1500, 1000}),
+        "An Undead flower transfers without ending its Bandage state");
+  const auto transferred = player(destination).body;
+  check(destination.profile(transferred)->health == 1 &&
+            destination.locked_bandage_slot(core::AccountId(1)) == 0 &&
+            destination.petal_slot_status(player(destination).life)[0].locked &&
+            std::abs(destination.view(transferred)->undead_remaining -
+                     undead->undead_remaining) < 1e-6,
+        "A transfer preserves the Bandage lifetime rather than restarting it");
+  for (int tick = 0; tick < 31; ++tick) destination.step(.05);
+  check(player(destination).phase == sim::PlayerPhase::dead &&
+            (destination.view(transferred)->effect_flags & 20) == 20 &&
+            destination.view(transferred)->unrevivable_remaining > 29,
+        "Transferred Bandage expires into its original corpse effect and revival lockout");
+}
+
+void bandage_slot_lock() {
+  w::WorldInstance world(core::WorldInstanceId(9), fixture(), 1, catalog());
+  world.enqueue_fixture("empty");
+  world.enqueue_talents(core::AccountId(1), {7, 8, 9, 10, 11});
+  w::Loadout equipped{};
+  equipped[7] = {w::Petal::bandage, w::Rarity::legendary};
+  equipped[10] = {w::Petal::rose, w::Rarity::common};
+  world.enqueue_loadout(core::AccountId(1), equipped);
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world.step(.05);
+  const auto flower = player(world).body;
+  const auto life = player(world).life;
+  world.profile(flower)->status.invulnerable_until = 0;
+  const auto incoming = world.spawn_entity(w::EntityKind::projectile, "incoming",
+      world.bodies().find(flower)->position, 1, 100);
+  world.profile(incoming)->petal = w::Petal::missile;
+  world.profile(incoming)->hostile = true;
+  world.profile(incoming)->damage = 10000;
+  world.profile(incoming)->lifetime = 1;
+  world.step(.05);
+  check(world.locked_bandage_slot(core::AccountId(1)) == 7 &&
+            world.petal_slot_status(life)[7].locked,
+        "The Bandage that actually triggers must lock its own slot");
+  world.enqueue_loadout(core::AccountId(1), {});
+  world.step(.05);
+  check(world.loadout(core::AccountId(1))->at(7).kind == w::Petal::bandage,
+        "World loadout application must reject removal of the triggered Bandage");
+  world.enqueue_talents(core::AccountId(1), {});
+  world.profile(flower)->status.burrow_until = world.elapsed() + 100;
+  world.step(.05);
+  check(world.talent_stats(core::AccountId(1)).slots == 8 &&
+            world.loadout(core::AccountId(1))->at(8).kind == w::Petal::rose &&
+            world.petal_slot_status(life)[7].recharge_progress == 1 &&
+            world.petal_slot_status(life)[7].locked &&
+            (world.view(flower)->appearance_flags & 32768) &&
+            (world.view(flower)->effect_flags & 20) == 20,
+        "Refund and burrow must preserve the locked active Bandage and its native appearance");
+  world.profile(flower)->status.undead_until = world.elapsed() + .01;
+  world.step(.05);
+  check(player(world).phase == sim::PlayerPhase::dead &&
+            !world.locked_bandage_slot(core::AccountId(1)) &&
+            world.talent_stats(core::AccountId(1)).slots == 5 &&
+            world.loadout(core::AccountId(1))->at(5).kind == w::Petal::rose &&
+            (world.view(flower)->appearance_flags & 32768),
+        "Death must complete the deferred shrink while preserving the disabled corpse's bandages");
 }
 }
 int main() {
@@ -494,6 +686,9 @@ int main() {
     checkpoint_lifecycle();
     transfer_ownership();
     yggdrasil_rescue();
+    bandage_death_and_revival();
+    revival_state_survives_transfer();
+    bandage_slot_lock();
   } catch (const std::exception& error) {
     ++failures;
     std::cerr << error.what() << '\n';

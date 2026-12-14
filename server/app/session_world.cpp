@@ -38,6 +38,7 @@ void retire_map(LogicalSession& state) {
 }
 }  // namespace
 void Session::leave_world() {
+  sessions_.suspend_squad(state_->identity);
   const auto next_handle = next_player_handle(state_->entity_handle);
   state_->guild_accounts.clear();
   if (auto* world = state_->world; world != nullptr) {
@@ -70,6 +71,10 @@ void Session::leave_world() {
   state_->fixture_mode = false;
   state_->projection_phase = 0;
   state_->start_page_pending = true;
+  settle_equipment_slots();
+  if (sessions_.router_ && sessions_.router_->abandon_termite_mound(state_->account)) {
+    sync_world();
+  }
 }
 
 void Session::sync_world() {
@@ -197,7 +202,9 @@ void Session::persist_world_progress() {
         state_->identity,
         store::WorldProgress{sessions_.router_ ? sessions_.router_->persistent_map(state_->account)
                                                : state_->world->map().map_id(),
-                             "", "", 0, 0, 0, true});
+                             "", "", 0, 0, 0, true,
+                             sessions_.router_ ? sessions_.router_->selected_map(state_->account)
+                                               : state_->world->map().map_id()});
     state_->world_progress_pending = false;
   } catch (const std::exception&) {
     // Ownership remains unique in memory. Retain Active and retry persistence

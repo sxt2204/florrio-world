@@ -131,6 +131,32 @@ void WorldInstance::apply_fixture(std::string_view name) {
     source.evasion = 1;
     source.status.shock_until = elapsed_ + 3600;
     prepare_contact_players();
+  } else if (name == "bandage-undead") {
+    for (const auto& [account, player] : players_.records()) {
+      (void)account;
+      const auto* body = store_.find(player.body);
+      auto* flower = profile(player.body);
+      if (!body || !flower || player.phase != sim::PlayerPhase::alive) {
+        continue;
+      }
+      flower->status.invulnerable_until = 0;
+      const auto damage = flower->max_health * 2;
+      const auto incoming =
+          spawn_entity(EntityKind::projectile, "incoming", body->position, 1, 100);
+      auto& hit = profiles_.at(incoming);
+      hit.petal = Petal::missile;
+      hit.hostile = true;
+      hit.damage = damage;
+      hit.lifetime = 1;
+    }
+  } else if (name == "lightning-contact") {
+    for (unsigned index = 0; index < 3; ++index) {
+      const auto target =
+          spawn_mob(Mob::rock, spawn + core::Vec2{120.0 + index * 180, 0}, 25, 10000);
+      auto& value = profiles_.at(target);
+      value.damage = 0;
+      value.armor = 0;
+    }
   } else if (dandelion) {
     const auto plant =
         spawn_mob_from_catalog(Mob::dandelion, Rarity::rare, spawn + core::Vec2{220, 0});
@@ -138,6 +164,12 @@ void WorldInstance::apply_fixture(std::string_view name) {
         name == "recorded-dandelion-death" ? 1 : 1000;
     profiles_.at(plant).damage = 0;
     prepare_contact_players();
+  } else if (name == "disabled-bandage") {
+    for (const auto& [account, player] : players_.records()) {
+      if (const auto locked = locked_bandage_slot(account)) {
+        psionic_slots_[player.life] = DisabledSlot{*locked, elapsed_ + 3};
+      }
+    }
   } else if (name == "disabled-petals") {
     for (const auto& [account, player] : players_.records()) {
       (void)account;

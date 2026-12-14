@@ -4,8 +4,10 @@
 #include "world/catalog_types.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -119,6 +121,9 @@ struct StatusEffects {
   }
 
   double undead_until{};
+  double undead_duration{};
+  double undead_unrevivable{};
+  std::optional<std::size_t> undead_slot;
   double invulnerable_until{};
   double second_chance_until{};
   double shock_until{};

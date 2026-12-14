@@ -215,7 +215,7 @@ std::optional<WorldProgress> Guests::world_progress(const std::string& token) co
   std::lock_guard lock(mutex_);
   Statement query(
       db_,
-      "SELECT map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible "
+      "SELECT map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible,selected_map "
       "FROM world_progress WHERE account=?1",
       token);
   if (query.step() != SQLITE_ROW) {
@@ -227,7 +227,8 @@ std::optional<WorldProgress> Guests::world_progress(const std::string& token) co
                        sqlite3_column_int(query.value, 3),
                        static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 4)),
                        static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 5)),
-                       sqlite3_column_int(query.value, 6) != 0};
+                       sqlite3_column_int(query.value, 6) != 0,
+                       column_text(query.value, 7)};
 }
 std::vector<std::string> Guests::visited_maps(const std::string& token) const {
   std::lock_guard lock(mutex_);
@@ -240,7 +241,7 @@ std::vector<std::string> Guests::visited_maps(const std::string& token) const {
 }
 void Guests::save_world_progress(const std::string& token, const WorldProgress& progress) {
   if (!bounded_text(progress.map_id, 64) || progress.checkpoint_map.size() > 64 ||
-      progress.checkpoint_id.size() > 128 || progress.tier < 0 ||
+      progress.checkpoint_id.size() > 128 || progress.selected_map.size() > 64 || progress.tier < 0 ||
       progress.last_touched > 9223372036854775807ULL ||
       progress.death_count > 9223372036854775807ULL) {
     throw std::invalid_argument("Invalid world progress");
@@ -259,13 +260,14 @@ void Guests::save_world_progress(const std::string& token, const WorldProgress& 
     }
   }
   run(db_,
-      "INSERT INTO world_progress(account,map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible) "
-      "VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(account) DO UPDATE SET "
+      "INSERT INTO world_progress(account,map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible,selected_map) "
+      "VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9) ON CONFLICT(account) DO UPDATE SET "
       "map_id=excluded.map_id,checkpoint_map=excluded.checkpoint_map,checkpoint_id=excluded.checkpoint_id,"
-      "tier=excluded.tier,last_touched=excluded.last_touched,death_count=excluded.death_count,eligible=excluded.eligible",
+      "tier=excluded.tier,last_touched=excluded.last_touched,death_count=excluded.death_count,eligible=excluded.eligible,"
+      "selected_map=CASE WHEN excluded.selected_map='' THEN world_progress.selected_map ELSE excluded.selected_map END",
       token, progress.map_id, progress.checkpoint_map, progress.checkpoint_id, progress.tier,
       static_cast<std::int64_t>(progress.last_touched),
-      static_cast<std::int64_t>(progress.death_count), progress.eligible);
+      static_cast<std::int64_t>(progress.death_count), progress.eligible, progress.selected_map);
   transaction.commit();
 }
 

@@ -170,6 +170,35 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
       world.record("second-chance", body.id, body.life, body.position, talent.second_chance_seconds,
                    "fatal-damage", change.attacker, victim.owner, body.life);
     }
+    if (amount >= before && !world.petals_disabled(body.life, Petal::bandage)) {
+      const PetalRarityRules* bandage = nullptr;
+      std::optional<std::size_t> bandage_slot;
+      double duration = 0;
+      for (const auto& slot : world.petal_slots_) {
+        if (slot.owner_life != body.life || slot.kind != Petal::bandage ||
+            !world.petal_enabled(slot)) {
+          continue;
+        }
+        const auto* rules = world.definition_for_rarity(slot.kind, slot.rarity);
+        const double candidate = rarity_attribute(rules, "undead_duration", 0);
+        if (candidate > duration) {
+          duration = candidate;
+          bandage = rules;
+          bandage_slot = slot.loadout_slot;
+        }
+      }
+      if (duration > 0) {
+        victim.status.undead_until = world.elapsed_ + duration;
+        victim.status.undead_duration = duration;
+        victim.status.undead_unrevivable =
+            rarity_attribute(bandage, "unrevivable_duration", 30);
+        victim.status.undead_slot = bandage_slot;
+        victim.status.shield = 0;
+        amount = std::max(0.0, before - 1.0);
+        world.record("bandage-undead", body.id, body.life, body.position, duration,
+                     "fatal-damage", change.attacker, victim.owner, body.life);
+      }
+    }
   }
   victim.health = std::clamp(before - amount, 0.0, victim.max_health);
   const auto applied = victim.health - before;
@@ -226,6 +255,11 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
 void WorldInstance::HealthPass::credit_damage(Hit hit, double applied, bool digger_attack) {
   const auto& change = hit.change;
   if (change.owner.valid()) {
+    const auto* source = world.players_.find_life(change.attacker_life);
+    const auto* flower_profile = source ? world.profile(source->body) : nullptr;
+    if (flower_profile && flower_profile->status.undead(world.elapsed_)) {
+      return;
+    }
     world.contributions_[change.target][change.owner] += -applied;
     if (auto* ant = world.mob_brains_.find(change.target);
         ant && ant->summoner_kind == Mob::fire_ant_burrow && world.profile(ant->summoner)) {

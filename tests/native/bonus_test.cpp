@@ -168,6 +168,8 @@ void upgrade_thirteen(const std::filesystem::path& path) {
       path,
       "DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
       "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
+      "ALTER TABLE profiles DROP COLUMN equipment_slots;"
+      "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
       "DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
       "ALTER TABLE guests DROP COLUMN is_admin;"

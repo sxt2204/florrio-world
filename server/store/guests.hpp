@@ -50,6 +50,7 @@ struct WorldProgress {
   int tier{};
   std::uint64_t last_touched{}, death_count{};
   bool eligible{true};
+  std::string selected_map{};
 };
 
 struct InventoryEntry {
@@ -277,6 +278,9 @@ class Guests {
   // starter once, including for accounts created before starter grants existed.
   bool ensure_starter(const std::string& token);
   [[nodiscard]] std::vector<EquipmentEntry> equipment(const std::string& token) const;
+  [[nodiscard]] std::uint32_t equipment_slots(const std::string& token) const;
+  // End the run's temporary Bandage capacity, preserving primary/reserve positions.
+  bool settle_equipment_slots(const std::string& token);
   // Counts include equipped copies; all mutations serialize with pickup transactions.
   EconomyResult change_equipment(const std::string& token, const std::string& key,
                                  std::uint32_t operation, const std::vector<EquipmentEntry>& items,
@@ -315,7 +319,8 @@ class Guests {
   // An absent ID resets all talents. Individual refunds also remove dependants.
   // Uses the same durable request ledger as equipment and crafting.
   EconomyResult change_talents(const std::string& token, const std::string& key,
-                              std::optional<std::uint32_t> talent, bool unlock = true);
+                              std::optional<std::uint32_t> talent, bool unlock = true,
+                              std::uint32_t minimum_slots = 0);
   // The permanent nickname is empty until the original client's name dialog
   // commits once. A committed name is never replaced by a later request.
   [[nodiscard]] std::string name(const std::string& token) const;

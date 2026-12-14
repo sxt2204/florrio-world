@@ -34,6 +34,8 @@ void WorldInstance::expire_account(core::AccountId account) {
   talents_.erase(account);
   levels_.erase(account);
   second_chance_ready_.erase(account);
+  unrevivable_until_.erase(account);
+  unrevivable_duration_.erase(account);
   if (const auto* player = players_.find_account(account)) {
     const auto life = player->life;
     const auto connection = player->controller;
@@ -187,11 +189,16 @@ void WorldInstance::remove_orphans() {
 void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
   const auto* previous = players_.find_connection(entry.connection);
   const auto life = previous ? previous->life : core::LifeId{};
+  const auto account = previous ? previous->account : core::AccountId{};
+  const auto slots = talent_stats(account).slots;
   const auto result = players_.leave(entry.connection, entry.kind);
   if (!result.ok) {
     return;
   }
   if (result.bodyRemoved) {
+    unrevivable_until_.erase(account);
+    unrevivable_duration_.erase(account);
+    resize_loadout(account, slots, talent_stats(account).slots);
     remove_owned_entities(life);
     remove_orphans();
   }
@@ -200,6 +207,8 @@ void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
 }
 
 void WorldInstance::apply_death(core::LifeId life) {
+  const auto* dying_player = players_.find_life(life);
+  const auto slots = dying_player ? talent_stats(dying_player->account).slots : 5;
   const auto retained_appearance = flower_appearance(life);
   // Sacrifice: consumed on death to summon a mob from the local spawn pool.
   for (auto& slot : petal_slots_) {
@@ -290,6 +299,10 @@ void WorldInstance::apply_death(core::LifeId life) {
     input_queue_.erase(player->controller);
   }
   if (auto* value = profile(result.body)) {
+    if (value->status.undead_until > 0 && player) {
+      prevent_revival(player->account, value->status.undead_unrevivable);
+      value->status.undead_until = 0;
+    }
     value->death_appearance_flags = retained_appearance;
     if (value->health > 0) {
       value->killer_mob.reset();
@@ -304,6 +317,9 @@ void WorldInstance::apply_death(core::LifeId life) {
          detail.cause.empty() ? "development-kill" : detail.cause, detail.attacker, detail.owner,
          detail.attacker_life);
   remove_owned_entities(life);
+  if (player) {
+    resize_loadout(player->account, slots, talent_stats(player->account).slots);
+  }
 }
 
 void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
@@ -331,14 +347,22 @@ void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
   profiles_[result.body] = std::move(profile_value);
   equip_initial_petals(result.life);
   unrevivable_until_.erase(account);
+  unrevivable_duration_.erase(account);
   input_queue_.erase(entry.connection);
   if (const auto* body = store_.find(result.body)) {
     record("respawn", result.body, result.life, body->position);
   }
 }
 
+void WorldInstance::prevent_revival(core::AccountId account, double duration) {
+  if (duration > 0 && elapsed_ + duration > unrevivable_until_[account]) {
+    unrevivable_until_[account] = elapsed_ + duration;
+    unrevivable_duration_[account] = duration;
+  }
+}
+
 bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target_life,
-                                  double protection, double cooldown) {
+                                  double protection, double cooldown, bool attached) {
   if (map_->map_id() == "hel" || rescuer_life == target_life) {
     return false;
   }
@@ -350,7 +374,7 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
   if (!rescuer || rescuer->phase != sim::PlayerPhase::alive || !source_body ||
       !source_body->alive || !target || target->phase != sim::PlayerPhase::dead ||
       !target->controller.valid() || !target_body || !target_profile ||
-      (source_body->position - target_body->position).length() > 250 ||
+      (!attached && (source_body->position - target_body->position).length() > 250) ||
       unrevivable_until_[target->account] > elapsed_) {
     return false;
   }
@@ -377,7 +401,7 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
   next_profile.knockback = {};
   profiles_[revived.body] = std::move(next_profile);
   equip_initial_petals(revived.life);
-  unrevivable_until_[target_account] = elapsed_ + cooldown;
+  prevent_revival(target_account, cooldown);
   input_queue_.erase(target_connection);
   respawn_queue_.erase(target_connection);
   record("rescue", revived.body, revived.life, *spawn, protection, "yggdrasil", rescuer->body,

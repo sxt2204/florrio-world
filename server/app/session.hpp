@@ -89,6 +89,7 @@ struct LogicalSession {
   core::EntityId body;
   std::map<core::EntityId, std::uint32_t> wire_handles;
   wire::Equipment equipment{};
+  bool deferred_equipment_resize{};
   std::map<core::EntityId, wire::Equipment> last_equipment;
   std::map<core::EntityId, wire::TalentBits> last_talents;
   struct PetalSlotProjection {
@@ -98,6 +99,7 @@ struct LogicalSession {
     std::uint16_t recharge{};
     std::optional<std::uint32_t> counter;
     bool disabled{};
+    bool locked{};
   };
   std::array<PetalSlotProjection, world::active_loadout_slots> petal_slots{};
   float view_zoom{1};
@@ -243,6 +245,8 @@ class Sessions {
   struct Squad {
     std::uint64_t id{};
     std::vector<std::string> members;
+    std::vector<std::string> returning;
+    world::WorldInstance* world{};
   };
   struct SquadInvite {
     std::uint64_t squad{};
@@ -251,6 +255,7 @@ class Sessions {
   };
   std::map<std::uint64_t, Squad> squads_;
   std::map<std::string, std::uint64_t> squad_members_;
+  std::map<std::string, std::uint64_t> squad_returns_;
   std::map<std::string, SquadInvite> squad_invites_;
   std::uint64_t next_squad_{1};
   std::shared_ptr<LogicalSession> online(const std::string& identity) const;
@@ -265,7 +270,13 @@ class Sessions {
   bool invite_squad(LogicalSession& state, const std::string& target);
   void accept_squad(LogicalSession& state);
   void match_squad(LogicalSession& state);
+  void suspend_squad(const std::string& identity);
   void leave_squad(const std::string& identity);
+  void reconcile_squads();
+  world::WorldInstance* social_world(const LogicalSession& state) const;
+  bool squad_eligible(const LogicalSession& state) const;
+  std::vector<std::string> squad_roster(const LogicalSession& state) const;
+  std::vector<core::AccountId> squad_map_members(const LogicalSession& state) const;
   std::vector<core::AccountId> guild_map_members(const LogicalSession& state,
                                                 const store::Guild* guild) const;
   LogicalSession::PendingProjection project_social(LogicalSession& state,
@@ -334,6 +345,7 @@ class Session {
   void refresh_equipment();
   std::string select_start_map(std::uint32_t selector);
   void sync_world();
+  void settle_equipment_slots();
   void persist_world_progress();
 };
 }  // namespace florr::app

@@ -353,8 +353,8 @@ AdminResult Guests::admin_update_user(const std::string& actor, const std::strin
   }
   const auto previous_level = core::level_from_experience(sqlite3_column_int64(profile.value, 1));
   const auto before_talents = read_talents(db_, account);
-  const auto old_slots = core::talent_effects(before_talents).slots;
-  auto new_slots = old_slots;
+  const auto old_slots = read_equipment_slots(db_, account);
+  auto new_slots = core::talent_effects(before_talents).slots;
   if (level && *level < previous_level && !within_talent_budget(before_talents, *level)) {
     run(db_, "DELETE FROM talents WHERE account=?1", account);
     new_slots = core::talent_effects({}).slots;

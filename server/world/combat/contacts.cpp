@@ -153,6 +153,10 @@ void WorldInstance::resolve_contacts(double dt) {
       if (!valid_target) {
         continue;
       }
+      if (orbiting_petal && first_profile->petal == Petal::lightning &&
+          second_profile->kind != EntityKind::mob && second_profile->kind != EntityKind::player) {
+        continue;
+      }
       if (first_profile->petal == Petal::glass &&
           first_profile->contact_cooldowns.contains(target)) {
         continue;
@@ -175,7 +179,8 @@ void WorldInstance::resolve_contacts(double dt) {
              first_profile->owner, source_life);
       if (orbiting_petal && first_profile->petal == Petal::lightning) {
         spawn_lightning(first->id, first_profile->owner, source_life, second->position,
-                        first_profile->chain_damage, first_profile->chain_bounces, 260, 0.3);
+                        first_profile->chain_damage, first_profile->chain_bounces, 260, 0.3,
+                        second->id);
         broken_petals.push_back(first->id);
         break;
       }

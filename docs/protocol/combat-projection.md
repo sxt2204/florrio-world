@@ -12,7 +12,7 @@ A sparse record is `typed_u32(handle), u8(203), varuint(1), fields..., varuint(1
 | --- | ---: | --- |
 | flower_flags / gaze | 8 / 6 | appearance varuint / gaze u8; independent action flags and eye direction |
 | mana | 11 | player component2 +32, normalized u8; native blue bar above health |
-| slot_flags / slot_recharge / slot_health / slot_index | 25 / 22 / 23 / 24 | u8 / varuint / u8 / u8; preserve health, recharge and disabled semantics |
+| slot_flags / slot_recharge / slot_health / slot_index | 25 / 22 / 23 / 24 | u8 / varuint / u8 / u8; flags bit0 locks equipment, bit1 draws the disabled cross |
 | petal_descriptor / petal_flags | 18 / 17 | packed type/rarity / u8 |
 | health / shield / health_flags | 1 / 2 / 3 | health/shield are normalized u8 fractions; flags mask `0x02` enables native mob health and rarity labels |
 | render_layer / render_flags | 27 / 28 | u8 / u8; these meanings were independently checked against consumers |
@@ -24,6 +24,10 @@ A sparse record is `typed_u32(handle), u8(203), varuint(1), fields..., varuint(1
 | loot_descriptor / loot_flags / loot_count | 34 / 33 / 35 | variant descriptor / u8 / varuint; count is not a collector handle |
 
 Use `entity_style_delta`, `basic_appearance_delta`, `player_face_delta`, `mob_appearance_delta`, `petal_appearance_delta` and the health/slot helpers. Flower-shaped mobs require the original flower component as well as their mob descriptor. Passive wearables are drawn by the native flower appearance flags and do not create extra orbit sprites. Dead flowers use layer6, drops10, mobs12, petals15 and living flowers16.
+
+Triggered Bandage uses the native slot lock even for a passive petal with full health and recharge. Current f3969 checks recharge component+20 bit0 in its removal and reconciliation paths (full WAT lines1677039 and1681577); bit1 remains independent. Disable preserves the lock, Undead effect20 and face decoration32768. Status labels and the recording boundary are documented in [Pyramid](../recording/pyramid-revival.md).
+
+Shovel burrowing suppresses ordinary petals only. Native `isPassive` decorations retain their recharge, derived stats and face flags, including Corruption and Bandage. Map suppression and the special-attack Disable flag still apply independently.
 
 Health presentation uses independently reviewed original consumer meanings: fields1/2/3 are normalized health, normalized shield and health flags. The current [entity audit](../../reference/52618cae/evidence/entity/projection-fields.json) records the new instruction ranges and types. The runtime observer follows the separately reviewed current component offsets. Native bytes and original-reader samples are distinct from actual UI acceptance; the current browser report determines whether labels, shields and shrinking bars pass.
 

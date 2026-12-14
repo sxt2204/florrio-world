@@ -104,7 +104,8 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   auto [change, body, victim] = hit;
   // Death is settled after all hits, including queued healing and lifesteal.
   // Only a rescue or respawn may restore a flower after a lethal hit.
-  if (victim.kind == EntityKind::player && victim.health <= 0) {
+  if (victim.kind == EntityKind::player &&
+      (victim.health <= 0 || victim.status.undead(world.elapsed_))) {
     return;
   }
   // Entry and transfer discard the provisional shells before the first reload.
@@ -137,6 +138,12 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   }
   split_damage(hit);
   double amount = -change.amount * multiplier.value();
+  if (change.cause == "body-contact") {
+    if (const auto* source = world.profile(change.attacker);
+        source && source->kind == EntityKind::player && source->status.undead(world.elapsed_)) {
+      amount *= 0.25;
+    }
+  }
   TalentEffects source_talents;
   if (const auto* owner = world.players_.find_life(change.attacker_life)) {
     source_talents = world.talent_stats(owner->account);
@@ -236,7 +243,7 @@ void WorldInstance::HealthPass::collect_connections(std::span<const DamageEvent>
       })) {
     for (const auto& slot : world.petal_slots_) {
       if (slot.kind != Petal::relic || !world.petal_enabled(slot) ||
-          world.petals_disabled(slot.owner_life)) {
+          world.petals_disabled(slot.owner_life, slot.kind)) {
         continue;
       }
       psionic_players.insert(slot.owner_life);

@@ -100,14 +100,35 @@ std::vector<EquipmentEntry> Guests::equipment(const std::string& token) const {
   return read_equipment(db_, token);
 }
 
+std::uint32_t Guests::equipment_slots(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  return read_equipment_slots(db_, token);
+}
+
+bool Guests::settle_equipment_slots(const std::string& token) {
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  const auto before = read_equipment_slots(db_, token);
+  const auto after = core::talent_effects(read_talents(db_, token)).slots;
+  if (before == after) {
+    return false;
+  }
+  remap_equipment(db_, token, before, after, InventoryCheck::already_owned);
+  run(db_, "UPDATE profiles SET version=version+1 WHERE account=?1", token);
+  transaction.commit();
+  return true;
+}
+
 core::TalentSet Guests::talents(const std::string& token) const {
   std::lock_guard lock(mutex_);
   return read_talents(db_, token);
 }
 
 EconomyResult Guests::change_talents(const std::string& token, const std::string& key,
-                                     std::optional<std::uint32_t> talent, bool unlock) {
-  if (!bounded_text(key, 256) || (talent && !core::talent_definition(*talent))) {
+                                     std::optional<std::uint32_t> talent, bool unlock,
+                                     std::uint32_t minimum_slots) {
+  if (!bounded_text(key, 256) || minimum_slots > 10 ||
+      (talent && !core::talent_definition(*talent))) {
     return rejected("invalid-talent");
   }
   const auto fingerprint =
@@ -119,7 +140,7 @@ EconomyResult Guests::change_talents(const std::string& token, const std::string
     return *replay;
   }
   auto after = read_talents(db_, token);
-  const auto old_slots = core::talent_effects(after).slots;
+  const auto old_slots = read_equipment_slots(db_, token);
   Statement profile(db_, "SELECT experience FROM profiles WHERE account=?1", token);
   if (profile.step() != SQLITE_ROW) {
     return rejected("unknown-account");
@@ -157,7 +178,7 @@ EconomyResult Guests::change_talents(const std::string& token, const std::string
   for (const auto id : after) {
     run(db_, "INSERT INTO talents(account,id) VALUES(?1,?2)", token, id);
   }
-  const auto new_slots = core::talent_effects(after).slots;
+  const auto new_slots = std::max<std::size_t>(minimum_slots, core::talent_effects(after).slots);
   if (new_slots != old_slots) {
     remap_equipment(db_, token, old_slots, new_slots, InventoryCheck::already_owned);
   }
@@ -188,7 +209,7 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
   if (const auto replay = write.replay()) {
     return *replay;
   }
-  const auto slots = core::talent_effects(read_talents(db_, token)).slots;
+  const auto slots = read_equipment_slots(db_, token);
   for (const auto& item : items) {
     if (item.slot >= 2 * slots) {
       return rejected("invalid-equipment");

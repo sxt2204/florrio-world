@@ -22,7 +22,9 @@ bool Sessions::commit_checkpoint(core::AccountId account,
                                                              : current_world->map().map_id(),
                                                      progress.map_id, progress.checkpoint_id,
                                                      progress.tier, progress.last_touched,
-                                                     progress.death_count, progress.eligible});
+                                                     progress.death_count, progress.eligible,
+                                                     router_ ? router_->selected_map(account)
+                                                             : current_world->map().map_id()});
     return true;
   } catch (const std::exception&) {
     return false;
@@ -59,6 +61,7 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
 }
 
 void Sessions::prepare_squads() {
+  reconcile_squads();
   squad_snapshot_.clear();
   for (const auto& [identity, squad] : squad_members_) {
     if (const auto member = online(identity)) {

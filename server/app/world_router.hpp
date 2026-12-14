@@ -61,6 +61,7 @@ class WorldRouter {
   [[nodiscard]] world::WorldInstance* find_world(std::string_view map) const;
   [[nodiscard]] world::WorldInstance* world_for(core::AccountId account) const;
   [[nodiscard]] std::string persistent_map(core::AccountId account) const;
+  [[nodiscard]] std::string selected_map(core::AccountId account) const;
   [[nodiscard]] const auto& worlds() const { return worlds_; }
   [[nodiscard]] const auto& maps() const { return maps_; }
   [[nodiscard]] const auto& operations() const { return operations_; }
@@ -69,6 +70,7 @@ class WorldRouter {
   void reset_document(core::AccountId account, const std::string& saved_map);
   // The authenticated start-page session checks discovery and idle state.
   bool select_start_map(core::AccountId account, const std::string& map);
+  bool abandon_termite_mound(core::AccountId account);
   void step(double dt);
   // One independent projection job per active map, joined before delivery.
   void project(std::span<const std::function<void()>> jobs);
@@ -118,6 +120,7 @@ class WorldRouter {
   std::map<core::EntityId, TermiteMound> termite_mounds_;
   std::map<core::AccountId, world::WorldInstance*> owners_;
   std::map<core::AccountId, std::string> last_main_maps_;
+  std::map<core::AccountId, std::string> selected_maps_;
   std::map<std::pair<core::AccountId, std::string>, TransferOperation> operations_;
   std::map<core::AccountId, bool> warp_armed_;
   std::map<core::AccountId, core::LifeId> warp_lives_;

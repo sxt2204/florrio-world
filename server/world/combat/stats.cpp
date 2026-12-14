@@ -129,7 +129,7 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
   const auto* root = active_root(life);
   for (auto& slot : petal_slots_) {
     if (slot.owner_life != life || slot.kind == Petal::none || slot.copy_index > 0 ||
-        !petal_enabled(slot) || petals_disabled(life)) {
+        !petal_enabled(slot) || petals_disabled(life, slot.kind)) {
       continue;
     }
     const auto& behavior_value = petal_behavior(slot.kind);
@@ -215,7 +215,9 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
         }
         break;
       case Petal::amulet:
-        result.shield_conversion += rarity_attribute(rules, "overheal_conversion", 0);
+        if (const auto* active = profile(slot.entity); active && active->health > 0) {
+          result.shield_conversion += rarity_attribute(rules, "overheal_conversion", 0);
+        }
         break;
       case Petal::talisman:
         result.evasion =
@@ -313,7 +315,7 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
         value->health *= maximum / previous_maximum;
       }
       value->health = std::clamp(value->health, 0.0, maximum);
-      if (result.shield > 0) {
+      if (result.shield > 0 && !value->status.undead(elapsed_)) {
         value->status.shield = std::max(value->status.shield, result.shield);
         value->status.shield_max = std::max(value->status.shield_max, result.shield);
       }
@@ -371,9 +373,16 @@ void WorldInstance::provoke_mobs(core::EntityId source, core::AccountId owner, c
 }
 
 void WorldInstance::update_statuses(double dt) {
+  std::vector<core::LifeId> expired_undead;
   for (auto& [entity, value] : profiles_) {
     auto* body = store_.find(entity);
     if (!body || !body->alive) {
+      continue;
+    }
+    if (value.kind == EntityKind::player && value.status.undead_until > 0 &&
+        value.status.undead_until <= elapsed_ + 1e-9) {
+      value.health = 0;
+      expired_undead.push_back(body->life);
       continue;
     }
     // The head alone integrates poison; segment status is a mirrored view.
@@ -481,6 +490,9 @@ void WorldInstance::update_statuses(double dt) {
         value.invisible = false;
       }
     }
+  }
+  for (const auto life : expired_undead) {
+    apply_death(life);
   }
 }
 

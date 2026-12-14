@@ -505,20 +505,17 @@ void WorldInstance::resolve_body_collisions(double dt) {
 }
 
 std::uint32_t WorldInstance::flower_appearance(core::LifeId life) const {
-  if (const auto* player = players_.find_life(life);
-      player && player->phase == sim::PlayerPhase::dead) {
-    const auto* flower = profile(player->body);
+  const auto* player = players_.find_life(life);
+  const auto* flower = player ? profile(player->body) : nullptr;
+  if (player && player->phase == sim::PlayerPhase::dead) {
     return flower ? flower->death_appearance_flags : 0;
   }
+  std::uint32_t flags = flower && flower->status.undead_until > 0 ? 32768 : 0;
   // Frozen f874 -> f633 uses component 1 +12, independently of the loadout
   // descriptors. f633's factories identify these masks (e.g. 4 -> type 17,
   // 16 -> type 43, 16384 -> type 100). See combat-projection.md.
-  if (petals_disabled(life)) {
-    return 0;
-  }
-  std::uint32_t flags = 0;
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || !petal_enabled(slot)) {
+    if (slot.owner_life != life || !petal_enabled(slot) || petals_disabled(life, slot.kind)) {
       continue;
     }
     switch (slot.kind) {

@@ -68,6 +68,7 @@ struct PetalSlotStatus {
   std::optional<std::uint32_t> counter;
   // Native cross reserved for Super+ mob special attacks; normal disable uses recharge 0.
   bool disabled{};
+  bool locked{};
 };
 
 struct PickupRequest {
@@ -113,6 +114,9 @@ struct TransferPlayer {
   std::uint32_t level{1};
   double second_chance_remaining{};
   double mana{};
+  double undead_remaining{}, undead_duration{}, undead_unrevivable{};
+  std::optional<std::size_t> undead_slot;
+  double unrevivable_remaining{}, unrevivable_duration{};
 };
 
 // One authoritative world. Network callbacks enqueue work; step() applies the
@@ -220,6 +224,7 @@ class WorldInstance {
   void enqueue_talents(core::AccountId account, const TalentSet& talents);
   void enqueue_level(core::AccountId account, std::uint32_t level);
   [[nodiscard]] TalentEffects talent_stats(core::AccountId account) const;
+  [[nodiscard]] std::optional<std::size_t> locked_bandage_slot(core::AccountId account) const;
   [[nodiscard]] const TalentSet& player_talents(core::AccountId account) const;
   [[nodiscard]] std::uint32_t player_level(core::AccountId account) const;
   [[nodiscard]] const Loadout* loadout(core::AccountId account) const;
@@ -313,6 +318,8 @@ class WorldInstance {
     double active_seconds{};
     double attack_timer{};
     double ability_timer{};
+    core::LifeId revive_target;
+    double revive_seconds{};
     double travel_distance{};
     core::Vec2 travel_origin;
     bool travel_origin_known{};
@@ -328,13 +335,15 @@ class WorldInstance {
       reload_duration = duration;
       reload_remaining = duration;
       swapped_reload = swapped;
+      revive_target = {};
+      revive_seconds = 0;
     }
   };
 
   [[nodiscard]] PetalSlot* active_root(core::LifeId life);
   [[nodiscard]] const PetalSlot* active_root(core::LifeId life) const;
   [[nodiscard]] bool petal_enabled(const PetalSlot& slot) const;
-  [[nodiscard]] bool petals_disabled(core::LifeId life) const;
+  [[nodiscard]] bool petals_disabled(core::LifeId life, Petal kind = Petal::none) const;
   [[nodiscard]] double petal_rotation_speed(core::LifeId life) const;
   void apply_join(const JoinQueueEntry& entry);
   void apply_leave(const LeaveQueueEntry& entry);
@@ -345,6 +354,7 @@ class WorldInstance {
   void recharge_petals(core::LifeId life);
   EntityProfile new_player_profile(core::AccountId account, core::LifeId life) const;
   Loadout initial_loadout(core::AccountId account) const;
+  void resize_loadout(core::AccountId account, std::size_t before, std::size_t after);
   void apply_pending_talents();
   void apply_pending_loadouts();
   void equip_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item, bool swapped);
@@ -473,7 +483,7 @@ class WorldInstance {
   void update_spawn_areas();
   void update_checkpoints();
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
-                     double cooldown = 600);
+                     double cooldown = 600, bool attached = false);
   void resolve_body_collisions(double dt);
   [[nodiscard]] bool mob_underground(core::EntityId entity) const;
   // An optional index must reflect all currently live solid bodies.
@@ -535,9 +545,12 @@ class WorldInstance {
     core::ConnectionId rescuer;
     core::LifeId rescuer_life, target_life;
     double cooldown{600};
+    bool attached{};
   };
   std::deque<RescueRequest> rescue_queue_;
   std::map<core::AccountId, double> unrevivable_until_;
+  std::map<core::AccountId, double> unrevivable_duration_;
+  void prevent_revival(core::AccountId account, double duration);
   std::deque<JoinQueueEntry> join_queue_;
   std::deque<LeaveQueueEntry> leave_queue_;
   std::map<core::ConnectionId, InputQueueEntry> input_queue_;

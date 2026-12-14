@@ -271,10 +271,14 @@ struct Client {
               entity.status_labels.erase(index);
               continue;
             }
-            require(reader.varuint() == 2, "Unexpected status label variant");
+            const auto variant = reader.varuint();
+            require(variant == 0 || variant == 2, "Unexpected status label variant");
             const auto talent = reader.varuint();
+            if (variant == 0) {
+              require(reader.u8() == 0, "Petal status icons must use the recorded Common rarity");
+            }
             const auto progress = reader.u8();
-            require(reader.varuint() == 0, "Second Chance label must have no numeric caption");
+            require(reader.varuint() == 0, "Status label must have no numeric caption");
             entity.status_labels[index] = {talent, progress};
           }
           break;
@@ -1265,6 +1269,61 @@ void petal_healing_feedback(const std::filesystem::path& path) {
   }
 }
 
+void equipped_lightning_projection(const std::filesystem::path& directory) {
+  for (const auto rarity : {w::Rarity::common, w::Rarity::unusual}) {
+    florr::store::Guests guests(directory / ("equipped-lightning-" +
+        std::to_string(w::client_rarity(rarity)) + ".sqlite"));
+    w::WorldInstance world(core::WorldInstanceId(28), garden(), 37, content_catalog());
+    world.enqueue_fixture("empty");
+    world.step(.05);
+    app::Sessions sessions(guests, &world);
+    Client client(sessions);
+    client.identify();
+    client.receipt(client.tick);
+    client.send(requests({{1, client_command::ready, {1}}}));
+    advance(world, client);
+    const auto& player = sole_player(world);
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::lightning, rarity};
+    world.enqueue_loadout(player.account, loadout);
+    world.enqueue_fixture("empty");
+    advance(world, client);
+    const auto source = world.petal_states().front().entity;
+    const auto point = world.bodies().find(player.body)->position + core::Vec2{200, 0};
+    world.bodies().find(source)->position = point;
+    std::vector<core::EntityId> targets;
+    for (unsigned index = 0; index < 3; ++index) {
+      const auto target =
+          world.spawn_mob(w::Mob::rock, point + core::Vec2{index * 200.0, 0}, 5, 1000);
+      world.profile(target)->damage = 0;
+      world.profile(target)->armor = 0;
+      targets.push_back(target);
+    }
+    client.publish();
+    const auto cursor = world.event_cursor();
+    advance(world, client);
+    const auto* rules = &*content_catalog()->petal(w::Petal::lightning).rarities[rarity];
+    const auto bounces = static_cast<std::size_t>(w::rarity_attribute(rules, "bounces", 0));
+    const double damage = w::rarity_attribute(rules, "lightning", 0);
+    std::vector<std::array<float, 4>> expected;
+    for (auto event = world.events_after(cursor); event != world.events().end(); ++event) {
+      if (event->type != "lightning-arc") continue;
+      expected.push_back({static_cast<float>(event->source_position.x),
+                          static_cast<float>(event->source_position.y),
+                          static_cast<float>(event->position.x),
+                          static_cast<float>(event->position.y)});
+    }
+    require(!world.profile(source) && expected.size() == bounces &&
+                client.lightning_arcs == expected,
+            "Equipped Lightning must emit every original arc after its source breaks");
+    for (std::size_t index = 0; index < targets.size(); ++index) {
+      require(std::abs(world.profile(targets[index])->health -
+                       (index < bounces ? 1000 - damage : 1000)) < 1e-6,
+              "Equipped Lightning's native effects must accompany real catalog damage");
+    }
+  }
+}
+
 void recorded_native_projection(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(15), garden(), 37, content_catalog());
@@ -1704,6 +1763,172 @@ void sewers_second_chance_projection(const std::filesystem::path& path) {
   actor.publish();
   require(actor.entities.at(handle).status_labels.empty(),
           "An expired Second Chance cooldown must remove its native status label");
+}
+
+void pyramid_bandage_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(29), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, actor);
+  const auto player = sole_player(world);
+  const auto handle = static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::bandage, w::Rarity::common};
+  loadout[1] = {w::Petal::amulet, w::Rarity::legendary};
+  loadout[2] = {w::Petal::shell, w::Rarity::common};
+  world.enqueue_loadout(player.account, loadout);
+  world.enqueue_talents(player.account, {84});
+  advance(world, actor);
+  world.profile(player.body)->status.invulnerable_until = 0;
+  world.profile(player.body)->health = 10;
+  const auto lethal = [&] {
+    const auto source = world.spawn_entity(w::EntityKind::projectile, "incoming",
+        world.bodies().find(player.body)->position, 1, 100);
+    auto* value = world.profile(source);
+    value->petal = w::Petal::missile;
+    value->hostile = true;
+    value->damage = 10000;
+    value->lifetime = 1;
+    advance(world, actor);
+  };
+  lethal();
+  require(world.profile(player.body)->health == 1 &&
+              !world.profile(player.body)->status.undead(world.elapsed()),
+          "Second Chance must protect the flower before Bandage activates");
+  for (unsigned tick = 0; tick < 32; ++tick) advance(world, actor);
+  lethal();
+  require(world.profile(player.body)->health == 1 &&
+              world.profile(player.body)->status.undead(world.elapsed()) &&
+              actor.entities.at(handle).effect_flags == 20 &&
+              actor.entities.at(handle).health_flags == 3 &&
+              actor.entities.at(handle).status_labels.at(1).talent == 84 &&
+              actor.entities.at(handle).status_labels.at(2).talent == 103 &&
+              actor.entities.at(handle).status_labels.at(2).progress <= 127,
+          "Bandage must retain one HP and project the Pyramid native effect and active icon");
+  const auto rose = world.spawn_petal_from_catalog(player.life, w::Petal::rose, w::Rarity::common,
+      world.bodies().find(player.body)->position, 80, 0);
+  lethal();
+  for (unsigned tick = 0; tick < 12; ++tick) advance(world, actor);
+  require(world.profile(player.body)->health == 1 &&
+              world.profile(player.body)->status.shield == 0 && world.profile(rose),
+          "Undead must reject further damage, healing and Amulet shield conversion");
+  for (unsigned tick = 0; tick < 35; ++tick) advance(world, actor);
+  require(world.players().find_life(player.life)->phase == florr::sim::PlayerPhase::dead &&
+              actor.entities.at(handle).health == 0 &&
+              actor.entities.at(handle).render_layer == 6 &&
+              actor.entities.at(handle).effect_flags == 20 &&
+              actor.entities.at(handle).status_labels.size() == 2 &&
+              actor.entities.at(handle).status_labels.at(1).talent == 30 &&
+              actor.entities.at(handle).status_labels.at(1).progress >= 128 &&
+              actor.entities.at(handle).status_labels.at(2).talent == 84,
+          "Bandage expiry must replace Undead with the compact native Unrevivable icon");
+  for (unsigned tick = 0; tick < 610; ++tick) world.step(.05);
+  actor.publish();
+  require(actor.entities.at(handle).status_labels.empty(),
+          "Expired Bandage and talent timers must clear every native status slot");
+}
+
+void bandage_equipment_lock(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto identity = guests.identify("").token;
+  guests.record_mob_defeat(identity, "bandage-xp", 1, 0, 1'000'000'000);
+  for (std::uint32_t id = 7; id <= 11; ++id) {
+    require(guests.change_talents(identity, "slots-" + std::to_string(id), id).committed,
+            "Cannot unlock Bandage slot fixture");
+  }
+  require(guests.pickup(identity, "bandage", 103, 4).committed &&
+              guests.change_equipment(identity, "bandage-slot",
+                  florr::store::equipment_operation::equip_from_inventory, {{7, 103, 4}}).committed &&
+              guests.change_equipment(identity, "reserve",
+                  florr::store::equipment_operation::assign_secondary, {{10, 5, 0}}).committed,
+          "Cannot prepare equipped Bandage");
+  w::WorldInstance world(core::WorldInstanceId(36), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify(identity);
+  std::uint32_t sequence{};
+  const auto send = [&](std::uint32_t command, Bytes payload) {
+    actor.send(requests({{++sequence, command, std::move(payload)}}));
+  };
+  send(client_command::ready, {1});
+  advance(world, actor);
+  const auto player = sole_player(world);
+  const auto handle = static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
+  world.profile(player.body)->status.invulnerable_until = 0;
+  world.profile(player.body)->health = 10;
+  const auto incoming = world.spawn_entity(w::EntityKind::projectile, "incoming",
+      world.bodies().find(player.body)->position, 1, 100);
+  world.profile(incoming)->petal = w::Petal::missile;
+  world.profile(incoming)->hostile = true;
+  world.profile(incoming)->damage = 10000;
+  world.profile(incoming)->lifetime = 1;
+  advance(world, actor);
+  require(world.locked_bandage_slot(player.account) == 7 &&
+              std::ranges::any_of(actor.entities, [](const auto& entry) {
+                return entry.second.petal_slot == 7 && entry.second.petal_flags == 1;
+              }),
+          "Undead must project the original client's native Bandage lock");
+  const auto version = guests.profile_version(identity);
+  send(client_command::equip_from_inventory, {7, 1, 0});
+  send(client_command::unequip_to_inventory, {7, 103, 4});
+  send(client_command::assign_secondary, {7, 5, 0});
+  send(client_command::swap_equipment, {7, 103, 4, 10, 5, 0});
+  auto preset = wire::Writer{}.u8(1);
+  for (unsigned slot = 0; slot < 20; ++slot) {
+    preset.varuint(0);
+  }
+  send(client_command::select_loadout, preset.bytes);
+  advance(world, actor);
+  require(guests.profile_version(identity) == version && actor.notices.size() == 5 &&
+              actor.entities.at(handle).equipment[7] == wire::EquippedPetal{103, 4},
+          "Every equipment request must reject replacement, removal or movement of locked Bandage");
+  send(client_command::unequip_to_inventory, {0, 1, 0});
+  send(client_command::assign_secondary, {11, 1, 0});
+  send(client_command::reset_talents, {});
+  send(client_command::buy_talent, {7});
+  send(client_command::refund_talent, {7});
+  advance(world, actor);
+  require(guests.talents(identity).empty() && guests.equipment_slots(identity) == 8 &&
+              world.talent_stats(player.account).slots == 8 &&
+              actor.entities.at(handle).equipment[7] == wire::EquippedPetal{103, 4} &&
+              actor.entities.at(handle).equipment[8].type == 5 &&
+              actor.entities.at(handle).equipment[9].type == 1 &&
+              (actor.entities.at(handle).talents[0] & 128) &&
+              (actor.entities.at(handle).talents[1] & 3) == 3,
+          "Talent refunds must shrink only through Bandage and preserve both native equipment rows");
+  world.enqueue_fixture("disabled-bandage");
+  advance(world, actor);
+  require((actor.entities.at(handle).effect_flags & 20) == 20 &&
+              (actor.entities.at(handle).actions & 32768) &&
+              (world.view(player.body)->appearance_flags & 32768) &&
+              std::ranges::any_of(actor.entities, [](const auto& entry) {
+                return entry.second.petal_slot == 7 && entry.second.petal_flags == 3 &&
+                       entry.second.recharge_progress == 0;
+              }),
+          "Disable must leave the triggered Bandage locked, dark and visibly active");
+  world.profile(player.body)->status.undead_until = world.elapsed() + .01;
+  advance(world, actor);
+  require(world.players().find_life(player.life)->phase == sim::PlayerPhase::dead &&
+              guests.equipment_slots(identity) == 5 &&
+              actor.entities.at(handle).equipment[5].type == 5 &&
+              actor.entities.at(handle).equipment[6].type == 1 &&
+              !std::ranges::any_of(actor.entities, [](const auto& entry) {
+                return entry.second.petal_flags & 1;
+              }) && world.view(player.body)->unrevivable_remaining > 29,
+          "Death must immediately finish the stored shrink and remove every native slot lock");
+  send(client_command::continue_after_death, {});
+  advance(world, actor);
+  send(client_command::ready, {1});
+  advance(world, actor);
+  require(world.view(sole_player(world).body)->unrevivable_remaining == 0,
+          "Continue followed by Ready must start a run without the old revival cooldown");
 }
 
 void sewers_damage_feedback(const std::filesystem::path& path) {
@@ -2402,11 +2627,17 @@ void squad_authoritative_status(const std::filesystem::path& path) {
   const auto old_flower = member().squad_flowers[0];
   require(old_flower && member().squad_flags[0] == 5 && alice.entities.contains(old_flower),
           "A distant living squad member must retain its native flower and alive fallback");
+  const auto corpse_position = world.bodies().find(player->body)->position;
   world.enqueue_kill(old_life);
   world.step(.05);
   alice.publish();  // Bob has not published his death.
-  require(member().squad_flags[0] == 1 && member().squad_flowers[0] == 0,
-          "Squad status must observe authoritative death before its member publishes");
+  require(member().squad_flags[0] == 1 && member().squad_flowers[0] == old_flower &&
+              alice.entities.contains(old_flower) &&
+              alice.entities.at(old_flower).health == 0 &&
+              alice.entities.at(old_flower).render_layer == 6 &&
+              alice.entities.at(old_flower).x == static_cast<float>(corpse_position.x) &&
+              alice.entities.at(old_flower).y == static_cast<float>(corpse_position.y),
+          "Squad status must retain the authoritative distant corpse before its member publishes");
   world.enqueue_respawn(player->controller, old_life);
   world.step(.05);
   alice.publish();  // Bob still has the previous logical body.
@@ -3039,6 +3270,7 @@ int main() {
     recorded_damage_feedback(temporary.path);
     target_dummy_personal_feedback(temporary.path / "target-dummy.sqlite");
     petal_healing_feedback(temporary.path / "petal-healing-feedback.sqlite");
+    equipped_lightning_projection(temporary.path);
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
     web_flight_projection(temporary.path / "web-flight.sqlite", w::Petal::web);
     web_flight_projection(temporary.path / "electric-web-flight.sqlite", w::Petal::electric_web);
@@ -3047,6 +3279,8 @@ int main() {
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
     shovel_effect_projection(temporary.path / "shovel.sqlite");
     sewers_second_chance_projection(temporary.path / "second-chance.sqlite");
+    pyramid_bandage_projection(temporary.path / "bandage.sqlite");
+    bandage_equipment_lock(temporary.path / "bandage-lock.sqlite");
     sewers_damage_feedback(temporary.path / "sewers-damage.sqlite");
     sewers_miss_and_evade_projection(temporary.path / "miss-evade.sqlite");
     restart_profile(database, identity);

@@ -151,7 +151,9 @@ void checkpoint_and_document_reentry(florr::store::Guests& guests,
     const auto* player = router.world_for(account)->players().find_account(account);
     const auto result = router.transfer(account, player->controller, player->life,
                                          destination, "entrance", key);
-    check(result.committed(), "Cannot transfer the reentry fixture");
+    if (!result.committed()) {
+      throw std::runtime_error("Cannot transfer the reentry fixture " + key + ": " + result.reason);
+    }
     router.confirm_projection(account, *router.world_for(account));
   };
   transfer("desert", "desert-visit");
@@ -205,6 +207,35 @@ void checkpoint_and_document_reentry(florr::store::Guests& guests,
             router.world_for(account)->players().find_account(account)->life == current_life &&
             (position() - before_reconnect).length() < 1,
         "A brief full-pool disconnect must recover the existing life and position");
+  recovered.send(request(2, client_command::leave_run));
+  recovered.send(request(3, client_command::select_map, {1}));
+  check(guests.world_progress(token)->selected_map == "desert",
+        "Selecting the current main map did not persist the client's explicit choice");
+  advance(recovered);
+  recovered.send(request(4, client_command::ready, {1}));
+  advance(recovered);
+  transfer("garden", "selected-map-portal");
+  recovered.tick();
+  Client selected(sessions);
+  selected.hello(token);
+  check(selected.state().at("mapId").as_string() == "desert" &&
+            selected.contains_record(wire::map_region_delta(32771, wire::map_resource_kind("desert"))),
+        "A fresh document replaced the explicit home choice with a later portal destination");
+  selected.send(request(1, client_command::ready, {1}));
+  router.step(.05);
+  selected.tick();
+  check(selected.contains_record(wire::map_region_delta(32771, wire::map_resource_kind("desert"))),
+        "Ready did not reapply the selected map to the native region renderer");
+
+  world::WorldInstance restarted_garden(core::WorldInstanceId(200), map("garden"), 1, catalog);
+  app::WorldRouter restarted_router(restarted_garden, catalog, 1);
+  restarted_router.register_map(std::make_shared<world::GardenMap>(map("garden")));
+  restarted_router.register_map(std::make_shared<world::GardenMap>(map("desert")));
+  app::Sessions restarted_sessions(guests, &restarted_garden, "selected-map-restart", &restarted_router);
+  Client restarted(restarted_sessions);
+  restarted.hello(token);
+  check(restarted.state().at("mapId").as_string() == "desert",
+        "A new router failed to restore the persisted main-map selection");
 }
 
 void automatic_portal_projection(florr::store::Guests& guests, app::WorldRouter& router,
@@ -310,8 +341,9 @@ void termite_mound_projection(florr::store::Guests& guests,
   app::WorldRouter router(garden, catalog, 1);
   router.load_maps(root / "data/maps/index.json");
   app::Sessions sessions(guests, &garden, "mound-projection-test", &router);
+  const auto token = guests.identify("").token;
   Client client(sessions);
-  client.hello(guests.identify("").token);
+  client.hello(token);
   client.send(request(1, client_command::ready, {1}));
   garden.enqueue_fixture("empty");
   router.step(0.01);
@@ -354,6 +386,72 @@ void termite_mound_projection(florr::store::Guests& guests,
   check(std::ranges::all_of(router.operations(), [](const auto& entry) {
           return entry.second.phase == app::TransferPhase::completed;
         }), "Exterior baseline receipt did not complete the mound return");
+
+  const auto& checkpoint = garden.map().checkpoints().front();
+  garden.restore_checkpoint(account, {"garden", checkpoint.id, checkpoint.level, 1, 0, true});
+  unsigned entries{};
+  const auto enter_mound = [&](Client& current) {
+    ++entries;
+    garden.enqueue_fixture("empty");
+    router.step(.001);
+    current.tick();
+    current.receipt(static_cast<std::uint32_t>(current.state().at("tick").as_integer()));
+    const auto* outside = garden.players().find_account(account);
+    garden.bodies().find(outside->body)->position = garden.spawn_point();
+    const auto entrance = garden.spawn_mob_from_catalog(
+        world::Mob::termite_mound, world::Rarity::legendary, garden.spawn_point());
+    router.step(.001);
+    current.tick();
+    current.receipt(static_cast<std::uint32_t>(current.state().at("tick").as_integer()));
+    if (router.world_for(account) == &garden) {
+      throw std::runtime_error("Cannot reenter the mound exit fixture " + std::to_string(entries) +
+                               ": " + current.session.diagnostic());
+    }
+    return entrance;
+  };
+  auto entrance = enter_mound(client);
+  auto* abandoned = router.world_for(account);
+  client.send(request(2, client_command::leave_run));
+  check(router.world_for(account) == &garden &&
+            abandoned->players().find_account(account)->phase == florr::sim::PlayerPhase::departed,
+        "Abandon retained the player's mound route or source authority");
+  garden.erase_entity(entrance);
+  client.send(request(3, client_command::ready, {1}));
+  router.step(.001);
+  client.tick();
+  const auto* rejoined = garden.players().find_account(account);
+  check((garden.bodies().find(rejoined->body)->position - checkpoint.center).length() < 257,
+        "Ready after abandoning a mound lost the exterior checkpoint");
+  client.receipt(static_cast<std::uint32_t>(client.state().at("tick").as_integer()));
+
+  entrance = enter_mound(client);
+  const auto* before_disconnect = router.world_for(account)->players().find_account(account);
+  const auto mound_life = before_disconnect->life;
+  auto* resumed_mound = router.world_for(account);
+  const auto mound_position = resumed_mound->bodies().find(before_disconnect->body)->position;
+  client.session.disconnect();
+  router.step(.001);
+  Client recovered(sessions);
+  recovered.send(wire::Writer{}.u8(transport::resume_hello).cstring(client.connection_token).bytes);
+  router.step(.001);
+  recovered.tick();
+  const auto* after_reconnect = resumed_mound->players().find_account(account);
+  check(router.world_for(account) == resumed_mound && after_reconnect->life == mound_life &&
+            (resumed_mound->bodies().find(after_reconnect->body)->position - mound_position).length() < 1,
+        "Automatic reconnect left the mound or replaced its existing life");
+  recovered.session.disconnect();
+  garden.erase_entity(entrance);
+  Client replacement(sessions);
+  replacement.hello(token);
+  check(router.world_for(account) == &garden && !replacement.state().at("playing").as_bool(),
+        "A new document resumed an abandoned mound instead of the selected main map");
+  replacement.send(request(1, client_command::ready, {1}));
+  router.step(.001);
+  replacement.tick();
+  check((garden.bodies().find(garden.players().find_account(account)->body)->position -
+             garden.spawn_point()).length() < 1 &&
+            garden.checkpoint_progress(account) == nullptr,
+        "A fresh mound document did not follow the main-map spawn reset rule");
 }
 
 void scorpion_projectile_projection(florr::store::Guests& guests,
@@ -582,21 +680,22 @@ int main() {
                 destination->players().find_account(account)->body == body_id &&
                 guests.inventory(token).size() == inventory_before.size(),
             "Rejected destination changed a life or inventory owner");
-      // A new document restores the server's map, independent of URL/hash.
+      // Portals discover maps without changing the client's selected start map.
       Client replacement(sessions);
       replacement.hello(token);
-      check(replacement.state().at("mapId").as_string() == "desert",
-            "New document returned to the source map");
-      check(guests.world_progress(token)->map_id == "desert",
-            "Destination ownership was not persisted");
+      check(replacement.state().at("mapId").as_string() == "garden" &&
+                guests.world_progress(token)->selected_map == "garden",
+            "New document used the last portal destination instead of the selected main map");
+      check(guests.world_progress(token)->map_id == "garden",
+            "Fresh document ownership was not persisted");
       check(guests.visited_maps(token) == std::vector<std::string>({"desert", "garden"}),
             "Transfers must remember each reached map exactly once");
       replacement.send(request(1, client_command::select_map, {2}));
-      check(replacement.state().at("mapId").as_string() == "desert" &&
+      check(replacement.state().at("mapId").as_string() == "garden" &&
                 guests.visited_maps(token).size() == 2,
             "Home selector unlocked an unvisited Ocean");
       replacement.send(request(2, client_command::select_map, {4}));
-      check(replacement.state().at("mapId").as_string() == "desert",
+      check(replacement.state().at("mapId").as_string() == "garden",
             "Home selector accepted an unavailable Hel");
       replacement.send(request(3, client_command::select_map, {0}));
       check(replacement.state().at("mapId").as_string() == "garden" &&

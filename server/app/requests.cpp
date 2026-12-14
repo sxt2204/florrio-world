@@ -247,8 +247,12 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
         talent = wire::Reader(request.payload).varuint();
       }
       const auto key = operation_key(*state_, request);
+      const auto locked = state_->playing && state_->world
+                              ? state_->world->locked_bandage_slot(state_->account)
+                              : std::nullopt;
       const auto outcome = sessions_.guests_.change_talents(
-          state_->identity, key, talent, request.command != client_command::refund_talent);
+          state_->identity, key, talent, request.command != client_command::refund_talent,
+          locked ? static_cast<std::uint32_t>(*locked + 1) : 0);
       if (outcome.committed) {
         if (state_->world) {
           state_->world->enqueue_talents(state_->account,
@@ -425,6 +429,7 @@ void Session::handle_settings(const wire::ClientRequest& request, Feedback& feed
 }
 
 void Session::handle_equipment(const wire::ClientRequest& request, Feedback& feedback) {
+  settle_equipment_slots();
   wire::Reader fields(request.payload);
   const auto key = operation_key(*state_, request);
   const auto descriptor = [&](std::uint32_t slot) {
@@ -492,7 +497,26 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
     const auto valid = std::all_of(items.begin(), items.end(), [&](const auto& item) {
       return available_petal(state_->world, item);
     });
-    if (valid) {
+    const auto locked = state_->playing && state_->world
+                            ? state_->world->locked_bandage_slot(state_->account)
+                            : std::nullopt;
+    const auto changes_locked = [&] {
+      if (!locked) {
+        return false;
+      }
+      if (request.command == client_command::select_loadout) {
+        const auto found = std::ranges::find(items, *locked, &store::EquipmentEntry::slot);
+        const auto item = found == items.end()
+                              ? wire::EquippedPetal{}
+                              : wire::EquippedPetal{found->type,
+                                                    static_cast<std::uint8_t>(found->rarity)};
+        return item != state_->equipment[*locked];
+      }
+      return std::ranges::any_of(items, [&](const auto& item) { return item.slot == *locked; });
+    }();
+    if (changes_locked) {
+      outcome.error = "bandage-locked";
+    } else if (valid) {
       outcome = sessions_.guests_.change_equipment(
           state_->identity, key, equipment_operation(request.command), items, loadout_index);
     } else {

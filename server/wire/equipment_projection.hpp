@@ -53,16 +53,16 @@ inline std::vector<std::uint8_t> equipment_delta(std::uint32_t handle,
 // from slot_recharge. A zero health byte is read as full.
 inline std::vector<std::uint8_t> petal_slot_delta(std::uint32_t handle, std::uint8_t slot,
                                                 std::uint8_t health, std::uint16_t recharge,
-                                                bool disabled = false) {
+                                                bool disabled = false, bool locked = false) {
   if (!handle || slot >= 10) {
     throw std::runtime_error("Invalid petal slot projection");
   }
-  // slot_flags bit1 draws the native disabled cross over the equipped slot.
+  // Native Loadout checks bit0 before moving/removing a slot; bit1 draws its cross.
   return SparseEntity(handle)
       .u8(protocol::entity_field::slot_index, slot)
       .u8(protocol::entity_field::slot_health, health)
       .varuint(protocol::entity_field::slot_recharge, recharge)
-      .u8(protocol::entity_field::slot_flags, disabled ? 2 : 0).finish();
+      .u8(protocol::entity_field::slot_flags, (locked ? 1 : 0) | (disabled ? 2 : 0)).finish();
 }
 
 // Live icons resolves these handles against the viewer's petal entities.

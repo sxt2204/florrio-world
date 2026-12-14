@@ -504,12 +504,17 @@ void shortcuts_are_flower_only() {
   equipment[0] = {w::Petal::basic, w::Rarity::common};
   equipment[1] = {w::Petal::soil, w::Rarity::common};
   equipment[2] = {w::Petal::ant_egg, w::Rarity::common};
+  equipment[3] = {w::Petal::antennae, w::Rarity::common};
+  equipment[4] = {w::Petal::air, w::Rarity::common};
   instance.enqueue_loadout(core::AccountId(1), equipment);
   instance.enqueue_join(core::AccountId(1), core::ConnectionId(1));
   instance.step(.05);
   const auto* owner = instance.players().find_account(core::AccountId(1));
   check(instance.player_stats(owner->life).max_health_bonus > 0,
         "Soil is active before entering the shortcut");
+  check(instance.player_stats(owner->life).vision_delta > 0 &&
+            instance.player_stats(owner->life).size_delta > 0,
+        "decorative petal bonuses are active before entering the shortcut");
   instance.bodies().find(owner->body)->position = {450, 300};
   instance.step(.05);
   check((instance.view(owner->body)->effect_flags & 8) == 0,
@@ -519,10 +524,14 @@ void shortcuts_are_flower_only() {
   check(!states.empty() &&
             std::ranges::all_of(states, [](const auto& state) { return !state.entity.valid(); }) &&
             status[0].recharge_progress == 0 && status[1].recharge_progress == 0 &&
-            status[2].recharge_progress == 0 && instance.view(owner->body)->orbit_speed == 0,
+            status[2].recharge_progress == 0 && status[3].recharge_progress == 0 &&
+            status[4].recharge_progress == 0 && instance.view(owner->body)->orbit_speed == 0,
         "a shortcut still disables every petal and its active body");
-  check(instance.player_stats(owner->life).max_health_bonus == 0,
-        "passive petal bonuses remain disabled in a shortcut");
+  check(instance.player_stats(owner->life).max_health_bonus == 0 &&
+            instance.player_stats(owner->life).vision_delta == 0 &&
+            instance.player_stats(owner->life).size_delta == 0 &&
+            instance.view(owner->body)->appearance_flags == 0,
+        "a map Disable still suppresses decorative petals and their flower bonuses");
   instance.bodies().find(owner->body)->position = {550, 300};
   instance.step(.05);
   check(instance.view(owner->body)->orbit_speed > 0 &&

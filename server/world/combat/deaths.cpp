@@ -10,11 +10,9 @@
 namespace florr::world {
 
 void WorldInstance::apply_petal_on_death(core::LifeId life) {
-  if (petals_disabled(life)) {
-    return;
-  }
   for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind == Petal::none || !petal_enabled(slot)) {
+    if (slot.owner_life != life || slot.kind == Petal::none || !petal_enabled(slot) ||
+        petals_disabled(life, slot.kind)) {
       continue;
     }
     const auto& behavior_value = petal_behavior(slot.kind);

@@ -1,6 +1,7 @@
 #include "app/session.hpp"
 #include "app/session_profile.hpp"
 #include "app/world_router.hpp"
+#include "app/world_projection.hpp"
 #include "core/hash.hpp"
 #include "wire/combat_projection.hpp"
 #include "world/level_stats.hpp"
@@ -30,6 +31,8 @@ void refresh_loadout(LogicalSession& state, store::Guests& guests) {
   state.last_equipment.erase(state.body);
   state.last_talents.erase(state.body);
   state.equipment = stored_equipment(guests, state.identity);
+  state.deferred_equipment_resize =
+      guests.equipment_slots(state.identity) != core::talent_effects(guests.talents(state.identity)).slots;
   if (state.world && state.world->catalog()) {
     state.world->enqueue_loadout(state.account, world_loadout(state.equipment));
   }
@@ -153,10 +156,12 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   state.hide_other_petals = guests_.settings(identity).hide_other_petals;
   state.name = guests_.name(identity);
   state.account = account_from_token(identity);
+  guests_.settle_equipment_slots(identity);
   state.equipment = stored_equipment(guests_, identity);
+  state.deferred_equipment_resize = false;
   const auto saved_world = guests_.world_progress(identity);
   if (router_) {
-    router_->reset_document(state.account, saved_world ? saved_world->map_id : "");
+    router_->reset_document(state.account, saved_world ? saved_world->selected_map : "");
   } else if (world_) {
     world_->expire_account(state.account);
     world_->clear_checkpoint(state.account);
@@ -188,6 +193,17 @@ void Session::refresh_equipment() {
   refresh_loadout(*state_, sessions_.guests_);
 }
 
+void Session::settle_equipment_slots() {
+  if (!state_->deferred_equipment_resize ||
+      (state_->playing && state_->world &&
+       state_->world->locked_bandage_slot(state_->account))) {
+    return;
+  }
+  sessions_.guests_.settle_equipment_slots(state_->identity);
+  clear_petal_slots(*state_, state_->pending_deletions);
+  refresh_equipment();
+}
+
 void Sessions::refresh_admin_profile(const std::string& identity) {
   const auto found = by_identity_.find(identity);
   const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
@@ -216,6 +232,7 @@ std::string Session::select_start_map(std::uint32_t selector) {
       !sessions_.router_->select_start_map(state_->account, map)) {
     return "map-unavailable";
   }
+  state_->world_progress_pending = true;
   sync_world();
   return {};
 }

@@ -641,6 +641,9 @@ void updated_projection_layout() {
   require(wire::petal_slot_delta(entity.handle, 2, 64, 128, true) ==
               unhex("01000200cb0117800100400002000201"),
           "Slot recharge, index, health and flags must follow the current native field order");
+  require(wire::petal_slot_delta(entity.handle, 2, 64, 128, true, true) ==
+              unhex("01000200cb0117800100400002000301"),
+          "Native slot locking must compose with the independent disabled cross");
   // The original transform resolves the attachment link independently of the
   // petal sort owner. See the current original-Wasm field audit.
   require(protocol::entity_field::petal_owner == 101 &&

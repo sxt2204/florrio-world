@@ -68,6 +68,13 @@ std::vector<EquipmentEntry> read_equipment(sqlite3* db, const std::string& token
   }
   return result;
 }
+
+std::uint32_t read_equipment_slots(sqlite3* db, const std::string& token) {
+  Statement select(db, "SELECT equipment_slots FROM profiles WHERE account=?1", token);
+  return select.step() == SQLITE_ROW
+             ? static_cast<std::uint32_t>(sqlite3_column_int(select.value, 0))
+             : 5;
+}
 std::int64_t owned(sqlite3* db, const std::string& token, std::int64_t type, int rarity) {
   Statement query(db, "SELECT count FROM inventory WHERE account=?1 AND type=?2 AND rarity=?3",
                   token, type, rarity);
@@ -118,6 +125,7 @@ void remap_equipment(sqlite3* db, const std::string& token, std::uint32_t old_sl
     }
     insert_equipment(db, token, index + (reserve ? new_slots : 0), item.type, item.rarity);
   }
+  run(db, "UPDATE profiles SET equipment_slots=?2 WHERE account=?1", token, new_slots);
 }
 Guest Guests::identify(const std::string& token) {
   std::lock_guard lock(mutex_);

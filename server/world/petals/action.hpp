@@ -4,6 +4,31 @@
 
 namespace florr::world {
 
+inline unsigned natural_petal_copies(Petal kind, Rarity rarity, const PetalRarityRules* rules) {
+  if (kind == Petal::mjolnir && rarity == Rarity::unique) {
+    return 1;
+  }
+  return rules ? static_cast<unsigned>(std::max(1.0, rules->num_copies.value_or(1))) : 1;
+}
+
+inline bool separate_orbit_copies(Petal kind, Rarity rarity, const PetalRarityRules* rules) {
+  return kind == Petal::light || kind == Petal::ant_egg || kind == Petal::pollen ||
+         natural_petal_copies(kind, rarity, rules) == 1;
+}
+
+inline double petal_healing_capacity(const EntityProfile& profile, const PlayerStats& stats,
+                                     double now) {
+  if (profile.health <= 0 || profile.status.undead(now)) {
+    return 0;
+  }
+  const double health = std::max(0.0, profile.max_health - profile.health);
+  const double shield = stats.shield_conversion > 0
+                            ? std::max(0.0, profile.max_health - profile.status.shield) /
+                                  stats.shield_conversion
+                            : 0;
+  return health + shield;
+}
+
 inline bool can_attract_petals(const EntityProfile& profile) {
   return is_hostile_mob_body(profile) && profile.health > 0 && profile.mob != Mob::assembler &&
          profile.mob != Mob::termite_mound;

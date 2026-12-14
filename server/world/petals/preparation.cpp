@@ -37,12 +37,14 @@ bool WorldInstance::petal_enabled(const PetalSlot& slot) const {
   return true;
 }
 
-bool WorldInstance::petals_disabled(core::LifeId life) const {
+bool WorldInstance::petals_disabled(core::LifeId life, Petal kind) const {
   const auto* owner = players_.find_life(life);
   const auto* body = owner ? store_.find(owner->body) : nullptr;
   const auto* value = owner ? profile(owner->body) : nullptr;
   return !owner || owner->phase != sim::PlayerPhase::alive || !body || !value ||
-         value->status.burrow_until > elapsed_ || map_->petals_disabled(body->position);
+         (value->status.burrow_until > elapsed_ &&
+          (kind == Petal::none || !petal_definition(kind).passive)) ||
+         map_->petals_disabled(body->position);
 }
 
 double WorldInstance::petal_rotation_speed(core::LifeId life) const {
@@ -105,7 +107,7 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
     }
   }
   for (auto& slot : petal_slots_) {
-    if (!petal_enabled(slot) || petals_disabled(slot.owner_life)) {
+    if (!petal_enabled(slot) || petals_disabled(slot.owner_life, slot.kind)) {
       continue;
     }
     if (slot.kind == Petal::cog && cog_advances.count(slot.owner_life) == 0) {
@@ -139,7 +141,7 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
     if (!player || !owner || player->phase != sim::PlayerPhase::alive) {
       continue;
     }
-    if (!petal_enabled(slot) || petals_disabled(slot.owner_life)) {
+    if (!petal_enabled(slot) || petals_disabled(slot.owner_life, slot.kind)) {
       disable_slot(slot);
       continue;
     }
@@ -168,7 +170,7 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
         (slot.kind == Petal::starfish && owner_profile->health < owner_profile->max_health * 0.75);
     if (equipped_healing && slot.healing_ready && slot.copy_index == 0 &&
         owner_profile->status.burrow_until <= elapsed_ &&
-        owner_profile->health < owner_profile->max_health) {
+        petal_healing_capacity(*owner_profile, life_stats, elapsed_) > 0) {
       const auto* rules = definition_for_rarity(slot.kind, slot.rarity);
       if (rules) {
         const auto healing = rules->attributes.find("heal_per_second");

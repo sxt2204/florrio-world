@@ -15,6 +15,7 @@ void set_balance(sqlite3* db, const std::string& token, std::int64_t type, int r
 void insert_equipment(sqlite3* db, const std::string& token, std::uint32_t slot, std::int64_t type,
                       int rarity);
 std::vector<EquipmentEntry> read_equipment(sqlite3* db, const std::string& token);
+std::uint32_t read_equipment_slots(sqlite3* db, const std::string& token);
 core::TalentSet read_talents(sqlite3* db, const std::string& token);
 bool within_talent_budget(const core::TalentSet& talents, std::uint32_t level);
 enum class InventoryCheck {

@@ -204,6 +204,11 @@ wire::TalentBits projected_talents(const LogicalSession& state,
   for (const auto id : state.world->player_talents(entity.owner)) {
     result.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
   }
+  // Refunded slots remain usable through the triggered Bandage's position.
+  for (std::size_t slot = 5; slot < state.world->talent_stats(entity.owner).slots; ++slot) {
+    const auto id = slot + 2;
+    result.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
+  }
   return result;
 }
 
@@ -212,6 +217,58 @@ projected_second_chance(const world::WorldEntityView& entity) {
   return wire::second_chance_status_label(
       entity.second_chance_active_remaining, entity.second_chance_active_duration,
       entity.second_chance_cooldown_remaining, entity.second_chance_cooldown_duration);
+}
+
+std::optional<wire::PetalStatusLabel> projected_bandage(const world::WorldEntityView& entity) {
+  return wire::petal_status_label(world::client_petal(world::Petal::bandage),
+                                  entity.undead_remaining, entity.undead_duration, false);
+}
+
+std::optional<wire::PetalStatusLabel> projected_unrevivable(const world::WorldEntityView& entity) {
+  return wire::petal_status_label(world::client_petal(world::Petal::yggdrasil),
+                                  entity.unrevivable_remaining, entity.unrevivable_duration, true);
+}
+
+struct PlayerStatusLabel {
+  std::optional<wire::TalentStatusLabel> talent;
+  std::optional<wire::PetalStatusLabel> petal;
+  bool operator==(const PlayerStatusLabel&) const = default;
+};
+
+using PlayerStatusLabels = std::array<PlayerStatusLabel, 3>;
+
+PlayerStatusLabels projected_status_labels(const world::WorldEntityView& entity) {
+  PlayerStatusLabels labels{};
+  std::size_t index{};
+  // Pyramid keeps labels compact, with Unrevivable before Second Chance.
+  if (const auto status = projected_unrevivable(entity)) {
+    labels[index++].petal = status;
+  }
+  if (const auto status = projected_second_chance(entity)) {
+    labels[index++].talent = status;
+  }
+  if (const auto status = projected_bandage(entity)) {
+    labels[index++].petal = status;
+  }
+  return labels;
+}
+
+void append_player_status_labels(std::vector<Bytes>& records, std::uint32_t handle,
+                                 const world::WorldEntityView& entity,
+                                 const world::WorldEntityView* previous = nullptr) {
+  const auto labels = projected_status_labels(entity);
+  const auto before = previous ? projected_status_labels(*previous) : PlayerStatusLabels{};
+  for (std::size_t index = 0; index < labels.size(); ++index) {
+    if (labels[index] == before[index]) {
+      continue;
+    }
+    const auto slot = static_cast<std::uint8_t>(index + 1);
+    if (labels[index].talent) {
+      records.push_back(wire::talent_status_delta(handle, slot, labels[index].talent));
+    } else {
+      records.push_back(wire::petal_status_delta(handle, slot, labels[index].petal));
+    }
+  }
 }
 
 constexpr std::uint8_t flower_layer = 16;
@@ -301,6 +358,7 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
     const auto counter = slots[slot].counter;
     auto& previous = state.petal_slots[slot];
     const auto disabled = slots[slot].disabled;
+    const auto locked = slots[slot].locked;
     wire::SlotPetals petals{};
     for (std::size_t copy = 0; copy < petals.size(); ++copy) {
       const auto id = slots[slot].petals[copy];
@@ -309,19 +367,21 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
       }
     }
     if (!previous.handle && health == full_health && recharge == ready && !counter && !disabled &&
+        !locked &&
         petals == previous.petals) {
       continue;
     }
     if (!previous.handle || previous.health != health || previous.recharge != recharge ||
-        previous.disabled != disabled) {
+        previous.disabled != disabled || previous.locked != locked) {
       if (!previous.handle) {
         previous.handle = state.allocate_handle();
       }
       records.push_back(wire::petal_slot_delta(previous.handle, static_cast<std::uint8_t>(slot),
-                                               health, recharge, disabled));
+                                               health, recharge, disabled, locked));
       previous.health = health;
       previous.recharge = recharge;
       previous.disabled = disabled;
+      previous.locked = locked;
     }
     if (previous.counter != counter) {
       records.push_back(wire::petal_slot_counter_delta(previous.handle, counter));
@@ -481,9 +541,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(wire::player_orbit_speed_delta(handle, entity.orbit_speed));
       records.push_back(wire::player_level_delta(handle, entity.level));
       records.push_back(wire::player_rarity_delta(handle, world::client_rarity(entity.rarity)));
-      if (const auto status = projected_second_chance(entity)) {
-        records.push_back(wire::talent_status_delta(handle, 1, status));
-      }
+      append_player_status_labels(records, handle, entity);
       records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing,
                                                 entity.appearance_flags));
       const auto talents = projected_talents(state, entity);
@@ -558,6 +616,9 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
   if (include_region) {
     state.social_projection.erase(13);  // Invitation fields live on the recreated view.
     records = world_region_records(state);
+  } else {
+    records.push_back(wire::map_region_delta(
+        region_handle, wire::map_resource_kind(state.world->map().map_id())));
   }
   const auto* world = state.world;
   const auto* player = world->players().find_life(state.life);
@@ -689,9 +750,8 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     if (last->petal_flags != entity.petal_flags) {
       records.push_back(wire::petal_flags_delta(handle, entity.petal_flags));
     }
-    if (entity.kind == world::EntityKind::player &&
-        projected_second_chance(*last) != projected_second_chance(entity)) {
-      records.push_back(wire::talent_status_delta(handle, 1, projected_second_chance(entity)));
+    if (entity.kind == world::EntityKind::player) {
+      append_player_status_labels(records, handle, entity, last);
     }
     if (entity.kind == world::EntityKind::mob && entity.mob != world::Mob::leech_body &&
         last->mob_state != entity.mob_state) {

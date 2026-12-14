@@ -143,7 +143,8 @@ void WorldInstance::enqueue_fixture(std::string name) {
       name != "recorded-ocean-jungle" && name != "termite-mound" &&
       name != "recorded-sewers-battery" && name != "recorded-dandelion-death" &&
       name != "recorded-poison-contact" && name != "recorded-worm" && name != "disabled-petals" &&
-      name != "target-dummy") {
+      name != "target-dummy" && name != "lightning-contact" && name != "bandage-undead" &&
+      name != "disabled-bandage") {
     throw std::invalid_argument("Unknown world fixture");
   }
   fixture_requested_ = std::move(name);
@@ -289,7 +290,8 @@ void WorldInstance::step(double dt) {
     rescue_queue_.pop_front();
     const auto* rescuer = players_.find_connection(request.rescuer);
     if (rescuer && rescuer->life == request.rescuer_life) {
-      (void)rescue_player(request.rescuer_life, request.target_life, 5, request.cooldown);
+      (void)rescue_player(request.rescuer_life, request.target_life, 5, request.cooldown,
+                          request.attached);
     }
   }
   update_mobs(dt);

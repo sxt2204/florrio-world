@@ -242,6 +242,58 @@ void lightning_factions_and_projectile_bounces() {
   check(arcs == 3, "one Lightning activation emits exactly its three native arcs");
 }
 
+void catalog_lightning_contact_chain() {
+  for (const auto rarity : {w::Rarity::common, w::Rarity::unusual}) {
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::lightning, rarity};
+    auto world = make_world(loadout);
+    const auto origin = center(*world) + core::Vec2{200, 0};
+    const auto source = equipped(*world, 0);
+    world->bodies().find(source)->position = origin;
+    const auto first = dummy(*world, origin);
+    const auto second = dummy(*world, origin + core::Vec2{200, 0});
+    const auto third = dummy(*world, origin + core::Vec2{400, 0});
+    world->step(.001);
+    const auto damage = attr(w::Petal::lightning, rarity, "lightning");
+    check(!world->profile(source) &&
+              near(world->profile(first)->health, 100000 - damage) &&
+              near(world->profile(second)->health, 100000 - damage) &&
+              near(world->profile(third)->health,
+                   rarity == w::Rarity::common ? 100000 : 100000 - damage),
+          "equipped catalog Lightning conducts its exported damage and rarity-specific bounce count");
+  }
+
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::lightning, w::Rarity::unusual};
+  auto intercepted = make_world(loadout);
+  const auto petal = equipped(*intercepted, 0);
+  const auto point = center(*intercepted) + core::Vec2{200, 0};
+  intercepted->bodies().find(petal)->position = point;
+  const auto missile = intercepted->spawn_entity(w::EntityKind::projectile, "hostile missile",
+                                                 point, 5, 100);
+  auto* projectile = intercepted->profile(missile);
+  projectile->petal = w::Petal::missile;
+  projectile->native_projectile_type = 2;
+  projectile->hostile = true;
+  projectile->damage = 0;
+  projectile->lifetime = 10;
+  intercepted->step(.001);
+  check(intercepted->profile(petal) &&
+            std::ranges::none_of(intercepted->events(), [](const auto& event) {
+              return event.type == "lightning-arc";
+            }), "projectile contact alone cannot consume or discharge Lightning");
+  if (!intercepted->profile(petal)) return;
+  intercepted->bodies().find(petal)->position = point;
+  const auto target = dummy(*intercepted, point);
+  const auto neighbor = dummy(*intercepted, point + core::Vec2{200, 0});
+  intercepted->step(.001);
+  const auto damage = attr(w::Petal::lightning, w::Rarity::unusual, "lightning");
+  check(!intercepted->profile(petal) &&
+            near(intercepted->profile(target)->health, 100000 - damage) &&
+            near(intercepted->profile(neighbor)->health, 100000 - damage),
+        "Lightning preserved through projectile contact subsequently conducts on mob contact");
+}
+
 void bone_armor_and_fang_applied_damage() {
   auto world = make_world();
   const auto point = center(*world) + core::Vec2{200, 0};
@@ -1226,6 +1278,7 @@ int main() {
   mitigated_mob_armor();
   damaged_petal_projectile();
   lightning_factions_and_projectile_bounces();
+  catalog_lightning_contact_chain();
   bone_armor_and_fang_applied_damage();
   cotton_overflow_and_lotus_slot_order();
   poison_groups_and_partial_expiry();
