@@ -85,12 +85,13 @@ class SparseEntity {
     return field(id, [value](Writer& writer) { writer.append(value); });
   }
 
-  std::vector<std::uint8_t> finish() {
+  std::vector<std::uint8_t> finish(std::span<const std::uint32_t> components = {}) {
     std::sort(fields_.begin(), fields_.end(),
               [](const Field& left, const Field& right) { return left.id < right.id; });
     Writer writer;
-    writer.bytes.reserve(7 + fields_.size() * 5 + payload_.bytes.size());
-    writer.u32(handle_).u8(protocol::entity_header::xor_mask).varuint(protocol::tags::end);
+    writer.bytes.reserve(7 + (components.size() + fields_.size()) * 5 + payload_.bytes.size());
+    writer.u32(handle_).u8(protocol::entity_header::xor_mask);
+    projection_tags(writer, components);
     std::uint32_t previous{};
     for (const auto& field : fields_) {
       writer.varuint((field.id - previous) ^ protocol::tags::xor_mask)

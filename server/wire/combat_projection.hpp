@@ -364,6 +364,12 @@ inline std::vector<std::uint8_t> mob_appearance_delta(std::uint32_t handle, std:
   // Current f6852 uses its presence to locate the head whose mandibles it draws;
   // marking bodies makes their later strokes paint over the real head.
   if (type != 35) record.u8(protocol::entity_field::mob_state, 0);
+  // Component19 enables the original client's Total/DPS/Last display and
+  // ten-second idle reset; mob_descriptor alone only draws the dummy.
+  if (type == 57) {
+    constexpr std::array components{protocol::entity_component::marker};
+    return record.finish(components);
+  }
   return record.finish();
 }
 

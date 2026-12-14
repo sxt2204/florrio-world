@@ -13,6 +13,7 @@ import { runReconnectCase, decodeObservedFrames } from './reconnect-test.mjs';
 import { w2Cases } from './w2-cases.mjs';
 import { w3Cases } from './w3-cases.mjs';
 import { magicPetalCases } from './magic-petal-cases.mjs';
+import { targetDummyCases } from './target-dummy-cases.mjs';
 import { readWorld, readWorldScene, waitWorld, waitVisibleWorld } from './world-observation.mjs';
 import { readNativeUi } from './native-ui.mjs';
 
@@ -181,6 +182,10 @@ async function capture(observed, name) {
   return evidence;
 }
 const cases = {
+  ...targetDummyCases({
+    browser, output, temporary, devBinary, startHost: startWorldHost,
+    setHost: value => { host = value; }, capture, guest, ready,
+  }),
   ...magicPetalCases({
     browser, output, temporary, devBinary, startHost: startWorldHost,
     setHost: value => { host = value; }, capture, guest, ready,

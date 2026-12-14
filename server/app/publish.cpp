@@ -121,6 +121,7 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
     std::uint32_t handle{};
     double max_health{};
     world::EntityKind kind{world::EntityKind::projectile};
+    bool target_dummy{};
   };
   std::vector<FeedbackEvent> feedback_events;
   for (auto next = world->events_after(state_->event_cursor); next != world->events().end();
@@ -141,6 +142,7 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
         cached != state_->last_entities.end()) {
       feedback.max_health = cached->second.max_health;
       feedback.kind = cached->second.kind;
+      feedback.target_dummy = cached->second.map_object == world::MapObjectKind::target_dummy;
     }
     feedback_events.push_back(std::move(feedback));
   }
@@ -212,6 +214,7 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
           cached != state_->last_entities.end()) {
         pending.max_health = cached->second.max_health;
         pending.kind = cached->second.kind;
+        pending.target_dummy = cached->second.map_object == world::MapObjectKind::target_dummy;
       }
     }
     if (!pending.handle || pending.max_health <= 0) {
@@ -222,7 +225,10 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
           pending.event.hit_damage > 0 ? pending.event.hit_damage : -pending.event.value;
       // Both Sewers recordings omit numeric flower damage, while retaining
       // native Evade and healing labels. Mob damage retains its original color.
-      if (pending.kind == world::EntityKind::mob) {
+      // Native dummy statistics accumulate every numeric command received, so
+      // only the damage owner may receive its numbers.
+      if (pending.kind == world::EntityKind::mob &&
+          (!pending.target_dummy || pending.event.owner == state_->account)) {
         const auto kind = pending.event.damage_kind == world::DamageKind::poison      ? 1
                           : pending.event.damage_kind == world::DamageKind::lightning ? 2
                                                                                       : 0;

@@ -142,7 +142,8 @@ void WorldInstance::enqueue_fixture(std::string name) {
       name != "flower-mobs" && name != "recorded-native" && name != "recorded-dandelion" &&
       name != "recorded-ocean-jungle" && name != "termite-mound" &&
       name != "recorded-sewers-battery" && name != "recorded-dandelion-death" &&
-      name != "recorded-poison-contact" && name != "recorded-worm" && name != "disabled-petals") {
+      name != "recorded-poison-contact" && name != "recorded-worm" && name != "disabled-petals" &&
+      name != "target-dummy") {
     throw std::invalid_argument("Unknown world fixture");
   }
   fixture_requested_ = std::move(name);

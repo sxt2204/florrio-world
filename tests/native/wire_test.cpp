@@ -663,6 +663,9 @@ void updated_projection_layout() {
           "Projectile owner and attachment fields must retain separate meanings");
   require(wire::mob_state_delta(entity.handle, 1) == unhex("01000200cb01270101"),
           "Mob animation state must use its own component instead of Web");
+  require(wire::mob_appearance_delta(entity.handle, 57, 4) ==
+              unhex("01000200cb12012700163904000001"),
+          "Dummy appearance must install native component19 without a payload");
 }
 
 void ocean_jungle_native_fields() {

@@ -47,9 +47,9 @@ void WorldInstance::apply_fixture(std::string_view name) {
   last_damage_.clear();
   const auto fixture_point = [this, name](core::Vec2 origin) {
     const auto clear = [this, name](core::Vec2 point) {
-      const auto target_offset = name == "orbit" ? 120.0 : 150.0;
+      const auto target_offset = name == "orbit" || name == "target-dummy" ? 120.0 : 150.0;
       return !map_->blocked(point, player_radius) &&
-             ((name != "target" && name != "orbit") ||
+             ((name != "target" && name != "orbit" && name != "target-dummy") ||
               !map_->blocked(point + core::Vec2{target_offset, 0}, 30)) &&
              std::none_of(map_->warps().begin(), map_->warps().end(), [&](const auto& warp) {
                return warp.kind == "warp" && !warp.map.empty() && warp.contains(point);
@@ -235,6 +235,12 @@ void WorldInstance::apply_fixture(std::string_view name) {
   } else if (name == "target") {
     const auto target = spawn_mob(Mob::rock, spawn + core::Vec2{150, 0}, 30, 20);
     profiles_.at(target).damage = 10;
+  } else if (name == "target-dummy") {
+    const auto target = spawn_mob(Mob::rock, spawn + core::Vec2{120, 0}, 25, 1e9);
+    auto& dummy = profiles_.at(target);
+    dummy.map_object = MapObjectKind::target_dummy;
+    dummy.damage = map_object_definition(dummy.map_object).damage;
+    dummy.armor = 0;
   } else if (name == "orbit") {
     // A durable target inside the expanded attack orbit but outside body
     // contact, so a test can observe petal narrow-phase contact repeatedly

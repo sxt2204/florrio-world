@@ -99,7 +99,7 @@ struct Client {
     std::uint32_t level{1};
     std::uint32_t player_rarity{};
     std::uint16_t angle{}, recharge_progress{}, effect_flags{};
-    bool full{}, arriving{}, player{}, petal{}, drop{}, native_web{};
+    bool full{}, arriving{}, player{}, petal{}, drop{}, native_web{}, target_dummy{};
     wire::Equipment equipment{};
     wire::SlotPetals slot_petals{};
     wire::TalentBits talents{};
@@ -170,7 +170,12 @@ struct Client {
   }
 
   static void read_sparse_fields(wire::Reader& reader, EntityRecord& entity) {
-    require(reader.varuint() == tags::end, "Sparse component stream was not empty");
+    std::uint32_t component{};
+    while (const auto delta = reader.varuint() ^ tags::xor_mask) {
+      component += delta;
+      require(component == entity_component::marker, "Unexpected sparse component");
+      entity.target_dummy = true;
+    }
     std::uint32_t field{};
     for (;;) {
       const auto encoded = reader.varuint();
@@ -1114,6 +1119,85 @@ void recorded_damage_feedback(const std::filesystem::path& directory) {
     require(client.hit_flashes.empty() && client.damage_numbers.empty(),
             "An unchanged projection must not replay damage numbers or flashes");
   }
+}
+
+void target_dummy_personal_feedback(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(26), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client first(sessions), second(sessions);
+  for (auto* client : {&first, &second}) {
+    client->identify();
+    client->receipt(client->tick);
+    client->send(requests({{1, client_command::ready, {1}}}));
+    advance(world, *client);
+    world.enqueue_loadout(client->session.account(), {});
+  }
+  world.step(.05);
+  first.publish();
+  second.publish();
+  const auto point = world.spawn_point() + core::Vec2{200, 0};
+  const auto dummy = world.spawn_mob(w::Mob::rock, point, 25, 1e9);
+  world.profile(dummy)->map_object = w::MapObjectKind::target_dummy;
+  const auto rock_point = point + core::Vec2{200, 0};
+  const auto rock = world.spawn_mob(w::Mob::rock, rock_point, 25, 1e9);
+  for (const auto target : {dummy, rock}) {
+    world.profile(target)->damage = 0;
+    world.profile(target)->armor = 0;
+  }
+  const auto hit = [&](Client& owner, core::Vec2 position, double damage) {
+    const auto* player = world.players().find_account(owner.session.account());
+    const auto source = world.spawn_entity(w::EntityKind::projectile, "dummy hit", position,
+                                           3, 100, player->account, player->life);
+    auto* profile = world.profile(source);
+    profile->petal = w::Petal::basic;
+    profile->lifetime = 1;
+    profile->damage = damage;
+  };
+  // Hits precede the first appearance, exercising the new-entity feedback path.
+  hit(first, point, 10);
+  hit(second, point, 30);
+  hit(first, rock_point, 2);
+  hit(second, rock_point, 3);
+  world.step(.05);
+  first.publish();
+  second.publish();
+  const auto handle_for = [](const Client& client, std::uint32_t type) {
+    for (const auto& [handle, entity] : client.entities)
+      if (entity.mob_type == type) return handle;
+    throw std::runtime_error("Missing dummy feedback target");
+  };
+  for (const auto* client : {&first, &second}) {
+    const auto dummy_handle = handle_for(*client, 57);
+    const auto rock_handle = handle_for(*client, w::client_mob(w::Mob::rock));
+    require(client->entities.at(dummy_handle).target_dummy &&
+                !client->entities.at(rock_handle).target_dummy,
+            "Only the dummy must install the native statistics component");
+    require(client->damage_hits.at(dummy_handle) ==
+                std::vector<double>{client == &first ? 10.0 : 30.0} &&
+                client->damage_numbers.at(rock_handle) == 5 &&
+                !client->damage_before_entity &&
+                std::ranges::find(client->hit_flashes, dummy_handle) != client->hit_flashes.end(),
+            "Dummy numbers must be personal while ordinary mob damage remains shared");
+  }
+  second.hit_flashes.clear();
+  hit(first, point, 7);
+  world.step(.05);
+  first.publish();
+  second.publish();
+  require(first.damage_hits.at(handle_for(first, 57)) == std::vector<double>{10, 7} &&
+              second.damage_hits.at(handle_for(second, 57)) == std::vector<double>{30} &&
+              std::ranges::find(second.hit_flashes, handle_for(second, 57)) !=
+                  second.hit_flashes.end(),
+          "Another player's later hit changed the dummy's personal statistics");
+  first.damage_hits.clear();
+  second.damage_hits.clear();
+  first.publish();
+  second.publish();
+  require(first.damage_hits.empty() && second.damage_hits.empty(),
+          "Dummy statistics must not count unchanged projection replays");
 }
 
 void petal_healing_feedback(const std::filesystem::path& path) {
@@ -2953,6 +3037,7 @@ int main() {
     leech_health_projection(temporary.path / "leech-health.sqlite");
     petal_damage_feedback(temporary.path / "petal-damage-feedback.sqlite");
     recorded_damage_feedback(temporary.path);
+    target_dummy_personal_feedback(temporary.path / "target-dummy.sqlite");
     petal_healing_feedback(temporary.path / "petal-healing-feedback.sqlite");
     recorded_native_projection(temporary.path / "recorded-native.sqlite");
     web_flight_projection(temporary.path / "web-flight.sqlite", w::Petal::web);
