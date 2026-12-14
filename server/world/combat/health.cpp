@@ -102,6 +102,15 @@ bool WorldInstance::HealthPass::begin_contact(DamageEvent& change) {
 
 void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   auto [change, body, victim] = hit;
+  // Death is settled after all hits, including queued healing and lifesteal.
+  // Only a rescue or respawn may restore a flower after a lethal hit.
+  if (victim.kind == EntityKind::player && victim.health <= 0) {
+    return;
+  }
+  // Entry and transfer discard the provisional shells before the first reload.
+  if (change.cause == "blood-stinger-spawn" && !world.profile(change.attacker)) {
+    return;
+  }
   if (change.amount <= 0 && change.kind == DamageKind::physical && !change.psionic_shared) {
     const auto* source = world.profile(change.attacker);
     if (source && source->kind == EntityKind::petal && source->petal == Petal::claw) {
@@ -175,6 +184,11 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
                  change.attacker, change.owner, change.attacker_life);
     world.events_.back().damage_kind = change.kind;
     amount -= absorbed;
+  }
+  if (change.cause == "blood-stinger-spawn") {
+    // Shields and damage absorbers pay first. The remaining cost cannot kill
+    // the flower or consume Second Chance, even when several copies spawn.
+    amount = std::min(amount, std::max(0.0, victim.health - 1.0));
   }
   if (amount <= 0 && change.poison_dps <= 0 && change.armor_debuff == 0 &&
       change.heal_reduction == 0 && std::abs(change.slow_factor - 1) < 1e-9 &&

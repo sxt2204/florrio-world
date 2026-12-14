@@ -116,6 +116,9 @@ std::vector<PetalStateView> WorldInstance::petal_states() const {
 std::array<PetalSlotStatus, active_loadout_slots>
 WorldInstance::petal_slot_status(core::LifeId life) const {
   std::array<PetalSlotStatus, active_loadout_slots> status{};
+  if (const auto blocked = psionic_slots_.find(life); blocked != psionic_slots_.end()) {
+    status[blocked->second.index].disabled = true;
+  }
   std::array<unsigned, active_loadout_slots> egg_copies{};
   const auto* root = active_root(life);
   const bool suppressed = petals_disabled(life);
@@ -124,6 +127,9 @@ WorldInstance::petal_slot_status(core::LifeId life) const {
       continue;
     }
     auto& current = status[slot.loadout_slot];
+    if (slot.copy_index < current.petals.size()) {
+      current.petals[slot.copy_index] = slot.entity;
+    }
     if (slot.behavior && slot.behavior->ability == PetalAbility::summon &&
         slot.behavior->activation == PetalActivation::on_break) {
       if (egg_copies[slot.loadout_slot]++ == 0) {

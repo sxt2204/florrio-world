@@ -43,6 +43,13 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   if (slot.kind == Petal::nazar || slot.kind == Petal::battery) {
     slot.charges = static_cast<int>(rarity_attribute(rules, "charges", 3));
   }
+  if (slot.kind == Petal::blood_stinger) {
+    const double damage = rarity_attribute(rules, "self_damage", 0);
+    if (damage > 0) {
+      apply_damage({player->body, entity, player->account, slot.owner_life, -damage,
+                    DamageKind::true_damage, "blood-stinger-spawn"});
+    }
+  }
   switch (behavior_value.ability) {
     case PetalAbility::poison:
       value.poison_on_hit =

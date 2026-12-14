@@ -12,6 +12,12 @@ bool WorldInstance::petal_enabled(const PetalSlot& slot) const {
   if (slot.kind == Petal::none || slot.kind == Petal::mimic) {
     return false;
   }
+  if (!psionic_slots_.empty()) {
+    const auto blocked = psionic_slots_.find(slot.owner_life);
+    if (blocked != psionic_slots_.end() && blocked->second.index == slot.loadout_slot) {
+      return false;
+    }
+  }
   if (petal_definition(slot.kind).stackable) {
     return true;
   }
@@ -157,7 +163,8 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
     // After first becoming ready, these petals heal even during ordinary
     // breakage/recharge. Forced recharge must finish before healing resumes.
     const bool equipped_healing =
-        slot.kind == Petal::leaf || (slot.kind == Petal::yucca && player->defend) ||
+        slot.kind == Petal::leaf ||
+        (slot.kind == Petal::yucca && player->defend && !player->attack) ||
         (slot.kind == Petal::starfish && owner_profile->health < owner_profile->max_health * 0.75);
     if (equipped_healing && slot.healing_ready && slot.copy_index == 0 &&
         owner_profile->status.burrow_until <= elapsed_ &&

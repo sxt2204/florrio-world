@@ -131,14 +131,20 @@ try {
   await until(() => readFields(account), rows => rows.some(row => row.tag === 11 && row.value === '01'),
     'Hide other petals enabled before refresh');
 
+  await clickLabel(page, 'Graphics');
+  await clickCheckbox(page, 'Live icons');
+  await until(() => readFields(account), rows => rows.some(row => row.tag === 19 && row.value === '01'),
+    'Live icons enabled before refresh');
+
   await page.reload();
   await clickLabel(page, 'Play as guest');
   await readyPage();
   const restored = await page.evaluate(() => ({
     hide: Module.HEAPU8[6245052],
     equipDrops: Module.HEAPU8[6245024],
+    liveIcons: Module.HEAPU8[6245068],
   }));
-  assert.deepEqual(restored, { hide: 1, equipDrops },
+  assert.deepEqual(restored, { hide: 1, equipDrops, liveIcons: 1 },
     'Native settings survive a full browser refresh');
 
   await enterWorld(page);
@@ -184,6 +190,16 @@ try {
     value => value.own === 5 && value.other === 5 && value.flowers === 2,
     'other viewer retains both players petals');
 
+  const followed = (await readWorld(page)).followedHandle;
+  await until(() => readCombatScene(page), scene => {
+    const flower = scene.entities.find(entity => entity.handle === followed);
+    const linked = scene.recharge.map(slot => slot.petals[0]);
+    return new Set(linked).size === 5 && scene.recharge.every(slot =>
+      scene.entities.some(entity => entity.handle === slot.petals[0] &&
+        entity.petal?.owner === followed && entity.petal.renderer &&
+        entity.petal.type === flower?.equipment[slot.slot].type));
+  }, 'Live icons resolves each slot to its own native petal renderer');
+
   await clickPoint(page, 27, 27);
   await clickCheckbox(page, 'Hide other petals');
   const shown = await until(() => petals(page),
@@ -211,7 +227,7 @@ try {
     errors: observed.errors,
   };
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log('Original Settings UI: Hide other petals and Equip drops persisted across refresh');
+  console.log('Original Settings UI: Live icons, Hide other petals and Equip drops passed');
 } catch (error) {
   if (observed?.page) {
     await observed.page.screenshot({ path: path.join(output, 'failure.png') });

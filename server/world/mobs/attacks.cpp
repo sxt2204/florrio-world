@@ -665,31 +665,34 @@ void WorldInstance::MobAttack::psionic(const MobAbility& ability) {
     if (!player_body) {
       continue;
     }
-    if ((player_body->position - origin).length() > radius) {
+    if ((player_body->position - origin).length() > radius || world.petals_disabled(player.life) ||
+        world.psionic_slots_.contains(player.life)) {
       continue;
     }
-    for (auto& slot : world.petal_slots_) {
-      if (slot.owner_life != player.life) {
-        continue;
+    // Super+ Overmind targets one occupied slot. Copies share the same draw
+    // and swapping petals moves the item out of the disabled slot.
+    std::array<std::size_t, active_loadout_slots> candidates{};
+    std::size_t count{};
+    for (const auto& slot : world.petal_slots_) {
+      if (slot.owner_life == player.life && slot.loadout_slot < active_loadout_slots &&
+          slot.copy_index == 0 && world.petal_enabled(slot)) {
+        candidates[count++] = slot.loadout_slot;
       }
-      world.remove_petal_summons(slot);
-      if (slot.reload_remaining > 0) {
-        continue;
-      }
-      slot.start_reload(std::max(slot.reload_seconds, 2.0), slot.swapped_reload);
-      if (slot.entity.valid()) {
-        if (slot.behavior && slot.behavior->ability == PetalAbility::summon &&
-            slot.behavior->activation == PetalActivation::on_break) {
-          world.erase_entity(slot.entity);
-          slot.entity = {};
-          slot.active_seconds = 0;
-        } else {
-          world.break_petal(slot.entity, "psionic",
-                            placement.ready ? &world.entity_index_ : nullptr);
-        }
-      }
-      world.record("petal-disabled", {}, player.life, player_body->position, 0, "psionic");
     }
+    if (!count) {
+      continue;
+    }
+    const auto index = candidates[world.rng_.uniform_u64(core::RngStream::effects) % count];
+    // LOCAL-CHOICE: retain the previous two-second minimum as the disable duration.
+    world.psionic_slots_.emplace(player.life, DisabledSlot{index, world.elapsed_ + 2.0});
+    for (auto& slot : world.petal_slots_) {
+      if (slot.owner_life == player.life && slot.loadout_slot == index) {
+        world.disable_slot(slot);
+      }
+    }
+    world.recompute_player_stats(player.life);
+    world.record("petal-disabled", {}, player.life, player_body->position,
+                 static_cast<double>(index), "psionic");
   }
   brain.aura_timer = world.elapsed_ + std::max(3.0, ability.interval_seconds);
 }

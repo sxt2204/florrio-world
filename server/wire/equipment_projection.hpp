@@ -20,6 +20,7 @@ struct EquippedPetal {
 };
 using Equipment = std::array<EquippedPetal, protocol::profile::equipment_slots>;
 using TalentBits = std::array<std::uint8_t, protocol::profile::talent_bytes>;
+using SlotPetals = std::array<std::uint32_t, 8>;
 
 // f1554's talents field replaces flower-state bits at +32. Unlike account
 // settings tag 1, this world field is exactly 14 raw bytes without a length.
@@ -62,6 +63,22 @@ inline std::vector<std::uint8_t> petal_slot_delta(std::uint32_t handle, std::uin
       .u8(protocol::entity_field::slot_health, health)
       .varuint(protocol::entity_field::slot_recharge, recharge)
       .u8(protocol::entity_field::slot_flags, disabled ? 2 : 0).finish();
+}
+
+// Live icons resolves these handles against the viewer's petal entities.
+// Omitted copies keep their previous links, so a broken copy needs an explicit zero.
+inline std::vector<std::uint8_t> petal_slot_links_delta(std::uint32_t handle,
+                                                      const SlotPetals& previous,
+                                                      const SlotPetals& current) {
+  return SparseEntity(handle).field(protocol::entity_field::slot_petals, [&](Writer& writer) {
+    std::uint32_t last{};
+    for (std::uint32_t i = 0; i < current.size(); ++i) {
+      if (current[i] == previous[i]) continue;
+      writer.varuint((i + 1 - last) ^ protocol::tags::xor_mask).u32(current[i]);
+      last = i + 1;
+    }
+    writer.varuint(protocol::tags::end);
+  }).finish();
 }
 
 // f1554's slot_counter stores a varuint in the slot state. f2049

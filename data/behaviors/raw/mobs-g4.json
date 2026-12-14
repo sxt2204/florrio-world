@@ -25,8 +25,7 @@
     "pursuit": "strafe",
     "speedClass": "fast",
     "attackKinds": [
-      "contact",
-      "psionic"
+      "contact"
     ],
     "defenseKinds": [],
     "spawns": [],

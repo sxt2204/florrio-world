@@ -153,6 +153,7 @@ void WorldInstance::remove_owned_entities(core::LifeId life) {
     erase_entity(entity);
   }
   std::erase_if(petal_slots_, [life](const PetalSlot& slot) { return slot.owner_life == life; });
+  psionic_slots_.erase(life);
   const auto* player = players_.find_life(life);
   if (!player || player->phase != sim::PlayerPhase::dead) {
     stats_.erase(life);

@@ -2041,12 +2041,6 @@
    "idle": "wander",
    "pursuit": "strafe",
    "speedClass": "fast",
-   "abilities": [
-    {
-     "kind": "psionic",
-     "interval": 6.0
-    }
-   ],
    "family": "flower",
    "summary": "Hostile flower-like mob that orbits its target and attacks with its own orbiting gambling petals, and corrupts players standing within range.",
    "notes": "The zh page states it is a 敌对型生物 that attacks on its own, moves at high speed, and uses Dice, Poker Chip, Card, Domino and Clover petals whose rarity equals its own rarity. Carried petal count grows with rarity, starting at five and capped at ten. Players within its range are corrupted as if by the Corruption petal: summoned beetles become Hel Beetles with +50% health and teleportation, and corrupted players cannot use Bandage or the health-lock effect. It is treated as a flower in code and was an NPC before becoming hostile.",

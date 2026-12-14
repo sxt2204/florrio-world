@@ -625,6 +625,18 @@ void psionic_disabling_clears_summons_without_hatching_shells() {
   const auto origin = world->bodies().find(player(*world).body)->position;
   const auto gambler = world->spawn_mob(w::Mob::gambler, origin + core::Vec2{250, 0}, 20, 1000000);
   world->profile(gambler)->damage = 0;
+  const auto gambler_cursor = world->event_cursor();
+  steps(*world, 25);
+  check(owned_summons(*world).size() == 3 &&
+            std::none_of(world->events_after(gambler_cursor), world->events().end(),
+                         [](const auto& event) { return event.type == "petal-disabled"; }),
+        "Gambler proximity cannot reset the loadout or remove summons");
+  world->erase_entity(gambler);
+  // Keep the Overmind's contact circle away from the unhatched eggs.
+  const auto overmind = world->spawn_mob(w::Mob::termite_overmind, origin + core::Vec2{1200, 0},
+                                         20, 1000000);
+  world->profile(overmind)->rarity = w::Rarity::super;
+  world->profile(overmind)->damage = 0;
   const auto cursor = world->event_cursor();
   bool disabled = false;
   for (unsigned tick = 0; tick < 60 && !disabled; ++tick) {
@@ -632,11 +644,22 @@ void psionic_disabling_clears_summons_without_hatching_shells() {
     disabled = std::any_of(world->events_after(cursor), world->events().end(),
         [](const auto& event) { return event.type == "petal-disabled"; });
   }
-  check(disabled && owned_summons(*world).empty(),
-        "a mob's psionic disable removes every summon belonging to the affected petals");
+  const auto life = player(*world).life;
+  const auto status = world->petal_slot_status(life);
+  check(disabled && std::ranges::count(status, true, &w::PetalSlotStatus::disabled) == 1 &&
+            owned_summons(*world).size() == 2,
+        "Super Overmind disables one slot and removes only that slot's summon");
+  for (const auto& slot : world->petal_states()) {
+    if (status[slot.loadout_slot].disabled) {
+      check(!slot.entity.valid(), "All copies in the selected slot must be disabled");
+    }
+  }
   check(std::none_of(world->events_after(cursor), world->events().end(),
             [](const auto& event) { return event.type == "petal-summon"; }),
         "psionic deletion of unhatched shells cannot trigger their hatch effects");
+  steps(*world, 40);
+  check(std::ranges::none_of(world->petal_slot_status(life), &w::PetalSlotStatus::disabled),
+        "A temporary psionic disable expires");
 }
 
 void summoned_mob_deaths_do_not_roll_loot() {
@@ -844,6 +867,49 @@ void yucca_stance_and_cooldown() {
   action(*world, 2, 0);
   steps(*world, 10);
   check(near(world->profile(body)->health, healed), "Yucca stops healing outside defense");
+  action(*world, 3, sim::input_attack_bit | sim::input_defend_bit);
+  steps(*world, 40);
+  check(near(world->profile(body)->health, healed),
+        "Yucca cannot heal with both buttons held, even after recharging");
+  action(*world, 4, sim::input_defend_bit);
+  world->step(.05);
+  check(world->profile(body)->health > healed, "Releasing attack restores defensive healing");
+}
+
+void blood_stinger_spawn_cost() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::blood_stinger, w::Rarity::mythic};
+  auto world = make_world(loadout, false);
+  const auto body = player(*world).body;
+  const auto initial = world->profile(body)->health;
+  check(near(initial, world->profile(body)->max_health), "Entry must not charge for temporary shells");
+  steps(*world, 149);
+  check(world->petal_states().size() == 3 && near(world->profile(body)->health, initial - 3 * 405),
+        "Each Mythic Blood Stinger pays its own inherited spawn cost");
+  const auto copy = world->petal_states().front().entity;
+  world->profile(copy)->health = 0;
+  world->step(.05);
+  steps(*world, 150);
+  check(near(world->profile(body)->health, initial - 4 * 405),
+        "Only the recharged Blood Stinger pays again");
+
+  world->enqueue_talents(core::AccountId(1), {68});
+  world->step(.05);
+  world->profile(body)->health = 3;
+  spawn(*world, w::Petal::blood_stinger);
+  world->step(.05);
+  check(near(world->profile(body)->health, 1) &&
+            world->profile(body)->status.second_chance_until == 0,
+        "Blood Stinger cannot kill its owner or trigger Second Chance");
+  world->profile(body)->status.poison_dps = 100;
+  world->profile(body)->status.poison_until = world->elapsed() + .05;
+  world->step(.05);
+  check(world->profile(body)->status.second_chance_until > world->elapsed(),
+        "The next lethal hit can still trigger Second Chance");
+  world->profile(body)->health = 10;
+  spawn(*world, w::Petal::blood_stinger);
+  world->step(.05);
+  check(near(world->profile(body)->health, 10), "Immunity blocks Blood Stinger's spawn damage");
 }
 
 void starfish_threshold_and_recharge() {
@@ -2243,6 +2309,7 @@ int main() {
   basil_passive_healing_recipients();
   disc_collision_damage_resistance();
   yucca_stance_and_cooldown();
+  blood_stinger_spawn_cost();
   starfish_threshold_and_recharge();
   fang_waits_for_a_hit();
   unstackable_selection_and_recharge();

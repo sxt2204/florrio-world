@@ -162,7 +162,7 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
   if (victim.kind == EntityKind::player && amount >= before) {
     const auto talent = world.talent_stats(victim.owner);
     if (talent.second_chance_seconds > 0 &&
-        world.second_chance_ready_[victim.owner] <= world.elapsed_) {
+        world.second_chance_ready_[victim.owner] <= world.elapsed_ + 1e-9) {
       world.second_chance_ready_[victim.owner] = world.elapsed_ + talent.second_chance_cooldown;
       victim.status.invulnerable_until = world.elapsed_ + talent.second_chance_seconds;
       victim.status.second_chance_until = victim.status.invulnerable_until;

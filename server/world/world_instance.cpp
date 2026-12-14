@@ -204,6 +204,9 @@ void WorldInstance::step(double dt) {
   ++tick_;
   interest_index_state_ = InterestIndex::unavailable;
   elapsed_ += dt;
+  std::erase_if(psionic_slots_, [&](const auto& entry) {
+    return entry.second.until <= elapsed_ + 1e-9;
+  });
   // Names are display-only and never change collision or combat. Apply them
   // before this tick's joins so a new player profile carries its nickname.
   for (auto& [account, next] : pending_names_) {

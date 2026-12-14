@@ -61,6 +61,8 @@ inline constexpr std::size_t active_loadout_slots = 10;
 struct PetalSlotStatus {
   double health_fraction{1};
   double recharge_progress{1};
+  // The native Live icons renderer follows up to eight copies per slot.
+  std::array<core::EntityId, 8> petals{};
   // A missing counter hides the native slot label; zero is a visible value.
   std::optional<std::uint32_t> counter;
   // Native cross reserved for Super+ mob special attacks; normal disable uses recharge 0.
@@ -518,6 +520,11 @@ class WorldInstance {
   std::map<core::LifeId, PlayerStats> stats_;
   std::map<core::LifeId, double> mana_;
   std::vector<PetalSlot> petal_slots_;
+  struct DisabledSlot {
+    std::size_t index;
+    double until;
+  };
+  std::map<core::LifeId, DisabledSlot> psionic_slots_;
   std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
   std::map<core::AccountId, TalentSet> talents_, pending_talents_;
   std::map<core::AccountId, std::uint32_t> levels_, pending_levels_;

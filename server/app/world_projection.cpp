@@ -276,6 +276,12 @@ std::uint32_t handle_for(LogicalSession& state, core::EntityId id) {
   return handle;
 }
 
+// References may point outside the observer's current visibility set.
+std::uint32_t visible_handle(const LogicalSession& state, core::EntityId id) {
+  const auto found = state.wire_handles.find(id);
+  return found == state.wire_handles.end() ? 0 : found->second;
+}
+
 void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
   constexpr auto full_health = std::numeric_limits<std::uint8_t>::max();
   constexpr auto ready = std::numeric_limits<std::uint16_t>::max();
@@ -295,7 +301,15 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
     const auto counter = slots[slot].counter;
     auto& previous = state.petal_slots[slot];
     const auto disabled = slots[slot].disabled;
-    if (!previous.handle && health == full_health && recharge == ready && !counter && !disabled) {
+    wire::SlotPetals petals{};
+    for (std::size_t copy = 0; copy < petals.size(); ++copy) {
+      const auto id = slots[slot].petals[copy];
+      if (id.valid()) {
+        petals[copy] = visible_handle(state, id);
+      }
+    }
+    if (!previous.handle && health == full_health && recharge == ready && !counter && !disabled &&
+        petals == previous.petals) {
       continue;
     }
     if (!previous.handle || previous.health != health || previous.recharge != recharge ||
@@ -312,6 +326,10 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
     if (previous.counter != counter) {
       records.push_back(wire::petal_slot_counter_delta(previous.handle, counter));
       previous.counter = counter;
+    }
+    if (previous.petals != petals) {
+      records.push_back(wire::petal_slot_links_delta(previous.handle, previous.petals, petals));
+      previous.petals = petals;
     }
   }
 }
@@ -350,12 +368,6 @@ wire::BasicEntity project_transform(std::uint32_t handle, const world::WorldEnti
           wire_angle(entity),
           entity.name,
           0};
-}
-
-// References may point outside the observer's current visibility set.
-std::uint32_t visible_handle(const LogicalSession& state, core::EntityId id) {
-  const auto found = state.wire_handles.find(id);
-  return found == state.wire_handles.end() ? 0 : found->second;
 }
 
 std::uint8_t render_layer(const world::WorldEntityView& entity) {

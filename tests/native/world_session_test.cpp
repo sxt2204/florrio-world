@@ -101,6 +101,7 @@ struct Client {
     std::uint16_t angle{}, recharge_progress{}, effect_flags{};
     bool full{}, arriving{}, player{}, petal{}, drop{}, native_web{};
     wire::Equipment equipment{};
+    wire::SlotPetals slot_petals{};
     wire::TalentBits talents{};
     std::map<std::uint32_t, TalentStatus> status_labels;
     std::array<std::uint32_t, 4> squad_flowers{}, squad_ids{};
@@ -316,6 +317,14 @@ struct Client {
         case entity_field::slot_index:
           entity.petal_slot = reader.u8();
           break;
+        case entity_field::slot_petals: {
+          std::uint32_t index{};
+          while (const auto step = reader.varuint() ^ tags::xor_mask) {
+            index += step;
+            entity.slot_petals.at(index - 1) = reader.u32();
+          }
+          break;
+        }
         case entity_field::radius:
           entity.radius = reader.f32();
           break;
@@ -848,6 +857,14 @@ void projection_arrivals(const std::filesystem::path& path) {
     petals.emplace(handle, core::Vec2{entity.x, entity.y});
   }
   require(petals.size() == 5, "Initial loadout did not install five petal entities");
+  std::map<unsigned, std::uint32_t> linked_slots;
+  for (const auto& [handle, entity] : client.entities) {
+    if (entity.slot_petals[0]) {
+      require(petals.contains(entity.slot_petals[0]), "Live icon linked to an unknown petal");
+      linked_slots.emplace(entity.petal_slot, handle);
+    }
+  }
+  require(linked_slots.size() == 5, "Each active slot needs a Live icons link");
 
   advance(world, client);
   std::size_t moved{};
@@ -857,6 +874,14 @@ void projection_arrivals(const std::filesystem::path& path) {
   }
   require(moved == petals.size(),
           "Following tick did not advance the recharge springs");
+
+  const auto broken = world.petal_states().front();
+  world.profile(broken.entity)->health = 0;
+  advance(world, client);
+  for (const auto& [slot, handle] : linked_slots) {
+    require((client.entities.at(handle).slot_petals[0] == 0) == (slot == broken.loadout_slot),
+            "Breaking a petal must clear only its own Live icons link");
+  }
 
   world.enqueue_fixture("drop");
   advance(world, client);

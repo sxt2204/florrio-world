@@ -121,6 +121,8 @@ export async function readCombatScene(page) {
         flags: Module.HEAPU8[slot + layout.recharge.flags],
         health: Module.HEAPU8[slot + layout.recharge.health],
         progress: Module.HEAPU16[(slot + layout.recharge.progress) >>> 1],
+        // Frozen f533 walks eight resolved entity references at +24, +36, ... +108.
+        petals: Array.from({ length: 8 }, (_, copy) => handleOf(u32(slot + 24 + copy * 12))),
       };
     });
     const rechargeWidgets = Array.from({ length: count(layout.globals.rechargeWidgetCount, 1024, 'recharge widget') }, (_, index) => {

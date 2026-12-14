@@ -92,6 +92,7 @@ struct LogicalSession {
   std::map<core::EntityId, wire::TalentBits> last_talents;
   struct PetalSlotProjection {
     std::uint32_t handle{};
+    wire::SlotPetals petals{};
     std::uint8_t health{};
     std::uint16_t recharge{};
     std::optional<std::uint32_t> counter;

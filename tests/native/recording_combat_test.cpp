@@ -1078,10 +1078,14 @@ void sewers_second_chance_and_sponge_swap() {
           "Second Chance blocks subsequent lethal hits throughout its immunity state");
     while (world->elapsed() + 1e-9 < world->profile(flower)->status.second_chance_until)
       world->step(.05);
-    hostile_hit(*world, 100);
+    const auto source = hostile_hit(*world, 100);
+    // The later Leaf sorts after the projectile in the same health pass.
+    const auto leaf = world->spawn_petal_from_catalog(player(*world).life, w::Petal::leaf,
+                                                      w::Rarity::common, center(*world), 65, 0);
+    check(source < leaf, "Fixture must resolve healing after the lethal hit");
     world->step(.05);
-    check(player(*world).phase == sim::PlayerPhase::dead,
-          "Second Chance cannot reactivate after immunity ends while its cooldown remains");
+    check(player(*world).phase == sim::PlayerPhase::dead && world->profile(flower)->health == 0,
+          "Healing after a lethal hit during Second Chance cooldown cannot undo death");
   }
 
   w::Loadout loadout{};
