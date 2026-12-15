@@ -56,7 +56,7 @@ async function assertLayout() {
   const layout = await adminPage.evaluate(() => {
     const controls = [
       ...document.querySelectorAll(
-        '#user-editor input, #user-editor button, #starter-view input, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, #settings-view input, #settings-view button, #spawn-view input, #spawn-view button, #spawn-view select, #item-dialog input, #item-dialog button, .filters input',
+        '#user-editor input, #user-editor button, #starter-view input, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, #settings-view input, #settings-view button, #spawn-view input, #spawn-view button, #spawn-view select, #item-dialog input, #item-dialog button, .filters input, .roster-footer select, .roster-footer button',
       ),
     ];
     return {
@@ -669,6 +669,123 @@ try {
     (value) => value === '0',
     'Offline roster',
   );
+  withDatabase((db) => {
+    const guest = db.prepare('INSERT INTO guests(token) VALUES(?)');
+    const profile = db.prepare('INSERT INTO profiles(account,name) VALUES(?,?)');
+    db.exec('BEGIN');
+    for (let index = 0; index < 57; index++) {
+      const token = (index + 1).toString(16).padStart(64, '0');
+      guest.run(token);
+      profile.run(token, 'Pager' + String(index).padStart(3, '0'));
+    }
+    db.exec('COMMIT');
+  });
+  const rosterResponse = await fetch(host.url + 'world/admin/users', {
+    headers: { Authorization: 'Bearer ' + admin.token },
+  });
+  assert.equal(rosterResponse.status, 200);
+  const roster = (await rosterResponse.json()).users.sort((a, b) =>
+    Number(b.online) - Number(a.online) ||
+    (a.name || '').localeCompare(b.name || '') || a.id.localeCompare(b.id),
+  );
+  const visibleUsers = () => adminPage.locator('#users tr').evaluateAll((rows) =>
+    rows.map((row) => row.dataset.id));
+  await adminPage.locator('#refresh').click();
+  await until(() => adminPage.locator('#total-count').innerText(),
+    (value) => Number(value) === roster.length, 'Expanded user roster');
+  assert.equal(await adminPage.locator('#users-page-size').inputValue(), '10');
+  for (const size of [10, 20, 50]) {
+    await adminPage.locator('#users-page-size').selectOption(String(size));
+    assert.ok(await adminPage.locator('#users-previous-page').isDisabled());
+    const collected = [];
+    for (let page = 0; page < Math.ceil(roster.length / size); page++) {
+      const expected = roster.slice(page * size, (page + 1) * size).map((user) => user.id);
+      assert.deepEqual(await visibleUsers(), expected);
+      collected.push(...expected);
+      if ((page + 1) * size < roster.length) await adminPage.locator('#users-next-page').click();
+    }
+    assert.ok(await adminPage.locator('#users-next-page').isDisabled());
+    assert.equal(new Set(collected).size, roster.length);
+    await adminPage.locator('#refresh').click();
+    const lastPageStart = (Math.ceil(roster.length / size) - 1) * size;
+    assert.deepEqual(await visibleUsers(), roster.slice(lastPageStart).map((user) => user.id));
+  }
+  await adminPage.locator('#search').fill('Pager00');
+  assert.equal(await adminPage.locator('#users tr').count(), 10);
+  assert.equal(await adminPage.locator('#users-page-info').innerText(), '第 1 / 1 页');
+  await adminPage.locator('#online-only').check();
+  assert.ok(await adminPage.locator('#empty-users').isVisible());
+  assert.ok(await adminPage.locator('#users-next-page').isDisabled());
+  assert.ok(await adminPage.locator('#users-previous-page').isDisabled());
+  await adminPage.locator('#online-only').uncheck();
+  await adminPage.locator('#search').fill('');
+  await adminPage.locator('#users-page-size').selectOption('10');
+  await adminPage.getByRole('button', { name: '编辑 GardenPlayer', exact: true }).click();
+  await adminPage.locator('#level').fill('6');
+  await adminPage.locator('#users-next-page').click();
+  assert.equal(await adminPage.locator('#level').inputValue(), '6');
+  assert.equal(await adminPage.locator('#user-dirty').innerText(), '有未保存修改');
+  await adminPage.locator('#users-previous-page').click();
+  assert.equal(await adminPage.locator('#users tr.selected').count(), 1);
+  await adminPage.locator('#reload-user').click();
+  await until(() => adminPage.locator('#user-dirty').innerText(),
+    (value) => value === '', 'Reload paginated editor draft');
+  await adminPage.locator('#users-page-size').selectOption('50');
+  await adminPage.locator('#users-next-page').click();
+  withDatabase((db) => {
+    db.exec("DELETE FROM profiles WHERE name LIKE 'Pager%'; DELETE FROM guests WHERE token NOT IN (SELECT account FROM profiles)");
+  });
+  await adminPage.locator('#refresh').click();
+  await until(() => adminPage.locator('#users-page-info').innerText(),
+    (value) => value === '第 1 / 1 页', 'Clamp removed final user page');
+  assert.ok(await adminPage.locator('#users tr').count() > 0);
+  await adminPage.locator('#users-page-size').selectOption('10');
+  checks.push('users paginate by 10/20/50 without gaps; filters reset pages, refresh preserves pages, removed final pages clamp, and editor drafts survive navigation');
+
+  await adminPage.setViewportSize({ width: 1440, height: 980 });
+  const divider = adminPage.getByRole('separator', { name: '调整用户列表与存档宽度' });
+  const rosterWidth = () => adminPage.locator('#users-roster').evaluate((node) => node.getBoundingClientRect().width);
+  const beforeResize = await rosterWidth();
+  const dividerBox = await divider.boundingBox();
+  await adminPage.mouse.move(dividerBox.x + dividerBox.width / 2, dividerBox.y + 50);
+  await adminPage.mouse.down();
+  await adminPage.mouse.move(dividerBox.x - 150, dividerBox.y + 50, { steps: 5 });
+  await adminPage.mouse.up();
+  const afterResize = await rosterWidth();
+  assert.ok(beforeResize - afterResize > 140);
+  assert.equal(await adminPage.locator('body').evaluate((node) => node.classList.contains('resizing-users')), false);
+  await adminPage.screenshot({ path: path.join(output, 'users-resized-desktop.png'), fullPage: true });
+  await adminPage.reload();
+  await adminPage.locator('#console:not([hidden])').waitFor();
+  await until(rosterWidth, (width) => Math.abs(width - afterResize) < 2, 'Persisted user split width');
+  await adminPage.getByRole('button', { name: '编辑 GardenPlayer', exact: true }).click();
+  await adminPage.locator('#editor-content:not([hidden])').waitFor();
+  await divider.focus();
+  await divider.press('ArrowRight');
+  assert.ok(await rosterWidth() > afterResize + 15);
+  await divider.press('Home');
+  assert.ok(Math.abs(await rosterWidth() - 360) < 2);
+  await assertLayout();
+  await divider.press('End');
+  assert.ok(Math.abs(await adminPage.locator('#user-editor').evaluate((node) => node.offsetWidth) - 340) < 2);
+  await assertLayout();
+  await divider.dblclick();
+  assert.ok(Math.abs(await rosterWidth() - beforeResize) < 2);
+  for (const width of [1151, 1150, 800, 390, 360]) {
+    await adminPage.setViewportSize({ width, height: 900 });
+    assert.equal(await divider.isVisible(), width > 1150);
+    await assertLayout();
+    if (width <= 1150) {
+      const panels = await adminPage.locator('#users-workspace').evaluate((node) => {
+        const roster = node.querySelector('.roster').getBoundingClientRect();
+        const editor = node.querySelector('#user-editor').getBoundingClientRect();
+        return { rosterBottom: roster.bottom, editorTop: editor.top };
+      });
+      assert.ok(panels.editorTop >= panels.rosterBottom - 1);
+    }
+    await adminPage.screenshot({ path: path.join(output, `users-pagination-${width}.png`), fullPage: true });
+  }
+  checks.push('user splitter supports drag and keyboard adjustment, clamps both panels, persists across reload, resets on double-click and stacks on mobile');
   await checkPerformance();
   withDatabase((db) => db.prepare('UPDATE guests SET is_admin=0 WHERE token=?').run(admin.token));
   await adminPage.locator('#refresh').click();

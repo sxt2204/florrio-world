@@ -218,13 +218,51 @@ input:invalid:not(:placeholder-shown) {
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(370px, 440px);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 12px minmax(0, var(--user-editor-width, 440px));
+  align-items: stretch;
   border-top: 1px solid #dfe3e1;
   background: white;
 }
 .roster {
   min-width: 0;
+}
+#users-divider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  outline-offset: -2px;
+}
+#users-divider::before,
+#users-divider::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#users-divider::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #dfe3e1;
+}
+#users-divider::after {
+  top: 32px;
+  width: 4px;
+  height: 28px;
+  border-inline: 1px solid #9aa89f;
+}
+#users-divider:hover,
+#users-divider:focus-visible,
+body.resizing-users #users-divider {
+  background: #eef3ef;
+}
+#users-divider:focus-visible {
+  outline: 2px solid #bb9535;
+}
+body.resizing-users,
+body.resizing-users * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 .filters {
   display: flex;
@@ -321,11 +359,37 @@ tr:hover {
   color: #8b948e;
   font-size: 11px;
   margin: 0;
+  margin-right: auto;
+}
+.roster-footer,
+.page-size,
+.users-pagination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.roster-footer {
+  flex-wrap: wrap;
+  gap: 12px 16px;
   padding: 14px 18px;
+}
+.page-size,
+.users-pagination {
+  font-size: 12px;
+  color: #637068;
+  white-space: nowrap;
+}
+#users-page-size {
+  width: 68px;
+}
+.users-pagination {
+  margin-left: auto;
+}
+#users-page-info {
+  font-variant-numeric: tabular-nums;
 }
 #user-editor {
   padding: 22px;
-  border-left: 1px solid #dfe3e1;
   min-height: 410px;
   min-width: 0;
   background: #fcfdfc;
@@ -785,6 +849,9 @@ dialog::backdrop {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
+  #users-divider {
+    display: none;
+  }
   #user-editor {
     border-left: 0;
     border-top: 1px solid #dfe3e1;
@@ -876,6 +943,9 @@ dialog::backdrop {
   .filters {
     padding: 14px 10px;
     gap: 9px;
+  }
+  .roster-footer {
+    padding: 14px 10px;
   }
   #search {
     font-size: 12px;

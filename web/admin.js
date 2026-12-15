@@ -4,6 +4,8 @@ import { createSpawnEditor } from './admin-map.js';
 const $ = (id) => document.getElementById(id);
 const state = {
   users: [],
+  usersPage: 0,
+  usersPageSize: 10,
   catalog: [],
   mobs: [],
   inventories: { user: [], starter: [], settings: [] },
@@ -104,13 +106,17 @@ function renderUsers() {
     const ao = a.online ? 1 : 0;
     const bo = b.online ? 1 : 0;
     if (ao !== bo) return bo - ao;
-    return String(a.name || '').localeCompare(String(b.name || ''));
+    return String(a.name || '').localeCompare(String(b.name || '')) || a.id.localeCompare(b.id);
   });
+  const pages = Math.max(1, Math.ceil(filtered.length / state.usersPageSize));
+  state.usersPage = Math.min(state.usersPage, pages - 1);
+  const start = state.usersPage * state.usersPageSize;
   $('total-count').textContent = state.users.length;
   $('online-count').textContent = state.users.filter((user) => user.online).length;
   $('users').replaceChildren();
-  for (const user of filtered) {
+  for (const user of filtered.slice(start, start + state.usersPageSize)) {
     const row = document.createElement('tr');
+    row.dataset.id = user.id;
     row.classList.toggle('selected', state.user?.id === user.id);
     const name = cell(row, '');
     const title = document.createElement('span');
@@ -146,7 +152,92 @@ function renderUsers() {
   }
   $('empty-users').hidden = filtered.length > 0;
   $('result-count').textContent = `${filtered.length} / ${state.users.length} 位用户`;
+  $('users-page-info').textContent = `第 ${state.usersPage + 1} / ${pages} 页`;
+  $('users-previous-page').disabled = state.usersPage === 0;
+  $('users-next-page').disabled = state.usersPage === pages - 1;
 }
+
+function setupUserSplitter() {
+  const workspace = $('users-workspace');
+  const divider = $('users-divider');
+  const desktop = matchMedia('(min-width: 1151px)');
+  const storageKey = 'world_admin_roster_ratio';
+  let ratio = null;
+  let drag = null;
+  try {
+    const saved = Number(localStorage.getItem(storageKey));
+    if (saved > 0 && saved < 1) ratio = saved;
+  } catch {}
+  function bounds() {
+    const available = workspace.clientWidth - divider.offsetWidth;
+    return { available, minimum: 360, maximum: available - 340 };
+  }
+  function apply(width) {
+    const { available, minimum, maximum } = bounds();
+    const left = Math.max(minimum, Math.min(maximum, width));
+    workspace.style.setProperty('--user-editor-width', `${available - left}px`);
+    divider.setAttribute('aria-valuemin', Math.round(minimum / available * 100));
+    divider.setAttribute('aria-valuemax', Math.round(maximum / available * 100));
+    divider.setAttribute('aria-valuenow', Math.round(left / available * 100));
+    divider.setAttribute('aria-valuetext',
+      `用户列表 ${Math.round(left / available * 100)}%，用户存档 ${Math.round((available - left) / available * 100)}%`);
+    return left;
+  }
+  function persist() {
+    try {
+      if (ratio === null) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, ratio);
+    } catch {}
+  }
+  function finish() {
+    drag = null;
+    document.body.classList.remove('resizing-users');
+  }
+  function resize() {
+    if (!desktop.matches) {
+      finish();
+      return;
+    }
+    const { available } = bounds();
+    if (available > 0) apply(ratio === null ? available - 440 : available * ratio);
+  }
+  divider.addEventListener('pointerdown', (event) => {
+    if (!desktop.matches || event.button !== 0 || drag) return;
+    event.preventDefault();
+    divider.focus();
+    divider.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, width: $('users-roster').offsetWidth };
+    document.body.classList.add('resizing-users');
+  });
+  divider.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== drag?.id) return;
+    ratio = apply(drag.width + event.clientX - drag.x) / bounds().available;
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    divider.addEventListener(name, (event) => {
+      if (event.pointerId !== drag?.id) return;
+      finish();
+      persist();
+    });
+  }
+  divider.addEventListener('keydown', (event) => {
+    if (!desktop.matches || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const { available, minimum, maximum } = bounds();
+    const step = event.shiftKey ? 60 : 20;
+    const width = event.key === 'Home' ? minimum : event.key === 'End' ? maximum :
+      $('users-roster').offsetWidth + (event.key === 'ArrowLeft' ? -step : step);
+    ratio = apply(width) / available;
+    persist();
+  });
+  divider.addEventListener('dblclick', () => {
+    ratio = null;
+    persist();
+    resize();
+  });
+  new ResizeObserver(resize).observe(workspace);
+}
+setupUserSplitter();
 
 function dirty(kind) {
   $(`${kind}-dirty`).textContent = '有未保存修改';
@@ -654,8 +745,25 @@ $('spawn-tab').addEventListener('click', () => switchTab('spawn'));
 $('notices-tab').addEventListener('click', () => switchTab('notices'));
 $('settings-tab').addEventListener('click', () => switchTab('settings'));
 $('performance-tab').addEventListener('click', () => switchTab('performance'));
-$('search').addEventListener('input', renderUsers);
-$('online-only').addEventListener('change', renderUsers);
+for (const [id, event] of [['search', 'input'], ['online-only', 'change']]) {
+  $(id).addEventListener(event, () => {
+    state.usersPage = 0;
+    renderUsers();
+  });
+}
+$('users-page-size').addEventListener('change', () => {
+  state.usersPageSize = Number($('users-page-size').value);
+  state.usersPage = 0;
+  renderUsers();
+});
+$('users-previous-page').addEventListener('click', () => {
+  --state.usersPage;
+  renderUsers();
+});
+$('users-next-page').addEventListener('click', () => {
+  ++state.usersPage;
+  renderUsers();
+});
 $('refresh').addEventListener('click', () =>
   state.view === 'performance' ? refreshPerformance() :
     state.view === 'spawn' ? spawnEditor.load(true) : refreshUsers(),
