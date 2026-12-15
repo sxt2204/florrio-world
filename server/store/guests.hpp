@@ -261,6 +261,8 @@ class Guests {
   ~Guests();
   Guests(const Guests&) = delete;
   Guests& operator=(const Guests&) = delete;
+  // Dedicated connection for synchronous world callbacks, owned by this store.
+  Guests& simulation_store();
   Guest identify(const std::string& token);
   AccountResult register_account(const std::string& name, const std::string& password);
   [[nodiscard]] AccountResult account_token(const std::string& name,
@@ -403,6 +405,10 @@ class Guests {
   std::size_t clear_blocks(const std::string& actor);
 
  private:
+  Guests() = default;
+  class WalCheckpointer;
+  std::unique_ptr<WalCheckpointer> checkpointer_;
+  std::unique_ptr<Guests> simulation_;
   sqlite3* db_{};
   mutable std::mutex mutex_;
   std::atomic<std::uint32_t> squad_level_limit_{20};

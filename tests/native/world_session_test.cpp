@@ -2433,9 +2433,21 @@ void delayed_pickup_receipts(const std::filesystem::path& path) {
   const auto position = world.bodies().find(player.body)->position;
   world.spawn_drop(w::Petal::basic, w::Rarity::unusual, position, player.life);
   world.spawn_drop(w::Petal::basic, w::Rarity::rare, position, player.life);
+  sqlite3* writer{};
+  require(sqlite3_open(path.string().c_str(), &writer) == SQLITE_OK &&
+              sqlite3_exec(writer, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK,
+          "Cannot hold a competing reward writer");
+  sessions.phases = {};
   for (int i = 0; i < 7; ++i) world.step(.05);
+  sqlite3_close(writer);
+  require(world.drops().size() == 2 && world.drops().front().pickup_attempted &&
+              guests.pending_pickups(client.identity).empty() &&
+              sessions.phases.database < std::chrono::milliseconds(100),
+          "A busy writer must defer the batch without blocking simulation or consuming drops");
+  for (int i = 0; i < 12; ++i) world.step(.05);
   client.publish(false);
-  require(guests.pending_pickups(client.identity).size() == 2, "Expected two batched drops");
+  require(world.drops().empty() && guests.pending_pickups(client.identity).size() == 2,
+          "The deferred batch must commit exactly once after the writer releases the lock");
   const auto first = client.tick;
   guests.pickup(client.identity, "next", 1, 1);
   client.publish(false);

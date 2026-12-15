@@ -17,7 +17,7 @@ bool Sessions::commit_checkpoint(core::AccountId account,
     return false;
   }
   try {
-    guests_.save_world_progress(identity->second,
+    rewards_.save_world_progress(identity->second,
                                 store::WorldProgress{router_ ? router_->persistent_map(account)
                                                              : current_world->map().map_id(),
                                                      progress.map_id, progress.checkpoint_id,
@@ -59,7 +59,7 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
   });
   instance.set_base_drop_multiplier_handler([this] {
     PhaseTimer timer{phases.database};
-    return guests_.world_settings().base_drop_multiplier;
+    return rewards_.world_settings().base_drop_multiplier;
   });
   instance.set_checkpoint_handler([this](auto account, const auto& progress) {
     PhaseTimer timer{phases.database};
@@ -70,7 +70,7 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
     PhaseTimer timer{phases.database};
     const auto identity = known_accounts_.find(account);
     if (identity == known_accounts_.end()) return false;
-    const auto outcome = guests_.consume_equipped(
+    const auto outcome = rewards_.consume_equipped(
         identity->second, key, {static_cast<std::uint32_t>(slot),
                                 world::client_petal(world::Petal::sacrifice),
                                 static_cast<int>(world::client_rarity(rarity))});
@@ -118,7 +118,7 @@ std::vector<bool> Sessions::commit_pickups(std::span<const world::PickupRequest>
                       static_cast<std::int64_t>(item->count)});
   }
   try {
-    return guests_.claim_pickups(claims, rules_version_);
+    return rewards_.claim_pickups(claims, rules_version_);
   } catch (const std::exception&) {
     return std::vector<bool>(requests.size(), false);
   }
@@ -128,7 +128,7 @@ std::uint32_t Sessions::drop_multiplier(core::AccountId account) const {
   const auto identity = known_accounts_.find(account);
   return identity == known_accounts_.end()
              ? 1
-             : guests_.bonus(identity->second).multiplier(unix_seconds());
+             : rewards_.bonus(identity->second).multiplier(unix_seconds());
 }
 
 bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
@@ -149,7 +149,7 @@ bool Sessions::commit_defeats(std::span<const world::MobDefeat> defeats) {
     recipients.insert(defeat.account);
   }
   try {
-    guests_.record_mob_defeats(rewards);
+    rewards_.record_mob_defeats(rewards);
     for (const auto account : recipients) {
       const auto& identity = known_accounts_.at(account);
       const auto found = by_identity_.find(identity);
@@ -157,7 +157,7 @@ bool Sessions::commit_defeats(std::span<const world::MobDefeat> defeats) {
       if (!state || !state->world || state->account != account) {
         continue;
       }
-      const auto level = world::level_from_experience(guests_.experience(identity));
+      const auto level = world::level_from_experience(rewards_.experience(identity));
       if (router_) {
         router_->enqueue_level(account, level);
       } else {

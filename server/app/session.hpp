@@ -214,7 +214,8 @@ class Sessions {
   explicit Sessions(store::Guests& guests, world::WorldInstance* world = nullptr,
                     std::string rules_version = "w2-local-pickup/1", WorldRouter* router = nullptr,
                     auth::PasskeyConfig passkeys = {}, const core::WallClock* clock = nullptr)
-      : guests_(guests), rules_version_(std::move(rules_version)), world_(world), router_(router),
+      : guests_(guests), rewards_(world ? guests.simulation_store() : guests),
+        rules_version_(std::move(rules_version)), world_(world), router_(router),
         passkeys_(std::move(passkeys)), clock_(clock) {}
   [[nodiscard]] world::WorldInstance* world() const { return world_; }
   [[nodiscard]] WorldRouter* router() const { return router_; }
@@ -239,6 +240,7 @@ class Sessions {
   std::vector<bool> commit_pickups(std::span<const world::PickupRequest> requests);
   bool commit_defeats(std::span<const world::MobDefeat> defeats);
   store::Guests& guests_;
+  store::Guests& rewards_;
   std::string rules_version_;
   world::WorldInstance* world_{};
   WorldRouter* router_{};

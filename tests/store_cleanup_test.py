@@ -1,0 +1,90 @@
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "tools/store/cleanup.py"
+
+
+class CleanupTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.path = Path(temporary.name) / "guests.sqlite"
+        epoch = "a" * 32
+        token = "b" * 64
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript(f"""
+                PRAGMA journal_mode=WAL;
+                PRAGMA user_version=27;
+                CREATE TABLE pickup_operations(id INTEGER PRIMARY KEY, drop_key TEXT);
+                CREATE TRIGGER pickup_operations_immutable_delete BEFORE DELETE ON pickup_operations
+                    BEGIN SELECT RAISE(ABORT,'immutable'); END;
+                CREATE TABLE pickup_outbox(operation_id INTEGER PRIMARY KEY
+                    REFERENCES pickup_operations(id), delivered INTEGER);
+                INSERT INTO pickup_operations VALUES
+                    (1,'{epoch}:1:drop:1'), (2,'{epoch}:1:drop:2'), (3,'manual');
+                INSERT INTO pickup_outbox VALUES(1,1),(2,0),(3,1);
+                CREATE TABLE mob_defeat_events(key TEXT);
+                INSERT INTO mob_defeat_events VALUES
+                    ('{epoch}:2:defeat:1:4'), ('{epoch}:2:defeat:1:5:account:7'), ('custom');
+                CREATE TABLE economy_operations(operation_key TEXT);
+                INSERT INTO economy_operations VALUES
+                    ('{token}:42'), ('{epoch}:sacrifice:3'), ('custom');
+                CREATE TABLE npc_operation_results(operation_key TEXT);
+                INSERT INTO npc_operation_results VALUES('{token}:42'), ('custom');
+                CREATE TABLE guild_invites(expires_at INTEGER);
+                INSERT INTO guild_invites VALUES(1),(9999999999);
+                CREATE TABLE inventory(count INTEGER);
+                INSERT INTO inventory VALUES(0),(1);
+                CREATE TABLE profiles(experience INTEGER);
+                INSERT INTO profiles VALUES(1234);
+            """)
+
+    def cleanup(self, *args, success=True):
+        result = subprocess.run([sys.executable, str(SCRIPT), "--db", str(self.path), *args],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
+        return result
+
+    def check_original(self, path):
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM pickup_outbox").fetchone(), (3,))
+            with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
+                db.execute("DELETE FROM pickup_operations")
+
+    def test_retention_backup_and_rerun(self):
+        self.cleanup()
+        self.check_original(self.path)
+        self.cleanup("--apply")
+        self.cleanup("--apply")
+        backup, = (self.path.parent / "backups").glob("*.sqlite")
+        self.check_original(backup)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT * FROM pickup_outbox").fetchall(), [(2, 0)])
+            self.assertEqual(db.execute("SELECT id FROM pickup_operations ORDER BY id").fetchall(),
+                             [(2,), (3,)])
+            with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
+                db.execute("DELETE FROM pickup_operations")
+            for table in ("mob_defeat_events", "economy_operations", "npc_operation_results"):
+                self.assertEqual(db.execute(f"SELECT * FROM {table}").fetchall(), [("custom",)])
+            self.assertEqual(db.execute("SELECT * FROM guild_invites").fetchall(), [(9999999999,)])
+            self.assertEqual(db.execute("SELECT * FROM inventory").fetchall(), [(1,)])
+            self.assertEqual(db.execute("SELECT * FROM profiles").fetchall(), [(1234,)])
+
+    def test_live_connection_and_rollback(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("SELECT * FROM profiles").fetchall()
+            self.assertIn("locked", self.cleanup("--apply", success=False).stderr)
+            db.execute("CREATE TRIGGER fail BEFORE DELETE ON inventory "
+                       "BEGIN SELECT RAISE(ABORT,'fixture failure'); END")
+        self.assertIn("fixture failure", self.cleanup("--apply", success=False).stderr)
+        self.check_original(self.path)
+
+
+if __name__ == "__main__":
+    unittest.main()

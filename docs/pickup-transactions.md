@@ -13,7 +13,7 @@ W2 提前实现 P0 中拾取必需的库存、操作账本、档案版本、通�
 3. 更新库存与档案版本，写不可变 `pickup_operations`（参数 SHA-256、规则版本、数量、版本、提交后余额）及 `pickup_outbox`。
 4. `COMMIT` 成功后才返回 `committed=true`；世界此时才能删除掉落、投影拾取动画和库存结果。
 
-`replayed=true` 表示已经提交的同一操作，只能恢复结果，不能再次奖励。每个 `Guests` 对象用 mutex 串行调用；独立连接/进程通过 SQLite 写锁及全局唯一约束竞争同一掉落。忙等待为本地工程选择 250 ms，超时抛异常，RAII 回滚；世界应保留未提交掉落供后续重试。
+`replayed=true` 表示已经提交的同一操作，只能恢复结果，不能再次奖励。每个 `Guests` 对象用 mutex 串行调用，独立连接通过 SQLite 写锁和全局唯一约束竞争同一掉落。普通连接的忙等待为 250 ms。模拟回调使用独立连接，遇到写锁立即返回失败，世界保留未提交掉落和击杀批次，0.5 秒后重试。两个连接共享一个后台线程，WAL 达到 1000 页后由该线程用单独连接执行 PASSIVE 检查点。
 
 库存和版本使用有符号 64 位可检查整数，SQL 约束要求 `typeof(count/version)='integer'`，避免 SQLite 整数溢出后自动转浮点。数量为正、类型为 1..65535、稀有度为 0..9 是存储格式边界，实际可掉落类型/档位仍由当前内容与规则校验。默认操作规则身份是明确本地的 `w2-local-pickup/1`，调用者可传实际规则包身份。
 
@@ -24,6 +24,8 @@ SQLite 使用 WAL、`synchronous=FULL`、外键。`user_version=3` 与客户端 
 `Guests::identify` 在返回账号前调用幂等的 starter 事务：5 Common Basic（type=1, rarity=0）加 1 Common Rose（type=5, rarity=0），并把五个 Basic 放入活动槽 0..4。`profiles.starter_granted` 与库存、`equipment` 和档案版本在同一个事务提交；已有账号首次在此版本登录也获得一次赠送。重连、重启、复活均不重新赠送，原有战利品保留。库存数量包含已装备副本，赠送不创建掉落 claim 或拾取 outbox。
 
 `inventory(token)` 与 `profile_version(token)` 是重连/重启后的权威恢复源。`pending_pickups(token)` 只返回该账号已经提交、尚未标记投递的通知，按操作顺序有界读取。`acknowledge_pickup(token,key)` 幂等标记通知，不改变库存或操作账本；调用者应在实际可靠投影被确认后调用。库存快照和动画的重复消费不能重新调用奖励逻辑。操作账本有禁止 update/delete 的 trigger。
+
+停服后可按[存档清理说明](../INSTALLATION.md#清理旧存档记录)归档旧世界的操作。脚本在独占事务内临时移除删除保护并恢复原触发器，失败时整个事务回滚。
 
 ## 验收
 

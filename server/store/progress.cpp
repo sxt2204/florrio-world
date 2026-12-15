@@ -80,7 +80,8 @@ PickupResult Guests::pickup_locked(const std::string& token, const std::string& 
   }
   const auto current = owned(db_, token, type, rarity);
   constexpr auto maximum = std::numeric_limits<std::int64_t>::max();
-  if (version == maximum || usable_owned(db_, token, type, rarity) > max_balance - count) {
+  const auto usable = rarity == 9 ? usable_owned(db_, token, type, rarity) : current;
+  if (version == maximum || usable > max_balance - count) {
     return {false, false, 0, 0, "integer-overflow"};
   }
   ++version;

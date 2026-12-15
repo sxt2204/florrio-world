@@ -4,7 +4,9 @@
 #include "core/hash.hpp"
 
 #include <algorithm>
+#include <condition_variable>
 #include <iterator>
+#include <thread>
 
 namespace florr::store {
 namespace {
@@ -327,6 +329,63 @@ void migrate(sqlite3* db) {
 }
 }  // namespace
 
+// SQLite's default WAL hook runs the checkpoint inside the commit that crosses
+// 1000 pages. Keep FULL commit durability, but copy pages on another connection.
+class Guests::WalCheckpointer {
+ public:
+  explicit WalCheckpointer(sqlite3* writer) {
+    sqlite3* reader{};
+    const int rc = sqlite3_open_v2(sqlite3_db_filename(writer, "main"), &reader,
+                                   SQLITE_OPEN_READWRITE, nullptr);
+    connection_.reset(reader);
+    check(rc, reader);
+    execute(reader, "PRAGMA main.schema_version; PRAGMA synchronous=FULL;");
+    worker_ = std::jthread([this] {
+      std::unique_lock lock(mutex_);
+      for (;;) {
+        changed_.wait(lock, [this] { return pending_ || stopping_; });
+        if (stopping_) return;
+        pending_ = false;
+        lock.unlock();
+        // PASSIVE never waits for readers. Later commits retrigger a partial
+        // or busy checkpoint without holding the Guests mutex or retrying here.
+        sqlite3_wal_checkpoint_v2(connection_.get(), "main", SQLITE_CHECKPOINT_PASSIVE,
+                                  nullptr, nullptr);
+        lock.lock();
+      }
+    });
+    attach(writer);
+  }
+
+  void attach(sqlite3* writer) { sqlite3_wal_hook(writer, on_commit, this); }
+
+  ~WalCheckpointer() {
+    {
+      std::lock_guard lock(mutex_);
+      stopping_ = true;
+    }
+    changed_.notify_one();
+    // worker_ joins before the connection and synchronization objects go away.
+  }
+
+ private:
+  static int on_commit(void* context, sqlite3*, const char*, int pages) {
+    if (pages >= 1000) {
+      auto& self = *static_cast<WalCheckpointer*>(context);
+      std::lock_guard lock(self.mutex_);
+      self.pending_ = true;
+      self.changed_.notify_one();
+    }
+    return SQLITE_OK;
+  }
+
+  std::unique_ptr<sqlite3, decltype(&sqlite3_close)> connection_{nullptr, sqlite3_close};
+  std::mutex mutex_;
+  std::condition_variable changed_;
+  bool pending_{}, stopping_{};
+  std::jthread worker_;
+};
+
 Guests::Guests(const std::filesystem::path& path) {
   if (path.has_parent_path()) {
     std::filesystem::create_directories(path.parent_path());
@@ -339,12 +398,35 @@ Guests::Guests(const std::filesystem::path& path) {
     check(sqlite3_busy_timeout(db_, 250), db_);
     migrate(db_);
     squad_level_limit_.store(world_settings().squad_level_limit, std::memory_order_relaxed);
+    if (const auto* file = sqlite3_db_filename(db_, "main"); file && *file) {
+      checkpointer_ = std::make_unique<WalCheckpointer>(db_);
+    }
   } catch (...) {
     sqlite3_close(db_);
     db_ = nullptr;
     throw;
   }
 }
+
+Guests& Guests::simulation_store() {
+  std::lock_guard lock(mutex_);
+  // Private in-memory databases cannot be reopened by filename.
+  if (!checkpointer_) return *this;
+  if (!simulation_) {
+    // The owner already migrated this file and enabled WAL. Keep account
+    // workers' mutex and 250 ms busy handler out of the world callback path.
+    auto store = std::unique_ptr<Guests>(new Guests());
+    const auto rc = sqlite3_open_v2(sqlite3_db_filename(db_, "main"), &store->db_,
+                                    SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nullptr);
+    check(rc, store->db_);
+    execute(store->db_, "PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
+    check(sqlite3_busy_timeout(store->db_, 0), store->db_);
+    checkpointer_->attach(store->db_);
+    simulation_ = std::move(store);
+  }
+  return *simulation_;
+}
+
 Guests::~Guests() {
   sqlite3_close(db_);
 }

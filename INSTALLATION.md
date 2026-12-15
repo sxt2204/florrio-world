@@ -196,6 +196,12 @@ npm start
 - **WSL 文件位置**：例如 Linux 中的 `~/florrio-world/data/local/`；可在该目录执行 `explorer.exe .` 用 Windows 资源管理器打开。
 - **监听范围**：Node.js 入口默认绑定 `127.0.0.1`；通过 `--host` 或 `WORLD_PREVIEW_HOST` 可指定监听 IP。C++ 后端由入口代理，仍使用自动分配的回环端口。
 
+### 清理旧存档记录
+
+`npm run db:cleanup` 只读预览默认存档中各表可清理的行数。正式清理前先停止使用该存档的所有服务，再运行 `npm run db:cleanup -- --apply`。自定义存档可在 `--` 后追加 `--db /path/to/guests.sqlite`。脚本申请独占锁，在数据库旁的 `backups/` 中创建完整备份，事务提交后用 `VACUUM` 收缩数据库文件。
+
+停服后，原世界的掉落和击杀编号、连接令牌都已失效。脚本据此清理已投递的拾取通知、已结算的旧世界拾取和击杀去重记录、会话经济操作及对应 NPC 结果、Sacrifice 操作、过期公会邀请和零余额库存行。待投递的拾取及其账本、其他格式的操作键、账号进度、正余额库存、锻造归属和 Bug 奖励凭证均保留。
+
 ### 修改端口
 
 在 Linux、macOS 或 WSL 的终端中：
