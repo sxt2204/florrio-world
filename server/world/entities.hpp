@@ -6,8 +6,10 @@
 #include "world/map_objects.hpp"
 #include "world/status_effects.hpp"
 
+#include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,7 +21,8 @@ enum class EntityKind : std::uint8_t {
   petal,
   mob,
   projectile,
-  drop
+  drop,
+  npc
 };
 
 [[nodiscard]] inline const char* entity_kind_name(EntityKind kind) {
@@ -34,6 +37,8 @@ enum class EntityKind : std::uint8_t {
       return "projectile";
     case EntityKind::drop:
       return "drop";
+    case EntityKind::npc:
+      return "npc";
   }
   return "unknown";
 }
@@ -69,6 +74,13 @@ struct SpongeDamage {
   double per_second{};
   bool lightning{};
 };
+
+struct NpcEquipmentPetal {
+  Petal kind{Petal::none};
+  Rarity rarity{Rarity::common};
+  bool operator==(const NpcEquipmentPetal&) const = default;
+};
+using NpcEquipment = std::array<NpcEquipmentPetal, 10>;
 
 struct EntityProfile {
   EntityKind kind{EntityKind::mob};
@@ -169,6 +181,10 @@ struct EntityProfile {
   std::optional<core::Vec2> portal_center;
   std::uint32_t drop_count{1};
   bool map_pickup{};
+  std::uint32_t assembler_recipe{};
+  core::Vec2 npc_origin;
+  double npc_next_chat{};
+  std::shared_ptr<const NpcEquipment> npc_equipment;
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -337,6 +353,8 @@ struct WorldEntityView {
   double unrevivable_remaining{};
   double unrevivable_duration{};
   bool map_pickup{};
+  std::uint32_t assembler_recipe{};
+  std::shared_ptr<const NpcEquipment> npc_equipment;
 };
 
 struct PetalStateView {

@@ -267,6 +267,25 @@ constexpr const char* migrations[] = {
     "ALTER TABLE world_settings ADD COLUMN squad_level_limit INTEGER NOT NULL DEFAULT 20 "
     "CHECK(typeof(squad_level_limit)='integer' AND squad_level_limit BETWEEN 0 AND 4294967295);",
 
+    // Version 27: Titan ownership is independent of all granted inventory.
+    "CREATE TABLE IF NOT EXISTS npc_accounts("
+    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
+    "trade_ready_at REAL NOT NULL DEFAULT 0 CHECK(trade_ready_at>=0),"
+    "oracle_ready_at REAL NOT NULL DEFAULT 0 CHECK(oracle_ready_at>=0),"
+    "crystal_debt INTEGER NOT NULL DEFAULT 0 CHECK(crystal_debt>=0),"
+    "crystal_updated_at REAL NOT NULL DEFAULT 0 CHECK(crystal_updated_at>=0));"
+    "CREATE TABLE IF NOT EXISTS forged_uniques("
+    "type INTEGER PRIMARY KEY CHECK(type BETWEEN 1 AND 118),"
+    "owner TEXT NOT NULL REFERENCES profiles(account),"
+    "forged_at REAL NOT NULL CHECK(forged_at>=0),"
+    "ready_at REAL NOT NULL CHECK(ready_at>=forged_at),"
+    "forge_count INTEGER NOT NULL CHECK(forge_count>0));"
+    "CREATE INDEX IF NOT EXISTS forged_uniques_owner ON forged_uniques(owner);"
+    "CREATE TABLE IF NOT EXISTS npc_operation_results("
+    "account TEXT NOT NULL REFERENCES profiles(account),operation_key TEXT NOT NULL,"
+    "displaced_account TEXT NOT NULL,experience_gained INTEGER NOT NULL DEFAULT 0,"
+    "PRIMARY KEY(account,operation_key));",
+
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

@@ -307,6 +307,7 @@ void WorldInstance::step(double dt) {
     }
   }
   update_mobs(dt);
+  update_npcs(dt);
   update_projectiles(dt);
   update_ground_petals(dt);
   update_checkpoints();

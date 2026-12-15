@@ -21,7 +21,7 @@ SPEC = importlib.util.spec_from_file_location("world_tiled_geometry", HERE / "im
 TILED = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(TILED)
 ENABLED = {"training_grounds", "garden", "desert", "ocean", "jungle", "ant_hell",
-           "sewers", "factory"}
+           "sewers", "factory", "crystal_room"}
 DYNAMIC = {"pyramid", "br/pyramid"}
 ENABLED_DYNAMIC = {"pyramid"}
 RARITIES = ["common", "unusual", "rare", "epic", "legendary", "mythic", "ultra",

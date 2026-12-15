@@ -257,6 +257,36 @@ bool Session::position_at_checkpoint(std::uint32_t object) {
   return false;
 }
 
+bool Session::position_at_npc(std::uint32_t type) {
+  if (!state_ || !state_->playing || !state_->world || !sessions_.current(state_)) {
+    return false;
+  }
+  auto& world = *state_->world;
+  const auto* player = world.players().find_life(state_->life);
+  auto* body = player ? world.bodies().find(player->body) : nullptr;
+  auto* profile = player ? world.profile(player->body) : nullptr;
+  if (!body || !profile || player->phase != sim::PlayerPhase::alive) {
+    return false;
+  }
+  for (const auto& entity : world.visible_entities()) {
+    if (entity.kind != world::EntityKind::npc ||
+        world::client_map_object(entity.map_object) != type) {
+      continue;
+    }
+    for (const core::Vec2 direction :
+         {core::Vec2{1, 0}, core::Vec2{-1, 0}, core::Vec2{0, 1}, core::Vec2{0, -1}}) {
+      const auto point = entity.position + direction * (entity.radius + profile->radius + 20);
+      if (!world.map().blocked(point, profile->radius)) {
+        body->position = point;
+        profile->status.invulnerable_until = world.elapsed() + 300;
+        profile->health = profile->max_health;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool Session::prepare_rescue(Session& target) {
   if (!state_ || !target.state_ || !state_->world || state_->world != target.state_->world) {
     return false;

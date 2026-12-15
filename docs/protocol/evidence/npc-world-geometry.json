@@ -1,0 +1,55 @@
+{
+  "schema": "recording.npc-world-geometry/1",
+  "method": "Build-specific full entity decoding inside the bounded world entity block. Each accepted record has a checked following record header. Only gameplay geometry and provenance are retained.",
+  "oracle": [
+    {
+      "recording": "data/local/recording/Ocean",
+      "eventsSha256": "91f5d4017c9ff26eb2a6f66a9ea6c8e9d9c0aca4663083b7b50cbe9a5d30da55",
+      "build": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+      "connection": "page:78500.37",
+      "sequence": 11919,
+      "tick": 46200495,
+      "handle": 33457,
+      "offset": 52,
+      "endOffset": 99,
+      "componentMask": 46170218,
+      "type": 64,
+      "rarity": 0,
+      "radius": 70,
+      "position": [14535.5966796875, 47598.1328125]
+    },
+    {
+      "recording": "data/local/recording/Ocean-2",
+      "eventsSha256": "8549b4988ba5cdb41d48b5c709812fcfcbfe7e3915bbc065c25857e80ed56188",
+      "build": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+      "connection": "page:36285.65",
+      "sequence": 6242,
+      "tick": 520910,
+      "handle": 101355,
+      "offset": 439,
+      "endOffset": 486,
+      "componentMask": 21866,
+      "type": 64,
+      "rarity": 0,
+      "radius": 70,
+      "position": [13367.9931640625, 48248.12890625]
+    }
+  ],
+  "assembler": {
+    "source": "docs/protocol/evidence/factory-mob-audit.json",
+    "type": 75,
+    "observedRadii": [
+      {"rarity": 0, "radius": 40},
+      {"rarity": 1, "radius": 48},
+      {"rarity": 2, "radius": 60},
+      {"rarity": 3, "radius": 76},
+      {"rarity": 4, "radius": 120}
+    ]
+  },
+  "limitations": [
+    "These examples establish geometry only, not server interaction distance, movement laws or NPC lifetime.",
+    "No complete boundary-checked Titan or Trader full entity was found in Desert, Jungle or Jungle-2. Absence in these visibility windows is not proof of absence from the world.",
+    "Crystal geometry has not been decoded from its differing recorded client build; its radius remains the existing local catalog default.",
+    "Assembler radius scaling above the observed Legendary tier follows the existing local rarity rule."
+  ]
+}

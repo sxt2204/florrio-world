@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "source": {
+    "binary": "reference/52618cae/client.wasm",
+    "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+    "nativeProbe": "tools/client/npc-protocol-probe.mjs",
+    "nativeSamples": "docs/protocol/npc-runtime-52618cae.json",
+    "method": "Reviewed original native UI consumers and export-section-only runtime instrumentation. Function IDs refer to this exact frozen binary."
+  },
+  "clientCommands": {
+    "trade": 50,
+    "oracle_craft": 58,
+    "forge": 59,
+    "assemble": 29,
+    "absorb": 66
+  },
+  "clientPayloads": {
+    "trade": ["descriptor"],
+    "oracle_craft": ["descriptor"],
+    "forge": ["descriptor"],
+    "assemble": ["B", "varuint", "varuint"],
+    "absorb": ["varuint", "varuint", "descriptor"]
+  },
+  "clientWriters": {
+    "trade": 5235,
+    "oracle_craft": 5213,
+    "forge": 5309,
+    "assemble": 2322,
+    "absorb": 5165
+  },
+  "serverCommands": {
+    "oracle_craft_result": 23,
+    "trade_result": 25,
+    "assemble_result": 34,
+    "forge_result": 74,
+    "absorb_result": 98
+  },
+  "serverPayloads": {
+    "oracle_craft_result": ["packed_bool"],
+    "trade_result": ["packed_bool"],
+    "assemble_result": ["packed_bool", "B", "varuint", "varuint"],
+    "forge_result": ["packed_bool"],
+    "absorb_result": ["varuint", "descriptor", "packed_bool"]
+  },
+  "serverReader": 2418,
+  "entityComponents": {
+    "unique": 29
+  },
+  "entityFields": {
+    "assembler_offer": {"id": 54, "type": "assembler_offer"},
+    "unique_cooldowns": {"id": 117, "type": "indexed_u64_119"}
+  },
+  "entityReader": 1568,
+  "profile": {
+    "selected_map": 7,
+    "trader_used_at": 8,
+    "oracle_used_at": 9,
+    "crystal_energy": 16
+  },
+  "profileReader": 2545,
+  "notes": [
+    "NPC interaction is selected by the existing followed-player effect_flags field53: trader64, oracle128, titan256, crystal512.",
+    "assembler_offer is a presence byte followed by recipe byte and rarity varuint.",
+    "unique_cooldowns uses positive-delta-XOR1 indexed tags, type+1 indexes in 1..119, and unsigned64 varuint Unix seconds.",
+    "The command dispatcher bit-aligns subsequent byte reads and record headers after packed booleans.",
+    "NPC chat reuses command76, channel0, literal message variant0, sender-name variant1 followed by mob descriptor. The original descriptor-name consumer selects green RGB126,239,109. The initial system flag remains false.",
+    "Original f7000 petal export executes and exactly reproduces archived petals.jsonl. Its empty rarity9 rows omit inherited values; native factories retain the preceding scalar behavior. Fragment94 and Antennae100 have explicit Unique tooltip overrides."
+  ]
+}

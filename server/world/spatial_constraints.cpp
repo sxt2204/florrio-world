@@ -10,7 +10,7 @@
 namespace florr::world {
 namespace {
 bool solid(const EntityProfile& value) {
-  return value.kind == EntityKind::player ||
+  return value.kind == EntityKind::player || value.kind == EntityKind::npc ||
          (value.kind == EntityKind::mob && value.mob != Mob::fire_ant_burrow &&
           value.mob != Mob::termite_mound);
 }
@@ -283,7 +283,9 @@ void WorldInstance::resolve_body_collisions(double dt) {
         (value.kind == EntityKind::player && map_->shortcut(body->position))) continue;
     // Fixed bodies participate in contact response without receiving impulses.
     const bool fixed = value.projectile_attached ||
-        (body_solid && (value.map_object != MapObjectKind::none || value.mob == Mob::ant_hole ||
+        (body_solid && ((value.map_object != MapObjectKind::none &&
+                        value.map_object != MapObjectKind::trader) ||
+                       value.mob == Mob::ant_hole ||
                        value.mob == Mob::rock ||
                        value.mob == Mob::cactus || value.mob == Mob::sponge ||
                        (value.kind == EntityKind::mob && catalog_ &&

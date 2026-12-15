@@ -45,6 +45,16 @@ core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, co
 }
 
 bool WorldInstance::erase_entity(core::EntityId entity) {
+  if (const auto* npc = npc_states_.find(entity)) {
+    std::vector<core::EntityId> petals;
+    for (const auto& slot : npc->petals) {
+      for (const auto& petal : slot) {
+        if (petal.entity.valid()) petals.push_back(petal.entity);
+      }
+    }
+    npc_states_.erase(entity);
+    for (const auto petal : petals) erase_entity(petal);
+  }
   if (auto* found = mob_brains_.find(entity)) {
     const auto cogwheels = found->cogwheels;
     for (const auto cog : cogwheels) {
@@ -110,6 +120,7 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   interest_index_state_ = InterestIndex::unavailable;
   if (const auto* found = profile(entity)) {
     const auto& value = *found;
+    if (value.kind == EntityKind::npc) std::erase(npc_ids_, entity);
     if (value.mob == Mob::termite_mound) {
       termite_mound_ids_.erase(entity);
     }

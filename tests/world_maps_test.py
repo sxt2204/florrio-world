@@ -52,7 +52,7 @@ class FrozenWorldMapsTest(unittest.TestCase):
     def test_static_routes_resolve_by_name_without_inventing_reverse_edges(self):
         edges = self.index["staticWarps"]
         self.assertEqual(len(edges), 41)
-        self.assertEqual(sum(e["enabled"] for e in edges), 22)
+        self.assertEqual(sum(e["enabled"] for e in edges), 24)
         self.assertEqual({e["targetMap"] for e in edges if e["status"] == "dynamic-map-unresolved"},
                          {"br/pyramid"})
         pyramid = next(e for e in edges if e["targetMap"] == "pyramid")
@@ -83,7 +83,7 @@ class FrozenWorldMapsTest(unittest.TestCase):
         self.assertFalse(dynamic["pyramid"]["present"])
         self.assertFalse(dynamic["br/pyramid"]["enabled"])
         self.assertTrue(entries["crystal_room"]["status"]["routeConfigured"])
-        self.assertFalse(entries["crystal_room"]["enabled"])
+        self.assertTrue(entries["crystal_room"]["enabled"])
         for name in ["a", "b", "pvp1", "pvp2", "pvp3", "battle_royale"]:
             self.assertFalse(entries[name]["enabled"])
             self.assertFalse(entries[name]["status"]["routeConfigured"])

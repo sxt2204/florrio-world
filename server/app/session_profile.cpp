@@ -3,6 +3,7 @@
 #include "app/world_router.hpp"
 #include "app/world_projection.hpp"
 #include "core/hash.hpp"
+#include "core/npc_rules.hpp"
 #include "wire/combat_projection.hpp"
 #include "world/level_stats.hpp"
 
@@ -86,6 +87,19 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
   const auto bonus = guests.bonus(state.identity);
   result.bonus_activated_at = bonus.activated_at;
   result.bonus_streak = bonus.streak;
+  const core::SystemWallClock clock;
+  const auto npc = guests.npc_status(
+      state.identity, static_cast<double>(clock.unix_milliseconds()) / 1000);
+  if (npc.trade_ready_at > 0) {
+    result.trader_used_at = npc.trade_ready_at - core::trader_cooldown;
+  }
+  if (npc.oracle_ready_at > 0) {
+    result.oracle_used_at = npc.oracle_ready_at - core::oracle_cooldown;
+  }
+  if (npc.crystal_updated_at > 0) {
+    result.crystal_energy_at = npc.crystal_updated_at;
+    result.crystal_energy_spent = npc.crystal_debt;
+  }
   for (const auto id : guests.talents(state.identity)) {
     result.talents.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
   }
@@ -150,10 +164,14 @@ wire::PlayerSettings stored_settings(store::Guests& guests, const LogicalSession
 void Sessions::bind_identity(LogicalSession& state, const std::string& identity) {
   if (!state.identity.empty() && state.identity != identity) {
     leave_squad(state.identity);
+    if (router_) {
+      router_->reset_document(state.account, router_->persistent_map(state.account));
+    }
     state.profile_deliveries.clear();
     state.social_outbox.clear();
     state.social_projection.clear();
     state.guild_tag_projection.clear();
+    state.pending_forge.reset();
     state.whisper_reply.clear();
   }
   state.identity = identity;
@@ -174,6 +192,13 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   }
   const auto* previous_world = state.world;
   state.world = router_ ? router_->world_for(state.account) : world_;
+  if (const auto found = by_identity_.find(identity); found != by_identity_.end()) {
+    if (const auto replaced = found->second.lock(); replaced && replaced.get() != &state) {
+      // A new document may retire a private room before the old sockets close.
+      replaced->world = nullptr;
+      replaced->pending_forge.reset();
+    }
+  }
   if (previous_world && previous_world != state.world) {
     state.start_page_pending = true;
     state.start_page_map_pending = true;

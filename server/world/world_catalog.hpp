@@ -12,10 +12,11 @@
 
 namespace florr::world {
 
-// One exported rarity row of a petal. `raw` stays sparse in the JSON package
+// One resolved rarity row of a petal. `raw` stays sparse in the JSON package
 // for evidence. Omitted top-level scalars inherit their last exported value.
 // An omitted tooltip inherits the entire preceding group; an explicit tooltip
 // replaces that group, keeping genuinely absent health/damage attributes absent.
+// Empty Unique deltas inherit Eternal rules without becoming exported or droppable.
 struct PetalRarityRules {
   Rarity rarity{Rarity::common};
   bool exported{};

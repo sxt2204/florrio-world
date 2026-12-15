@@ -32,6 +32,13 @@ bool Sessions::commit_checkpoint(core::AccountId account,
 }
 
 void Sessions::configure_rewards(world::WorldInstance& instance) {
+  if (forge_projection_dirty_) {
+    forged_unique_types_.clear();
+    for (const auto& forge : guests_.forge_states()) {
+      forged_unique_types_.push_back(forge.type);
+    }
+  }
+  instance.set_forged_unique_types(forged_unique_types_);
   instance.set_reward_batches(
       [this](auto defeats) {
         PhaseTimer timer{phases.database};

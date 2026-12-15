@@ -276,6 +276,9 @@ world::WorldInstance* WorldRouter::admin_world(const std::string& map) {
   return ensure_world(map);
 }
 world::WorldInstance* WorldRouter::ensure_world(const std::string& map) {
+  if (map == "crystal_room" || map.starts_with("crystal_room:")) {
+    return nullptr;
+  }
   if (auto* found = find_world(map)) {
     return found;
   }
@@ -292,6 +295,48 @@ world::WorldInstance* WorldRouter::ensure_world(const std::string& map) {
   owned_.emplace(map, std::move(instance));
   worlds_.emplace(map, result);
   return result;
+}
+world::WorldInstance* WorldRouter::ensure_crystal_room(core::AccountId account) {
+  if (!account.valid()) return nullptr;
+  if (const auto found = crystal_rooms_.find(account); found != crystal_rooms_.end()) {
+    return found->second;
+  }
+  const auto resource = maps_.find("crystal_room");
+  if (resource == maps_.end()) return nullptr;
+  auto instance = std::make_unique<world::WorldInstance>(
+      core::WorldInstanceId(next_instance_++), resource->second, account.value(), catalog_);
+  if (initializer_) initializer_(*instance);
+  auto* result = instance.get();
+  const auto route = "crystal_room:" + std::to_string(account.value());
+  owned_.emplace(route, std::move(instance));
+  worlds_.emplace(route, result);
+  crystal_rooms_.emplace(account, result);
+  // A refused transfer must not retain an unowned private simulation.
+  retired_crystal_rooms_.insert(account);
+  return result;
+}
+void WorldRouter::release_private_world(core::AccountId account) {
+  if (crystal_rooms_.contains(account)) retired_crystal_rooms_.insert(account);
+}
+void WorldRouter::prune_private_worlds() {
+  std::erase_if(retired_crystal_rooms_, [&](core::AccountId account) {
+    const auto found = crystal_rooms_.find(account);
+    if (found == crystal_rooms_.end()) return true;
+    auto* instance = found->second;
+    if (world_for(account) == instance) return false;
+    for (const auto& [identity, operation] : operations_) {
+      (void)identity;
+      if (operation.account == account && operation.phase == TransferPhase::active &&
+          (operation.source == "crystal_room" || operation.destination == "crystal_room")) {
+        return false;
+      }
+    }
+    const auto route = "crystal_room:" + std::to_string(account.value());
+    worlds_.erase(route);
+    owned_.erase(route);
+    crystal_rooms_.erase(found);
+    return true;
+  });
 }
 world::WorldInstance* WorldRouter::world_for(core::AccountId account) const {
   const auto found = owners_.find(account);
@@ -317,6 +362,7 @@ std::string WorldRouter::selected_map(core::AccountId account) const {
 
 void WorldRouter::remember(core::AccountId account, world::WorldInstance& world) {
   owners_[account] = &world;
+  if (world.map().map_id() == "crystal_room") retired_crystal_rooms_.erase(account);
   const auto& map = world.map().map_id();
   if (is_main_map(map)) {
     last_main_maps_[account] = map;
@@ -326,7 +372,7 @@ bool WorldRouter::restore_map(core::AccountId account, const std::string& map) {
   if (owners_.contains(account)) {
     return true;
   }
-  auto* destination = ensure_world(map);
+  auto* destination = map == "crystal_room" ? ensure_crystal_room(account) : ensure_world(map);
   if (!destination) {
     return false;
   }
@@ -354,6 +400,7 @@ void WorldRouter::reset_document(core::AccountId account, const std::string& sav
     instance->set_reentry_point(account, std::nullopt);
   }
   enter_start_map(account, *destination);
+  release_private_world(account);
 }
 bool WorldRouter::select_start_map(core::AccountId account, const std::string& map) {
   auto* destination = ensure_world(map);
@@ -368,6 +415,7 @@ bool WorldRouter::select_start_map(core::AccountId account, const std::string& m
     // player still exists. Release that life before another Ready can join.
     source->expire_account(account);
     enter_start_map(account, *destination);
+    release_private_world(account);
   }
   return true;
 }
@@ -440,7 +488,7 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
   result.account = account;
   result.source_life = expected_life;
   for (const auto& [route, instance] : worlds_) {
-    if (instance == source) {
+    if (instance == source && source->map().map_id() != "crystal_room") {
       result.source = route;
       break;
     }
@@ -477,7 +525,8 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
       return reject("transfer-pending");
     }
   }
-  auto* target = ensure_world(destination);
+  auto* target = destination == "crystal_room" ? ensure_crystal_room(account)
+                                                : ensure_world(destination);
   if (!target || target == source) {
     return reject("destination-unavailable");
   }
@@ -530,9 +579,16 @@ void WorldRouter::confirm_projection(core::AccountId account,
   }
   for (auto& [identity, operation] : operations_) {
     (void)identity;
-    if (operation.account == account && find_world(operation.destination) == &destination &&
+    const bool matching_destination =
+        operation.destination == "crystal_room"
+            ? destination.map().map_id() == "crystal_room"
+            : find_world(operation.destination) == &destination;
+    if (operation.account == account && matching_destination &&
         operation.phase == TransferPhase::active) {
       operation.phase = TransferPhase::completed;
+      if (operation.source == "crystal_room" && operation.destination != "crystal_room") {
+        release_private_world(account);
+      }
     }
   }
 }
@@ -568,6 +624,7 @@ void WorldRouter::step(double dt) {
     std::rethrow_exception(error);
   }
   update_termite_mounds();
+  prune_private_worlds();
   std::erase_if(map_timings_, [&](const auto& item) { return !worlds_.contains(item.first); });
   struct Trigger {
     core::AccountId account;

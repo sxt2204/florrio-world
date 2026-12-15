@@ -360,11 +360,21 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
     return false;
   }
   const auto* rescuer = players_.find_life(rescuer_life);
+  const sim::Body* npc_rescuer{};
+  if (!rescuer) {
+    for (const auto entity : npc_ids_) {
+      const auto* candidate = store_.find(entity);
+      if (candidate && candidate->alive && candidate->life == rescuer_life) {
+        npc_rescuer = candidate;
+        break;
+      }
+    }
+  }
   const auto* target = players_.find_life(target_life);
-  const auto* source_body = rescuer ? store_.find(rescuer->body) : nullptr;
+  const auto* source_body = rescuer ? store_.find(rescuer->body) : npc_rescuer;
   const auto* target_body = target ? store_.find(target->body) : nullptr;
   const auto* target_profile = target_body ? profile(target_body->id) : nullptr;
-  if (!rescuer || rescuer->phase != sim::PlayerPhase::alive || !source_body ||
+  if ((!npc_rescuer && (!rescuer || rescuer->phase != sim::PlayerPhase::alive)) || !source_body ||
       !source_body->alive || !target || target->phase != sim::PlayerPhase::dead ||
       !target->controller.valid() || !target_body || !target_profile ||
       (!attached && (source_body->position - target_body->position).length() > 250) ||
@@ -397,8 +407,8 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
   prevent_revival(target_account, cooldown);
   input_queue_.erase(target_connection);
   respawn_queue_.erase(target_connection);
-  record("rescue", revived.body, revived.life, *spawn, protection, "yggdrasil", rescuer->body,
-         rescuer->account, rescuer_life);
+  record("rescue", revived.body, revived.life, *spawn, protection, "yggdrasil", source_body->id,
+         rescuer ? rescuer->account : core::AccountId{}, rescuer_life);
   return true;
 }
 
@@ -441,6 +451,7 @@ void WorldInstance::update_knockback(double dt) {
   for (auto& [entity, value] : profiles_) {
     value.knockback_displacement = {};
     if (value.kind != EntityKind::player && value.kind != EntityKind::mob &&
+        value.kind != EntityKind::npc &&
         value.petal != Petal::moon) {
       continue;
     }
@@ -463,6 +474,7 @@ void WorldInstance::update_knockback(double dt) {
     if (value.status.burrow_until > elapsed_ ||
         (value.kind == EntityKind::player && map_->shortcut(body->position)) ||
         (brain && (brain->underground || value.mob == Mob::worm)) || value.mob == Mob::sponge ||
+        (value.kind == EntityKind::npc && value.map_object != MapObjectKind::trader) ||
         (value.kind == EntityKind::mob && catalog_ &&
          behavior(value.mob).mechanic("immovable", 0) != 0)) {
       value.knockback = {};

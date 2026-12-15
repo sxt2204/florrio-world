@@ -21,6 +21,9 @@ void WorldInstance::resolve_contacts(double dt) {
     const bool orbiting_petal = first_profile->kind == EntityKind::petal &&
                                 (first_profile->orbit || first_profile->web_flight);
     const auto* petal_source = orbiting_petal ? profile(first_profile->projectile_source) : nullptr;
+    if (petal_source && petal_source->kind == EntityKind::npc) {
+      continue;
+    }
     const bool mob_cog = orbiting_petal && first_profile->petal == Petal::cog && petal_source &&
                          petal_source->mob == Mob::mecha_flower;
     const bool ground_pollen = first_profile->kind == EntityKind::petal && !first_profile->orbit &&

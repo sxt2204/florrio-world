@@ -71,6 +71,33 @@ class StoreGrantTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def seed_reservations(self, inventory, equipment, forged=()):
+        conn = sqlite3.connect(self.db)
+        conn.execute(
+            "CREATE TABLE equipment(account TEXT NOT NULL REFERENCES profiles(account),"
+            "slot INTEGER NOT NULL,type INTEGER NOT NULL,rarity INTEGER NOT NULL,"
+            "PRIMARY KEY(account,slot))"
+        )
+        conn.executemany(
+            "INSERT INTO inventory(account,type,rarity,count) VALUES(?,?,?,?) "
+            "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count", inventory
+        )
+        conn.executemany(
+            "INSERT INTO equipment(account,slot,type,rarity) VALUES(?,?,?,?)", equipment
+        )
+        if forged:
+            conn.execute(
+                "CREATE TABLE forged_uniques(type INTEGER PRIMARY KEY,owner TEXT NOT NULL "
+                "REFERENCES profiles(account),forged_at REAL NOT NULL,ready_at REAL NOT NULL,"
+                "forge_count INTEGER NOT NULL)"
+            )
+            conn.executemany(
+                "INSERT INTO forged_uniques(type,owner,forged_at,ready_at,forge_count) "
+                "VALUES(?,?,100,200,1)", forged
+            )
+        conn.commit()
+        conn.close()
+
     def test_grants_every_petal_and_level_200(self):
         result = self.run_grant("--json")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -172,6 +199,134 @@ class StoreGrantTest(unittest.TestCase):
         self.assertEqual(
             self.query("SELECT version,experience FROM profiles WHERE account=?", (ACCOUNT,)),
             [(10, upper)],
+        )
+
+    def test_lower_count_reconciles_only_selected_equipment(self):
+        self.seed_reservations(
+            [(ACCOUNT, 5, 1, 3), (OTHER, 5, 1, 2)],
+            [(ACCOUNT, 0, 5, 1), (ACCOUNT, 1, 12, 0), (ACCOUNT, 5, 5, 1),
+             (ACCOUNT, 6, 5, 1), (OTHER, 0, 5, 1)],
+        )
+        arguments = ("--skip-level", "--types", "5", "--rarity-min", "1",
+                     "--rarity-max", "1", "--count", "1", "--json")
+        result = self.run_grant(*arguments)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["petals"]["unequipped"], 2)
+        self.assertEqual(
+            self.query("SELECT slot,type,rarity FROM equipment WHERE account=? ORDER BY slot",
+                       (ACCOUNT,)), [(0, 5, 1), (1, 12, 0)],
+        )
+        self.assertEqual(
+            self.query("SELECT slot,type,rarity FROM equipment WHERE account=?", (OTHER,)),
+            [(0, 5, 1)],
+        )
+        self.assertEqual(
+            self.query("SELECT count FROM inventory WHERE account=? AND type=5 AND rarity=1",
+                       (ACCOUNT,)), [(1,)],
+        )
+        repeated = self.run_grant(*arguments)
+        self.assertEqual(repeated.returncode, 0, repeated.stderr)
+        self.assertFalse(json.loads(repeated.stdout)["changed"])
+        self.assertEqual(json.loads(repeated.stdout)["profileVersion"], {"before": 11, "after": 11})
+
+    def test_unique_equipment_uses_only_the_accounts_forged_ownership(self):
+        self.seed_reservations(
+            [(ACCOUNT, 5, 9, 2), (ACCOUNT, 6, 9, 2)],
+            [(ACCOUNT, 0, 5, 9), (ACCOUNT, 1, 5, 9), (ACCOUNT, 5, 5, 9),
+             (ACCOUNT, 2, 6, 9), (ACCOUNT, 6, 6, 9), (OTHER, 0, 6, 9)],
+            [(5, ACCOUNT), (6, OTHER)],
+        )
+        ownership = self.query("SELECT * FROM forged_uniques ORDER BY type")
+        result = self.run_grant("--skip-level", "--types", "5,6", "--rarity-min", "9",
+                                "--rarity-max", "9", "--count", "1", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["petals"]["unequipped"], 2)
+        self.assertEqual(
+            self.query("SELECT slot,type,rarity FROM equipment WHERE account=? ORDER BY slot",
+                       (ACCOUNT,)), [(0, 5, 9), (1, 5, 9), (2, 6, 9)],
+        )
+        self.assertEqual(
+            self.query("SELECT type,count FROM inventory WHERE account=? AND rarity=9 ORDER BY type",
+                       (ACCOUNT,)), [(5, 1), (6, 1)],
+        )
+        self.assertEqual(self.query("SELECT * FROM forged_uniques ORDER BY type"), ownership)
+        self.assertEqual(
+            self.query("SELECT version,experience FROM profiles WHERE account=?", (OTHER,)),
+            [(10, 5)],
+        )
+
+    def test_dry_run_rolls_back_equipment_reconciliation(self):
+        equipment = [(ACCOUNT, slot, 5, 9) for slot in (0, 1, 5)]
+        self.seed_reservations([(ACCOUNT, 5, 9, 2)], equipment, [(5, ACCOUNT)])
+        ownership = self.query("SELECT * FROM forged_uniques")
+        result = self.run_grant("--skip-level", "--types", "5", "--rarity-min", "9",
+                                "--rarity-max", "9", "--count", "1", "--dry-run", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["petals"]["unequipped"], 1)
+        self.assertEqual(self.query("SELECT * FROM equipment ORDER BY slot"), equipment)
+        self.assertEqual(self.query("SELECT * FROM forged_uniques"), ownership)
+        self.assertEqual(
+            self.query("SELECT count FROM inventory WHERE account=? AND type=5 AND rarity=9",
+                       (ACCOUNT,)), [(2,)],
+        )
+        self.assertEqual(
+            self.query("SELECT version FROM profiles WHERE account=?", (ACCOUNT,)), [(10,)]
+        )
+
+    def test_equipment_failure_rolls_back_ordinary_balance_and_ownership(self):
+        equipment = [(ACCOUNT, slot, 5, 9) for slot in (0, 1, 5)]
+        self.seed_reservations([(ACCOUNT, 5, 9, 2)], equipment, [(5, ACCOUNT)])
+        ownership = self.query("SELECT * FROM forged_uniques")
+        conn = sqlite3.connect(self.db)
+        conn.execute("CREATE TRIGGER reject_unequip BEFORE DELETE ON equipment "
+                     "BEGIN SELECT RAISE(ABORT,'injected equipment failure'); END")
+        conn.commit()
+        conn.close()
+        result = self.run_grant("--skip-level", "--types", "5", "--rarity-min", "9",
+                                "--rarity-max", "9", "--count", "1", "--json")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("injected equipment failure", result.stderr)
+        self.assertEqual(self.query("SELECT * FROM equipment ORDER BY slot"), equipment)
+        self.assertEqual(self.query("SELECT * FROM forged_uniques"), ownership)
+        self.assertEqual(
+            self.query("SELECT count FROM inventory WHERE account=? AND type=5 AND rarity=9",
+                       (ACCOUNT,)), [(2,)],
+        )
+        self.assertEqual(
+            self.query("SELECT version FROM profiles WHERE account=?", (ACCOUNT,)), [(10,)]
+        )
+
+    def test_equipment_only_repair_bumps_profile_version(self):
+        self.seed_reservations(
+            [(ACCOUNT, 5, 1, 1)], [(ACCOUNT, 0, 5, 1), (ACCOUNT, 5, 5, 1)]
+        )
+        result = self.run_grant("--skip-level", "--types", "5", "--rarity-min", "1",
+                                "--rarity-max", "1", "--count", "1", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["petals"]["written"], 0)
+        self.assertEqual(report["petals"]["unequipped"], 1)
+        self.assertTrue(report["changed"])
+        self.assertEqual(report["profileVersion"], {"before": 10, "after": 11})
+        self.assertEqual(self.query("SELECT slot FROM equipment"), [(0,)])
+
+    def test_grant_refuses_combined_unique_overflow(self):
+        equipment = [(ACCOUNT, slot, 5, 9) for slot in (0, 1, 5)]
+        self.seed_reservations([(ACCOUNT, 5, 9, 2)], equipment, [(5, ACCOUNT)])
+        ownership = self.query("SELECT * FROM forged_uniques")
+        result = self.run_grant("--skip-level", "--types", "5", "--rarity-min", "9",
+                                "--rarity-max", "9", "--count", str(0xFFFF_FFFF), "--json")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("separately forged Unique exceeds", result.stderr)
+        self.assertEqual(self.query("SELECT * FROM equipment ORDER BY slot"), equipment)
+        self.assertEqual(self.query("SELECT * FROM forged_uniques"), ownership)
+        self.assertEqual(
+            self.query("SELECT count FROM inventory WHERE account=? AND type=5 AND rarity=9",
+                       (ACCOUNT,)), [(2,)],
+        )
+        self.assertEqual(
+            self.query("SELECT version FROM profiles WHERE account=?", (ACCOUNT,)), [(10,)]
         )
 
     def test_missing_account_is_refused(self):

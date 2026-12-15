@@ -15,6 +15,7 @@ WIRE_TYPES = frozenset({
     'indexed_strings100', 'indexed_u32_100', 'indexed_u8_100', 'indexed_varuint100',
     'indexed_strings4', 'indexed_u32_4', 'indexed_u8_4',
     'optional_string', 'optional_string_pair',
+    'assembler_offer', 'indexed_u64_119',
 })
 GEOMETRY_TYPES = {'radius_flags': 'B', 'radius': 'f', 'parent': 'I',
                   'x': 'f', 'y': 'f', 'angle': 'H'}
@@ -178,8 +179,6 @@ def _validate_recording_spec(raw):
         if not isinstance(value, list) or any(
                 not isinstance(kind, str) or kind not in COMMAND_WIRE_TYPES for kind in value):
             raise ValueError(f'invalid {label}')
-        if 'packed_bool' in value and value != ['packed_bool']:
-            raise ValueError(f'{label} supports a packed boolean only as the whole payload')
 
     object_at(raw, 'protocol specification')
     integer(raw.get('schemaVersion'), 'schemaVersion', 1, 1)

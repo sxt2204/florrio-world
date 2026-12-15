@@ -389,8 +389,13 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
       auto parsed = parse_petal_rarity(rarities.at(identity.client_id), identity.kind);
       // Crystal records allied Squares at tiers with an empty client delta.
       // They inherit the preceding reload and have no petal tooltip.
-      if (parsed.exported || (petal.kind == Petal::square && reload_seconds)) {
-        // f5670/f2453 delta-compress whole top-level JSON values. A missing
+      // Empty Unique deltas likewise retain the native Eternal values. Keep
+      // their source flags so runtime resolution cannot make them droppable.
+      const bool inherited_unique = identity.kind == Rarity::unique &&
+                                    petal.rarities[Rarity::eternal].has_value();
+      if (parsed.exported || inherited_unique ||
+          (petal.kind == Petal::square && reload_seconds)) {
+        // The native export delta-compresses whole top-level JSON values. A missing
         // tooltip reuses the previous complete tooltip; a present one replaces
         // it, including the absence of health on indestructible petals.
         const auto* raw = rarities.at(identity.client_id).find("raw");
@@ -404,6 +409,11 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
           parsed.attributes = previous_tooltip.attributes;
         }
         previous_tooltip = parsed;
+        // Unique Mjolnir uses a different native class from Fragment. Its
+        // default one copy is omitted by the export after Fragment's three.
+        if (petal.kind == Petal::mjolnir && identity.kind == Rarity::unique) {
+          parsed.num_copies = 1;
+        }
         // The client export emits these fields only when they change between tiers.
         // An explicit zero overrides the preceding duration just like any other value.
         if (parsed.reload_seconds.has_value()) {

@@ -1,10 +1,12 @@
 #include "world/world_instance.hpp"
 
+#include "core/npc_rules.hpp"
 #include "world/combat_math.hpp"
 #include "world/rarity_radius.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace florr::world {
@@ -55,6 +57,25 @@ std::optional<Rarity> choose_spawn_rarity(const MobDefinition& mob, double diffi
     roll -= weight;
   }
   return std::nullopt;
+}
+
+Rarity choose_npc_rarity(const MapSpawnArea& area, double sample) {
+  if (area.force_rarity) return *area.force_rarity;
+  const double center = rarity_center(area.difficulty);
+  std::array<double, 8> weights{};
+  double total{};
+  for (std::size_t index = 0; index < weights.size(); ++index) {
+    if (area.max_rarity && index > client_rarity(*area.max_rarity)) continue;
+    const double distance = static_cast<double>(index) - center;
+    weights[index] = std::exp(-2.5 * distance * distance);
+    total += weights[index];
+  }
+  double roll = sample * total;
+  for (std::size_t index = 0; index < weights.size(); ++index) {
+    if (roll < weights[index]) return *rarity_from_client(static_cast<std::int64_t>(index));
+    roll -= weights[index];
+  }
+  return Rarity::super;
 }
 }  // namespace
 void WorldInstance::update_spawn_areas() {
@@ -118,7 +139,9 @@ void WorldInstance::update_spawn_areas() {
       }
       const auto* definition =
           choice->map_object == MapObjectKind::none ? &catalog_->mob(choice->kind) : nullptr;
-      const double rarity_roll = definition ? rng_.unit(core::RngStream::ecology) : 0;
+      const bool special = is_npc(choice->map_object);
+      const double rarity_roll =
+          definition || special ? rng_.unit(core::RngStream::ecology) : 0;
       bool spawned = false;
       bool supported = true;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
@@ -141,6 +164,7 @@ void WorldInstance::update_spawn_areas() {
         const double difficulty = area.difficulty + std::log1p(nearby_luck) / std::log(1.3);
         const std::optional<Rarity> rarity =
             definition ? choose_spawn_rarity(*definition, difficulty, rarity_roll, area)
+            : special  ? choose_npc_rarity(area, rarity_roll)
                        : area.force_rarity.value_or(Rarity::common);
         if (!rarity) {
           ++slot.unsupported_spawns;
@@ -153,12 +177,18 @@ void WorldInstance::update_spawn_areas() {
                                   ? sample_mob_radius(choice->kind, *rarity)
                                   : map_object_radius_for_rarity(choice->map_object, *rarity);
         if (!area.contains(position) ||
-            !position_available(position, radius, {}, &entity_index_, choice->kind == Mob::worm)) {
+            (special ? !map_->reachable(position, std::min(25.0, radius))
+                     : !position_available(position, radius, {}, &entity_index_,
+                                           choice->kind == Mob::worm))) {
           continue;
         }
         core::EntityId entity;
         if (definition) {
           entity = spawn_mob_with_radius(choice->kind, *rarity, position, radius, &entity_index_);
+        } else if (special) {
+          entity = spawn_npc(choice->map_object, *rarity, position,
+                             static_cast<std::uint32_t>(rng_.unit(core::RngStream::ecology) *
+                                                        core::assembler_recipes.size()));
         } else {
           const auto& object = map_object_definition(choice->map_object);
           const double health = object.health;
@@ -181,8 +211,9 @@ void WorldInstance::update_spawn_areas() {
         }
         ++population;
         spawned = true;
-        record("mob-spawn", entity, {}, position, client_rarity(*rarity), area.id);
-        if (*rarity >= Rarity::ultra) {
+        record(special ? "npc-spawn" : "mob-spawn", entity, {}, position, client_rarity(*rarity),
+               area.id);
+        if (*rarity >= Rarity::ultra && (!special || choice->map_object == MapObjectKind::assembler)) {
           record("rare-spawn", entity, {}, position, client_rarity(*rarity), area.id);
         }
       }
@@ -194,6 +225,188 @@ void WorldInstance::update_spawn_areas() {
       }
     }
   }
+}
+
+core::EntityId WorldInstance::spawn_npc(MapObjectKind kind, Rarity rarity, core::Vec2 position,
+                                        std::uint32_t recipe) {
+  if (!is_npc(kind) || recipe >= core::assembler_recipes.size() || !position.finite() ||
+      map_->blocked(position, std::min(25.0, map_object_radius_for_rarity(kind, rarity)))) {
+    throw std::invalid_argument("Invalid special entity spawn");
+  }
+  const auto& definition = map_object_definition(kind);
+  const auto entity = spawn_entity(EntityKind::npc, std::string(definition.name), position,
+                                    map_object_radius_for_rarity(kind, rarity), 1);
+  auto& value = profiles_.at(entity);
+  value.map_object = kind;
+  value.mob = *mob_from_client(definition.client_id);
+  value.rarity = rarity;
+  value.assembler_recipe = recipe;
+  value.npc_origin = position;
+  value.npc_next_chat = elapsed_ + 30 + rng_.unit(core::RngStream::effects) * 30;
+  if (kind == MapObjectKind::oracle) {
+    const double angle = rng_.unit(core::RngStream::ecology) * tau;
+    value.velocity = core::Vec2{std::cos(angle), std::sin(angle)} * 18;
+    value.next_action_time = elapsed_ + 30 + rng_.unit(core::RngStream::ecology) * 30;
+  }
+  // The original map gives spawn regions, but does not declare NPC lifetimes.
+  // Keep recipe changes separate from player cooldowns and use a local 20-minute cycle.
+  if (kind == MapObjectKind::assembler) value.lifetime = elapsed_ + 20 * 60;
+  npc_ids_.push_back(entity);
+  configure_npc_equipment(entity);
+  return entity;
+}
+
+std::optional<WorldEntityView> WorldInstance::nearby_npc(
+    core::AccountId account, std::optional<MapObjectKind> kind) const {
+  const auto* player = players_.find_account(account);
+  const auto* body = player ? store_.find(player->body) : nullptr;
+  if (!player || player->phase != sim::PlayerPhase::alive || !player->controller.valid() ||
+      !body || !body->alive) return std::nullopt;
+  std::optional<WorldEntityView> closest;
+  double nearest = std::numeric_limits<double>::max();
+  // A map has at most eight special entities, independent of its ordinary population.
+  for (const auto entity : npc_ids_) {
+    const auto* value = profile(entity);
+    const auto* npc = store_.find(entity);
+    if (!value || !npc || !npc->alive || (kind && value->map_object != *kind)) continue;
+    const double distance = (npc->position - body->position).squared_length();
+    const double reach = value->display_radius + 200;
+    const bool room = map_->map_id() == "crystal_room" &&
+                      value->map_object == MapObjectKind::crystal;
+    if ((room || distance <= reach * reach) && distance < nearest &&
+        (room || map_->has_line_of_sight(npc->position, body->position))) {
+      closest = view(entity);
+      nearest = distance;
+    }
+  }
+  return closest;
+}
+
+void WorldInstance::update_npcs(double dt) {
+  std::erase_if(npc_ids_, [&](core::EntityId entity) {
+    return !profile(entity) || !store_.find(entity);
+  });
+  std::vector<core::EntityId> expired;
+  EntityQuery targets(*this);
+  for (const auto entity : npc_ids_) {
+    auto* value = profile(entity);
+    auto* body = store_.find(entity);
+    if (!value || !body) continue;
+    if (value->lifetime > 0 && value->lifetime <= elapsed_) {
+      expired.push_back(entity);
+      continue;
+    }
+    update_npc_chat(entity);
+    if (value->map_object == MapObjectKind::assembler ||
+        value->map_object == MapObjectKind::crystal) continue;
+    if (value->map_object == MapObjectKind::oracle) {
+      const auto* area = value->spawn_area && *value->spawn_area < spawn_slots_.size()
+                             ? spawn_slots_[*value->spawn_area].area : nullptr;
+      const auto inside = [&](core::Vec2 point) {
+        return area && !area->point_spawn ? area->contains(point)
+                                         : (point - value->npc_origin).squared_length() <= 350 * 350;
+      };
+      const auto drift = [&](core::Vec2 heading, bool schedule = true) {
+        value->velocity = core::normalized_or(heading, {1, 0}, 1e-9) * 18;
+        if (schedule) {
+          value->next_action_time = elapsed_ + 30 + rng_.unit(core::RngStream::ecology) * 30;
+        }
+      };
+      bool rushing = value->velocity.squared_length() > 18 * 18 + 1;
+      if (rushing && value->next_action_time <= elapsed_ - dt) {
+        const double angle = rng_.unit(core::RngStream::ecology) * tau;
+        drift({std::cos(angle), std::sin(angle)});
+        rushing = false;
+      } else if (!rushing && value->next_action_time <= elapsed_) {
+        // LOCAL-CHOICE: alternate 30-60s sine drift with a 10x-speed straight
+        // relocation. Original map regions constrain both the destination and path.
+        for (unsigned attempt = 0; attempt < 32 && !rushing; ++attempt) {
+          const double horizontal = rng_.unit(core::RngStream::ecology);
+          const double vertical = rng_.unit(core::RngStream::ecology);
+          const double angle = horizontal * tau;
+          const auto destination = area && !area->point_spawn
+                                       ? area->sample_position(horizontal, vertical)
+                                       : value->npc_origin +
+                                             core::Vec2{std::cos(angle), std::sin(angle)} *
+                                                 (350 * std::sqrt(vertical));
+          const auto delta = destination - body->position;
+          if (!inside(destination) || delta.squared_length() < 50 * 50 ||
+              (map_->resolve_move(body->position, delta, 25) - destination).squared_length() >
+                  1e-6) continue;
+          bool path_inside = true;
+          for (unsigned part = 1; part < 8 && path_inside; ++part) {
+            path_inside = inside(body->position + delta * (static_cast<double>(part) / 8));
+          }
+          if (!path_inside) continue;
+          value->velocity = delta / delta.length() * 180;
+          value->next_action_time = elapsed_ - dt + delta.length() / 180;
+          record("npc-reposition", entity, body->life, body->position, 180, "oracle");
+          rushing = true;
+        }
+        if (!rushing) drift(value->npc_origin - body->position);
+      }
+      const auto heading = rushing
+                               ? value->velocity
+                               : core::rotate(value->velocity, std::sin(elapsed_ * .4) * .4);
+      const double seconds = rushing
+                                 ? std::clamp(value->next_action_time - (elapsed_ - dt), 0.0, dt)
+                                 : dt;
+      auto next = map_->resolve_move(body->position, heading * seconds, 25);
+      if (!inside(next) ||
+          ((next - body->position).squared_length() < seconds * seconds && seconds > 1e-9)) {
+        drift(value->npc_origin - body->position, rushing);
+        next = map_->resolve_move(body->position, value->velocity * dt, 25);
+      }
+      if (inside(next)) body->position = next;
+      body->facing = core::normalized_or(heading, body->facing, 1e-9);
+      refresh_entity_query(entity);
+      continue;
+    }
+    const bool roaming = value->map_object == MapObjectKind::trader;
+    const auto origin = value->npc_origin;
+    if (value->next_action_time <= elapsed_) {
+      const double angle = rng_.unit(core::RngStream::ecology) * tau;
+      const double speed = roaming ? 55 : 25;
+      value->velocity = core::Vec2{std::cos(angle), std::sin(angle)} * speed;
+      value->next_action_time = elapsed_ + 2 + rng_.unit(core::RngStream::ecology) * 5;
+    }
+    const auto* equipped = npc_states_.find(entity);
+    const auto heading = core::rotate(value->velocity, std::sin(elapsed_ * .4) * .4) *
+                         (equipped ? equipped->speed_multiplier : 1);
+    auto next = map_->resolve_move(body->position, heading * dt, 25);
+    if ((!roaming && (next - origin).squared_length() > 350 * 350) ||
+        (next - body->position).squared_length() < dt * dt) {
+      value->velocity = core::normalized_or(origin - body->position, {-1, 0}, 1e-9) *
+                        std::max(1.0, value->velocity.length());
+      value->next_action_time = elapsed_ + 1;
+      next = map_->resolve_move(body->position, value->velocity * dt, 25);
+    }
+    body->position = next;
+    body->facing = core::normalized_or(heading, body->facing, 1e-9);
+    refresh_entity_query(entity);
+    if (value->map_object == MapObjectKind::titan) {
+      const double radius = value->radius;
+      std::vector<std::size_t> contacts;
+      targets.query(core::aabb_around(body->position, radius + targets.maximum_radius()), contacts);
+      for (const auto candidate : contacts) {
+        const auto* target = store_.find_slot(candidate);
+        const auto* profile_value = target ? profile(target->id) : nullptr;
+        if (target && target->alive && profile_value && is_hostile_mob_body(*profile_value)) {
+          if (core::overlaps(body->position, radius, target->position, profile_value->radius)) {
+            DamageEvent hit;
+            hit.target = target->id;
+            hit.attacker = entity;
+            hit.amount = -1e30;
+            hit.kind = DamageKind::true_damage;
+            hit.cause = "titan-contact";
+            apply_damage(hit);
+          }
+        }
+      }
+    }
+    update_npc_equipment(entity, dt);
+  }
+  for (const auto entity : expired) erase_entity(entity);
 }
 
 std::vector<SpawnAreaStatus> WorldInstance::spawn_area_status() const {

@@ -163,7 +163,8 @@ AdminResult Guests::reward_bug(const std::string& actor, std::int64_t bug) {
   const auto version = sqlite3_column_int64(profile.value, 0);
   const auto count = owned(db_, account, chosen.type, chosen.rarity);
   if (version == std::numeric_limits<std::int64_t>::max() ||
-      count >= std::numeric_limits<std::uint32_t>::max()) {
+      usable_owned(db_, account, chosen.type, chosen.rarity) >=
+          std::numeric_limits<std::uint32_t>::max()) {
     return {false, "integer-overflow"};
   }
   set_balance(db_, account, chosen.type, chosen.rarity, count + 1);
@@ -373,6 +374,11 @@ AdminResult Guests::admin_update_user(const std::string& actor, const std::strin
     new_slots = core::talent_effects({}).slots;
   }
   for (const auto& item : inventory) {
+    if (item.count > std::numeric_limits<std::uint32_t>::max() -
+                         (usable_owned(db_, account, item.type, item.rarity) -
+                          owned(db_, account, item.type, item.rarity))) {
+      return {false, "inventory-overflow"};
+    }
     set_balance(db_, account, item.type, item.rarity, item.count);
   }
   remap_equipment(db_, account, old_slots, new_slots, InventoryCheck::required);

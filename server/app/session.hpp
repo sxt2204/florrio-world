@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <set>
 #include <span>
 #include <stdexcept>
@@ -87,6 +88,17 @@ struct LogicalSession {
   std::uint64_t publisher_connection{};
   core::LifeId life;
   core::EntityId body;
+  struct PendingForge {
+    std::string operation;
+    std::uint32_t type{};
+    core::WorldInstanceId world;
+    core::EntityId npc;
+    core::LifeId life;
+    double ready_at{};
+  };
+  std::optional<PendingForge> pending_forge;
+  Bytes last_npc_interaction;
+  std::shared_ptr<const Bytes> unique_cooldowns, last_unique_cooldowns;
   std::map<core::EntityId, std::uint32_t> wire_handles;
   wire::Equipment equipment{};
   bool deferred_equipment_resize{};
@@ -232,6 +244,10 @@ class Sessions {
   WorldRouter* router_{};
   auth::PasskeyConfig passkeys_;
   const core::WallClock* clock_{};
+  std::mt19937_64 npc_random_{std::random_device{}()};
+  std::shared_ptr<const Bytes> forge_projection_;
+  std::vector<std::uint32_t> forged_unique_types_;
+  bool forge_projection_dirty_{true};
   [[nodiscard]] double unix_seconds() const {
     const core::SystemWallClock system;
     return static_cast<double>((clock_ ? clock_ : &system)->unix_milliseconds()) / 1000;
@@ -317,6 +333,7 @@ class Session {
   std::string request_transfer(std::string map, std::string warp, std::string operation = {});
   bool position_at_warp(std::uint32_t object);
   bool position_at_checkpoint(std::uint32_t object);
+  bool position_at_npc(std::uint32_t type);
   bool prepare_rescue(Session& target);
 
  private:
@@ -336,6 +353,8 @@ class Session {
   void handle_passkey(const wire::ClientRequest& request, Feedback& feedback);
   void handle_settings(const wire::ClientRequest& request, Feedback& feedback);
   void handle_equipment(const wire::ClientRequest& request, Feedback& feedback);
+  void handle_npc(const wire::ClientRequest& request, Feedback& feedback);
+  void finish_forge();
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
   Bytes encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,

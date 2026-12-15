@@ -239,6 +239,99 @@ void checkpoint_and_document_reentry(florr::store::Guests& guests,
         "A new router failed to restore the persisted main-map selection");
 }
 
+void crystal_room_document_lifetime(florr::store::Guests& guests,
+                                    const std::shared_ptr<world::WorldCatalog>& catalog) {
+  const auto map = [](const std::string& name) {
+    return world::GardenMap::load_from_text(
+        R"({"schema":"world.compiled-map/1","mapId":")" + name + R"(",
+        "source":{"sha256":"crystal-lifetime"},"grid":{"width":8,"height":8,"tileWidth":512},
+        "bounds":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+        "playableRegion":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+        "spawn":[2048,2048],"collision":[],"spawnAreas":[],
+        "checkpoints":[],"warps":[],"respawnAreas":[]})");
+  };
+  world::WorldInstance garden(core::WorldInstanceId(300), map("garden"), 1, catalog);
+  app::WorldRouter router(garden, catalog, 1);
+  router.register_map(std::make_shared<world::GardenMap>(map("garden")));
+  router.register_map(std::make_shared<world::GardenMap>(map("crystal_room")));
+  app::Sessions sessions(guests, &garden, "crystal-lifetime-test", &router);
+  const auto token = guests.identify("").token;
+  Client initial(sessions);
+  initial.hello(token);
+  initial.send(request(1, client_command::ready, {1}));
+  router.step(.001);
+  initial.tick();
+  const auto account = initial.session.account();
+  const auto private_route = "crystal_room:" + std::to_string(account.value());
+  unsigned visits{};
+  const auto enter = [&](Client& client) {
+    auto* source = router.world_for(account);
+    const auto* player = source->players().find_account(account);
+    const auto result = router.transfer(account, player->controller, player->life,
+                                         "crystal_room", "", "crystal-life-" + std::to_string(++visits));
+    check(result.committed(), "Cannot enter the Crystal Room lifecycle fixture");
+    auto* room = router.world_for(account);
+    router.confirm_projection(account, *room);
+    client.tick();
+    check(client.session.active_world() == room,
+          "Crystal Room did not become the logical session's projected world");
+    return room;
+  };
+  auto* first_room = enter(initial);
+  const auto first_life = first_room->players().find_account(account)->life;
+  initial.session.disconnect();
+  router.step(.001);
+  check(router.find_world(private_route) == first_room,
+        "Physical disconnect retired the current document's Crystal Room");
+  Client recovered(sessions);
+  recovered.send(wire::Writer{}.u8(transport::resume_hello).cstring(initial.connection_token).bytes);
+  router.step(.001);
+  recovered.tick();
+  check(router.world_for(account) == first_room &&
+            first_room->players().find_account(account)->life == first_life,
+        "Physical resume replaced the Crystal Room or its existing life");
+
+  Client replacement(sessions);
+  replacement.hello(token);
+  check(!initial.session.active_world() && !recovered.session.active_world() &&
+            replacement.session.active_world() == &garden,
+        "A new document retained the replaced group's private world pointer");
+  router.step(.001);
+  check(!router.find_world(private_route),
+        "A fresh document did not reclaim the abandoned private room");
+  check(recovered.state().at("worldInstance").as_integer() == 0,
+        "A stale document diagnostic retained a retired private world");
+  recovered.send(request(2, client_command::ready, {1}));
+  check(recovered.decoded.empty(), "A replaced document still accepted reliable input");
+  recovered.tick();
+  check(recovered.decoded == std::vector<app::Bytes>{wire::snapshot_frame(
+            0, static_cast<std::uint32_t>(recovered.state().at("tick").as_integer()), 1, {}, {})},
+        "A replaced document published records beyond its transport heartbeat");
+  replacement.send(request(1, client_command::ready, {1}));
+  router.step(.001);
+  replacement.tick();
+  const auto replacement_life = garden.players().find_account(account)->life;
+  recovered.session.disconnect();
+  router.step(.001);
+  check(garden.players().find_account(account)->life == replacement_life &&
+            garden.players().find_account(account)->phase == florr::sim::PlayerPhase::alive,
+        "Closing a replaced document affected its replacement's current life");
+
+  enter(replacement);
+  replacement.send(request(2, client_command::leave_run));
+  replacement.send(request(3, client_command::select_map, {0}));
+  check(replacement.session.active_world() == &garden,
+        "Selecting the home map did not synchronously release the private world reference");
+  router.step(.001);
+  check(!router.find_world(private_route),
+        "Selecting the home map did not reclaim the departed Crystal Room");
+  replacement.send(request(4, client_command::ready, {1}));
+  router.step(.001);
+  replacement.tick();
+  check(garden.players().find_account(account)->phase == florr::sim::PlayerPhase::alive,
+        "Ready after releasing a private room did not restore one authoritative life");
+}
+
 void automatic_portal_projection(florr::store::Guests& guests, app::WorldRouter& router,
                                  world::WorldInstance& garden, app::Sessions& sessions) {
   Client client(sessions);
@@ -916,6 +1009,7 @@ int main() {
       check(profile_update.varuint() > 0 && profile_update.varuint() == server_command::profile,
             "Native home did not receive the reached maps before showing the selector");
       checkpoint_and_document_reentry(guests, catalog);
+      crystal_room_document_lifetime(guests, catalog);
       automatic_portal_projection(guests, router, garden, sessions);
       termite_mound_projection(guests, catalog, root);
       scorpion_projectile_projection(guests, catalog, root);

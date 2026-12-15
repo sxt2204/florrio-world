@@ -313,10 +313,14 @@ void catalog_spawns_every_entity() {
   }
   check(petals == 118, "every one of the 118 petals can be spawned from the catalog");
   check(mobs == 73, "every exported mob can be spawned from the catalog (got " + std::to_string(mobs) + ")");
+  const auto unique =
+      instance.spawn_petal_from_catalog(life, w::Petal::basic, w::Rarity::unique, start, 65, 0);
+  check(instance.profile(unique) && instance.profile(unique)->rarity == w::Rarity::unique,
+        "an empty Unique delta inherits the native petal definition");
   const auto before = instance.bodies().size();
   rejects([&] {
-    instance.spawn_petal_from_catalog(life, w::Petal::basic, w::Rarity::unique, start, 65, 0);
-  }, "an empty rarity slot cannot spawn a petal");
+    instance.spawn_petal_from_catalog(life, static_cast<w::Petal>(119), w::Rarity::common, start, 65, 0);
+  }, "an invalid petal enum cannot spawn a petal");
   rejects([&] {
     instance.spawn_mob_from_catalog(w::Mob::crystal, w::Rarity::common, start);
   }, "a name-only mob cannot fabricate exported rarity values");

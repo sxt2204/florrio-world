@@ -102,6 +102,7 @@ bool WorldInstance::HealthPass::begin_contact(DamageEvent& change) {
 
 void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   auto [change, body, victim] = hit;
+  if (victim.kind == EntityKind::npc) return;
   // Death is settled after all hits, including queued healing and lifesteal.
   // Only a rescue or respawn may restore a flower after a lethal hit.
   if (victim.kind == EntityKind::player &&

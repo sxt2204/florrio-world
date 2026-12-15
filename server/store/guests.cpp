@@ -81,6 +81,13 @@ std::int64_t owned(sqlite3* db, const std::string& token, std::int64_t type, int
   return query.step() == SQLITE_ROW ? sqlite3_column_int64(query.value, 0) : 0;
 }
 
+std::int64_t usable_owned(sqlite3* db, const std::string& token, std::int64_t type, int rarity) {
+  const auto ordinary = owned(db, token, type, rarity);
+  if (rarity != 9) return ordinary;
+  Statement forged(db, "SELECT 1 FROM forged_uniques WHERE owner=?1 AND type=?2", token, type);
+  return ordinary + (forged.step() == SQLITE_ROW ? 1 : 0);
+}
+
 bool has_profile(sqlite3* db, const std::string& token) {
   Statement profile(db, "SELECT 1 FROM profiles WHERE account=?1", token);
   return profile.step() == SQLITE_ROW;
@@ -120,7 +127,7 @@ void remap_equipment(sqlite3* db, const std::string& token, std::uint32_t old_sl
       continue;
     }
     if (check_inventory == InventoryCheck::required &&
-        ++used[{item.type, item.rarity}] > owned(db, token, item.type, item.rarity)) {
+        ++used[{item.type, item.rarity}] > usable_owned(db, token, item.type, item.rarity)) {
       continue;
     }
     insert_equipment(db, token, index + (reserve ? new_slots : 0), item.type, item.rarity);
@@ -306,7 +313,8 @@ bool Guests::ensure_starter_locked(const std::string& token) {
     const auto rarity = sqlite3_column_int(grant.value, 1);
     const auto quantity = sqlite3_column_int64(grant.value, 2);
     const auto current = owned(db_, token, type, rarity);
-    if (current > std::numeric_limits<std::uint32_t>::max() - quantity) {
+    if (usable_owned(db_, token, type, rarity) >
+        std::numeric_limits<std::uint32_t>::max() - quantity) {
       throw std::overflow_error("Starter inventory overflow");
     }
     set_balance(db_, token, type, rarity, current + quantity);

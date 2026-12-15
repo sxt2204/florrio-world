@@ -55,6 +55,19 @@ def read_value(reader, kind):
         return {'type': value, 'rarity': reader.number('B')} if value else {'type': 0}
     if kind == 'pair':
         return [reader.varuint(), reader.varuint()]
+    if kind == 'assembler_offer':
+        present = reader.number('B')
+        if present not in (0, 1):
+            raise DecodeError('invalid optional Assembler offer flag')
+        return {'recipe': reader.number('B'), 'rarity': reader.varuint()} if present else None
+    if kind == 'indexed_u64_119':
+        values, index = {}, 0
+        while delta := _tag_delta(reader):
+            index += delta
+            if not 1 <= index <= 119:
+                raise DecodeError('Unique cooldown index exceeds 1..119')
+            values[str(index)] = reader.varuint64()
+        return values
     if kind == 'rgb':
         return list(reader.take(3))
     if kind == 'bytes14':

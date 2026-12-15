@@ -180,10 +180,10 @@ std::vector<MapMobWeight> parse_mob_weights(std::string_view value) {
         choices.push_back(
             {*kind, weight * member.weight / pool_weight, std::string(member.sid)});
       }
-    } else if (const auto kind = mob_from_sid(sid)) {
-      choices.push_back({*kind, weight, std::string(sid)});
     } else if (const auto object = map_object_from_sid(sid)) {
       choices.push_back({Mob::none, weight, std::string(sid), *object});
+    } else if (const auto kind = mob_from_sid(sid)) {
+      choices.push_back({*kind, weight, std::string(sid)});
     } else {
       throw core::JsonError("Unknown spawn mob or pool: " + std::string(sid));
     }

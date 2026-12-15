@@ -3,6 +3,7 @@
 #include "store/account_queries.hpp"
 #include "store/sqlite.hpp"
 #include "core/level_stats.hpp"
+#include "core/npc_rules.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -88,6 +89,90 @@ EconomyResult EconomyOperation::commit(EconomyResult result) {
   result.committed = true;
   transaction.commit();
   return result;
+}
+
+struct NpcOperation : EconomyOperation {
+  std::optional<NpcResult> replay() const {
+    const auto stored = EconomyOperation::replay();
+    if (!stored) return std::nullopt;
+    NpcResult result;
+    static_cast<EconomyResult&>(result) = *stored;
+    if (result.committed) {
+      Statement detail(transaction.db,
+                       "SELECT displaced_account,experience_gained FROM npc_operation_results "
+                       "WHERE account=?1 AND operation_key=?2",
+                       token, key);
+      if (detail.step() == SQLITE_ROW) {
+        result.displaced_account = column_text(detail.value, 0);
+        result.experience_gained = sqlite3_column_int64(detail.value, 1);
+      }
+    }
+    return result;
+  }
+
+  NpcResult commit(NpcResult result) {
+    run(transaction.db,
+        "INSERT INTO npc_operation_results(account,operation_key,displaced_account,experience_gained)"
+        "VALUES(?1,?2,?3,?4)",
+        token, key, result.displaced_account, result.experience_gained);
+    static_cast<EconomyResult&>(result) = EconomyOperation::commit(result);
+    return result;
+  }
+};
+
+NpcResult reject_npc(const char* error) {
+  NpcResult result;
+  result.error = error;
+  return result;
+}
+
+bool valid_npc_time(double now) {
+  return std::isfinite(now) && now >= 0 && now < 1e12;
+}
+
+NpcStatus read_npc_status(sqlite3* db, const std::string& token, double now) {
+  NpcStatus result;
+  Statement status(db,
+                   "SELECT trade_ready_at,oracle_ready_at,crystal_debt,crystal_updated_at "
+                   "FROM npc_accounts WHERE account=?1",
+                   token);
+  if (status.step() == SQLITE_ROW) {
+    result.trade_ready_at = sqlite3_column_double(status.value, 0);
+    result.oracle_ready_at = sqlite3_column_double(status.value, 1);
+    result.crystal_debt = sqlite3_column_int64(status.value, 2);
+    result.crystal_updated_at = sqlite3_column_double(status.value, 3);
+    const auto elapsed = std::max(0.0, now - result.crystal_updated_at);
+    result.crystal_decayed_debt = static_cast<std::int64_t>(
+        result.crystal_debt * std::exp2(-elapsed / core::crystal_recharge_half_life));
+  }
+  Statement profile(db, "SELECT experience FROM profiles WHERE account=?1", token);
+  const auto experience =
+      profile.step() == SQLITE_ROW ? sqlite3_column_int64(profile.value, 0) : 0;
+  result.crystal_capacity = std::max<std::int64_t>(1, (experience - result.crystal_decayed_debt) / 20);
+  result.crystal_energy = std::clamp(
+      static_cast<double>(result.crystal_capacity - result.crystal_decayed_debt) /
+          result.crystal_capacity,
+      0.0, 1.0);
+  return result;
+}
+
+std::int64_t free_materials(sqlite3* db, const std::string& token, std::uint32_t type, int rarity) {
+  Statement equipped(db,
+                     "SELECT count(*) FROM equipment WHERE account=?1 AND type=?2 AND rarity=?3",
+                     token, type, rarity);
+  equipped.step();
+  auto reserved = sqlite3_column_int64(equipped.value, 0);
+  if (rarity == 9) {
+    Statement forged(db, "SELECT 1 FROM forged_uniques WHERE owner=?1 AND type=?2", token, type);
+    if (forged.step() == SQLITE_ROW) reserved = std::max<std::int64_t>(0, reserved - 1);
+  }
+  return owned(db, token, type, rarity) - reserved;
+}
+
+bool inventory_can_add(sqlite3* db, const std::string& token, std::uint32_t type, int rarity,
+                       std::int64_t count) {
+  return count <= std::numeric_limits<std::uint32_t>::max() -
+                      usable_owned(db, token, type, rarity);
 }
 
 std::string equipment_fingerprint(const EquipmentEntry& item) {
@@ -289,7 +374,7 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
     std::int64_t spare = 0;
     if (locked) {
       set(*locked);
-      spare = owned(db_, token, locked->type, locked->rarity) - 1;
+      spare = usable_owned(db_, token, locked->type, locked->rarity) - 1;
     }
     for (const auto& item : items) {
       if (locked && item.slot == locked->slot) continue;
@@ -304,7 +389,7 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
   }
   std::map<std::pair<std::uint32_t, int>, std::int64_t> used;
   for (const auto& [slot, item] : after) {
-    if (++used[{item.type, item.rarity}] > owned(db_, token, item.type, item.rarity)) {
+    if (++used[{item.type, item.rarity}] > usable_owned(db_, token, item.type, item.rarity)) {
       return rejected("item-not-available");
     }
   }
@@ -589,6 +674,254 @@ EconomyResult Guests::craft(const std::string& token, const std::string& key, st
         "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+excluded.count",
         token, type, rarity + 1, result.produced);
   }
+  return write.commit(result);
+}
+
+NpcStatus Guests::npc_status(const std::string& token, double now) const {
+  if (!valid_npc_time(now)) return {};
+  std::lock_guard lock(mutex_);
+  return read_npc_status(db_, token, now);
+}
+
+std::vector<ForgeState> Guests::forge_states() const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT type,owner,forged_at,ready_at,forge_count FROM forged_uniques "
+                       "ORDER BY type");
+  std::vector<ForgeState> result;
+  while (query.step() == SQLITE_ROW) {
+    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(query.value, 0)),
+                      column_text(query.value, 1), sqlite3_column_double(query.value, 2),
+                      sqlite3_column_double(query.value, 3),
+                      static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 4))});
+  }
+  return result;
+}
+
+NpcResult Guests::trade(const std::string& token, const std::string& key, std::uint32_t type,
+                        int rarity, double now) {
+  if (!bounded_text(key, 256) || !valid_npc_time(now) || !core::tradable_petal(type, rarity))
+    return reject_npc("invalid-trade");
+  const auto fingerprint = "trade/1:" + std::to_string(type) + ":" + std::to_string(rarity);
+  std::lock_guard lock(mutex_);
+  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  if (const auto replay = write.replay()) return *replay;
+  if (!has_profile(db_, token)) return reject_npc("unknown-account");
+  if (read_npc_status(db_, token, now).trade_ready_at > now) return reject_npc("trade-cooldown");
+  if (free_materials(db_, token, type, rarity) < 1) return reject_npc("insufficient-materials");
+  const auto coins = owned(db_, token, 74, rarity);
+  if (!inventory_can_add(db_, token, 74, rarity, 1)) return reject_npc("inventory-overflow");
+  set_balance(db_, token, type, rarity, owned(db_, token, type, rarity) - 1);
+  set_balance(db_, token, 74, rarity, coins + 1);
+  run(db_,
+      "INSERT INTO npc_accounts(account,trade_ready_at) VALUES(?1,?2) "
+      "ON CONFLICT(account) DO UPDATE SET trade_ready_at=excluded.trade_ready_at",
+      token, now + core::trader_cooldown);
+  NpcResult result;
+  result.success = true;
+  result.produced = result.consumed = 1;
+  return write.commit(result);
+}
+
+NpcResult Guests::oracle_craft(const std::string& token, const std::string& key,
+                               std::uint32_t type, int rarity, double now) {
+  if (!bounded_text(key, 256) || !valid_npc_time(now) || type == 0 || type > 118 ||
+      rarity < 0 || rarity > 7 || type == 1)
+    return reject_npc("invalid-oracle-craft");
+  const auto fingerprint = "oracle/1:" + std::to_string(type) + ":" + std::to_string(rarity);
+  std::lock_guard lock(mutex_);
+  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  if (const auto replay = write.replay()) return *replay;
+  if (!has_profile(db_, token)) return reject_npc("unknown-account");
+  if (read_npc_status(db_, token, now).oracle_ready_at > now) return reject_npc("oracle-cooldown");
+  const auto cost = type == 4 ? 5u : core::oracle_costs[static_cast<std::size_t>(rarity)];
+  if (free_materials(db_, token, type, rarity) < cost) return reject_npc("insufficient-materials");
+  const auto output = owned(db_, token, type, rarity + 1);
+  if (!inventory_can_add(db_, token, type, rarity + 1, 1)) return reject_npc("inventory-overflow");
+  set_balance(db_, token, type, rarity, owned(db_, token, type, rarity) - cost);
+  set_balance(db_, token, type, rarity + 1, output + 1);
+  run(db_,
+      "INSERT INTO npc_accounts(account,oracle_ready_at) VALUES(?1,?2) "
+      "ON CONFLICT(account) DO UPDATE SET oracle_ready_at=excluded.oracle_ready_at",
+      token, now + core::oracle_cooldown);
+  NpcResult result;
+  result.success = true;
+  result.produced = 1;
+  result.consumed = cost;
+  return write.commit(result);
+}
+
+NpcResult Guests::forge(const std::string& token, const std::string& key, std::uint32_t type,
+                        double now) {
+  if (!bounded_text(key, 256) || !valid_npc_time(now) || !core::forgeable_petal(type))
+    return reject_npc("invalid-forge");
+  const auto fingerprint = "forge/1:" + std::to_string(type);
+  std::lock_guard lock(mutex_);
+  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  if (const auto replay = write.replay()) return *replay;
+  if (!has_profile(db_, token)) return reject_npc("unknown-account");
+  ForgeState previous;
+  {
+    Statement find(db_, "SELECT owner,forged_at,ready_at,forge_count FROM forged_uniques WHERE type=?1",
+                   type);
+    if (find.step() == SQLITE_ROW) {
+      previous = {type, column_text(find.value, 0), sqlite3_column_double(find.value, 1),
+                  sqlite3_column_double(find.value, 2),
+                  static_cast<std::uint64_t>(sqlite3_column_int64(find.value, 3))};
+      if (previous.owner == token) return reject_npc("already-forged-owner");
+      if (previous.ready_at > now) return reject_npc("forge-cooldown");
+    }
+  }
+  if (free_materials(db_, token, type, 7) < 5) return reject_npc("insufficient-materials");
+  if (owned(db_, token, type, 9) >= std::numeric_limits<std::uint32_t>::max())
+    return reject_npc("inventory-overflow");
+  if (!previous.owner.empty() &&
+      owned(db_, previous.owner, type, 7) > std::numeric_limits<std::uint32_t>::max() - 4)
+    return reject_npc("refund-overflow");
+  if (previous.forge_count >= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+    return reject_npc("forge-version-exhausted");
+  set_balance(db_, token, type, 7, owned(db_, token, type, 7) - 5);
+  // The exact official frequency estimator is not exposed by the client.
+  // Locally, recent reforge intervals halve the cooldown, bounded by wiki limits.
+  const auto cooldown = previous.owner.empty()
+                            ? core::forge_maximum_cooldown
+                            : std::clamp((now - previous.forged_at) / 2,
+                                         core::forge_minimum_cooldown,
+                                         core::forge_maximum_cooldown);
+  run(db_,
+      "INSERT INTO forged_uniques(type,owner,forged_at,ready_at,forge_count) VALUES(?1,?2,?3,?4,?5) "
+      "ON CONFLICT(type) DO UPDATE SET owner=excluded.owner,forged_at=excluded.forged_at,"
+      "ready_at=excluded.ready_at,forge_count=excluded.forge_count",
+      type, token, now, now + cooldown, previous.forge_count + 1);
+  if (!previous.owner.empty()) {
+    set_balance(db_, previous.owner, type, 7, owned(db_, previous.owner, type, 7) + 4);
+    // Keep equipped admin-issued copies; remove only copies exceeding the
+    // remaining ordinary balance after Titan transfers its separate ownership.
+    const auto remaining = owned(db_, previous.owner, type, 9);
+    Statement slots(db_, "SELECT slot FROM equipment WHERE account=?1 AND type=?2 AND rarity=9 "
+                        "ORDER BY slot", previous.owner, type);
+    std::vector<std::uint32_t> remove;
+    std::int64_t count{};
+    while (slots.step() == SQLITE_ROW) {
+      if (++count > remaining)
+        remove.push_back(static_cast<std::uint32_t>(sqlite3_column_int(slots.value, 0)));
+    }
+    for (const auto slot : remove)
+      run(db_, "DELETE FROM equipment WHERE account=?1 AND slot=?2", previous.owner, slot);
+    run(db_, "UPDATE profiles SET version=version+1 WHERE account=?1 AND version<9223372036854775807",
+        previous.owner);
+    if (sqlite3_changes(db_) != 1) return reject_npc("profile-version-exhausted");
+  }
+  NpcResult result;
+  result.success = true;
+  result.produced = 1;
+  result.consumed = 5;
+  result.displaced_account = previous.owner;
+  return write.commit(result);
+}
+
+NpcResult Guests::absorb(const std::string& token, const std::string& key,
+                         const std::vector<InventoryEntry>& items, double now) {
+  if (!bounded_text(key, 256) || !valid_npc_time(now) || items.empty() || items.size() > 944)
+    return reject_npc("invalid-absorb");
+  std::map<std::pair<std::uint32_t, int>, std::int64_t> materials;
+  std::uint64_t selected{};
+  constexpr std::int64_t maximum_experience = (std::int64_t{1} << 53) - 1;
+  std::int64_t gain{};
+  for (const auto& item : items) {
+    if (!core::absorbable_petal(item.type, item.rarity) || item.count <= 0 ||
+        item.count > std::numeric_limits<std::uint32_t>::max())
+      return reject_npc("invalid-absorb");
+    const auto unit = core::absorb_experience[static_cast<std::size_t>(item.rarity)];
+    if (item.count > (maximum_experience - gain) / unit)
+      return reject_npc("experience-overflow");
+    gain += unit * item.count;
+    selected += static_cast<std::uint64_t>(item.count);
+    if (selected > std::numeric_limits<std::uint32_t>::max())
+      return reject_npc("invalid-absorb");
+    materials[{item.type, item.rarity}] += item.count;
+  }
+  std::string fingerprint = "absorb/1";
+  for (const auto& [item, count] : materials)
+    fingerprint += ":" + std::to_string(item.first) + "/" + std::to_string(item.second) + "/" +
+                   std::to_string(count);
+  std::lock_guard lock(mutex_);
+  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  if (const auto replay = write.replay()) return *replay;
+  Statement profile(db_, "SELECT experience FROM profiles WHERE account=?1", token);
+  if (profile.step() != SQLITE_ROW) return reject_npc("unknown-account");
+  const auto experience = sqlite3_column_int64(profile.value, 0);
+  if (gain > maximum_experience - experience) return reject_npc("experience-overflow");
+  const auto status = read_npc_status(db_, token, now);
+  if (gain > status.crystal_capacity - status.crystal_decayed_debt)
+    return reject_npc("insufficient-crystal-energy");
+  for (const auto& [item, count] : materials) {
+    if (free_materials(db_, token, item.first, item.second) < count)
+      return reject_npc("insufficient-materials");
+  }
+  for (const auto& [item, count] : materials)
+    set_balance(db_, token, item.first, item.second,
+                owned(db_, token, item.first, item.second) - count);
+  run(db_, "UPDATE profiles SET experience=experience+?2 WHERE account=?1", token, gain);
+  run(db_,
+      "INSERT INTO npc_accounts(account,crystal_debt,crystal_updated_at) VALUES(?1,?2,?3) "
+      "ON CONFLICT(account) DO UPDATE SET crystal_debt=excluded.crystal_debt,"
+      "crystal_updated_at=excluded.crystal_updated_at",
+      token, status.crystal_decayed_debt + gain, std::max(now, status.crystal_updated_at));
+  NpcResult result;
+  result.success = true;
+  result.consumed = static_cast<std::uint32_t>(selected);
+  result.experience_gained = gain;
+  return write.commit(result);
+}
+
+NpcResult Guests::assemble(const std::string& token, const std::string& key,
+                           std::uint32_t recipe_index, int rarity, double now) {
+  return assemble(token, key, recipe_index, rarity, 1, now);
+}
+
+NpcResult Guests::assemble(const std::string& token, const std::string& key,
+                           std::uint32_t recipe_index, int rarity, std::uint32_t count, double now) {
+  if (!bounded_text(key, 256) || !valid_npc_time(now) || rarity < 0 || rarity > 9 ||
+      recipe_index >= core::assembler_recipes.size() || !count)
+    return reject_npc("invalid-assemble");
+  const auto fingerprint =
+      "assemble/1:" + std::to_string(recipe_index) + ":" + std::to_string(rarity) + ":" +
+      std::to_string(count);
+  std::lock_guard lock(mutex_);
+  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  if (const auto replay = write.replay()) return *replay;
+  if (!has_profile(db_, token)) return reject_npc("unknown-account");
+  const auto& recipe = core::assembler_recipes[recipe_index];
+  std::map<std::uint32_t, std::int64_t> delta;
+  NpcResult result;
+  for (const auto& input : recipe.inputs) {
+    if (!input.type) continue;
+    const auto quantity = static_cast<std::int64_t>(input.count) * count;
+    if (quantity > std::numeric_limits<std::uint32_t>::max() - result.consumed)
+      return reject_npc("invalid-assemble");
+    if (free_materials(db_, token, input.type, rarity) < quantity)
+      return reject_npc("insufficient-materials");
+    delta[input.type] -= quantity;
+    result.consumed += static_cast<std::uint32_t>(quantity);
+  }
+  for (const auto& output : recipe.outputs) {
+    if (!output.type) continue;
+    const auto quantity = static_cast<std::int64_t>(output.count) * count;
+    if (quantity > std::numeric_limits<std::uint32_t>::max() - result.produced)
+      return reject_npc("invalid-assemble");
+    delta[output.type] += quantity;
+    result.produced += static_cast<std::uint32_t>(quantity);
+  }
+  for (const auto& [type, change] : delta) {
+    const auto next = owned(db_, token, type, rarity) + change;
+    if (next < 0 || next > std::numeric_limits<std::uint32_t>::max() ||
+        (rarity == 9 && usable_owned(db_, token, type, rarity) + change >
+                            std::numeric_limits<std::uint32_t>::max()))
+      return reject_npc("inventory-overflow");
+  }
+  for (const auto& [type, change] : delta)
+    set_balance(db_, token, type, rarity, owned(db_, token, type, rarity) + change);
+  result.success = true;
   return write.commit(result);
 }
 

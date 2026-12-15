@@ -80,7 +80,7 @@ PickupResult Guests::pickup_locked(const std::string& token, const std::string& 
   }
   const auto current = owned(db_, token, type, rarity);
   constexpr auto maximum = std::numeric_limits<std::int64_t>::max();
-  if (version == maximum || current > max_balance - count) {
+  if (version == maximum || usable_owned(db_, token, type, rarity) > max_balance - count) {
     return {false, false, 0, 0, "integer-overflow"};
   }
   ++version;
@@ -103,7 +103,10 @@ PickupResult Guests::pickup_locked(const std::string& token, const std::string& 
 std::vector<InventoryEntry> Guests::inventory(const std::string& token) const {
   std::lock_guard lock(mutex_);
   Statement select(
-      db_, "SELECT type,rarity,count FROM inventory WHERE account=?1 ORDER BY type,rarity", token);
+      db_, "SELECT type,rarity,sum(count) FROM ("
+           "SELECT type,rarity,count FROM inventory WHERE account=?1 "
+           "UNION ALL SELECT type,9,1 FROM forged_uniques WHERE owner=?1)"
+           "GROUP BY type,rarity ORDER BY type,rarity", token);
   std::vector<InventoryEntry> result;
   while (select.step() == SQLITE_ROW) {
     result.push_back({static_cast<std::uint32_t>(sqlite3_column_int64(select.value, 0)),
@@ -112,6 +115,17 @@ std::vector<InventoryEntry> Guests::inventory(const std::string& token) const {
   return result;
 }
 
+std::vector<InventoryEntry> Guests::administrative_inventory(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement select(
+      db_, "SELECT type,rarity,count FROM inventory WHERE account=?1 ORDER BY type,rarity", token);
+  std::vector<InventoryEntry> result;
+  while (select.step() == SQLITE_ROW) {
+    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int64(select.value, 0)),
+                      sqlite3_column_int(select.value, 1), sqlite3_column_int64(select.value, 2)});
+  }
+  return result;
+}
 void Guests::record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
                                std::uint8_t rarity, std::uint32_t experience) {
   const DefeatReward reward{token, key, type, rarity, experience};

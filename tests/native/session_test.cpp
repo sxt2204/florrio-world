@@ -439,12 +439,26 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
         result.visited_main_maps = extension.u16();
       } else if (tag == wire::protocol::profile::selected_map) {
         result.selected_main_map = extension.varuint();
+      } else if (tag == wire::protocol::profile::trader_used_at ||
+                 tag == wire::protocol::profile::oracle_used_at) {
+        if (extension.u8()) {
+          const auto timestamp = extension.f64();
+          if (tag == wire::protocol::profile::trader_used_at)
+            result.trader_used_at = timestamp;
+          else
+            result.oracle_used_at = timestamp;
+        }
       } else if (tag == wire::protocol::profile::bonus_activated_at) {
         if (extension.u8()) {
           result.bonus_activated_at = extension.f64();
         }
       } else if (tag == wire::protocol::profile::bonus_streak) {
         result.bonus_streak = extension.varuint();
+      } else if (tag == wire::protocol::profile::crystal_energy) {
+        if (extension.u8()) {
+          result.crystal_energy_at = extension.f64();
+          result.crystal_energy_spent = extension.varint64();
+        }
       }
       require(extension.empty(), "Profile extension has unconsumed fields");
     }

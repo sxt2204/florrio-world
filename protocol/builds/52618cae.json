@@ -85,8 +85,11 @@
     "gallery": 2,
     "visited_maps": 6,
     "selected_map": 7,
+    "trader_used_at": 8,
+    "oracle_used_at": 9,
     "bonus_activated_at": 11,
     "bonus_streak": 12,
+    "crystal_energy": 16,
     "tag_xor": 1,
     "tag_end": 1,
     "inventory_count": 1190,
@@ -103,6 +106,11 @@
     "renderer_state": 68,
     "swap_equipment": 31,
     "craft": 67,
+    "trade": 50,
+    "oracle_craft": 58,
+    "forge": 59,
+    "assemble": 29,
+    "absorb": 66,
     "select_loadout": 47,
     "equip_from_inventory": 38,
     "assign_secondary": 33,
@@ -158,7 +166,12 @@
     "combat_number": 5,
     "passkey_challenge": 96,
     "passkey_unknown": 3,
-    "passkey_failed": 82
+    "passkey_failed": 82,
+    "oracle_craft_result": 23,
+    "trade_result": 25,
+    "assemble_result": 34,
+    "forge_result": 74,
+    "absorb_result": 98
   },
   "clientPayloads": {
     "chat_command": [
@@ -175,6 +188,25 @@
       "descriptor"
     ],
     "craft": [
+      "varuint",
+      "varuint",
+      "descriptor"
+    ],
+    "trade": [
+      "descriptor"
+    ],
+    "oracle_craft": [
+      "descriptor"
+    ],
+    "forge": [
+      "descriptor"
+    ],
+    "assemble": [
+      "B",
+      "varuint",
+      "varuint"
+    ],
+    "absorb": [
       "varuint",
       "varuint",
       "descriptor"
@@ -332,6 +364,26 @@
       "varuint",
       "varuint"
     ],
+    "oracle_craft_result": [
+      "packed_bool"
+    ],
+    "trade_result": [
+      "packed_bool"
+    ],
+    "forge_result": [
+      "packed_bool"
+    ],
+    "assemble_result": [
+      "packed_bool",
+      "B",
+      "varuint",
+      "varuint"
+    ],
+    "absorb_result": [
+      "varuint",
+      "descriptor",
+      "packed_bool"
+    ],
     "warp_start": [],
     "warp_end": [],
     "map_unlock": [
@@ -391,7 +443,8 @@
     "segment": 28,
     "attachment": 27,
     "guild": 22,
-    "squad": 23
+    "squad": 23,
+    "unique": 29
   },
   "entityFields": {
     "player_level": {
@@ -545,6 +598,14 @@
     "effect_flags": {
       "id": 53,
       "type": "H"
+    },
+    "assembler_offer": {
+      "id": 54,
+      "type": "assembler_offer"
+    },
+    "unique_cooldowns": {
+      "id": 117,
+      "type": "indexed_u64_119"
     },
     "status_labels": {
       "id": 56,

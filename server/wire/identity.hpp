@@ -69,8 +69,12 @@ struct GuestProfile {
   std::uint16_t visited_main_maps{};
   std::uint8_t selected_main_map{};
   bool has_passkey{};
+  std::optional<double> trader_used_at;
+  std::optional<double> oracle_used_at;
   std::optional<double> bonus_activated_at;
   std::uint32_t bonus_streak{};
+  std::optional<double> crystal_energy_at;
+  std::int64_t crystal_energy_spent{};
 };
 
 // f2357 command profile -> length-prefixed blob -> f2594 full account.
@@ -129,17 +133,37 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   body.varuint((protocol::profile::selected_map - protocol::profile::visited_maps) ^
                protocol::tags::xor_mask)
       .varuint(1).u8(profile.selected_main_map);
+  auto timestamp = [&body](std::uint32_t tag, std::uint32_t previous,
+                           const std::optional<double>& value) {
+    body.varuint((tag - previous) ^ protocol::tags::xor_mask)
+        .varuint(value ? 9 : 1).u8(value ? 1 : 0);
+    if (value) body.f64(*value);
+  };
+  // f2545 tags 8/9 feed the native Trader and Oracle delay controls.
+  timestamp(protocol::profile::trader_used_at, protocol::profile::selected_map,
+            profile.trader_used_at);
+  timestamp(protocol::profile::oracle_used_at, protocol::profile::trader_used_at,
+            profile.oracle_used_at);
   // f2545 tags 11/12 feed the existing Bonus panel. f1282 reads an optional f64.
   Writer activation;
   activation.u8(profile.bonus_activated_at ? 1 : 0);
   if (profile.bonus_activated_at) activation.f64(*profile.bonus_activated_at);
   const auto streak = Writer{}.varuint(profile.bonus_streak).bytes;
-  body.varuint((protocol::profile::bonus_activated_at - protocol::profile::selected_map) ^
+  body.varuint((protocol::profile::bonus_activated_at - protocol::profile::oracle_used_at) ^
                protocol::tags::xor_mask)
       .varuint(static_cast<std::uint32_t>(activation.bytes.size())).append(activation.bytes);
   body.varuint((protocol::profile::bonus_streak - protocol::profile::bonus_activated_at) ^
                protocol::tags::xor_mask)
       .varuint(static_cast<std::uint32_t>(streak.size())).append(streak);
+  // f2545 tag16 stores the Crystal debt anchor; f2553 decays it against world time.
+  Writer energy;
+  energy.u8(profile.crystal_energy_at ? 1 : 0);
+  if (profile.crystal_energy_at) {
+    energy.f64(*profile.crystal_energy_at).varint64(profile.crystal_energy_spent);
+  }
+  body.varuint((protocol::profile::crystal_energy - protocol::profile::bonus_streak) ^
+               protocol::tags::xor_mask)
+      .varuint(static_cast<std::uint32_t>(energy.bytes.size())).append(energy.bytes);
   body.varuint(protocol::tags::end);
   Writer result;
   result.varuint(protocol::server_command::profile)

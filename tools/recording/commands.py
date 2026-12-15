@@ -63,10 +63,16 @@ def command_records(data, build=None, direction=None, offset=0, terminated=False
                 _opaque_tail(reader, result, reader.offset)
                 return result
             values = []
+            packed_byte, packed_bit = 0, 0
             for kind in schema:
                 if kind == 'packed_bool':
-                    values.append(bool(reader.number('B') & 1))
-                elif kind == 'blob':
+                    if packed_bit == 0:
+                        packed_byte = reader.number('B')
+                    values.append(bool(packed_byte & (1 << packed_bit)))
+                    packed_bit = (packed_bit + 1) & 7
+                    continue
+                packed_bit = 0
+                if kind == 'blob':
                     length = reader.varuint()
                     values.append({'offset': reader.offset, 'byteLength': length})
                     payload = reader.take(length)

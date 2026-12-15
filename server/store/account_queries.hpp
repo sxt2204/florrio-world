@@ -10,6 +10,7 @@ bool valid_nickname(const std::string& value);
 bool administrator(sqlite3* db, const std::string& token);
 bool has_profile(sqlite3* db, const std::string& token);
 std::int64_t owned(sqlite3* db, const std::string& token, std::int64_t type, int rarity);
+std::int64_t usable_owned(sqlite3* db, const std::string& token, std::int64_t type, int rarity);
 void set_balance(sqlite3* db, const std::string& token, std::int64_t type, int rarity,
                  std::int64_t count);
 void insert_equipment(sqlite3* db, const std::string& token, std::uint32_t slot, std::int64_t type,

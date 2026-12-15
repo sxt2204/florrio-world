@@ -173,6 +173,24 @@ struct EconomyResult {
   std::string error;
 };
 
+struct NpcResult : EconomyResult {
+  std::string displaced_account;
+  std::int64_t experience_gained{};
+};
+
+struct NpcStatus {
+  double trade_ready_at{}, oracle_ready_at{};
+  double crystal_energy{1}, crystal_updated_at{};
+  std::int64_t crystal_debt{}, crystal_decayed_debt{}, crystal_capacity{1};
+};
+
+struct ForgeState {
+  std::uint32_t type{};
+  std::string owner;
+  double forged_at{}, ready_at{};
+  std::uint64_t forge_count{};
+};
+
 struct CraftRoll {
   double value{};
   std::uint32_t failure_loss{};
@@ -310,6 +328,20 @@ class Guests {
   EconomyResult craft(const std::string& token, const std::string& key, std::uint32_t type,
                       int rarity, std::uint32_t selected, std::uint32_t observed_count,
                       const std::function<CraftRoll()>& next_roll);
+  [[nodiscard]] NpcStatus npc_status(const std::string& token, double now) const;
+  [[nodiscard]] std::vector<ForgeState> forge_states() const;
+  NpcResult trade(const std::string& token, const std::string& key, std::uint32_t type,
+                  int rarity, double now);
+  NpcResult oracle_craft(const std::string& token, const std::string& key, std::uint32_t type,
+                         int rarity, double now);
+  NpcResult forge(const std::string& token, const std::string& key, std::uint32_t type,
+                  double now);
+  NpcResult absorb(const std::string& token, const std::string& key,
+                   const std::vector<InventoryEntry>& items, double now);
+  NpcResult assemble(const std::string& token, const std::string& key,
+                     std::uint32_t recipe_index, int rarity, double now);
+  NpcResult assemble(const std::string& token, const std::string& key,
+                     std::uint32_t recipe_index, int rarity, std::uint32_t count, double now);
 
   // `drop_key` is a server-generated persistent identity, shared by every
   // claimant. Never use a client request number or a wire handle here.
@@ -320,6 +352,9 @@ class Guests {
                                   const std::string& rules_version);
   void record_mob_defeats(std::span<const DefeatReward> rewards);
   [[nodiscard]] std::vector<InventoryEntry> inventory(const std::string& token) const;
+  // Administrative balances exclude Titan-owned uniques.
+  [[nodiscard]] std::vector<InventoryEntry> administrative_inventory(
+      const std::string& token) const;
   void record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
                          std::uint8_t rarity, std::uint32_t experience);
   [[nodiscard]] std::vector<MobDefeatCount> mob_defeats(const std::string& token) const;

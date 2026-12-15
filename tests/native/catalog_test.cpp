@@ -2,6 +2,7 @@
 #include "catalog/build_info.hpp"
 #include "core/hash.hpp"
 #include "core/json.hpp"
+#include "core/npc_rules.hpp"
 
 #include <cstdlib>
 #include <chrono>
@@ -59,8 +60,8 @@ void enum_contracts(const w::WorldCatalog& catalog) {
   check(catalog.mob(w::Mob::centipede_body).role == w::MobRole::segment &&
             catalog.mob(w::Mob::crystal).status == w::CatalogStatus::name_only &&
             !catalog.mob(w::Mob::crystal).rarities[w::Rarity::common] &&
-            !catalog.petal(w::Petal::basic).rarities[w::Rarity::unique],
-        "enum lookup preserves name-only mobs and sparse rarity slots");
+            catalog.petal(w::Petal::basic).rarities[w::Rarity::unique].has_value(),
+        "enum lookup preserves name-only mobs and resolves empty Unique deltas");
   check(catalog.starting_petals() == std::vector(5, w::Petal::basic),
         "package sids become typed loadout entries");
   rejects([&] { (void)catalog.petal(w::Petal::none); }, "none is not a catalog petal");
@@ -162,8 +163,53 @@ void petal_reload_contract(const w::WorldCatalog& catalog) {
         "explicit rarity overrides, including zero, replace inherited recharge times");
   check(catalog.petal(w::Petal::ankh).rarities[w::Rarity::common]->reload_seconds == 256 &&
             catalog.petal(w::Petal::ankh).rarities[w::Rarity::eternal]->reload_seconds == 1 &&
-            !catalog.petal(w::Petal::basic).rarities[w::Rarity::unique],
-        "rarity-specific durations and absent rarity rows remain intact");
+            catalog.petal(w::Petal::basic).rarities[w::Rarity::unique]->reload_seconds == 2.5,
+        "rarity-specific durations and Unique recharge inheritance remain intact");
+}
+
+void unique_petal_contract(const w::WorldCatalog& catalog) {
+  std::size_t inherited{};
+  for (const auto& petal : catalog.petals()) {
+    const auto& unique = petal.rarities[w::Rarity::unique];
+    const auto& eternal = petal.rarities[w::Rarity::eternal];
+    if (!eternal || (unique && unique->exported)) continue;
+    check(unique.has_value(), std::string(w::petal_sid(petal.kind)) +
+                                  " resolves the native empty Unique delta");
+    if (!unique) continue;
+    ++inherited;
+    check(unique->rarity == w::Rarity::unique && !unique->exported &&
+              !unique->droppable && !unique->shoppable &&
+              !unique->has_droppable && !unique->has_shoppable,
+          "resolved Unique rows retain the original export and acquisition flags");
+    check(unique->health == eternal->health && unique->damage == eternal->damage &&
+              unique->heal == eternal->heal &&
+              unique->heal_per_second == eternal->heal_per_second &&
+              unique->duration_seconds == eternal->duration_seconds &&
+              unique->radius == eternal->radius &&
+              unique->reload_seconds == eternal->reload_seconds &&
+              unique->activation_seconds == eternal->activation_seconds &&
+              unique->num_copies == eternal->num_copies &&
+              unique->spawn_mana_cost == eternal->spawn_mana_cost &&
+              unique->attributes == eternal->attributes,
+          std::string(w::petal_sid(petal.kind)) +
+              " inherits the full preceding native rules for an empty Unique delta");
+  }
+  check(inherited > 100, "Unique inheritance covers the normal petal catalog");
+  for (const auto& recipe : core::assembler_recipes) {
+    for (const auto& output : recipe.outputs) {
+      if (output.count == 0) break;
+      const auto kind = w::petal_from_client(output.type).value();
+      check(catalog.petal(kind).rarities[w::Rarity::unique].has_value(),
+            std::string(w::petal_sid(kind)) + " has an equippable Unique Assembler output");
+    }
+  }
+  const auto& mjolnir = catalog.petal(w::Petal::mjolnir).rarities[w::Rarity::unique];
+  check(mjolnir && mjolnir->exported && mjolnir->health == 328050 &&
+            mjolnir->reload_seconds == 8 && mjolnir->num_copies == 1 && !mjolnir->damage &&
+            mjolnir->attributes.at("damage_lightning") == 328050,
+        "explicit Unique Mjolnir stats override the preceding Fragment rules");
+  check(!catalog.petal(w::Petal::champion_crown).rarities[w::Rarity::unique],
+        "Unique resolution does not invent missing Eternal rows for special petals");
 }
 
 void malformed_enum_packages() {
@@ -252,6 +298,7 @@ int main() {
     behavior_parameters();
     drop_chance_contract(*identity.content);
     petal_reload_contract(*identity.content);
+    unique_petal_contract(*identity.content);
     malformed_enum_packages();
 
     // The rules package must declare every cadence it is used for, and unknown

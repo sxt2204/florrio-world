@@ -269,6 +269,12 @@ class WorldInstance {
   [[nodiscard]] EntityProfile* profile(core::EntityId id);
   [[nodiscard]] std::vector<core::Vec2> spawn_mobs_at(Mob kind, Rarity rarity,
                                                     core::Vec2 position, std::size_t count);
+  [[nodiscard]] std::optional<WorldEntityView> nearby_npc(
+      core::AccountId account, std::optional<MapObjectKind> kind = std::nullopt) const;
+  core::EntityId spawn_npc(MapObjectKind kind, Rarity rarity, core::Vec2 position,
+                           std::uint32_t recipe = 0);
+  void set_forged_unique_types(std::span<const std::uint32_t> types);
+  void announce_super_craft();
 
   // Fixture helpers use the same bodies and combat pipeline as the production
   // world. Only the development host exposes them to external callers.
@@ -660,6 +666,24 @@ class WorldInstance {
     std::uint64_t blocked_attempts{}, unsupported_spawns{}, rare_spawns{};
   };
   std::vector<SpawnSlot> spawn_slots_;
+  std::vector<core::EntityId> npc_ids_;
+  struct NpcPetal {
+    core::EntityId entity;
+    double ready_at{}, active_seconds{};
+    core::LifeId revive_target;
+    double revive_seconds{};
+  };
+  struct NpcState {
+    NpcEquipment effective_equipment{};
+    std::array<std::vector<NpcPetal>, 10> petals;
+    double phase{}, rotation_speed{2.5}, speed_multiplier{1};
+  };
+  sim::EntityTable<NpcState> npc_states_;
+  std::set<Petal> forged_unique_types_;
+  void configure_npc_equipment(core::EntityId entity);
+  void update_npc_equipment(core::EntityId entity, double dt);
+  void update_npc_chat(core::EntityId entity);
+  void update_npcs(double dt);
   std::uint64_t tick_{};
   bool fixture_spawned_{};
   bool ecology_started_{};

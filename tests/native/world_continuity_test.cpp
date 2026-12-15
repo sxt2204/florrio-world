@@ -1,4 +1,5 @@
 #include "world/world_instance.hpp"
+#include "core/npc_rules.hpp"
 
 #include <algorithm>
 #include <array>
@@ -7,6 +8,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace core = florr::core;
@@ -91,6 +94,316 @@ void all_original_maps_load() {
   check(point_spawns == 11, "all 11 zero-density point spawners preserved");
   check(spawn_zones > 250, "complete original spawn zone denominator retained");
 }
+void original_npc_spawners_and_authority() {
+  const auto root = std::filesystem::path(WORLD_SOURCE_ROOT) / "data/maps/world";
+  for (const auto& [map, kind, expected] :
+       std::array{std::tuple{"crystal_room", w::MapObjectKind::crystal, 1U},
+                  std::tuple{"desert", w::MapObjectKind::trader, 1U},
+                  std::tuple{"ocean", w::MapObjectKind::oracle, 1U},
+                  std::tuple{"jungle", w::MapObjectKind::titan, 1U},
+                  std::tuple{"factory", w::MapObjectKind::assembler, 8U}}) {
+    w::WorldInstance world(core::WorldInstanceId(1),
+        w::GardenMap::load(root / (std::string(map) + ".compiled.json")), 123, catalog());
+    world.step(.05);
+    std::size_t found{};
+    for (const auto& entity : world.visible_entities()) {
+      if (entity.kind != w::EntityKind::npc || entity.map_object != kind) continue;
+      ++found;
+      const auto* value = world.profile(entity.id);
+      check(entity.invulnerable && value && value->spawn_area.has_value(),
+            std::string(map) + ": the original spawn owns an invulnerable NPC");
+      if (value && value->spawn_area) {
+        const auto& area = world.map().spawn_areas().at(*value->spawn_area);
+        check(area.contains(value->npc_origin) &&
+                  world.spawn_area_status().at(*value->spawn_area).population == 1,
+              std::string(map) + ": one NPC occupies its original map region");
+        check(!area.force_rarity || entity.rarity == *area.force_rarity,
+              std::string(map) + ": forced NPC rarity is retained");
+      }
+      if (kind == w::MapObjectKind::assembler)
+        check(entity.assembler_recipe < core::assembler_recipes.size() &&
+                  entity.rarity <= w::Rarity::super,
+              "Assembler uses a published recipe and a natural rarity");
+    }
+    check(found == expected, std::string(map) + ": every original NPC spawner is populated");
+  }
+
+  w::WorldInstance world(core::WorldInstanceId(1), fixture(), 1, catalog());
+  world.enqueue_fixture("empty");
+  world.enqueue_loadout(core::AccountId(1), {});
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world.step(.05);
+  const auto trader = world.spawn_npc(w::MapObjectKind::trader, w::Rarity::common, {1000, 1000});
+  move_to(world, {1000, 1000});
+  check(world.nearby_npc(core::AccountId(1), w::MapObjectKind::trader).has_value() &&
+            !world.nearby_npc(core::AccountId(1), w::MapObjectKind::oracle),
+        "NPC commands select the nearby requested service");
+  const auto attack = world.spawn_entity(
+      w::EntityKind::projectile, "NPC immunity probe", {1000, 1000}, 2, 100,
+      core::AccountId(1), player(world).life);
+  auto* projectile = world.profile(attack);
+  projectile->damage = 1e30;
+  projectile->lifetime = world.elapsed() + 1;
+  projectile->poison_on_hit = 1000;
+  projectile->poison_seconds = 60;
+  const auto initial_position = world.bodies().find(trader)->position;
+  world.step(.05);
+  check(world.profile(trader)->health == 1 && !world.profile(trader)->status.poisoned(world.elapsed()),
+        "NPCs reject projectile targeting and its poison payload");
+  world.erase_entity(attack);
+  world.profile(trader)->status.poison_dps = 1000;
+  world.profile(trader)->status.poison_until = world.elapsed() + 1;
+  world.step(.05);
+  check(world.profile(trader)->health == 1, "NPC health settlement rejects ongoing poison damage");
+  world.profile(trader)->status = {};
+  check((world.bodies().find(trader)->position - initial_position).length() > 0,
+        "Trader wanders independently of hostile mob brains");
+  move_to(world, {3000, 1000});
+  check(!world.nearby_npc(core::AccountId(1)), "distant NPC commands have no authority");
+  move_to(world, {1000, 1000});
+  world.enqueue_leave(core::ConnectionId(1), sim::LeaveKind::disconnected);
+  world.step(.05);
+  check(!world.nearby_npc(core::AccountId(1)), "a disconnected controller cannot use an NPC");
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(2));
+  world.step(.05);
+  world.enqueue_kill(player(world).life);
+  world.step(.05);
+  check(!world.nearby_npc(core::AccountId(1)), "a dead player cannot use an NPC");
+
+  const auto titan = world.spawn_npc(w::MapObjectKind::titan, w::Rarity::unique, {2000, 2000});
+  const auto hostile = world.spawn_mob(w::Mob::rock, {2000, 2000}, 25, 1000);
+  world.profile(hostile)->speed = 0;
+  world.step(.05);
+  check(world.profile(titan) && !world.profile(hostile),
+        "Titan removes a hostile mob touching its body and remains invulnerable");
+  const auto oracle = world.spawn_npc(w::MapObjectKind::oracle, w::Rarity::common, {1500, 2500});
+  auto* oracle_profile = world.profile(oracle);
+  oracle_profile->next_action_time = world.elapsed() + 100;
+  oracle_profile->velocity = {};
+  oracle_profile->knockback = {1000, 0};
+  const auto oracle_position = world.bodies().find(oracle)->position;
+  world.step(.05);
+  check((world.bodies().find(oracle)->position - oracle_position).length() < 1 &&
+            world.profile(oracle)->knockback == core::Vec2{},
+        "Oracle ignores external impulses while retaining a physical body");
+  world.profile(trader)->next_action_time = world.elapsed() + 100;
+  world.profile(trader)->velocity = {};
+  world.profile(trader)->knockback = {1000, 0};
+  const auto trader_position = world.bodies().find(trader)->position;
+  world.step(.05);
+  check((world.bodies().find(trader)->position - trader_position).length() > 20 &&
+            world.profile(trader)->health == 1,
+        "Trader can be displaced by a body impulse without taking damage");
+}
+void npc_equipment_and_allied_effects() {
+  w::WorldInstance world(core::WorldInstanceId(890), fixture(), 2026, catalog());
+  const auto trader = world.spawn_npc(w::MapObjectKind::trader, w::Rarity::common, {1000, 1000});
+  const auto titan = world.spawn_npc(w::MapObjectKind::titan, w::Rarity::unique, {2048, 2048});
+  world.step(.05);
+  const auto trader_life = world.bodies().find(trader)->life;
+  const auto titan_life = world.bodies().find(titan)->life;
+  auto trader_view = *world.view(trader);
+  auto titan_view = *world.view(titan);
+  check(trader_view.npc_equipment && titan_view.npc_equipment && titan_view.attack &&
+            trader_view.orbit_speed > 0 && titan_view.orbit_speed != 0,
+        "NPC views expose their native equipment, rotation and Titan stance");
+  for (std::size_t index = 0; index < 8; ++index) {
+    check((*trader_view.npc_equipment)[index] ==
+              w::NpcEquipmentPetal{w::Petal::coin, *w::rarity_from_client(index)},
+          "Trader equips one Coin at each Common through Super rarity");
+  }
+  std::size_t coins{};
+  core::EntityId coin;
+  for (const auto& entity : world.visible_entities()) {
+    if (entity.owner_life == trader_life && entity.kind == w::EntityKind::petal) {
+      ++coins;
+      coin = entity.id;
+      check(entity.petal == w::Petal::coin && entity.projectile_source == trader &&
+                world.profile(entity.id)->damage == 0,
+            "Trader Coin is a native child petal with no combat damage");
+    }
+  }
+  check(coins == 8, "Trader materializes exactly eight orbiting Coins");
+  const auto before_coin = world.bodies().find(coin)->position;
+  world.step(.1);
+  check((world.bodies().find(coin)->position - before_coin).length() > 1,
+        "NPC equipment advances its orbit in the simulation");
+  const auto coin_position = std::as_const(world).bodies().find(coin)->position;
+  const auto boundary_interest = world.interest_ids(coin_position, 1);
+  check(std::ranges::find(boundary_interest, coin) != boundary_interest.end() &&
+            std::ranges::find(boundary_interest, trader) != boundary_interest.end(),
+        "A visible NPC petal retains its parent outside the interest boundary");
+  const auto target = world.spawn_mob(w::Mob::ladybug, world.bodies().find(coin)->position, 2, 100);
+  world.profile(target)->damage = 0;
+  world.step(.01);
+  check(world.profile(target) && world.profile(target)->health == 100,
+        "NPC orbiting petals leave overlapping hostile mobs unharmed");
+  world.erase_entity(target);
+  for (const auto& item : *titan_view.npc_equipment) {
+    check(item.kind != w::Petal::none && item.rarity == w::Rarity::unique &&
+              item.kind != w::Petal::stick && item.kind != w::Petal::magic_stick &&
+              item.kind != w::Petal::beetle_egg && item.kind != w::Petal::ant_egg &&
+              item.kind != w::Petal::corruption && item.kind != w::Petal::sacrifice &&
+              item.kind != w::Petal::pharaoh_crown && item.kind != w::Petal::champion_crown &&
+              item.kind != w::Petal::square,
+          "Titan's ten Unique slots respect every wiki equipment exclusion");
+  }
+  const auto original_equipment = titan_view.npc_equipment;
+  const std::array forged{w::client_petal((*original_equipment)[0].kind)};
+  world.set_forged_unique_types(forged);
+  titan_view = *world.view(titan);
+  for (std::size_t index = 0; index < original_equipment->size(); ++index) {
+    check(w::client_petal((*titan_view.npc_equipment)[index].kind) != forged[0],
+          "Forging a Unique removes every corresponding Titan slot");
+    if ((*original_equipment)[index].kind != (*original_equipment)[0].kind) {
+      check((*titan_view.npc_equipment)[index] == (*original_equipment)[index],
+            "Forging one type preserves unrelated Titan equipment");
+    }
+  }
+  const auto hold_types = [&](std::span<const w::Petal> allowed) {
+    std::vector<std::uint32_t> forbidden;
+    for (const auto& item : w::petal_registry) {
+      if (std::ranges::find(allowed, item.kind) == allowed.end()) {
+        forbidden.push_back(item.client_id);
+      }
+    }
+    world.set_forged_unique_types(forbidden);
+    for (const auto& item : *world.view(titan)->npc_equipment) {
+      check(std::ranges::find(allowed, item.kind) != allowed.end() &&
+                item.rarity == w::Rarity::unique,
+            "Titan equipment uses the current globally unclaimed Unique pool");
+    }
+  };
+  const auto hold_only = [&](w::Petal allowed) {
+    const std::array types{allowed};
+    hold_types(types);
+  };
+  hold_only(w::Petal::rose);
+  world.enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world.step(.05);
+  move_to(world, world.bodies().find(titan)->position + core::Vec2{100, 0});
+  auto* injured = world.profile(player(world).body);
+  injured->health = 1;
+  world.profile(titan)->next_action_time = world.elapsed() + 100;
+  world.profile(titan)->velocity = {};
+  for (int tick = 0; tick < 120; ++tick) world.step(.05);
+  check(world.profile(player(world).body)->health > 1 && events(world, "petal-heal") > 0,
+        "Titan Unique Roses use native rarity healing and reload for nearby flowers");
+  hold_only(w::Petal::yggdrasil);
+  const auto before_death = player(world).life;
+  move_to(world, world.bodies().find(titan)->position + core::Vec2{100, 0});
+  world.enqueue_kill(before_death);
+  for (int tick = 0; tick < 240 && player(world).life == before_death; ++tick) world.step(.05);
+  check(player(world).phase == sim::PlayerPhase::alive && player(world).life != before_death &&
+            std::ranges::any_of(world.events(), [&](const auto& event) {
+              return event.type == "rescue" && event.attacker == titan &&
+                     event.attacker_life == titan_life;
+            }),
+        "Titan Unique Yggdrasil revives through the existing authoritative player lifecycle");
+  const std::array mimic_pool{w::Petal::light, w::Petal::mimic};
+  hold_types(mimic_pool);
+  const auto mimic_equipment = *world.view(titan)->npc_equipment;
+  unsigned light_slots{}, mimicked_slots{};
+  for (std::size_t index = 0; index < mimic_equipment.size(); ++index) {
+    if (mimic_equipment[index].kind == w::Petal::light) ++light_slots;
+    if (mimic_equipment[index].kind == w::Petal::mimic &&
+        mimic_equipment[(index + mimic_equipment.size() - 1) %
+                        mimic_equipment.size()].kind == w::Petal::light) ++mimicked_slots;
+  }
+  world.step(.05);
+  const auto light_copies = static_cast<unsigned>(std::clamp(
+      catalog()->petal(w::Petal::light).rarities[w::Rarity::unique]->num_copies.value_or(1),
+      1.0, 32.0));
+  const auto visible_after_mimic = world.visible_entities();
+  check(mimicked_slots > 0 &&
+            std::ranges::count_if(visible_after_mimic, [&](const auto& entity) {
+              return entity.owner_life == titan_life && entity.kind == w::EntityKind::petal &&
+                     entity.petal == w::Petal::light;
+            }) == (light_slots + mimicked_slots) * light_copies,
+        "Titan Mimic copies its circular predecessor's native petal count and appearance");
+  world.bodies().find(trader)->position = world.bodies().find(player(world).body)->position +
+                                           core::Vec2{100, 0};
+  world.profile(trader)->npc_next_chat = 0;
+  world.step(.05);
+  check(std::ranges::any_of(world.events(), [&](const auto& event) {
+          return event.type == "npc-chat" && event.entity == trader &&
+                 (event.cause == "I have the coin, if you have wares" ||
+                  event.cause == "I'm looking to expand my collection..." ||
+                  event.cause == "May I interest you in a little trade?");
+        }), "Nearby live controllers receive canonical NPC ambient chat events");
+  const auto oracle = world.spawn_npc(w::MapObjectKind::oracle, w::Rarity::common, {3200, 3200});
+  const auto super_cursor = world.event_cursor();
+  world.announce_super_craft();
+  check(std::ranges::any_of(world.events(), [&](const auto& event) {
+          return event.sequence > super_cursor && event.type == "npc-chat" &&
+                 event.entity == oracle &&
+                 (event.cause == "Ah yes, the prophecy... it should happen any time now..." ||
+                  event.cause == "It was foretold, this is the moment..." ||
+                  event.cause == "I was waiting for this moment...");
+        }), "Oracle reacts to a committed Super craft with its dedicated native chat line");
+  world.erase_entity(trader);
+  check(std::ranges::none_of(world.visible_entities(), [&](const auto& entity) {
+          return entity.owner_life == trader_life;
+        }), "Erasing an NPC removes all of its orbiting child petals");
+}
+
+void oracle_periodic_reposition() {
+  const auto verify = [&](w::WorldInstance& world, core::EntityId oracle, const auto& inside) {
+    unsigned fast_steps{}, relocations{};
+    bool stayed_inside = true, straight = true;
+    for (unsigned tick = 0; tick < 1500; ++tick) {
+      const auto before = std::as_const(world).bodies().find(oracle)->position;
+      const auto cursor = world.event_cursor();
+      world.step(.05);
+      const auto after = std::as_const(world).bodies().find(oracle)->position;
+      stayed_inside = stayed_inside && inside(after);
+      for (const auto& event : world.events()) {
+        if (event.sequence > cursor && event.type == "npc-reposition" &&
+            event.entity == oracle) ++relocations;
+      }
+      const auto velocity = world.profile(oracle)->velocity;
+      if (velocity.squared_length() > 18 * 18 + 1) {
+        ++fast_steps;
+        const auto motion = after - before;
+        straight = straight && std::abs(motion.x * velocity.y - motion.y * velocity.x) < 1e-6;
+      }
+    }
+    check(relocations > 0 && fast_steps > 2 && straight,
+          "Oracle periodically makes a faster straight-line reposition between sine drifts");
+    check(stayed_inside, "Oracle movement remains inside its original spawn region");
+  };
+  w::WorldInstance point(core::WorldInstanceId(891), fixture(), 517, catalog());
+  const core::Vec2 origin{2048, 2048};
+  const auto point_oracle = point.spawn_npc(w::MapObjectKind::oracle, w::Rarity::common, origin);
+  verify(point, point_oracle, [&](core::Vec2 candidate) {
+    return (candidate - origin).squared_length() <= 350 * 350 + 1e-6;
+  });
+
+  auto polygon_map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"oracle-polygon",
+    "source":{"sha256":"0000000000000000000000000000000000000000000000000000000000000000"},
+    "grid":{"width":8,"height":8,"tileWidth":512},
+    "bounds":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+    "playableRegion":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+    "spawn":[256,256],"collision":[],
+    "spawnAreas":[{"id":"oracle-area","points":[[1024,1024],[3072,1024],[3072,3072],[1024,3072]],
+                   "mobs":"oracle","density":0,"difficulty":0,"forceRarity":0,
+                   "team":0,"extraSpawnDelay":0}],
+    "checkpoints":[],"warps":[],"respawnAreas":[]})");
+  w::WorldInstance polygon(core::WorldInstanceId(892), std::move(polygon_map), 518, catalog());
+  polygon.step(.05);
+  const auto polygon_entities = polygon.visible_entities();
+  const auto spawned = std::ranges::find_if(polygon_entities, [](const auto& entity) {
+    return entity.map_object == w::MapObjectKind::oracle;
+  });
+  check(spawned != polygon_entities.end(), "Original polygon region naturally spawns an Oracle");
+  if (spawned != polygon_entities.end()) {
+    verify(polygon, spawned->id, [&](core::Vec2 candidate) {
+      return polygon.map().spawn_areas()[0].contains(candidate);
+    });
+  }
+}
+
 void ecology_is_continuous() {
   w::WorldInstance first(core::WorldInstanceId(1), fixture(), 123, catalog());
   w::WorldInstance replay(core::WorldInstanceId(1), fixture(), 123, catalog());
@@ -680,6 +993,9 @@ void bandage_slot_lock() {
 int main() {
   try {
     all_original_maps_load();
+    original_npc_spawners_and_authority();
+    npc_equipment_and_allied_effects();
+    oracle_periodic_reposition();
     ecology_is_continuous();
     player_cleanup_preserves_wild_mobs();
     ecology_indexes_segments();

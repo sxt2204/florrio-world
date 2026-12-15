@@ -115,6 +115,8 @@ DevReply handle_dev_request(const DevRequest& request, const DevAccess& access) 
           ok = selected.session.position_at_warp(static_cast<std::uint32_t>(object));
         } else if (name == "checkpoint") {
           ok = selected.session.position_at_checkpoint(static_cast<std::uint32_t>(object));
+        } else if (name == "npc") {
+          ok = selected.session.position_at_npc(static_cast<std::uint32_t>(object));
         } else if (name == "rescue") {
           ok = rescue_target && selected.session.prepare_rescue(*rescue_target);
         } else if (name == "default" || name == "empty" || name == "target" || name == "orbit" ||

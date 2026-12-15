@@ -764,12 +764,21 @@ void updated_identity_layout() {
               body.varuint() == ((protocol::profile::selected_map -
                                  protocol::profile::visited_maps) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.varuint() == 1 &&
-              body.varuint() == ((protocol::profile::bonus_activated_at -
+              body.varuint() == ((protocol::profile::trader_used_at -
                                  protocol::profile::selected_map) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.u8() == 0 &&
+              body.varuint() == ((protocol::profile::oracle_used_at -
+                                 protocol::profile::trader_used_at) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.u8() == 0 &&
+              body.varuint() == ((protocol::profile::bonus_activated_at -
+                                 protocol::profile::oracle_used_at) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.u8() == 0 &&
               body.varuint() == ((protocol::profile::bonus_streak -
                                  protocol::profile::bonus_activated_at) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.varuint() == 0 &&
+              body.varuint() == ((protocol::profile::crystal_energy -
+                                 protocol::profile::bonus_streak) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.u8() == 0 &&
               body.varuint() == protocol::tags::end && body.empty(),
           "Profile extensions moved after the Passkey flag");
   const std::array<wire::ReliableCommand, 1> commands{{{1, wire::identity_command("guest")}}};

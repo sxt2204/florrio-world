@@ -1,6 +1,7 @@
 #include "app/session.hpp"
 #include "app/world_projection.hpp"
 #include "wire/combat_projection.hpp"
+#include "wire/npc_projection.hpp"
 #include "wire/projection.hpp"
 #include "wire/pyramid_projection.hpp"
 #include "world/level_stats.hpp"
@@ -25,6 +26,7 @@ std::uint16_t wire_angle(const world::WorldEntityView& entity) {
   if (entity.kind == world::EntityKind::player) {
     return 0;
   }
+  if (entity.kind == world::EntityKind::npc) return 0;
   const double angle = std::atan2(entity.facing.y, entity.facing.x);
   const double turns = angle / (2.0 * std::numbers::pi);
   const double normalized = turns - std::floor(turns);
@@ -168,6 +170,8 @@ void clear_entity_cache(LogicalSession& state) {
   state.last_talents.clear();
   state.retiring_entities.clear();
   state.pyramid_map_key.reset();
+  state.last_npc_interaction.clear();
+  state.last_unique_cooldowns.reset();
 }
 
 void collect_region_deletions(LogicalSession& state, std::vector<std::uint32_t>& deleted) {
@@ -200,6 +204,15 @@ void check_projection_capacity(const LogicalSession& state, std::size_t addition
 namespace {
 wire::Equipment projected_equipment(const LogicalSession& state,
                                     const world::WorldEntityView& entity) {
+  if (entity.npc_equipment) {
+    wire::Equipment result{};
+    for (std::size_t i = 0; i < entity.npc_equipment->size(); ++i) {
+      const auto& petal = (*entity.npc_equipment)[i];
+      result[i] = {world::client_petal(petal.kind),
+                   static_cast<std::uint8_t>(world::client_rarity(petal.rarity))};
+    }
+    return result;
+  }
   if (entity.owner == state.account) {
     return state.equipment;
   }
@@ -418,6 +431,39 @@ void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
   }
 }
 
+void append_npc_interaction(LogicalSession& state, std::vector<Bytes>& records, bool force) {
+  const auto flower = state.last_entities.find(state.body);
+  if (flower == state.last_entities.end()) return;
+  std::uint16_t flags = flower->second.effect_flags;
+  std::optional<wire::AssemblerOffer> offer;
+  if (state.playing &&
+      state.transfer_animation == LogicalSession::TransferAnimation::none) {
+    if (const auto npc = state.world->nearby_npc(state.account)) {
+      switch (npc->map_object) {
+        case world::MapObjectKind::trader: flags |= wire::npc_interaction::trader; break;
+        case world::MapObjectKind::oracle: flags |= wire::npc_interaction::oracle; break;
+        case world::MapObjectKind::titan: flags |= wire::npc_interaction::titan; break;
+        case world::MapObjectKind::crystal: flags |= wire::npc_interaction::crystal; break;
+        case world::MapObjectKind::assembler:
+          offer = wire::AssemblerOffer{static_cast<std::uint8_t>(npc->assembler_recipe),
+                                      static_cast<std::uint8_t>(world::client_rarity(npc->rarity))};
+          break;
+        default: break;
+      }
+    }
+  }
+  auto update = wire::npc_interaction_delta(state.entity_handle, flags, offer);
+  if (force || update != state.last_npc_interaction) {
+    records.push_back(update);
+    state.last_npc_interaction = std::move(update);
+  }
+  if (state.unique_cooldowns &&
+      (force || state.last_unique_cooldowns != state.unique_cooldowns)) {
+    records.push_back(*state.unique_cooldowns);
+    state.last_unique_cooldowns = state.unique_cooldowns;
+  }
+}
+
 Bytes death_source_record(const LogicalSession& state) {
   const auto* player = state.world->profile(state.body);
   if (player && player->poison_death) {
@@ -435,7 +481,7 @@ std::uint8_t projected_health_flags(const world::WorldEntityView& entity) {
   if (entity.kind == world::EntityKind::player) {
     return entity.alive ? 3 : 2;
   }
-  if (entity.kind != world::EntityKind::mob) {
+  if (entity.kind != world::EntityKind::mob && entity.kind != world::EntityKind::npc) {
     return 0;
   }
   // Ocean-2 seq6524: head flags2, bodies flags4. Native mask2 enables bars/labels.
@@ -469,6 +515,8 @@ std::uint8_t render_layer(const world::WorldEntityView& entity) {
       return petal_layer;
     case Kind::mob:
       return mob_render_layer(entity.mob);
+    case Kind::npc:
+      return entity.map_object == world::MapObjectKind::crystal ? 9 : 12;
     case Kind::drop:
       return 10;
     case Kind::projectile:
@@ -504,11 +552,9 @@ void append_petal_owner(const LogicalSession& state, std::uint32_t handle,
                         const world::WorldEntityView& entity, std::vector<Bytes>& records) {
   auto source = entity.projectile_source;
   if (entity.owner_life.valid()) {
-    const auto* owner = state.world->players().find_life(entity.owner_life);
-    if (!owner) {
-      return;
+    if (const auto* owner = state.world->players().find_life(entity.owner_life)) {
+      source = owner->body;
     }
-    source = owner->body;
   }
   if (source.valid()) {
     if (const auto parent = visible_handle(state, source)) {
@@ -541,7 +587,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
                                                      world::client_rarity(entity.rarity),
                                                      entity.petal_flags));
       append_petal_owner(state, handle, entity, records);
-    } else if (entity.kind == Kind::mob) {
+    } else if (entity.kind == Kind::mob || entity.kind == Kind::npc) {
       const auto type = entity.map_object != world::MapObjectKind::none
                             ? world::client_map_object(entity.map_object)
                             : world::client_mob(entity.mob);
@@ -567,7 +613,7 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
     }
     records.push_back(wire::health_delta(handle, entity.health, entity.max_health,
                                          projected_health_flags(entity), entity.shield));
-    if (entity.effect_flags) {
+    if (entity.effect_flags && entity.id != state.body) {
       records.push_back(wire::entity_effect_flags_delta(handle, entity.effect_flags));
     }
     if (entity.id == state.body && !entity.alive) {
@@ -584,6 +630,13 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       const auto talents = projected_talents(state, entity);
       records.push_back(wire::player_talents_delta(handle, talents));
       state.last_talents[entity.id] = talents;
+      const auto equipment = projected_equipment(state, entity);
+      records.push_back(wire::equipment_delta(handle, equipment));
+      state.last_equipment[entity.id] = equipment;
+    } else if (entity.npc_equipment) {
+      records.push_back(wire::player_orbit_speed_delta(handle, entity.orbit_speed));
+      records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing,
+                                                entity.appearance_flags));
       const auto equipment = projected_equipment(state, entity);
       records.push_back(wire::equipment_delta(handle, equipment));
       state.last_equipment[entity.id] = equipment;
@@ -686,6 +739,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
                    std::make_move_iterator(entity_records.end()));
   }
   append_petal_slots(state, records);
+  append_npc_interaction(state, records, true);
   if (const auto* body = world->bodies().find(player->body)) {
     state.entity_x = static_cast<float>(body->position.x);
     state.entity_y = static_cast<float>(body->position.y);
@@ -760,10 +814,12 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
                      std::make_move_iterator(added.end()));
       continue;
     }
-    if (entity.kind == world::EntityKind::player) {
+    if (entity.kind == world::EntityKind::player || entity.npc_equipment) {
       if (last->orbit_speed != entity.orbit_speed) {
         records.push_back(wire::player_orbit_speed_delta(handle, entity.orbit_speed));
       }
+    }
+    if (entity.kind == world::EntityKind::player) {
       if (last->level != entity.level) {
         records.push_back(wire::player_level_delta(handle, entity.level));
       }
@@ -776,6 +832,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
         records.push_back(wire::player_talents_delta(handle, talents));
         state.last_talents[entity.id] = talents;
       }
+    }
+    if (entity.kind == world::EntityKind::player ||
+        (entity.npc_equipment && entity.npc_equipment != last->npc_equipment)) {
       const auto equipment = projected_equipment(state, entity);
       if (const auto prior = state.last_equipment.find(entity.id);
           prior == state.last_equipment.end() || prior->second != equipment) {
@@ -794,12 +853,12 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
       records.push_back(projectile_appearance(state, handle, entity));
     }
     if (entity.kind == world::EntityKind::petal && !entity.native_web &&
-        !entity.owner_life.valid() && entity.projectile_source.valid() &&
+        entity.projectile_source.valid() &&
         (last->projectile_source != entity.projectile_source ||
          entered_view(entity.projectile_source))) {
       append_petal_owner(state, handle, entity, records);
     }
-    if (last->effect_flags != entity.effect_flags) {
+    if (entity.id != state.body && last->effect_flags != entity.effect_flags) {
       records.push_back(wire::entity_effect_flags_delta(handle, entity.effect_flags));
     }
     if (last->petal_flags != entity.petal_flags) {
@@ -832,7 +891,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     if (last->kind == world::EntityKind::petal && entity.kind == world::EntityKind::projectile) {
       records.push_back(wire::entity_layer_delta(handle, 14));
     }
-    if (entity.kind == world::EntityKind::player &&
+    if ((entity.kind == world::EntityKind::player || entity.npc_equipment) &&
         (last->attack != entity.attack || last->defend != entity.defend ||
          last->appearance_flags != entity.appearance_flags || !(last->facing == entity.facing))) {
       records.push_back(wire::player_face_delta(handle, entity.attack, entity.defend, entity.facing,
@@ -949,6 +1008,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
   }
   if (player != nullptr && player_body != nullptr) {
     append_petal_slots(state, records);
+    append_npc_interaction(state, records, false);
     if (const auto* body = player_body) {
       if (state.entity_x != static_cast<float>(body->position.x) ||
           state.entity_y != static_cast<float>(body->position.y)) {

@@ -20,12 +20,17 @@ void Sessions::prune() {
     if (!entry.second->connections.empty() || !(entry.second->last_seen < oldest)) {
       return false;
     }
-    if (entry.second->world != nullptr && entry.second->account.valid() && current(entry.second)) {
-      entry.second->world->enqueue_expire(entry.second->account);
-    }
     if (current(entry.second)) {
+      auto* world = router_ ? router_->world_for(entry.second->account) : entry.second->world;
+      if (world && entry.second->account.valid()) {
+        world->enqueue_expire(entry.second->account);
+      }
       leave_squad(entry.second->identity);
+      if (router_ && world && world->map().map_id() == "crystal_room") {
+        router_->reset_document(entry.second->account, router_->persistent_map(entry.second->account));
+      }
     }
+    entry.second->world = nullptr;
     return true;
   });
 }
@@ -78,12 +83,15 @@ void Session::disconnect() {
     const auto connection = connection_;
     state_->connections.erase(connection_);
     state_->last_seen = std::chrono::steady_clock::now();
-    if (auto* world = state_->world; world != nullptr && state_->account.valid()) {
-      world->enqueue_leave(core::ConnectionId(connection), sim::LeaveKind::disconnected);
-      if (state_->playing && !state_->connections.empty() && sessions_.current(state_)) {
-        if (state_->control_connection == connection) {
-          state_->control_connection = *state_->connections.begin();
-          world->enqueue_join(state_->account, core::ConnectionId(state_->control_connection));
+    if (sessions_.current(state_) && state_->account.valid()) {
+      auto* world = sessions_.router_ ? sessions_.router_->world_for(state_->account) : state_->world;
+      if (world) {
+        world->enqueue_leave(core::ConnectionId(connection), sim::LeaveKind::disconnected);
+        if (state_->playing && !state_->connections.empty()) {
+          if (state_->control_connection == connection) {
+            state_->control_connection = *state_->connections.begin();
+            world->enqueue_join(state_->account, core::ConnectionId(state_->control_connection));
+          }
         }
       }
     }

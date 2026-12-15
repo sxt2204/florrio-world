@@ -7,6 +7,8 @@ increment commit inside a single IMMEDIATE transaction. ``Session::
 append_profile_update`` compares that version against the one it last sent,
 reloads the profile from the store and pushes a fresh profile command, so an
 already connected client resyncs petals and level without reconnecting.
+Equipment beyond the resulting ordinary and forged ownership is removed in
+the same transaction.
 
 Nothing here is guessed from the client build: the petal type list comes from
 data/catalog/catalog.json (rarity ids 0 common .. 9 unique) and the level curve
@@ -152,6 +154,29 @@ def inventory_counts(conn: sqlite3.Connection, account: str, types: list[int],
     return {(row[0], row[1]): row[2] for row in rows}
 
 
+def reconcile_equipment(conn: sqlite3.Connection, account: str,
+                        balances: dict[tuple[int, int], int],
+                        forged_types: set[int]) -> int:
+    if not conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='equipment'"
+    ).fetchone():
+        return 0
+    used: dict[tuple[int, int], int] = {}
+    excess: list[tuple[str, int]] = []
+    for slot, petal, rarity in conn.execute(
+        "SELECT slot,type,rarity FROM equipment WHERE account=?1 ORDER BY slot", (account,)
+    ):
+        key = (petal, rarity)
+        if key not in balances:
+            continue
+        used[key] = used.get(key, 0) + 1
+        available = balances[key] + int(rarity == 9 and petal in forged_types)
+        if used[key] > available:
+            excess.append((account, slot))
+    conn.executemany("DELETE FROM equipment WHERE account=?1 AND slot=?2", excess)
+    return len(excess)
+
+
 def grant(args: argparse.Namespace) -> dict[str, object]:
     types = petal_types()
     thresholds = level_thresholds()
@@ -205,6 +230,18 @@ def grant(args: argparse.Namespace) -> dict[str, object]:
             report["profileVersion"] = {"before": version_before}
 
             existing = inventory_counts(conn, account, selected, args.rarity_min, args.rarity_max)
+            has_forged = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forged_uniques'"
+            ).fetchone()
+            forged_types: set[int] = set()
+            if not args.skip_petals and has_forged and 9 in rarities:
+                forged_types = {
+                    row[0] for row in conn.execute(
+                        "SELECT type FROM forged_uniques WHERE owner=?1", (account,)
+                    )
+                }
+                if args.count == MAX_COUNT and forged_types.intersection(selected):
+                    refuse("granted count plus the separately forged Unique exceeds the client limit")
             pending = [
                 (account, petal, rarity, args.count)
                 for petal in selected
@@ -222,12 +259,17 @@ def grant(args: argparse.Namespace) -> dict[str, object]:
                     "ON CONFLICT(account,type,rarity) DO UPDATE SET count=excluded.count",
                     pending,
                 )
+            unequipped = 0
+            if not args.skip_petals:
+                balances = {(petal, rarity): args.count for petal in selected for rarity in rarities}
+                unequipped = reconcile_equipment(conn, account, balances, forged_types)
             if raise_level and not args.skip_level:
                 conn.execute(
                     "UPDATE profiles SET experience=?1 WHERE account=?2", (experience, account)
                 )
 
-            changed = bool((pending and not args.skip_petals) or (raise_level and not args.skip_level))
+            changed = bool((pending and not args.skip_petals) or unequipped or
+                           (raise_level and not args.skip_level))
             bump = changed and not args.no_version_bump
             if bump:
                 cursor = conn.execute(
@@ -269,6 +311,7 @@ def grant(args: argparse.Namespace) -> dict[str, object]:
                 "rows": len(selected) * len(rarities),
                 "count": args.count,
                 "written": len(pending),
+                "unequipped": unequipped,
                 "verified": not missing,
             }
             report["level"] = None if args.skip_level else {
@@ -306,6 +349,8 @@ def human_report(report: dict[str, object]) -> str:
             f"{low}-{high} @ {petals['count']} each"
             + (f" ({petals['written']} updated)" if petals["written"] else " (already set)")
         )
+        if petals["unequipped"]:
+            lines.append(f"equipment {petals['unequipped']} excess equipped copies removed")
     level = report.get("level")
     if level:
         if level["written"]:

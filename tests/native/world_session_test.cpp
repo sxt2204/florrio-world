@@ -235,6 +235,21 @@ struct Client {
           entity.effect_flags = static_cast<std::uint16_t>(bytes[0] | (bytes[1] << 8u));
           break;
         }
+        case entity_field::assembler_offer:
+          if (reader.u8()) {
+            require(reader.u8() < 20 && reader.varuint() <= 9, "Invalid native Assembler offer");
+          }
+          break;
+        case entity_field::unique_cooldowns: {
+          std::uint32_t index{};
+          while (const auto delta = reader.varuint() ^ tags::xor_mask) {
+            index += delta;
+            require(index <= 119, "Invalid native Unique cooldown index");
+            // Discard only: unsigned and ZigZag values share the same LEB128 boundary.
+            (void)reader.varint64();
+          }
+          break;
+        }
         case entity_field::equipment:  // Twenty nested equipment descriptors, then their
                                        // terminator.
           entity.player = true;
@@ -536,12 +551,22 @@ struct Client {
         visited_main_maps = extension.u16();
       } else if (tag == wire::protocol::profile::selected_map) {
         (void)extension.varuint();
+      } else if (tag == wire::protocol::profile::trader_used_at ||
+                 tag == wire::protocol::profile::oracle_used_at) {
+        if (extension.u8()) {
+          (void)extension.f64();
+        }
       } else if (tag == wire::protocol::profile::bonus_activated_at) {
         if (extension.u8()) {
           (void)extension.f64();
         }
       } else if (tag == wire::protocol::profile::bonus_streak) {
         (void)extension.varuint();
+      } else if (tag == wire::protocol::profile::crystal_energy) {
+        if (extension.u8()) {
+          (void)extension.f64();
+          (void)extension.varint64();
+        }
       }
       require(extension.empty(), "Profile extension length mismatch");
     }

@@ -3,6 +3,7 @@
 #include "app/world_projection.hpp"
 #include "app/world_router.hpp"
 #include "wire/combat_projection.hpp"
+#include "wire/npc_projection.hpp"
 #include "wire/projection.hpp"
 
 #include <algorithm>
@@ -183,6 +184,18 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
     for (auto next = world->events_after(state_->event_cursor); next != world->events().end();
          ++next) {
       const auto& event = *next;
+      if (event.type == "npc-chat" && state_->social_settings.local_chat && player) {
+        const auto source = state_->last_entities.find(event.entity);
+        const auto handle = state_->wire_handles.find(event.entity);
+        const auto* listener = std::as_const(*world).bodies().find(player->body);
+        if (source != state_->last_entities.end() && handle != state_->wire_handles.end() &&
+            source->second.kind == world::EntityKind::npc && listener &&
+            (listener->position - event.position).squared_length() <= 1800 * 1800) {
+          commands.push_back(wire::npc_chat_command(
+              {world::client_map_object(source->second.map_object), event.cause, handle->second,
+               region_handle, event.position}));
+        }
+      }
       if (event.type == "lightning-arc" && (state_->last_entities.contains(event.entity) ||
                                             state_->last_entities.contains(event.attacker))) {
         commands.push_back(wire::lightning_arc_command(static_cast<float>(event.source_position.x),
@@ -539,6 +552,47 @@ void Sessions::publish(std::span<Publication> batch) {
     } catch (...) {
       item.error = std::current_exception();
     }
+  }
+  std::vector<Publication*> forge_attempts;
+  const auto now = unix_seconds();
+  for (auto& item : batch) {
+    auto& session = *item.session;
+    if (!item.error && session.publishes() && current(session.state_) &&
+        session.state_->pending_forge && session.state_->pending_forge->ready_at <= now) {
+      forge_attempts.push_back(&item);
+    }
+  }
+  std::stable_sort(forge_attempts.begin(), forge_attempts.end(), [](const auto* a, const auto* b) {
+    return a->session->state_->pending_forge->ready_at <
+           b->session->state_->pending_forge->ready_at;
+  });
+  for (auto* item : forge_attempts) {
+    try {
+      item->session->finish_forge();
+    } catch (...) {
+      item->error = std::current_exception();
+    }
+  }
+  if (forge_projection_dirty_) {
+    std::vector<wire::UniqueCooldown> cooldowns;
+    forged_unique_types_.clear();
+    for (const auto& forge : guests_.forge_states()) {
+      cooldowns.push_back({forge.type, static_cast<std::uint64_t>(std::ceil(forge.ready_at))});
+      forged_unique_types_.push_back(forge.type);
+    }
+    forge_projection_ =
+        std::make_shared<const Bytes>(wire::unique_cooldowns_delta(region_handle, cooldowns));
+    if (router_) {
+      for (const auto& [route, world] : router_->worlds()) {
+        world->set_forged_unique_types(forged_unique_types_);
+      }
+    } else if (world_) {
+      world_->set_forged_unique_types(forged_unique_types_);
+    }
+    forge_projection_dirty_ = false;
+  }
+  for (auto& item : batch) {
+    if (item.session->state_) item.session->state_->unique_cooldowns = forge_projection_;
   }
   reconcile_squads();
   store::PublishProfiles profiles;

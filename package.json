@@ -26,6 +26,7 @@
     "test:bandage": "node tools/client/bandage-test.mjs",
     "test:wearables": "node tools/client/wearables-test.mjs",
     "test:economy": "node tools/client/economy-test.mjs",
+    "test:npc": "node tools/client/npc-test.mjs",
     "test:bonus": "node tools/client/bonus-test.mjs",
     "test:settings": "node tools/client/settings-test.mjs",
     "probe:bonus": "node tools/client/bonus-protocol-probe.mjs",

@@ -32,15 +32,18 @@ class RecognitionTests(unittest.TestCase):
         extracted = json.loads(output)
         archived = read_json(f'protocol/builds/{BUILD}.json')
         archived['transport'].update(server_compressed=2, snapshot_command_footer_prefix_bytes=1)
-        # Social and Pyramid names are reviewed native UI consumer mappings;
+        # Social, Pyramid and NPC names are reviewed native UI consumer mappings;
         # the structural recognizer retains its own baseline vocabulary. Compare
         # their merged result without weakening any original group equality.
         social = read_json(f'docs/protocol/social-{BUILD}.json')
         pyramid = read_json('docs/protocol/evidence/pyramid-protocol-audit.json')
+        npc = read_json(f'docs/protocol/npcs-{BUILD}.json')
         self.assertEqual(social['buildHash'], extracted['buildHash'])
         self.assertEqual(social['source']['wasmSha256'], extracted['evidence']['wasmSha256'])
         self.assertEqual(pyramid['buildHash'], extracted['buildHash'])
         self.assertEqual(pyramid['source']['sha256'], extracted['evidence']['wasmSha256'])
+        self.assertEqual(npc['buildHash'], extracted['buildHash'])
+        self.assertEqual(npc['source']['wasmSha256'], extracted['evidence']['wasmSha256'])
         self.assertEqual(extracted['unnamedFieldTypes']['69'], 'indexed_string')
         self.assertEqual(extracted['unnamedFieldTypes']['79'], 'indexed_u32')
         for group in ('clientCommands', 'clientPayloads', 'serverCommands',
@@ -55,6 +58,17 @@ class RecognitionTests(unittest.TestCase):
                              pyramid['serverPayloads'][name])
         for field in pyramid['entityFields'].values():
             self.assertEqual(extracted['unnamedFieldTypes'].pop(str(field['id'])), field['type'])
+        for identity in ('23', '25', '74'):
+            self.assertEqual(extracted['unnamedServerPayloads'][identity], ['packed_bool'])
+        for group in ('clientCommands', 'clientPayloads', 'serverCommands', 'serverPayloads',
+                      'entityFields', 'entityComponents', 'profile'):
+            extracted[group].update(npc[group])
+        for name, identity in npc['serverCommands'].items():
+            payload = extracted['unnamedServerPayloads'].pop(str(identity), None)
+            if payload is not None:
+                self.assertEqual(payload, npc['serverPayloads'][name])
+        for field in npc['entityFields'].values():
+            extracted['unnamedFieldTypes'].pop(str(field['id']), None)
         self.assertEqual(extracted['recognition']['unresolved'], {})
         for group in ('buildHash', 'snapshotDate', 'codec', 'reserved', 'transport', 'tags',
                       'reliableKeyHex', 'reliableKeySha256', 'fixedInteger', 'clientCommands',
@@ -69,9 +83,6 @@ class RecognitionTests(unittest.TestCase):
         self.assertTrue(component_readers[14]['withoutExtended'])
         self.assertEqual(component_readers[5]['members'][-1],
                          {'name': 'slot_petals', 'type': 'I', 'count': 8})
-        for identity in ('23', '25', '74'):
-            self.assertEqual(extracted['unnamedServerPayloads'][identity], ['packed_bool'])
-
         golden = read_json('docs/protocol/fixtures/codec-original.json')
         self.assertEqual(extracted['evidence']['wasmSha256'], golden['wasmSha256'])
         spec = recording_spec(extracted)

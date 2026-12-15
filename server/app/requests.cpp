@@ -1,7 +1,10 @@
 #include "app/session.hpp"
 #include "app/session_profile.hpp"
+#include "app/world_router.hpp"
 #include "app/world_projection.hpp"
 #include "core/hash.hpp"
+#include "core/npc_rules.hpp"
+#include "wire/npc_projection.hpp"
 #include "wire/passkey.hpp"
 #include "wire/projection.hpp"
 #include "wire/requests.hpp"
@@ -57,6 +60,28 @@ bool available_petal(const world::WorldInstance* instance, const store::Equipmen
 
 std::string operation_key(const LogicalSession& state, const wire::ClientRequest& request) {
   return state.connection_token + ":" + std::to_string(request.sequence);
+}
+
+std::optional<world::WorldEntityView> usable_npc(const LogicalSession& state,
+                                               world::MapObjectKind kind,
+                                               const WorldRouter* router) {
+  if (!state.playing || !state.world || state.transfer_pending ||
+      state.transfer_animation != LogicalSession::TransferAnimation::none ||
+      (router && router->world_for(state.account) != state.world)) {
+    return std::nullopt;
+  }
+  const auto* player = state.world->players().find_account(state.account);
+  if (!player || player->life != state.life || player->body != state.body) {
+    return std::nullopt;
+  }
+  const auto& map = state.world->map().map_id();
+  const bool correct_map =
+      (kind == world::MapObjectKind::trader && map == "desert") ||
+      (kind == world::MapObjectKind::oracle && map == "ocean") ||
+      (kind == world::MapObjectKind::titan && map == "jungle") ||
+      (kind == world::MapObjectKind::assembler && map == "factory") ||
+      (kind == world::MapObjectKind::crystal && map == "crystal_room");
+  return correct_map ? state.world->nearby_npc(state.account, kind) : std::nullopt;
 }
 }  // namespace
 
@@ -149,6 +174,13 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
     case client_command::assign_secondary:
     case client_command::unequip_to_inventory:
       handle_equipment(request, feedback);
+      break;
+    case client_command::trade:
+    case client_command::oracle_craft:
+    case client_command::forge:
+    case client_command::assemble:
+    case client_command::absorb:
+      handle_npc(request, feedback);
       break;
     case client_command::renderer_state:
       ++state_->renderer_state_requests;
@@ -473,6 +505,10 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
     }
     result.varuint(outcome.produced).varuint(outcome.consumed);
     feedback.send(result.bytes);
+    if (outcome.committed && !outcome.replayed && outcome.success && outcome.produced &&
+        item.rarity == 6 && state_->playing && state_->world) {
+      state_->world->announce_super_craft();
+    }
   } else {
     std::vector<store::EquipmentEntry> items;
     std::optional<std::uint32_t> loadout_index;
@@ -513,6 +549,106 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
   feedback.profile_changed = true;
   if (!outcome.error.empty()) {
     feedback.reject(outcome.error);
+  }
+}
+
+void Session::handle_npc(const wire::ClientRequest& request, Feedback& feedback) {
+  wire::Reader fields(request.payload);
+  const auto key = operation_key(*state_, request);
+  const auto now = sessions_.unix_seconds();
+  store::NpcResult outcome;
+  const auto kind = request.command == client_command::trade ? world::MapObjectKind::trader
+                    : request.command == client_command::oracle_craft ? world::MapObjectKind::oracle
+                    : request.command == client_command::forge ? world::MapObjectKind::titan
+                    : request.command == client_command::absorb ? world::MapObjectKind::crystal
+                                                              : world::MapObjectKind::assembler;
+  const auto npc = sessions_.current(state_)
+                       ? usable_npc(*state_, kind, sessions_.router_)
+                       : std::nullopt;
+  if (request.command == client_command::assemble) {
+    const auto recipe = fields.u8();
+    const auto rarity = fields.varuint();
+    const auto count = fields.varuint();
+    if (!npc || npc->assembler_recipe != recipe ||
+        world::client_rarity(npc->rarity) != rarity) {
+      outcome.error = "assembler-offer-unavailable";
+    } else {
+      outcome = sessions_.guests_.assemble(state_->identity, key, recipe,
+                                           static_cast<int>(rarity), count, now);
+    }
+    if (recipe < core::assembler_recipes.size() && rarity <= 9) {
+      feedback.send(wire::assemble_result_command(outcome.success, recipe,
+                                                  static_cast<std::uint8_t>(rarity), count));
+    }
+  } else {
+    const auto selected = request.command == client_command::absorb ? fields.varuint() : 0;
+    if (request.command == client_command::absorb) (void)fields.varuint();
+    const auto type = fields.varuint();
+    const int rarity = type ? fields.u8() : 0;
+    if (!npc) {
+      outcome.error = "npc-unavailable";
+    } else if (request.command == client_command::trade) {
+      outcome = sessions_.guests_.trade(state_->identity, key, type, rarity, now);
+    } else if (request.command == client_command::oracle_craft) {
+      outcome = sessions_.guests_.oracle_craft(state_->identity, key, type, rarity, now);
+      if (outcome.committed && !outcome.replayed && outcome.success && rarity == 6) {
+        state_->world->announce_super_craft();
+      }
+    } else if (request.command == client_command::absorb) {
+      outcome = sessions_.guests_.absorb(state_->identity, key, {{type, rarity, selected}}, now);
+      if (outcome.committed) enqueue_progression(*state_, sessions_.guests_);
+    } else if (rarity != 7 || !core::forgeable_petal(type)) {
+      outcome.error = "invalid-forge";
+    } else if (state_->pending_forge) {
+      outcome.error = "forge-pending";
+    } else {
+      const auto delay = std::uniform_real_distribution<double>(0, 5)(sessions_.npc_random_);
+      state_->pending_forge =
+          LogicalSession::PendingForge{key, type, state_->world->id(), npc->id,
+                                       state_->life, now + delay};
+      return;
+    }
+    if (request.command == client_command::trade) {
+      feedback.send(wire::trade_result_command(outcome.success));
+    } else if (request.command == client_command::oracle_craft) {
+      feedback.send(wire::oracle_craft_result_command(outcome.success));
+    } else if (request.command == client_command::forge) {
+      feedback.send(wire::forge_result_command(false));
+    } else if (type > 0 && type <= 118 && rarity <= 7) {
+      feedback.send(wire::absorb_result_command(selected, type, static_cast<std::uint8_t>(rarity),
+                                               outcome.success));
+    }
+  }
+  feedback.profile_changed = true;
+  if (!outcome.error.empty()) feedback.reject(outcome.error);
+}
+
+void Session::finish_forge() {
+  if (!sessions_.current(state_) || !state_->pending_forge ||
+      state_->pending_forge->ready_at > sessions_.unix_seconds()) {
+    return;
+  }
+  const auto attempt = std::move(*state_->pending_forge);
+  state_->pending_forge.reset();
+  const auto npc = usable_npc(*state_, world::MapObjectKind::titan, sessions_.router_);
+  store::NpcResult outcome;
+  if (!npc || state_->world->id() != attempt.world || state_->life != attempt.life ||
+      npc->id != attempt.npc) {
+    outcome.error = "npc-unavailable";
+  } else {
+    outcome = sessions_.guests_.forge(state_->identity, attempt.operation, attempt.type,
+                                      sessions_.unix_seconds());
+  }
+  if (outcome.committed) {
+    sessions_.forge_projection_dirty_ = true;
+    refresh_equipment();
+    if (!outcome.displaced_account.empty()) {
+      sessions_.refresh_admin_profile(outcome.displaced_account);
+    }
+  }
+  sessions_.queue_social(*state_, wire::forge_result_command(outcome.success));
+  if (!outcome.error.empty()) {
+    sessions_.queue_social(*state_, wire::notice_command("Action rejected: " + outcome.error));
   }
 }
 

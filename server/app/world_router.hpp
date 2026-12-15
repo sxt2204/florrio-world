@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -73,6 +74,7 @@ class WorldRouter {
   // The authenticated start-page session checks discovery and idle state.
   bool select_start_map(core::AccountId account, const std::string& map);
   bool abandon_termite_mound(core::AccountId account);
+  void release_private_world(core::AccountId account);
   void step(double dt);
   // One independent projection job per active map, joined before delivery.
   void project(std::span<const std::function<void()>> jobs);
@@ -93,6 +95,8 @@ class WorldRouter {
   void enter_start_map(core::AccountId account, world::WorldInstance& destination);
   class Workers;
   world::WorldInstance* ensure_world(const std::string& map);
+  world::WorldInstance* ensure_crystal_room(core::AccountId account);
+  void prune_private_worlds();
   TransferOperation transfer_to(core::AccountId account, core::ConnectionId connection,
                                 core::LifeId expected_life, std::string destination,
                                 std::string destination_point, std::string key,
@@ -121,6 +125,8 @@ class WorldRouter {
   std::map<std::string, std::shared_ptr<const world::GardenMap>> mound_maps_;
   std::map<core::EntityId, TermiteMound> termite_mounds_;
   std::map<core::AccountId, world::WorldInstance*> owners_;
+  std::map<core::AccountId, world::WorldInstance*> crystal_rooms_;
+  std::set<core::AccountId> retired_crystal_rooms_;
   std::map<core::AccountId, std::string> last_main_maps_;
   std::map<core::AccountId, std::string> selected_maps_;
   std::map<std::pair<core::AccountId, std::string>, TransferOperation> operations_;

@@ -96,7 +96,7 @@ void all_enabled_resources_load_and_spawn() {
     check(fixture.active_bodies() == 1, "enabled map spawned duplicate bodies");
     ++enabled;
   }
-  check(enabled == 8, "enabled map denominator changed without updating acceptance");
+  check(enabled == 9, "enabled map denominator changed without updating acceptance");
 }
 
 void developer_fixtures_stay_clear_of_live_return_warps() {
@@ -298,7 +298,7 @@ void every_static_edge_commits_once_and_changes_life() {
           label + ": destination confirmation did not close transfer");
     ++count;
   }
-  check(count == 22, "enabled static-edge denominator changed without acceptance");
+  check(count == 24, "enabled static-edge denominator changed without acceptance");
 }
 
 void every_static_source_warp_triggers_and_arrival_is_debounced() {
@@ -364,7 +364,7 @@ void every_static_source_warp_triggers_and_arrival_is_debounced() {
           label + ": arrival instantly retriggered the return warp");
     ++count;
   }
-  check(count == 22, "not every enabled static warp was triggered");
+  check(count == 24, "not every enabled static warp was triggered");
 }
 
 core::Vec2 outside_portal(const world::WorldInstance& instance, const world::MapWarp& warp) {
@@ -570,7 +570,7 @@ void failure_and_reconnect_keep_one_authoritative_source() {
     return result;
   };
   reject("missing-map", "", before.life, fixture.connection, "missing");
-  reject("crystal_room", "from_garden", before.life, fixture.connection, "disabled-special");
+  reject("hel", "", before.life, fixture.connection, "disabled-map");
   reject("br/pyramid", "to_desert", before.life, fixture.connection, "dynamic");
   reject("desert", "missing-point", before.life, fixture.connection, "missing-point");
   reject("desert", "to_garden", core::LifeId(before.life.value() + 1), fixture.connection,
@@ -642,6 +642,68 @@ void refused_attachment_restores_the_source() {
             source.players().find_account(fixture.account)->life == restored->life,
         "rollback retry repeated the handoff");
 }
+void crystal_rooms_are_private_and_released_after_projection() {
+  Fixture fixture;
+  auto& source = fixture.join("garden");
+  const auto before = *source.players().find_account(fixture.account);
+  const auto entered = fixture.router.transfer(fixture.account, fixture.connection, before.life,
+                                                "crystal_room", "", "crystal-enter");
+  check(entered.committed(), "the Garden can enter Crystal Room");
+  auto* first = fixture.router.world_for(fixture.account);
+  first->step(.0001);
+  check(first->map().map_id() == "crystal_room" &&
+            fixture.router.persistent_map(fixture.account) == "garden",
+        "private Crystal Room retains the Garden as the saved main map");
+  check(fixture.router.admin_world("crystal_room") == nullptr &&
+            fixture.router.admin_world("crystal_room:17") == nullptr &&
+            !fixture.router.restore_map(core::AccountId(99), "crystal_room:17"),
+        "a private route cannot be selected or mutated through a public route");
+  const core::AccountId other(18);
+  check(fixture.router.restore_map(other, "crystal_room"), "second account can enter its room");
+  auto* second = fixture.router.world_for(other);
+  second->enqueue_join(other, core::ConnectionId(24));
+  second->step(.0001);
+  check(first != second && first->id() != second->id() && &first->map() == &second->map(),
+        "Crystal rooms share immutable geometry while isolating simulation state");
+  check(!first->players().find_account(other) &&
+            !second->players().find_account(fixture.account),
+        "Crystal Room contains only its owner's player");
+  const auto first_npc = first->nearby_npc(fixture.account, world::MapObjectKind::crystal);
+  const auto second_npc = second->nearby_npc(other, world::MapObjectKind::crystal);
+  check(first_npc && second_npc && first_npc->id != second_npc->id &&
+            first_npc->rarity == world::Rarity::super && first_npc->invulnerable &&
+            (first_npc->position - core::Vec2{1536, 1536}).length() < 1e-9,
+        "each private room has its own invulnerable Super Crystal at the original point");
+  fixture.router.confirm_projection(fixture.account, *first);
+  const auto returned = fixture.router.transfer(
+      fixture.account, fixture.connection, first->players().find_account(fixture.account)->life,
+      "garden", "", "crystal-return");
+  check(returned.committed() && returned.source == "crystal_room",
+        "Crystal return records the resource identity");
+  fixture.router.step(.0001);
+  check(fixture.router.find_world("crystal_room:17") == first,
+        "return retains the private source until the destination baseline is consumed");
+  fixture.router.confirm_projection(fixture.account, source);
+  fixture.router.step(.0001);
+  check(!fixture.router.find_world("crystal_room:17") &&
+            fixture.router.world_for(other) == second,
+        "completed return reclaims only the departed account's private simulation");
+  fixture.router.reset_document(other, "garden");
+  fixture.router.step(.0001);
+  check(!fixture.router.find_world("crystal_room:18"),
+        "a document reset releases an abandoned private room");
+
+  Fixture refused;
+  auto& refused_source = refused.join("garden");
+  const auto rejected = refused.router.transfer(
+      refused.account, refused.connection, refused_source.players().find_account(refused.account)->life,
+      "crystal_room", "missing-point", "crystal-refused");
+  check(!rejected.committed(), "a missing Crystal Room landing is rejected");
+  refused.router.step(.0001);
+  check(!refused.router.find_world("crystal_room:17") &&
+            refused.router.world_for(refused.account) == &refused_source,
+        "a refused transfer does not retain an unowned private simulation");
+}
 }  // namespace
 
 int main() {
@@ -657,8 +719,9 @@ int main() {
     portal_charge_cancels_on_controller_loss_and_new_life();
     failure_and_reconnect_keep_one_authoritative_source();
     refused_attachment_restores_the_source();
+    crystal_rooms_are_private_and_released_after_projection();
     std::cout
-        << "W3 transfers: 8 map spawns, 21 named edges, 21 natural triggers, failures and reconnect passed\n";
+        << "World transfers: 9 map spawns, 24 edges, private Crystal rooms, failures and reconnect passed\n";
     return 0;
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

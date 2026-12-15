@@ -29,6 +29,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   std::uint8_t mob_state{};
   core::EntityId segment_leader;
   auto* brain = mob_brains_.find(id);
+  const auto* npc = npc_states_.find(id);
   const bool underground = value->status.burrow_until > elapsed_ ||
                            (brain ? brain->underground : value->mob == Mob::worm);
   if (brain) {
@@ -50,7 +51,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
     }
   }
   const auto ready = second_chance_ready_.find(value->owner);
-  const bool invulnerable = elapsed_ + 1e-9 < value->status.invulnerable_until;
+  const bool invulnerable =
+      value->kind == EntityKind::npc || elapsed_ + 1e-9 < value->status.invulnerable_until;
   const double second_chance_cooldown = value->kind == EntityKind::player &&
                                                 ready != second_chance_ready_.end() &&
                                                 talent.second_chance_seconds > 0
@@ -80,7 +82,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       rarity,
       value->owner_life,
       value->radius,
-      player && player->attack,
+      (player && player->attack) || value->map_object == MapObjectKind::titan,
       player && player->defend,
       value->map_object,
       invulnerable,
@@ -112,14 +114,16 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
                                         value->petal == Petal::mecha_missile && value->homing
                                     ? 1
                                     : 0),
-      player ? petal_rotation_speed(body->life) : 0,
+      player ? petal_rotation_speed(body->life) : npc ? npc->rotation_speed : 0,
       static_cast<std::uint8_t>((value->owner.valid() ? 1 : 0) |
                                 (value->mob == Mob::barrel && brain && brain->aura_open ? 2 : 0)),
       std::max(0.0, value->status.undead_until - elapsed_),
       value->status.undead_duration,
       unrevivable != unrevivable_until_.end() ? std::max(0.0, unrevivable->second - elapsed_) : 0,
       unrevivable_duration != unrevivable_duration_.end() ? unrevivable_duration->second : 0,
-      value->map_pickup};
+      value->map_pickup,
+      value->assembler_recipe,
+      value->npc_equipment};
 }
 
 std::vector<PetalStateView> WorldInstance::petal_states() const {
@@ -312,6 +316,10 @@ std::vector<core::EntityId> WorldInstance::interest_ids_impl(
     if (value->kind == EntityKind::petal || value->kind == EntityKind::projectile) {
       if (const auto* owner = players_.find_life(value->owner_life); owner && owner->body.valid()) {
         selected.push_back(owner->body);
+      } else if (const auto* source = profile(value->projectile_source);
+                 source && source->kind == EntityKind::npc &&
+                 store_.find(value->projectile_source)) {
+        selected.push_back(value->projectile_source);
       }
     }
   };

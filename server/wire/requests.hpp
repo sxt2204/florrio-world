@@ -85,11 +85,24 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
         break;
       case protocol::client_command::craft:  // f6511: selected material count, observed owned
                                              // count, descriptor.
+      case protocol::client_command::absorb:  // f5165: same material/count/descriptor shape.
         (void)reader.varuint();
         (void)reader.varuint();
         if (reader.varuint()) {
           (void)reader.u8();
         }
+        break;
+      case protocol::client_command::trade:         // f5235: selected descriptor.
+      case protocol::client_command::oracle_craft:  // f5213: selected descriptor.
+      case protocol::client_command::forge:         // f5309: selected descriptor.
+        if (reader.varuint()) {
+          (void)reader.u8();
+        }
+        break;
+      case protocol::client_command::assemble:  // f2322: recipe, rarity, repetitions.
+        (void)reader.u8();
+        (void)reader.varuint();
+        (void)reader.varuint();
         break;
       case protocol::client_command::select_loadout:  // f2055: select a saved loadout and its
                                                       // twenty descriptors.
