@@ -263,6 +263,10 @@ constexpr const char* migrations[] = {
     "UPDATE profiles SET equipment_slots=5+(SELECT count(*) FROM talents "
     "WHERE talents.account=profiles.account AND id BETWEEN 7 AND 11);",
 
+    // Version 26
+    "ALTER TABLE world_settings ADD COLUMN squad_level_limit INTEGER NOT NULL DEFAULT 20 "
+    "CHECK(typeof(squad_level_limit)='integer' AND squad_level_limit BETWEEN 0 AND 4294967295);",
+
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 
@@ -315,6 +319,7 @@ Guests::Guests(const std::filesystem::path& path) {
           db_);
     check(sqlite3_busy_timeout(db_, 250), db_);
     migrate(db_);
+    squad_level_limit_.store(world_settings().squad_level_limit, std::memory_order_relaxed);
   } catch (...) {
     sqlite3_close(db_);
     db_ = nullptr;

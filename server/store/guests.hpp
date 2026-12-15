@@ -4,6 +4,7 @@
 
 #include "core/talents.hpp"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -76,6 +77,7 @@ struct WorldSettings {
   bool allow_guests{true};
   std::uint32_t base_drop_multiplier{1};
   std::vector<InventoryEntry> bug_reward_pool;
+  std::uint32_t squad_level_limit{20};
 };
 
 struct AdminResult {
@@ -259,6 +261,9 @@ class Guests {
   [[nodiscard]] std::vector<AdminUser> admin_users() const;
   [[nodiscard]] StarterGrant starter_grant() const;
   [[nodiscard]] WorldSettings world_settings(bool include_reward_pool = false) const;
+  [[nodiscard]] std::uint32_t squad_level_limit() const {
+    return squad_level_limit_.load(std::memory_order_relaxed);
+  }
   AdminResult admin_update_user(const std::string& actor, const std::string& account,
                                 std::uint64_t version, const std::vector<InventoryEntry>& inventory,
                                 std::optional<std::uint32_t> level);
@@ -267,7 +272,8 @@ class Guests {
   AdminResult admin_update_settings(
       const std::string& actor, std::uint64_t version, bool allow_guests,
       std::int64_t base_drop_multiplier,
-      const std::optional<std::vector<InventoryEntry>>& reward_pool = std::nullopt);
+      const std::optional<std::vector<InventoryEntry>>& reward_pool = std::nullopt,
+      std::optional<std::int64_t> squad_level_limit = std::nullopt);
   [[nodiscard]] bool has_passkey(const std::string& token) const;
   [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
   bool add_passkey(const Passkey& credential);
@@ -361,6 +367,7 @@ class Guests {
  private:
   sqlite3* db_{};
   mutable std::mutex mutex_;
+  std::atomic<std::uint32_t> squad_level_limit_{20};
   std::uint64_t guild_revision_{};
   PickupResult pickup_locked(const std::string& token, const std::string& drop_key,
                              std::uint32_t type, int rarity, std::int64_t count,

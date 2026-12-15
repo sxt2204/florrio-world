@@ -269,6 +269,12 @@ world::WorldInstance* WorldRouter::find_world(std::string_view map) const {
   const auto found = worlds_.find(std::string(map));
   return found == worlds_.end() ? nullptr : found->second;
 }
+world::WorldInstance* WorldRouter::admin_world(const std::string& map) {
+  if (stepping_) {
+    throw std::logic_error("Administrative access during a simulation step");
+  }
+  return ensure_world(map);
+}
 world::WorldInstance* WorldRouter::ensure_world(const std::string& map) {
   if (auto* found = find_world(map)) {
     return found;

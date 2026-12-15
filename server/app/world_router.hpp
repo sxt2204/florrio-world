@@ -59,6 +59,8 @@ class WorldRouter {
   void register_map(std::shared_ptr<const world::GardenMap> map);
   void set_initializer(std::function<void(world::WorldInstance&)> initializer);
   [[nodiscard]] world::WorldInstance* find_world(std::string_view map) const;
+  // Administrative mutations run between simulation steps on the host thread.
+  [[nodiscard]] world::WorldInstance* admin_world(const std::string& map);
   [[nodiscard]] world::WorldInstance* world_for(core::AccountId account) const;
   [[nodiscard]] std::string persistent_map(core::AccountId account) const;
   [[nodiscard]] std::string selected_map(core::AccountId account) const;

@@ -419,7 +419,7 @@ bool Sessions::invite_squad(LogicalSession& state, const std::string& target) {
   }
   const auto level = world::level_from_experience(guests_.experience(state.identity));
   const auto target_level = world::level_from_experience(guests_.experience(target));
-  if (std::max(level, target_level) - std::min(level, target_level) > 20) {
+  if (std::max(level, target_level) - std::min(level, target_level) > guests_.squad_level_limit()) {
     social_notice(state, "Target is outside the squad level range.");
     return false;
   }
@@ -483,6 +483,13 @@ void Sessions::accept_squad(LogicalSession& state) {
     social_notice(state, "Target must be a nearby flower.");
     return;
   }
+  const auto level = world::level_from_experience(guests_.experience(state.identity));
+  const auto inviter_level = world::level_from_experience(guests_.experience(inviter->identity));
+  if (std::max(level, inviter_level) - std::min(level, inviter_level) > guests_.squad_level_limit()) {
+    squad_invites_.erase(invite);
+    social_notice(state, "Target is outside the squad level range.");
+    return;
+  }
   squad.members.push_back(state.identity);
   squad_members_[state.identity] = squad.id;
   squad_invites_.erase(invite);
@@ -498,6 +505,7 @@ void Sessions::match_squad(LogicalSession& state) {
       state.squad_auto_after > std::chrono::steady_clock::now() ||
       squad_members_.contains(state.identity) || squad_invites_.contains(state.identity)) return;
   const auto level = world::level_from_experience(guests_.experience(state.identity));
+  const auto level_limit = guests_.squad_level_limit();
   const auto blocked = guests_.blocked_accounts(state.identity);
   for (const auto& [identity, weak] : by_identity_) {
     auto candidate = weak.lock();
@@ -508,7 +516,7 @@ void Sessions::match_squad(LogicalSession& state) {
         !nearby(state, *candidate) || squad_invites_.contains(identity) ||
         std::find(blocked.begin(), blocked.end(), identity) != blocked.end()) continue;
     const auto other_level = world::level_from_experience(guests_.experience(identity));
-    if (std::max(level, other_level) - std::min(level, other_level) > 20) continue;
+    if (std::max(level, other_level) - std::min(level, other_level) > level_limit) continue;
     const auto other_blocks = guests_.blocked_accounts(identity);
     if (std::find(other_blocks.begin(), other_blocks.end(), state.identity) != other_blocks.end()) continue;
     auto membership = squad_members_.find(identity);

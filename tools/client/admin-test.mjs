@@ -45,11 +45,18 @@ async function clickNative(text) {
   );
   await observed.page.mouse.click(target.x, target.y, { delay: 80 });
 }
+async function editCount(kind, index, value) {
+  await adminPage.locator(`#${kind}-inventory .inventory-row`).nth(index).click();
+  await adminPage.locator('#item-count').fill(String(value));
+  await adminPage.locator('#item-save').click();
+}
+const inventoryCount = (kind, index) =>
+  adminPage.locator(`#${kind}-inventory .inventory-row`).nth(index).getAttribute('data-count');
 async function assertLayout() {
   const layout = await adminPage.evaluate(() => {
     const controls = [
       ...document.querySelectorAll(
-        '#user-editor input, #user-editor select, #user-editor button, #starter-view input, #starter-view select, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, #settings-view input, #settings-view button, .filters input',
+        '#user-editor input, #user-editor button, #starter-view input, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, #settings-view input, #settings-view button, #spawn-view input, #spawn-view button, #spawn-view select, #item-dialog input, #item-dialog button, .filters input',
       ),
     ];
     return {
@@ -137,6 +144,8 @@ try {
     (labels) => labels.some((label) => label.text === 'Lvl 1'),
     'Original level HUD',
   );
+  const gameViewport = observed.page.viewportSize();
+  await observed.page.mouse.move(gameViewport.width / 2, gameViewport.height / 2);
   const denied = await observed.context.newPage();
   await denied.goto(host.url + 'admin');
   await denied.getByText('当前账号没有管理员权限。', { exact: true }).waitFor();
@@ -292,8 +301,10 @@ try {
   }
 
   await adminPage.locator('#level').fill('5');
-  await adminPage.locator('#user-inventory .inventory-row').nth(0).locator('input').fill('2');
-  await adminPage.locator('#user-inventory .inventory-row').nth(1).locator('input').fill('7');
+  await editCount('user', 0, 2);
+  await editCount('user', 1, 7);
+  assert.equal(await adminPage.locator('#user-inventory select').count(), 0);
+  assert.equal(await adminPage.locator('#user-inventory .inventory-row').nth(1).locator('.game-icon-count').innerText(), '\u00d77');
   await adminPage.locator('#save-user').click();
   await adminPage.getByText('已保存，在线玩家已同步。', { exact: true }).waitFor();
   await until(
@@ -312,14 +323,14 @@ try {
     'admin form updates inventory, removes surplus equipment and updates native level without reconnecting',
   );
 
-  await adminPage.locator('#user-inventory .inventory-row').nth(1).locator('input').fill('8');
+  await editCount('user', 1, 8);
   withDatabase((db) =>
     db.prepare('UPDATE profiles SET version=version+1 WHERE account=?').run(player.token),
   );
   await adminPage.locator('#save-user').click();
   await adminPage.locator('#user-status.error').waitFor();
   assert.equal(
-    await adminPage.locator('#user-inventory .inventory-row').nth(1).locator('input').inputValue(),
+    await inventoryCount('user', 1),
     '8',
   );
   assert.equal(
@@ -333,7 +344,7 @@ try {
   );
   await adminPage.locator('#reload-user').click();
   await until(
-    () => adminPage.locator('#user-inventory .inventory-row').nth(1).locator('input').inputValue(),
+    () => inventoryCount('user', 1),
     (value) => value === '7',
     'Reload conflict',
   );
@@ -346,7 +357,7 @@ try {
   }
   await adminPage.locator('#starter-tab').click();
   await adminPage.locator('#starter-inventory .inventory-row').nth(1).waitFor();
-  await adminPage.locator('#starter-inventory .inventory-row').nth(1).locator('input').fill('4');
+  await editCount('starter', 1, 4);
   await adminPage.locator('#save-starter').click();
   await adminPage.getByText('全局初始花瓣已保存。', { exact: true }).waitFor();
   const fresh = await register('NewStarter');
@@ -365,6 +376,99 @@ try {
   await assertLayout();
   await adminPage.screenshot({ path: path.join(output, 'starter-desktop.png'), fullPage: true });
   checks.push('desktop and mobile controls fit; global starter form changes the next registration');
+
+  await adminPage.locator('#add-starter-item').click();
+  await adminPage.locator('#item-rarities').getByRole('button', { name: 'Super', exact: true }).click();
+  await adminPage.locator('#item-search').fill('Clover');
+  await adminPage.locator('#item-catalog [data-type="46"]').click();
+  assert.match(await adminPage.locator('#item-preview .game-icon-sprite').getAttribute('src'), /46_7\.svg$/);
+  for (const width of [1440, 390, 360]) {
+    await adminPage.setViewportSize({ width, height: 980 });
+    await assertLayout();
+    await adminPage.screenshot({ path: path.join(output, `petal-picker-${width}.png`), fullPage: true });
+  }
+  await adminPage.locator('#item-cancel').click();
+  await adminPage.locator('#add-starter-item').click();
+  await adminPage.locator('#item-catalog [data-type="5"]').click();
+  await adminPage.locator('#item-count').fill('2');
+  await adminPage.locator('#item-save').click();
+  assert.equal(await inventoryCount('starter', 1), '6');
+  await adminPage.locator('#starter-inventory .inventory-row').nth(1).click();
+  await adminPage.locator('#item-remove').click();
+  assert.equal(await adminPage.locator('#starter-inventory [data-type="5"]').count(), 0);
+  await adminPage.locator('#reload-starter').click();
+  await until(() => inventoryCount('starter', 1), (value) => value === '4', 'Reload icon inventory');
+  await until(() => adminPage.locator('#starter-inventory img').evaluateAll((images) =>
+    images.every((image) => image.complete && image.naturalWidth > 0)),
+  Boolean, 'Original game icons render locally');
+  checks.push('original rarity borders and variant sprites render; icon picker searches, cancels, merges quantities and removes items on desktop/mobile');
+
+  await adminPage.setViewportSize({ width: 1440, height: 980 });
+  await adminPage.locator('#spawn-tab').click();
+  await adminPage.locator('#spawn-map:not([disabled])').waitFor();
+  await adminPage.locator('#spawn-map').selectOption('garden');
+  await adminPage.locator('#spawn-fields:not([disabled])').waitFor();
+  const gardenMap = await (await fetch(host.url + 'world/admin/maps/garden', {
+    headers: { Authorization: 'Bearer ' + admin.token },
+  })).json();
+  await adminPage.locator('#choose-spawn-mob').click();
+  await adminPage.locator('#item-rarities').getByRole('button', { name: 'Unusual', exact: true }).click();
+  await adminPage.locator('#item-search').fill('#7');
+  await adminPage.locator('#item-catalog [data-type="7"]').click();
+  await adminPage.locator('#item-count').fill('3');
+  await adminPage.locator('#item-save').click();
+  assert.equal(await adminPage.locator('#spawn-mob .game-icon-count').innerText(), '\u00d73');
+  await adminPage.locator('#map-zoom-in').click();
+  await until(() => adminPage.locator('#map-scale').innerText(), (value) => value === '150%', 'Map zoom');
+  await adminPage.locator('#map-fit').click();
+  const mapCanvas = adminPage.locator('#spawn-canvas');
+  const rectangle = await mapCanvas.boundingBox();
+  const scale = Math.min(
+    (rectangle.width - 32) / (gardenMap.bounds.maxX - gardenMap.bounds.minX),
+    (rectangle.height - 32) / (gardenMap.bounds.maxY - gardenMap.bounds.minY),
+  );
+  const targetX = gardenMap.spawn.x + 200;
+  const targetY = gardenMap.spawn.y;
+  await mapCanvas.click({ position: {
+    x: rectangle.width / 2 + (targetX - (gardenMap.bounds.minX + gardenMap.bounds.maxX) / 2) * scale,
+    y: rectangle.height / 2 + (targetY - (gardenMap.bounds.minY + gardenMap.bounds.maxY) / 2) * scale,
+  } });
+  assert.ok(Math.abs(Number(await adminPage.locator('#spawn-x').inputValue()) - targetX) < 2 / scale);
+  await adminPage.locator('#spawn-x').fill(String(targetX));
+  await adminPage.locator('#spawn-y').fill(String(targetY));
+  const canvasColors = await mapCanvas.evaluate((canvas) => {
+    const bytes = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const colors = new Set();
+    for (let index = 0; index < bytes.length; index += 256)
+      colors.add(`${bytes[index]},${bytes[index + 1]},${bytes[index + 2]}`);
+    return colors.size;
+  });
+  assert.ok(canvasColors > 8, 'Actual map geometry and markers must render');
+  await adminPage.route('**/world/admin/spawn', (route) => route.fulfill({
+    status: 409, contentType: 'application/json', body: '{"error":"map-changed"}',
+  }), { times: 1 });
+  await adminPage.locator('#spawn-submit').click();
+  await adminPage.locator('#spawn-status.error').waitFor();
+  assert.equal(await adminPage.locator('#spawn-x').inputValue(), String(targetX));
+  await adminPage.locator('#spawn-submit').click();
+  await adminPage.getByText(/已在 .* 生成 3 \/ 3 个怪物/).waitFor();
+  await until(
+    () => readNativeUi(observed.page),
+    (labels) => labels.some((label) => label.text.includes('Soldier Ant')),
+    'Admin-spawned mob rendered by the original client',
+  );
+  await observed.page.screenshot({ path: path.join(output, 'spawn-native-client.png') });
+  for (const width of [1440, 390, 360]) {
+    await adminPage.setViewportSize({ width, height: 980 });
+    await assertLayout();
+    await adminPage.screenshot({ path: path.join(output, `spawn-${width}.png`), fullPage: true });
+  }
+  await adminPage.locator('#spawn-map').selectOption('pyramid');
+  await until(() => adminPage.locator('#spawn-map-name').innerText(), (name) => name === '金字塔', 'Actual Pyramid map');
+  assert.equal(await adminPage.locator('#spawn-x').inputValue(), '');
+  assert.ok(await adminPage.locator('#spawn-submit').isDisabled());
+  await adminPage.screenshot({ path: path.join(output, 'spawn-pyramid-mobile.png'), fullPage: true });
+  checks.push('map geometry renders; zoom, point selection, rarity/count choice, stale-map drafts, actual spawning and Pyramid switching work on desktop/mobile');
 
   await adminPage.locator('#notices-tab').click();
   assert.ok(await adminPage.locator('#send-notice').isDisabled());
@@ -434,6 +538,13 @@ try {
   await adminPage.locator('#settings-fields:not([disabled])').waitFor();
   assert.ok(await adminPage.locator('#allow-guests').isChecked());
   const multiplierInput = adminPage.locator('#base-drop-multiplier');
+  const squadLimit = adminPage.locator('#squad-level-limit');
+  assert.equal(await squadLimit.inputValue(), '20');
+  for (const invalid of ['', '-1', '1.5', '200']) {
+    await squadLimit.fill(invalid);
+    assert.equal(await squadLimit.evaluate((input) => input.checkValidity()), false);
+  }
+  await squadLimit.fill('7');
   assert.equal(await multiplierInput.inputValue(), '1');
   for (const invalid of ['', '0', '-1', '1.5', '4294967296']) {
     await multiplierInput.fill(invalid);
@@ -447,6 +558,7 @@ try {
   await adminPage.locator('#settings-status.error').waitFor();
   assert.equal(await adminPage.locator('#allow-guests').isChecked(), false);
   assert.equal(await multiplierInput.inputValue(), '5');
+  assert.equal(await squadLimit.inputValue(), '7');
   assert.equal(
     withDatabase((db) => db.prepare('SELECT allow_guests FROM world_settings').get().allow_guests),
     1,
@@ -465,11 +577,17 @@ try {
     'Reload guest policy conflict',
   );
   assert.equal(await multiplierInput.inputValue(), '1');
+  assert.equal(await squadLimit.inputValue(), '20');
   await adminPage.locator('#allow-guests').uncheck();
   await multiplierInput.fill('5');
+  await squadLimit.fill('7');
   await adminPage.locator('#save-settings').click();
   await adminPage.getByText('全局设置已保存。', { exact: true }).waitFor();
   assert.equal(await multiplierInput.inputValue(), '5');
+  assert.equal(
+    withDatabase((db) => db.prepare('SELECT squad_level_limit FROM world_settings').get().squad_level_limit),
+    7,
+  );
   assert.equal(
     withDatabase(
       (db) =>

@@ -807,6 +807,71 @@ void automatic_squads(const std::filesystem::path& path) {
     }
   }
 }
+void configurable_squad_levels(const std::filesystem::path& path) {
+  for (const bool automatic : {false, true}) {
+    const auto database = path.string() + (automatic ? ".automatic" : ".manual");
+    florr::store::Guests guests(database);
+    app::Sessions sessions(guests);
+    auto alice = named(sessions, guests, "Alice", 0);
+    auto bob = named(sessions, guests, "Bobby",
+        static_cast<std::uint32_t>(core::level_experience_thresholds[2]));
+    sqlite3* control{};
+    require(sqlite3_open(database.c_str(), &control) == SQLITE_OK, "Cannot open squad settings fixture");
+    const auto promoted = sqlite3_exec(control, "UPDATE guests SET is_admin=1",
+                                      nullptr, nullptr, nullptr);
+    sqlite3_close(control);
+    require(promoted == SQLITE_OK, "Cannot promote squad settings fixture");
+    const auto limit = [&](std::int64_t value) {
+      require(guests.admin_update_settings(alice->identity, guests.world_settings().version,
+                                           true, 1, std::nullopt, value).committed,
+              "Cannot update squad level policy");
+    };
+    alice->control(client_command::ready, {1});
+    bob->control(client_command::ready, {1});
+    if (automatic) {
+      limit(0);
+      wire::PlayerSettings settings;
+      settings.auto_join_squads = true;
+      alice->settings(settings);
+      bob->settings(settings);
+      clear({alice.get(), bob.get()});
+      alice->chat("different-levels-rejected", 1);
+      drain({alice.get(), bob.get()});
+      require(!bob->consumer.has("different-levels-rejected") &&
+                  alice->consumer.has("Not in a squad"),
+              "Automatic matching must use the configured limit instead of the previous default");
+      limit(2);
+      clear({alice.get(), bob.get()});
+      alice->chat("live-policy-matched", 1);
+      drain({alice.get(), bob.get()});
+      require(bob->consumer.has("live-policy-matched"),
+              "Increasing the live policy must enable eligible automatic squads without reconnecting");
+    } else {
+      alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+      drain({alice.get(), bob.get()});
+      require(bob->consumer.has("invited you"), "Cannot create pending squad invitation");
+      limit(1);
+      clear({alice.get(), bob.get()});
+      bob->control(client_command::squad_accept);
+      drain({alice.get(), bob.get()});
+      require(bob->consumer.has("outside the squad level range"),
+              "Accepting a pending invite must recheck the current administrator policy");
+      alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+      drain({alice.get(), bob.get()});
+      require(alice->consumer.has("outside the squad level range"),
+              "New invitations must use the configured level difference");
+      limit(2);
+      clear({alice.get(), bob.get()});
+      alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+      bob->control(client_command::squad_accept);
+      clear({alice.get(), bob.get()});
+      alice->chat("configured-invitation-joined", 1);
+      drain({alice.get(), bob.get()});
+      require(bob->consumer.has("configured-invitation-joined"),
+              "The configured level boundary must permit explicit invitations and acceptance");
+    }
+  }
+}
 void cross_map_channels(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
@@ -1302,6 +1367,7 @@ int main() {
     pooled_handoff(temporary.path / "handoff.sqlite");
     replaced_document(temporary.path / "replacement.sqlite");
     automatic_squads(temporary.path / "automatic.sqlite");
+    configurable_squad_levels(temporary.path / "configured-levels.sqlite");
     cross_map_channels(temporary.path / "maps.sqlite");
     guild_tag_cache_invalidation(temporary.path / "guild-tags.sqlite");
     distant_guild_members(temporary.path / "guild-minimap.sqlite");

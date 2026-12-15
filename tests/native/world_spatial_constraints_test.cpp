@@ -92,6 +92,43 @@ void navigation() {
   check(!level.reachable({-50, 100}), "outside map is unreachable");
 }
 
+void administrative_spawning() {
+  auto instance = world();
+  const auto before = instance->visible_entities().size();
+  const auto points = instance->spawn_mobs_at(w::Mob::ant_soldier, w::Rarity::rare, {400, 300}, 8);
+  check(points.size() == 8, "administrative spawn must create the requested mob count");
+  check(points.front() == core::Vec2{400, 300}, "first administrative mob must use the chosen point");
+  check(instance->visible_entities().size() == before + 8, "spawn must enter the live entity store");
+  for (const auto& entity : instance->visible_entities()) {
+    if (entity.kind != w::EntityKind::mob) continue;
+    check(entity.mob == w::Mob::ant_soldier && entity.rarity == w::Rarity::rare,
+          "administrative spawn must preserve the requested kind and rarity");
+    check(entity.health == catalog()->mob(w::Mob::ant_soldier).rarities[w::Rarity::rare]->health,
+          "administrative mob must use catalog health");
+  }
+  check_geometry(*instance);
+  const auto populated = instance->visible_entities().size();
+  for (const auto point : {core::Vec2{710, 500}, core::Vec2{800, 500}, core::Vec2{-50, 100}}) {
+    bool rejected = false;
+    try {
+      (void)instance->spawn_mobs_at(w::Mob::ant_soldier, w::Rarity::common, point, 1);
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check(rejected, "administrative spawn must reject walls, sealed pockets and map boundaries");
+  }
+  for (const std::size_t count : {0u, 101u}) {
+    bool rejected = false;
+    try {
+      (void)instance->spawn_mobs_at(w::Mob::ant_soldier, w::Rarity::common, {400, 300}, count);
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check(rejected, "administrative spawn must bound each batch");
+  }
+  check(instance->visible_entities().size() == populated, "invalid spawns must not create entities");
+}
+
 void crowds_and_walls() {
   auto instance = world();
   const auto* owner = instance->players().find_account(core::AccountId(1));
@@ -776,6 +813,7 @@ void wearables() {
 int main() {
   try {
     navigation();
+    administrative_spawning();
     shortcuts_are_flower_only();
     recorded_flower_movement();
     crowds_and_walls();

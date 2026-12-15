@@ -188,7 +188,7 @@ void migration(const std::filesystem::path& path) {
                 guests.register_account("NewAccount", "example-password").success &&
                 guests.world_settings().allow_guests &&
                 guests.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 25 &&
+                scalar(path, "PRAGMA user_version") == 26 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
             "Schema 14 migration must preserve existing accounts without inventing passwords");
   }
@@ -238,6 +238,7 @@ void drop_settings_migration(const std::filesystem::path& path) {
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
+      "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
       "ALTER TABLE world_settings DROP COLUMN base_drop_multiplier;"
       "DELETE FROM schema_migrations WHERE version>=18; PRAGMA user_version=17;");
   {
@@ -245,7 +246,7 @@ void drop_settings_migration(const std::filesystem::path& path) {
     require(migrated.has_account(account) && migrated.is_admin(account) &&
                 migrated.world_settings().version == 1 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 25 &&
+                scalar(path, "PRAGMA user_version") == 26 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
             "Schema 17 upgrades must default to 1x and preserve policy, version and accounts");
     require(migrated.admin_update_settings(account, 1, false, 4294967295LL).committed &&
@@ -258,6 +259,68 @@ void drop_settings_migration(const std::filesystem::path& path) {
               reopened.world_settings().version == 3 && !reopened.world_settings().allow_guests &&
               scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
           "Drop settings must persist across an idempotent reopen");
+}
+void squad_settings_migration(const std::filesystem::path& path) {
+  std::string account;
+  {
+    florr::store::Guests guests(path);
+    account = guests.identify("").token;
+    require(guests.world_settings().squad_level_limit == 20 && guests.squad_level_limit() == 20 &&
+                guests.admin_update_settings(account, 0, true, 1, std::nullopt, 7).error ==
+                    "admin-required",
+            "Squad settings must retain the previous twenty-level default and require an administrator");
+    execute(path, "UPDATE guests SET is_admin=1");
+    require(guests.admin_update_settings(account, 0, false, 5, std::nullopt, 7).committed &&
+                guests.world_settings().squad_level_limit == 7 && guests.squad_level_limit() == 7 &&
+                guests.admin_update_settings(account, 0, true, 1, std::nullopt, 0).error ==
+                    "version-conflict" &&
+                guests.squad_level_limit() == 7,
+            "Squad settings and their simulation cache must change only after a versioned commit");
+    for (const std::int64_t invalid : {-1LL, 200LL, 4294967296LL}) {
+      require(guests.admin_update_settings(account, 1, true, 1, std::nullopt, invalid).error ==
+                  "invalid-squad-level-limit" &&
+                  guests.world_settings().version == 1 && guests.squad_level_limit() == 7 &&
+                  !guests.world_settings().allow_guests,
+              "Invalid level differences must preserve all settings and the simulation cache");
+    }
+    require(guests.admin_update_settings(account, 1, false, 5, std::nullopt, 0).committed &&
+                guests.squad_level_limit() == 0 &&
+                guests.admin_update_settings(account, 2, false, 5).committed &&
+                guests.world_settings().squad_level_limit == 0,
+            "Zero must allow same-level squads and omitted updates must preserve the chosen limit");
+    for (const auto* invalid : {"-1", "1.5", "NULL", "4294967296"}) {
+      bool rejected{};
+      try {
+        execute(path, (std::string("UPDATE world_settings SET squad_level_limit=") + invalid).c_str());
+      } catch (const std::runtime_error&) {
+        rejected = true;
+      }
+      require(rejected && guests.world_settings().squad_level_limit == 0,
+              "The database must reject negative, fractional and overflowing squad level limits");
+    }
+  }
+  {
+    florr::store::Guests reopened(path);
+    require(reopened.squad_level_limit() == 0 && reopened.world_settings().squad_level_limit == 0,
+            "The simulation cache must restore the durable limit when the host restarts");
+  }
+  execute(path, "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
+                "DELETE FROM schema_migrations WHERE version=26; PRAGMA user_version=25;");
+  {
+    florr::store::Guests migrated(path);
+    require(migrated.has_account(account) && migrated.squad_level_limit() == 20 &&
+                migrated.world_settings().squad_level_limit == 20 &&
+                migrated.world_settings().version == 3 && !migrated.world_settings().allow_guests &&
+                migrated.world_settings().base_drop_multiplier == 5 &&
+                scalar(path, "PRAGMA user_version") == 26 &&
+                scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=26") == 1 &&
+                migrated.admin_update_settings(account, 3, false, 5, std::nullopt, 199).committed,
+            "Schema 25 migration must seed the old limit and preserve policy, version and accounts");
+  }
+  florr::store::Guests reopened(path);
+  require(reopened.squad_level_limit() == 199 &&
+              scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=26") == 1,
+          "The maximum usable level difference must persist across an idempotent reopen");
 }
 void routes(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
@@ -307,6 +370,7 @@ int main() {
     concurrent_registration(temporary.path / "race.sqlite");
     migration(temporary.path / "migration.sqlite");
     drop_settings_migration(temporary.path / "drop-settings.sqlite");
+    squad_settings_migration(temporary.path / "squad-settings.sqlite");
     routes(temporary.path / "routes.sqlite");
     std::cout << "Account registration, passwords, token lookup and migration passed\n";
   } catch (const std::exception& error) {

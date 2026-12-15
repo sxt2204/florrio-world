@@ -245,7 +245,7 @@ StarterGrant Guests::starter_grant() const {
 
 WorldSettings Guests::world_settings(bool include_reward_pool) const {
   std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier "
+  Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier,squad_level_limit "
                        "FROM world_settings WHERE id=1");
   if (query.step() != SQLITE_ROW) {
     throw std::runtime_error("Missing world settings");
@@ -253,7 +253,8 @@ WorldSettings Guests::world_settings(bool include_reward_pool) const {
   WorldSettings result{static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 0)),
                        sqlite3_column_int(query.value, 1) != 0,
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 2)),
-                       {}};
+                       {},
+                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 3))};
   if (include_reward_pool) {
     Statement pool(db_, "SELECT type,rarity FROM bug_reward_pool ORDER BY type,rarity");
     while (pool.step() == SQLITE_ROW) {
@@ -268,7 +269,8 @@ WorldSettings Guests::world_settings(bool include_reward_pool) const {
 AdminResult
 Guests::admin_update_settings(const std::string& actor, std::uint64_t version, bool allow_guests,
                               std::int64_t base_drop_multiplier,
-                              const std::optional<std::vector<InventoryEntry>>& reward_pool) {
+                              const std::optional<std::vector<InventoryEntry>>& reward_pool,
+                              std::optional<std::int64_t> squad_level_limit) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   if (!administrator(db_, actor)) {
@@ -278,6 +280,11 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
       base_drop_multiplier > std::numeric_limits<std::uint32_t>::max()) {
     return {false, "invalid-drop-multiplier"};
   }
+  if (squad_level_limit &&
+      (*squad_level_limit < 0 ||
+       *squad_level_limit >= static_cast<std::int64_t>(core::level_experience_thresholds.size()))) {
+    return {false, "invalid-squad-level-limit"};
+  }
   if (reward_pool && (reward_pool->size() > 1180 || !valid_admin_inventory(*reward_pool) ||
                       std::any_of(reward_pool->begin(), reward_pool->end(),
                                   [](const auto& item) { return item.count != 1; }))) {
@@ -285,9 +292,11 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
   }
   run(db_,
       "UPDATE world_settings SET allow_guests=?1,base_drop_multiplier=?2,"
+      "squad_level_limit=CASE WHEN ?4<0 THEN squad_level_limit ELSE ?4 END,"
       "version=version+1 WHERE id=1 "
       "AND version=?3 AND version<9223372036854775807",
-      allow_guests, base_drop_multiplier, static_cast<std::int64_t>(version));
+      allow_guests, base_drop_multiplier, static_cast<std::int64_t>(version),
+      squad_level_limit.value_or(-1));
   if (sqlite3_changes(db_) != 1) {
     return {false, "version-conflict"};
   }
@@ -298,6 +307,10 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
     }
   }
   transaction.commit();
+  if (squad_level_limit) {
+    squad_level_limit_.store(static_cast<std::uint32_t>(*squad_level_limit),
+                             std::memory_order_relaxed);
+  }
   return {true, {}};
 }
 

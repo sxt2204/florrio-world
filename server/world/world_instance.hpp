@@ -262,6 +262,8 @@ class WorldInstance {
                                                                   double radius) const;
   [[nodiscard]] const EntityProfile* profile(core::EntityId id) const;
   [[nodiscard]] EntityProfile* profile(core::EntityId id);
+  [[nodiscard]] std::vector<core::Vec2> spawn_mobs_at(Mob kind, Rarity rarity,
+                                                    core::Vec2 position, std::size_t count);
 
   // Fixture helpers use the same bodies and combat pipeline as the production
   // world. Only the development host exposes them to external callers.

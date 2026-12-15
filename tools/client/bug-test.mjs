@@ -153,8 +153,8 @@ try {
   await settings.locator('#settings-tab').click();
   await settings.locator('#save-settings').waitFor();
   await settings.locator('#add-reward-item').click();
-  await settings.locator('#settings-inventory select[aria-label="花瓣"]').selectOption('5');
-  await settings.locator('#settings-inventory select[aria-label="稀有度"]').selectOption('0');
+  await settings.locator('#item-catalog .game-icon[data-type="5"]').click();
+  await settings.locator('#item-save').click();
   const catalog = await (await fetch(host.url + 'world/admin/catalog', {
     headers: { Authorization: 'Bearer ' + admin.token },
   })).json();
@@ -164,7 +164,7 @@ try {
   await text(settings, '#settings-status', '已保存');
   await settings.locator('#reload-settings').click();
   await settings.locator('#settings-inventory .inventory-row').waitFor();
-  assert.equal(await settings.locator('#settings-inventory select[aria-label="花瓣"]').inputValue(), '5');
+  assert.equal(await settings.locator('#settings-inventory .game-icon').getAttribute('data-type'), '5');
   for (const width of [320, 390, 800, 1440]) {
     await settings.setViewportSize({ width, height: 1000 });
     await layout(settings);

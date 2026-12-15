@@ -56,6 +56,9 @@ export async function startWorldHost({
     ['/admin.html', 'admin.html', 'text/html; charset=utf-8'],
     ['/admin.js', 'admin.js', 'text/javascript; charset=utf-8'],
     ['/admin.css', 'admin.css', 'text/css; charset=utf-8'],
+    ['/admin-map.js', 'admin-map.js', 'text/javascript; charset=utf-8'],
+    ['/game-icons.js', 'game-icons.js', 'text/javascript; charset=utf-8'],
+    ['/game-icons.css', 'game-icons.css', 'text/css; charset=utf-8'],
     ['/report-bug', 'report-bug.html', 'text/html; charset=utf-8'],
     ['/report-bug/', 'report-bug.html', 'text/html; charset=utf-8'],
     ['/report-bug.html', 'report-bug.html', 'text/html; charset=utf-8'],
@@ -63,6 +66,15 @@ export async function startWorldHost({
     ['/report-bug.css', 'report-bug.css', 'text/css; charset=utf-8'],
   ]) {
     resources.set(route, { path: 'web/' + file, contentType });
+  }
+  const icons = JSON.parse(await readFile(path.join(root, 'web/assets/catalog/manifest.json'), 'utf8'));
+  resources.set('/assets/catalog/manifest.json', {
+    path: 'web/assets/catalog/manifest.json', contentType: 'application/json',
+  });
+  for (const file of icons.files) {
+    resources.set('/assets/catalog/' + file.path, {
+      path: 'web/assets/catalog/' + file.path, contentType: 'image/svg+xml', sha256: file.sha256,
+    });
   }
   const adapted = staticOnly ? null : adaptClient();
   const networkFixture = transport === undefined ? null : createNetworkFixture(transport);
@@ -174,6 +186,10 @@ export async function startWorldHost({
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
       };
+      if (route.startsWith('/assets/catalog/') && resource.sha256) {
+        headers['Cache-Control'] = 'public, max-age=86400';
+        headers.ETag = `"${resource.sha256}"`;
+      }
       if (route === '/client.wasm') {
         const etag = `"${resource.sha256}"`;
         headers['Cache-Control'] = 'public, max-age=0, must-revalidate';
@@ -230,6 +246,10 @@ export async function startWorldHost({
       if (!request.headers.host) throw new Error('Missing Host');
       origin = new URL(`http://${request.headers.host}`).origin;
     } catch {
+      fail('403 Forbidden');
+      return;
+    }
+    if (request.headers.origin !== origin) {
       fail('403 Forbidden');
       return;
     }

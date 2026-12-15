@@ -1,3 +1,5 @@
+import { gameIcon, loadGameIcons, rarities } from './game-icons.js';
+
 const $ = (id) => document.getElementById(id);
 const statuses = {
   open: '待处理',
@@ -236,17 +238,15 @@ function reportNode(bug) {
     element('p', bug.description, 'description'),
   );
   if (bug.reward) {
-    const rarities = [
-      'Common', 'Unusual', 'Rare', 'Epic', 'Legendary',
-      'Mythic', 'Ultra', 'Super', 'Eternal', 'Unique',
-    ];
-    article.append(
+    const reward = element('div', '', 'reward');
+    reward.append(
+      gameIcon('petals', bug.reward, bug.reward, { interactive: false }),
       element(
         'p',
         `已发放奖励：${rarities[bug.reward.rarity]} ${bug.reward.name} × ${bug.reward.count} · ${date(bug.reward.grantedAt)}`,
-        'reward',
       ),
     );
+    article.append(reward);
   }
   if (identity?.isAdmin) {
     const controls = element('fieldset', '', 'moderation');
@@ -439,5 +439,5 @@ $('status-filter').addEventListener('change', () => loadReports());
 window.addEventListener('storage', (event) => {
   if (event.key === 'cp6_player_id') void loadIdentity().then(() => loadReports());
 });
-await loadIdentity();
+await Promise.all([loadIdentity(), loadGameIcons()]);
 await loadReports();

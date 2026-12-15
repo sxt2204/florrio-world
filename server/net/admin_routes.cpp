@@ -1,10 +1,15 @@
 #include "net/admin_routes.hpp"
 
+#include "app/world_router.hpp"
 #include "core/json.hpp"
 #include "core/level_stats.hpp"
+#include "world/rarity_radius.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <limits>
+#include <map>
+#include <stdexcept>
 
 namespace florr::net {
 namespace {
@@ -73,6 +78,128 @@ std::vector<store::InventoryEntry> inventory_of(const core::JsonValue& value,
   return result;
 }
 
+void append_coordinate(std::string& result, double value) {
+  char buffer[64];
+  const auto [end, error] = std::to_chars(buffer, buffer + sizeof(buffer), value);
+  if (error != std::errc{}) throw std::logic_error("Cannot serialize map coordinate");
+  result.append(buffer, static_cast<std::size_t>(end - buffer));
+}
+
+std::string point_json(core::Vec2 point) {
+  std::string result = "{\"x\":";
+  append_coordinate(result, point.x);
+  result += ",\"y\":";
+  append_coordinate(result, point.y);
+  result += '}';
+  return result;
+}
+
+std::string mobs_json(const world::WorldCatalog& catalog) {
+  std::string result = "[";
+  for (const auto& mob : catalog.mobs()) {
+    if (mob.role == world::MobRole::segment ||
+        std::none_of(world::rarity_registry.begin(), world::rarity_registry.end(),
+                     [&](const auto& rarity) { return mob.rarities[rarity.kind].has_value(); })) {
+      continue;
+    }
+    if (result.back() != '[') result += ',';
+    result += "{\"type\":" + std::to_string(world::client_mob(mob.kind)) +
+              ",\"name\":" + core::quote_json(mob.name) + ",\"rarities\":[";
+    for (const auto& rarity : world::rarity_registry) {
+      if (!mob.rarities[rarity.kind]) continue;
+      if (result.back() != '[') result += ',';
+      result += std::to_string(rarity.client_id);
+    }
+    result += "]}";
+  }
+  return result + "]";
+}
+
+std::string map_revision(const world::WorldInstance& instance) {
+  return std::to_string(instance.id().value()) + ":" + std::to_string(instance.map_revision());
+}
+
+world::WorldInstance* admin_world(app::Sessions& sessions, const std::string& id) {
+  if (auto* router = sessions.router()) return router->admin_world(id);
+  auto* instance = sessions.world();
+  return instance && instance->map().map_id() == id ? instance : nullptr;
+}
+
+std::string map_summary(std::string_view id, const world::WorldInstance* instance) {
+  return "{\"id\":" + core::quote_json(id) + ",\"name\":" + core::quote_json(id) +
+         ",\"instance\":" + (instance ? std::to_string(instance->id().value()) : "null") +
+         ",\"revision\":" +
+         (instance ? core::quote_json(map_revision(*instance)) : "null") + "}";
+}
+
+std::string maps_json(const app::Sessions& sessions) {
+  std::map<std::string, const world::WorldInstance*> maps;
+  if (const auto* router = sessions.router()) {
+    for (const auto& [id, resource] : router->maps()) maps.emplace(id, nullptr);
+    for (const auto& [id, instance] : router->worlds()) maps[id] = instance;
+  } else if (const auto* instance = sessions.world()) {
+    maps.emplace(instance->map().map_id(), instance);
+  }
+  std::string result = "{\"maxSpawnCount\":100,\"maps\":[";
+  for (const auto& [id, instance] : maps) {
+    if (result.back() != '[') result += ',';
+    result += map_summary(id, instance);
+  }
+  return result + "]}";
+}
+
+std::string map_json(std::string_view id, const world::WorldInstance& instance) {
+  auto result = map_summary(id, &instance);
+  result.pop_back();
+  const auto& map = instance.map();
+  const auto& bounds = map.bounds();
+  const auto vertex_count = [&] {
+    std::size_t count = 0;
+    for (const auto& shape : map.collision_shapes()) count += shape.points.size();
+    return count;
+  }();
+  result.reserve(vertex_count * 32 + 4096);
+  result += ",\"pyramidSeed\":" + std::to_string(map.pyramid_seed()) +
+            ",\"width\":" + std::to_string(map.width()) +
+            ",\"height\":" + std::to_string(map.height()) +
+            ",\"tileSize\":" + std::to_string(map.tile_size()) +
+            ",\"resource\":" + core::quote_json("/static/maps/" + map.map_id() + ".tmj") +
+            ",\"bounds\":{\"minX\":" + std::to_string(bounds.min_x) +
+            ",\"minY\":" + std::to_string(bounds.min_y) +
+            ",\"maxX\":" + std::to_string(bounds.max_x) +
+            ",\"maxY\":" + std::to_string(bounds.max_y) + "},\"spawn\":" +
+            point_json(map.spawn_point()) + ",\"walls\":[";
+  for (const auto& shape : map.collision_shapes()) {
+    if (result.back() != '[') result += ',';
+    result += '[';
+    for (const auto point : shape.points) {
+      if (result.back() != '[') result += ',';
+      result += '[';
+      append_coordinate(result, point.x);
+      result += ',';
+      append_coordinate(result, point.y);
+      result += ']';
+    }
+    result += ']';
+  }
+  result += "],\"checkpoints\":[";
+  for (const auto& checkpoint : map.checkpoints()) {
+    if (result.back() != '[') result += ',';
+    auto value = point_json(checkpoint.center);
+    value.pop_back();
+    result += value + ",\"level\":" + std::to_string(checkpoint.level) + "}";
+  }
+  result += "],\"warps\":[";
+  for (const auto& warp : map.warps()) {
+    if (result.back() != '[') result += ',';
+    auto value = point_json(warp.position);
+    value.pop_back();
+    result += value + ",\"map\":" + core::quote_json(warp.map) +
+              ",\"name\":" + core::quote_json(warp.name) + "}";
+  }
+  return result + "]}";
+}
+
 }  // namespace
 
 bool is_admin_route(std::string_view target) {
@@ -100,11 +227,21 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     return method == "GET" ? AccountResponse{200, performance()} : error(405, "method-not-allowed");
   }
   if (method == "GET") {
+    if (route == "/world/admin/maps") {
+      return {200, maps_json(sessions)};
+    }
+    constexpr std::string_view map_prefix = "/world/admin/maps/";
+    if (route.starts_with(map_prefix)) {
+      const std::string id(route.substr(map_prefix.size()));
+      auto* instance = admin_world(sessions, id);
+      return instance ? AccountResponse{200, map_json(id, *instance)} : error(404, "unknown-map");
+    }
     if (route == "/world/admin/settings") {
       const auto settings = guests.world_settings(true);
       return {200, "{\"version\":" + core::quote_json(std::to_string(settings.version)) +
                        ",\"allowGuests\":" + (settings.allow_guests ? "true" : "false") +
                        ",\"baseDropMultiplier\":" + std::to_string(settings.base_drop_multiplier) +
+                       ",\"squadLevelLimit\":" + std::to_string(settings.squad_level_limit) +
                        ",\"bugRewardPool\":" + inventory_json(settings.bug_reward_pool) + "}"};
     }
     if (route == "/world/admin/users") {
@@ -143,7 +280,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
         }
         result += "]}";
       }
-      return {200, result + "]}"};
+      return {200, result + "],\"mobs\":" + mobs_json(catalog) + "}"};
     }
     constexpr std::string_view prefix = "/world/admin/users/";
     if (route.starts_with(prefix)) {
@@ -161,7 +298,8 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     return error(404, "unknown-route");
   }
   const bool notice = route == "/world/admin/notices" && method == "POST";
-  if (method != "PATCH" && method != "PUT" && !notice) {
+  const bool spawn = route == "/world/admin/spawn" && method == "POST";
+  if (method != "PATCH" && method != "PUT" && !notice && !spawn) {
     return error(405, "method-not-allowed");
   }
   if (auto failure = validate_json_body(body, content_type, 131072)) {
@@ -169,6 +307,43 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
   }
   try {
     const auto input = core::parse_json(body);
+    if (spawn) {
+      const auto& map_id = input.at("map").as_string();
+      const auto& revision = input.at("revision").as_string();
+      const auto kind = world::mob_from_client(input.at("type").as_integer());
+      const auto rarity = world::rarity_from_client(input.at("rarity").as_integer());
+      const auto count = input.at("count").as_integer();
+      const core::Vec2 position{input.at("x").as_number(), input.at("y").as_number()};
+      const auto* definition = kind ? catalog.find_mob(*kind) : nullptr;
+      if (map_id.empty() || map_id.size() > 128 || !definition || !rarity ||
+          definition->role == world::MobRole::segment || !definition->rarities[*rarity] ||
+          count < 1 || count > 100 || !position.finite()) {
+        return error(400, "invalid-spawn");
+      }
+      auto* instance = admin_world(sessions, map_id);
+      if (!instance) return error(404, "unknown-map");
+      if (revision != map_revision(*instance) || instance->pyramid_changing()) {
+        return error(409, "map-changed");
+      }
+      const double clearance =
+          world::radius_for_rarity(definition->simulation_radius_max, *rarity);
+      if (instance->map().mob_blocked(position, clearance) ||
+          !instance->map().reachable(position, clearance)) {
+        return error(400, "invalid-spawn-point");
+      }
+      const auto positions = instance->spawn_mobs_at(*kind, *rarity, position, count);
+      if (positions.empty()) return error(409, "spawn-capacity");
+      std::string result = "{\"spawned\":" + std::to_string(positions.size()) +
+                           ",\"requested\":" + std::to_string(count) +
+                           ",\"map\":" + core::quote_json(map_id) +
+                           ",\"revision\":" + core::quote_json(map_revision(*instance)) +
+                           ",\"positions\":[";
+      for (const auto point : positions) {
+        if (result.back() != '[') result += ',';
+        result += point_json(point);
+      }
+      return {200, result + "]}"};
+    }
     if (notice) {
       const auto& message = input.at("message").as_string();
       const auto& color = input.at("color").as_string();
@@ -193,10 +368,12 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     const auto version = version_of(input);
     if (route == "/world/admin/settings" && method == "PUT") {
       const auto* pool = input.find("bugRewardPool");
+      const auto* squad_limit = input.find("squadLevelLimit");
       return mutation_result(guests.admin_update_settings(
           actor, version, input.at("allowGuests").as_bool(),
           input.at("baseDropMultiplier").as_integer(),
-          pool ? std::optional(inventory_of(*pool, catalog)) : std::nullopt));
+          pool ? std::optional(inventory_of(*pool, catalog)) : std::nullopt,
+          squad_limit ? std::optional(squad_limit->as_integer()) : std::nullopt));
     }
     if (route == "/world/admin/starter-grant" && method == "PUT") {
       return mutation_result(guests.admin_update_starter(

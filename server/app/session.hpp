@@ -205,6 +205,7 @@ class Sessions {
       : guests_(guests), rules_version_(std::move(rules_version)), world_(world), router_(router),
         passkeys_(std::move(passkeys)), clock_(clock) {}
   [[nodiscard]] world::WorldInstance* world() const { return world_; }
+  [[nodiscard]] WorldRouter* router() const { return router_; }
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
   bool commit_checkpoint(core::AccountId account, const world::CheckpointProgress& progress);

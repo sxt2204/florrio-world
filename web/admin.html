@@ -7,6 +7,7 @@
     <title>florr.io · 管理</title>
     <link rel="icon" href="/favicon-32x32.png" />
     <link rel="stylesheet" href="/admin.css" />
+    <link rel="stylesheet" href="/game-icons.css" />
     <script src="/admin.js" type="module"></script>
   </head>
   <body>
@@ -47,6 +48,7 @@
         <nav class="tabs" aria-label="管理视图">
           <button id="users-tab" type="button" aria-pressed="true">用户</button>
           <button id="starter-tab" type="button" aria-pressed="false">初始花瓣</button>
+          <button id="spawn-tab" type="button" aria-pressed="false">刷怪</button>
           <button id="notices-tab" type="button" aria-pressed="false">系统通知</button>
           <button id="settings-tab" type="button" aria-pressed="false">全局设置</button>
           <button id="performance-tab" type="button" aria-pressed="false">性能</button>
@@ -213,6 +215,20 @@
                   required
                 />
               </div>
+              <div class="level-row">
+                <label for="squad-level-limit">组队等级限制</label>
+                <input
+                  id="squad-level-limit"
+                  type="number"
+                  min="0"
+                  max="199"
+                  step="1"
+                  value="20"
+                  required
+                  aria-describedby="squad-level-description"
+                />
+                <span id="squad-level-description" class="muted">队员之间允许的最大等级差</span>
+              </div>
               <div class="inventory-heading">
                 <h3>奖励花瓣集合</h3>
                 <button
@@ -222,7 +238,7 @@
                   title="添加奖励花瓣"
                 >+</button>
               </div>
-              <div id="settings-inventory"></div>
+              <div id="settings-inventory" class="inventory"></div>
               <div class="save-row">
                 <span id="settings-dirty" class="muted"></span>
                 <button id="reload-settings" type="button">重新载入</button>
@@ -231,6 +247,51 @@
             </fieldset>
           </form>
           <p id="settings-status" class="message" role="status" hidden></p>
+        </section>
+        <section id="spawn-view" hidden>
+          <div class="section-heading">
+            <h2>刷怪</h2>
+            <span id="spawn-map-name" class="muted"></span>
+          </div>
+          <p id="spawn-status" class="message" role="status" hidden></p>
+          <div class="spawn-workspace">
+            <div class="map-workspace">
+              <div class="map-toolbar">
+                <label class="sr-only" for="spawn-map">地图</label>
+                <select id="spawn-map" aria-label="地图" disabled></select>
+                <div class="map-zoom">
+                  <button id="map-zoom-out" class="icon" type="button" title="缩小" aria-label="缩小">&#8722;</button>
+                  <output id="map-scale" aria-label="缩放比例">100%</output>
+                  <button id="map-zoom-in" class="icon" type="button" title="放大" aria-label="放大">+</button>
+                  <button id="map-fit" class="icon" type="button" title="适应地图" aria-label="适应地图">&#10530;</button>
+                </div>
+              </div>
+              <div id="map-surface" class="map-surface">
+                <canvas id="spawn-canvas" tabindex="0" aria-label="刷怪地图" title="滚轮或双指缩放，拖拽移动，点击选点"></canvas>
+                <p id="map-empty" class="map-empty">正在加载地图…</p>
+              </div>
+              <div class="map-caption">
+                <span id="map-dimensions"></span>
+                <span id="map-position">尚未选择坐标</span>
+              </div>
+            </div>
+            <form id="spawn-form">
+              <fieldset id="spawn-fields" disabled>
+                <h3>生成位置</h3>
+                <div class="spawn-coordinates">
+                  <label for="spawn-x">X<input id="spawn-x" type="number" step="any" required /></label>
+                  <label for="spawn-y">Y<input id="spawn-y" type="number" step="any" required /></label>
+                </div>
+                <div class="section-heading inventory-heading">
+                  <h3>怪物</h3>
+                  <button id="choose-spawn-mob" type="button" title="选择怪物与稀有度" aria-label="选择怪物与稀有度">+</button>
+                </div>
+                <div id="spawn-mob"></div>
+                <p id="spawn-mob-name" class="muted"></p>
+                <button id="spawn-submit" class="primary" type="submit" disabled>刷怪</button>
+              </fieldset>
+            </form>
+          </div>
         </section>
         <section id="performance-view" hidden>
           <div class="section-heading performance-heading">
@@ -357,5 +418,31 @@
         </section>
       </div>
     </main>
+    <dialog id="item-dialog" aria-labelledby="item-dialog-title">
+      <form id="item-form">
+        <div class="section-heading">
+          <h2 id="item-dialog-title">选择花瓣</h2>
+          <button id="item-close" class="icon" type="button" aria-label="关闭花瓣选择" title="关闭">&#215;</button>
+        </div>
+        <input id="item-search" type="search" placeholder="搜索名称或 ID" aria-label="搜索花瓣或怪物" />
+        <div id="item-rarities" class="rarity-options" role="group" aria-label="稀有度"></div>
+        <div id="item-catalog" class="item-catalog" aria-label="图标列表"></div>
+        <p id="item-empty" class="muted" hidden>没有符合条件的项目</p>
+        <div class="item-editor">
+          <div id="item-preview"></div>
+          <div class="item-values">
+            <p id="item-name"></p>
+            <label id="item-count-label" for="item-count">数量</label>
+            <input id="item-count" type="number" min="0" max="4294967295" step="1" required value="1" />
+          </div>
+        </div>
+        <p id="item-status" class="message" role="status" hidden></p>
+        <div class="save-row">
+          <button id="item-remove" class="icon danger" type="button" aria-label="移除花瓣" title="移除花瓣">&#215;</button>
+          <button id="item-cancel" type="button">取消</button>
+          <button id="item-save" class="primary" type="submit">应用</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

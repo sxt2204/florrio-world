@@ -1,19 +1,12 @@
+import { gameIcon, loadGameIcons, rarities } from './game-icons.js';
+import { createSpawnEditor } from './admin-map.js';
+
 const $ = (id) => document.getElementById(id);
-const rarities = [
-  'Common',
-  'Unusual',
-  'Rare',
-  'Epic',
-  'Legendary',
-  'Mythic',
-  'Ultra',
-  'Super',
-  'Eternal',
-  'Unique',
-];
 const state = {
   users: [],
   catalog: [],
+  mobs: [],
+  inventories: { user: [], starter: [], settings: [] },
   user: null,
   starter: null,
   settings: null,
@@ -39,6 +32,12 @@ const errors = {
   'invalid-color': '请填写 #RRGGBB 格式的颜色。',
   'invalid-drop-multiplier': '掉落基础倍率须为至少 1 的整数。',
   'invalid-reward-pool': '奖励花瓣集合包含重复项或无效花瓣。',
+  'invalid-squad-level-limit': '组队等级限制须为有效范围内的整数。',
+  'unknown-map': '该地图不可用，请刷新地图列表。',
+  'invalid-spawn': '请选择有效的怪物、稀有度和数量。',
+  'invalid-spawn-point': '该位置无法容纳所选怪物，请重新选点。',
+  'map-changed': '地图已经重建，请重新载入地图并选点。',
+  'spawn-capacity': '当前地图的怪物数量已达上限。',
 };
 
 function message(id, text, error = false) {
@@ -154,101 +153,154 @@ function dirty(kind) {
   message(`${kind}-status`, '');
 }
 
-function option(value, text) {
-  const node = document.createElement('option');
-  node.value = value;
-  node.textContent = text;
-  return node;
-}
-
-function addRow(kind, item = { type: 1, rarity: 0, count: 1 }, mark = true) {
-  const row = document.createElement('div');
-  row.className = 'inventory-row';
-  const type = document.createElement('select');
-  type.setAttribute('aria-label', '花瓣');
-  for (const petal of state.catalog)
-    type.append(option(petal.type, `${petal.name} #${petal.type}`));
-  type.value = item.type;
-  const rarity = document.createElement('select');
-  rarity.setAttribute('aria-label', '稀有度');
-  function updateRarities(selected) {
-    rarity.replaceChildren();
-    const definition = state.catalog.find((petal) => petal.type === Number(type.value));
-    const supported = new Set(definition?.rarities || []);
-    // Retain a historical entry so an administrator can remove it.
-    if (selected !== undefined) supported.add(Number(selected));
-    for (const value of [...supported].sort((a, b) => a - b))
-      rarity.append(option(value, rarities[value]));
-    if (selected !== undefined) rarity.value = selected;
-  }
-  updateRarities(item.rarity);
-  type.addEventListener('change', () => updateRarities());
-  const count = document.createElement('input');
-  count.type = 'number';
-  count.min = '0';
-  count.max = '4294967295';
-  count.step = '1';
-  count.required = true;
-  count.value = item.count;
-  count.setAttribute('aria-label', '数量');
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.textContent = '×';
-  remove.title = '移除花瓣';
-  remove.setAttribute('aria-label', '移除花瓣');
-  remove.addEventListener('click', () => {
-    row.remove();
-    dirty(kind);
-  });
-  row.append(type, rarity);
-  if (kind !== 'settings') row.append(count);
-  row.append(remove);
-  row.addEventListener('input', () => dirty(kind));
-  row.addEventListener('change', () => dirty(kind));
-  $(`${kind}-inventory`).append(row);
-  if (mark) dirty(kind);
+function paintInventory(kind) {
+  $(`${kind}-inventory`).replaceChildren(...state.inventories[kind].map((item, index) => {
+    const definition = state.catalog.find((petal) => petal.type === item.type);
+    const tile = gameIcon('petals', item, definition);
+    tile.classList.add('inventory-row');
+    tile.addEventListener('click', () => openItemPicker(kind, index));
+    return tile;
+  }));
 }
 
 function renderInventory(kind, items) {
-  const labels = document.createElement('div');
-  labels.className = 'inventory-labels';
-  const columns = kind === 'settings' ? ['花瓣', '稀有度', ''] : ['花瓣', '稀有度', '数量', ''];
-  for (const text of columns) {
-    const label = document.createElement('span');
-    label.textContent = text;
-    labels.append(label);
-  }
-  $(`${kind}-inventory`).replaceChildren(labels);
-  for (const item of items.filter((item) => item.count > 0)) addRow(kind, item, false);
+  state.inventories[kind] = items.filter((item) => item.count > 0).map((item) => ({ ...item }));
+  paintInventory(kind);
   $(`${kind}-dirty`).textContent = '';
 }
 
 function inventoryInput(kind) {
-  const result = [];
-  const seen = new Set();
-  for (const row of $(`${kind}-inventory`).querySelectorAll('.inventory-row')) {
-    const [type, rarity] = row.querySelectorAll('select');
-    const count = row.querySelector('input');
-    const item = {
-      type: Number(type.value),
-      rarity: Number(rarity.value),
-      count: kind === 'settings' ? 1 : Number(count.value),
-    };
-    if (
-      (count && !count.checkValidity()) ||
-      !Number.isInteger(item.count) ||
-      !type.value ||
-      !rarity.value
-    ) {
-      throw new Error('请填写有效的花瓣、稀有度和整数数量。');
-    }
-    const key = `${item.type}:${item.rarity}`;
-    if (seen.has(key)) throw new Error('同一种花瓣和稀有度只能保留一行。');
-    seen.add(key);
-    result.push(item);
-  }
-  return result;
+  return state.inventories[kind].map((item) => ({ ...item }));
 }
+
+const spawnEditor = createSpawnEditor({
+  api,
+  message: (text, error = false) => message('spawn-status', text, error),
+  getMobs: () => state.mobs,
+  choose: () => openItemPicker('spawn'),
+});
+const rarityColors = [
+  '#7eef6d', '#ffe65d', '#4d52e3', '#861fde', '#de1f1f',
+  '#1fdbde', '#ff2b75', '#2bffa3', '#eeeeee', '#555555',
+];
+let picker = null;
+function pickerCatalog() {
+  return picker.kind === 'spawn' ? state.mobs : state.catalog;
+}
+function paintPickerSelection() {
+  const definition = pickerCatalog().find((item) => item.type === picker.item.type);
+  const count = Number($('item-count').value);
+  const item = { ...picker.item, count: Number.isInteger(count) && count > 0 ? count : 1 };
+  $('item-preview').replaceChildren(gameIcon(
+    picker.kind === 'spawn' ? 'mobs' : 'petals', item, definition, { interactive: false },
+  ));
+  $('item-name').textContent = `${rarities[item.rarity]} ${definition?.name || '#' + item.type}`;
+  $('item-save').disabled = !definition?.rarities.includes(item.rarity);
+}
+function paintPicker() {
+  const query = $('item-search').value.trim().toLowerCase();
+  $('item-rarities').replaceChildren(...rarities.map((name, rarity) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.style.setProperty('--rarity-color', rarityColors[rarity]);
+    button.setAttribute('aria-pressed', String(picker.item.rarity === rarity));
+    button.disabled = !pickerCatalog().some((item) => item.rarities.includes(rarity));
+    button.addEventListener('click', () => {
+      picker.item.rarity = rarity;
+      if (!pickerCatalog().find((item) =>
+        item.type === picker.item.type && item.rarities.includes(rarity))) {
+        picker.item.type = pickerCatalog().find((item) => item.rarities.includes(rarity))?.type;
+      }
+      paintPicker();
+    });
+    return button;
+  }));
+  const available = pickerCatalog().filter((item) =>
+    item.rarities.includes(picker.item.rarity) &&
+    (!query || item.name.toLowerCase().includes(query) || String(item.type) === query.replace(/^#/, '')),
+  );
+  $('item-catalog').replaceChildren(...available.map((definition) => {
+    const item = { type: definition.type, rarity: picker.item.rarity, count: 1 };
+    const tile = gameIcon(picker.kind === 'spawn' ? 'mobs' : 'petals', item, definition);
+    tile.setAttribute('aria-pressed', String(item.type === picker.item.type));
+    tile.addEventListener('click', () => {
+      picker.item.type = item.type;
+      for (const button of $('item-catalog').children)
+        button.setAttribute('aria-pressed', String(Number(button.dataset.type) === item.type));
+      paintPickerSelection();
+    });
+    return tile;
+  }));
+  $('item-empty').hidden = available.length > 0;
+  paintPickerSelection();
+}
+function openItemPicker(kind, index = null) {
+  const mob = kind === 'spawn';
+  const catalog = mob ? state.mobs : state.catalog;
+  const previous = mob ? spawnEditor.item : state.inventories[kind][index];
+  const first = catalog[0];
+  if (!first) return;
+  picker = {
+    kind, index,
+    item: { ...(previous || { type: first.type, rarity: first.rarities[0], count: 1 }) },
+  };
+  $('item-dialog-title').textContent = mob ? '选择怪物' : index === null ? '添加花瓣' : '编辑花瓣';
+  $('item-close').setAttribute('aria-label', mob ? '关闭怪物选择' : '关闭花瓣选择');
+  $('item-search').value = '';
+  $('item-count').value = picker.item.count;
+  $('item-count').disabled = kind === 'settings';
+  $('item-count-label').hidden = $('item-count').hidden = kind === 'settings';
+  $('item-count').min = mob ? '1' : '0';
+  $('item-count').max = mob ? String(spawnEditor.maxCount) : '4294967295';
+  $('item-remove').hidden = mob || index === null;
+  $('item-save').textContent = index === null && !mob ? '添加' : '应用';
+  message('item-status', '');
+  paintPicker();
+  $('item-dialog').showModal();
+  $('item-search').focus();
+}
+function removePickerItem() {
+  state.inventories[picker.kind].splice(picker.index, 1);
+  paintInventory(picker.kind);
+  dirty(picker.kind);
+  $('item-dialog').close();
+}
+$('item-search').addEventListener('input', paintPicker);
+$('item-count').addEventListener('input', paintPickerSelection);
+for (const id of ['item-close', 'item-cancel'])
+  $(id).addEventListener('click', () => $('item-dialog').close());
+$('item-remove').addEventListener('click', removePickerItem);
+$('item-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!picker || $('item-save').disabled) return;
+  const item = { ...picker.item, count: picker.kind === 'settings' ? 1 : Number($('item-count').value) };
+  if (picker.kind === 'spawn') {
+    spawnEditor.setItem(item);
+  } else {
+    const inventory = state.inventories[picker.kind];
+    const duplicate = inventory.findIndex((row, index) =>
+      index !== picker.index && row.type === item.type && row.rarity === item.rarity,
+    );
+    if (duplicate >= 0 && item.count > 0) {
+      const count = picker.kind === 'settings' ? 1 : inventory[duplicate].count + item.count;
+      if (count > 4294967295) {
+        message('item-status', '合并后的花瓣数量超出上限。', true);
+        return;
+      }
+      inventory[duplicate].count = count;
+      if (picker.index !== null) inventory.splice(picker.index, 1);
+    } else if (picker.index !== null) {
+      if (item.count === 0) inventory.splice(picker.index, 1);
+      else inventory[picker.index] = item;
+    } else if (item.count > 0) {
+      inventory.push(item);
+    }
+    paintInventory(picker.kind);
+    dirty(picker.kind);
+  }
+  $('item-dialog').close();
+});
 
 let selection = 0;
 async function loadUser(id) {
@@ -295,6 +347,7 @@ async function loadSettings() {
     state.settings = await api('settings');
     $('allow-guests').checked = state.settings.allowGuests;
     $('base-drop-multiplier').value = state.settings.baseDropMultiplier;
+    $('squad-level-limit').value = state.settings.squadLevelLimit;
     renderInventory('settings', state.settings.bugRewardPool);
     $('settings-dirty').textContent = '';
     message('settings-status', '');
@@ -327,11 +380,12 @@ async function refreshUsers() {
 
 function updateRefresh() {
   const performance = state.view === 'performance';
-  const label = performance ? '刷新性能数据' : '刷新用户列表';
-  $('refresh').disabled = performance ? state.performanceLoading : state.loading;
+  const spawn = state.view === 'spawn';
+  const label = performance ? '刷新性能数据' : spawn ? '刷新地图' : '刷新用户列表';
+  $('refresh').disabled = performance ? state.performanceLoading : spawn ? spawnEditor.loading : state.loading;
   $('refresh').title = label;
   $('refresh').setAttribute('aria-label', label);
-  $('sync-time').textContent = state.syncedAt[performance ? 'performance' : 'users'];
+  $('sync-time').textContent = spawn ? '' : state.syncedAt[performance ? 'performance' : 'users'];
 }
 
 function metric(value, suffix = '', digits = 1) {
@@ -510,6 +564,7 @@ $('settings-form').addEventListener('submit', async (event) => {
         version: state.settings.version,
         allowGuests: $('allow-guests').checked,
         baseDropMultiplier: Number($('base-drop-multiplier').value),
+        squadLevelLimit: Number($('squad-level-limit').value),
         bugRewardPool: inventoryInput('settings'),
       }),
     });
@@ -583,33 +638,37 @@ updateNotice();
 
 function switchTab(view) {
   state.view = view;
-  for (const name of ['users', 'starter', 'notices', 'settings', 'performance']) {
+  for (const name of ['users', 'starter', 'spawn', 'notices', 'settings', 'performance']) {
     $(`${name}-view`).hidden = name !== view;
     $(`${name}-tab`).setAttribute('aria-pressed', String(name === view));
   }
   if (view === 'starter' && !state.starter) loadStarter();
   if (view === 'settings' && !state.settings) loadSettings();
   if (view === 'performance') refreshPerformance();
+  if (view === 'spawn') spawnEditor.load();
   updateRefresh();
 }
 $('users-tab').addEventListener('click', () => switchTab('users'));
 $('starter-tab').addEventListener('click', () => switchTab('starter'));
+$('spawn-tab').addEventListener('click', () => switchTab('spawn'));
 $('notices-tab').addEventListener('click', () => switchTab('notices'));
 $('settings-tab').addEventListener('click', () => switchTab('settings'));
 $('performance-tab').addEventListener('click', () => switchTab('performance'));
 $('search').addEventListener('input', renderUsers);
 $('online-only').addEventListener('change', renderUsers);
 $('refresh').addEventListener('click', () =>
-  state.view === 'performance' ? refreshPerformance() : refreshUsers(),
+  state.view === 'performance' ? refreshPerformance() :
+    state.view === 'spawn' ? spawnEditor.load(true) : refreshUsers(),
 );
 $('reload-user').addEventListener('click', () => state.user && loadUser(state.user.id));
 $('reload-starter').addEventListener('click', loadStarter);
 $('reload-settings').addEventListener('click', loadSettings);
 $('allow-guests').addEventListener('change', () => dirty('settings'));
 $('base-drop-multiplier').addEventListener('input', () => dirty('settings'));
-$('add-user-item').addEventListener('click', () => addRow('user'));
-$('add-starter-item').addEventListener('click', () => addRow('starter'));
-$('add-reward-item').addEventListener('click', () => addRow('settings'));
+$('squad-level-limit').addEventListener('input', () => dirty('settings'));
+$('add-user-item').addEventListener('click', () => openItemPicker('user'));
+$('add-starter-item').addEventListener('click', () => openItemPicker('starter'));
+$('add-reward-item').addEventListener('click', () => openItemPicker('settings'));
 $('level').addEventListener('input', () => dirty('user'));
 $('close-editor').addEventListener('click', () => {
   ++selection;
@@ -621,9 +680,11 @@ $('close-editor').addEventListener('click', () => {
 async function start() {
   $('retry-access').hidden = true;
   try {
-    const result = await api('catalog');
+    const [result] = await Promise.all([api('catalog'), loadGameIcons()]);
     state.catalog = result.petals.sort((a, b) => a.type - b.type);
+    state.mobs = result.mobs.sort((a, b) => a.type - b.type);
     $('level').max = result.maxLevel;
+    $('squad-level-limit').max = result.maxLevel - 1;
     state.authorized = true;
     $('access').hidden = true;
     $('console').hidden = false;
@@ -644,7 +705,7 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 setInterval(() => {
-  if (state.authorized && !document.hidden && state.view !== 'performance') refreshUsers();
+  if (state.authorized && !document.hidden && state.view === 'users') refreshUsers();
 }, 5000);
 setInterval(() => {
   if (state.view === 'performance') refreshPerformance();

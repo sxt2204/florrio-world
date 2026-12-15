@@ -85,6 +85,8 @@ test(
         'catalog',
         'starter-grant',
         'settings',
+        'maps',
+        'maps/garden',
         'performance',
         'performance?fresh=1',
         'users/' + id,
@@ -94,6 +96,7 @@ test(
         assert.equal((await request(route)).status, 403);
       }
       assert.equal((await request('starter-grant', { method: 'PUT', body: {} })).status, 403);
+      assert.equal((await request('spawn', { method: 'POST', body: {} })).status, 403);
       assert.equal(
         (await request('settings', { method: 'PUT', body: { version: '0', allowGuests: false } }))
           .status,
@@ -154,19 +157,27 @@ test(
         version: '0',
         allowGuests: true,
         baseDropMultiplier: 1,
+        squadLevelLimit: 20,
         bugRewardPool: [],
       });
       assert.equal(
         (
           await request('settings', {
             method: 'PUT',
-            body: { version: initialSettings.version, allowGuests: false, baseDropMultiplier: 5 },
+            body: {
+              version: initialSettings.version,
+              allowGuests: false,
+              baseDropMultiplier: 5,
+              squadLevelLimit: 7,
+            },
           })
         ).status,
         200,
       );
       const settings = await (await request('settings')).json();
-      assert.deepEqual(settings, { version: '1', allowGuests: false, baseDropMultiplier: 5, bugRewardPool: [] });
+      assert.deepEqual(settings, {
+        version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, bugRewardPool: [],
+      });
       assert.deepEqual(await policy(), { allowGuests: false });
       assert.equal(
         (await request('settings', { method: 'PUT', body: initialSettings })).status,
@@ -184,6 +195,9 @@ test(
         { version: '9223372036854775807', allowGuests: true },
         ...[undefined, null, false, '2', 0, -1, 1.5, 4294967296, 1e100, [], {}].map(
           (baseDropMultiplier) => ({ ...settings, allowGuests: true, baseDropMultiplier }),
+        ),
+        ...[null, false, '2', -1, 200, 1.5, 4294967296, 1e100, [], {}].map(
+          (squadLevelLimit) => ({ ...settings, squadLevelLimit }),
         ),
       ]) {
         assert.equal((await request('settings', { method: 'PUT', body })).status, 400);
@@ -224,6 +238,60 @@ test(
       const catalog = await (await request('catalog')).json();
       assert.equal(catalog.maxLevel, 200);
       assert.ok(catalog.petals.some((petal) => petal.type === 5 && petal.rarities.includes(0)));
+      assert.ok(catalog.mobs.some((mob) => mob.type === 7 && mob.rarities.includes(2)));
+      assert.ok(
+        !catalog.mobs.some((mob) => [13, 15, 17, 35, 57, 60, 62, 64, 66, 69, 84].includes(mob.type)),
+        'Segments and identities without exported rarity data are not independently spawnable',
+      );
+      const maps = await (await request('maps')).json();
+      assert.equal(maps.maxSpawnCount, 100);
+      for (const name of ['garden', 'desert', 'ocean', 'jungle', 'pyramid']) {
+        assert.ok(maps.maps.some((map) => map.id === name), name);
+      }
+      const garden = await (await request('maps/garden')).json();
+      assert.equal(garden.id, 'garden');
+      assert.ok(garden.instance > 0 && typeof garden.revision === 'string');
+      assert.ok(garden.walls.length > 0 && garden.tileSize > 0);
+      assert.ok(garden.bounds.maxX > garden.bounds.minX);
+      assert.ok(garden.checkpoints.length > 0 && garden.warps.length > 0);
+      assert.equal((await request('maps/missing-map')).status, 404);
+      const pyramid = await (await request('maps/pyramid')).json();
+      assert.equal(pyramid.id, 'pyramid');
+      assert.ok(pyramid.walls.length > 0 && Number.isInteger(pyramid.pyramidSeed));
+      const spawn = {
+        map: 'garden', revision: garden.revision, type: 7, rarity: 0,
+        x: garden.spawn.x + 200, y: garden.spawn.y, count: 3,
+      };
+      for (const body of [
+        {}, { ...spawn, type: 99999 }, { ...spawn, rarity: 99 },
+        { ...spawn, count: 0 }, { ...spawn, count: 101 }, { ...spawn, count: 1.5 },
+        { ...spawn, x: '100' }, { ...spawn, x: -1e6 },
+      ]) {
+        assert.equal((await request('spawn', { method: 'POST', body })).status, 400);
+      }
+      assert.equal(
+        (await request('spawn', { method: 'POST', body: { ...spawn, map: 'missing-map' } })).status,
+        404,
+      );
+      assert.equal(
+        (await request('spawn', {
+          method: 'POST', body: { ...spawn, revision: 'stale' },
+        })).status,
+        409,
+      );
+      assert.equal(
+        (await request('spawn', {
+          method: 'POST', body: spawn, headers: { 'Content-Type': 'text/plain' },
+        })).status,
+        415,
+      );
+      const spawnedResponse = await request('spawn', { method: 'POST', body: spawn });
+      assert.equal(spawnedResponse.status, 200);
+      const spawned = await spawnedResponse.json();
+      assert.equal(spawned.spawned, 3);
+      assert.equal(spawned.requested, 3);
+      assert.equal(spawned.positions.length, 3);
+      assert.equal(spawned.revision, garden.revision);
       let user = await profile(id);
       assert.equal(user.level, 1);
       const originalVersion = user.version;

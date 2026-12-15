@@ -234,6 +234,35 @@ core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity, co
   return spawn_mob_with_radius(kind, rarity, position, sample_mob_radius(kind, rarity));
 }
 
+std::vector<core::Vec2> WorldInstance::spawn_mobs_at(Mob kind, Rarity rarity,
+                                                   core::Vec2 position, std::size_t count) {
+  if (count < 1 || count > 100 || !position.finite()) {
+    throw std::invalid_argument("Invalid administrative spawn");
+  }
+  const auto& definition = mob_definition(kind);
+  if (!definition.rarities[rarity] || definition.role == MobRole::segment) {
+    throw std::invalid_argument("Unavailable administrative mob");
+  }
+  const double clearance = radius_for_rarity(definition.simulation_radius_max, rarity);
+  if (map_->mob_blocked(position, clearance) || !map_->reachable(position, clearance)) {
+    throw std::invalid_argument("Invalid administrative spawn point");
+  }
+  interest_index_state_ = InterestIndex::unavailable;
+  MobPlacementIndex placement;
+  auto* index = prepare_mob_placement(&placement);
+  std::vector<core::Vec2> positions;
+  positions.reserve(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto required = static_cast<std::size_t>(
+        std::max(1, catalog_ ? catalog_->mob_behavior(kind).segment_count : 1));
+    if (store_.size() + required > maximum_entities) break;
+    const auto entity = spawn_mob_near(kind, rarity, position, 1, index);
+    if (!entity.valid()) break;
+    positions.push_back(store_.find(entity)->position);
+  }
+  return positions;
+}
+
 double WorldInstance::sample_mob_radius(Mob kind, Rarity rarity, double scale) {
   const auto& definition = mob_definition(kind);
   if (!definition.rarities[rarity]) {
