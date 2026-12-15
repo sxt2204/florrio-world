@@ -233,6 +233,7 @@ export const runtimeLayout = Object.freeze({
     progress: 304,
     type: 0,
     rarity: 1,
+    copiedType: 18,
     visible: 24,
     counter: 20,
     state: 376,

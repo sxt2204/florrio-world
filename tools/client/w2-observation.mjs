@@ -129,6 +129,8 @@ export async function readCombatScene(page) {
       const widget = u32(layout.globals.rechargeWidgets) + index * layout.rechargeWidget.bytes;
       return {
         slot: Module.HEAP32[(widget + layout.rechargeWidget.index) >>> 2],
+        type: Module.HEAPU8[widget + layout.rechargeWidget.type],
+        copiedType: Module.HEAPU8[widget + layout.rechargeWidget.copiedType],
         health: Module.HEAPF32[(widget + layout.rechargeWidget.health) >>> 2],
         progress: Module.HEAPF32[(widget + layout.rechargeWidget.progress) >>> 2],
       };

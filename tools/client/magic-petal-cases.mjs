@@ -153,6 +153,35 @@ export function magicPetalCases({
         await post('clock?mode=step&steps=2');
         await capture(observed, 'W2-magic-petals-magic-missile');
         stages.push({ magic, magicFired });
+
+        // The first Mimic wraps to Antennae in the last active slot. The other
+        // loses the equal-rarity tie with Air and must stay dark throughout.
+        await restart(account, storage, [
+          [93, 6], [48, 7], [93, 7], [0, 0], [17, 2],
+          [1, 1], [0, 0], [0, 0], [0, 0], [16, 6],
+        ]);
+        await post('fixture?name=empty');
+        const widget = (scene, slot) => scene.rechargeWidgets.find(item => item.slot === slot);
+        const checkAntennae = async () => {
+          // Check progress as soon as the native icon changes. Waiting for the
+          // value to settle would also pass with a visible recharge animation.
+          const scene = await until(s => widget(s, 0)?.copiedType === 17,
+            'Leftmost Mimic shows Antennae');
+          assert.equal(widget(scene, 0).type, 93);
+          assert.equal(widget(scene, 0).progress, 1, 'Passive copy is immediately ready');
+          assert.equal(widget(scene, 2).progress, 0, 'Redundant Air stays disabled');
+          stages.push({ mimicWidgets: scene.rechargeWidgets });
+        };
+        await checkAntennae();
+        await observed.page.keyboard.press('5');
+        await until(s => widget(s, 0)?.copiedType === 16 && widget(s, 0).progress > 0 &&
+          widget(s, 0).progress < 1, 'Copied Beetle Egg has an active recharge');
+        await observed.page.keyboard.press('5');
+        await checkAntennae();
+        await observed.page.keyboard.press('1');
+        await until(s => widget(s, 0)?.type === 1, 'Basic replaces Mimic');
+        await observed.page.keyboard.press('1');
+        await checkAntennae();
         await writeFile(path.join(output, 'W2-magic-petals-state.json'),
           JSON.stringify({ stages }, null, 2) + '\n');
       } catch (error) {

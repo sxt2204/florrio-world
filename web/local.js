@@ -9,12 +9,42 @@
   }
   // Apply before the frozen runtime reads its tutorial state.
   window.localStorage?.setItem('florrio_tutorial', 'complete');
-  // Build 52618cae: f665/f3618 read this native Skip flag; f1535 clears it
-  // on account resets. Restore it before each frame without changing hasPasskey.
   const runtime = window.Module;
+  // Build 52618cae. The icon's copied type (+18) lags equipment by one frame.
+  // Read the same followed player and unlocked row as the native f885 getter.
+  function syncPassiveMimics() {
+    const { HEAPU8: bytes, HEAPU32: words, HEAPF32: floats } = runtime;
+    if (!bytes || !words || !floats || !bytes[5440332] || !words[5440920 >>> 2]) return;
+    const view = words[words[5440928 >>> 2] >>> 2];
+    const entity = view && words[(view + 12) >>> 2];
+    const player = entity && words[(entity + 68) >>> 2];
+    if (!player) return;
+
+    // The highest unlocked extra slot is encoded in talent bits 7 through 11.
+    const extraSlots = (bytes[player + 33] >> 7) | ((bytes[player + 34] & 15) << 1);
+    const rowSize = 5 + (32 - Math.clz32(extraSlots));
+    const equipment = player + 52;
+    const count = words[5189044 >>> 2];
+    let widget = words[5189052 >>> 2];
+    for (let index = 0; index < count; ++index, widget += 384) {
+      if (bytes[widget] !== 93) continue;
+      // f2195 uses the destination slot while the icon is changing rows.
+      const slot = words[(widget + (bytes[widget + 376] === 6 ? 328 : 4)) >>> 2];
+      if (slot >= rowSize || bytes[equipment + 2 * slot] !== 93) continue;
+      const source = bytes[equipment + 2 * (slot === 0 ? rowSize - 1 : slot - 1)];
+      // Corruption (80) is passive but cannot be copied.
+      if (source && source !== 80 && bytes[5716260 + 40 * source]) {
+        // f2237 eases increases but clamps down to the server value immediately.
+        // Start passive copies at ready so disabled slots still clamp to zero.
+        floats[(widget + 304) >>> 2] = 1;
+      }
+    }
+  }
   const preMainLoop = runtime.preMainLoop;
   runtime.preMainLoop = function (...args) {
+    // f665/f3618 read this native Skip flag; f1535 clears it on account reset.
     runtime.HEAPU8[4663825] = 1;
+    syncPassiveMimics();
     return preMainLoop?.apply(this, args);
   };
   const log = [];
