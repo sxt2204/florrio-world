@@ -355,7 +355,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
   } else if (mob.mob == Mob::ant_queen || mob.mob == Mob::hornet || mob.mob == Mob::wasp) {
     child_rarity =
         static_cast<Rarity>(std::max(0, static_cast<int>(client_rarity(mob.rarity)) - 1));
-  } else if (mob.mob == Mob::rock) {
+  } else if (mob.mob == Mob::rock || mob.mob == Mob::bubble) {
     child_rarity = mob.rarity == Rarity::super && rng_.unit(core::RngStream::ecology) < 0.5
                        ? Rarity::mythic
                        : Rarity::ultra;

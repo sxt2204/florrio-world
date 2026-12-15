@@ -842,7 +842,9 @@ void mana_transfer_and_wire() {
         "map transfer preserves mana without filling the new pool");
   destination.enqueue_kill(player(destination).life);
   destination.step(.05);
-  check(near(destination.view(player(destination).body)->mana, 0), "death clears the old mana pool");
+  const auto dead = destination.view(player(destination).body);
+  check(near(dead->mana, 0) && near(dead->max_mana, 0),
+        "death clears the old mana pool and hides its native bar");
 
   for (const auto [amount, maximum, expected] :
        {std::array<double, 3>{0, 0, 0}, {0, 100, 1}, {50, 100, 128}, {100, 100, 255}}) {

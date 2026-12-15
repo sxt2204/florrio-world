@@ -255,6 +255,8 @@ struct MobBrain {
   double burst_timer{};
   double drain_timer{};
   bool defensive{};
+  double starfish_attack_spin{};
+  double starfish_defensive_spin{};
   core::EntityId mounted_projectile;
   double mounted_projectile_ready{};
   double shot_release_at{};
@@ -362,7 +364,8 @@ struct WorldEvent {
   core::LifeId attacker_life;
   double health_after{};
   core::Vec2 source_position;
-  // Native feedback retains overkill; value remains the actual health delta.
+  // Native feedback retains armor-adjusted damage before shields, Undead and
+  // remaining health reduce HP loss. Health-change value is the actual delta.
   double hit_damage{};
   DamageKind damage_kind{DamageKind::physical};
 };

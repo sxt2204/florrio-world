@@ -378,6 +378,25 @@ void invalid_targets_cancel_active_holds() {
             near(world->profile(petal)->attraction_until, 0),
         "an underground target immediately cancels an unexpired existing hold");
 }
+
+void fire_burrows_do_not_attract_petals() {
+  auto world = make_world();
+  slow_rotation(*world);
+  const auto petal = spawn(*world, w::Petal::basic);
+  const auto burrow = world->spawn_mob_from_catalog(w::Mob::fire_ant_burrow,
+      w::Rarity::common, flower_position(*world) + core::Vec2{65, -50});
+  world->profile(burrow)->status.shock_until = 100;
+  world->bodies().find(petal)->position = flower_position(*world) + core::Vec2{-1500, 0};
+  world->step(.01);
+  check(!world->profile(petal)->attraction_target.valid(),
+        "a hitbox-less Fire Ant Burrow is excluded from petal attraction candidates");
+  world->profile(petal)->attraction_target = burrow;
+  world->profile(petal)->attraction_until = world->elapsed() + .2;
+  world->step(.01);
+  check(!world->profile(petal)->attraction_target.valid() &&
+            near(world->profile(petal)->attraction_until, 0),
+        "a stale Fire Ant Burrow attraction lock is cancelled immediately");
+}
 }  // namespace
 
 int main() {
@@ -387,6 +406,7 @@ int main() {
   timed_pursuit_and_inertia();
   eligible_target_can_start_a_new_hold_after_expiry();
   invalid_targets_cancel_active_holds();
+  fire_burrows_do_not_attract_petals();
   if (failures) return 1;
   std::cout << "Desert physics tests passed\n";
 }

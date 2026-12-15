@@ -1,0 +1,1058 @@
+{
+  "schema": "world.starfish-calibration/1",
+  "recording": "Ocean-2",
+  "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "eventsSha256": "8549b4988ba5cdb41d48b5c709812fcfcbfe7e3915bbc065c25857e80ed56188",
+  "method": [
+    "Re-decode exact sequence/offset witnesses from the prior checked Ocean-2 audit.",
+    "Decode field85 at an established leading entity boundary in the same snapshot.",
+    "Check every changed health/position/angle/state against the retained trajectory.",
+    "Fit normalized HP and wire angle against server monotonic milliseconds.",
+    "No socket mixing, receive-time fit, credential export, or complete replay claim."
+  ],
+  "measurements": {
+    "pursuitWireAngle": {
+      "samples": 3,
+      "firstSequence": 11944,
+      "lastSequence": 11996,
+      "seconds": 0.42126199999451636,
+      "ratePerSecond": -0.2999597149225685,
+      "maximumResidual": 3.999462850767799e-05
+    },
+    "mythicRecovery": {
+      "samples": 14,
+      "firstSequence": 12113,
+      "lastSequence": 12460,
+      "seconds": 2.777274999991059,
+      "ratePerSecond": 0.33365252286325625,
+      "maximumResidual": 0.0016200995694650722
+    },
+    "legendaryRecovery": {
+      "samples": 8,
+      "firstSequence": 19180,
+      "lastSequence": 19352,
+      "seconds": 1.3704869999960065,
+      "ratePerSecond": 0.3332299874419342,
+      "maximumResidual": 0.002152587296239128
+    }
+  },
+  "clientComparison": {
+    "recordingClient": {
+      "path": "reference/367f7f58/client.wasm",
+      "sha256": "0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10",
+      "starfishDrawFunction": 6371,
+      "nativeSpinRadiansPerSecond": "5 * easedAggro - 2 * easedDefensive",
+      "stateBlend": "1 - pow(0.7, frameSeconds * 60)"
+    },
+    "currentClient": {
+      "path": "reference/52618cae/client.wasm",
+      "sha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+      "starfishDrawFunction": 7408,
+      "finding": "Health-dependent limb drawing remains; state-dependent spin is absent."
+    },
+    "method": "Static WABT disassembly of both local originals; not a native runtime trace."
+  },
+  "limitations": [
+    "Only the selected Mythic/Legendary recovery windows calibrate untreated healing.",
+    "The no-target witness has effects6 and is excluded from untreated healing fits.",
+    "State snapshots retain unchanged values from the earlier checked trajectory.",
+    "One third maxHP/s is a recording fit, not recovered official server source.",
+    "Transferring old native spin into current wire facing preserves the recorded appearance; historical render-frame phase and server-tick phase can differ slightly."
+  ],
+  "witnesses": {
+    "baselineRows": [
+      {
+        "sequence": 11944,
+        "tick": 521945,
+        "handle": 5474104,
+        "offset": 118,
+        "serverMilliseconds": 21885674.16100077,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c548b7593a22edf744101",
+        "recordHex": "388753004c0aad135803854603c5e5634700b3db01",
+        "changedFields": {
+          "11": 173,
+          "29": 17025.671875,
+          "31": 58341.76953125,
+          "32": 56243
+        },
+        "state": {
+          "x": 17025.671875,
+          "y": 58341.76953125,
+          "angle": 56243,
+          "health": 173,
+          "mobState": 1
+        }
+      },
+      {
+        "sequence": 11975,
+        "tick": 521950,
+        "handle": 5474104,
+        "offset": 110,
+        "serverMilliseconds": 21885884.992000766,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c54323cdfcf3bdf744101",
+        "recordHex": "388753004c0aa013fa788546032e0164470020d901",
+        "changedFields": {
+          "11": 160,
+          "29": 17084.48828125,
+          "31": 58369.1796875,
+          "32": 55584
+        },
+        "state": {
+          "x": 17084.48828125,
+          "y": 58369.1796875,
+          "angle": 55584,
+          "health": 160,
+          "mobState": 1
+        }
+      },
+      {
+        "sequence": 11996,
+        "tick": 521955,
+        "handle": 5474104,
+        "offset": 104,
+        "serverMilliseconds": 21886095.423000764,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c520000804b9dc4da4103739cc4f648df744101",
+        "recordHex": "388753004c0a9413bee8854603ca236447008dd601",
+        "changedFields": {
+          "11": 148,
+          "29": 17140.37109375,
+          "31": 58403.7890625,
+          "32": 54925
+        },
+        "state": {
+          "x": 17140.37109375,
+          "y": 58403.7890625,
+          "angle": 54925,
+          "health": 148,
+          "mobState": 1
+        }
+      },
+      {
+        "sequence": 12023,
+        "tick": 521960,
+        "handle": 5474104,
+        "offset": 135,
+        "serverMilliseconds": 21886305.03300076,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c54ce2b871056df744101",
+        "recordHex": "388753004c0a5d135216864603e5306447007dd4020301",
+        "changedFields": {
+          "11": 93,
+          "29": 17163.16015625,
+          "31": 58416.89453125,
+          "32": 54397,
+          "35": 3
+        },
+        "state": {
+          "x": 17163.16015625,
+          "y": 58416.89453125,
+          "angle": 54397,
+          "health": 93,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12077,
+        "tick": 521965,
+        "handle": 5474104,
+        "offset": 203,
+        "serverMilliseconds": 21886519.314000756,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c54a825067563df744101",
+        "recordHex": "388753004c0a3d030311aac98546038f04644701",
+        "changedFields": {
+          "11": 61,
+          "13": 3,
+          "29": 17124.83203125,
+          "31": 58372.55859375
+        },
+        "state": {
+          "x": 17124.83203125,
+          "y": 58372.55859375,
+          "angle": 54397,
+          "health": 61,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12082,
+        "tick": 521970,
+        "handle": 5474104,
+        "offset": 200,
+        "serverMilliseconds": 21886734.569000755,
+        "clockOffset": 20,
+        "clockRecordHex": "088000004c5489a01ae970df744101",
+        "recordHex": "388753004c0a2213aec58546035af8634701",
+        "changedFields": {
+          "11": 34,
+          "29": 17122.83984375,
+          "31": 58360.3515625
+        },
+        "state": {
+          "x": 17122.83984375,
+          "y": 58360.3515625,
+          "angle": 54397,
+          "health": 34,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12113,
+        "tick": 521975,
+        "handle": 5474104,
+        "offset": 162,
+        "serverMilliseconds": 21886949.579000756,
+        "clockOffset": 20,
+        "clockRecordHex": "088000004c544c9643597edf744101",
+        "recordHex": "388753004c0a0f134cd08546033ef0634701",
+        "changedFields": {
+          "11": 15,
+          "29": 17128.1484375,
+          "31": 58352.2421875
+        },
+        "state": {
+          "x": 17128.1484375,
+          "y": 58352.2421875,
+          "angle": 54397,
+          "health": 15,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12140,
+        "tick": 521980,
+        "handle": 5474104,
+        "offset": 212,
+        "serverMilliseconds": 21887162.656000756,
+        "clockOffset": 20,
+        "clockRecordHex": "088000004c520000c04b9dc4da4103a6fa7eaa8bdf744101",
+        "recordHex": "388753004c0a21133fdc854603f4e8634701",
+        "changedFields": {
+          "11": 33,
+          "29": 17134.123046875,
+          "31": 58344.953125
+        },
+        "state": {
+          "x": 17134.123046875,
+          "y": 58344.953125,
+          "angle": 54397,
+          "health": 33,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12163,
+        "tick": 521985,
+        "handle": 5474104,
+        "offset": 172,
+        "serverMilliseconds": 21887372.153000753,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c54ebb072c298df744101",
+        "recordHex": "388753004c0a3313a6e78546030de1634701",
+        "changedFields": {
+          "11": 51,
+          "29": 17139.82421875,
+          "31": 58337.05078125
+        },
+        "state": {
+          "x": 17139.82421875,
+          "y": 58337.05078125,
+          "angle": 54397,
+          "health": 51,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12194,
+        "tick": 521990,
+        "handle": 5474104,
+        "offset": 171,
+        "serverMilliseconds": 21887589.94900075,
+        "clockOffset": 20,
+        "clockRecordHex": "088000004c54691b2f5fa6df744101",
+        "recordHex": "388753004c0a45132bf2854603cbd7634701",
+        "changedFields": {
+          "11": 69,
+          "29": 17145.083984375,
+          "31": 58327.79296875
+        },
+        "state": {
+          "x": 17145.083984375,
+          "y": 58327.79296875,
+          "angle": 54397,
+          "health": 69,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12222,
+        "tick": 521995,
+        "handle": 5474104,
+        "offset": 130,
+        "serverMilliseconds": 21887802.252000745,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c54ef3108a4b3df744101",
+        "recordHex": "388753004c0a571394fa85460381cd634701",
+        "changedFields": {
+          "11": 87,
+          "29": 17149.2890625,
+          "31": 58317.50390625
+        },
+        "state": {
+          "x": 17149.2890625,
+          "y": 58317.50390625,
+          "angle": 54397,
+          "health": 87,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12240,
+        "tick": 522000,
+        "handle": 5474104,
+        "offset": 130,
+        "serverMilliseconds": 21888016.390000742,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c546b713d06c1df744101",
+        "recordHex": "388753004c0a6a137e0086460329c1634701",
+        "changedFields": {
+          "11": 106,
+          "29": 17152.24609375,
+          "31": 58305.16015625
+        },
+        "state": {
+          "x": 17152.24609375,
+          "y": 58305.16015625,
+          "angle": 54397,
+          "health": 106,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12274,
+        "tick": 522005,
+        "handle": 5474104,
+        "offset": 139,
+        "serverMilliseconds": 21888230.695000745,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c520000004c9dc4da41031ab91e6bcedf744101",
+        "recordHex": "388753004c0a7c132c0286460345b2634701",
+        "changedFields": {
+          "11": 124,
+          "29": 17153.0859375,
+          "31": 58290.26953125
+        },
+        "state": {
+          "x": 17153.0859375,
+          "y": 58290.26953125,
+          "angle": 54397,
+          "health": 124,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12299,
+        "tick": 522010,
+        "handle": 5474104,
+        "offset": 126,
+        "serverMilliseconds": 21888443.459000748,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c542b1158b7dbdf744101",
+        "recordHex": "388753004c0a8e13cdfc8546039ea0634701",
+        "changedFields": {
+          "11": 142,
+          "29": 17150.400390625,
+          "31": 58272.6171875
+        },
+        "state": {
+          "x": 17150.400390625,
+          "y": 58272.6171875,
+          "angle": 54397,
+          "health": 142,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12336,
+        "tick": 522015,
+        "handle": 5474104,
+        "offset": 126,
+        "serverMilliseconds": 21888657.233000748,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c54fe5eba13e9df744101",
+        "recordHex": "388753004c0aa01353ec854603d58c634701",
+        "changedFields": {
+          "11": 160,
+          "29": 17142.162109375,
+          "31": 58252.83203125
+        },
+        "state": {
+          "x": 17142.162109375,
+          "y": 58252.83203125,
+          "angle": 54397,
+          "health": 160,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12355,
+        "tick": 522020,
+        "handle": 5474104,
+        "offset": 126,
+        "serverMilliseconds": 21888871.590000752,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c54a1a47079f6df744101",
+        "recordHex": "388753004c0ab21344cd854603de79634701",
+        "changedFields": {
+          "11": 178,
+          "29": 17126.6328125,
+          "31": 58233.8671875
+        },
+        "state": {
+          "x": 17126.6328125,
+          "y": 58233.8671875,
+          "angle": 54397,
+          "health": 178,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12379,
+        "tick": 522025,
+        "handle": 5474104,
+        "offset": 131,
+        "serverMilliseconds": 21889085.537000753,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c520000404c9dc4da41031a8e97d803e0744101",
+        "recordHex": "388753004c0ac513fca0854603a36c634701",
+        "changedFields": {
+          "11": 197,
+          "29": 17104.4921875,
+          "31": 58220.63671875
+        },
+        "state": {
+          "x": 17104.4921875,
+          "y": 58220.63671875,
+          "angle": 54397,
+          "health": 197,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12410,
+        "tick": 522030,
+        "handle": 5474104,
+        "offset": 110,
+        "serverMilliseconds": 21889298.36200075,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c544cc1ca2511e0744101",
+        "recordHex": "388753004c0ad71394708546037e62634701",
+        "changedFields": {
+          "11": 215,
+          "29": 17080.2890625,
+          "31": 58210.4921875
+        },
+        "state": {
+          "x": 17080.2890625,
+          "y": 58210.4921875,
+          "angle": 54397,
+          "health": 215,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12435,
+        "tick": 522035,
+        "handle": 5474104,
+        "offset": 110,
+        "serverMilliseconds": 21889514.30900075,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c54c5aaf1a41ee0744101",
+        "recordHex": "388753004c0ae913e03e8546031058634701",
+        "changedFields": {
+          "11": 233,
+          "29": 17055.4375,
+          "31": 58200.0625
+        },
+        "state": {
+          "x": 17055.4375,
+          "y": 58200.0625,
+          "angle": 54397,
+          "health": 233,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12460,
+        "tick": 522040,
+        "handle": 5474104,
+        "offset": 106,
+        "serverMilliseconds": 21889726.854000747,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c54b0fca9ed2be0744101",
+        "recordHex": "388753004c0afb13ed0d854603ce4d634701",
+        "changedFields": {
+          "11": 251,
+          "29": 17030.962890625,
+          "31": 58189.8046875
+        },
+        "state": {
+          "x": 17030.962890625,
+          "y": 58189.8046875,
+          "angle": 54397,
+          "health": 251,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 12497,
+        "tick": 522045,
+        "handle": 5474104,
+        "offset": 94,
+        "serverMilliseconds": 21889940.732000742,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c546946b64b39e0744101",
+        "recordHex": "388753004c0aff13a327854603305363470066d2020101",
+        "changedFields": {
+          "11": 255,
+          "29": 17043.818359375,
+          "31": 58195.1875,
+          "32": 53862,
+          "35": 1
+        },
+        "state": {
+          "x": 17043.818359375,
+          "y": 58195.1875,
+          "angle": 53862,
+          "health": 255,
+          "mobState": 1
+        }
+      }
+    ],
+    "cleanRows": [
+      {
+        "sequence": 19137,
+        "tick": 523275,
+        "handle": 5481106,
+        "offset": 596,
+        "serverMilliseconds": 21939444.206000745,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c5470c74b434fec744101",
+        "recordHex": "92a253004c1c4f67bf46032c0b5047008f7b01",
+        "changedFields": {
+          "29": 24499.654296875,
+          "31": 53259.171875,
+          "32": 31631
+        },
+        "state": {
+          "x": 24499.654296875,
+          "y": 53259.171875,
+          "angle": 31631,
+          "health": 255,
+          "mobState": 1
+        }
+      },
+      {
+        "sequence": 19180,
+        "tick": 523280,
+        "handle": 5481106,
+        "offset": 991,
+        "serverMilliseconds": 21939649.48700075,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c544cc1ca175cec744101",
+        "recordHex": "92a253004c0a83030311de41bf46039c355047008e7a020301",
+        "changedFields": {
+          "11": 131,
+          "13": 3,
+          "29": 24480.93359375,
+          "31": 53301.609375,
+          "32": 31374,
+          "35": 3
+        },
+        "state": {
+          "x": 24480.93359375,
+          "y": 53301.609375,
+          "angle": 31374,
+          "health": 131,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19229,
+        "tick": 523285,
+        "handle": 5481106,
+        "offset": 717,
+        "serverMilliseconds": 21939847.457000747,
+        "clockOffset": 28,
+        "clockRecordHex": "088000004c5404e04f7768ec744101",
+        "recordHex": "92a253004c0a9313d21abf46036a61504701",
+        "changedFields": {
+          "11": 147,
+          "29": 24461.41015625,
+          "31": 53345.4140625
+        },
+        "state": {
+          "x": 24461.41015625,
+          "y": 53345.4140625,
+          "angle": 31374,
+          "health": 147,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19241,
+        "tick": 523290,
+        "handle": 5481106,
+        "offset": 609,
+        "serverMilliseconds": 21940039.840000745,
+        "clockOffset": 20,
+        "clockRecordHex": "088000004c52000000599dc4da41039fa4707d74ec744101",
+        "recordHex": "92a253004c0aa41347edbe46038f5d504701",
+        "changedFields": {
+          "11": 164,
+          "29": 24438.638671875,
+          "31": 53341.55859375
+        },
+        "state": {
+          "x": 24438.638671875,
+          "y": 53341.55859375,
+          "angle": 31374,
+          "health": 164,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19256,
+        "tick": 523295,
+        "handle": 5481106,
+        "offset": 600,
+        "serverMilliseconds": 21940236.88400074,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c54f6dd24ce80ec744101",
+        "recordHex": "92a253004c0ab5134bbfbe4603a15e504701",
+        "changedFields": {
+          "11": 181,
+          "29": 24415.646484375,
+          "31": 53342.62890625
+        },
+        "state": {
+          "x": 24415.646484375,
+          "y": 53342.62890625,
+          "angle": 31374,
+          "health": 181,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19307,
+        "tick": 523300,
+        "handle": 5481106,
+        "offset": 630,
+        "serverMilliseconds": 21940432.39800074,
+        "clockOffset": 20,
+        "clockRecordHex": "088000004c5406365e068dec744101",
+        "recordHex": "92a253004c0ac5136596be4603c869504701",
+        "changedFields": {
+          "11": 197,
+          "29": 24395.197265625,
+          "31": 53353.78125
+        },
+        "state": {
+          "x": 24395.197265625,
+          "y": 53353.78125,
+          "angle": 31374,
+          "health": 197,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19310,
+        "tick": 523305,
+        "handle": 5481106,
+        "offset": 570,
+        "serverMilliseconds": 21940630.29400074,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c541f3ab46499ec744101",
+        "recordHex": "92a253004c0ad613d281be4603537e504701",
+        "changedFields": {
+          "11": 214,
+          "29": 24384.91015625,
+          "31": 53374.32421875
+        },
+        "state": {
+          "x": 24384.91015625,
+          "y": 53374.32421875,
+          "angle": 31374,
+          "health": 214,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19326,
+        "tick": 523310,
+        "handle": 5481106,
+        "offset": 563,
+        "serverMilliseconds": 21940825.811000746,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c54ebdbf99ca5ec744101",
+        "recordHex": "92a253004c0ae7133a72be4603d194504701",
+        "changedFields": {
+          "11": 231,
+          "29": 24377.11328125,
+          "31": 53396.81640625
+        },
+        "state": {
+          "x": 24377.11328125,
+          "y": 53396.81640625,
+          "angle": 31374,
+          "health": 231,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19352,
+        "tick": 523315,
+        "handle": 5481106,
+        "offset": 942,
+        "serverMilliseconds": 21941019.974000745,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c54ce8195bfb1ec744101",
+        "recordHex": "92a253004c0af713a65fbe460310ab504701",
+        "changedFields": {
+          "11": 247,
+          "29": 24367.82421875,
+          "31": 53419.0625
+        },
+        "state": {
+          "x": 24367.82421875,
+          "y": 53419.0625,
+          "angle": 31374,
+          "health": 247,
+          "mobState": 3
+        }
+      },
+      {
+        "sequence": 19377,
+        "tick": 523320,
+        "handle": 5481106,
+        "offset": 839,
+        "serverMilliseconds": 21941215.070000745,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c52000040599dc4da41031ab91ef1bdec744101",
+        "recordHex": "92a253004c0aff13e755be460336b65047009e79020101",
+        "changedFields": {
+          "11": 255,
+          "29": 24362.951171875,
+          "31": 53430.2109375,
+          "32": 31134,
+          "35": 1
+        },
+        "state": {
+          "x": 24362.951171875,
+          "y": 53430.2109375,
+          "angle": 31134,
+          "health": 255,
+          "mobState": 1
+        }
+      }
+    ],
+    "noTargetRecoveryRows": [
+      {
+        "sequence": 35981,
+        "tick": 526390,
+        "handle": 5382375,
+        "offset": 767,
+        "serverMilliseconds": 22064298.220000725,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c547b1f85a3ca0a754101",
+        "recordHex": "e72052004c0a7c1378693b470377353c4701",
+        "changedFields": {
+          "11": 124,
+          "29": 47977.46875,
+          "31": 48181.46484375
+        },
+        "state": {
+          "x": 47977.46875,
+          "y": 48181.46484375,
+          "angle": 13601,
+          "health": 124,
+          "mobState": 3,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36014,
+        "tick": 526395,
+        "handle": 5382375,
+        "offset": 807,
+        "serverMilliseconds": 22064507.495000727,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c54e285ebb7d70a754101",
+        "recordHex": "e72052004c0a87132e813b47037a2a3c4701",
+        "changedFields": {
+          "11": 135,
+          "29": 48001.1796875,
+          "31": 48170.4765625
+        },
+        "state": {
+          "x": 48001.1796875,
+          "y": 48170.4765625,
+          "angle": 13601,
+          "health": 135,
+          "mobState": 3,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36043,
+        "tick": 526400,
+        "handle": 5382375,
+        "offset": 775,
+        "serverMilliseconds": 22064714.473000728,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c54366991a7e40a754101",
+        "recordHex": "e72052004c0a9213569c3b4703382a3c4701",
+        "changedFields": {
+          "11": 146,
+          "29": 48028.3359375,
+          "31": 48170.21875
+        },
+        "state": {
+          "x": 48028.3359375,
+          "y": 48170.21875,
+          "angle": 13601,
+          "health": 146,
+          "mobState": 3,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36066,
+        "tick": 526405,
+        "handle": 5382375,
+        "offset": 885,
+        "serverMilliseconds": 22064920.36600073,
+        "clockOffset": 36,
+        "clockRecordHex": "088000004c549523db85f10a754101",
+        "recordHex": "e72052004c0a9d134cb13b470334273c47050201",
+        "changedFields": {
+          "11": 157,
+          "29": 48049.296875,
+          "31": 48167.203125,
+          "35": 2
+        },
+        "state": {
+          "x": 48049.296875,
+          "y": 48167.203125,
+          "angle": 13601,
+          "health": 157,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36095,
+        "tick": 526410,
+        "handle": 5382375,
+        "offset": 692,
+        "serverMilliseconds": 22065129.954000734,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c52000040789dc4da41034696439ffe0a754101",
+        "recordHex": "e72052004c0aa913dfb13b470354283c4701",
+        "changedFields": {
+          "11": 169,
+          "29": 48049.87109375,
+          "31": 48168.328125
+        },
+        "state": {
+          "x": 48049.87109375,
+          "y": 48168.328125,
+          "angle": 13601,
+          "health": 169,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36120,
+        "tick": 526415,
+        "handle": 5382375,
+        "offset": 634,
+        "serverMilliseconds": 22065334.018000737,
+        "clockOffset": 16,
+        "clockRecordHex": "088000004c5424bb49600b0b754101",
+        "recordHex": "e72052004c0ab4132cb23b470392293c4701",
+        "changedFields": {
+          "11": 180,
+          "29": 48050.171875,
+          "31": 48169.5703125
+        },
+        "state": {
+          "x": 48050.171875,
+          "y": 48169.5703125,
+          "angle": 13601,
+          "health": 180,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36151,
+        "tick": 526420,
+        "handle": 5382375,
+        "offset": 607,
+        "serverMilliseconds": 22065544.338000733,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c5475736885180b754101",
+        "recordHex": "e72052004c0abf133bb23b4703d2293c4701",
+        "changedFields": {
+          "11": 191,
+          "29": 48050.23046875,
+          "31": 48169.8203125
+        },
+        "state": {
+          "x": 48050.23046875,
+          "y": 48169.8203125,
+          "angle": 13601,
+          "health": 191,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36181,
+        "tick": 526425,
+        "handle": 5382375,
+        "offset": 566,
+        "serverMilliseconds": 22065750.18600073,
+        "clockOffset": 20,
+        "clockRecordHex": "088000004c54e7dbf962250b754101",
+        "recordHex": "e72052004c0aca133db23b4703de293c4701",
+        "changedFields": {
+          "11": 202,
+          "29": 48050.23828125,
+          "31": 48169.8671875
+        },
+        "state": {
+          "x": 48050.23828125,
+          "y": 48169.8671875,
+          "angle": 13601,
+          "health": 202,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36203,
+        "tick": 526430,
+        "handle": 5382375,
+        "offset": 469,
+        "serverMilliseconds": 22065949.31100073,
+        "clockOffset": 40,
+        "clockRecordHex": "088000004c54e7dbf9d4310b754101",
+        "recordHex": "e72052004c0ad515e0293c4701",
+        "changedFields": {
+          "11": 213,
+          "31": 48169.875
+        },
+        "state": {
+          "x": 48050.23828125,
+          "y": 48169.875,
+          "angle": 13601,
+          "health": 213,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36263,
+        "tick": 526435,
+        "handle": 5382375,
+        "offset": 410,
+        "serverMilliseconds": 22066160.77100073,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c52000080789dc4da4103dd04560c3f0b754101",
+        "recordHex": "e72052004c0ae101",
+        "changedFields": {
+          "11": 225
+        },
+        "state": {
+          "x": 48050.23828125,
+          "y": 48169.875,
+          "angle": 13601,
+          "health": 225,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36269,
+        "tick": 526440,
+        "handle": 5382375,
+        "offset": 307,
+        "serverMilliseconds": 22066356.239000734,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c546ff2d2434b0b754101",
+        "recordHex": "e72052004c0aeb01",
+        "changedFields": {
+          "11": 235
+        },
+        "state": {
+          "x": 48050.23828125,
+          "y": 48169.875,
+          "angle": 13601,
+          "health": 235,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36282,
+        "tick": 526445,
+        "handle": 5382375,
+        "offset": 307,
+        "serverMilliseconds": 22066561.367000736,
+        "clockOffset": 24,
+        "clockRecordHex": "088000004c542a3cdf15580b754101",
+        "recordHex": "e72052004c0af701",
+        "changedFields": {
+          "11": 247
+        },
+        "state": {
+          "x": 48050.23828125,
+          "y": 48169.875,
+          "angle": 13601,
+          "health": 247,
+          "mobState": 2,
+          "effects": 6
+        }
+      },
+      {
+        "sequence": 36322,
+        "tick": 526450,
+        "handle": 5382375,
+        "offset": 295,
+        "serverMilliseconds": 22066765.730000738,
+        "clockOffset": 12,
+        "clockRecordHex": "088000004c544115aedb640b754101",
+        "recordHex": "e72052004c0aff147235020001",
+        "changedFields": {
+          "11": 255,
+          "32": 13682,
+          "35": 0
+        },
+        "state": {
+          "x": 48050.23828125,
+          "y": 48169.875,
+          "angle": 13682,
+          "health": 255,
+          "mobState": 0,
+          "effects": 6
+        }
+      }
+    ]
+  }
+}

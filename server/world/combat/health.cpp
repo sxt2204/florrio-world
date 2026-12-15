@@ -179,6 +179,7 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   if (victim.kind == EntityKind::player) {
     amount = absorb_with_petals(hit, amount);
   }
+  const double hit_damage = amount;
   bool digger_attack = false;
   if (victim.kind == EntityKind::mob && amount > 0) {
     const auto* attacker = world.profile(change.attacker);
@@ -194,7 +195,8 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
     victim.status.shield -= absorbed;
     victim.status.shield = std::max(0.0, victim.status.shield);
     world.record("shield-absorb", body.id, body.life, body.position, absorbed, "shield",
-                 change.attacker, change.owner, change.attacker_life);
+                 change.attacker, change.owner, change.attacker_life,
+                 absorbed == amount ? hit_damage : 0);
     world.events_.back().damage_kind = change.kind;
     amount -= absorbed;
   }
@@ -210,7 +212,7 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   }
   apply_statuses(hit, source_talents);
   if (amount > 0) {
-    commit_damage(hit, amount, digger_attack);
+    commit_damage(hit, amount, digger_attack, hit_damage);
   }
   // Electricity is a separate payload, even when Fly evades physical contact.
   if (change.chain > 0 && change.chain_damage > 0) {
@@ -225,6 +227,11 @@ void WorldInstance::HealthPass::heal(Hit hit) {
   const double before = victim.health;
   victim.health = std::clamp(before + heal, 0.0, victim.max_health);
   const double applied_heal = victim.health - before;
+  if (victim.mob == Mob::starfish && victim.health >= victim.max_health) {
+    if (auto* brain = world.mob_brains_.find(body.id)) {
+      brain->defensive = false;
+    }
+  }
   if (applied_heal > 0) {
     world.record("health-change", body.id, body.life, body.position, applied_heal, change.cause,
                  change.attacker, change.owner, change.attacker_life);

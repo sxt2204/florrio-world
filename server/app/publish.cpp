@@ -130,7 +130,8 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
     const bool instant_heal =
         event.value > 0 &&
         (event.cause == "petal-heal" || event.cause == "fang-heal" || event.cause == "lifesteal");
-    if (event.type != "health-change" || (event.value >= 0 && !instant_heal)) {
+    if (event.hit_damage <= 0 &&
+        (event.type != "health-change" || (event.value >= 0 && !instant_heal))) {
       continue;
     }
     FeedbackEvent feedback{event};
@@ -222,7 +223,7 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
     if (!pending.handle || pending.max_health <= 0) {
       continue;
     }
-    if (pending.event.value < 0) {
+    if (pending.event.hit_damage > 0 || pending.event.value < 0) {
       const auto damage =
           pending.event.hit_damage > 0 ? pending.event.hit_damage : -pending.event.value;
       // Both Sewers recordings omit numeric flower damage, while retaining

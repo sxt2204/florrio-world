@@ -477,6 +477,17 @@ std::uint8_t render_layer(const world::WorldEntityView& entity) {
   return 0;
 }
 
+std::uint8_t render_flags(const world::WorldEntityView& entity) {
+  if (entity.native_web) {
+    return 8;
+  }
+  // Pyramid HP0 Tombs use bit 0 to open the lid and bit 2 to delay the native fade.
+  return entity.kind == world::EntityKind::mob && entity.mob == world::Mob::tomb &&
+                 entity.health <= 0
+             ? 5
+             : 0;
+}
+
 Bytes projectile_appearance(const LogicalSession& state, std::uint32_t handle,
                             const world::WorldEntityView& entity) {
   const auto source = visible_handle(state, entity.projectile_source);
@@ -520,11 +531,11 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
     records.push_back(entity.kind == Kind::player
                           ? wire::basic_appearance_delta(projected, layer)
                           : wire::entity_style_delta(handle, entity.name, layer));
+    if (const auto flags = render_flags(entity)) {
+      records.push_back(wire::entity_render_flags_delta(handle, flags));
+    }
     if (entity.native_web || entity.native_projectile_type) {
       records.push_back(projectile_appearance(state, handle, entity));
-      if (entity.native_web) {
-        records.push_back(wire::entity_render_flags_delta(handle, 8));
-      }
     } else if (entity.kind == Kind::petal || entity.kind == Kind::projectile) {
       records.push_back(wire::petal_appearance_delta(handle, world::client_petal(entity.petal),
                                                      world::client_rarity(entity.rarity),
@@ -793,6 +804,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     }
     if (last->petal_flags != entity.petal_flags) {
       records.push_back(wire::petal_flags_delta(handle, entity.petal_flags));
+    }
+    if (render_flags(*last) != render_flags(entity)) {
+      records.push_back(wire::entity_render_flags_delta(handle, render_flags(entity)));
     }
     if (entity.kind == world::EntityKind::player) {
       append_player_status_labels(records, handle, entity, last);

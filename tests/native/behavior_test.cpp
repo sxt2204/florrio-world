@@ -534,6 +534,16 @@ void staggered_mob_updates() {
   const auto* second = world.players().find_account(core::AccountId(2));
   world.bodies().find(second->body)->position = {26050, 2400};
   check_stride(1);
+  world.enqueue_kill(second->life);
+  check_stride(1);
+  check(second->phase == sim::PlayerPhase::dead,
+        "a dead flower's viewport keeps nearby idle mobs at full LOD rate");
+  const auto soldier =
+      world.spawn_mob_from_catalog(w::Mob::ant_soldier, w::Rarity::common, {26050, 2400});
+  world.profile(soldier)->damage = 0;
+  check_stride(1);
+  check(!(world.view(soldier)->mob_state & 1),
+        "a corpse contributes a viewport without becoming a combat target");
   world.bodies().find(second->body)->position = {18000, 2400};
   check_stride(2);
   world.bodies().find(player(world).body)->position = {26050, 4900};
@@ -2188,7 +2198,7 @@ void desert_test_impact(w::WorldInstance& instance, core::EntityId target, doubl
   auto* value = instance.profile(shot);
   value->petal = w::Petal::peas;
   value->damage = damage;
-  value->lifetime = 1;
+  value->lifetime = instance.elapsed() + 1;
 }
 
 void desert_scorpion_tail_lifecycle() {
@@ -2347,6 +2357,94 @@ void desert_centipede_burrow_cascade() {
     step(*instance, 1);
   check(std::abs(instance->elapsed() - buried_at - 3) < .051,
         "the Desert head resurfaces after the recorded three seconds");
+}
+
+void desert_centipede_targeting_and_combat_burrow() {
+  auto buried = calibration_world();
+  buried->enqueue_loadout(player(*buried).account, {});
+  buried->profile(player(*buried).body)->status.invulnerable_until = 100;
+  step(*buried, 1);
+  const auto head = buried->spawn_mob_from_catalog(w::Mob::centipede_desert,
+                                                   w::Rarity::epic, {3500, 3000});
+  for (int tick = 0; tick < 180 && !(buried->view(head)->effect_flags & 8); ++tick) {
+    step(*buried, 1);
+  }
+  check(buried->view(head)->effect_flags & 8, "an unprovoked Desert Centipede burrows");
+  const auto position = buried->bodies().find(head)->position;
+  const auto honey = ground_honey(*buried, position + core::Vec2{0, -100});
+  buried->profile(honey)->rarity = w::Rarity::super;
+  step(*buried, 2);
+  check((buried->view(head)->effect_flags & 8) && !(buried->view(head)->mob_state & 1),
+        "an underground Desert Centipede does not acquire even an eligible nearby Honey");
+
+  for (const bool promoted_body : {false, true}) {
+    auto fighting = calibration_world();
+    fighting->enqueue_loadout(player(*fighting).account, {});
+    fighting->profile(player(*fighting).body)->status.invulnerable_until = 100;
+    step(*fighting, 1);
+    const auto centipede = fighting->spawn_mob_from_catalog(w::Mob::centipede_desert,
+                                                            w::Rarity::epic, {3500, 3000});
+    step(*fighting, 1);
+    auto target = centipede;
+    if (promoted_body) {
+      for (const auto& entity : fighting->visible_entities()) {
+        if (entity.segment_leader == centipede) target = entity.id;
+      }
+      fighting->profile(centipede)->health = 0;
+      step(*fighting, 1);
+    }
+    check(target.valid() && fighting->profile(target), "the Desert combat fixture has a head");
+    if (!fighting->profile(target)) continue;
+    fighting->bodies().find(target)->position = {3500, 3000};
+    fighting->profile(target)->damage = 0;
+    fighting->profile(target)->armor = 0;
+    desert_test_impact(*fighting, target, 1);
+    step(*fighting, 1);
+    check(fighting->view(target)->mob_state & 1,
+          "a surfaced Desert head or promoted body retaliates against damage");
+    for (int tick = 0; tick < 240; ++tick) {
+      fighting->bodies().find(target)->position = {3500, 3000};
+      step(*fighting, 1);
+      check(!(fighting->view(target)->effect_flags & 8),
+            "a provoked Desert head or promoted body stays above ground throughout combat");
+    }
+  }
+}
+
+void super_bubble_children_do_not_reproduce() {
+  auto instance = calibration_world();
+  instance->enqueue_loadout(player(*instance).account, {});
+  instance->profile(player(*instance).body)->status.invulnerable_until = 100;
+  step(*instance, 1);
+  const auto bubble =
+      instance->spawn_mob_from_catalog(w::Mob::bubble, w::Rarity::super, {4000, 3000});
+  step(*instance, 25);
+  instance->profile(bubble)->armor = 0;
+  desert_test_impact(*instance, bubble, 1);
+  step(*instance, 2);
+  std::vector<core::EntityId> children;
+  for (const auto& entity : instance->visible_entities()) {
+    if (entity.mob == w::Mob::bubble && entity.id != bubble) {
+      children.push_back(entity.id);
+      check(entity.rarity == w::Rarity::mythic || entity.rarity == w::Rarity::ultra,
+            "a Super Bubble releases only non-reproducing Mythic or Ultra children");
+    }
+  }
+  check(!children.empty(), "damaging a Super Bubble releases a child Bubble");
+  for (const auto child : children) {
+    instance->profile(child)->armor = 0;
+    instance->profile(child)->health = instance->profile(child)->max_health = 1000000;
+    const auto shot = instance->spawn_entity(w::EntityKind::projectile, "child Bubble impact",
+        instance->bodies().find(child)->position, .1, 1, player(*instance).account,
+        player(*instance).life);
+    auto* value = instance->profile(shot);
+    value->petal = w::Petal::peas;
+    value->damage = 1;
+    value->lifetime = instance->elapsed() + 1;
+  }
+  step(*instance, 60);
+  check(mobs_of_kind(*instance, w::Mob::bubble) == children.size() + 1,
+        "damaged child Bubbles do not recursively generate more Super Bubbles");
 }
 
 void desert_beetle_turn_and_nazar_mitigation() {
@@ -2521,6 +2619,8 @@ int main() {
     desert_scorpion_tail_lifecycle();
     desert_fire_burrow_finite_swarm();
     desert_centipede_burrow_cascade();
+    desert_centipede_targeting_and_combat_burrow();
+    super_bubble_children_do_not_reproduce();
     desert_beetle_turn_and_nazar_mitigation();
     pursuit_arrival_and_wall_reversal();
   } catch (const std::exception& error) {

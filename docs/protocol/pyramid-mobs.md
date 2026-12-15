@@ -34,7 +34,7 @@ python3 tools/recording/audit/pyramid_mobs.py \
 | Pharaoh Undead | The original client catalogue exports `undead_duration` for Pharaoh too; English Mummy trivia confirms the characteristic. No fatal Pharaoh transition occurs in the selected recording. | Same fatal-damage mechanism and catalogue duration,8 s for Super. |
 | Pharaoh summons |56 first underground Mythic observations have HP1 and effect28;29 observed deaths occur5.877-6.204 s later, median6.049 s.54 surface observations have median0.463 s delay, with visibility gaps in the high tail. Adjacent observed births alternate roughly0.9/1.1 s; Chinese Wiki states1 s. | One Mummy every1 s, two tiers lower, already Undead at1HP, underground for0.5 s, then free to chase. No invented independent cap; lifespan naturally bounds the population. |
 | Summon placement |52 temporally matched births lie151-1774 units from the radius520 Super Pharaoh. | Uniform-area disk radius1800 with at most4 terrain attempts. Outer bound and RNG law remain local fits. Underground births may overlap bodies, then normal separation applies after surfacing. |
-| Tomb | Stationary tracks; health0 opens the native shell while `mob_flags` remains0. The largest uncensored death-to-delete intervals cluster4.05-4.09 s. | Settle rewards once, retain HP0 collisionless shell for4 s, then erase. Shell cannot absorb projectiles or be healed. |
+| Tomb | Stationary tracks; the first health0 record sets `render_flags=5` while `mob_flags` remains0. The native Tomb renderer uses render flag bit0 to open the lid; bit2 delays its fade by3 s. The largest uncensored death-to-delete intervals cluster4.05-4.09 s. | Settle rewards once, immediately project the open-lid/delayed-fade flags, retain HP0 collisionless shell for4 s, then erase. Shell cannot absorb projectiles or be healed. |
 | Tomb release | Same-frame center births pair Unusual1804438->Mummy1606706, Common3279710->2951278, Mythic3998256->6326108 and Ultra5046636->3312469, always the same rarity. | One25% Mummy roll per opening. Same rarity is measured and agrees with current English Wiki;25% is an explicit local probability because visibility censoring prevents a reliable population estimate. No Pharaoh release is established by the higher-priority English Wiki or the recording. |
 | Darkness | English Pyramid page states mobs only aggro while illuminated and unilluminated drops vanish. | New sight and provocation acquisition require illumination. Existing locks retain each mob's normal memory rules; Nazar retains its target until death. Rewards/gallery credit still settle in darkness, but no loot is created there. |
 
@@ -43,6 +43,25 @@ yielding20, or28 while underground. Bit4 alone also occurs on ordinary slowed
 mobs and must not be classified as Undead. HP1 quantizes to byte3 for Common
 Mummy's70 maximum HP and byte1 at higher rarities. The server reuses the original
 Undead, underground, health and angle fields; it adds no client drawing.
+
+### Tomb Opening Witness
+
+In connection `page:40411.66`, epoch1, Mythic Tomb handle4195032 is still closed
+at tick200656, sequence268940, logical offset579 (`health=21`,
+`render_flags=0`). At tick200661, sequence268973, offset501, it has
+`health=0`, `render_flags=5`, `mob_flags=0`, `mob_state=0`; the server clock
+advances from9908.401367 to9908.641349 s. Ultra Tomb handle5046636 independently
+transitions from HP9/flags0 at tick203021, sequence282352, offset406 to
+HP0/flags5 at tick203026, sequence282365, offset470. Reproduce these records
+with `tools/recording/audit/pyramid_mobs.py` and the checked recording
+specification; the events identity is given above.
+
+In `reference/52618cae/client.wasm` (SHA-256
+`049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42`),
+the ID79 renderer `f7657` reads style offset13 and chooses the open-lid path
+when bit0 is set. Its common style animator `f2549` subtracts3000 ms from
+the disappearance clock when bit2 is set, then applies the normal150 ms fade.
+HP0 alone does not choose the open-lid path.
 
 ## Source Boundaries
 
@@ -67,6 +86,7 @@ Friendly Pharaoh's Crown summons retain their independently implemented rules.
 
 The tests cover lethal immunity and expiry across every catalogue Mummy rarity,
 Pharaoh summon cadence/placement/emergence/lifespan, native effect fields,
-Tomb reward idempotence/shell/projectile exclusion, Nazar neutrality/retention,
+Tomb reward idempotence/shell/projectile exclusion and immediate/native-baseline
+lid flags, Nazar neutrality/retention,
 and dark-versus-illuminated acquisition. These validate the reconstruction,
 not the unresolved official RNG and alert-radius formulas.

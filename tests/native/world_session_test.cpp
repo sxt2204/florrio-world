@@ -1125,6 +1125,73 @@ void recorded_damage_feedback(const std::filesystem::path& directory) {
   }
 }
 
+void shield_and_undead_damage_feedback(const std::filesystem::path& directory) {
+  struct Case {
+    const char* name;
+    w::Mob mob;
+    double health, shield;
+    bool undead;
+    double remaining_health, remaining_shield;
+  };
+  const std::array<Case, 5> cases{{
+      {"full-shield", w::Mob::shell, 1000, 200, false, 1000, 107},
+      {"partial-shield", w::Mob::shell, 1000, 50, false, 957, 0},
+      {"undead", w::Mob::beetle_mummy, 1, 0, true, 1, 0},
+      {"undead-trigger", w::Mob::beetle_mummy, 50, 0, false, 1, 0},
+      {"undead-one-hp", w::Mob::beetle_mummy, 1, 0, false, 1, 0},
+  }};
+  for (const auto& sample : cases) {
+    florr::store::Guests guests(directory / (std::string("damage-") + sample.name + ".sqlite"));
+    w::WorldInstance world(core::WorldInstanceId(41), garden(), 37, content_catalog());
+    world.enqueue_fixture("empty");
+    world.step(.05);
+    app::Sessions sessions(guests, &world);
+    Client client(sessions);
+    client.identify();
+    client.receipt(client.tick);
+    client.send(requests({{1, client_command::ready, {1}}}));
+    advance(world, client);
+    const auto player = sole_player(world);
+    world.enqueue_loadout(player.account, {});
+    advance(world, client);
+    const auto point = world.bodies().find(player.body)->position + core::Vec2{300, 0};
+    const auto mob = world.spawn_mob(sample.mob, point, 25, 1000);
+    auto* target = world.profile(mob);
+    target->health = sample.health;
+    target->damage = 0;
+    target->armor = 7;
+    target->status.shield = target->status.shield_max = sample.shield;
+    if (sample.undead) {
+      target->status.undead_until = world.elapsed() + 20;
+      target->status.undead_duration = 20;
+    }
+    client.publish();
+    std::uint32_t handle{};
+    for (const auto& [candidate, entity] : client.entities) {
+      if (entity.mob_type == w::client_mob(sample.mob)) handle = candidate;
+    }
+    require(handle, "Shield and Undead damage targets must have a native baseline");
+    const auto projectile = world.spawn_entity(w::EntityKind::projectile, "damage feedback",
+                                                point, 100, 100, player.account, player.life);
+    auto* source = world.profile(projectile);
+    source->petal = w::Petal::basic;
+    source->lifetime = 1;
+    source->damage = 100;
+    advance(world, client);
+    require(client.damage_hits[handle] == std::vector<double>{93},
+            "Native damage must retain the Armor-adjusted hit before Shield and Undead");
+    require(world.profile(mob) &&
+                std::abs(world.profile(mob)->health - sample.remaining_health) < 1e-6 &&
+                std::abs(world.profile(mob)->status.shield - sample.remaining_shield) < 1e-6,
+            "Damage feedback must preserve Shield absorption and Undead health accounting");
+    client.damage_numbers.clear();
+    client.hit_flashes.clear();
+    client.publish();
+    require(client.damage_numbers.empty() && client.hit_flashes.empty(),
+            "Shield and Undead feedback must not replay on an unchanged projection");
+  }
+}
+
 void target_dummy_personal_feedback(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(26), garden(), 37, content_catalog());
@@ -1530,6 +1597,83 @@ void magic_and_missile_projection(const std::filesystem::path& path) {
   advance(world, actor);
   require(actor.entities.at(flower_handle).mana == 0,
           "Removing all mana capacity hides the original client's mana bar");
+  world.enqueue_loadout(player.account, loadout);
+  advance(world, actor);
+  require(actor.entities.at(flower_handle).mana > 0,
+          "The live flower retains its Mana bar before death");
+  world.enqueue_kill(player.life);
+  advance(world, actor);
+  require(actor.entities.at(flower_handle).mana == 0,
+          "Death hides the original client's Mana bar through its native field");
+  Client dead_observer(sessions);
+  dead_observer.identify();
+  dead_observer.receipt(dead_observer.tick);
+  dead_observer.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, dead_observer);
+  const auto corpse = std::ranges::find_if(dead_observer.entities, [](const auto& entry) {
+    return entry.second.player && entry.second.health == 0;
+  });
+  require(corpse != dead_observer.entities.end() && corpse->second.mana == 0,
+          "A new observer's corpse baseline also hides Mana");
+}
+
+void tomb_opening_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(48), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, actor);
+  const auto player = sole_player(world);
+  world.enqueue_loadout(player.account, {});
+  advance(world, actor);
+  const auto tomb = world.spawn_mob_from_catalog(w::Mob::tomb, w::Rarity::common,
+                                                world.spawn_point() + core::Vec2{400, 0});
+  actor.publish();
+  const auto find_tomb = [](const Client& client) {
+    return std::ranges::find_if(client.entities, [](const auto& entry) {
+      return entry.second.mob_type == w::client_mob(w::Mob::tomb);
+    });
+  };
+  const auto projected = find_tomb(actor);
+  require(projected != actor.entities.end() && projected->second.style_flags == 0,
+          "A living Tomb must reach the native client with a closed lid");
+  const auto handle = projected->first;
+  world.profile(tomb)->health /= 2;
+  advance(world, actor);
+  require(actor.entities.at(handle).health > 0 && actor.entities.at(handle).health < 255 &&
+              actor.entities.at(handle).style_flags == 0,
+          "Wounding a Tomb must not open its lid");
+  world.profile(tomb)->health = 0;
+  advance(world, actor);
+  require(world.profile(tomb) && actor.entities.at(handle).health == 0 &&
+              actor.entities.at(handle).style_flags == 5 &&
+              actor.entities.at(handle).mob_flags == 0,
+          "The first HP0 Tomb projection must open its native lid with delayed-fade flags");
+  const auto deletion_time = world.profile(tomb)->lifetime;
+  Client observer(sessions);
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, observer);
+  const auto observed = find_tomb(observer);
+  require(observed != observer.entities.end() && observed->second.health == 0 &&
+              observed->second.style_flags == 5,
+          "An already-open Tomb must retain the recorded lid flags in a new observer baseline");
+  while (world.elapsed() + .05 < deletion_time - 1e-9) {
+    advance(world, actor);
+  }
+  require(world.profile(tomb) && actor.entities.at(handle).style_flags == 5,
+          "The Tomb must stay open throughout its retained shell lifetime");
+  advance(world, actor);
+  require(!world.profile(tomb) && actor.entities.at(handle).style_flags == 1,
+          "Tomb shell expiry must retain normal native retirement");
+  for (unsigned step = 0; step < 9; ++step) advance(world, actor);
+  require(!actor.entities.contains(handle), "Retired Tomb handles must eventually be deleted");
 }
 
 void ant_hole_overlap_layers(const std::filesystem::path& path) {
@@ -3268,6 +3412,7 @@ int main() {
     leech_health_projection(temporary.path / "leech-health.sqlite");
     petal_damage_feedback(temporary.path / "petal-damage-feedback.sqlite");
     recorded_damage_feedback(temporary.path);
+    shield_and_undead_damage_feedback(temporary.path);
     target_dummy_personal_feedback(temporary.path / "target-dummy.sqlite");
     petal_healing_feedback(temporary.path / "petal-healing-feedback.sqlite");
     equipped_lightning_projection(temporary.path);
@@ -3275,6 +3420,7 @@ int main() {
     web_flight_projection(temporary.path / "web-flight.sqlite", w::Petal::web);
     web_flight_projection(temporary.path / "electric-web-flight.sqlite", w::Petal::electric_web);
     magic_and_missile_projection(temporary.path / "magic-missile.sqlite");
+    tomb_opening_projection(temporary.path / "tomb-opening.sqlite");
     ant_hole_overlap_layers(temporary.path / "ant-hole-layers.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");
     shovel_effect_projection(temporary.path / "shovel.sqlite");

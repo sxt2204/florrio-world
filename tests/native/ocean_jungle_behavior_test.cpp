@@ -305,6 +305,8 @@ void starfish_defensive_latch() {
   world->step(.05);
   check(world->view(id)->mob_state == 3 && value->health > value->max_health * .5,
         "Starfish enters native state 3 below half health and retains it after healing above half");
+  check(near(value->health / value->max_health, .49 + .05 / 3),
+        "untreated Starfish recovery matches the Ocean-2 server-clock rate of one third max HP/s");
   const double flee_travel = (1000 + 125 * 8 * .05) * .125 * (1 - std::pow(.992, 50));
   check(near((world->bodies().find(id)->position - position).x, flee_travel),
         "defensive entry adds the Ocean-2 retreat impulse to the sustained flee drive");
@@ -323,6 +325,31 @@ void starfish_defensive_latch() {
         "complete healing reduction keeps a damaged Starfish aggressive and prevents regeneration");
 }
 
+void starfish_without_target() {
+  auto world = make_world();
+  const auto id = world->spawn_mob_from_catalog(w::Mob::starfish, w::Rarity::common,
+                                                center(*world) + core::Vec2{400, 0});
+  auto* value = world->profile(id);
+  value->health = value->max_health * .3;
+  steps(*world, 4);
+  world->enqueue_kill(player(*world).life);
+  steps(*world, 10);
+  const auto facing = world->view(id)->facing;
+  const double health = value->health;
+  steps(*world, 6);
+  const auto after = world->view(id)->facing;
+  const double angle = std::atan2(facing.x * after.y - facing.y * after.x, facing.dot(after));
+  check(world->view(id)->mob_state == 2 && near(value->health - health, value->max_health * .1),
+        "Starfish keeps healing in state 2 after its target dies");
+  check(near(angle, -.6, .001),
+        "targetless regeneration preserves the recording client's -2 rad/s native animation");
+  for (int tick = 0; tick < 100 && value->health < value->max_health; ++tick) {
+    world->step(.05);
+  }
+  check(near(value->health, value->max_health) && world->view(id)->mob_state == 0,
+        "targetless Starfish leaves defensive state on the tick its health reaches full");
+}
+
 void ocean_spin_and_dash() {
   for (const auto kind : {w::Mob::starfish, w::Mob::jellyfish}) {
     auto world = make_world();
@@ -335,10 +362,17 @@ void ocean_spin_and_dash() {
     world->bodies().find(id)->position = center(*world) + core::Vec2{350, 0};
     steps(*world, 10);
     const auto engaged = world->view(id)->facing;
-    const double rate = kind == w::Mob::starfish ? .3 : .125;
-    check(near(idle.dot(engaged), std::cos(.5 * rate)),
-          "Ocean pursuit rotation is independent of the steering direction");
     if (kind == w::Mob::starfish) {
+      const auto angle_between = [](core::Vec2 from, core::Vec2 to) {
+        return std::atan2(from.x * to.y - from.y * to.x, from.dot(to));
+      };
+      const double attack_angle = angle_between(idle, engaged);
+      check(attack_angle > 2.2 && attack_angle < 2.55,
+            "Starfish adds the original client's eased attack spin to its wire rotation");
+      steps(*world, 4, .04);
+      const double pursuit_rate = angle_between(engaged, world->view(id)->facing) / .16;
+      check(near(pursuit_rate, 4.7, .001) || near(pursuit_rate, 5.3, .001),
+            "steady Starfish pursuit renders at 5 rad/s plus its persistent signed 0.3 rad/s");
       const auto start = world->view(id)->position;
       world->profile(id)->health = .3 * world->profile(id)->max_health;
       world->step(.04);
@@ -347,15 +381,24 @@ void ocean_spin_and_dash() {
             "a pursuing Starfish reverses on the first healing tick");
       steps(*world, 20, .04);
       const auto retreat = world->view(id)->position;
+      const auto retreat_facing = world->view(id)->facing;
       steps(*world, 10, .04);
-      check(engaged == world->view(id)->facing &&
+      check(near(angle_between(retreat_facing, world->view(id)->facing), 1.2, .001) &&
                 near(world->view(id)->position.x - retreat.x, 125 * .4, .2),
-            "regeneration holds the angle and sustains retreat without repeating the impulse");
-      steps(*world, 20, .04);
+            "targeted regeneration spins at 3 rad/s and sustains retreat without another impulse");
+      steps(*world, 24, .04);
+      check(world->view(id)->mob_state == 1,
+            "a fully healed Starfish immediately returns to its aggressive state");
+      steps(*world, 10, .04);
       const auto resumed = *world->view(id);
-      check(resumed.mob_state == 1 && resumed.facing != engaged &&
-                (resumed.facing - engaged).dot(engaged - idle) > 0,
-            "a healed Starfish resumes its original attack spin");
+      steps(*world, 10, .04);
+      check(resumed.mob_state == 1 &&
+                near(angle_between(resumed.facing, world->view(id)->facing) / .4,
+                     pursuit_rate, .02),
+            "a healed Starfish resumes the same attack rotation direction and speed");
+    } else {
+      check(near(idle.dot(engaged), std::cos(.5 * .125)),
+            "Jellyfish pursuit rotation is independent of the steering direction");
     }
   }
   auto world = make_world();
@@ -944,6 +987,7 @@ int main() {
   shell_shield_provocation_and_pearls();
   shell_regeneration_and_dash_decay();
   starfish_defensive_latch();
+  starfish_without_target();
   ocean_spin_and_dash();
   jellyfish_chain_priority();
   jellyfish_range_and_cadence();

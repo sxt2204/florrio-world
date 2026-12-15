@@ -21,11 +21,11 @@ void WorldInstance::collect_mob_targets(MobTargets& candidates) {
   candidates.player_targets.reserve(players_.records().size());
   for (const auto& [account, player] : players_.records()) {
     (void)account;
-    if (player.phase != sim::PlayerPhase::alive) {
+    if (player.phase != sim::PlayerPhase::alive && player.phase != sim::PlayerPhase::dead) {
       continue;
     }
     const auto* body = store_.find(player.body);
-    if (!body || !body->alive) {
+    if (!body) {
       continue;
     }
     const auto stats = player_stats(body->life);
@@ -36,7 +36,8 @@ void WorldInstance::collect_mob_targets(MobTargets& candidates) {
       return core::Aabb{min.x, min.y, max.x, max.y};
     };
     candidates.lod_views.push_back({bounds(1.25), bounds(2.5)});
-    if (const auto* flower = profile(player.body)) {
+    if (const auto* flower = profile(player.body);
+        player.phase == sim::PlayerPhase::alive && body->alive && flower) {
       candidates.player_targets.push_back({body, flower, stats.aggro_multiplier});
     }
   }
@@ -68,6 +69,11 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
                                                   EntityProfile& mob, MobBrain& brain,
                                                   sim::Body* body, double mob_dt) {
   const auto& value = *brain.behavior;
+  if ((mob.mob == Mob::centipede_desert || mob.mob == Mob::centipede_desert_body) &&
+      brain.underground) {
+    brain.target = {};
+    return nullptr;
+  }
   auto& targets = candidates.targets;
   const double aggro_memory = value.mechanic("aggroMemorySeconds", aggro_memory_seconds);
   // Aggression gate: Common/Unusual bees are passive even though the record's

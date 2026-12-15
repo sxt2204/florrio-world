@@ -159,7 +159,8 @@ void WorldInstance::HealthPass::apply_statuses(Hit hit, const TalentEffects& sou
   }
 }
 
-void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digger_attack) {
+void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digger_attack,
+                                             double hit_damage) {
   auto [change, body, victim] = hit;
   const auto before = victim.health;
   if (victim.kind == EntityKind::mob) {
@@ -170,7 +171,8 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
       credit_damage(hit, -amount, digger_attack, false);
       world.last_damage_[change.target] = change;
       world.record("damage-blocked", body.id, body.life, body.position, amount, "mob-undead",
-                   change.attacker, change.owner, change.attacker_life);
+                   change.attacker, change.owner, change.attacker_life, hit_damage);
+      world.events_.back().damage_kind = change.kind;
       return;
     }
     if (brain && brain->behavior && brain->undead_until == 0 && amount >= before &&
@@ -232,6 +234,9 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
   victim.health = std::clamp(before - amount, 0.0, victim.max_health);
   const auto applied = victim.health - before;
   if (applied == 0) {
+    world.record("damage-hit", body.id, body.life, body.position, 0, change.cause,
+                 change.attacker, change.owner, change.attacker_life, hit_damage);
+    world.events_.back().damage_kind = change.kind;
     return;
   }
   if (applied < 0 && victim.kind == EntityKind::mob && victim.mob == Mob::dandelion) {
@@ -241,7 +246,7 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
     }
   }
   world.record("health-change", body.id, body.life, body.position, applied, change.cause,
-               change.attacker, change.owner, change.attacker_life, amount);
+               change.attacker, change.owner, change.attacker_life, hit_damage);
   world.events_.back().damage_kind = change.kind;
   world.last_damage_[change.target] = change;
   if (victim.health == 0 && victim.kind == EntityKind::player) {

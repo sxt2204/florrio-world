@@ -119,6 +119,7 @@ def reference(data, key, row):
 def lifecycles(data):
     clocks = data["clocks"]
     undead, emerging, shells, releases = defaultdict(list), [], [], []
+    openings = []
     pharaoh = []
     for key, meta in data["meta"].items():
         if meta["mob"]["type"] == 78:
@@ -177,6 +178,13 @@ def lifecycles(data):
         if not zero:
             continue
         start = reference(data, key, zero)
+        fields = ("health", "render_flags", "mob_flags", "mob_state")
+        opening = dict(start=start, state={name: zero[name] for name in fields})
+        before = next((row for row in reversed(track) if row["tick"] < zero["tick"]), None)
+        if before:
+            opening["before"] = dict(reference=reference(data, key, before),
+                                     state={name: before[name] for name in fields})
+        openings.append(opening)
         if start["serverSeconds"] is None:
             continue
         deletion = next((tick for tick in data["deleted"].get(key, [])
@@ -215,6 +223,7 @@ def lifecycles(data):
                                          if "parentDistance" in row]),
             witnesses=emerging),
         tombShells=dict(**distribution([row["seconds"] for row in shells]), witnesses=shells),
+        tombOpenings=dict(observed=len(openings), witnesses=openings),
         tombReleaseWitnesses=releases)
 
 

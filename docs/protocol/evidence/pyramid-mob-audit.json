@@ -10917,6 +10917,1023 @@
         }
       ]
     },
+    "tombOpenings": {
+      "observed": 25,
+      "witnesses": [
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 1640547,
+            "tick": 152011,
+            "sequence": 14495,
+            "offset": 218,
+            "endOffset": 238,
+            "relativeMs": 132519,
+            "serverSeconds": 7607.3471030000655,
+            "position": [
+              10597.775390625,
+              30929.4921875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 1640547,
+              "tick": 151856,
+              "sequence": 13980,
+              "offset": 93,
+              "endOffset": 139,
+              "relativeMs": 125132,
+              "serverSeconds": 7599.924698000063,
+              "position": [
+                10597.8134765625,
+                30929.498046875
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 3637685,
+            "tick": 157956,
+            "sequence": 42333,
+            "offset": 29,
+            "endOffset": 49,
+            "relativeMs": 417275,
+            "serverSeconds": 7892.09134900006,
+            "position": [
+              7940.25634765625,
+              30704.734375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 3637685,
+              "tick": 157526,
+              "sequence": 39842,
+              "offset": 38,
+              "endOffset": 84,
+              "relativeMs": 396905,
+              "serverSeconds": 7871.455377000067,
+              "position": [
+                7939.962890625,
+                30704.8046875
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 1247840,
+            "tick": 160116,
+            "sequence": 54527,
+            "offset": 240,
+            "endOffset": 286,
+            "relativeMs": 520338,
+            "serverSeconds": 7995.12215600005,
+            "position": [
+              19510.1328125,
+              25927.1640625
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 1477595,
+            "tick": 162496,
+            "sequence": 66312,
+            "offset": 438,
+            "endOffset": 458,
+            "relativeMs": 632614,
+            "serverSeconds": 8107.389986000035,
+            "position": [
+              17478.357421875,
+              26423.11328125
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 1477595,
+              "tick": 162426,
+              "sequence": 65925,
+              "offset": 291,
+              "endOffset": 337,
+              "relativeMs": 629393,
+              "serverSeconds": 8104.134080000034,
+              "position": [
+                17478.353515625,
+                26423.1171875
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 2329335,
+            "tick": 163206,
+            "sequence": 70301,
+            "offset": 506,
+            "endOffset": 516,
+            "relativeMs": 665669,
+            "serverSeconds": 8140.4864870000265,
+            "position": [
+              24859.763671875,
+              22302.990234375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 2329335,
+              "tick": 163141,
+              "sequence": 69952,
+              "offset": 300,
+              "endOffset": 346,
+              "relativeMs": 662818,
+              "serverSeconds": 8137.455861000026,
+              "position": [
+                24859.763671875,
+                22302.990234375
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 1804438,
+            "tick": 163451,
+            "sequence": 71697,
+            "offset": 362,
+            "endOffset": 372,
+            "relativeMs": 677291,
+            "serverSeconds": 8152.024048000033,
+            "position": [
+              23713.8046875,
+              20657.4296875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 1804438,
+              "tick": 163391,
+              "sequence": 71349,
+              "offset": 240,
+              "endOffset": 286,
+              "relativeMs": 674355,
+              "serverSeconds": 8149.169373000033,
+              "position": [
+                23713.8046875,
+                20657.4296875
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 2425350,
+            "tick": 163626,
+            "sequence": 72723,
+            "offset": 109,
+            "endOffset": 155,
+            "relativeMs": 685771,
+            "serverSeconds": 8160.242444000035,
+            "position": [
+              25638.21484375,
+              17786.83984375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 1902990,
+            "tick": 164461,
+            "sequence": 77296,
+            "offset": 326,
+            "endOffset": 336,
+            "relativeMs": 724289,
+            "serverSeconds": 8199.07074400003,
+            "position": [
+              15391.1376953125,
+              30250.365234375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 1902990,
+              "tick": 164396,
+              "sequence": 77064,
+              "offset": 218,
+              "endOffset": 264,
+              "relativeMs": 721474,
+              "serverSeconds": 8196.083606000031,
+              "position": [
+                15391.1376953125,
+                30250.365234375
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 2623780,
+            "tick": 164626,
+            "sequence": 77918,
+            "offset": 349,
+            "endOffset": 359,
+            "relativeMs": 732156,
+            "serverSeconds": 8206.793875000032,
+            "position": [
+              13995.5361328125,
+              30026.068359375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 2623780,
+              "tick": 164501,
+              "sequence": 77431,
+              "offset": 280,
+              "endOffset": 326,
+              "relativeMs": 726387,
+              "serverSeconds": 8200.918463000029,
+              "position": [
+                13995.5361328125,
+                30026.068359375
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 1737871,
+            "tick": 164606,
+            "sequence": 77787,
+            "offset": 186,
+            "endOffset": 196,
+            "relativeMs": 731112,
+            "serverSeconds": 8205.856252000029,
+            "position": [
+              13700.443359375,
+              30934.53515625
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 1737871,
+              "tick": 164526,
+              "sequence": 77509,
+              "offset": 115,
+              "endOffset": 161,
+              "relativeMs": 727599,
+              "serverSeconds": 8202.093696000029,
+              "position": [
+                13700.443359375,
+                30934.53515625
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 5964903,
+            "tick": 170581,
+            "sequence": 110676,
+            "offset": 264,
+            "endOffset": 310,
+            "relativeMs": 1001852,
+            "serverSeconds": 8476.643228000015,
+            "position": [
+              15421.8349609375,
+              26378.119140625
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 3279710,
+            "tick": 171376,
+            "sequence": 115150,
+            "offset": 828,
+            "endOffset": 838,
+            "relativeMs": 1038198,
+            "serverSeconds": 8512.71831900002,
+            "position": [
+              15555.513671875,
+              30479.216796875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 3279710,
+              "tick": 171306,
+              "sequence": 114752,
+              "offset": 446,
+              "endOffset": 492,
+              "relativeMs": 1034739,
+              "serverSeconds": 8509.541013000018,
+              "position": [
+                15555.513671875,
+                30479.216796875
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 3702934,
+            "tick": 180286,
+            "sequence": 159858,
+            "offset": 30,
+            "endOffset": 76,
+            "relativeMs": 1454483,
+            "serverSeconds": 8929.179137999956,
+            "position": [
+              18633.50390625,
+              9492.318359375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 3702934,
+              "tick": 180151,
+              "sequence": 159096,
+              "offset": 40,
+              "endOffset": 56,
+              "relativeMs": 1448088,
+              "serverSeconds": 8922.720569999963,
+              "position": [
+                18633.50390625,
+                9492.3544921875
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 4295230,
+            "tick": 186956,
+            "sequence": 192456,
+            "offset": 357,
+            "endOffset": 377,
+            "relativeMs": 1774981,
+            "serverSeconds": 9249.76976499992,
+            "position": [
+              20707.64453125,
+              23874.861328125
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 4295230,
+              "tick": 186896,
+              "sequence": 192106,
+              "offset": 222,
+              "endOffset": 268,
+              "relativeMs": 1772073,
+              "serverSeconds": 9246.879200999918,
+              "position": [
+                20707.607421875,
+                23874.873046875
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 8422726,
+            "tick": 193991,
+            "sequence": 231797,
+            "offset": 356,
+            "endOffset": 371,
+            "relativeMs": 2113551,
+            "serverSeconds": 9588.309887000003,
+            "position": [
+              5392.400390625,
+              1588.4239501953125
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 8422726,
+              "tick": 193926,
+              "sequence": 231427,
+              "offset": 279,
+              "endOffset": 325,
+              "relativeMs": 2110444,
+              "serverSeconds": 9585.188839000002,
+              "position": [
+                5392.40185546875,
+                1588.4239501953125
+              ]
+            },
+            "state": {
+              "health": 255,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 3375896,
+            "tick": 194006,
+            "sequence": 231895,
+            "offset": 263,
+            "endOffset": 309,
+            "relativeMs": 2114225,
+            "serverSeconds": 9589.028003000003,
+            "position": [
+              5559.01220703125,
+              1309.0089111328125
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 1575280,
+            "tick": 196811,
+            "sequence": 248405,
+            "offset": 1235,
+            "endOffset": 1281,
+            "relativeMs": 2248952,
+            "serverSeconds": 9723.703734999928,
+            "position": [
+              1623.4129638671875,
+              3357.028076171875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 6619267,
+            "tick": 199241,
+            "sequence": 260623,
+            "offset": 207,
+            "endOffset": 253,
+            "relativeMs": 2365739,
+            "serverSeconds": 9840.50632799997,
+            "position": [
+              3772.00390625,
+              7911.06982421875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 3998256,
+            "tick": 200601,
+            "sequence": 268599,
+            "offset": 298,
+            "endOffset": 318,
+            "relativeMs": 2431022,
+            "serverSeconds": 9905.758171999976,
+            "position": [
+              5729.19775390625,
+              8137.14501953125
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 3998256,
+              "tick": 200581,
+              "sequence": 268491,
+              "offset": 342,
+              "endOffset": 388,
+              "relativeMs": 2430144,
+              "serverSeconds": 9904.796083999972,
+              "position": [
+                5729.19482421875,
+                8137.11767578125
+              ]
+            },
+            "state": {
+              "health": 181,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 4195032,
+            "tick": 200661,
+            "sequence": 268973,
+            "offset": 501,
+            "endOffset": 521,
+            "relativeMs": 2434028,
+            "serverSeconds": 9908.641348999976,
+            "position": [
+              5348.54052734375,
+              8276.1796875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 4195032,
+              "tick": 200656,
+              "sequence": 268940,
+              "offset": 579,
+              "endOffset": 597,
+              "relativeMs": 2433791,
+              "serverSeconds": 9908.401366999975,
+              "position": [
+                5348.3427734375,
+                8275.6630859375
+              ]
+            },
+            "state": {
+              "health": 21,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 4850840,
+            "tick": 201731,
+            "sequence": 274782,
+            "offset": 395,
+            "endOffset": 415,
+            "relativeMs": 2485285,
+            "serverSeconds": 9960.065182999962,
+            "position": [
+              3516.91650390625,
+              6028.41943359375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 4850840,
+              "tick": 201726,
+              "sequence": 274759,
+              "offset": 409,
+              "endOffset": 455,
+              "relativeMs": 2485057,
+              "serverSeconds": 9959.824759999963,
+              "position": [
+                3516.9150390625,
+                6028.42333984375
+              ]
+            },
+            "state": {
+              "health": 5,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 5046636,
+            "tick": 203026,
+            "sequence": 282365,
+            "offset": 470,
+            "endOffset": 493,
+            "relativeMs": 2547419,
+            "serverSeconds": 10022.106770999982,
+            "position": [
+              1830.976806640625,
+              7411.263671875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 5046636,
+              "tick": 203021,
+              "sequence": 282352,
+              "offset": 406,
+              "endOffset": 424,
+              "relativeMs": 2547366,
+              "serverSeconds": 10021.865455999983,
+              "position": [
+                1831.0206298828125,
+                7411.20458984375
+              ]
+            },
+            "state": {
+              "health": 9,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 4721433,
+            "tick": 204371,
+            "sequence": 290237,
+            "offset": 858,
+            "endOffset": 878,
+            "relativeMs": 2611757,
+            "serverSeconds": 10086.493856000025,
+            "position": [
+              1912.634765625,
+              8637.3310546875
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 4721433,
+              "tick": 204366,
+              "sequence": 290201,
+              "offset": 757,
+              "endOffset": 775,
+              "relativeMs": 2611460,
+              "serverSeconds": 10086.252961000026,
+              "position": [
+                1912.5458984375,
+                8637.203125
+              ]
+            },
+            "state": {
+              "health": 209,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 4753510,
+            "tick": 204446,
+            "sequence": 290670,
+            "offset": 804,
+            "endOffset": 827,
+            "relativeMs": 2615333,
+            "serverSeconds": 10090.081397000027,
+            "position": [
+              1764.3756103515625,
+              9392.2802734375
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 4753510,
+              "tick": 204441,
+              "sequence": 290643,
+              "offset": 686,
+              "endOffset": 707,
+              "relativeMs": 2615059,
+              "serverSeconds": 10089.844253000027,
+              "position": [
+                1764.68603515625,
+                9393.669921875
+              ]
+            },
+            "state": {
+              "health": 240,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        },
+        {
+          "start": {
+            "connection": "page:40411.66",
+            "epoch": 1,
+            "handle": 4522789,
+            "tick": 204451,
+            "sequence": 290704,
+            "offset": 447,
+            "endOffset": 467,
+            "relativeMs": 2615552,
+            "serverSeconds": 10090.32130500003,
+            "position": [
+              2232.384033203125,
+              9444.5322265625
+            ]
+          },
+          "state": {
+            "health": 0,
+            "render_flags": 5,
+            "mob_flags": 0,
+            "mob_state": 0
+          },
+          "before": {
+            "reference": {
+              "connection": "page:40411.66",
+              "epoch": 1,
+              "handle": 4522789,
+              "tick": 204446,
+              "sequence": 290670,
+              "offset": 287,
+              "endOffset": 305,
+              "relativeMs": 2615333,
+              "serverSeconds": 10090.081397000027,
+              "position": [
+                2233.0888671875,
+                9446.9384765625
+              ]
+            },
+            "state": {
+              "health": 33,
+              "render_flags": 0,
+              "mob_flags": 0,
+              "mob_state": 0
+            }
+          }
+        }
+      ]
+    },
     "tombReleaseWitnesses": [
       {
         "tomb": {

@@ -102,11 +102,21 @@ void WorldInstance::move_mob(MobTargets& candidates, core::EntityId entity, Enti
   const auto facing = body->facing;
   const bool attack = motion.step(fleeing);
   if (mob.mob == Mob::starfish || mob.mob == Mob::jellyfish) {
-    // Ocean-2 publishes spin even for stationary bodies. Steering and knockback
-    // do not set the sprite angle. A regenerating Starfish stops spinning.
-    const double spin = target_body ? value.mechanic("spinSpeed") * brain.strafe_direction
-                                    : value.mechanic("idleSpinSpeed");
-    body->facing = brain.defensive ? facing : core::rotate(facing, spin * mob_dt);
+    double spin = brain.defensive ? 0
+                                  : target_body
+                                        ? value.mechanic("spinSpeed") * brain.strafe_direction
+                                        : value.mechanic("idleSpinSpeed");
+    if (mob.mob == Mob::starfish) {
+      // The Ocean client f6371 added eased +5*aggro -2*defensive rad/s.
+      // Current client f7408 no longer does this; publish the combined angle.
+      const double blend = 1 - std::pow(.7, mob_dt * 60);
+      brain.starfish_attack_spin +=
+          ((brain.aggro ? 1.0 : 0.0) - brain.starfish_attack_spin) * blend;
+      brain.starfish_defensive_spin +=
+          ((brain.defensive ? 1.0 : 0.0) - brain.starfish_defensive_spin) * blend;
+      spin += 5 * brain.starfish_attack_spin - 2 * brain.starfish_defensive_spin;
+    }
+    body->facing = core::rotate(facing, spin * mob_dt);
   }
   if (attack) {
     update_mob_attack(entity, mob, brain, candidates.placement, mob_dt);
@@ -383,6 +393,10 @@ bool WorldInstance::MobMotion::burrow() {
   }
   if (mob.mob == Mob::centipede_desert ||
       (mob.mob == Mob::centipede_desert_body && !brain.leader.valid())) {
+    if (!brain.underground && (brain.aggro || brain.provoked || brain.target.valid())) {
+      brain.burrow_until = 0;
+      return false;
+    }
     if (brain.burrow_until <= 0) {
       brain.burrow_until = world.elapsed_ + behavior.mechanic("surfaceMinSeconds", 7.2);
     }

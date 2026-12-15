@@ -31,7 +31,7 @@ inline double petal_healing_capacity(const EntityProfile& profile, const PlayerS
 
 inline bool can_attract_petals(const EntityProfile& profile) {
   return is_hostile_mob_body(profile) && profile.health > 0 && profile.mob != Mob::assembler &&
-         profile.mob != Mob::termite_mound;
+         profile.mob != Mob::termite_mound && profile.mob != Mob::fire_ant_burrow;
 }
 
 // Shared for one tick. Delayed effects run after the last active petal moves.

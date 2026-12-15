@@ -106,8 +106,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       talent.second_chance_cooldown,
       value->drop_count,
       player ? player_level(player->account) : 1,
-      player && mana_.contains(body->life) ? mana_.at(body->life) : 0,
-      player ? player_stats(body->life).max_mana : 0,
+      player && body->alive && mana_.contains(body->life) ? mana_.at(body->life) : 0,
+      player && body->alive ? player_stats(body->life).max_mana : 0,
       static_cast<std::uint8_t>(value->kind == EntityKind::projectile &&
                                         value->petal == Petal::mecha_missile && value->homing
                                     ? 1
