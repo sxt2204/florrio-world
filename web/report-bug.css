@@ -154,6 +154,9 @@ button:disabled {
 }
 .toolbar,
 .filters,
+.page-size,
+.pagination,
+.page-navigation,
 .bug-heading,
 .moderation,
 .dialog-actions {
@@ -162,8 +165,27 @@ button:disabled {
   gap: 12px;
 }
 .toolbar,
+.pagination,
 .bug-heading {
   justify-content: space-between;
+}
+.toolbar,
+.filters,
+.pagination {
+  flex-wrap: wrap;
+}
+.page-size {
+  margin: 0;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.pagination {
+  margin-top: 24px;
+}
+.pagination button:disabled {
+  cursor: default;
 }
 .icon {
   width: 40px;
@@ -287,10 +309,6 @@ button:disabled {
 }
 .reply-form {
   margin-top: 20px;
-}
-#load-more {
-  display: block;
-  margin: 24px auto;
 }
 dialog {
   width: min(440px, 100% - 32px);

@@ -48,6 +48,10 @@ async function pageFor(account) {
 async function text(page, selector, value) {
   await page.locator(selector).filter({ hasText: value }).waitFor();
 }
+async function reportIds(page) {
+  await page.locator('#bugs[aria-busy="false"]').waitFor({ state: 'attached' });
+  return page.locator('.bug').evaluateAll((nodes) => nodes.map((node) => node.dataset.id));
+}
 async function layout(page) {
   const overflow = await page.evaluate(() => {
     const width = innerWidth;
@@ -77,6 +81,10 @@ try {
   assert.ok(await anonymous.locator('#empty').isVisible());
   assert.ok(await anonymous.locator('#submit').isDisabled());
   assert.ok(await anonymous.locator('#account-message').isVisible());
+  assert.equal(await anonymous.locator('#status-filter').inputValue(), 'open');
+  assert.equal(await anonymous.locator('#page-size').inputValue(), '10');
+  assert.ok(await anonymous.locator('#previous-page').isDisabled());
+  assert.ok(await anonymous.locator('#next-page').isDisabled());
   checks.push('anonymous visitors can browse without creating an identity');
 
   const reporter = await pageFor(player);
@@ -174,17 +182,24 @@ try {
   await manager.locator('.moderation select').selectOption('in-progress');
   await manager.getByRole('button', { name: '保存状态' }).click();
   await text(manager, '#list-message', '状态已保存');
+  assert.deepEqual(await reportIds(manager), []);
+  await manager.locator('#status-filter').selectOption('');
+  await text(manager, '.status', '正在处理');
   assert.equal(await manager.locator('.status').textContent(), '正在处理');
   await stale.locator('.moderation select').selectOption('resolved');
   await stale.getByRole('button', { name: '保存状态' }).click();
   await text(stale, '.moderation .message', '其他管理员修改');
   assert.equal(await stale.locator('.moderation select').inputValue(), 'resolved');
   await stale.locator('#refresh').click();
+  await stale.locator('#empty').waitFor();
+  assert.deepEqual(await reportIds(stale), []);
+  await stale.locator('#status-filter').selectOption('');
   await text(stale, '.status', '正在处理');
   checks.push('admin state changes persist; stale edits show a conflict and preserve selection');
 
   await reporter.locator('#refresh').click();
-  await text(reporter, '.status', '正在处理');
+  await reporter.locator('#empty').waitFor();
+  assert.deepEqual(await reportIds(reporter), []);
   await reporter.locator('#status-filter').selectOption('resolved');
   await reporter.locator('#empty').waitFor();
   assert.equal(await reporter.locator('.bug').count(), 0);
@@ -212,21 +227,96 @@ try {
   assert.equal(await manager.locator('.bug').count(), 0);
   checks.push('deletion requires confirmation; cancel retains the report');
 
-  db((connection) => {
+  const { expectedIds, resolvedId } = db((connection) => {
     const insert = connection.prepare(
       "INSERT INTO bug_reports(account,username,title,description) VALUES(?,'GardenPlayer',?,'问题详情')",
     );
     connection.exec('BEGIN');
-    for (let i = 0; i < 55; i++) insert.run(player.token, '分页报告 ' + i);
+    const ids = [];
+    for (let i = 0; i < 55; i++) {
+      ids.unshift(String(insert.run(player.token, '分页报告 ' + i).lastInsertRowid));
+    }
+    const resolved = connection.prepare(
+      "INSERT INTO bug_reports(account,username,title,description,status) VALUES(?,'GardenPlayer','已处理报告','问题详情','resolved')",
+    ).run(player.token);
     connection.exec('COMMIT');
+    return { expectedIds: ids, resolvedId: String(resolved.lastInsertRowid) };
   });
-  await manager.locator('#refresh').click();
-  await manager.locator('#load-more').waitFor();
-  assert.equal(await manager.locator('.bug').count(), 50);
-  await manager.locator('#load-more').click();
-  await manager.locator('#load-more').waitFor({ state: 'hidden' });
-  assert.equal(await manager.locator('.bug').count(), 55);
-  checks.push('load more appends all reports without duplicates');
+  const paginated = await pageFor();
+  assert.equal(await paginated.locator('#status-filter').inputValue(), 'open');
+  assert.deepEqual(await reportIds(paginated), expectedIds.slice(0, 10));
+  assert.ok(await paginated.locator('#previous-page').isDisabled());
+  for (let page = 1; page < 5; page++) {
+    await paginated.locator('#next-page').click();
+    assert.deepEqual(await reportIds(paginated), expectedIds.slice(page * 10, (page + 1) * 10));
+  }
+  await paginated.route('**/world/bugs?*before=*', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"bugs-unavailable"}' }),
+  );
+  await paginated.locator('#next-page').click();
+  await text(paginated, '#list-message', '暂时不可用');
+  assert.deepEqual(await reportIds(paginated), expectedIds.slice(40, 50));
+  await text(paginated, '#page-info', '第 5 页');
+  assert.ok(await paginated.locator('#next-page').isEnabled());
+  await paginated.unroute('**/world/bugs?*before=*');
+  await paginated.locator('#next-page').click();
+  assert.deepEqual(await reportIds(paginated), expectedIds.slice(50));
+  assert.ok(await paginated.locator('#next-page').isDisabled());
+  await text(paginated, '#page-info', '共 6 页');
+  await paginated.locator('#previous-page').click();
+  assert.deepEqual(await reportIds(paginated), expectedIds.slice(40, 50));
+  checks.push('pending reports paginate by 10 across API batches; failed page loads retain the current page and can retry');
+
+  for (const size of [20, 50]) {
+    await paginated.locator('#page-size').selectOption(String(size));
+    assert.deepEqual(await reportIds(paginated), expectedIds.slice(0, size));
+    assert.ok(await paginated.locator('#previous-page').isDisabled());
+    await paginated.locator('#next-page').click();
+    assert.deepEqual(await reportIds(paginated), expectedIds.slice(size, size * 2));
+  }
+  await paginated.reload();
+  await reportIds(paginated);
+  await paginated.locator('#page-size').selectOption('all');
+  assert.deepEqual(await reportIds(paginated), expectedIds);
+  assert.ok(await paginated.locator('#previous-page').isDisabled());
+  assert.ok(await paginated.locator('#next-page').isDisabled());
+  await text(paginated, '#page-info', '共 55 条');
+  await paginated.locator('#status-filter').selectOption('resolved');
+  assert.deepEqual(await reportIds(paginated), [resolvedId]);
+  await paginated.locator('#status-filter').selectOption('');
+  assert.deepEqual(await reportIds(paginated), [resolvedId, ...expectedIds]);
+  await paginated.locator('#page-size').selectOption('10');
+  await paginated.locator('#next-page').click();
+  await reportIds(paginated);
+  await paginated.locator('#status-filter').selectOption('open');
+  assert.deepEqual(await reportIds(paginated), expectedIds.slice(0, 10));
+  assert.ok(await paginated.locator('#previous-page').isDisabled());
+  for (const width of [320, 390, 800, 1440]) {
+    await paginated.setViewportSize({ width, height: 1000 });
+    await layout(paginated);
+    await paginated.screenshot({ path: path.join(output, `pagination-${width}.png`), fullPage: true });
+  }
+  checks.push('20, 50 and all page sizes preserve order without duplicates; status changes reset pagination and fit mobile');
+
+  await manager.locator('#status-filter').selectOption('open');
+  await manager.locator('#page-size').selectOption('50');
+  assert.deepEqual(await reportIds(manager), expectedIds.slice(0, 50));
+  await manager.locator('#next-page').click();
+  assert.deepEqual(await reportIds(manager), expectedIds.slice(50));
+  for (let remaining = 5; remaining > 0; remaining--) {
+    const deletedId = await manager.locator('.bug').first().getAttribute('data-id');
+    await manager.getByRole('button', { name: '删除报告', exact: false }).first().click();
+    await manager.locator('#delete-dialog').getByRole('button', { name: '删除报告', exact: true }).click();
+    await manager.locator(`.bug[data-id="${deletedId}"]`).waitFor({ state: 'detached' });
+    await text(manager, '#list-message', '报告已删除');
+    assert.deepEqual(
+      await reportIds(manager),
+      remaining > 1 ? expectedIds.slice(expectedIds.length - remaining + 1) : expectedIds.slice(0, 50),
+    );
+  }
+  assert.ok(await manager.locator('#previous-page').isDisabled());
+  assert.ok(await manager.locator('#next-page').isDisabled());
+  checks.push('deleting every report on the final page returns to the nearest remaining page');
 
   db((connection) =>
     connection.prepare('UPDATE guests SET is_admin=0 WHERE token=?').run(admin.token),

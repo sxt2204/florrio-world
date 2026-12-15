@@ -49,11 +49,20 @@
             <div class="filters">
               <select id="status-filter" aria-label="按状态筛选">
                 <option value="">全部状态</option>
-                <option value="open">待处理</option>
+                <option value="open" selected>待处理</option>
                 <option value="in-progress">正在处理</option>
                 <option value="resolved">处理完毕</option>
                 <option value="closed">已关闭</option>
               </select>
+              <label class="page-size" for="page-size">
+                每页
+                <select id="page-size">
+                  <option value="10">10</option>
+                  <option value="20">20</option>
+                  <option value="50">50</option>
+                  <option value="all">全部</option>
+                </select>
+              </label>
               <button id="refresh" class="icon" type="button" aria-label="刷新报告" title="刷新报告">
                 &#8635;
               </button>
@@ -62,7 +71,17 @@
           <p id="list-message" class="message" role="status" hidden></p>
           <p id="empty" class="empty" hidden>还没有 Bug 报告。</p>
           <div id="bugs" aria-busy="true"></div>
-          <button id="load-more" type="button" hidden>加载更多</button>
+          <nav class="pagination" aria-label="报告分页">
+            <span id="page-info" role="status"></span>
+            <div class="page-navigation">
+              <button id="previous-page" class="icon" type="button" aria-label="上一页" title="上一页" disabled>
+                &#8592;
+              </button>
+              <button id="next-page" class="icon" type="button" aria-label="下一页" title="下一页" disabled>
+                &#8594;
+              </button>
+            </div>
+          </nav>
         </section>
       </div>
     </main>

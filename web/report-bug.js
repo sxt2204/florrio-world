@@ -25,6 +25,10 @@ let listRequest = 0;
 let submitting = false;
 let nextBefore = null;
 let pendingDelete = null;
+let reports = [];
+let pageIndex = 0;
+let pageSize = 10;
+let reportStatus = 'open';
 
 function message(node, text, error = false) {
   node.textContent = text;
@@ -272,7 +276,7 @@ function reportNode(bug) {
         try {
           await api(`/${bug.id}/reward`, { method: 'POST', body: '{}' });
           reward.remove();
-          if (await loadReports()) message($('list-message'), '奖励已发放。');
+          if (await loadReports({ page: pageIndex })) message($('list-message'), '奖励已发放。');
           else message(feedback, '奖励已发放，请刷新查看。');
         } catch (error) {
           message(feedback, error.message, true);
@@ -303,10 +307,11 @@ async function moderate(bug, status, controls, feedback) {
       body: JSON.stringify({ version: bug.version, ...(status === null ? {} : { status }) }),
     });
     if (status === null) {
-      document.querySelector(`.bug[data-id="${bug.id}"]`)?.remove();
-      $('empty').hidden = !!$('bugs').children.length;
+      reports = reports.filter((report) => report.id !== bug.id);
+      pageIndex = Math.min(pageIndex, Math.max(0, Math.ceil(reports.length / pageSize) - 1));
+      renderReports();
     }
-    if (await loadReports()) {
+    if (await loadReports({ page: pageIndex })) {
       message($('list-message'), status === null ? '报告已删除。' : '状态已保存。');
     }
   } catch (error) {
@@ -324,35 +329,73 @@ $('delete-dialog').addEventListener('close', () => {
   }
 });
 
-async function loadReports(append = false) {
-  if (append && loading) return false;
+function updatePagination() {
+  $('refresh').disabled = $('status-filter').disabled = $('page-size').disabled = loading;
+  $('previous-page').disabled = loading || pageIndex === 0;
+  $('next-page').disabled =
+    loading || pageSize === Infinity || (!nextBefore && (pageIndex + 1) * pageSize >= reports.length);
+}
+
+function renderReports() {
+  const start = pageSize === Infinity ? 0 : pageIndex * pageSize;
+  const visible = reports.slice(start, start + pageSize);
+  const fragment = document.createDocumentFragment();
+  for (const bug of visible) fragment.append(reportNode(bug));
+  $('bugs').replaceChildren(fragment);
+  $('empty').hidden = visible.length > 0;
+  $('empty').textContent = reportStatus ? '没有该状态的报告。' : '还没有 Bug 报告。';
+  $('page-info').textContent =
+    pageSize === Infinity || !reports.length
+      ? `共 ${reports.length} 条`
+      : `第 ${pageIndex + 1} 页` +
+        (nextBefore ? '' : ` / 共 ${Math.ceil(reports.length / pageSize)} 页 · ${reports.length} 条`);
+  updatePagination();
+}
+
+async function loadReports({ reset = true, page = 0 } = {}) {
+  if (!reset && loading) return false;
   const request = ++listRequest;
+  const status = $('status-filter').value;
+  const size = $('page-size').value === 'all' ? Infinity : Number($('page-size').value);
+  const items = reset ? [] : reports.slice();
+  let before = reset ? null : nextBefore;
+  let needsPage = reset || !items.length;
   loading = true;
   $('bugs').setAttribute('aria-busy', 'true');
-  $('refresh').disabled = $('load-more').disabled = $('status-filter').disabled = true;
+  updatePagination();
   message($('list-message'), '正在加载…');
   try {
-    const params = new URLSearchParams();
-    if ($('status-filter').value) params.set('status', $('status-filter').value);
-    if (append && nextBefore) params.set('before', nextBefore);
-    const result = await api(params.size ? '?' + params : '');
+    while (needsPage || (before && (size === Infinity || items.length < (page + 1) * size))) {
+      const params = new URLSearchParams();
+      if (status) params.set('status', status);
+      if (before) params.set('before', before);
+      const result = await api(params.size ? '?' + params : '');
+      if (request !== listRequest) return false;
+      items.push(...result.bugs);
+      before = result.nextBefore;
+      needsPage = false;
+    }
     if (request !== listRequest) return false;
-    if (!append) $('bugs').replaceChildren();
-    for (const bug of result.bugs) $('bugs').append(reportNode(bug));
-    nextBefore = result.nextBefore;
-    $('load-more').hidden = !nextBefore;
-    $('empty').hidden = !!$('bugs').children.length;
-    $('empty').textContent = $('status-filter').value ? '没有该状态的报告。' : '还没有 Bug 报告。';
+    reports = items;
+    nextBefore = before;
+    pageSize = size;
+    reportStatus = status;
+    pageIndex = size === Infinity ? 0 : Math.min(page, Math.max(0, Math.ceil(items.length / size) - 1));
+    renderReports();
     message($('list-message'), '');
     return true;
   } catch (error) {
-    if (request === listRequest) message($('list-message'), error.message, true);
+    if (request === listRequest) {
+      $('status-filter').value = reportStatus;
+      $('page-size').value = pageSize === Infinity ? 'all' : String(pageSize);
+      message($('list-message'), error.message, true);
+    }
     return false;
   } finally {
     if (request === listRequest) {
       loading = false;
       $('bugs').setAttribute('aria-busy', 'false');
-      $('refresh').disabled = $('load-more').disabled = $('status-filter').disabled = false;
+      updatePagination();
     }
   }
 }
@@ -376,7 +419,7 @@ $('report-form').addEventListener('submit', async (event) => {
     });
     $('report-form').reset();
     message($('form-message'), `报告 #${result.id} 已提交。`);
-    $('status-filter').value = '';
+    $('status-filter').value = 'open';
     await loadReports();
   } catch (error) {
     message($('form-message'), error.message, true);
@@ -389,7 +432,9 @@ $('refresh').addEventListener('click', async () => {
   await loadIdentity();
   await loadReports();
 });
-$('load-more').addEventListener('click', () => loadReports(true));
+$('previous-page').addEventListener('click', () => loadReports({ reset: false, page: pageIndex - 1 }));
+$('next-page').addEventListener('click', () => loadReports({ reset: false, page: pageIndex + 1 }));
+$('page-size').addEventListener('change', () => loadReports({ reset: false }));
 $('status-filter').addEventListener('change', () => loadReports());
 window.addEventListener('storage', (event) => {
   if (event.key === 'cp6_player_id') void loadIdentity().then(() => loadReports());
