@@ -738,6 +738,7 @@ void ocean_jungle_native_fields() {
 void updated_identity_layout() {
   wire::GuestProfile profile;
   profile.token = "test";
+  profile.selected_main_map = 1;
   const auto bytes = wire::profile_command(profile);
   wire::Reader command(bytes);
   require(command.varuint() == protocol::server_command::profile,
@@ -760,8 +761,11 @@ void updated_identity_layout() {
   require(body.varuint() == ((protocol::profile::visited_maps - protocol::profile::talents) ^
                               protocol::tags::xor_mask) &&
               body.varuint() == 2 && body.u16() == 0 &&
-              body.varuint() == ((protocol::profile::bonus_activated_at -
+              body.varuint() == ((protocol::profile::selected_map -
                                  protocol::profile::visited_maps) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.varuint() == 1 &&
+              body.varuint() == ((protocol::profile::bonus_activated_at -
+                                 protocol::profile::selected_map) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.u8() == 0 &&
               body.varuint() == ((protocol::profile::bonus_streak -
                                  protocol::profile::bonus_activated_at) ^ protocol::tags::xor_mask) &&

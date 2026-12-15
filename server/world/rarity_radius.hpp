@@ -7,9 +7,8 @@
 
 namespace florr::world {
 
-// Common..Super Target Dummy wire radii / common radius 25. See
-// docs/protocol/evidence/target-dummy-radii.json. Species' common radii remain
-// local catalog values; sharing these measured ratios is a simulation policy.
+// Common..Super ratios from docs/protocol/evidence/target-dummy-radii.json
+// also fit newer recordings with an updated Common radius.
 inline constexpr std::array<double, 8> recorded_radius_multipliers{1.0, 1.2, 1.5, 1.9,
                                                                    3.0, 5.0, 8.0, 13.0};
 
@@ -23,9 +22,10 @@ inline constexpr std::array<double, 8> recorded_radius_multipliers{1.0, 1.2, 1.5
 }
 
 // Player Ant/Beetle recordings fit common radius * cbrt(wild multiplier).
-// Sandstorm preserves its Common50..75 variation under the same rule; Square
-// retains wild sizing. See docs/recording/summon-sizes.md for observed tiers.
+// Sandstorm preserves its Common 50..75 variation under the same rule.
+// Crystal's allied Squares instead fit 30 * sqrt(wild multiplier).
 [[nodiscard]] inline double summoned_mob_radius_scale(Mob kind, Rarity rarity) {
+  if (kind == Mob::square) return 1.0 / std::sqrt(radius_for_rarity(1.0, rarity));
   if (kind != Mob::ant_soldier && kind != Mob::termite_soldier &&
       kind != Mob::beetle && kind != Mob::sandstorm) return 1.0;
   const double multiplier = radius_for_rarity(1.0, rarity);

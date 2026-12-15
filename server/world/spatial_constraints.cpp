@@ -17,6 +17,12 @@ bool solid(const EntityProfile& value) {
 bool blocks_body_overlap(const EntityProfile& value) {
   return solid(value) && value.mob != Mob::ant_hole;
 }
+
+double wall_clearance(double radius, const EntityProfile* existing) {
+  // New flowers enter with the standard radius. Air can grow an existing one.
+  if (existing && existing->kind == EntityKind::player) return radius;
+  return GardenMap::mob_wall_radius(radius);
+}
 }  // namespace
 
 WorldInstance::EntityQuery::EntityQuery(WorldInstance& world)
@@ -90,7 +96,8 @@ core::QuadTree* WorldInstance::prepare_mob_placement(MobPlacementIndex* placemen
 
 bool WorldInstance::position_available(core::Vec2 position, double radius, core::EntityId ignore,
                                        const core::QuadTree* index, bool underground_worm) const {
-  if (!map_->reachable(position, radius) || map_->mob_blocked(position, radius)) {
+  const double clearance = wall_clearance(radius, ignore.valid() ? profile(ignore) : nullptr);
+  if (!map_->reachable(position, clearance) || map_->mob_blocked(position, radius)) {
     return false;
   }
   const auto overlaps_body = [&](const sim::Body& body) {
@@ -124,18 +131,19 @@ std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double r
     return position;
   }
   const auto& bounds = map_->bounds();
-  const double clearance = std::max(player_radius, radius);
+  const double clearance = wall_clearance(radius, ignore.valid() ? profile(ignore) : nullptr);
   if (bounds.max_x - bounds.min_x < clearance * 2 || bounds.max_y - bounds.min_y < clearance * 2) {
     return {};
   }
   position.x = std::clamp(position.x, bounds.min_x + clearance, bounds.max_x - clearance);
   position.y = std::clamp(position.y, bounds.min_y + clearance, bounds.max_y - clearance);
+  const double stride = std::max(player_radius, radius);
   for (unsigned ring = 0; ring <= 16; ++ring) {
     const unsigned count = ring == 0 ? 1 : 16 * ring;
     for (unsigned sample = 0; sample < count; ++sample) {
       const double angle = tau * sample / count;
       const auto candidate =
-          position + core::Vec2{std::cos(angle), std::sin(angle)} * (clearance * ring);
+          position + core::Vec2{std::cos(angle), std::sin(angle)} * (stride * ring);
       if (position_available(candidate, radius, ignore, index, underground_worm)) {
         return candidate;
       }
@@ -144,8 +152,8 @@ std::optional<core::Vec2> WorldInstance::free_near(core::Vec2 position, double r
   return {};
 }
 
-core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
-                                            double radius_scale, core::QuadTree* index) {
+std::optional<WorldInstance::MobPlacement> WorldInstance::plan_mob_spawn(
+    Mob kind, Rarity rarity, core::Vec2 position, double radius_scale, core::QuadTree* index) {
   const auto& definition = mob_definition(kind);
   if (!definition.rarities[rarity] || store_.size() >= maximum_entities) {
     return {};
@@ -159,7 +167,15 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
   const auto* blockers = index;
   if (!blockers && entity_query_) blockers = &entity_query_->index();
   const auto point = free_near(position, radius, {}, blockers, kind == Mob::worm);
-  return point ? spawn_mob_with_radius(kind, rarity, *point, radius, index) : core::EntityId{};
+  if (!point) return {};
+  return MobPlacement{*point, radius};
+}
+
+core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
+                                            double radius_scale, core::QuadTree* index) {
+  const auto placement = plan_mob_spawn(kind, rarity, position, radius_scale, index);
+  if (!placement) return {};
+  return spawn_mob_with_radius(kind, rarity, placement->position, placement->radius, index);
 }
 
 void WorldInstance::resolve_body_collisions(double dt) {
@@ -183,7 +199,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
     if (value.reachable_radius == value.radius && value.reachable_position == body->position) {
       continue;
     }
-    if (!map_->reachable(body->position, value.radius)) {
+    const double clearance = wall_clearance(value.radius, &value);
+    if (!map_->reachable(body->position, clearance)) {
       misplaced.push_back(id);
     } else {
       value.reachable_position = body->position;
@@ -209,8 +226,9 @@ void WorldInstance::resolve_body_collisions(double dt) {
     if (!body || !value) continue;
     auto point = free_near(body->position, value->radius, id, &entity_index_,
                            mob_underground(id));
+    const double clearance = wall_clearance(value->radius, value);
     if (!point && value->reachable_radius >= 0 &&
-        map_->reachable(value->reachable_position, value->radius) &&
+        map_->reachable(value->reachable_position, clearance) &&
         !map_->mob_blocked(value->reachable_position, value->radius)) {
       point = value->reachable_position;
     }

@@ -121,10 +121,12 @@ class GardenMap {
   // leaves the map bounds. Candidate lookup goes through the spatial index; the
   // exact polygon test is still run for every candidate.
   [[nodiscard]] bool blocked(core::Vec2 center, double radius) const;
+  [[nodiscard]] bool has_line_of_sight(core::Vec2 from, core::Vec2 to) const;
   [[nodiscard]] bool shortcut(core::Vec2 center) const;
   [[nodiscard]] bool petals_disabled(core::Vec2 center) const;
   // Shortcut/resting areas are traversable by flowers, but solid to mobs.
   [[nodiscard]] bool mob_blocked(core::Vec2 center, double radius) const;
+  [[nodiscard]] static double mob_wall_radius(double radius);
   // Populate the shared navigation cache before a map starts serving players.
   void prepare_navigation() const;
   // A normal flower can reach this point from a spawn/portal entrance and the

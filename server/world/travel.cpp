@@ -177,7 +177,6 @@ bool WorldInstance::detach_transfer(core::AccountId account, core::LifeId expect
   remove_orphans();
   unrevivable_until_.erase(account);
   unrevivable_duration_.erase(account);
-  pyramid_maps_.erase(account);
   record("transfer-detached", {}, expected_life, map_->spawn_point());
   interest_index_state_ = InterestIndex::unavailable;
   return true;

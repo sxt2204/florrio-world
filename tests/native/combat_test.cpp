@@ -1057,6 +1057,21 @@ void retaliation_targets_current_owner() {
       if (owner_state == OwnerState::alive) {
         check(movement.x < -0.01 && std::abs(movement.y) < 0.01,
               "neutral ant pursues the actual owner beyond aggro range, ignoring a nearer flower");
+        const auto* rival = instance->players().find_account(core::AccountId(2));
+        const auto hit = instance->spawn_entity(w::EntityKind::projectile, "Rival hit",
+            instance->bodies().find(mob)->position, 4, 100, rival->account, rival->life);
+        instance->profile(hit)->damage = 10;
+        instance->profile(hit)->lifetime = instance->elapsed() + 1;
+        const auto health = instance->profile(mob)->health;
+        instance->step(.05);
+        check(instance->profile(mob)->health < health, "The rival hit reached the pursuing ant");
+        instance->erase_entity(hit);
+        instance->profile(mob)->knockback = {};
+        const auto after_hit = instance->bodies().find(mob)->position;
+        instance->step(.05);
+        const auto pursuit = instance->bodies().find(mob)->position - after_hit;
+        check(pursuit.x < -.01 && std::abs(pursuit.y) < .01,
+              "A hit from another flower must not redirect an active pursuit");
       } else {
         check(movement.x > 0.01 && std::abs(movement.y) < 0.01,
               "damage from a dead, old-life or departed owner cannot aggro a nearby bystander");

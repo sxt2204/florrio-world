@@ -177,8 +177,7 @@ try {
   await fixture('empty');
   await observed.page.waitForTimeout(500);
   assert.equal((await pyramid()).seed, dark.pyramid.seed, 'Reentry should keep the same maze');
-  assert.equal((await pyramid()).unlocked, false, 'Leaving Pyramid must revoke the native Map');
-  await collectMap();
+  assert.equal((await pyramid()).unlocked, true, 'Reentry must retain the Map until the maze shifts');
   const before = await current(), oldSeed = (await pyramid()).seed;
   await fixture('pyramid-shift');
   await until(() => readNativeUi(observed.page),

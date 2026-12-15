@@ -200,6 +200,8 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
       const auto error = select_start_map(wire::Reader(request.payload).varuint());
       if (!error.empty()) {
         feedback.reject(error);
+      } else {
+        feedback.profile_changed = true;
       }
       break;
     }
@@ -500,25 +502,9 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
     const auto locked = state_->playing && state_->world
                             ? state_->world->locked_bandage_slot(state_->account)
                             : std::nullopt;
-    const auto changes_locked = [&] {
-      if (!locked) {
-        return false;
-      }
-      if (request.command == client_command::select_loadout) {
-        const auto found = std::ranges::find(items, *locked, &store::EquipmentEntry::slot);
-        const auto item = found == items.end()
-                              ? wire::EquippedPetal{}
-                              : wire::EquippedPetal{found->type,
-                                                    static_cast<std::uint8_t>(found->rarity)};
-        return item != state_->equipment[*locked];
-      }
-      return std::ranges::any_of(items, [&](const auto& item) { return item.slot == *locked; });
-    }();
-    if (changes_locked) {
-      outcome.error = "bandage-locked";
-    } else if (valid) {
+    if (valid) {
       outcome = sessions_.guests_.change_equipment(
-          state_->identity, key, equipment_operation(request.command), items, loadout_index);
+          state_->identity, key, equipment_operation(request.command), items, loadout_index, locked);
     } else {
       outcome.error = "invalid-equipment";
     }

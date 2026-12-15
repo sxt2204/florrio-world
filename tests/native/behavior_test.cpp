@@ -456,6 +456,22 @@ void sacrifice_on_death() {
   step(*instance, 80);
   check(events(*instance, "death") >= 1, "the flower dies to the lethal mob");
   check(events(*instance, "petal-broken") >= 1, "Sacrifice is consumed by the death");
+
+  auto rejected = make_world();
+  w::Loadout loadout{};
+  loadout[1] = {w::Petal::sacrifice, w::Rarity::super};
+  rejected->enqueue_loadout(core::AccountId(1), loadout);
+  bool attempted{};
+  rejected->set_sacrifice_handler([&](auto, const auto&, auto, auto) {
+    attempted = true;
+    return false;
+  });
+  step(*rejected, 1);
+  rejected->enqueue_kill(player(*rejected).life);
+  step(*rejected, 1);
+  check(attempted && events(*rejected, "sacrifice") == 0 &&
+            rejected->loadout(core::AccountId(1))->at(1) == loadout[1],
+        "a failed Sacrifice transaction keeps the petal equipped and cancels the summon");
 }
 
 std::unique_ptr<w::WorldInstance> calibration_world() {
@@ -765,16 +781,15 @@ void worm_surface_cycle() {
   check((instance->view(worm)->effect_flags & 8) != 0,
         "a Worm's initial baseline is buried before its first AI update");
   double waiting_at = 0;
-  core::Vec2 committed_position;
+  const auto committed_position = instance->bodies().find(flower)->position;
   for (int index = 0; index < 40 && !waiting_at; ++index) {
     step(*instance, 1);
     if (events(*instance, "mob-burrow-wait")) {
       waiting_at = instance->elapsed();
-      committed_position = instance->bodies().find(worm)->position;
     }
   }
-  check(waiting_at > 0 && (committed_position - instance->bodies().find(flower)->position).length() <= 12,
-        "the underground Worm reaches the flower before beginning its windup");
+  double gap = (committed_position - instance->bodies().find(worm)->position).length();
+  check(waiting_at > 0 && gap > 12, "the buried Worm starts braking before its strike point");
   if (!waiting_at) return;
   instance->bodies().find(flower)->position += core::Vec2{0, 400};
   instance->profile(flower)->status.burrow_until = instance->elapsed() + 3;
@@ -787,8 +802,10 @@ void worm_surface_cycle() {
       surface_position = event.position;
       surfaced = true;
     }
-    check((instance->bodies().find(worm)->position - committed_position).length() < 1e-7,
-          "the Worm holds its committed position even when the target moves and hides");
+    const double next_gap = (instance->bodies().find(worm)->position - committed_position).length();
+    check(std::abs(next_gap - gap * std::exp(-8 * .05)) < 1e-6,
+          "the buried Worm coasts toward its original strike even if the flower moves and hides");
+    gap = next_gap;
   }
   check(surfaced, "a Worm surfaces after its underground windup");
   if (!surfaced) return;
@@ -797,7 +814,7 @@ void worm_surface_cycle() {
   check((instance->view(worm)->effect_flags & 8) == 0,
         "surfacing clears the native underground flag");
   const auto position = instance->bodies().find(worm)->position;
-  check((surface_position - committed_position).length() < 1e-7,
+  check((surface_position - committed_position).length() < .05,
         "a Worm surfaces at the committed target position");
   instance->profile(flower)->status.burrow_until = instance->elapsed() + 3;
   step(*instance, 8);
@@ -1686,22 +1703,33 @@ void super_mob_spin_attacks() {
 }
 
 void centipede_link_spacing() {
-  for (const auto kind : {w::Mob::centipede, w::Mob::centipede_evil, w::Mob::centipede_desert}) {
+  for (const auto kind : {w::Mob::centipede, w::Mob::centipede_evil, w::Mob::centipede_desert,
+                          w::Mob::centipede_hel}) {
     for (const auto rarity : {w::Rarity::common, w::Rarity::rare}) {
       auto world = calibration_world();
       const double scale = rarity == w::Rarity::common ? 1 : 1.5;
-      const double radius = kind == w::Mob::centipede_desert ? 35 : 38.5;
       world->enqueue_loadout(player(*world).account, {});
       step(*world, 1);
       world->bodies().find(player(*world).body)->position = {3950, 3300};
       const auto head = world->spawn_mob_from_catalog(kind, rarity, {3600, 3000});
       for (int tick = 0; tick < 10; ++tick) {
         int links = 0;
+        bool varied = false;
         for (const auto& entity : world->visible_entities()) {
           if (!entity.segment_leader.valid()) continue;
           const auto* leader = world->bodies().find(entity.segment_leader);
           const auto offset = leader->position - entity.position;
-          check(entity.radius == radius * scale && std::abs(offset.length() - 70 * scale) < 1e-6,
+          double spacing = 70 * scale;
+          if (kind == w::Mob::centipede_hel) {
+            const double previous_radius = world->profile(entity.segment_leader)->radius;
+            varied |= previous_radius != entity.radius;
+            spacing = (previous_radius + entity.radius) / 1.1;
+            check(entity.radius >= 27.5 * scale && entity.radius <= 55 * scale,
+                  "Hel Centipede segments use the recorded size range");
+          } else {
+            check(entity.radius == 38.5 * scale, "Centipede segments use the current radius");
+          }
+          check(entity.radius == entity.collision_radius && std::abs(offset.length() - spacing) < 1e-6,
                 "Centipede links keep recorded spacing at spawn and through a turn");
           if (tick > 0) {
             check(offset.dot(entity.facing) > offset.length() - 1e-6,
@@ -1710,6 +1738,7 @@ void centipede_link_spacing() {
           ++links;
         }
         check(links == 9, "every link in a ten-part Centipede is present");
+        if (kind == w::Mob::centipede_hel) check(varied, "Hel sizes vary within a single chain");
         if (tick == 0) world->bodies().find(head)->position += core::Vec2{-12, 24};
         step(*world, 1);
       }

@@ -67,6 +67,7 @@ struct GuestProfile {
   std::array<std::uint8_t, protocol::profile::talent_bytes> talents{};
   std::array<std::uint32_t, gallery_species * gallery_rarities> mob_defeats{};
   std::uint16_t visited_main_maps{};
+  std::uint8_t selected_main_map{};
   bool has_passkey{};
   std::optional<double> bonus_activated_at;
   std::uint32_t bonus_streak{};
@@ -123,12 +124,17 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   // The visited_maps extension is the native home-map picker's bitset.
   body.varuint((protocol::profile::visited_maps - extension) ^ protocol::tags::xor_mask)
       .varuint(2).u16(profile.visited_main_maps);
+  // f2418 tag 7 sets the title background after f3674's two-second click preview.
+  // Main map selectors (0..4) fit in one varuint byte.
+  body.varuint((protocol::profile::selected_map - protocol::profile::visited_maps) ^
+               protocol::tags::xor_mask)
+      .varuint(1).u8(profile.selected_main_map);
   // f2545 tags 11/12 feed the existing Bonus panel. f1282 reads an optional f64.
   Writer activation;
   activation.u8(profile.bonus_activated_at ? 1 : 0);
   if (profile.bonus_activated_at) activation.f64(*profile.bonus_activated_at);
   const auto streak = Writer{}.varuint(profile.bonus_streak).bytes;
-  body.varuint((protocol::profile::bonus_activated_at - protocol::profile::visited_maps) ^
+  body.varuint((protocol::profile::bonus_activated_at - protocol::profile::selected_map) ^
                protocol::tags::xor_mask)
       .varuint(static_cast<std::uint32_t>(activation.bytes.size())).append(activation.bytes);
   body.varuint((protocol::profile::bonus_streak - protocol::profile::bonus_activated_at) ^

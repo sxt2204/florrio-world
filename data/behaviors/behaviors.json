@@ -2301,7 +2301,8 @@
     "idleSpeed": 100,
     "aggroRadius": 425,
     "aggroRadiusPerRadius": 9.25,
-    "movementResponse": 10,
+    "movementResponse": 8,
+    "wanderPauseChance": 0,
     "surfaceSeconds": 1.5,
     "burrowSeconds": 2.0
    }
@@ -2944,6 +2945,7 @@
   "square": {
    "ability": "summon",
    "activation": "always",
+   "summon": "square",
    "params": {
     "count": 1
    },

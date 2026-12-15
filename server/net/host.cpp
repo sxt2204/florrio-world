@@ -250,6 +250,9 @@ struct Host {
         value += ',';
       }
       first = false;
+      const bool blocked = entity.kind == florr::world::EntityKind::mob
+                               ? world.map().mob_blocked(entity.position, entity.collision_radius)
+                               : world.map().blocked(entity.position, entity.collision_radius);
       value +=
           "{\"slot\":" + std::to_string(entity.id.slot) +
           ",\"generation\":" + std::to_string(entity.id.generation) +
@@ -260,8 +263,7 @@ struct Host {
           ",\"rarity\":" + std::to_string(florr::world::client_rarity(entity.rarity)) +
           ",\"x\":" + std::to_string(entity.position.x) +
           ",\"y\":" + std::to_string(entity.position.y) + ",\"blocked\":" +
-          std::string(world.map().blocked(entity.position, entity.collision_radius) ? "true"
-                                                                                    : "false") +
+          std::string(blocked ? "true" : "false") +
           ",\"collisionRadius\":" + std::to_string(entity.collision_radius) +
           ",\"radius\":" + std::to_string(entity.radius) +
           ",\"health\":" + std::to_string(entity.health) +

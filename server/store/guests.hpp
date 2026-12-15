@@ -287,10 +287,13 @@ class Guests {
   [[nodiscard]] std::uint32_t equipment_slots(const std::string& token) const;
   // End the run's temporary Bandage capacity, preserving primary/reserve positions.
   bool settle_equipment_slots(const std::string& token);
+  EconomyResult consume_equipped(const std::string& token, const std::string& key,
+                                 const EquipmentEntry& item);
   // Counts include equipped copies; all mutations serialize with pickup transactions.
   EconomyResult change_equipment(const std::string& token, const std::string& key,
                                  std::uint32_t operation, const std::vector<EquipmentEntry>& items,
-                                 std::optional<std::uint32_t> loadout_index = std::nullopt);
+                                 std::optional<std::uint32_t> loadout_index = std::nullopt,
+                                 std::optional<std::size_t> locked_slot = std::nullopt);
   [[nodiscard]] PlayerSettings settings(const std::string& token) const;
   // Settings merge the supplied saved slots without consuming or equipping items.
   // A saved descriptor can outlive ownership; applying it still validates inventory.

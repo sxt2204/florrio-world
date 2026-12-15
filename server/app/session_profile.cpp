@@ -103,6 +103,8 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
       result.mob_defeats[entry.type * rarities + entry.rarity] = entry.count;
     }
   }
+  const auto selected = router ? router->selected_map(state.account)
+                               : state.world ? state.world->map().map_id() : std::string{};
   for (const auto& map : guests.visited_maps(state.identity)) {
     if (!selectable_main_map(router, state.world, map)) {
       continue;
@@ -110,6 +112,9 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
     for (std::size_t index = 0; index < main_maps.size(); ++index) {
       if (map == main_maps[index]) {
         result.visited_main_maps |= std::uint16_t(1u << index);
+        if (map == selected) {
+          result.selected_main_map = static_cast<std::uint8_t>(index);
+        }
       }
     }
   }

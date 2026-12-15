@@ -416,11 +416,12 @@ bool WorldInstance::MobMotion::burrow() {
     }
   }
 
-  // Once underneath the target, commit to that spot for the windup and strike.
-  // Field 96 stays buried during the windup; field 86 is independent aggro state.
+  // Ant-Hell-2 45680406..45680423: successive steps shrink by ~0.643
+  // per 55 ms. The native buried stroke samples this coast every 100 ms.
   if (mob.mob == Mob::worm && brain.underground && brain.surface_at > 0) {
-    brain.movement_velocity = {};
+    advance_motion({});
     if (world.elapsed_ >= brain.surface_at) {
+      brain.movement_velocity = {};
       brain.underground = false;
       brain.surface_at = 0;
       brain.burrow_until = world.elapsed_ + behavior.mechanic("surfaceSeconds", 1.5);
@@ -841,25 +842,31 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
       }
       const double surface_range = behavior.mechanic("surfaceRange", 12);
       if (brain.underground) {
-        // Check the new position too: a fast underground step can pass the
-        // target entirely between samples. Do not overshoot a stationary flower.
+        // With exponential drag the stopping point is x + velocity / response.
+        // Advance that point towards the flower, then let the Worm coast to
+        // the committed spot even if the flower moves away during windup.
+        const double response = std::max(1.0, behavior.mechanic("movementResponse", 8));
+        const auto drive = to_target - brain.movement_velocity / response;
+        const double step_distance = std::min(speed * mob_dt, drive.length());
         const auto before = body->position;
-        const double step_distance = std::min(speed * mob_dt, distance);
-        advance_motion(direction * (step_distance / mob_dt));
-        const double remaining = (target_body->position - body->position).length();
+        advance_motion(core::normalized_or(drive, {}, 1e-9) * (step_distance / mob_dt), response);
+        const auto stopping_point = body->position + brain.movement_velocity / response;
+        const double remaining = (target_body->position - stopping_point).length();
         const auto* victim = world.profile(target_body->id);
-        const double clearance_gap = std::max(0.0, mob.radius - (victim ? victim->radius : 0));
+        const double victim_clearance = victim ? GardenMap::mob_wall_radius(victim->radius) : 0;
+        const double clearance_gap =
+            std::max(0.0, GardenMap::mob_wall_radius(mob.radius) - victim_clearance);
         // A flower can fit closer to a wall/corner than this larger circle.
         // Once wall sliding reaches that constrained endpoint, commit there
         // instead of waiting forever for the inaccessible flower centre.
         const bool corner_arrival = step_distance > 0 &&
                                     (body->position - before).length() < step_distance * .25 &&
-                                    remaining <= surface_range + std::sqrt(2.0) * clearance_gap;
+                                    (target_body->position - body->position).length() <=
+                                        surface_range + std::sqrt(2.0) * clearance_gap;
         if (remaining <= surface_range || corner_arrival) {
-          brain.movement_velocity = {};
           brain.surface_at = std::max(
               brain.burrow_until, world.elapsed_ + behavior.mechanic("surfaceWindupSeconds", 1.0));
-          world.record("mob-burrow-wait", entity, body->life, body->position,
+          world.record("mob-burrow-wait", entity, body->life, stopping_point,
                        brain.surface_at - world.elapsed_, "burrow");
         }
       }

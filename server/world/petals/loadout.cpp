@@ -143,14 +143,11 @@ WorldInstance::PetalSlot WorldInstance::make_slot(core::LifeId life, std::size_t
 
 void WorldInstance::equip_slot(core::LifeId life, std::size_t index, const LoadoutPetal& item,
                                bool swapped) {
-  const auto* player = players_.find_life(life);
-  const auto talent = player ? talent_stats(player->account) : TalentEffects{};
   const unsigned copies = orbit_copies(life, item.kind, item.rarity, index);
   for (unsigned copy = 0; copy < copies; ++copy) {
     auto slot = make_slot(life, index, item, copy, copies);
     if (swapped && !petal_definition(item.kind).passive) {
-      slot.start_reload(std::max(talent.swap_reload_seconds, slot.reload_seconds * talent.reload),
-                        /*swapped=*/true);
+      slot.pending_swap_reload = true;
     } else if (mana_cost(slot) <= 0 && item.kind != Petal::mimic) {
       materialize_petal(slot);
     }
@@ -212,7 +209,7 @@ void WorldInstance::recharge_petals(core::LifeId life) {
   }
 }
 
-void WorldInstance::resolve_mimics(core::LifeId life) {
+void WorldInstance::resolve_mimics(core::LifeId life, bool swapped) {
   const auto* player = players_.find_life(life);
   if (!player) {
     return;
@@ -265,10 +262,6 @@ void WorldInstance::resolve_mimics(core::LifeId life) {
       continue;
     }
     const auto phase = original->phase;
-    const auto remaining = original->reload_remaining;
-    const auto duration = original->reload_duration;
-    const bool swapped = original->swapped_reload;
-    const bool reconfigured = original->disabled || original->kind != Petal::mimic;
     std::vector<core::EntityId> removed;
     for (auto& slot : petal_slots_) {
       if (slot.owner_life == life && slot.loadout_slot == index) {
@@ -289,17 +282,7 @@ void WorldInstance::resolve_mimics(core::LifeId life) {
       auto slot = make_slot(life, index, {kind, rarity}, copy, copies);
       slot.mimic = true;
       slot.phase = phase;
-      const double reload = slot.reload_seconds * player_stats(life).reload_multiplier;
-      if (swapped) {
-        // Carry over the elapsed part of the swap when Mimic changes form.
-        slot.start_reload(std::max(duration, reload), /*swapped=*/true);
-        slot.reload_remaining = std::max(remaining, reload);
-      } else if (reconfigured) {
-        const double swap_reload = talent_stats(player->account).swap_reload_seconds;
-        slot.start_reload(std::max(swap_reload, reload), /*swapped=*/true);
-      } else {
-        slot.reload_duration = reload;
-      }
+      slot.pending_swap_reload = swapped && !petal_definition(kind).passive;
       petal_slots_.push_back(std::move(slot));
     }
     record("mimic", {}, life, store_.find(player->body)->position, 0,
@@ -467,12 +450,9 @@ void WorldInstance::apply_pending_talents() {
 void WorldInstance::apply_pending_loadouts() {
   // Apply committed account loadouts at a tick boundary; unchanged slots keep
   // their health/reload timers, so swapping cannot heal unrelated petals.
-  for (const auto& [account, next] : pending_loadouts_) {
+  for (auto& [account, next] : pending_loadouts_) {
     if (const auto locked = locked_bandage_slot(account)) {
-      const auto previous = initial_loadout(account);
-      if (next[*locked] != previous[*locked]) {
-        continue;
-      }
+      next[*locked] = initial_loadout(account)[*locked];
     }
     const auto* player = players_.find_account(account);
     const auto* body = player ? store_.find(player->body) : nullptr;
@@ -511,7 +491,7 @@ void WorldInstance::apply_pending_loadouts() {
         }
       }
       space_equipped_petals(player->life, 0, true);
-      resolve_mimics(player->life);
+      resolve_mimics(player->life, /*swapped=*/true);
     }
     loadouts_[account] = next;
   }

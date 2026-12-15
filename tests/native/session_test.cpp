@@ -437,6 +437,8 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
         }
       } else if (tag == wire::protocol::profile::visited_maps) {
         result.visited_main_maps = extension.u16();
+      } else if (tag == wire::protocol::profile::selected_map) {
+        result.selected_main_map = extension.varuint();
       } else if (tag == wire::protocol::profile::bonus_activated_at) {
         if (extension.u8()) {
           result.bonus_activated_at = extension.f64();

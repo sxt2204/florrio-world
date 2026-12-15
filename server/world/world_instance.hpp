@@ -190,6 +190,11 @@ class WorldInstance {
   void set_checkpoint_handler(CheckpointHandler handler) {
     checkpoint_handler_ = std::move(handler);
   }
+  using SacrificeHandler =
+      std::function<bool(core::AccountId, const std::string&, std::size_t, Rarity)>;
+  void set_sacrifice_handler(SacrificeHandler handler) {
+    sacrifice_handler_ = std::move(handler);
+  }
   [[nodiscard]] PlayerStats player_stats(core::LifeId life) const;
   [[nodiscard]] int absorb_charges(core::LifeId life) const;
   void set_combat_rules(const CombatRules& rules);
@@ -325,7 +330,7 @@ class WorldInstance {
     double reload_seconds{};
     double reload_remaining{};
     double reload_duration{};
-    bool swapped_reload{};
+    bool pending_swap_reload{};
     // Forced recharge pauses continuous healing; ordinary breakage preserves it.
     bool healing_ready{};
     double active_seconds{};
@@ -344,10 +349,10 @@ class WorldInstance {
     bool disabled{};
     bool mimic{};
 
-    void start_reload(double duration, bool swapped = false) {
+    void start_reload(double duration) {
       reload_duration = duration;
       reload_remaining = duration;
-      swapped_reload = swapped;
+      pending_swap_reload = false;
       revive_target = {};
       revive_seconds = 0;
     }
@@ -361,6 +366,8 @@ class WorldInstance {
   void apply_join(const JoinQueueEntry& entry);
   void apply_leave(const LeaveQueueEntry& entry);
   void apply_death(core::LifeId life);
+  void try_sacrifice(const sim::PlayerRecord& player, const PetalSlot& slot,
+                     std::size_t slots, core::Vec2 position);
   void apply_respawn(const RespawnQueueEntry& entry);
   bool apply_input(const InputQueueEntry& entry, double dt, bool continuing = false);
   void equip_initial_petals(core::LifeId life);
@@ -449,7 +456,7 @@ class WorldInstance {
                                     core::AccountId owner);
   void recompute_player_stats(core::LifeId life);
   void update_mana(double dt);
-  void resolve_mimics(core::LifeId life);
+  void resolve_mimics(core::LifeId life, bool swapped = false);
   [[nodiscard]] double mana_cost(const PetalSlot& slot) const;
   bool spend_mana(const PetalSlot& slot, double cost, std::string_view cause);
   void configure_petal(PetalSlot& slot, Petal kind, Rarity rarity);
@@ -480,6 +487,7 @@ class WorldInstance {
   void initialize_mounted_missile(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
   void release_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                                   bool all);
+  bool provoke_target(MobBrain& brain, core::EntityId mob, core::EntityId attacker);
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,
                     double radius, bool force);
   void update_knockback(double dt);
@@ -515,6 +523,12 @@ class WorldInstance {
   [[nodiscard]] double sample_mob_radius(Mob kind, Rarity rarity, double scale = 1.0);
   core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position, double radius,
                                        core::QuadTree* index = nullptr);
+  struct MobPlacement {
+    core::Vec2 position;
+    double radius;
+  };
+  std::optional<MobPlacement> plan_mob_spawn(Mob kind, Rarity rarity, core::Vec2 position,
+                                              double radius_scale, core::QuadTree* index);
   core::EntityId spawn_mob_near(Mob kind, Rarity rarity, core::Vec2 position,
                                 double radius_scale = 1.0, core::QuadTree* index = nullptr);
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
@@ -534,6 +548,7 @@ class WorldInstance {
   double pyramid_next_shift_{7200};
   double pyramid_reset_at_{};
   double pyramid_next_map_{300};
+  // Discoveries belong to this maze generation, across lives and visits.
   std::set<core::AccountId> pyramid_maps_;
   struct PyramidLight {
     core::Vec2 position;
@@ -571,6 +586,7 @@ class WorldInstance {
   std::map<core::AccountId, CheckpointProgress> checkpoints_;
   std::map<core::AccountId, core::Vec2> reentry_points_;
   CheckpointHandler checkpoint_handler_;
+  SacrificeHandler sacrifice_handler_;
   struct RescueRequest {
     core::ConnectionId rescuer;
     core::LifeId rescuer_life, target_life;

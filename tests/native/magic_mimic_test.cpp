@@ -440,6 +440,60 @@ void mimic_identity_and_neighbors() {
         "leftmost Mimic wraps to the last unlocked active slot, excluding locked/backup slots");
 }
 
+void mimic_swap_recharge() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::antennae, w::Rarity::rare};
+  auto world = make_world(loadout, {32});
+  const auto account = player(*world).account;
+  const auto life = player(*world).life;
+  const auto baseline = world->player_stats(life);
+  const auto swap = [&] {
+    world->enqueue_loadout(account, loadout);
+    world->step(.05);
+  };
+  loadout[1] = {w::Petal::mimic, w::Rarity::ultra};
+  swap();
+  check(slot(*world, 1).entity.valid() && !slot(*world, 0).entity.valid() &&
+            near(world->petal_slot_status(life)[1].recharge_progress, 1),
+        "a newly equipped Mimic of passive Antennae is immediately ready");
+
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::ultra};
+  swap();
+  check(slot(*world, 1).reload_remaining > 20, "the copied Egg starts its long reload");
+  loadout[0] = {w::Petal::rose, w::Rarity::ultra};
+  loadout[2] = {w::Petal::golden_leaf, w::Rarity::ultra};
+  loadout[3] = loadout[2];
+  swap();
+  const double factor = 1 - attribute(w::Petal::golden_leaf, w::Rarity::ultra, "reload_perc");
+  const double multiplier = baseline.reload_multiplier * factor * factor;
+  check(multiplier < baseline.reload_multiplier &&
+            near(world->player_stats(life).reload_multiplier, multiplier) &&
+            near(world->player_stats(life).heal_multiplier, baseline.heal_multiplier),
+        "Golden Leaves stack multiplicatively on reload and preserve healing");
+  const double reload = *catalog()->petal(w::Petal::rose).rarities[w::Rarity::ultra]->reload_seconds *
+                        multiplier;
+  check(near(slot(*world, 0).reload_remaining, reload - .05) &&
+            near(slot(*world, 1).reload_remaining, reload - .05) &&
+            near(world->petal_slot_status(life)[1].recharge_progress, .05 / reload),
+        "Mimic replaces the Egg timer with the same modified swap reload as the new Rose");
+  swap();
+  check(near(slot(*world, 1).reload_remaining, reload - .1),
+        "an unchanged source keeps its in-progress copied reload");
+  loadout[0] = {w::Petal::antennae, w::Rarity::ultra};
+  swap();
+  check(!slot(*world, 1).entity.valid(), "an equal Antennae wins over Mimic");
+  loadout[0].rarity = w::Rarity::rare;
+  swap();
+  check(slot(*world, 1).entity.valid() && near(slot(*world, 1).reload_remaining, 0),
+        "a previously suppressed passive Mimic activates on the same tick");
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::ultra};
+  swap();
+  loadout[0] = {w::Petal::antennae, w::Rarity::rare};
+  swap();
+  check(slot(*world, 1).entity.valid() && near(world->petal_slot_status(life)[1].recharge_progress, 1),
+        "a passive copy immediately clears a previous active form's swap recharge");
+}
+
 void mimic_unstackable_duplicator_and_magic() {
   w::Loadout loadout{};
   loadout[0] = {w::Petal::mimic, w::Rarity::ultra};
@@ -869,6 +923,7 @@ int main() {
     cotton_damage_and_order();
     eye_stick_and_bubble();
     mimic_identity_and_neighbors();
+    mimic_swap_recharge();
     mimic_unstackable_duplicator_and_magic();
     magic_drop_tables();
     private_magic_drops();

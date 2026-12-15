@@ -325,8 +325,9 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
 
 void WorldInstance::provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life,
                                  core::Vec2 position, double radius, bool force) {
+  const auto* player = players_.find_life(life);
+  if (!player || player->phase != sim::PlayerPhase::alive) return;
   for (auto& [entity, brain] : mob_brains_) {
-    (void)source;
     const auto* body = store_.find(entity);
     auto* mob = profile(entity);
     if (!body || !mob || mob->kind != EntityKind::mob || !body->alive) {
@@ -357,19 +358,7 @@ void WorldInstance::provoke_mobs(core::EntityId source, core::AccountId owner, c
     if (!brain.target.valid() && !pyramid_illuminated(body->position, mob->radius)) {
       continue;
     }
-    brain.aggro = true;
-    brain.provoked = true;
-    brain.memory_until = elapsed_ + aggro_memory_seconds;
-    if (!brain.target.valid()) {
-      for (const auto& [account, player] : players_.records()) {
-        (void)account;
-        if (player.phase == sim::PlayerPhase::alive && player.life == life) {
-          brain.target = player.body;
-          break;
-        }
-      }
-    }
-    (void)owner;
+    if (!provoke_target(brain, entity, player->body)) continue;
     record("provoked", entity, body->life, body->position, radius, force ? "forced" : "aura",
            source, owner, life);
   }

@@ -149,9 +149,10 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
       // A re-enabled petal starts its complete recharge now. Time spent
       // disabled cannot finish either an existing reload or an ability delay.
       slot.disabled = false;
-      slot.start_reload(slot.reload_seconds * stats(slot.owner_life).reload_multiplier,
-                        slot.swapped_reload);
-      continue;
+      slot.start_reload(slot.reload_seconds * stats(slot.owner_life).reload_multiplier);
+      if (slot.reload_remaining > 0) {
+        continue;
+      }
     }
     const auto& behavior_value = petal_behavior(slot.kind);
     if (slot.behavior == nullptr && behavior_value.defined) {
@@ -199,6 +200,12 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
       continue;
     }
     if (!body) {
+      // Resolve the entire loadout first. Both the copied kind and reload
+      // modifiers (e.g. Golden Leaf) can change in the same swap.
+      if (slot.pending_swap_reload) {
+        slot.start_reload(std::max(talent_stats(player->account).swap_reload_seconds,
+                                   slot.reload_seconds * life_stats.reload_multiplier));
+      }
       if (behavior_value.ability == PetalAbility::summon &&
           behavior_value.activation == PetalActivation::on_break && !slot.summons.empty()) {
         continue;

@@ -121,6 +121,7 @@ void WorldInstance::update_petals(double dt) {
          slot.kind == Petal::bubble || slot.kind == Petal::orb || slot.kind == Petal::shell ||
          slot.kind == Petal::cotton || slot.kind == Petal::sponge || slot.kind == Petal::powder ||
          slot.kind == Petal::totem || slot.kind == Petal::battery || slot.kind == Petal::nazar ||
+         slot.kind == Petal::bulb ||
          behavior_value.ability == PetalAbility::projectile ||
          behavior_value.ability == PetalAbility::multi_projectile ||
          behavior_value.ability == PetalAbility::bouncing_projectile) &&

@@ -275,7 +275,7 @@ void map_only_targets() {
 }
 
 void recorded_training_radii() {
-  constexpr std::array<double, 8> radii{25, 30, 37.5, 47.5, 75, 125, 200, 325};
+  constexpr std::array<double, 8> radii{26.5, 31.8, 39.75, 50.35, 79.5, 132.5, 212, 344.5};
   for (unsigned rarity = 0; rarity < radii.size(); ++rarity) {
     w::WorldInstance world(core::WorldInstanceId(10), fixture("dummy-radius", true, rarity), 123,
                            catalog());
@@ -297,8 +297,8 @@ void recorded_training_radii() {
     check(observed, "each recorded dummy rarity spawns through the map-only ecology path");
   }
   for (const auto rarity : {w::Rarity::eternal, w::Rarity::unique}) {
-    check(w::map_object_radius_for_rarity(w::MapObjectKind::target_dummy, rarity) == 25,
-          "unrecorded map-only rarities retain their existing local radius");
+    check(w::map_object_radius_for_rarity(w::MapObjectKind::target_dummy, rarity) == 26.5,
+          "unrecorded map-only rarities use the Common radius");
   }
 }
 void ecology_sampling() {
@@ -650,10 +650,13 @@ void bandage_slot_lock() {
   check(world.locked_bandage_slot(core::AccountId(1)) == 7 &&
             world.petal_slot_status(life)[7].locked,
         "The Bandage that actually triggers must lock its own slot");
-  world.enqueue_loadout(core::AccountId(1), {});
+  equipped[7] = {};
+  equipped[0] = {w::Petal::basic, w::Rarity::common};
+  world.enqueue_loadout(core::AccountId(1), equipped);
   world.step(.05);
-  check(world.loadout(core::AccountId(1))->at(7).kind == w::Petal::bandage,
-        "World loadout application must reject removal of the triggered Bandage");
+  check(world.loadout(core::AccountId(1))->at(7).kind == w::Petal::bandage &&
+            world.loadout(core::AccountId(1))->at(0).kind == w::Petal::basic,
+        "A full world loadout switches every unlocked slot");
   world.enqueue_talents(core::AccountId(1), {});
   world.profile(flower)->status.burrow_until = world.elapsed() + 100;
   world.step(.05);

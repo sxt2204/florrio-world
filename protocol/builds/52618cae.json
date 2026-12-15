@@ -84,6 +84,7 @@
     "talents": 1,
     "gallery": 2,
     "visited_maps": 6,
+    "selected_map": 7,
     "bonus_activated_at": 11,
     "bonus_streak": 12,
     "tag_xor": 1,

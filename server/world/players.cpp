@@ -36,7 +36,6 @@ void WorldInstance::expire_account(core::AccountId account) {
   second_chance_ready_.erase(account);
   unrevivable_until_.erase(account);
   unrevivable_duration_.erase(account);
-  pyramid_maps_.erase(account);
   if (const auto* player = players_.find_account(account)) {
     const auto life = player->life;
     const auto connection = player->controller;
@@ -197,7 +196,6 @@ void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
     return;
   }
   if (result.bodyRemoved) {
-    pyramid_maps_.erase(account);
     unrevivable_until_.erase(account);
     unrevivable_duration_.erase(account);
     resize_loadout(account, slots, talent_stats(account).slots);
@@ -208,100 +206,95 @@ void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
          static_cast<double>(static_cast<std::uint8_t>(entry.kind)));
 }
 
-void WorldInstance::apply_death(core::LifeId life) {
-  const auto* dying_player = players_.find_life(life);
-  const auto slots = dying_player ? talent_stats(dying_player->account).slots : 5;
-  const auto retained_appearance = flower_appearance(life);
-  // Sacrifice: consumed on death to summon a mob from the local spawn pool.
-  for (auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind != Petal::sacrifice) {
-      continue;
-    }
-    if (!slot.entity.valid() || !store_.find(slot.entity)) {
-      continue;
-    }
-    const auto* dying = players_.find_life(life);
-    const auto* dying_body = dying ? store_.find(dying->body) : nullptr;
-    if (dying_body == nullptr) {
-      break;
-    }
-    const MapSpawnArea* chosen_area{};
-    const MapSpawnArea* fallback_area{};
-    for (const auto& spawn : spawn_slots_) {
-      if (spawn.area == nullptr) {
-        continue;
-      }
-      if (fallback_area == nullptr) {
-        fallback_area = spawn.area;
-      }
-      if (spawn.area->contains(dying_body->position)) {
-        chosen_area = spawn.area;
-        break;
-      }
-    }
-    if (chosen_area == nullptr) {
-      chosen_area = fallback_area;
-    }
-    if (chosen_area != nullptr && !chosen_area->mobs.empty()) {
-      double total = 0;
-      for (const auto& entry : chosen_area->mobs) {
-        total += entry.weight;
-      }
-      if (total > 0) {
-        double roll = rng_.unit(core::RngStream::effects) * total;
-        Mob picked = chosen_area->mobs.front().kind;
-        for (const auto& entry : chosen_area->mobs) {
-          roll -= entry.weight;
-          if (roll <= 0) {
-            picked = entry.kind;
-            break;
-          }
+void WorldInstance::try_sacrifice(const sim::PlayerRecord& player, const PetalSlot& slot,
+                                  std::size_t slots, core::Vec2 position) {
+  const auto& areas = map_->spawn_areas();
+  if (areas.empty()) return;
+  const auto local = std::ranges::find_if(areas, [&](const auto& area) {
+    return area.contains(position);
+  });
+  const auto& pool = (local == areas.end() ? areas.front() : *local).mobs;
+  double total = 0;
+  for (const auto& entry : pool) total += entry.weight;
+  if (total <= 0) return;
+  double roll = rng_.unit(core::RngStream::effects) * total;
+  const auto picked = std::ranges::find_if(pool, [&](const auto& entry) {
+    roll -= entry.weight;
+    return roll <= 0;
+  });
+  if (picked == pool.end() || picked->kind == Mob::none) return;
+  const Mob kind = picked->kind;
+  const auto& definition = mob_definition(kind);
+  const auto rarity = definition.rarities[slot.rarity] ? slot.rarity : Rarity::common;
+  // Reserve a valid position and capacity for the entire mob before committing
+  // inventory. The world is paused during the synchronous store callback.
+  const auto required = static_cast<std::size_t>(std::max(1, behavior(kind).segment_count));
+  if (store_.size() + required > maximum_entities) return;
+  const auto placement = plan_mob_spawn(kind, rarity, position + core::Vec2{40, 0}, 1, nullptr);
+  if (!placement) return;
+
+  if (slot.loadout_slot < active_loadout_slots) {
+    auto saved = loadouts_.find(player.account);
+    if (saved == loadouts_.end()) return;
+    // A higher-rarity Mimic can supply the effect. Consume its Sacrifice source.
+    const auto index = slot.mimic ? (slot.loadout_slot + slots - 1) % slots : slot.loadout_slot;
+    auto& item = saved->second[index];
+    if (item.kind != Petal::sacrifice) return;
+    if (sacrifice_handler_) {
+      const auto key = drop_epoch_ + ":sacrifice:" + std::to_string(player.life.value());
+      try {
+        if (!external_call([&] {
+              return sacrifice_handler_(player.account, key, index, item.rarity);
+            })) {
+          return;
         }
-        const auto& definition = mob_definition(picked);
-        Rarity rarity = slot.rarity;
-        if (!definition.rarities[rarity]) {
-          rarity = Rarity::common;
-        }
-        if (definition.rarities[rarity]) {
-          const auto summoned =
-              spawn_mob_near(picked, rarity, dying_body->position + core::Vec2{40, 0});
-          if (summoned.valid()) {
-            record("sacrifice", summoned, life, dying_body->position, 0,
-                   std::string(mob_sid(picked)));
-          }
-        }
+      } catch (const std::exception&) {
+        return;
       }
     }
-    break_petal(slot.entity, "sacrifice");
-    break;
+    item = {};
   }
+  const auto summoned = spawn_mob_with_radius(kind, rarity, placement->position, placement->radius);
+  record("sacrifice", summoned, player.life, position, 0, std::string(mob_sid(kind)));
+  break_petal(slot.entity, "sacrifice");
+}
+
+void WorldInstance::apply_death(core::LifeId life) {
+  const auto* player = players_.find_life(life);
+  if (!player || player->phase != sim::PlayerPhase::alive) return;
+  const auto slots = talent_stats(player->account).slots;
+  const auto retained_appearance = flower_appearance(life);
+  const auto sacrifice = std::ranges::find_if(petal_slots_, [&](const auto& slot) {
+    return slot.owner_life == life && slot.kind == Petal::sacrifice && store_.find(slot.entity) &&
+           petal_enabled(slot) && !petals_disabled(life, slot.kind);
+  });
   const auto result = players_.kill(life);
   if (!result.ok) {
     return;
   }
-  const auto* player = players_.find_life(life);
-  if (player) {
-    if (auto found = checkpoints_.find(player->account); found != checkpoints_.end()) {
-      auto next = found->second;
-      ++next.death_count;
-      bool committed = true;
-      try {
-        if (checkpoint_handler_) {
-          committed = external_call([&] { return checkpoint_handler_(player->account, next); });
-        }
-      } catch (const std::exception&) {
-        committed = false;
+  if (sacrifice != petal_slots_.end()) {
+    try_sacrifice(*player, *sacrifice, slots, store_.find(result.body)->position);
+  }
+  if (auto found = checkpoints_.find(player->account); found != checkpoints_.end()) {
+    auto next = found->second;
+    ++next.death_count;
+    bool committed = true;
+    try {
+      if (checkpoint_handler_) {
+        committed = external_call([&] { return checkpoint_handler_(player->account, next); });
       }
-      if (committed) {
-        found->second = next;
-      }
+    } catch (const std::exception&) {
+      committed = false;
+    }
+    if (committed) {
+      found->second = next;
     }
   }
-  if (player && player->controller.valid()) {
+  if (player->controller.valid()) {
     input_queue_.erase(player->controller);
   }
   if (auto* value = profile(result.body)) {
-    if (value->status.undead_until > 0 && player) {
+    if (value->status.undead_until > 0) {
       prevent_revival(player->account, value->status.undead_unrevivable);
       value->status.undead_until = 0;
     }
@@ -319,9 +312,7 @@ void WorldInstance::apply_death(core::LifeId life) {
          detail.cause.empty() ? "development-kill" : detail.cause, detail.attacker, detail.owner,
          detail.attacker_life);
   remove_owned_entities(life);
-  if (player) {
-    resize_loadout(player->account, slots, talent_stats(player->account).slots);
-  }
+  resize_loadout(player->account, slots, talent_stats(player->account).slots);
 }
 
 void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {

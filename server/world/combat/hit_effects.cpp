@@ -69,10 +69,7 @@ void WorldInstance::HealthPass::provoke_mob(Hit hit, bool digger_attack) {
         if (!child || child->mob != defender || child->health <= 0 || !child_brain) {
           continue;
         }
-        child_brain->aggro = true;
-        child_brain->provoked = true;
-        child_brain->memory_until = world.elapsed_ + aggro_memory_seconds;
-        child_brain->target = provoker;
+        world.provoke_target(*child_brain, child_id, provoker);
       }
     }
   }
@@ -87,22 +84,16 @@ void WorldInstance::HealthPass::provoke_mob(Hit hit, bool digger_attack) {
         continue;
       }
       if (auto* child = world.mob_brains_.find(other->id)) {
-        child->aggro = child->provoked = true;
-        child->target = provoker;
-        child->memory_until = world.elapsed_ + aggro_memory_seconds;
+        world.provoke_target(*child, other->id, provoker);
       }
     }
   }
   if (!gated && provoker.valid() && brain.behavior->aggro != MobAggro::object &&
       brain.behavior->aggro != MobAggro::ally &&
       (brain.behavior->aggro != MobAggro::passive || victim.mob == Mob::moth)) {
-    brain.aggro = true;
-    brain.provoked = true;
-    if (victim.mob == Mob::moth) {
+    if (world.provoke_target(brain, body.id, provoker) && victim.mob == Mob::moth) {
       brain.fled = true;
     }
-    brain.memory_until = world.elapsed_ + aggro_memory_seconds;
-    brain.target = provoker;
   }
   brain.last_damage_time = world.elapsed_;
 }

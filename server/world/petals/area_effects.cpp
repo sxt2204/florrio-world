@@ -168,10 +168,7 @@ void WorldInstance::apply_radiation(std::vector<core::EntityId>& radiation_sourc
                                    target->mob == Mob::ant_baby || target->mob == Mob::moth;
     if (found->behavior->aggro != MobAggro::object && !radiation_passive &&
         !target->owner.valid()) {
-      found->aggro = true;
-      found->provoked = true;
-      found->memory_until = elapsed_ + aggro_memory_seconds;
-      found->target = owner->body;
+      provoke_target(*found, hit.event.target, owner->body);
     }
   }
 }

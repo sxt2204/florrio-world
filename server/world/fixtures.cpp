@@ -291,10 +291,11 @@ void WorldInstance::apply_fixture(std::string_view name) {
     const auto target = spawn_mob(Mob::rock, spawn + core::Vec2{150, 0}, 30, 20);
     profiles_.at(target).damage = 10;
   } else if (name == "target-dummy") {
-    const auto target = spawn_mob(Mob::rock, spawn + core::Vec2{120, 0}, 25, 1e9);
+    const auto& definition = map_object_definition(MapObjectKind::target_dummy);
+    const auto target = spawn_mob(Mob::rock, spawn + core::Vec2{120, 0}, definition.radius, 1e9);
     auto& dummy = profiles_.at(target);
-    dummy.map_object = MapObjectKind::target_dummy;
-    dummy.damage = map_object_definition(dummy.map_object).damage;
+    dummy.map_object = definition.kind;
+    dummy.damage = definition.damage;
     dummy.armor = 0;
   } else if (name == "orbit") {
     // A durable target inside the expanded attack orbit but outside body

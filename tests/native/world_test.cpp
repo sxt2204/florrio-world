@@ -354,7 +354,7 @@ void mob_radii_follow_rarity() {
   }
 }
 
-void ant_hell_recorded_radii() {
+void recorded_mob_radii() {
   w::WorldInstance first(core::WorldInstanceId(60), garden(), 921, content_catalog());
   w::WorldInstance replay(core::WorldInstanceId(60), garden(), 921, content_catalog());
   struct Sample { w::Mob kind; w::Rarity rarity; double radius; };
@@ -368,7 +368,19 @@ void ant_hell_recorded_radii() {
            // Factory supersedes the earlier 42-unit Unusual Centipede radius.
            Sample{w::Mob::centipede, w::Rarity::unusual, 46.2},
            Sample{w::Mob::spider, w::Rarity::rare, 25.5},
-           Sample{w::Mob::ant_egg, w::Rarity::legendary, 90}}) {
+           Sample{w::Mob::ant_egg, w::Rarity::legendary, 90},
+           Sample{w::Mob::fire_ant_baby, w::Rarity::unusual, 21},
+           Sample{w::Mob::fire_ant_worker, w::Rarity::rare, 30},
+           Sample{w::Mob::fire_ant_queen, w::Rarity::epic, 76},
+           Sample{w::Mob::fire_ant_egg, w::Rarity::rare, 45},
+           Sample{w::Mob::termite_egg, w::Rarity::epic, 57},
+           Sample{w::Mob::ladybug_dark, w::Rarity::common, 33.5},
+           Sample{w::Mob::digger, w::Rarity::rare, 75},
+           Sample{w::Mob::beetle_hel, w::Rarity::common, 40},
+           Sample{w::Mob::spider_hel, w::Rarity::rare, 25.5},
+           Sample{w::Mob::beetle_mummy, w::Rarity::epic, 76},
+           Sample{w::Mob::beetle_pharaoh, w::Rarity::super, 520},
+           Sample{w::Mob::tomb, w::Rarity::unusual, 48}}) {
     const auto id = first.spawn_mob_from_catalog(sample.kind, sample.rarity, first.spawn_point());
     const auto entity = first.view(id);
     check(entity && std::abs(entity->radius - sample.radius) < 1e-9 &&
@@ -376,6 +388,8 @@ void ant_hell_recorded_radii() {
           "Current recorded radius drives display and collision: " + std::string(w::mob_sid(sample.kind)));
     replay.spawn_mob_from_catalog(sample.kind, sample.rarity, replay.spawn_point());
   }
+  check(first.catalog()->mob(w::Mob::crystal).simulation_radius == 40,
+        "name-only Crystal has a Common radius consistent with the Super 520 recording");
   std::set<double> rock_radii;
   for (int sample = 0; sample < 24; ++sample) {
     const auto id = first.spawn_mob_from_catalog(w::Mob::rock, w::Rarity::rare, first.spawn_point());
@@ -577,7 +591,8 @@ void garden_ecology() {
       continue;
     }
     const auto& area = areas.at(*profile->spawn_area);
-    check(area.contains(entity.position) && !world.map().blocked(entity.position, entity.collision_radius),
+    check(area.contains(entity.position) &&
+              !world.map().mob_blocked(entity.position, entity.collision_radius),
           "a production mob is inside its polygon and outside collision");
     check(std::ranges::any_of(area.mobs, [&](const auto& entry) {
             return entry.kind == entity.mob && entry.weight > 0;
@@ -778,7 +793,7 @@ int main() {
     map_contract();
     catalog_spawns_every_entity();
     mob_radii_follow_rarity();
-    ant_hell_recorded_radii();
+    recorded_mob_radii();
     ant_hell_summon_radii();
     join_move_and_duplicate();
     death_respawn_and_leave();

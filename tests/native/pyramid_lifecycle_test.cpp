@@ -128,7 +128,7 @@ void map_pickup_is_local_and_manual() {
   world.step(.01);
   world.enqueue_leave(core::ConnectionId(3), sim::LeaveKind::voluntary);
   world.step(.01);
-  check(!world.pyramid_has_map(core::AccountId(1)), "Leaving Pyramid must lose the Map");
+  check(world.pyramid_has_map(core::AccountId(1)), "Leaving Pyramid must retain the current Map");
 }
 void sand_shift_preserves_lives_and_resets_world() {
   w::WorldInstance world(core::WorldInstanceId(1), fixture(), 19, catalog());

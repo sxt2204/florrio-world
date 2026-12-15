@@ -588,9 +588,10 @@ def petal_record(record: dict, sid: str) -> dict:
         if key in record_params and isinstance(record_params[key], (int, float)):
             params.setdefault(key, record_params[key])
     summon = (
-        (record.get("params") or {}).get("summonMob")
-        or (record.get("params") or {}).get("summons")
-        or (record.get("params") or {}).get("summon")
+        record_params.get("summonMob")
+        or record_params.get("summons")
+        or record_params.get("summon")
+        or record_params.get("spawns")
     )
     if summon:
         summon = SUMMON_ALIAS.get(summon, summon)

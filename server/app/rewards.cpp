@@ -58,6 +58,24 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
     PhaseTimer timer{phases.database};
     return commit_checkpoint(account, progress);
   });
+  instance.set_sacrifice_handler([this](core::AccountId account, const std::string& key,
+                                        std::size_t slot, world::Rarity rarity) {
+    PhaseTimer timer{phases.database};
+    const auto identity = known_accounts_.find(account);
+    if (identity == known_accounts_.end()) return false;
+    const auto outcome = guests_.consume_equipped(
+        identity->second, key, {static_cast<std::uint32_t>(slot),
+                                world::client_petal(world::Petal::sacrifice),
+                                static_cast<int>(world::client_rarity(rarity))});
+    if (!outcome.committed || outcome.replayed) return false;
+    const auto found = by_identity_.find(identity->second);
+    if (found != by_identity_.end()) {
+      if (auto state = found->second.lock()) {
+        state->equipment[slot] = {};
+      }
+    }
+    return true;
+  });
 }
 
 void Sessions::prepare_squads() {

@@ -8,6 +8,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace core = florr::core;
@@ -129,6 +130,21 @@ void recorded_summon_radii() {
         sample.rarity, {600, 600});
     check(near(world->profile(wild)->radius, sample.wild_radius),
           "player summon sizing does not shrink wild mobs of the same species and tier");
+  }
+
+  for (const auto& [rarity, radius] : {std::pair{w::Rarity::unusual, 32.86334991455078},
+                                       std::pair{w::Rarity::rare, 36.74234390258789},
+                                       std::pair{w::Rarity::ultra, 84.85281372070312}}) {
+    auto world = make_world();
+    spawn(*world, w::Petal::square, rarity);
+    world->step(.05);
+    const auto active = owned_summons(*world);
+    check(active.size() == 1, "Square summons one allied mob");
+    if (active.size() != 1) continue;
+    const auto view = world->view(active.front());
+    check(view && view->mob == w::Mob::square && near(view->radius, radius, 1e-5) &&
+              view->collision_radius == view->radius,
+          "allied Square radii match the Crystal recording");
   }
 
   struct StormSample {

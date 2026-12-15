@@ -606,6 +606,12 @@ bool GardenMap::any_collision(const core::Aabb& area, Predicate&& matches) const
   return index_->any(area, [&](std::size_t i) { return matches(collision_[i]); });
 }
 
+bool GardenMap::has_line_of_sight(core::Vec2 from, core::Vec2 to) const {
+  return !any_collision(swept_bounds(from, to, 0), [&](const CollisionShape& shape) {
+    return swept_circle_hits(shape, from, to, 0);
+  });
+}
+
 bool GardenMap::blocked(core::Vec2 center, double radius) const {
   if (!center.finite() || !(radius >= 0) || !std::isfinite(radius)) {
     return true;
@@ -630,7 +636,14 @@ bool GardenMap::petals_disabled(core::Vec2 center) const {
                                        [&](const auto& shape) { return shape_hits(shape, center, 0); }));
 }
 
+double GardenMap::mob_wall_radius(double radius) {
+  // Sewers 3690480 (Roach r90), Jungle 548318 (r150) and Desert 3749210
+  // (r120) all put the centre 25 units from a wall. Small mobs fit closer.
+  return std::min(radius, flower_radius);
+}
+
 bool GardenMap::mob_blocked(core::Vec2 center, double radius) const {
+  radius = mob_wall_radius(radius);
   const auto hits = [&](const auto& shape) { return shape_hits(shape, center, radius); };
   return blocked(center, radius) || std::any_of(shortcuts_.begin(), shortcuts_.end(), hits) ||
          std::any_of(disabled_petals_.begin(), disabled_petals_.end(), hits);
@@ -801,7 +814,7 @@ core::Vec2 GardenMap::resolve_move(core::Vec2 from, core::Vec2 delta, double rad
 }
 
 core::Vec2 GardenMap::resolve_mob_move(core::Vec2 from, core::Vec2 delta, double radius) const {
-  return resolve_movement(from, delta, radius, Movement::mob);
+  return resolve_movement(from, delta, mob_wall_radius(radius), Movement::mob);
 }
 
 core::Vec2 GardenMap::resolve_movement(core::Vec2 from, core::Vec2 delta, double radius,

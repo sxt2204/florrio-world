@@ -210,6 +210,8 @@ void WorldInstance::update_mobs(double dt) {
     // wave) need every tick. Other mobs integrate skipped time on their slot.
     const bool full_rate = brain.target.valid() || brain.provoked ||
                            brain.flee_until > elapsed_ || brain.leader.valid() ||
+                           (mob.mob == Mob::centipede_desert && brain.underground) ||
+                           (mob.mob == Mob::worm && (brain.surface_at > 0 || !brain.underground)) ||
                            mob.status.undead(elapsed_) || mob.mob == Mob::beetle_pharaoh;
     if (!full_rate && !candidates.lod_due(body->position, entity.slot, tick_)) {
       brain.lod_pending_dt += dt;

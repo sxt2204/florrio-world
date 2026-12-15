@@ -27,8 +27,8 @@ bool near(double a, double b, double tolerance = 1e-6) {
 const sim::PlayerRecord& player(const w::WorldInstance& world) {
   return *world.players().find_account(core::AccountId(1));
 }
-std::unique_ptr<w::WorldInstance> make_world() {
-  auto map = w::GardenMap::load_from_text(R"({
+w::GardenMap open_map() {
+  return w::GardenMap::load_from_text(R"({
     "schema":"world.compiled-map/1","mapId":"sewers-fixture","source":{"sha256":"test"},
     "grid":{"width":100,"height":100,"tileWidth":64},
     "bounds":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
@@ -36,6 +36,8 @@ std::unique_ptr<w::WorldInstance> make_world() {
     "spawn":[3000,3000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
     "respawnAreas":[{"x":2900,"y":2900,"width":200,"height":200,"center":[3000,3000]}]
   })");
+}
+std::unique_ptr<w::WorldInstance> make_world(w::GardenMap map = open_map()) {
   static const auto catalog = std::make_shared<const w::WorldCatalog>(
       w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
   auto world = std::make_unique<w::WorldInstance>(core::WorldInstanceId(95), std::move(map),
@@ -72,6 +74,33 @@ core::EntityId contact(w::WorldInstance& world, core::Vec2 position, double dama
   value->orbit = true;
   value->damage = damage;
   return hit;
+}
+
+void recorded_wall_visibility() {
+  auto world = make_world(w::GardenMap::load(
+      std::string(WORLD_SOURCE_ROOT) + "/data/maps/world/sewers.compiled.json"));
+  const auto flower = player(*world).body;
+  // Sewers 3690480, Roach 43957258 has radius 90 and a wall distance of 25.047.
+  const core::Vec2 roach{17951.58203125, 23014.953125};
+  check(world->map().blocked(roach, 90) && !world->map().mob_blocked(roach, 90),
+        "recorded Roach fits against the sewer wall");
+  // Sewers, epoch 1, healthy Epic Fly 45089875. All four positions are
+  // inside acquisition range. State bit 0 changes at both corners.
+  const auto fly = world->spawn_mob_from_catalog(w::Mob::fly, w::Rarity::epic,
+                                                {28662.525, 30687.359});
+  const auto sample = [&](int tick, core::Vec2 flower_position, core::Vec2 fly_position,
+                          bool alert) {
+    world->bodies().find(flower)->position = flower_position;
+    world->bodies().find(fly)->position = fly_position;
+    world->step(.01);
+    check(((world->view(fly)->mob_state & 1) != 0) == alert,
+          "Sewers Fly alert at tick " + std::to_string(tick));
+  };
+  sample(3682195, {28801.205, 31238.256}, {28662.525, 30687.359}, false);
+  sample(3682200, {28815.262, 31194.861}, {28724.867, 30698.332}, true);
+  sample(3682575, {31170.789, 27630.141}, {31239.391, 28255.146}, true);
+  sample(3682580, {31127.664, 27538.047}, {31273.221, 28201.111}, false);
+  sample(3682200, {28815.262, 31194.861}, {28724.867, 30698.332}, true);
 }
 
 void silverfish_attachment_and_pickup() {
@@ -428,6 +457,7 @@ void recorded_body_recoil() {
 }  // namespace
 
 int main() {
+  recorded_wall_visibility();
   silverfish_attachment_and_pickup();
   moth_flees_after_first_small_hit();
   garbage_concurrent_and_lifetime_budgets();

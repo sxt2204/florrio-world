@@ -634,6 +634,15 @@ void pyramid_native_projection(florr::store::Guests& guests,
   rebuilt.send(wire::Writer{}.u8(transport::resume_hello).cstring(first.connection_token).bytes);
   check(rebuilt.contains_record(wire::pyramid_map_command(map_handle)),
         "A full reconnect rebuild must restore the player's Map command");
+  const auto account = rebuilt.session.account();
+  rebuilt.send(request(2, client_command::leave_run));
+  instance.step(.05);
+  check(instance.pyramid_has_map(account), "Abandoning a run lost the current maze's Map");
+  instance.expire_account(account);
+  check(instance.pyramid_has_map(account), "A fresh document lost the current maze's Map");
+  instance.begin_pyramid_shift();
+  for (unsigned i = 0; i < 11; ++i) instance.step(1);
+  check(!instance.pyramid_has_map(account), "The maze reset retained a departed player's Map");
 }
 
 int main() {

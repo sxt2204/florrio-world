@@ -55,7 +55,10 @@ void check_geometry(const w::WorldInstance& instance, bool check_overlaps = true
     if (!first.alive || (first.kind != w::EntityKind::mob && first.kind != w::EntityKind::player)) {
       continue;
     }
-    check(!instance.map().blocked(first.position, first.collision_radius),
+    const bool blocked = first.kind == w::EntityKind::mob
+                             ? instance.map().mob_blocked(first.position, first.collision_radius)
+                             : instance.map().blocked(first.position, first.collision_radius);
+    check(!blocked,
           "body is in a wall or outside the map");
     check(instance.map().reachable(first.position), "body is inaccessible to a flower");
     for (std::size_t j = i + 1; check_overlaps && j < bodies.size(); ++j) {
@@ -455,6 +458,38 @@ void petal_contact_units() {
   }
 }
 
+void large_mobs_traverse_narrow_corridors() {
+  auto level = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"corridor","source":{"sha256":"test"},
+    "grid":{"width":16,"height":12,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":1024,"maxY":768},
+    "playableRegion":{"minX":0,"minY":0,"maxX":1024,"maxY":768},"spawn":[100,300],
+    "collision":[[[200,250],[760,250],[760,270],[200,270]],
+                 [[200,330],[700,330],[700,600],[680,600],[680,350],[200,350]],
+                 [[760,250],[780,250],[780,600],[760,600]]],
+    "spawnAreas":[],"checkpoints":[],"warps":[],"respawnAreas":[]
+  })");
+  for (const double radius : {90., 520.}) {
+    const auto corner = level.resolve_mob_move({100, 300}, {630, 0}, radius);
+    check(corner == core::Vec2{730, 300}, "large mob cannot enter a 60-unit corridor");
+    const auto end = level.resolve_mob_move(corner, {50, 250}, radius);
+    check(end.x > 734.9 && end.x <= 735 && end.y > 549.9,
+          "large mob cannot slide around the corridor bend");
+  }
+  w::WorldInstance instance(core::WorldInstanceId(1), std::move(level), 7, catalog());
+  const auto mob = instance.spawn_mob(w::Mob::roach, {400, 300}, 90, 100000);
+  instance.profile(mob)->status.shock_until = 10;
+  instance.step(.03);
+  check(instance.bodies().find(mob)->position == core::Vec2{400, 300} &&
+            instance.view(mob)->collision_radius == 90,
+        "placement repair moved or shrank the Roach inside a corridor");
+  instance.profile(mob)->knockback = {1000, 5000};
+  instance.step(.03);
+  const auto after = instance.bodies().find(mob)->position;
+  check(after.x > 410 && after.y > 304.9 && after.y <= 305,
+        "knockback must slide along the corridor without crossing its wall");
+}
+
 void small_mobs_keep_their_wall_clearance() {
   auto instance = world();
   const core::Vec2 legal{680, 500};
@@ -821,6 +856,7 @@ int main() {
     body_contact_response();
     summon_body_contacts();
     petal_contact_units();
+    large_mobs_traverse_narrow_corridors();
     small_mobs_keep_their_wall_clearance();
     steering_uses_retained_contact_velocity();
     segments_and_summons();

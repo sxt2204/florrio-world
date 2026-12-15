@@ -534,6 +534,8 @@ struct Client {
         }
       } else if (tag == wire::protocol::profile::visited_maps) {
         visited_main_maps = extension.u16();
+      } else if (tag == wire::protocol::profile::selected_map) {
+        (void)extension.varuint();
       } else if (tag == wire::protocol::profile::bonus_activated_at) {
         if (extension.u8()) {
           (void)extension.f64();
@@ -2024,15 +2026,29 @@ void bandage_equipment_lock(const std::filesystem::path& path) {
   send(client_command::unequip_to_inventory, {7, 103, 4});
   send(client_command::assign_secondary, {7, 5, 0});
   send(client_command::swap_equipment, {7, 103, 4, 10, 5, 0});
+  require(guests.profile_version(identity) == version && actor.notices.size() == 4,
+          "Direct equipment requests must reject changes to the locked Bandage");
   auto preset = wire::Writer{}.u8(1);
   for (unsigned slot = 0; slot < 20; ++slot) {
-    preset.varuint(0);
+    if (slot == 0 || slot == 7) {
+      preset.varuint(1).u8(0);
+    } else if (slot == 2) {
+      preset.varuint(103).u8(4);
+    } else if (slot == 10) {
+      preset.varuint(5).u8(0);
+    } else {
+      preset.varuint(0);
+    }
   }
   send(client_command::select_loadout, preset.bytes);
   advance(world, actor);
-  require(guests.profile_version(identity) == version && actor.notices.size() == 5 &&
+  require(guests.profile_version(identity) == version + 1 && actor.notices.size() == 4 &&
+              guests.settings(identity).selected_loadout == 1 &&
+              actor.entities.at(handle).equipment[1].type == 0 &&
+              actor.entities.at(handle).equipment[2].type == 0 &&
+              world.loadout(player.account)->at(1).kind == w::Petal::none &&
               actor.entities.at(handle).equipment[7] == wire::EquippedPetal{103, 4},
-          "Every equipment request must reject replacement, removal or movement of locked Bandage");
+          "A preset must switch other slots and keep the only triggered Bandage in place");
   send(client_command::unequip_to_inventory, {0, 1, 0});
   send(client_command::assign_secondary, {11, 1, 0});
   send(client_command::reset_talents, {});
@@ -2229,6 +2245,46 @@ void abandon_and_reenter(const std::filesystem::path& path) {
   advance(world, resumed);
   require(sole_player(world).body == reborn && world.players().live_count() == 1,
           "A retransmitted Abandon retired the new life");
+}
+
+void sacrifice_consumption(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto identity = guests.identify("").token;
+  require(guests.pickup(identity, "sacrifice", 108, 7, 2).committed &&
+              guests.change_equipment(identity, "active",
+                  florr::store::equipment_operation::equip_from_inventory, {{2, 108, 7}}).committed &&
+              guests.change_equipment(identity, "reserve",
+                  florr::store::equipment_operation::assign_secondary, {{7, 108, 7}}).committed,
+          "Cannot prepare active and reserve Sacrifices");
+  w::WorldInstance world(core::WorldInstanceId(49), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  sessions.configure_rewards(world);
+  Client actor(sessions);
+  actor.identify(identity);
+  actor.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, actor);
+  const auto player = sole_player(world);
+  const auto handle = static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
+  const auto version = guests.profile_version(identity);
+  world.enqueue_kill(player.life);
+  world.enqueue_kill(player.life);
+  advance(world, actor);
+  require(std::ranges::count_if(world.events(), [](const auto& event) {
+            return event.type == "sacrifice";
+          }) == 1 && guests.profile_version(identity) == version + 1 &&
+              actor.inventory[1087] == 1 && actor.entities.at(handle).equipment[2].type == 0 &&
+              actor.entities.at(handle).equipment[7] == wire::EquippedPetal{108, 7} &&
+              world.loadout(player.account)->at(2).kind == w::Petal::none,
+          "A successful summon must spend exactly the equipped copy and update the native profile");
+  Client reloaded(sessions);
+  reloaded.identify(identity);
+  reloaded.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, reloaded);
+  require(reloaded.inventory[1087] == 1 && world.loadout(player.account)->at(2).kind == w::Petal::none &&
+              world.loadout(player.account)->at(7).kind == w::Petal::sacrifice,
+          "Reconnecting restored a spent Sacrifice or lost its reserve");
 }
 
 void replacement_pickup_resume(const std::filesystem::path& path, std::string& identity,
@@ -3401,6 +3457,7 @@ int main() {
     TemporaryDirectory temporary;
     player_face_visibility(temporary.path / "faces.sqlite");
     abandon_and_reenter(temporary.path / "abandon.sqlite");
+    sacrifice_consumption(temporary.path / "sacrifice.sqlite");
     const auto database = temporary.path / "world.sqlite";
     std::string identity;
     replacement_pickup_resume(database, identity);

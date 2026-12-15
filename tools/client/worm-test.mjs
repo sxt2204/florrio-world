@@ -24,6 +24,7 @@ const until = async (read, predicate, description) => {
 };
 try {
   host = await startWorldHost({ nativeBinary: path.resolve('build/world/native/world_host_dev'),
+    tickMs: 50, publishMs: 50,
     database: path.join(temporary, 'guests.sqlite') });
   browser = await launchBrowser();
   observed = await observedPage(browser, host.url);
@@ -64,18 +65,42 @@ try {
         fade: f32(renderer + layout.wormRenderer.fade) } };
     }, { entity, layout: runtimeLayout });
   };
+  const checkShadow = async phase => {
+    const buried = await worm();
+    assert.equal(buried.effectFlags, 8);
+    assert.ok(buried.native.trailPoints > 0 && buried.native.fade < 0.1);
+    const flower = (await scene()).entities.find(entity => entity.player);
+    // Sample the centre of the horizontal track, above the name and HP bar.
+    // f7503 darkens the terrain by 20% with the native round stroke.
+    const contrast = await page.evaluate(distance => {
+      const canvas = Module.canvas;
+      const context = canvas.getContext('2d');
+      const scale = canvas.height / 1080;
+      const x = canvas.width / 2 + distance * scale;
+      const green = offset => {
+        const pixels = context.getImageData(x - 8, canvas.height / 2 + offset - 8, 16, 16).data;
+        let total = 0;
+        for (let i = 1; i < pixels.length; i += 4) total += pixels[i];
+        return total / 256;
+      };
+      return green(0) / green(-90 * scale);
+    }, buried.worldTransform.x - flower.worldTransform.x);
+    samples.push({ phase, worm: buried, contrast, flower: flower.worldTransform });
+    await page.screenshot({ path: path.join(output, `${phase}.png`) });
+    assert.ok(contrast > 0.65 && contrast < 0.92, `${phase} shadow contrast ${contrast}`);
+  };
   await step(2);
   await until(worm, value => value?.effectFlags === 8, 'buried Worm baseline');
   await page.waitForTimeout(300);
-  samples.push({ phase: 'underground', worm: await worm() });
-  await page.screenshot({ path: path.join(output, 'underground.png') });
+  await checkShadow('underground');
   // Move the flower away after the Worm commits to its underground windup.
   await step(14);
-  await page.keyboard.down('d');
-  await page.waitForTimeout(80);
+  await page.mouse.move(1000, 450);
+  await page.waitForTimeout(150);
   await step(10);
-  await page.keyboard.up('d');
-  await page.waitForTimeout(80);
+  await page.mouse.move(640, 450);
+  await page.waitForTimeout(300);
+  await checkShadow('windup');
   for (let index = 0; index < 40 && (await worm())?.effectFlags & 8; ++index) await step(1);
   await until(worm, value => value?.effectFlags === 0, 'surface transition');
   await page.waitForTimeout(350);
@@ -88,8 +113,7 @@ try {
   await step(12);
   await until(worm, value => value?.effectFlags === 8, 'second burrow transition');
   await page.waitForTimeout(300);
-  samples.push({ phase: 'burrow-again', worm: await worm() });
-  await page.screenshot({ path: path.join(output, 'burrow-again.png') });
+  await checkShadow('burrow-again');
   for (let index = 0; index < 50 && (await worm())?.effectFlags & 8; ++index) await step(2);
   await until(worm, value => value?.effectFlags === 0 && value.native.mouth > 0.5,
     'native body opens again on the second surface cycle');

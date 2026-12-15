@@ -16,6 +16,21 @@ constexpr double local_honey_immunity_exposure_seconds = 6.0;
 constexpr double fallback_aggro_radius = 550;
 }  // namespace
 
+bool WorldInstance::provoke_target(MobBrain& brain, core::EntityId mob, core::EntityId attacker) {
+  // Let target selection handle disengagement. A different attacker cannot
+  // steal a lock or refresh the current target's memory.
+  if (brain.target.valid() && brain.target != attacker) return false;
+  const auto* body = store_.find(mob);
+  const auto* target = store_.find(attacker);
+  if (!body || !target || !map_->has_line_of_sight(body->position, target->position)) {
+    return false;
+  }
+  brain.target = attacker;
+  brain.aggro = brain.provoked = true;
+  brain.memory_until = elapsed_ + aggro_memory_seconds;
+  return true;
+}
+
 void WorldInstance::collect_mob_targets(MobTargets& candidates) {
   candidates.lod_views.reserve(players_.records().size());
   candidates.player_targets.reserve(players_.records().size());
@@ -122,7 +137,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
     return (honey_body->position - body->position).length() <=
            std::max(candidate.effect_radius, candidate.radius) + mob.radius;
   };
-  const auto visible_target = [&](core::EntityId candidate_id, const EntityProfile& candidate) {
+  const auto visible_target = [&](const sim::Body& other, const EntityProfile& candidate) {
     if (candidate.invisible) {
       return false;
     }
@@ -130,12 +145,12 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
         is_mecha_mob(candidate.mob)) {
       return false;
     }
-    if (candidate.kind != EntityKind::player) {
-      return true;
+    if (candidate.kind == EntityKind::player &&
+        (candidate.status.burrow_until > elapsed_ || map_->petals_disabled(other.position))) {
+      return false;
     }
-    const auto* candidate_body = store_.find(candidate_id);
-    return candidate_body && candidate.status.burrow_until <= elapsed_ &&
-           !map_->petals_disabled(candidate_body->position);
+    // Sewers Fly 45089875 loses alert at a corner even inside retention range.
+    return map_->has_line_of_sight(body->position, other.position);
   };
 
   // Retain or acquire a target.
@@ -147,7 +162,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
     const auto* target_profile = profile(brain.target);
     const bool valid =
         target_profile && target_profile->health > 0 &&
-        visible_target(brain.target, *target_profile) &&
+        visible_target(*target, *target_profile) &&
         (friendly ? summon_target(mob, *target_profile, candidates.summon_squads)
                   : target_profile->kind == EntityKind::player ||
                         (target_profile->kind == EntityKind::mob &&
@@ -170,7 +185,8 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       brain.lay_pause_until = 0;
       brain.egg_pending = false;
       brain.attached = {};
-      brain.movement_velocity = {};
+      // A Worm already braking for emergence keeps its committed trajectory.
+      if (mob.mob != Mob::worm || brain.surface_at <= 0) brain.movement_velocity = {};
     }
   }
   if (!target && brain.target.valid()) {
@@ -220,7 +236,9 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
   }
   // A placed Honey has its own health and becomes the preferred target;
   // passive and neutral mobs do not need their ordinary aggression gate.
-  if (accepts_honey && (target || pyramid_illuminated(body->position, mob.radius))) {
+  if (accepts_honey && !candidates.honey_targets.empty() &&
+      (target ? profile(brain.target)->petal != Petal::honey
+              : pyramid_illuminated(body->position, mob.radius))) {
     double best = std::numeric_limits<double>::infinity();
     for (const auto honey : candidates.honey_targets) {
       const auto* candidate = profile(honey);
@@ -229,7 +247,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       }
       const auto* honey_body = store_.find(honey);
       const double distance = (honey_body->position - body->position).length();
-      if (distance < best) {
+      if (distance < best && visible_target(*honey_body, *candidate)) {
         best = distance;
         brain.target = honey;
         target = honey_body;
@@ -256,7 +274,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       const double distance = (candidate.position - body->position).length() -
                               target_profile.radius * target_radius_factor;
       if (distance < radius * visibility && distance < best &&
-          visible_target(candidate.id, target_profile)) {
+          visible_target(candidate, target_profile)) {
         best = distance;
         brain.target = candidate.id;
         brain.aggro = true;
@@ -304,7 +322,6 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       }
       const auto* candidate_profile = profile(other->id);
       if (!candidate_profile || candidate_profile->health <= 0 ||
-          !visible_target(other->id, *candidate_profile) ||
           !summon_target(mob, *candidate_profile, candidates.summon_squads)) {
         continue;
       }
@@ -317,7 +334,8 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
                            : aggression == MobAggro::neutral    ? 1
                                                                 : 2;
       if (distance < radius &&
-          (priority < best_priority || (priority == best_priority && distance < best))) {
+          (priority < best_priority || (priority == best_priority && distance < best)) &&
+          visible_target(*other, *candidate_profile)) {
         best = distance;
         best_priority = priority;
         brain.target = other->id;

@@ -387,7 +387,9 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
     PetalRarityRules previous_tooltip;
     for (const auto& identity : rarity_registry) {
       auto parsed = parse_petal_rarity(rarities.at(identity.client_id), identity.kind);
-      if (parsed.exported) {
+      // Crystal records allied Squares at tiers with an empty client delta.
+      // They inherit the preceding reload and have no petal tooltip.
+      if (parsed.exported || (petal.kind == Petal::square && reload_seconds)) {
         // f5670/f2453 delta-compress whole top-level JSON values. A missing
         // tooltip reuses the previous complete tooltip; a present one replaces
         // it, including the absence of health on indestructible petals.

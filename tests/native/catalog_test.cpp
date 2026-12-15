@@ -144,12 +144,15 @@ void petal_reload_contract(const w::WorldCatalog& catalog) {
                 " resolves recharge from the latest explicit client reloadTime");
       check(expected.has_value() || definition.passive,
             "only passive petals lack an exported recharge duration");
-      ++checked;
+      if (rules->exported) ++checked;
     }
     if (end == std::string::npos) break;
     offset = end + 1;
   }
   check(checked == 1030, "recharge audit covers every exported petal rarity");
+  check(catalog.petal(w::Petal::square).rarities[w::Rarity::rare]->reload_seconds == 60 &&
+            catalog.petal(w::Petal::square).rarities[w::Rarity::unique]->reload_seconds == 3600,
+        "Square inherits its reload across empty client deltas");
   for (const auto kind : {w::Petal::basic, w::Petal::sawblade}) {
     check(catalog.petal(kind).rarities[w::Rarity::eternal]->reload_seconds == 2.5,
           "Basic and Sawblade both recharge in 2.5 seconds at higher rarities");

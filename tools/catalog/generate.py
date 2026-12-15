@@ -164,7 +164,14 @@ MOB_RADIUS = {"default": 30.0, "rock": 37.5, "ladybug": 33.5, "bee": 25.0, "ant_
               "ant_hole": 40.0, "beetle": 40.0, "centipede": 38.5,
               "centipede_body": 38.5, "centipede_evil": 38.5, "centipede_evil_body": 38.5,
               "spider": 17.0, "ant_egg": 30.0,
-              "fire_ant_egg": 18.0, "termite_egg": 18.0,
+              # Ant-Hell-3 and Jungle-2.
+              "fire_ant_baby": 17.5, "fire_ant_worker": 20.0, "fire_ant_queen": 40.0,
+              "fire_ant_egg": 30.0, "termite_egg": 30.0, "ladybug_dark": 33.5,
+              # Garden-AntHole, Garden-3 and Garden-SuperHornet.
+              "digger": 50.0,
+              # Hel and Crafting. Each Centipede segment has its own size.
+              "beetle_hel": 40.0, "spider_hel": 17.0,
+              "centipede_hel": 41.25, "centipede_hel_body": 41.25,
               # Ocean / Ocean-2 / Jungle boundary-checked full records.
               "shell": 40.0, "starfish": 32.0, "crab": 35.0, "jellyfish": 50.0,
               "leech": 10.0, "leech_body": 10.0, "bubble": 62.5, "sponge": 62.5,
@@ -179,10 +186,12 @@ MOB_RADIUS = {"default": 30.0, "rock": 37.5, "ladybug": 33.5, "bee": 25.0, "ant_
               "fly": 14.0, "roach": 30.0, "moth": 15.0,
               "silverfish": 30.0, "garbage": 40.0,
               # Desert boundary-checked full records; see desert-mob-audit.json.
-              "cactus": 50.0, "centipede_desert": 35.0,
-              "centipede_desert_body": 35.0, "scorpion": 40.0,
+              "cactus": 50.0, "scorpion": 40.0,
               "fire_ant_soldier": 20.0, "fire_ant_burrow": 20.0,
               "sandstorm": 62.5, "beetle_nazar": 40.0,
+              # Pyramid supersedes Desert's 35-unit Centipede. Crystal records Super 520.
+              "centipede_desert": 38.5, "centipede_desert_body": 38.5,
+              "beetle_mummy": 40.0, "beetle_pharaoh": 40.0, "tomb": 40.0, "crystal": 40.0,
               # Factory boundary-checked full records; see factory-mob-audit.json.
               # Its Garden intro also updates Ladybug, Centipede and Dandelion sizes.
               "dandelion": 31.8,
@@ -405,6 +414,9 @@ def mob_simulation(sid: str) -> dict[str, Any]:
         # Jungle Common full records span 41.07..79.61; endpoints/distribution
         # remain local. The recording does not establish an HP/size formula.
         result.update(radiusMin=40.0, radiusMax=80.0)
+    if sid in ("centipede_hel", "centipede_hel_body"):
+        # Tier-normalized wire radii span 27.537..54.926. Bounds are a fit.
+        result.update(radiusMin=27.5, radiusMax=55.0)
     return result
 
 

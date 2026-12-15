@@ -13,8 +13,8 @@ namespace florr::world {
 // Map-only render identities are deliberately outside the 83-member Mob registry.
 // Frozen client export: Target Dummy is render kind 57, sid "dummy". Health,
 // damage, armor, regeneration and immovability follow local English wiki
-// Target_Dummy.md. Common radius 25 and Common..Super rarity scaling follow the
-// Target-Dummy recording; reward exclusion remains a LOCAL-CHOICE rule.
+// Target_Dummy.md. Jungle-2 and Glass record Legendary 79.5, updating the
+// earlier Target-Dummy base from 25 to 26.5 at the same rarity scaling.
 enum class MapObjectKind : std::uint8_t {
   none,
   target_dummy
@@ -29,7 +29,7 @@ struct MapObjectDefinition {
   double damage;
 };
 inline constexpr std::array map_object_registry{MapObjectDefinition{
-    MapObjectKind::target_dummy, 57, "dummy", "Target Dummy", 25, 10'000'000'000, 10}};
+    MapObjectKind::target_dummy, 57, "dummy", "Target Dummy", 26.5, 10'000'000'000, 10}};
 inline constexpr std::array<double, 10> target_dummy_armor{1,   2,   7,   22,  65,
                                                            194, 583, 583, 583, 583};
 [[nodiscard]] constexpr std::optional<MapObjectKind> map_object_from_sid(std::string_view sid) {

@@ -119,6 +119,34 @@ bool Guests::settle_equipment_slots(const std::string& token) {
   return true;
 }
 
+EconomyResult Guests::consume_equipped(const std::string& token, const std::string& key,
+                                       const EquipmentEntry& item) {
+  if (!bounded_text(key, 256)) {
+    return rejected("invalid-operation");
+  }
+  const auto fingerprint = "consume/1" + equipment_fingerprint(item);
+  std::lock_guard lock(mutex_);
+  EconomyOperation write{Transaction(db_), token, key, fingerprint};
+  if (const auto replay = write.replay()) {
+    return *replay;
+  }
+  run(db_, "DELETE FROM equipment WHERE account=?1 AND slot=?2 AND type=?3 AND rarity=?4",
+      token, item.slot, item.type, item.rarity);
+  if (sqlite3_changes(db_) != 1) {
+    return rejected("stale-equipment");
+  }
+  run(db_, "UPDATE inventory SET count=count-1 "
+           "WHERE account=?1 AND type=?2 AND rarity=?3 AND count>0",
+      token, item.type, item.rarity);
+  if (sqlite3_changes(db_) != 1) {
+    return rejected("item-not-available");
+  }
+  EconomyResult result;
+  result.success = true;
+  result.consumed = 1;
+  return write.commit(result);
+}
+
 core::TalentSet Guests::talents(const std::string& token) const {
   std::lock_guard lock(mutex_);
   return read_talents(db_, token);
@@ -188,7 +216,8 @@ EconomyResult Guests::change_talents(const std::string& token, const std::string
 EconomyResult Guests::change_equipment(const std::string& token, const std::string& key,
                                        std::uint32_t operation,
                                        const std::vector<EquipmentEntry>& items,
-                                       std::optional<std::uint32_t> loadout_index) {
+                                       std::optional<std::uint32_t> loadout_index,
+                                       std::optional<std::size_t> locked_slot) {
   if (!bounded_text(key, 256) || items.empty() || items.size() > 20 ||
       (loadout_index &&
        (operation != equipment_operation::select_loadout || *loadout_index >= 20))) {
@@ -220,6 +249,18 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
   for (const auto& item : before) {
     after[item.slot] = item;
   }
+  std::optional<EquipmentEntry> locked;
+  if (locked_slot) {
+    if (*locked_slot >= slots || !after.contains(*locked_slot)) {
+      return rejected("bandage-locked");
+    }
+    locked = after.at(*locked_slot);
+    if (!loadout_index && std::ranges::any_of(items, [&](const auto& item) {
+          return item.slot == *locked_slot;
+        })) {
+      return rejected("bandage-locked");
+    }
+  }
   const auto matches = [&](const EquipmentEntry& expected) {
     const auto found = after.find(expected.slot);
     return found == after.end() ? expected.type == 0 : found->second == expected;
@@ -244,7 +285,18 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
     set({items[1].slot, items[0].type, items[0].rarity});
   } else if (operation == equipment_operation::select_loadout) {
     after.clear();
+    // Reserve the triggered copy before applying a preset that may move it.
+    std::int64_t spare = 0;
+    if (locked) {
+      set(*locked);
+      spare = owned(db_, token, locked->type, locked->rarity) - 1;
+    }
     for (const auto& item : items) {
+      if (locked && item.slot == locked->slot) continue;
+      if (locked && item.type == locked->type && item.rarity == locked->rarity) {
+        if (spare <= 0) continue;
+        --spare;
+      }
       set(item);
     }
   } else {

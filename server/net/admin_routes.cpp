@@ -328,7 +328,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
       const double clearance =
           world::radius_for_rarity(definition->simulation_radius_max, *rarity);
       if (instance->map().mob_blocked(position, clearance) ||
-          !instance->map().reachable(position, clearance)) {
+          !instance->map().reachable(position, world::GardenMap::mob_wall_radius(clearance))) {
         return error(400, "invalid-spawn-point");
       }
       const auto positions = instance->spawn_mobs_at(*kind, *rarity, position, count);
