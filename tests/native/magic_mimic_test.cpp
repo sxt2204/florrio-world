@@ -357,6 +357,17 @@ void eye_stick_and_bubble() {
   steps(*stick, 160);
   check(events(*stick, "petal-summon") == 15 && near(mana(*stick), 700),
         "Magic Stick continuously pays 20 per individual summon and stops at fifteen");
+  auto depleted = make_world(loadout, {}, 20);
+  steps(*depleted, 30);
+  check(near(mana(*depleted), 0), "one Sandstorm drains the remaining mana");
+  for (auto* world : {stick.get(), depleted.get()}) {
+    const auto id = slot(*world, 1).entity;
+    const auto before = world->bodies().find(id)->position - center(*world);
+    steps(*world, 5);
+    const auto after = world->bodies().find(id)->position - center(*world);
+    check((after - before).length() > 1,
+          "Magic Stick keeps orbiting at the summon cap or with insufficient mana");
+  }
   core::EntityId oldest;
   for (const auto& entity : stick->visible_entities()) {
     const auto* value = stick->profile(entity.id);

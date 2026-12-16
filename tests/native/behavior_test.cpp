@@ -167,7 +167,7 @@ void mob_projectiles() {
   check(hostile || events(*instance, "mob-attack") > 0, "Hornet fires hostile missiles");
 }
 
-// Summons: the queen ant lays eggs that auto-hatch into bound soldiers.
+// Summons: the queen ant lays eggs that auto-hatch into soldiers.
 void mob_summons() {
   auto instance = make_world();
   const auto start = instance->bodies().find(player(*instance).body)->position;
@@ -754,8 +754,8 @@ void queen_laying_and_hatch_positions() {
   step(*instance, 18);
   check(instance->profile(egg) != nullptr,
         "the egg is still visible before its one-second hatch timer");
-  bool hatched = false;
-  for (int index = 0; index < 4 && !hatched; ++index) {
+  core::EntityId hatchling;
+  for (int index = 0; index < 4 && !hatchling.valid(); ++index) {
     step(*instance, 1);
     for (const auto& event : instance->events()) {
       if (event.type != "mob-hatch") continue;
@@ -764,10 +764,17 @@ void queen_laying_and_hatch_positions() {
             "the first hatchling snapshot uses the egg's exact position");
       check(instance->elapsed() - laid_at >= 0.99 && instance->elapsed() - laid_at <= 1.06,
             "Queen eggs hatch after approximately one second");
-      hatched = true;
+      hatchling = event.entity;
     }
   }
-  check(hatched, "the Queen's egg hatches on schedule");
+  check(hatchling.valid(), "the Queen's egg hatches on schedule");
+  if (!hatchling.valid()) return;
+  const auto center = instance->bodies().find(flower)->position;
+  instance->bodies().find(queen)->position = center + core::Vec2{1200, 0};
+  instance->bodies().find(hatchling)->position = center + core::Vec2{300, 0};
+  step(*instance, 5);
+  check(instance->bodies().find(hatchling)->position.x < center.x + 300,
+        "a hatched Soldier pursues a nearby flower even when the Queen is far away");
 }
 
 void worm_surface_cycle() {

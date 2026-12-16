@@ -269,12 +269,11 @@
     "move": "Moderate.",
     "attack": "Body Damage",
     "summary": "Aggressive ant that charges anything entering its aggression radius, which is the smallest of any aggressive mob.",
-    "notes": "Soldier Ants are aggressive at every rarity: they idle by wandering randomly, then charge directly at moderate speed as soon as a flower or friendly unit enters the aggression radius, or when provoked by Light Bulb or Uranium. Their aggression radius is the smallest of any aggressive mob, so Poo can shrink it further and allow pulling them one at a time. Soldier Ants spawned by a Queen Ant follow the queen when they have no target. Garden-3 LOCAL-FIT supersedes the older300+8R sight model: acquisition centre-distance is approximated by16*bodyRadius+targetRadius. Clean C/U/R/E edges341.180/408.013/504.661/626.739 are within1.12% of345/409/505/633; equipment and AI publication timing prevent claiming an exact official formula. Jungle/Ant-Hell-3: owned Egg units wander within the owner leash, follow outside it, and prefer aggressive over neutral over passive mobs. The220 centre-distance leash remains a local choice; recorded state0 following reaches about300 speed for Ants.",
+    "notes": "Soldier Ants are aggressive at every rarity: they idle by wandering randomly, then charge directly at moderate speed as soon as a flower or friendly unit enters the aggression radius, or when provoked by Light Bulb or Uranium. Their aggression radius is the smallest of any aggressive mob, so Poo can shrink it further and allow pulling them one at a time. Soldier Ants hatched from Queen Ant eggs wander and pursue targets independently. Garden-3 LOCAL-FIT supersedes the older300+8R sight model: acquisition centre-distance is approximated by16*bodyRadius+targetRadius. Clean C/U/R/E edges341.180/408.013/504.661/626.739 are within1.12% of345/409/505/633; equipment and AI publication timing prevent claiming an exact official formula. Jungle/Ant-Hell-3: owned Egg units wander within the owner leash, follow outside it, and prefer aggressive over neutral over passive mobs. The220 centre-distance leash remains a local choice; recorded state0 following reaches about300 speed for Ants.",
     "rarityGates": [],
     "unknowns": [
       "aggression radius value is not stated (only that it is the smallest of aggressive mobs)",
-      "passive speed is described as 'slow' and aggressive as 'medium'; no numeric speeds given",
-      "Runtime timing/distance approximations remain local choices: summonerFollowDistance; wiki establishes the mechanism but not these exact constants."
+      "passive speed is described as 'slow' and aggressive as 'medium'; no numeric speeds given"
     ],
     "evidence": [
       "reference/wiki/en/mobs/Soldier_Ant.md",
@@ -302,8 +301,7 @@
       "aggroRadiusPerRadius": 16,
       "aggroIncludesTargetRadius": 1,
       "summonChaseSpeed": 300,
-      "ownerFollowDistance": 220,
-      "summonerFollowDistance": 220
+      "ownerFollowDistance": 220
     },
     "segments": null,
     "family": "ant"

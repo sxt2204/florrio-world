@@ -317,22 +317,18 @@ bool WorldInstance::MobMotion::follow_summoner() {
     }
   }
 
-  if ((brain.summoner_kind == Mob::ant_queen && mob.mob == Mob::ant_soldier) ||
-      brain.summoner_kind == Mob::hornet || brain.summoner_kind == Mob::wasp ||
+  if (brain.summoner_kind == Mob::hornet || brain.summoner_kind == Mob::wasp ||
       (brain.summoner_kind == Mob::ant_hole && mob.mob == Mob::ant_queen)) {
     const auto* parent = world.store_.find(brain.summoner);
     if (parent && parent->alive) {
       brain.home = parent->position;
     }
-    // Queen hatchlings return to their mother before fighting a remote
-    // target. Bound Hornets follow the parent only when they lack a target.
     const auto offset = brain.home - body->position;
     const double tether = brain.summoner_kind == Mob::ant_hole
                               ? behavior.mechanic("holeLeashDistance", 1100) + mob.radius
                               : behavior.mechanic("summonerFollowDistance", 220) + mob.radius;
     const bool returning =
-        offset.length() > tether && (brain.summoner_kind == Mob::ant_queen ||
-                                     brain.summoner_kind == Mob::ant_hole || !target_body);
+        offset.length() > tether && (brain.summoner_kind == Mob::ant_hole || !target_body);
     if (returning) {
       brain.target = {};
       auto heading = core::normalized_or(offset, body->facing, 1e-9);

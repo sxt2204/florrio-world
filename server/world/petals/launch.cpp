@@ -241,6 +241,9 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
   if (behavior_value.summon_kind != Mob::none) {
     const bool continuous = slot.kind == Petal::stick || slot.kind == Petal::magic_stick;
     const bool magic = slot.kind == Petal::magic_stick;
+    if (continuous) {
+      action.advance_orbit();
+    }
     if (magic) {
       if (!action.pass.magic_summons) {
         action.pass.magic_summons.emplace();
@@ -262,9 +265,6 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
     // not a four-mob volley followed by a reload.
     const int count =
         continuous ? 1 : std::max(1, static_cast<int>(behavior_value.param("count", 1)));
-    if (continuous) {
-      action.advance_orbit();
-    }
     for (int index = 0; index < count; ++index) {
       const double angle = tau * static_cast<double>(index) / static_cast<double>(count);
       const auto spawn_position =
