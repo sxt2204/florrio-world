@@ -101,6 +101,9 @@ void registration(const std::filesystem::path& path) {
                          "AND length(salt)=32 AND length(digest)=64") == 2 &&
                 scalar(path, "SELECT count(DISTINCT salt) FROM account_passwords") == 2,
             "Only salted password verifiers may be persisted");
+    require(guests.reset_password(guest, "guest-password").name == "GuestName" &&
+                guests.account_token("guestname", "guest-password").token == guest,
+            "A named guest can add a password to their existing account");
     guests.record_mob_defeat(token, "registered-progress", 1, 0, 1234);
   }
   {
@@ -122,6 +125,15 @@ void registration(const std::filesystem::path& path) {
                 !guests.account_by_name("Rollback") &&
                 !guests.account_token("Rollback", "example-password").success,
             "A credential write failure must roll back the account and nickname together");
+    const auto unnamed = guests.identify("").token;
+    failed = false;
+    try {
+      (void)guests.reset_password(unnamed, "guest-password", "NewGuest");
+    } catch (const std::runtime_error&) {
+      failed = true;
+    }
+    require(failed && guests.name(unnamed).empty(),
+            "Password failure must roll back a guest's first name");
     execute(path, "DROP TRIGGER fail_password");
     require(guests.register_account("Rollback", "example-password").success,
             "A failed transaction must not reserve the nickname");

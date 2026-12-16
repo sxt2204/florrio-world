@@ -268,6 +268,8 @@ class Guests {
   std::unique_ptr<Guests> open_reward_writer();
   Guest identify(const std::string& token);
   AccountResult register_account(const std::string& name, const std::string& password);
+  AccountResult reset_password(const std::string& token, const std::string& password,
+                               const std::string& name = {});
   [[nodiscard]] AccountResult account_token(const std::string& name,
                                             const std::string& password) const;
   [[nodiscard]] bool has_account(const std::string& token) const;
@@ -420,5 +422,6 @@ class Guests {
                              std::uint32_t type, int rarity, std::int64_t count,
                              const std::string& rules_version, std::int64_t max_balance);
   bool ensure_starter_locked(const std::string& token);
+  NameResult set_name_locked(const std::string& token, const std::string& value);
 };
 }  // namespace florr::store

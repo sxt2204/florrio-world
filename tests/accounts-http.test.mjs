@@ -54,6 +54,13 @@ test(
       const recovered = await post('token', { ...input, username: 'HTTPPETAL' });
       assert.equal(recovered.status, 200);
       assert.deepEqual(await recovered.json(), account);
+      const reset = { token: account.token, password: 'updated-password' };
+      assert.equal((await post('reset-password', input)).status, 400);
+      assert.equal((await post('reset-password', { ...reset, token: 'f'.repeat(64) })).status, 401);
+      assert.equal((await post('reset-password', { ...reset, password: 'short' })).status, 400);
+      assert.deepEqual(await (await post('token', input)).json(), account);
+      assert.deepEqual(await (await post('reset-password', reset)).json(), account);
+      assert.equal((await post('token', input)).status, 401);
       const concurrent = await Promise.all([
         post('register', { ...input, username: 'RacePetal' }),
         post('register', { ...input, username: 'racepetal' }),
@@ -62,7 +69,8 @@ test(
       assert.equal((await fetch(host.url + 'world/health')).status, 200);
       await host.close();
       host = await startWorldHost({ database });
-      assert.deepEqual(await (await post('token', input)).json(), account);
+      const updated = { ...input, password: reset.password };
+      assert.deepEqual(await (await post('token', updated)).json(), account);
       assert.equal((await post('verify', { token: account.token })).status, 204);
     } finally {
       await host?.close();

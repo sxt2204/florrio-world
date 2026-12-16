@@ -108,9 +108,12 @@ export async function startWorldHost({
     const accountPost =
       !staticOnly &&
       request.method === 'POST' &&
-      ['/world/accounts/register', '/world/accounts/token', '/world/accounts/verify'].includes(
-        route,
-      );
+      [
+        '/world/accounts/register',
+        '/world/accounts/token',
+        '/world/accounts/verify',
+        '/world/accounts/reset-password',
+      ].includes(route);
     const adminWrite =
       !staticOnly &&
       ['PATCH', 'PUT', 'POST'].includes(request.method) &&

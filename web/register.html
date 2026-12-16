@@ -39,27 +39,53 @@
         >
           查询 Token
         </button>
+        <button
+          id="reset-password-tab"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="account-panel"
+          tabindex="-1"
+          data-mode="reset-password"
+        >
+          重设密码
+        </button>
       </div>
       <section id="account-panel" role="tabpanel" aria-labelledby="register-tab">
         <form id="account-form" action="/register" method="post">
-          <label for="username">用户名</label>
-          <input
-            id="username"
-            name="username"
-            autocomplete="username"
-            required
-            minlength="3"
-            maxlength="13"
-            pattern="[A-Za-z0-9_\-]{3,13}"
-            autocapitalize="none"
-            spellcheck="false"
-            aria-describedby="name-rules"
-          />
-          <p class="hint" id="name-rules">
-            3–13 位英文字母、数字、_ 或 -，至少 3
-            位字母或数字，符号不能连续。用户名不区分大小写，注册后不可更改。
-          </p>
-          <label for="password">密码</label>
+          <div id="token-field" hidden>
+            <label for="login-token">登录 Token</label>
+            <input
+              id="login-token"
+              type="password"
+              autocomplete="off"
+              required
+              disabled
+              aria-describedby="token-hint"
+            />
+            <button id="use-local-token" type="button" hidden>使用本机登录 Token</button>
+            <p class="hint" id="token-hint">游客也可以在这里设置密码，保留原账号和游戏进度。</p>
+          </div>
+          <div id="name-field">
+            <label for="username">用户名</label>
+            <input
+              id="username"
+              name="username"
+              autocomplete="username"
+              required
+              minlength="3"
+              maxlength="13"
+              pattern="[A-Za-z0-9_\-]{3,13}"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="name-rules"
+            />
+            <p class="hint" id="name-rules">
+              3–13 位英文字母、数字、_ 或 -，至少 3
+              位字母或数字，符号不能连续。用户名不区分大小写，注册后不可更改。
+            </p>
+          </div>
+          <label for="password" id="password-label">密码</label>
           <div class="password">
             <input
               id="password"
@@ -90,7 +116,7 @@
           <a id="enter-game" class="primary" href="/">进入游戏</a>
           <button id="copy-link" type="button">复制链接</button>
         </div>
-        <p class="hint">请妥善保管 Token 和登录链接，持有者可以登录此账号。</p>
+        <p class="hint">请妥善保管 Token 和登录链接，持有者可以登录此账号并重设密码。</p>
         <p id="copy-status" role="status"></p>
       </section>
       <a class="back" href="/">返回游戏主页</a>

@@ -94,6 +94,24 @@ try {
     'Existing guest identity',
   );
   await page.goto(host.url + 'register');
+  await page.locator('#register-tab').press('End');
+  await page.locator('#use-local-token').click();
+  assert.equal(await page.locator('#login-token').inputValue(), originalToken);
+  await page.locator('#password').fill(password);
+  await page.locator('#submit').click();
+  await page.locator('#username:visible').waitFor();
+  await page.locator('#username').fill('GuestPetal');
+  await page.locator('#submit').click();
+  await page.getByText('密码已设置').waitFor();
+  assert.equal(await page.locator('#account-token').inputValue(), originalToken);
+  await page.locator('#token-tab').click();
+  await page.locator('#username').fill('GuestPetal');
+  await page.locator('#password').fill(password);
+  await page.locator('#submit').click();
+  await page.locator('#result:not([hidden])').waitFor();
+  assert.equal(await page.locator('#account-token').inputValue(), originalToken);
+  checks.push('unnamed guest sets a permanent name and recovers the same token by password');
+  await page.locator('#register-tab').click();
   await page.locator('#username').fill('bad__name');
   await page.locator('#password').fill(password);
   await page.locator('#submit').click();
@@ -153,6 +171,20 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await assertLayout();
   await page.screenshot({ path: path.join(output, 'lookup-mobile.png'), fullPage: true });
+  await page.locator('#reset-password-tab').click();
+  await assertLayout();
+  await page.locator('#login-token').fill(token);
+  await page.locator('#password').fill('replacement-password');
+  await page.locator('#submit').click();
+  await page.getByText('密码已设置').waitFor();
+  assert.equal(await page.locator('#result-name').textContent(), username);
+  await page.locator('#token-tab').click();
+  await page.locator('#username').fill(username);
+  await page.locator('#password').fill('replacement-password');
+  await page.locator('#submit').click();
+  await page.locator('#result:not([hidden])').waitFor();
+  assert.equal(await page.locator('#login-url').inputValue(), loginLink);
+  checks.push('manual token reset and password login on mobile');
   await page.setViewportSize({ width: 1280, height: 900 });
   checks.push('wrong-password rejection, case-insensitive recovery and mobile layout');
 

@@ -187,6 +187,51 @@ AccountResult Guests::register_account(const std::string& value, const std::stri
   return {true, token, value, {}};
 }
 
+AccountResult Guests::reset_password(const std::string& token, const std::string& password,
+                                     const std::string& name) {
+  if (!valid_password(password)) {
+    return {false, {}, {}, "invalid-password"};
+  }
+  if (!bounded_text(token, 128)) {
+    return {false, {}, {}, "invalid-token"};
+  }
+  std::string current;
+  {
+    std::lock_guard lock(mutex_);
+    Statement profile(db_, "SELECT name FROM profiles WHERE account=?1", token);
+    if (profile.step() != SQLITE_ROW) {
+      return {false, {}, {}, "invalid-token"};
+    }
+    current = column_text(profile.value, 0);
+  }
+  if (current.empty()) {
+    if (name.empty()) {
+      return {false, {}, {}, "name-required"};
+    }
+    if (!valid_nickname(name)) {
+      return {false, {}, {}, "invalid-name"};
+    }
+  }
+  // Permanent names can be read before hashing. Claim a first name in the password transaction.
+  const auto verifier = hash_password(password);
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (current.empty()) {
+    const auto result = set_name_locked(token, name);
+    if (!result.committed) {
+      return {false, {}, {}, result.error};
+    }
+    current = result.name;
+  }
+  run(db_,
+      "INSERT INTO account_passwords(account,scheme,salt,digest) VALUES(?1,'scrypt/1',?2,?3) "
+      "ON CONFLICT(account) DO UPDATE SET scheme=excluded.scheme,salt=excluded.salt,"
+      "digest=excluded.digest",
+      token, verifier.salt, verifier.digest);
+  transaction.commit();
+  return {true, token, current, {}};
+}
+
 AccountResult Guests::account_token(const std::string& value, const std::string& password) const {
   if (!valid_nickname(value) || !valid_password(password)) {
     return {false, {}, {}, "invalid-credentials"};
@@ -350,6 +395,14 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
   }
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
+  auto result = set_name_locked(token, value);
+  if (result.committed) {
+    transaction.commit();
+  }
+  return result;
+}
+
+NameResult Guests::set_name_locked(const std::string& token, const std::string& value) {
   std::string current;
   std::int64_t version{};
   {
@@ -361,7 +414,6 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
     version = sqlite3_column_int64(profile.value, 1);
   }
   if (current == value) {
-    transaction.commit();
     return {true, true, static_cast<std::uint64_t>(version), current, {}};
   }
   if (!current.empty()) {
@@ -394,7 +446,6 @@ NameResult Guests::set_name(const std::string& token, const std::string& value) 
     read.step();
     version = sqlite3_column_int64(read.value, 0);
   }
-  transaction.commit();
   return {true, false, static_cast<std::uint64_t>(version), value, {}};
 }
 

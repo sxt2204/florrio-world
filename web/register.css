@@ -56,11 +56,17 @@ h2 {
 }
 .tabs button {
   flex: 1;
+  padding-inline: 2px;
+  font-size: 15px;
   border: 0;
   border-bottom: 3px solid transparent;
   border-radius: 0;
   background: transparent;
   color: #687269;
+}
+#use-local-token {
+  margin-top: 8px;
+  font-size: 14px;
 }
 .tabs button[aria-selected='true'] {
   color: #276541;
