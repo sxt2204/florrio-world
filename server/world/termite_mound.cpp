@@ -63,7 +63,13 @@ bool WorldInstance::populate_termite_mound(Rarity rarity) {
     }
   }
   if (rng_.unit(core::RngStream::ecology) < 0.1) {
-    (void)place(Mob::digger, rarity);
+    const auto digger = place(Mob::digger, rarity);
+    if (digger.valid()) spawned.push_back(digger);
+  }
+  // A failed placement above rolls back the entire interior.
+  for (const auto entity : spawned) {
+    const auto& resident = profiles_.at(entity);
+    announce_spawn(resident.mob, resident.rarity);
   }
   return true;
 }
@@ -131,6 +137,9 @@ bool WorldInstance::evacuate_termite_mound(
     status.web_slow_factor = 1;
     if (const auto found = contributions_.find(entity.id); found != contributions_.end()) {
       destination.contributions_[spawned] = found->second;
+    }
+    if (const auto found = super_damage_.find(entity.id); found != super_damage_.end()) {
+      destination.super_damage_[spawned] = std::move(found->second);
     }
     erase_entity(entity.id);
   }

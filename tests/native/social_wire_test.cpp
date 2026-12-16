@@ -1,5 +1,6 @@
 #include "wire/projection.hpp"
 #include "wire/social.hpp"
+#include "wire/localized_chat.hpp"
 
 #include <iomanip>
 #include <iostream>
@@ -71,6 +72,23 @@ void fixtures() {
     first = false;
     std::cout << '"' << name << "\":\"" << hex(bytes) << '"';
   };
+  for (const auto& key : wire::chat_keys) {
+    emit(std::string(key.path), wire::Writer{}.varuint(wire::chat_key_id(key.path)).bytes);
+  }
+  const wire::ChatMob ant{5, 7};
+  emit("spawn", wire::localized_notice("Chat/MobSpawnedSomewhere", {ant, ""}));
+  emit("summon", wire::localized_notice("Chat/MobSpawnedHere", {ant, "sacrifice"}));
+  emit("defeat", wire::localized_notice("Chat/MobDefeated", {ant, 2, "A", "B"}));
+  emit("damage", wire::localized_notice("Chat/DamageDone/Self", {12345678.5, ant}));
+  emit("square", wire::localized_notice("Chat/PetalCraftedNamed", {wire::ChatPetal{4, 2}, "Player"}));
+  emit("forge", wire::localized_notice("Chat/PetalCraftedUnnamed", {wire::ChatPetal{5, 9}}));
+  emit("revive", wire::localized_notice("Chat/Revived", {"A"}));
+  emit("mark", wire::localized_notice("Chat/Marked", {"B"}));
+  emit("joined", wire::localized_notice("Chat/Squad/Joined"));
+  emit("guild_created", wire::localized_notice("Chat/Guild/Created"));
+  emit("trader", wire::localized_notice("Chat/Trader/Idle", {2u}));
+  emit("gambler", wire::localized_notice("Chat/Gambler/Idle", {9u}));
+  emit("prediction", wire::localized_notice("Chat/Oracle/Prediction", {2u}));
   for (std::uint32_t channel = 0; channel != 6; ++channel) {
     wire::SocialChat chat;
     chat.channel = channel;

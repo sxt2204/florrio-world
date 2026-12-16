@@ -64,7 +64,7 @@
     "assembler_offer is a presence byte followed by recipe byte and rarity varuint.",
     "unique_cooldowns uses positive-delta-XOR1 indexed tags, type+1 indexes in 1..119, and unsigned64 varuint Unix seconds.",
     "The command dispatcher bit-aligns subsequent byte reads and record headers after packed booleans.",
-    "NPC chat reuses command76, channel0, literal message variant0, sender-name variant1 followed by mob descriptor. The original descriptor-name consumer selects green RGB126,239,109. The initial system flag remains false.",
+    "NPC chat uses command76, channel0, localized message variant1 and sender-name variant1 followed by a mob descriptor. The original descriptor-name consumer selects green RGB126,239,109. The initial system flag is false.",
     "Original f7000 petal export executes and exactly reproduces archived petals.jsonl. Its empty rarity9 rows omit inherited values; native factories retain the preceding scalar behavior. Fragment94 and Antennae100 have explicit Unique tooltip overrides."
   ]
 }

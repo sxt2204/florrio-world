@@ -1,6 +1,7 @@
 #include "app/session.hpp"
 #include "app/session_profile.hpp"
 #include "app/world_projection.hpp"
+#include "app/world_router.hpp"
 #include "core/json.hpp"
 #include "core/npc_rules.hpp"
 #include "wire/combat_projection.hpp"
@@ -111,6 +112,11 @@ struct Client {
     require(decoded.size() == 3, "NPC hello must retain all native account bootstrap frames");
   }
   void tick() { consume(session.tick()); }
+  bool has_snapshot_command(const Bytes& record) const {
+    return std::ranges::any_of(decoded, [&](const auto& frame) {
+      return std::search(frame.begin(), frame.end(), record.begin(), record.end()) != frame.end();
+    });
+  }
   bool has_reliable_command(const Bytes& record) const {
     return std::ranges::any_of(decoded, [&](const auto& frame) {
       if (frame.empty() || frame.front() != transport::server_reliable) return false;
@@ -288,6 +294,28 @@ void assembler_requests(const std::filesystem::path& path) {
           "Assembler must allow another immediate operation");
 }
 
+Bytes craft_notice(std::uint32_t type, std::uint32_t rarity) {
+  const std::array<wire::ChatArgument, 1> args{wire::ChatPetal{type, rarity}};
+  return wire::localized_notice("Chat/PetalCraftedUnnamed", args, {43, 255, 163});
+}
+
+void square_announcement(const std::filesystem::path& path) {
+  Fixture fixture(path, "ocean");
+  fixture.world.spawn_npc(world::MapObjectKind::oracle, world::Rarity::common, {600, 512});
+  require(fixture.guests.pickup(fixture.account, "squares", 4, 1, 5).committed,
+          "Cannot seed Oracle Squares");
+  fixture.enter();
+  const auto craft = request(2, cc::oracle_craft, descriptor(4, 1));
+  fixture.client.send(craft);
+  fixture.advance();
+  require(fixture.client.has_snapshot_command(craft_notice(4, 2)),
+          "An Uncommon to Rare Square craft must announce the resulting rarity");
+  fixture.client.send(craft);
+  fixture.advance();
+  require(!fixture.client.has_snapshot_command(craft_notice(4, 2)),
+          "A repeated craft request must not announce twice");
+}
+
 void forge_requests(const std::filesystem::path& path) {
   Fixture fixture(path, "jungle");
   fixture.world.spawn_npc(world::MapObjectKind::titan, world::Rarity::unique, {700, 512});
@@ -299,7 +327,8 @@ void forge_requests(const std::filesystem::path& path) {
   fixture.clock.advance(5001);
   fixture.advance();
   require(count(fixture.guests, fixture.account, 5, 9) == 1 &&
-              count(fixture.guests, fixture.account, 5, 7) == 0,
+              count(fixture.guests, fixture.account, 5, 7) == 0 &&
+              fixture.client.has_snapshot_command(craft_notice(5, 9)),
           "Delayed native Titan command must forge once after its anti-ping delay");
   require(fixture.guests.pickup(fixture.account, "cancel-supers", 6, 7, 5).committed,
           "Cannot seed cancelled Titan attempt");
@@ -308,7 +337,8 @@ void forge_requests(const std::filesystem::path& path) {
   fixture.clock.advance(5001);
   fixture.advance();
   require(count(fixture.guests, fixture.account, 6, 9) == 0 &&
-              count(fixture.guests, fixture.account, 6, 7) == 5,
+              count(fixture.guests, fixture.account, 6, 7) == 5 &&
+              !fixture.client.has_snapshot_command(craft_notice(6, 9)),
           "Moving out of range during the anti-ping delay must cancel without spending");
   fixture.move({700, 512});
   fixture.client.send(request(4, 59, descriptor(6, 7)));
@@ -391,6 +421,33 @@ void native_npc_projection() {
           "A rebuilt native view must restore both the NPC panel and global forge deadlines");
 }
 
+void cross_map_announcement(const std::filesystem::path& path) {
+  store::Guests guests(path);
+  const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
+      std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  world::WorldInstance garden(core::WorldInstanceId(503), map("garden"), 1, catalog);
+  app::WorldRouter router(garden, catalog, 1);
+  router.register_map(std::make_shared<world::GardenMap>(map("desert")));
+  auto* desert = router.admin_world("desert");
+  app::Sessions sessions(guests, &garden, "chat-session", &router);
+  Client client(sessions);
+  client.hello(guests.identify("").token);
+  client.send(request(1, cc::ready, {1}));
+  garden.enqueue_level(client.session.account(), 75);
+  router.step(.05);
+  client.tick();
+  desert->spawn_mob_from_catalog(world::Mob::ant_baby, world::Rarity::super, {2048, 2048});
+  const std::array<wire::ChatArgument, 2> args{
+      wire::ChatMob{world::client_mob(world::Mob::ant_baby), 7}, ""};
+  const auto remote = wire::localized_notice("Chat/MobSpawnedSomewhere", args, {43, 255, 163});
+  client.tick();
+  require(client.has_snapshot_command(remote) &&
+              !client.has_snapshot_command(wire::localized_notice("Chat/MobSpawnedHere", args, {43, 255, 163})),
+          "A player on another map must only receive the somewhere variant");
+  client.tick();
+  require(!client.has_snapshot_command(remote), "Cross-map notices must drain exactly once");
+}
+
 void native_npc_chat(const std::filesystem::path& path) {
   Fixture fixture(path, "ocean");
   const auto oracle = fixture.world.spawn_npc(world::MapObjectKind::oracle, world::Rarity::common,
@@ -402,14 +459,15 @@ void native_npc_chat(const std::filesystem::path& path) {
     return event.type == "npc-chat" && event.entity == oracle;
   });
   require(line != fixture.world.events().end(), "Nearby Oracle must emit a canonical chat event");
-  const auto& frames = fixture.client.decoded;
-  require(std::ranges::any_of(frames, [&](const auto& frame) {
-    return std::search(frame.begin(), frame.end(), line->cause.begin(), line->cause.end()) != frame.end();
-  }), "NPC chat must reach the original snapshot command stream");
+  require(line->cause == "Chat/Oracle/Idle", "Unexpected Oracle localization key");
+  const auto prefix = wire::Writer{}.varuint(sc::chat).u8(0).varuint(0).varuint(1)
+      .varuint(614).varuint(1).varuint(7).varuint(static_cast<std::uint32_t>(line->value))
+      .varuint(1).varuint(64).bytes;
+  require(fixture.client.has_snapshot_command(prefix),
+          "Localized NPC chat must reach the original snapshot command stream");
   fixture.client.tick();
-  require(std::ranges::none_of(fixture.client.decoded, [&](const auto& frame) {
-    return std::search(frame.begin(), frame.end(), line->cause.begin(), line->cause.end()) != frame.end();
-  }), "The event cursor must suppress repeated NPC speech on subsequent publications");
+  require(!fixture.client.has_snapshot_command(prefix),
+          "The event cursor must suppress repeated NPC speech on subsequent publications");
 }
 }  // namespace
 
@@ -420,7 +478,9 @@ int main() {
     native_profile_fields(temporary.path / "oracle.sqlite");
     absorption_requests(temporary.path / "crystal.sqlite");
     assembler_requests(temporary.path / "assembler.sqlite");
+    square_announcement(temporary.path / "square.sqlite");
     forge_requests(temporary.path / "titan.sqlite");
+    cross_map_announcement(temporary.path / "cross-map.sqlite");
     native_npc_projection();
     native_npc_chat(temporary.path / "chat.sqlite");
     std::cout << "Native NPC request proximity, lifecycle, batching and profile timers passed\n";

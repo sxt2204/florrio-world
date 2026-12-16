@@ -505,9 +505,8 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
     }
     result.varuint(outcome.produced).varuint(outcome.consumed);
     feedback.send(result.bytes);
-    if (outcome.committed && !outcome.replayed && outcome.success && outcome.produced &&
-        item.rarity == 6 && state_->playing && state_->world) {
-      state_->world->announce_super_craft();
+    if (outcome.committed && !outcome.replayed && outcome.success && outcome.produced) {
+      sessions_.announce_craft(*state_, item.type, item.rarity + 1);
     }
   } else {
     std::vector<store::EquipmentEntry> items;
@@ -575,6 +574,11 @@ void Session::handle_npc(const wire::ClientRequest& request, Feedback& feedback)
     } else {
       outcome = sessions_.guests_.assemble(state_->identity, key, recipe,
                                            static_cast<int>(rarity), count, now);
+      if (outcome.committed && !outcome.replayed && outcome.success) {
+        for (const auto& output : core::assembler_recipes[recipe].outputs) {
+          if (output.type) sessions_.announce_craft(*state_, output.type, static_cast<int>(rarity));
+        }
+      }
     }
     if (recipe < core::assembler_recipes.size() && rarity <= 9) {
       feedback.send(wire::assemble_result_command(outcome.success, recipe,
@@ -591,8 +595,8 @@ void Session::handle_npc(const wire::ClientRequest& request, Feedback& feedback)
       outcome = sessions_.guests_.trade(state_->identity, key, type, rarity, now);
     } else if (request.command == client_command::oracle_craft) {
       outcome = sessions_.guests_.oracle_craft(state_->identity, key, type, rarity, now);
-      if (outcome.committed && !outcome.replayed && outcome.success && rarity == 6) {
-        state_->world->announce_super_craft();
+      if (outcome.committed && !outcome.replayed && outcome.success) {
+        sessions_.announce_craft(*state_, type, rarity + 1);
       }
     } else if (request.command == client_command::absorb) {
       outcome = sessions_.guests_.absorb(state_->identity, key, {{type, rarity, selected}}, now);
@@ -640,6 +644,9 @@ void Session::finish_forge() {
                                       sessions_.unix_seconds());
   }
   if (outcome.committed) {
+    if (outcome.success && !outcome.replayed) {
+      sessions_.announce_craft(*state_, attempt.type, world::client_rarity(world::Rarity::unique));
+    }
     sessions_.forge_projection_dirty_ = true;
     refresh_equipment();
     if (!outcome.displaced_account.empty()) {

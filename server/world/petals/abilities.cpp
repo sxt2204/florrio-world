@@ -59,6 +59,7 @@ void WorldInstance::apply_ability(PetalAction& action) {
       return summon_from_petal(action);
     }
     case PetalAbility::teleport: {
+      if (slot.kind == Petal::mark) return approach_corpse(action);
       if ((!player->attack && !player->defend) ||
           slot.active_seconds + 1e-9 < slot.activation_seconds) {
         action.advance_orbit();
@@ -231,64 +232,8 @@ void WorldInstance::apply_ability(PetalAction& action) {
       }
       break;
     }
-    case PetalAbility::revive: {
-      // Pyramid: acquire immediately after recharge, then charge on the corpse.
-      // An acquired leaf stays there when its flower moves out of search range.
-      if (map_->map_id() == "hel") {
-        action.advance_orbit();
-        break;
-      }
-      const auto eligible = [&](const sim::PlayerRecord* candidate) {
-        if (!candidate || candidate->phase != sim::PlayerPhase::dead ||
-            !candidate->controller.valid() || !store_.find(candidate->body)) {
-          return false;
-        }
-        const auto cooldown = unrevivable_until_.find(candidate->account);
-        return cooldown == unrevivable_until_.end() || cooldown->second <= elapsed_;
-      };
-      const sim::PlayerRecord* fallen = players_.find_life(slot.revive_target);
-      if (!eligible(fallen)) {
-        fallen = nullptr;
-        slot.revive_target = {};
-        slot.revive_seconds = 0;
-        double nearest = behavior_value.param("searchRadius", 220);
-        for (const auto& [account, other] : players_.records()) {
-          (void)account;
-          if (!eligible(&other)) {
-            continue;
-          }
-          const auto* corpse = store_.find(other.body);
-          const double distance = (corpse->position - owner->position).length();
-          if (distance < nearest) {
-            nearest = distance;
-            fallen = &other;
-          }
-        }
-        if (fallen) {
-          slot.revive_target = fallen->life;
-        }
-      }
-      const auto* corpse = fallen ? store_.find(fallen->body) : nullptr;
-      if (!corpse) {
-        action.advance_orbit();
-        break;
-      }
-      const bool reached = action.approach_recipient(corpse->position, 5);
-      body->facing = {1, 0};
-      if (!reached) {
-        break;
-      }
-      body->position = corpse->position;
-      value->orbit_velocity = {};
-      slot.revive_seconds += action.dt;
-      if (slot.revive_seconds + 1e-9 < slot.activation_seconds) {
-        break;
-      }
-      rescue_queue_.push_back({player->controller, player->life, fallen->life,
-                               rarity_attribute(action.rules, "unrevivable_duration", 600), true});
-      consume_petal(action, "yggdrasil-rescue");
-      break;
-    }
+    case PetalAbility::revive:
+      return approach_corpse(action);
     case PetalAbility::contact:
     case PetalAbility::lightning:
     case PetalAbility::poison:
@@ -374,6 +319,81 @@ void WorldInstance::apply_ability(PetalAction& action) {
       body->facing = {std::cos(slot.phase), std::sin(slot.phase)};
       break;
   }
+}
+
+void WorldInstance::approach_corpse(PetalAction& action) {
+  auto& slot = action.slot;
+  const bool mark = slot.kind == Petal::mark;
+  // Pyramid: acquire immediately after recharge, then charge on the corpse.
+  // An acquired leaf stays there when its flower moves out of search range.
+  if (!mark && map_->map_id() == "hel") {
+    action.advance_orbit();
+    return;
+  }
+  const auto eligible = [&](const sim::PlayerRecord* candidate) {
+    if (!candidate || candidate->phase != sim::PlayerPhase::dead ||
+        !candidate->controller.valid() || !store_.find(candidate->body)) {
+      return false;
+    }
+    if (mark) {
+      if (marked_lives_.contains(candidate->life)) return false;
+      const auto summoned = sacrifice_mobs_.find(candidate->life);
+      const auto* mob = summoned == sacrifice_mobs_.end() ? nullptr : profile(summoned->second);
+      return !mob || mob->health <= 0;
+    }
+    const auto cooldown = unrevivable_until_.find(candidate->account);
+    return cooldown == unrevivable_until_.end() || cooldown->second <= elapsed_;
+  };
+  const sim::PlayerRecord* fallen = players_.find_life(slot.revive_target);
+  if (!eligible(fallen)) {
+    fallen = nullptr;
+    slot.revive_target = {};
+    slot.revive_seconds = 0;
+    double nearest = action.behavior.param("searchRadius", 220);
+    for (const auto& [account, other] : players_.records()) {
+      (void)account;
+      if (!eligible(&other)) {
+        continue;
+      }
+      const auto* corpse = store_.find(other.body);
+      const double distance = (corpse->position - action.owner->position).length();
+      if (distance < nearest) {
+        nearest = distance;
+        fallen = &other;
+      }
+    }
+    if (fallen) {
+      slot.revive_target = fallen->life;
+    }
+  }
+  const auto* corpse = fallen ? store_.find(fallen->body) : nullptr;
+  if (!corpse) {
+    action.advance_orbit();
+    return;
+  }
+  const bool reached = action.approach_recipient(corpse->position, 5);
+  action.body->facing = {1, 0};
+  if (!reached) {
+    return;
+  }
+  action.body->position = corpse->position;
+  action.value->orbit_velocity = {};
+  slot.revive_seconds += action.dt;
+  if (slot.revive_seconds + 1e-9 < slot.activation_seconds) {
+    return;
+  }
+  if (mark) {
+    if (map_->map_id() == "rift") return;
+    marked_lives_.insert(fallen->life);
+    queue_chat({.kind = ChatEvent::Kind::marked,
+                .actor = action.player->account,
+                .target = fallen->account});
+    consume_petal(action, "dark-mark");
+    return;
+  }
+  rescue_queue_.push_back({action.player->controller, action.player->life, fallen->life,
+                           rarity_attribute(action.rules, "unrevivable_duration", 600), true});
+  consume_petal(action, "yggdrasil-rescue");
 }
 
 void WorldInstance::heal_burst(PetalAction& action) {

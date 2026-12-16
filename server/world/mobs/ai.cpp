@@ -165,6 +165,7 @@ void WorldInstance::update_mobs(double dt) {
       continue;
     }
 
+    if (mob.mob == Mob::gambler && elapsed_ >= mob.npc_next_chat) update_npc_chat(entity);
     auto& brain = mob_brains_[entity];
     if (brain.segment_index && brain.leader.valid()) {
       // Recycled slots can put the tail before its head. Resolve links in
@@ -280,6 +281,7 @@ void WorldInstance::update_mobs(double dt) {
                          prepare_mob_placement(&placement));
       body = store_.find(entity);
       if (carried.valid()) {
+        announce_spawn(value.carry_mob, mob.rarity);
         auto& carried_brain = mob_brains_[carried];
         carried_brain.behavior = &catalog_->mob_behavior(value.carry_mob);
         carried_brain.carrier = entity;

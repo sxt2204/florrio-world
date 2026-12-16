@@ -327,9 +327,7 @@ void npc_equipment_and_allied_effects() {
   world.step(.05);
   check(std::ranges::any_of(world.events(), [&](const auto& event) {
           return event.type == "npc-chat" && event.entity == trader &&
-                 (event.cause == "I have the coin, if you have wares" ||
-                  event.cause == "I'm looking to expand my collection..." ||
-                  event.cause == "May I interest you in a little trade?");
+                 event.cause == "Chat/Trader/Idle" && event.value >= 0 && event.value < 3;
         }), "Nearby live controllers receive canonical NPC ambient chat events");
   const auto oracle = world.spawn_npc(w::MapObjectKind::oracle, w::Rarity::common, {3200, 3200});
   const auto super_cursor = world.event_cursor();
@@ -337,9 +335,7 @@ void npc_equipment_and_allied_effects() {
   check(std::ranges::any_of(world.events(), [&](const auto& event) {
           return event.sequence > super_cursor && event.type == "npc-chat" &&
                  event.entity == oracle &&
-                 (event.cause == "Ah yes, the prophecy... it should happen any time now..." ||
-                  event.cause == "It was foretold, this is the moment..." ||
-                  event.cause == "I was waiting for this moment...");
+                 event.cause == "Chat/Oracle/Prediction" && event.value >= 0 && event.value < 3;
         }), "Oracle reacts to a committed Super craft with its dedicated native chat line");
   world.erase_entity(trader);
   check(std::ranges::none_of(world.visible_entities(), [&](const auto& entity) {
@@ -576,6 +572,18 @@ void map_only_targets() {
   check(world.profile(target.id) && world.profile(target.id)->health == 10'000'000'000 &&
             (world.bodies().find(target.id)->position - target.position).length() < 1e-9,
         "training target heals every tick and remains fixed at its original point");
+  for (int hit = 0; hit < 2; ++hit) {
+    world.profile(target.id)->health = 5'000'000'000;
+    world.step(.05);
+  }
+  for (int line = 1; line <= 4; ++line) {
+    check(events(world, "npc-chat") == static_cast<std::size_t>(line) &&
+              std::ranges::any_of(world.events(), [&](const auto& event) {
+                return event.type == "npc-chat" && event.entity == target.id &&
+                       event.cause == "Chat/TargetDummy/Damaged/" + std::to_string(line);
+              }), "dummy speech must follow cumulative damage at one-second intervals");
+    for (int tick = 0; tick < 20; ++tick) world.step(.05);
+  }
   const auto extreme =
       world.spawn_entity(w::EntityKind::projectile, "training-overflow-test", target.position, 5, 1,
                          core::AccountId(1), player(world).life);

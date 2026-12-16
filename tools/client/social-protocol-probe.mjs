@@ -24,7 +24,8 @@ const spec = JSON.parse(fs.readFileSync(path.join(root, 'protocol/builds/52618ca
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const original = fs.readFileSync(path.join(root, layout.source));
 assert.equal(sha(original), layout.wasmSha256);
-const exportsAdded = { ctor: 1514, world: 1568, dispatch: 2418, guild: 682, squad: 899, view: 729 };
+const exportsAdded = { ctor: 1514, world: 1568, dispatch: 2418, guild: 682, squad: 899, view: 729,
+  lookup: 2390, loadLocale: 1245, readArguments: 1538, translate: 383 };
 const leb = value => {
   const bytes = [];
   do {
@@ -151,6 +152,61 @@ async function run(name, fn) {
   samples.push({ name, ...await fn(), passed: true });
   console.log(name + ': passed');
 }
+if (writerFixtures) await run('localized-chat-keys-and-arguments', async () => {
+  const translations = {};
+  const keys = Object.keys(writerFixtures).filter(key => key.includes('/'));
+  for (const locale of ['en_US', 'zh_CN']) {
+    // The number formatter caches its grouping on first use. Give each language a fresh client.
+    const state = await make(), { e, scratch } = state, data = view(state);
+    const memory = Buffer.from(e.Nf.buffer);
+    const text = at => memory.toString('utf8', get(state, at), get(state, at) + get(state, at + 4));
+    for (const key of keys) {
+      e.probe_lookup(scratch, readLeb(cppBytes(key), { value: 0 }));
+      assert.equal(text(scratch), key);
+    }
+    memory.write(locale, scratch + 64);
+    data.setUint32(scratch, scratch + 64, true);
+    data.setUint32(scratch + 4, locale.length, true);
+    e.probe_loadLocale(6485056, scratch);
+    data.setUint8(6485068, 1);
+    const output = translations[locale] = {};
+    for (const name of ['spawn', 'summon', 'defeat', 'damage', 'square', 'forge', 'revive',
+      'mark', 'joined', 'guild_created', 'trader', 'gambler', 'prediction']) {
+      const input = cppBytes(name), cursor = { value: 0 };
+      assert.equal(readLeb(input, cursor), spec.serverCommands.localized_notice);
+      const id = readLeb(input, cursor);
+      memory.set(input, scratch + 320);
+      data.setUint32(scratch, scratch + 320, true);
+      data.setUint32(scratch + 4, input.length + 3, true);
+      data.setBigUint64(scratch + 8, 0n, true);
+      e.probe_dispatch(0, scratch, 1);
+      assert.equal(get(state, scratch + 8), input.length);
+      assert.equal(get(state, scratch + 12), 0);
+      data.setUint32(scratch + 8, cursor.value, true);
+      memory.fill(0, scratch + 96, scratch + 112);
+      e.probe_readArguments(scratch, scratch + 96);
+      assert.equal(get(state, scratch + 8), input.length - 3);
+      const args = (BigInt(get(state, scratch + 96)) << 32n) | BigInt(get(state, scratch + 104));
+      e.probe_translate(scratch + 120, id, args, 1);
+      output[name] = text(scratch + 120);
+      assert.ok(output[name].length && !output[name].includes('{'), name);
+    }
+  }
+  assert.match(translations.en_US.spawn, /spawned somewhere/);
+  assert.match(translations.en_US.summon, /has been summoned!/);
+  assert.match(translations.en_US.defeat, /defeated by A and B!/);
+  assert.match(translations.en_US.forge, /has been forged!/);
+  assert.match(translations.en_US.damage, /12m damage/);
+  assert.match(translations.zh_CN.damage, /1235万点伤害/);
+  assert.match(translations.zh_CN.square, /Player合成了.*正方形/);
+  assert.equal(translations.zh_CN.mark, 'B标记了你。');
+  assert.equal(translations.zh_CN.revive, 'A复活了你。');
+  assert.equal(translations.zh_CN.joined, '你加入了小队。');
+  assert.equal(translations.en_US.trader, 'I have the coin, if you have wares');
+  assert.equal(translations.zh_CN.gambler, '场场飘红！');
+  assert.equal(translations.zh_CN.prediction, '吾待此际久矣……');
+  return { keysVerified: keys.length, translations };
+});
 await run('six-chat-channels-and-aligned-boundaries', async () => {
   const state = await make(), data = view(state), inputAt = state.scratch + 32, messages = [];
   for (let channel = 0; channel < 6; ++channel) {

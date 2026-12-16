@@ -120,6 +120,8 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   interest_index_state_ = InterestIndex::unavailable;
   if (const auto* found = profile(entity)) {
     const auto& value = *found;
+    if (value.map_object == MapObjectKind::target_dummy) dummy_chat_.erase(entity);
+    if (value.kind == EntityKind::mob && value.rarity >= Rarity::super) super_damage_.erase(entity);
     if (value.kind == EntityKind::npc) std::erase(npc_ids_, entity);
     if (value.mob == Mob::termite_mound) {
       termite_mound_ids_.erase(entity);

@@ -151,6 +151,7 @@
   },
   "serverCommands": {
     "chat": 76,
+    "localized_notice": 7,
     "identity": 91,
     "profile": 72,
     "notice": 78,

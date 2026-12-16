@@ -310,10 +310,10 @@ await run('npc-result-readers-and-command-boundaries', async () => {
   return { results, skipEffects: true, successiveEnds };
 });
 await run('npc-native-green-chat-sender-variant', async () => {
-  const state = await make(), message = 'Today is a great day for trade.';
+  const state = await make();
   const input = fixture('npc_chat', Buffer.concat([
-    leb(spec.serverCommands.chat), byte(0), leb(0), leb(0), string(message),
-    leb(1), leb(62), byte(0), string(''), u32(0), string(message),
+    leb(spec.serverCommands.chat), byte(0), leb(0), leb(1), leb(690), leb(1), leb(7), leb(2),
+    leb(1), leb(62), byte(0), string(''), u32(0), string(''),
     byte(1), f32(123.25), f32(-456.75), u32(32770), u32(32769), leb(0), string(''),
   ]));
   reader(state, input);

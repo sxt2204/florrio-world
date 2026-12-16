@@ -2,6 +2,7 @@
 #include "core/json.hpp"
 #include "core/hash.hpp"
 #include "wire/identity.hpp"
+#include "wire/localized_chat.hpp"
 #include "wire/protocol.hpp"
 #include "wire/player_settings.hpp"
 #include "world/garden_map.hpp"
@@ -122,6 +123,7 @@ struct Client {
   std::vector<std::array<std::uint32_t, 3>> pickup_notices;
   std::vector<std::array<std::uint32_t, 5>> craft_results;
   std::vector<std::string> notices;
+  std::vector<std::pair<std::uint32_t, std::vector<std::string>>> localized_notices;
   std::vector<std::array<float, 4>> lightning_arcs;
   std::vector<std::uint32_t> hit_flashes;
   std::map<std::uint32_t, std::vector<std::uint8_t>> hit_flash_amounts;
@@ -138,6 +140,25 @@ struct Client {
   bool read_combat_feedback(std::uint32_t command, wire::Reader& reader) {
     if (command == server_command::notice) {
       notices.push_back(reader.cstring());
+      (void)reader.take(3);
+    } else if (command == server_command::localized_notice) {
+      auto& notice = localized_notices.emplace_back();
+      notice.first = reader.varuint();
+      const auto count = reader.varuint();
+      for (std::uint32_t i = 0; i < count; ++i) {
+        const auto tag = reader.varuint();
+        if (tag == 11) {
+          notice.second.push_back(reader.cstring());
+        } else if (tag == 3) {
+          notice.second.push_back(std::to_string(reader.varint64()));
+        } else if (tag == 10) {
+          notice.second.push_back(std::to_string(reader.f64()));
+        } else {
+          require(tag == 12 || tag == 15, "Unexpected announcement argument");
+          const auto type = reader.varuint();
+          notice.second.push_back(std::to_string(type) + "/" + std::to_string(reader.u8()));
+        }
+      }
       (void)reader.take(3);
     } else if (command == server_command::hit_flash) {
       const auto handle = reader.u32();
@@ -2289,6 +2310,7 @@ void sacrifice_consumption(const std::filesystem::path& path) {
   Client actor(sessions);
   actor.identify(identity);
   actor.send(requests({{1, client_command::ready, {1}}}));
+  world.enqueue_level(actor.session.account(), 75);
   advance(world, actor);
   const auto player = sole_player(world);
   const auto handle = static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
@@ -2303,6 +2325,10 @@ void sacrifice_consumption(const std::filesystem::path& path) {
               actor.entities.at(handle).equipment[7] == wire::EquippedPetal{108, 7} &&
               world.loadout(player.account)->at(2).kind == w::Petal::none,
           "A successful summon must spend exactly the equipped copy and update the native profile");
+  require(std::ranges::count_if(actor.localized_notices, [](const auto& notice) {
+            return notice.first == wire::chat_key_id("Chat/MobSpawnedHere") &&
+                   notice.second.size() == 2 && notice.second[1] == "sacrifice";
+          }) == 1, "Sacrifice must announce the summon once using the native special argument");
   Client reloaded(sessions);
   reloaded.identify(identity);
   reloaded.send(requests({{1, client_command::ready, {1}}}));
@@ -2824,6 +2850,111 @@ void saved_loadout_switches(const std::filesystem::path& path) {
           "A fresh document must restore native saved presets, desired rarity and zoom");
 }
 
+void localized_mob_chat(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(50), garden(), 73, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client alice(sessions), bob(sessions), carol(sessions), dana(sessions);
+  const auto enter = [&](Client& client, const char* name, unsigned level) {
+    const auto token = guests.identify("").token;
+    require(guests.set_name(token, name).committed, "Cannot name chat fixture player");
+    client.identify(token);
+    client.send(requests({{1, client_command::ready, {1}}}));
+    world.enqueue_level(client.session.account(), level);
+  };
+  enter(alice, "Alice", 75);
+  enter(bob, "Bobby", 75);
+  enter(carol, "Carol", 74);
+  enter(dana, "Dana", 75);
+  world.step(.05);
+  for (auto* client : {&alice, &bob, &carol, &dana}) client->publish();
+  alice.send(requests({{2, client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes}}));
+  bob.send(requests({{2, client_command::squad_accept, {}}}));
+  const auto rock = world.spawn_mob_from_catalog(w::Mob::rock, w::Rarity::super, {6500, 6500});
+  auto* target = world.profile(rock);
+  target->health = target->max_health = 100;
+  target->damage = target->armor = 0;
+  const auto hit = [&](Client& client, double amount) {
+    const auto account = client.session.account();
+    const auto shot = world.spawn_entity(w::EntityKind::projectile, "chat test",
+        world.bodies().find(rock)->position, 1, 1, account, world.players().find_account(account)->life);
+    world.profile(shot)->damage = amount;
+    world.profile(shot)->lifetime = 1;
+    world.step(.05);
+  };
+  hit(alice, 60);
+  world.profile(rock)->status.undead_until = world.elapsed() + 20;
+  hit(dana, 500);
+  require(world.profile(rock)->health == 40, "Undead must absorb the entire hit");
+  world.profile(rock)->status.undead_until = 0;
+  hit(alice, 39.5);
+  hit(carol, 1);
+  const auto mob = std::to_string(w::client_mob(w::Mob::rock)) + "/7";
+  for (auto* client : {&alice, &bob, &carol, &dana}) {
+    client->publish();
+    client->publish();
+    const auto messages = [&](std::string_view key) {
+      std::vector<std::vector<std::string>> result;
+      for (const auto& [id, args] : client->localized_notices) {
+        if (id == wire::chat_key_id(key)) result.push_back(args);
+      }
+      return result;
+    };
+    using Lines = std::vector<std::vector<std::string>>;
+    require(messages("Chat/MobSpawnedHere") == (client == &carol ? Lines{} : Lines{{mob, ""}}),
+            "Super spawn notice must reach level 75+ once");
+    require(messages("Chat/MobDefeated") == Lines{{mob, "2", "Alice", "Bobby"}},
+            "Defeat must credit the highest contributor's squad, regardless of the last hit");
+    const auto total = client == &alice ? "99.500000" : "0.500000";
+    const auto expected = client == &alice || client == &carol ? Lines{{total, mob}} : Lines{};
+    require(messages("Chat/DamageDone/Self") == expected,
+            "Only contributors receive their own effective damage, including sub-1% hits");
+  }
+}
+
+void localized_corpse_chat(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(51), garden(), 73, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client source(sessions), target(sessions);
+  const auto identity = guests.identify("").token;
+  require(guests.set_name(identity, "Alice").committed, "Cannot name corpse chat fixture");
+  source.identify(identity);
+  target.identify(guests.identify("").token);
+  source.send(requests({{1, client_command::ready, {1}}}));
+  target.send(requests({{1, client_command::ready, {1}}}));
+  world.step(.05);
+  source.publish();
+  target.publish();
+  const auto* actor = world.players().find_account(source.session.account());
+  const auto* fallen = world.players().find_account(target.session.account());
+  world.bodies().find(fallen->body)->position =
+      world.bodies().find(actor->body)->position + core::Vec2{70, 0};
+  w::Loadout equipped{};
+  equipped[0] = {w::Petal::mark, w::Rarity::super};
+  world.enqueue_loadout(actor->account, equipped);
+  world.enqueue_kill(fallen->life);
+  for (int tick = 0; tick < 50; ++tick) world.step(.05);
+  target.publish();
+  require(target.localized_notices.empty(), "An incomplete Dark Mark must not notify the target");
+  for (int tick = 0; tick < 210; ++tick) world.step(.05);
+  target.publish();
+  world.enqueue_rescue(actor->controller, actor->life, fallen->life);
+  world.step(.05);
+  target.publish();
+  source.publish();
+  require(source.localized_notices.empty() && target.localized_notices.size() == 2 &&
+              target.localized_notices[0].first == wire::chat_key_id("Chat/Marked") &&
+              target.localized_notices[1].first == wire::chat_key_id("Chat/Revived") &&
+              std::ranges::all_of(target.localized_notices, [](const auto& notice) {
+                return notice.second == std::vector<std::string>{"Alice"};
+              }), "Only the target should receive one named message per completed mark or rescue");
+}
+
 void squad_authoritative_status(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(20), garden(), 73, content_catalog());
@@ -2846,8 +2977,9 @@ void squad_authoritative_status(const std::filesystem::path& path) {
   alice.send(requests({{2, client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes}}));
   bob.send(requests({{2, client_command::squad_accept, {}}}));
   alice.publish();
-  require(std::ranges::any_of(alice.notices, [](const auto& text) {
-            return text == "You invited Bobby to the squad.";
+  require(std::ranges::any_of(alice.localized_notices, [](const auto& notice) {
+            return notice.first == wire::chat_key_id("Chat/Squad/InviteSent") &&
+                   notice.second == std::vector<std::string>{"Bobby"};
           }), "Native squad fixture invitation failed");
   const auto member = [&]() -> const Client::EntityRecord& {
     const auto found = std::ranges::find_if(alice.entities, [](const auto& entry) {
@@ -3529,6 +3661,8 @@ int main() {
     egg_summon_slot_projection(temporary.path / "beetle-egg.sqlite", w::Petal::beetle_egg);
     egg_summon_slot_projection(temporary.path / "ant-egg.sqlite", w::Petal::ant_egg);
     saved_loadout_switches(temporary.path / "saved-loadouts.sqlite");
+    localized_mob_chat(temporary.path / "localized-mob-chat.sqlite");
+    localized_corpse_chat(temporary.path / "localized-corpse-chat.sqlite");
     squad_authoritative_status(temporary.path / "squad-status.sqlite");
     antennae_visibility(temporary.path / "antennae.sqlite");
     antennae_slow_consumer(temporary.path / "antennae-slow-consumer.sqlite");

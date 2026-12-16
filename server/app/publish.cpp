@@ -188,12 +188,14 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
         const auto source = state_->last_entities.find(event.entity);
         const auto handle = state_->wire_handles.find(event.entity);
         const auto* listener = std::as_const(*world).bodies().find(player->body);
-        if (source != state_->last_entities.end() && handle != state_->wire_handles.end() &&
-            source->second.kind == world::EntityKind::npc && listener &&
+        if (source != state_->last_entities.end() && handle != state_->wire_handles.end() && listener &&
             (listener->position - event.position).squared_length() <= 1800 * 1800) {
+          const auto& speaker = source->second;
+          const auto type = world::client_entity_type(speaker.kind, speaker.petal, speaker.mob,
+                                                       speaker.map_object);
           commands.push_back(wire::npc_chat_command(
-              {world::client_map_object(source->second.map_object), event.cause, handle->second,
-               region_handle, event.position}));
+              {type, event.cause, handle->second, region_handle, event.position,
+               static_cast<std::uint32_t>(event.value)}));
         }
       }
       if (event.type == "lightning-arc" && (state_->last_entities.contains(event.entity) ||
@@ -536,6 +538,12 @@ Result Session::tick() {
 }
 
 void Sessions::publish(std::span<Publication> batch) {
+  // Drain once on the session thread, before a transfer can change the winning squad.
+  if (router_) {
+    for (const auto& [route, instance] : router_->worlds()) publish_announcements(*instance);
+  } else if (world_) {
+    publish_announcements(*world_);
+  }
   // Finish transfers and their persistence before reading the profile snapshot.
   // Only the elected publisher can mutate a logical group's projection.
   std::vector<std::string> accounts;

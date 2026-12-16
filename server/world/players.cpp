@@ -158,6 +158,8 @@ void WorldInstance::remove_owned_entities(core::LifeId life) {
   psionic_slots_.erase(life);
   const auto* player = players_.find_life(life);
   if (!player || player->phase != sim::PlayerPhase::dead) {
+    sacrifice_mobs_.erase(life);
+    marked_lives_.erase(life);
     stats_.erase(life);
   }
   mana_.erase(life);
@@ -255,6 +257,8 @@ void WorldInstance::try_sacrifice(const sim::PlayerRecord& player, const PetalSl
     item = {};
   }
   const auto summoned = spawn_mob_with_radius(kind, rarity, placement->position, placement->radius);
+  sacrifice_mobs_[player.life] = summoned;
+  queue_chat({ChatEvent::Kind::summoned, kind, rarity, player.account});
   record("sacrifice", summoned, player.life, position, 0, std::string(mob_sid(kind)));
   break_petal(slot.entity, "sacrifice");
 }
@@ -388,6 +392,9 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
   const auto old_body = target->body;
   const auto target_account = target->account;
   const auto target_connection = target->controller;
+  const auto source_id = source_body->id;
+  const auto source_account = rescuer ? rescuer->account : core::AccountId{};
+  const auto source_mob = npc_rescuer ? profile(source_id)->mob : Mob::none;
   auto next_profile = *target_profile;
   const auto revived = players_.respawn(target_connection, target_life, *spawn);
   if (!revived.ok) {
@@ -407,8 +414,12 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
   prevent_revival(target_account, cooldown);
   input_queue_.erase(target_connection);
   respawn_queue_.erase(target_connection);
-  record("rescue", revived.body, revived.life, *spawn, protection, "yggdrasil", source_body->id,
-         rescuer ? rescuer->account : core::AccountId{}, rescuer_life);
+  record("rescue", revived.body, revived.life, *spawn, protection, "yggdrasil", source_id,
+         source_account, rescuer_life);
+  queue_chat({.kind = ChatEvent::Kind::revived,
+              .mob = source_mob,
+              .actor = source_account,
+              .target = target_account});
   return true;
 }
 

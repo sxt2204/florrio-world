@@ -95,7 +95,7 @@ void fixtures() {
   emit("assemble", wire::assemble_result_command(true, 19, 9, 150));
   emit("absorb", wire::absorb_result_command(150, 118, 7, true));
   emit("npc_chat", wire::npc_chat_command(
-      {62, "Today is a great day for trade.", 32769, 32770, core::Vec2{123.25, -456.75}}));
+      {62, "Chat/Trader/Idle", 32769, 32770, core::Vec2{123.25, -456.75}, 2}));
   wire::GuestProfile profile;
   profile.token = "native-npc-account";
   profile.support_pin = "local-test";

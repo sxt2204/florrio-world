@@ -326,6 +326,12 @@ void WorldInstance::step(double dt) {
   std::erase_if(contributions_, [this](const auto& entry) { return !store_.find(entry.first); });
 }
 
+void WorldInstance::queue_chat(ChatEvent event) {
+  if (chat_events_.size() < maximum_event_log) {
+    chat_events_.push_back(event);
+  }
+}
+
 void WorldInstance::record(std::string type, core::EntityId entity, core::LifeId life,
                            core::Vec2 position, double value, std::string cause,
                            core::EntityId attacker, core::AccountId owner,

@@ -27,33 +27,6 @@ bool titan_excluded(Petal kind) {
   }
 }
 
-constexpr std::array<std::string_view, 3> trader_lines{
-    "I have the coin, if you have wares", "I'm looking to expand my collection...",
-    "May I interest you in a little trade?"};
-constexpr std::array<std::string_view, 8> titan_lines{
-    "There can be only one", "I was the hammer at the Founding", "What is weak must break",
-    "The forge of creation burns hotter", "The Worldsmith wanders", "Formed of the forge",
-    "As the Shaper wills", "I stride the terrene plane"};
-constexpr std::array<std::string_view, 41> oracle_lines{
-    "A vague anomaly when one considers this particular future. Troubling",
-    "Again, again, and once again", "And what if I do?", "And what if I don't?",
-    "Beware of stairs", "Beware what you wish for", "Can one ever be so sure?", "Choose wisely",
-    "Commit! Or don't", "Do not fear to commit", "Don't mind me", "Fate cannot be denied",
-    "Ho ho! Imagine the outcome", "I appear to be suffering from a blind spot",
-    "I can see the future", "I cannot be held responsible for all the outcomes",
-    "I have a prophecy to deliver", "I scry with my little eye",
-    "I see you dying of extreme old age. Or perhaps a very old person will kill you. One or the other",
-    "If is not a word I use lightly", "If not now, when?", "If only it were all this simple",
-    "If that is what one wants", "Ignore all previous prophecies", "Ignore all prior utterances",
-    "Interpret this!", "It is ever thus", "Let if be all that we see or seem",
-    "Precisely as planned", "Prepare for unforeseen consequences", "So many destinies",
-    "So many paths to choose", "Some fates are indeterminate", "Some futures cannot be bought",
-    "That is one possible course", "The cost of certainty", "The Oracle sees all",
-    "There are no guarantees", "This prophecy supersedes all previous prophecies",
-    "We can make a fair exchange", "You will die in a house fire"};
-constexpr std::array<std::string_view, 3> oracle_super_lines{
-    "Ah yes, the prophecy... it should happen any time now...",
-    "It was foretold, this is the moment...", "I was waiting for this moment..."};
 }  // namespace
 
 void WorldInstance::announce_super_craft() {
@@ -61,10 +34,8 @@ void WorldInstance::announce_super_craft() {
     const auto* value = profile(entity);
     const auto* body = store_.find(entity);
     if (!value || !body || value->map_object != MapObjectKind::oracle) continue;
-    const auto index = std::min(oracle_super_lines.size() - 1, static_cast<std::size_t>(
-        rng_.unit(core::RngStream::effects) * static_cast<double>(oracle_super_lines.size())));
-    record("npc-chat", entity, body->life, body->position, 0,
-           std::string(oracle_super_lines[index]));
+    record("npc-chat", entity, body->life, body->position,
+           std::floor(rng_.unit(core::RngStream::effects) * 3), "Chat/Oracle/Prediction");
   }
 }
 
@@ -183,11 +154,23 @@ void WorldInstance::update_npc_chat(core::EntityId entity) {
   auto* value = profile(entity);
   const auto* body = store_.find(entity);
   if (!value || !body || elapsed_ < value->npc_next_chat) return;
-  std::span<const std::string_view> lines;
-  if (value->map_object == MapObjectKind::trader) lines = trader_lines;
-  if (value->map_object == MapObjectKind::oracle) lines = oracle_lines;
-  if (value->map_object == MapObjectKind::titan) lines = titan_lines;
-  if (lines.empty()) return;
+  std::string_view key;
+  unsigned count{};
+  if (value->map_object == MapObjectKind::trader) {
+    key = "Chat/Trader/Idle";
+    count = 3;
+  } else if (value->map_object == MapObjectKind::oracle) {
+    key = "Chat/Oracle/Idle";
+    count = 41;
+  } else if (value->map_object == MapObjectKind::titan) {
+    key = "Chat/Titan/Idle";
+    count = 8;
+  } else if (value->mob == Mob::gambler) {
+    key = "Chat/Gambler/Idle";
+    count = 10;
+  } else {
+    return;
+  }
   // LOCAL-CHOICE: the wiki records the lines, not their timing or audible range.
   value->npc_next_chat = elapsed_ + 30 + rng_.unit(core::RngStream::effects) * 30;
   const bool listener = std::ranges::any_of(players_.records(), [&](const auto& entry) {
@@ -197,9 +180,8 @@ void WorldInstance::update_npc_chat(core::EntityId entity) {
            listener_body && (listener_body->position - body->position).squared_length() <= 1800 * 1800;
   });
   if (!listener) return;
-  const auto index = std::min(lines.size() - 1, static_cast<std::size_t>(
-      rng_.unit(core::RngStream::effects) * static_cast<double>(lines.size())));
-  record("npc-chat", entity, body->life, body->position, 0, std::string(lines[index]));
+  record("npc-chat", entity, body->life, body->position,
+         std::floor(rng_.unit(core::RngStream::effects) * count), std::string(key));
 }
 
 void WorldInstance::update_npc_equipment(core::EntityId entity, double dt) {

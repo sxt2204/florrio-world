@@ -30,7 +30,15 @@
     "nativeMethod": "Supplemental original Wasm execution with export-only instrumentation; code/data/import/table sections have unchanged SHA256. Cross-checks actual C++ writer output against original native destination memory."
   },
   "serverCommands": {
-    "chat": 76
+    "chat": 76,
+    "localized_notice": 7
+  },
+  "localizedChat": {
+    "notice": "f2418 opcode 7 reads a varuint key, f1538 arguments and three RGB bytes. f383 formats the result in the active locale.",
+    "npc": "f2418 opcode 76 body variant 1 reads the same key and arguments. Sender variant 1 reads a mob descriptor.",
+    "keys": "f2390 resolves numeric keys to their original paths. The social probe verifies the server table against this function.",
+    "arguments": "varuint count, then tagged values. 3 = zigzag i32, 7 = varuint, 10 = f64, 11 = cstring, 12 = mob, 15 = petal.",
+    "recordings": ["Crafting", "Hel"]
   },
   "clientCommands": {
     "chat_command": 51,
@@ -164,8 +172,8 @@
       "supportedProjection": [
         "bool optional-effect=false",
         "varuint channel (0 local,1 squad,2 guild,3 whisper,4 map,5 global)",
-        "variant tag0 + CString message",
-        "variant tag0 + CString sender display name",
+        "variant tag0 + CString message or tag1 + localized text",
+        "variant tag0 + CString sender display name or tag1 + mob descriptor",
         "CString sender permanent/public account name",
         "typedI sender identity (local view entity handle for own echo; projected flower handle for other senders)",
         "CString raw message",
@@ -177,7 +185,7 @@
         "CString whisper target display label"
       ],
       "booleanAlignment": "Each non-boolean reader resets the bit cursor and consumes the pending boolean byte. The two optional effects occupy separate boolean bytes.",
-      "variantPolicy": "Only literal tag0 is emitted; arbitrary player text is never interpreted as a localization template.",
+      "variantPolicy": "Player messages and names use literal tag0. NPC speech uses tag1 for both localized text and sender.",
       "typedI": "write ROTL17(raw uint32), original reader uses ROTL15 (ROTR17)",
       "bubblePolicy": "Enable only when the sender is playing in the recipient's world and its flower has a recipient-local projection handle. Cross-map and unprojected senders retain ordinary chat without attaching to unrelated local entities.",
       "ownSenderColor": {

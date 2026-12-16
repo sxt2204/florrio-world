@@ -280,6 +280,24 @@ void WorldInstance::settle_deaths() {
         ranked.emplace_back(account, contribution);
       }
     }
+    if (high_rarity && !value->segment) {
+      // Burrows and mounds are defeated through their inhabitants.
+      const auto& totals = mob == Mob::fire_ant_burrow || mob == Mob::termite_mound
+                               ? contributions : super_damage_[id];
+      core::AccountId top_contributor;
+      double highest{};
+      for (const auto& [account, amount] : totals) {
+        if (amount > highest) {
+          highest = amount;
+          top_contributor = account;
+        }
+      }
+      queue_chat({ChatEvent::Kind::defeated, mob, rarity, top_contributor});
+      for (const auto& [account, amount] : totals) {
+        if (amount <= 0) continue;
+        queue_chat({ChatEvent::Kind::damage_done, mob, rarity, {}, account, amount});
+      }
+    }
     const auto winners = std::min(places, ranked.size());
     std::partial_sort(ranked.begin(), ranked.begin() + static_cast<std::ptrdiff_t>(winners),
                       ranked.end(), [](const auto& left, const auto& right) {

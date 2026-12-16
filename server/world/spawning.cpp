@@ -185,6 +185,7 @@ void WorldInstance::update_spawn_areas() {
         core::EntityId entity;
         if (definition) {
           entity = spawn_mob_with_radius(choice->kind, *rarity, position, radius, &entity_index_);
+          announce_spawn(choice->kind, *rarity);
         } else if (special) {
           entity = spawn_npc(choice->map_object, *rarity, position,
                              static_cast<std::uint32_t>(rng_.unit(core::RngStream::ecology) *
@@ -253,6 +254,7 @@ core::EntityId WorldInstance::spawn_npc(MapObjectKind kind, Rarity rarity, core:
   if (kind == MapObjectKind::assembler) value.lifetime = elapsed_ + 20 * 60;
   npc_ids_.push_back(entity);
   configure_npc_equipment(entity);
+  if (kind == MapObjectKind::assembler) announce_spawn(Mob::assembler, rarity);
   return entity;
 }
 
@@ -443,8 +445,18 @@ core::EntityId WorldInstance::spawn_mob(Mob kind, core::Vec2 position, double ra
   return entity;
 }
 
+void WorldInstance::announce_spawn(Mob kind, Rarity rarity) {
+  // Called after placement/ownership is final. Allied summons, body segments
+  // and mobs relocated from another world are not new wild spawns.
+  if (rarity >= Rarity::super) {
+    queue_chat({ChatEvent::Kind::spawned, kind, rarity});
+  }
+}
+
 core::EntityId WorldInstance::spawn_mob_from_catalog(Mob kind, Rarity rarity, core::Vec2 position) {
-  return spawn_mob_with_radius(kind, rarity, position, sample_mob_radius(kind, rarity));
+  const auto entity = spawn_mob_with_radius(kind, rarity, position, sample_mob_radius(kind, rarity));
+  announce_spawn(kind, rarity);
+  return entity;
 }
 
 std::vector<core::Vec2> WorldInstance::spawn_mobs_at(Mob kind, Rarity rarity,
@@ -472,6 +484,7 @@ std::vector<core::Vec2> WorldInstance::spawn_mobs_at(Mob kind, Rarity rarity,
     if (store_.size() + required > maximum_entities) break;
     const auto entity = spawn_mob_near(kind, rarity, position, 1, index);
     if (!entity.valid()) break;
+    announce_spawn(kind, rarity);
     positions.push_back(store_.find(entity)->position);
   }
   return positions;
@@ -506,6 +519,9 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
   }
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
+  if (kind == Mob::gambler) {
+    value.npc_next_chat = elapsed_ + 30 + rng_.unit(core::RngStream::effects) * 30;
+  }
   value.damage = rules.damage.value_or(0.0);
   if (rules.attributes.contains("damage_lightning")) {
     value.damage = rules.attributes.at("damage_lightning");

@@ -84,6 +84,15 @@ struct MobDefeat {
   std::uint32_t experience;
 };
 
+struct ChatEvent {
+  enum class Kind { spawned, summoned, defeated, damage_done, revived, marked };
+  Kind kind;
+  Mob mob{Mob::none};
+  Rarity rarity{Rarity::common};
+  core::AccountId actor{}, target{};
+  double damage{};
+};
+
 struct SpawnAreaStatus {
   std::size_t capacity{};
   std::size_t population{};
@@ -153,6 +162,10 @@ class WorldInstance {
   [[nodiscard]] const sim::LifeAuthority& authority() const { return authority_; }
   [[nodiscard]] sim::LifeAuthority& authority() { return authority_; }
   [[nodiscard]] const std::deque<WorldEvent>& events() const { return events_; }
+  // Drained by the session owner after parallel simulation has joined.
+  [[nodiscard]] std::vector<ChatEvent> take_chat_events() {
+    return std::exchange(chat_events_, {});
+  }
   [[nodiscard]] std::deque<WorldEvent>::const_iterator events_after(std::uint64_t cursor) const;
   [[nodiscard]] const std::vector<DroppedItem>& drops() const { return drops_; }
   [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
@@ -472,6 +485,7 @@ class WorldInstance {
   void prepare_petals(PetalPass& pass, double dt);
   void consume_petal(PetalAction& action, const char* cause);
   void apply_ability(PetalAction& action);
+  void approach_corpse(PetalAction& action);
   void heal_burst(PetalAction& action);
   void launch_petal(PetalAction& action);
   void summon_from_petal(PetalAction& action);
@@ -527,6 +541,8 @@ class WorldInstance {
                                                     const core::QuadTree* index = nullptr,
                                                     bool underground_worm = false) const;
   [[nodiscard]] double sample_mob_radius(Mob kind, Rarity rarity, double scale = 1.0);
+  void announce_spawn(Mob kind, Rarity rarity);
+  void queue_chat(ChatEvent event);
   core::EntityId spawn_mob_with_radius(Mob kind, Rarity rarity, core::Vec2 position, double radius,
                                        core::QuadTree* index = nullptr);
   struct MobPlacement {
@@ -600,6 +616,8 @@ class WorldInstance {
     bool attached{};
   };
   std::deque<RescueRequest> rescue_queue_;
+  std::map<core::LifeId, core::EntityId> sacrifice_mobs_;
+  std::set<core::LifeId> marked_lives_;
   std::map<core::AccountId, double> unrevivable_until_;
   std::map<core::AccountId, double> unrevivable_duration_;
   void prevent_revival(core::AccountId account, double duration);
@@ -611,8 +629,11 @@ class WorldInstance {
   std::deque<core::AccountId> expire_queue_;
   std::vector<DroppedItem> drops_;
   std::deque<WorldEvent> events_;
+  std::vector<ChatEvent> chat_events_;
   std::vector<DamageEvent> pending_health_;
   std::map<core::EntityId, std::map<core::AccountId, double>> contributions_;
+  // Loot credit can include resisted damage and credit inherited from another mob.
+  std::map<core::EntityId, std::map<core::AccountId, double>> super_damage_;
   std::map<core::EntityId, DamageEvent> last_damage_;
   DefeatBatch defeat_batch_;
   PickupBatch pickup_batch_;
@@ -667,6 +688,11 @@ class WorldInstance {
   };
   std::vector<SpawnSlot> spawn_slots_;
   std::vector<core::EntityId> npc_ids_;
+  struct DummyChat {
+    double damage{};
+    unsigned next_line{};
+  };
+  std::map<core::EntityId, DummyChat> dummy_chat_;
   struct NpcPetal {
     core::EntityId entity;
     double ready_at{}, active_seconds{};

@@ -262,6 +262,10 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
     }
   }
   if (victim.kind == EntityKind::mob) {
+    if (victim.rarity >= Rarity::super && applied < 0 && change.owner.valid() &&
+        !victim.owner.valid() && !victim.segment && victim.map_object == MapObjectKind::none) {
+      world.super_damage_[change.target][change.owner] += -applied;
+    }
     credit_damage(hit, applied, digger_attack);
   }
   if (change.lifesteal > 0 && change.attacker.valid()) {

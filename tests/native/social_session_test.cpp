@@ -4,6 +4,7 @@
 #include "core/json.hpp"
 #include "core/level_stats.hpp"
 #include "wire/identity.hpp"
+#include "wire/localized_chat.hpp"
 #include "wire/player_settings.hpp"
 #include "wire/protocol.hpp"
 #include "wire/reader.hpp"
@@ -45,6 +46,8 @@ struct TemporaryDirectory {
 };
 struct Message {
   std::string text, sender, account, whisper_target;
+  std::uint32_t key{};
+  std::vector<std::string> arguments;
   std::array<std::uint8_t, 3> color{};
   std::uint32_t channel{};
   std::uint32_t sender_flower{}, bubble_region{}, bubble_flower{}, level{};
@@ -55,6 +58,12 @@ struct Consumer {
   std::uint32_t tick{}, ack{};
   std::vector<Message> messages;
   std::optional<wire::PlayerSettings> settings;
+  bool localized(std::string_view key, const std::vector<std::string>& arguments = {}) const {
+    const auto id = wire::chat_key_id(key);
+    return std::any_of(messages.begin(), messages.end(), [&](const Message& message) {
+      return message.key == id && message.arguments == arguments;
+    });
+  }
   bool has(std::string_view fragment) const {
     return std::any_of(messages.begin(), messages.end(), [&](const Message& message) {
       return message.text.find(fragment) != std::string::npos;
@@ -74,6 +83,18 @@ struct Consumer {
     if (id == server_command::notice) {
       Message message;
       message.text = reader.cstring();
+      for (auto& component : message.color) component = reader.u8();
+      if (apply) messages.push_back(std::move(message));
+    } else if (id == server_command::localized_notice) {
+      Message message;
+      message.key = reader.varuint();
+      const auto count = reader.varuint();
+      for (std::uint32_t index = 0; index < count; ++index) {
+        const auto tag = reader.varuint();
+        if (tag == 11) message.arguments.push_back(reader.cstring());
+        else if (tag == 3) message.arguments.push_back(std::to_string(reader.varuint() / 2));
+        else throw std::runtime_error("Unexpected social localization argument");
+      }
       for (auto& component : message.color) component = reader.u8();
       if (apply) messages.push_back(std::move(message));
     } else if (id == 76) {
@@ -362,6 +383,15 @@ void squads_and_guilds(const std::filesystem::path& path) {
   alice->control(client_command::squad_invite, wire::Writer{}.cstring("Dana").bytes);
   dana->slash("/squad-accept");
   alice->control(client_command::squad_invite, wire::Writer{}.cstring("Fifth").bytes);
+  drain({alice.get(), bob.get(), fifth.get()});
+  require(alice->consumer.localized("Chat/Squad/Created") &&
+              alice->consumer.localized("Chat/Squad/InviteSent", {"Bobby"}) &&
+              alice->consumer.localized("Chat/Squad/MemberJoined", {"Bobby"}) &&
+              alice->consumer.localized("Chat/CommandError/SquadFull") &&
+              bob->consumer.localized("UI/Squad/Invited2", {"Alice"}) &&
+              bob->consumer.localized("Chat/Squad/Joined") &&
+              !fifth->consumer.localized("Chat/Squad/MemberJoined", {"Bobby"}),
+          "Squad membership notices lost their recipient or localized arguments");
   clear({alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()});
   bob->chat("squad-only", 1);
   drain({alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()});
@@ -370,6 +400,9 @@ void squads_and_guilds(const std::filesystem::path& path) {
           "Squad channel or the four-seat limit is incorrect");
   eve->control(client_command::squad_leave);
   drain({alice.get(), bob.get(), eve.get(), dana.get()});
+  require(eve->consumer.localized("Chat/Squad/Left") &&
+              bob->consumer.localized("Chat/Squad/MemberLeft", {"Evelyn"}),
+          "Squad departure did not notify the departing player and squad");
   clear({alice.get(), bob.get(), eve.get(), dana.get()});
   dana->chat("after-leave", 1);
   drain({alice.get(), bob.get(), eve.get(), dana.get()});
@@ -383,11 +416,20 @@ void squads_and_guilds(const std::filesystem::path& path) {
   low.identify(low_token);
   low.control(client_command::guild_create, wire::Writer{}.cstring("TooEarly").cstring("TE").bytes);
   drain({&low});
-  require(!guests.guild(low_token) && low.consumer.has("at least level 25"),
+  require(!guests.guild(low_token) &&
+              low.consumer.localized("Chat/CommandError/MustLevelToCreateGuild", {"25"}),
           "A guest bypassed the guild creation level requirement");
   fifth->control(client_command::guild_create, wire::Writer{}.cstring("Flowers").cstring("FL").bytes);
   fifth->control(client_command::guild_invite, wire::Writer{}.cstring("Bobby").bytes);
   bob->control(client_command::guild_accept);
+  drain({alice.get(), bob.get(), fifth.get()});
+  require(fifth->consumer.localized("Chat/Guild/Created") &&
+              fifth->consumer.localized("Chat/Guild/InviteSent") &&
+              fifth->consumer.localized("Chat/Guild/PlayerJoined", {"Bobby"}) &&
+              bob->consumer.localized("Chat/Guild/Invited", {"Flowers"}) &&
+              bob->consumer.localized("Chat/Guild/Welcome") &&
+              !alice->consumer.localized("Chat/Guild/PlayerJoined", {"Bobby"}),
+          "Guild invitation, membership or scope lost in localized notices");
   clear({alice.get(), bob.get(), fifth.get()});
   bob->chat("guild-only", 2);
   drain({alice.get(), bob.get(), fifth.get()});
@@ -395,12 +437,15 @@ void squads_and_guilds(const std::filesystem::path& path) {
           "Guild chat escaped its persisted membership");
   bob->control(client_command::guild_motd, wire::Writer{}.cstring("denied").bytes);
   drain({bob.get()});
-  require(guests.guild(fifth->identity)->motd.empty(), "A guild member changed the leader-only MOTD");
+  require(guests.guild(fifth->identity)->motd.empty() &&
+              bob->consumer.localized("Chat/CommandError/MustBeLeaderToDoThat"),
+          "A guild member changed the leader-only MOTD or missed the rejection");
   std::string long_motd;
   for (unsigned index = 0; index < 220; ++index) long_motd += "花";
   fifth->control(client_command::guild_motd, wire::Writer{}.cstring(long_motd).bytes);
   drain({fifth.get(), bob.get()});
-  require(guests.guild(fifth->identity)->motd == long_motd,
+  require(guests.guild(fifth->identity)->motd == long_motd &&
+              fifth->consumer.localized("Chat/Guild/MOTDUpdated"),
           "A valid long Unicode MOTD must persist and project without truncation");
   fifth->control(client_command::guild_invite, wire::Writer{}.cstring("Evelyn").bytes);
   eve->control(client_command::guild_accept);
@@ -408,12 +453,20 @@ void squads_and_guilds(const std::filesystem::path& path) {
   require(guests.guild(eve->identity) && guests.guild(eve->identity)->id == guests.guild(fifth->identity)->id,
           "The native guild accept request did not consume its invitation");
   fifth->control(client_command::guild_kick, wire::Writer{}.cstring("Evelyn").bytes);
-  drain({fifth.get(), eve.get()});
-  require(!guests.guild(eve->identity), "The native guild kick request retained its target's membership");
+  drain({fifth.get(), eve.get(), bob.get()});
+  require(!guests.guild(eve->identity) && fifth->consumer.localized("Chat/Guild/Kicked") &&
+              eve->consumer.localized("Chat/Guild/Left") &&
+              bob->consumer.localized("Chat/Guild/PlayerLeft", {"Evelyn"}),
+          "The native guild kick did not remove and notify the member and guild");
   fifth->control(client_command::guild_transfer, wire::Writer{}.cstring("Bobby").bytes);
   fifth->control(client_command::guild_leave);
   drain({bob.get(), fifth.get()});
   const auto guild = guests.guild(bob->identity);
+  require(fifth->consumer.localized("Chat/Guild/LeadershipTransferred") &&
+              bob->consumer.localized("Chat/Guild/NewLeader", {"Bobby"}) &&
+              bob->consumer.localized("Chat/Guild/PlayerLeft", {"Fifth"}) &&
+              fifth->consumer.localized("Chat/Guild/Left"),
+          "Guild leadership transfer and departure lost their native notices");
   require(guild && guild->leader == bob->identity && guild->members.size() == 1 &&
               !guests.guild(fifth->identity),
           "Guild transfer and former-leader leave did not commit atomically");
@@ -442,7 +495,7 @@ void singleton_squads(const std::filesystem::path& path) {
   alice->chat("singleton-is-solo", 1);
   eve->control(client_command::squad_accept);
   drain({alice.get(), eve.get()});
-  require(alice->consumer.has("Not in a squad") && eve->consumer.has("squad no longer exists"),
+  require(alice->consumer.localized("Chat/SquadChannelNotInSquad") && eve->consumer.localized("Chat/Squad/Error/InviteExpired"),
           "The last squad member or an invitation retained a dissolved squad");
   fifth->control(client_command::squad_invite, wire::Writer{}.cstring("Alice").bytes);
   alice->control(client_command::squad_accept);
@@ -476,7 +529,7 @@ void settings_filtering_and_restart(const std::filesystem::path& path) {
             "Native settings did not persist the requested social flags");
     alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
     drain({alice.get(), bob.get()});
-    require(alice->consumer.has("not receiving squad invites") && !bob->consumer.has("invited you"),
+    require(alice->consumer.localized("Chat/CommandError/TargetNotFound") && !bob->consumer.localized("UI/Squad/Invited2", {"Alice"}),
             "Disabled squad invitations still reached their recipient");
     wire::PlayerSettings invitations;
     invitations.receive_squad_invites = true;
@@ -499,6 +552,7 @@ void settings_filtering_and_restart(const std::filesystem::path& path) {
     alice->chat("muted-guild", 2);
     alice->chat("muted-whisper", 3, "Bobby");
     bob->chat("disabled-outgoing-whisper", 3, "Alice");
+    bob->chat("disabled-outgoing-guild", 2);
     eve->chat("unmuted-map", 4);
     eve->chat("unmuted-global", 5);
     drain({alice.get(), bob.get(), eve.get()});
@@ -513,6 +567,9 @@ void settings_filtering_and_restart(const std::filesystem::path& path) {
                 alice->consumer.has("Whisper target is unavailable") &&
                 alice->consumer.ack == alice->sequence && bob->consumer.ack == bob->sequence,
             "Disabled whispers lacked sender feedback, leaked a message or blocked request ACKs");
+    require(bob->consumer.localized("Chat/GuildChannelDisabled") &&
+                !alice->consumer.has("disabled-outgoing-guild"),
+            "Disabled guild chat leaked a message or missed its native feedback");
   }
   {
     // Rebuild the logical session manager so these flags can only come from
@@ -532,9 +589,9 @@ void settings_filtering_and_restart(const std::filesystem::path& path) {
     bob.chat("restored-disabled-outgoing", 3, "Alice");
     drain({&alice, &bob, &eve});
     require(!bob.consumer.has("restored-muted-local") && !bob.consumer.has("restored-muted-guild") &&
-                !bob.consumer.has("restored-muted-whisper") && !bob.consumer.has("invited you") &&
+                !bob.consumer.has("restored-muted-whisper") && !bob.consumer.localized("UI/Squad/Invited2", {"Alice"}) &&
                 bob.consumer.has("Enable whispers in settings") &&
-                alice.consumer.has("not receiving squad invites") &&
+                alice.consumer.localized("Chat/CommandError/TargetNotFound") &&
                 !alice.consumer.has("restored-disabled-outgoing"),
             "Rebuilding logical sessions lost persisted chat filters or invitation preferences");
     wire::PlayerSettings enable;
@@ -701,7 +758,7 @@ void automatic_squads(const std::filesystem::path& path) {
     clear({alice.get(), bob.get()});
     alice->chat("lobby-is-not-a-squad", 1);
     drain({alice.get(), bob.get()});
-    require(!bob->consumer.has("lobby-is-not-a-squad") && alice->consumer.has("Not in a squad"),
+    require(!bob->consumer.has("lobby-is-not-a-squad") && alice->consumer.localized("Chat/SquadChannelNotInSquad"),
             "Automatic squads matched clients before they entered play");
     bob->settings(manual);
     alice->control(client_command::ready, {1});
@@ -710,13 +767,13 @@ void automatic_squads(const std::filesystem::path& path) {
     clear({alice.get(), bob.get()});
     alice->chat("recipient-auto-disabled", 1);
     drain({alice.get(), bob.get()});
-    require(!bob->consumer.has("recipient-auto-disabled") && alice->consumer.has("Not in a squad"),
+    require(!bob->consumer.has("recipient-auto-disabled") && alice->consumer.localized("Chat/SquadChannelNotInSquad"),
             "An automatic sender matched a player whose auto-join setting was disabled");
     alice->settings(manual); bob->settings(automatic);
     clear({alice.get(), bob.get()});
     bob->chat("sender-auto-disabled", 1);
     drain({alice.get(), bob.get()});
-    require(!alice->consumer.has("sender-auto-disabled") && bob->consumer.has("Not in a squad"),
+    require(!alice->consumer.has("sender-auto-disabled") && bob->consumer.localized("Chat/SquadChannelNotInSquad"),
             "Automatic matching ignored the candidate's disabled auto-join setting");
     const auto* alice_player = garden.players().find_account(alice->session.account());
     const auto* bob_player = garden.players().find_account(bob->session.account());
@@ -728,7 +785,7 @@ void automatic_squads(const std::filesystem::path& path) {
     clear({alice.get(), bob.get()});
     alice->chat("outside-auto-range", 1);
     drain({alice.get(), bob.get()});
-    require(!bob->consumer.has("outside-auto-range") && alice->consumer.has("Not in a squad"),
+    require(!bob->consumer.has("outside-auto-range") && alice->consumer.localized("Chat/SquadChannelNotInSquad"),
             "Automatic squad matching exceeded the authoritative 2500-unit radius");
     garden.bodies().find(bob_player->body)->position = {origin.x + 2500, origin.y};
     clear({alice.get(), bob.get()});
@@ -743,7 +800,7 @@ void automatic_squads(const std::filesystem::path& path) {
     bob->chat("cooldown-prevents-rejoin", 1);
     drain({alice.get(), bob.get()});
     require(!bob->consumer.has("after-automatic-leave") &&
-                !alice->consumer.has("cooldown-prevents-rejoin") && bob->consumer.has("Not in a squad"),
+                !alice->consumer.has("cooldown-prevents-rejoin") && bob->consumer.localized("Chat/SquadChannelNotInSquad"),
             "Automatic matching immediately re-added a player after an explicit squad leave");
     auto remote = named(sessions, guests, "Remote");
     router.remember(remote->session.account(), desert);
@@ -756,7 +813,7 @@ void automatic_squads(const std::filesystem::path& path) {
     remote->chat("remote-has-no-auto-squad", 1);
     drain({alice.get(), bob.get(), remote.get()});
     require(!remote->consumer.has("automatic-map-boundary") &&
-                !alice->consumer.has("remote-has-no-auto-squad") && remote->consumer.has("Not in a squad"),
+                !alice->consumer.has("remote-has-no-auto-squad") && remote->consumer.localized("Chat/SquadChannelNotInSquad"),
             "Automatic squads matched flowers belonging to different worlds");
   }
   {
@@ -779,7 +836,7 @@ void automatic_squads(const std::filesystem::path& path) {
     require(alice->consumer.has("four-automatic-seats") && bob->consumer.has("four-automatic-seats") &&
                 eve->consumer.has("four-automatic-seats") && dana->consumer.has("four-automatic-seats") &&
                 !fifth->consumer.has("four-automatic-seats") &&
-                !alice->consumer.has("fifth-has-no-auto-seat") && fifth->consumer.has("Not in a squad"),
+                !alice->consumer.has("fifth-has-no-auto-seat") && fifth->consumer.localized("Chat/SquadChannelNotInSquad"),
             "Automatic squads did not fill exactly four seats before rejecting a fifth flower");
   }
   for (const std::uint32_t peer_level : {21u, 22u}) {
@@ -802,7 +859,7 @@ void automatic_squads(const std::filesystem::path& path) {
     if (peer_level == 22) {
       alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
       drain({alice.get(), bob.get()});
-      require(alice->consumer.has("outside the squad level range") && !bob->consumer.has("invited you"),
+      require(alice->consumer.localized("Chat/CommandError/SquadIncompatibleLevels") && !bob->consumer.localized("UI/Squad/Invited2", {"Alice"}),
               "An explicit squad invite bypassed the local maximum twenty-level difference");
     }
   }
@@ -838,7 +895,7 @@ void configurable_squad_levels(const std::filesystem::path& path) {
       alice->chat("different-levels-rejected", 1);
       drain({alice.get(), bob.get()});
       require(!bob->consumer.has("different-levels-rejected") &&
-                  alice->consumer.has("Not in a squad"),
+                  alice->consumer.localized("Chat/SquadChannelNotInSquad"),
               "Automatic matching must use the configured limit instead of the previous default");
       limit(2);
       clear({alice.get(), bob.get()});
@@ -849,16 +906,16 @@ void configurable_squad_levels(const std::filesystem::path& path) {
     } else {
       alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
       drain({alice.get(), bob.get()});
-      require(bob->consumer.has("invited you"), "Cannot create pending squad invitation");
+      require(bob->consumer.localized("UI/Squad/Invited2", {"Alice"}), "Cannot create pending squad invitation");
       limit(1);
       clear({alice.get(), bob.get()});
       bob->control(client_command::squad_accept);
       drain({alice.get(), bob.get()});
-      require(bob->consumer.has("outside the squad level range"),
+      require(bob->consumer.localized("Chat/Squad/Error/LevelDifference"),
               "Accepting a pending invite must recheck the current administrator policy");
       alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
       drain({alice.get(), bob.get()});
-      require(alice->consumer.has("outside the squad level range"),
+      require(alice->consumer.localized("Chat/CommandError/SquadIncompatibleLevels"),
               "New invitations must use the configured level difference");
       limit(2);
       clear({alice.get(), bob.get()});
@@ -1304,7 +1361,7 @@ void squad_return_capacity_and_maps(const std::filesystem::path& path) {
     garden.step(0.05);
     drain({alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()});
     require(sessions.reward_squad(alice->session.account()).size() == 4 &&
-                sessions.reward_squad(bob->session.account()).empty() && bob->consumer.has("Squad is full"),
+                sessions.reward_squad(bob->session.account()).empty() && bob->consumer.localized("Chat/Squad/Error/Full"),
             "Returning after death must not exceed the original squad's capacity");
   }
   {

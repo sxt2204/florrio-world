@@ -2,6 +2,7 @@
 
 #include "core/math.hpp"
 #include "entity_record.hpp"
+#include "localized_chat.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -28,24 +29,25 @@ struct AssemblerOffer {
 
 struct NpcChat {
   std::uint32_t type{};
-  std::string message;
+  std::string_view key;
   std::uint32_t flower{}, region{};
   std::optional<core::Vec2> position;
+  std::uint32_t line{};
 };
 
 // f2418 sender-name variant1 resolves the original mob name and green NPC style.
 inline std::vector<std::uint8_t> npc_chat_command(const NpcChat& chat) {
-  if ((chat.type != 62 && chat.type != 64 && chat.type != 66 &&
-       chat.type != 75 && chat.type != 84) || chat.message.size() > 512 ||
-      chat.message.find('\0') != std::string::npos ||
+  if ((chat.type != 57 && chat.type != 62 && chat.type != 63 && chat.type != 64 &&
+       chat.type != 66 && chat.type != 75 && chat.type != 84) ||
       (chat.position && (!chat.position->finite() || !chat.region || !chat.flower))) {
     throw std::runtime_error("Invalid native NPC chat");
   }
   Writer writer;
-  writer.varuint(protocol::server_command::chat)
-      .u8(0).varuint(0).varuint(0).cstring(chat.message)
-      .varuint(1).varuint(chat.type).u8(0).cstring("").u32(0)
-      .cstring(chat.message).u8(chat.position ? 1 : 0);
+  writer.varuint(protocol::server_command::chat).u8(0).varuint(0).varuint(1);
+  const std::array<ChatArgument, 1> arguments{chat.line};
+  write_localized_text(writer, chat.key, std::span(arguments).first(chat.type == 57 ? 0 : 1));
+  writer.varuint(1).varuint(chat.type).u8(0).cstring("").u32(0)
+      .cstring("").u8(chat.position ? 1 : 0);
   if (chat.position) {
     writer.f32(static_cast<float>(chat.position->x))
         .f32(static_cast<float>(chat.position->y));

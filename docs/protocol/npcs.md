@@ -36,8 +36,9 @@ Tests execute the actual C++ writer output through the original dispatcher and
 check successive boundaries. Effectful result cases verify native busy/outcome
 state, including the Titan's five-second minimum result animation.
 
-NPC speech uses original chat command76, local channel0 and literal message
-variant0. Sender-name variant1 contains a mob descriptor, which selects the
+NPC speech uses original chat command76, local channel0 and localized message
+variant1. The client selects the translated line using the supplied key and
+integer argument. Sender-name variant1 contains a mob descriptor, which selects the
 original NPC name and green RGB126,239,109. The ordinary optional overhead bubble
 uses world position, native map-region handle and attached NPC entity handle.
 The initial system flag stays false; true selects the native red system style.

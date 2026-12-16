@@ -290,11 +290,15 @@ class Sessions {
                     std::string target = {});
   void chat_command(LogicalSession& state, std::string_view message);
   bool invite_squad(LogicalSession& state, const std::string& target);
+  void join_squad(Squad& squad, LogicalSession& state);
   void accept_squad(LogicalSession& state);
   void match_squad(LogicalSession& state);
   void suspend_squad(const std::string& identity);
   void leave_squad(const std::string& identity);
   void reconcile_squads();
+  void publish_announcements(world::WorldInstance& instance);
+  void announce_craft(const LogicalSession& player, std::uint32_t type, int rarity);
+  std::size_t broadcast_chat(const Bytes& command);
   world::WorldInstance* social_world(const LogicalSession& state) const;
   bool squad_eligible(const LogicalSession& state) const;
   std::vector<std::string> squad_roster(const LogicalSession& state) const;

@@ -481,6 +481,26 @@ void WorldInstance::update_statuses(double dt) {
       }
     }
     if (value.map_object == MapObjectKind::target_dummy) {
+      // Dummies heal each tick. Accumulate the lost health before resetting it.
+      if (value.health < value.max_health || value.npc_next_chat > 0) {
+        auto& chat = dummy_chat_[entity];
+        chat.damage += value.max_health - value.health;
+        constexpr double threshold = 10'000'000'000;
+        if (!chat.next_line && chat.damage >= threshold) {
+          chat.damage -= threshold;
+          chat.next_line = 1;
+          value.npc_next_chat = elapsed_;
+        }
+        if (chat.next_line && elapsed_ + 1e-9 >= value.npc_next_chat) {
+          record("npc-chat", entity, body->life, body->position, 0,
+                 "Chat/TargetDummy/Damaged/" + std::to_string(chat.next_line));
+          value.npc_next_chat += 1;
+          if (++chat.next_line > 4) {
+            chat.next_line = 0;
+            value.npc_next_chat = 0;
+          }
+        }
+      }
       value.health = value.max_health;
       value.knockback = {};
     }

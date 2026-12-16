@@ -1,0 +1,93 @@
+#include "app/session.hpp"
+#include "app/world_router.hpp"
+#include "wire/localized_chat.hpp"
+
+namespace florr::app {
+namespace {
+// Crafting and Hel recordings use this RGB for both kinds of Super announcements.
+constexpr wire::ChatColor announcement_color{43, 255, 163};
+constexpr std::uint32_t spawn_notice_level = 75;
+}  // namespace
+
+void Sessions::announce_craft(const LogicalSession& player, std::uint32_t type, int rarity) {
+  const auto tier = world::rarity_from_client(rarity);
+  if (!tier) return;
+  if (*tier >= world::Rarity::super) {
+    if (router_) {
+      for (const auto& [route, instance] : router_->worlds()) instance->announce_super_craft();
+    } else if (world_) {
+      world_->announce_super_craft();
+    }
+  } else if (type != world::client_petal(world::Petal::square) || *tier < world::Rarity::rare) {
+    return;
+  }
+  const wire::ChatPetal petal{type, world::client_rarity(*tier)};
+  const std::array<wire::ChatArgument, 2> arguments{petal, player.name};
+  const bool named = !player.name.empty();
+  broadcast_chat(wire::localized_notice(named ? "Chat/PetalCraftedNamed" : "Chat/PetalCraftedUnnamed",
+                                         std::span(arguments).first(named ? 2 : 1),
+                                         announcement_color));
+}
+
+void Sessions::publish_announcements(world::WorldInstance& instance) {
+  using Kind = world::ChatEvent::Kind;
+  for (const auto& event : instance.take_chat_events()) {
+    const auto actor = known_accounts_.find(event.actor);
+    const wire::ChatMob mob{world::client_mob(event.mob), world::client_rarity(event.rarity)};
+    if (event.kind == Kind::spawned || event.kind == Kind::summoned) {
+      const std::string_view special = event.kind == Kind::summoned ? "sacrifice" : "";
+      const std::array<wire::ChatArgument, 2> arguments{mob, special};
+      const auto here = wire::localized_notice("Chat/MobSpawnedHere", arguments, announcement_color);
+      const auto elsewhere = wire::localized_notice("Chat/MobSpawnedSomewhere", arguments,
+                                                     announcement_color);
+      for (const auto& [identity, weak] : by_identity_) {
+        const auto recipient = weak.lock();
+        if (!recipient || recipient->connections.empty()) continue;
+        const auto* location = social_world(*recipient);
+        if (!location || location->player_level(recipient->account) < spawn_notice_level) continue;
+        queue_social(*recipient, location == &instance ? here : elsewhere);
+      }
+      continue;
+    }
+    if (event.kind == Kind::defeated) {
+      // Highest individual damage wins attribution. Loot can go to several other squads.
+      std::vector<std::string> names;
+      const auto add_name = [&](const std::string& identity) {
+        const auto player = online(identity);
+        auto name = player ? player->name : guests_.name(identity);
+        if (!name.empty()) names.push_back(std::move(name));
+      };
+      if (actor != known_accounts_.end()) {
+        add_name(actor->second);
+        const auto membership = squad_members_.find(actor->second);
+        if (membership != squad_members_.end()) {
+          const auto& squad = squads_.at(membership->second);
+          if (squad.world == &instance) {
+            for (const auto& member : squad.members) {
+              if (member != actor->second) add_name(member);
+            }
+          }
+        }
+      }
+      std::vector<wire::ChatArgument> arguments{mob, static_cast<std::int32_t>(names.size())};
+      for (const auto& name : names) arguments.emplace_back(name);
+      broadcast_chat(wire::localized_notice("Chat/MobDefeated", arguments, announcement_color));
+      continue;
+    }
+    const auto target = known_accounts_.find(event.target);
+    if (target == known_accounts_.end()) continue;
+    const auto recipient = online(target->second);
+    if (!recipient) continue;
+    if (event.kind == Kind::damage_done) {
+      queue_social(*recipient, wire::localized_notice("Chat/DamageDone/Self", {event.damage, mob}));
+      continue;
+    }
+    const auto source = actor != known_accounts_.end() ? online(actor->second) : nullptr;
+    const auto name = source && !source->name.empty() ? source->name
+                      : event.mob == world::Mob::titan ? "Titan" : "Guest";
+    queue_social(*recipient, wire::localized_notice(
+        event.kind == Kind::revived ? "Chat/Revived" : "Chat/Marked", {name}));
+  }
+}
+
+}  // namespace florr::app
