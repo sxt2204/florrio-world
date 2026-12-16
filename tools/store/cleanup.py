@@ -1,6 +1,7 @@
 """Preview or archive expired World host records with the server stopped."""
 
 import argparse
+from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -65,6 +66,20 @@ def backup(db, path):
     print(f"Backup  {destination}")
 
 
+def foreign_key_violations(db):
+    # Compare (child, rowid, parent, constraint), including multiplicity:
+    # SQLite reports a null rowid for every violation in a WITHOUT ROWID table.
+    return Counter(db.execute("PRAGMA foreign_key_check"))
+
+
+def describe_violations(violations):
+    counts = Counter()
+    for (child, _, parent, constraint), count in violations.items():
+        counts[child, parent, constraint] += count
+    return ", ".join(f"{child} -> {parent} (fk {constraint}): {count}"
+                     for (child, parent, constraint), count in sorted(counts.items()))
+
+
 def clean(db, path, apply):
     db.execute("PRAGMA foreign_keys=ON")
     if apply:
@@ -78,6 +93,9 @@ def clean(db, path, apply):
 
     rules = candidates(db)
     print(f"{'Apply' if apply else 'Preview'}  {path}")
+    before = foreign_key_violations(db)
+    if before:
+        print(f"Existing foreign key violations: {describe_violations(before)}", file=sys.stderr)
     total = 0
     for table, where in rules.items():
         count = db.execute(f"SELECT count(*) FROM {table} WHERE {where}").fetchone()[0]
@@ -101,9 +119,13 @@ def clean(db, path, apply):
         for table, where in rules.items():
             db.execute(f"DELETE FROM {table} WHERE {where}")
         db.execute(guard[0])
-        if db.execute("PRAGMA foreign_key_check").fetchone():
-            raise ValueError("foreign key check failed")
+        after = foreign_key_violations(db)
+        added = after - before
+        if added:
+            raise ValueError(f"new foreign key violations: {describe_violations(added)}")
     print("Cleanup committed")
+    if after:
+        print(f"Remaining foreign key violations: {describe_violations(after)}", file=sys.stderr)
     db.execute("VACUUM")
 
 

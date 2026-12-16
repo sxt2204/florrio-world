@@ -25,7 +25,7 @@ class CleanupTest(unittest.TestCase):
                 CREATE TRIGGER pickup_operations_immutable_delete BEFORE DELETE ON pickup_operations
                     BEGIN SELECT RAISE(ABORT,'immutable'); END;
                 CREATE TABLE pickup_outbox(operation_id INTEGER PRIMARY KEY
-                    REFERENCES pickup_operations(id), delivered INTEGER);
+                    REFERENCES pickup_operations(id) DEFERRABLE INITIALLY DEFERRED, delivered INTEGER);
                 INSERT INTO pickup_operations VALUES
                     (1,'{epoch}:1:drop:1'), (2,'{epoch}:1:drop:2'), (3,'manual');
                 INSERT INTO pickup_outbox VALUES(1,1),(2,0),(3,1);
@@ -84,6 +84,45 @@ class CleanupTest(unittest.TestCase):
                        "BEGIN SELECT RAISE(ABORT,'fixture failure'); END")
         self.assertIn("fixture failure", self.cleanup("--apply", success=False).stderr)
         self.check_original(self.path)
+
+    def test_existing_orphans_do_not_block_cleanup(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                PRAGMA foreign_keys=OFF;
+                ALTER TABLE profiles ADD COLUMN account TEXT;
+                CREATE UNIQUE INDEX profile_accounts ON profiles(account);
+                CREATE TABLE bug_rewards(bug_id INTEGER PRIMARY KEY,
+                    administrator TEXT REFERENCES profiles(account));
+                INSERT INTO bug_rewards VALUES(179,'missing'),(207,'missing');
+                INSERT INTO pickup_outbox VALUES(99,1);
+            """)
+        preview = self.cleanup()
+        self.assertIn("pickup_outbox -> pickup_operations (fk 0): 1", preview.stderr)
+        result = self.cleanup("--apply")
+        self.assertIn("Remaining foreign key violations: bug_rewards -> profiles (fk 0): 2",
+                      result.stderr)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT * FROM pickup_outbox").fetchall(), [(2, 0)])
+            self.assertEqual(db.execute("SELECT * FROM bug_rewards ORDER BY bug_id").fetchall(),
+                             [(179, "missing"), (207, "missing")])
+            self.assertEqual(db.execute("SELECT experience FROM profiles").fetchone(), (1234,))
+
+    def test_new_violation_rolls_back_even_when_total_is_unchanged(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                PRAGMA foreign_keys=OFF;
+                INSERT INTO pickup_outbox VALUES(98,1);
+                CREATE TRIGGER replace_orphan AFTER DELETE ON inventory BEGIN
+                    INSERT INTO pickup_outbox VALUES(99,0);
+                END;
+            """)
+        # The deferred constraint lets the cleanup check see the replacement before commit.
+        result = self.cleanup("--apply", success=False)
+        self.assertIn("new foreign key violations", result.stderr)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(),
+                             [("pickup_outbox", 98, "pickup_operations", 0)])
+            self.assertEqual(db.execute("SELECT count(*) FROM pickup_operations").fetchone(), (3,))
 
 
 if __name__ == "__main__":
