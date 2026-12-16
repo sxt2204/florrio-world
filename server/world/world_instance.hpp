@@ -211,8 +211,15 @@ class WorldInstance {
   [[nodiscard]] PlayerStats player_stats(core::LifeId life) const;
   [[nodiscard]] int absorb_charges(core::LifeId life) const;
   void set_combat_rules(const CombatRules& rules);
-  using DefeatBatch = std::function<bool(std::span<const MobDefeat>)>;
-  using PickupBatch = std::function<std::vector<bool>(std::span<const PickupRequest>)>;
+  // nullopt keeps this batch in flight. Poll with the same defeat prefix or
+  // an empty pickup span (drop pointers are valid only during submission).
+  using DefeatBatch = std::function<std::optional<bool>(std::span<const MobDefeat>)>;
+  using PickupBatch = std::function<std::optional<std::vector<bool>>(std::span<const PickupRequest>)>;
+  [[nodiscard]] bool rewards_pending() const {
+    return !pending_mob_defeats_.empty() || !pending_pickups_.empty();
+  }
+  // At shutdown the writer has drained and new batches execute inline.
+  void finish_rewards();
   void set_reward_batches(DefeatBatch defeats, PickupBatch pickups) {
     defeat_batch_ = std::move(defeats);
     pickup_batch_ = std::move(pickups);
@@ -521,6 +528,7 @@ class WorldInstance {
   void commit_mob_defeats();
   void update_drops(double dt);
   void collect_drops();
+  void commit_pickups();
   void update_spawn_areas();
   void update_checkpoints();
   void update_pyramid();
@@ -650,6 +658,16 @@ class WorldInstance {
   DropMultiplierHandler drop_multiplier_handler_;
   BaseDropMultiplierHandler base_drop_multiplier_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;
+  std::vector<MobDefeat> submitted_defeats_;
+  struct PendingPickup {
+    DroppedItem drop;
+    core::AccountId account;
+    core::LifeId life;
+    core::EntityId body;
+  };
+  std::deque<PendingPickup> pending_pickups_;
+  std::set<core::EntityId> reserved_drops_;
+  std::size_t submitted_pickups_{};
   double next_defeat_commit_{};
   std::string drop_epoch_;
   std::uint64_t drop_sequence_{};

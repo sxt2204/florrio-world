@@ -4,14 +4,21 @@
 
 namespace florr::app {
 namespace {
-// Crafting and Hel recordings use this RGB for both kinds of Super announcements.
-constexpr wire::ChatColor announcement_color{43, 255, 163};
+// Colors/<rarity> in 52618cae/embedded/i18n/base.txt, indexed by client rarity.
+constexpr std::array<wire::ChatColor, world::rarity_count> rarity_colors{{
+    {0x7e, 0xef, 0x6d}, {0xff, 0xe6, 0x5d}, {0x4d, 0x52, 0xe3}, {0x86, 0x1f, 0xde},
+    {0xde, 0x1f, 0x1f}, {0x1f, 0xdb, 0xde}, {0xff, 0x2b, 0x75}, {0x2b, 0xff, 0xa3},
+    {0xee, 0xee, 0xee}, {0x55, 0x55, 0x55},
+}};
+constexpr wire::ChatColor damage_color{0x66, 0x66, 0xff};
+constexpr auto defeat_color = rarity_colors[world::client_rarity(world::Rarity::super)];
 constexpr std::uint32_t spawn_notice_level = 75;
 }  // namespace
 
-void Sessions::announce_craft(const LogicalSession& player, std::uint32_t type, int rarity) {
+void Sessions::announce_craft(const LogicalSession& player, std::uint32_t type, int rarity,
+                              std::uint32_t produced) {
   const auto tier = world::rarity_from_client(rarity);
-  if (!tier) return;
+  if (!tier || !produced) return;
   if (*tier >= world::Rarity::super) {
     if (router_) {
       for (const auto& [route, instance] : router_->worlds()) instance->announce_super_craft();
@@ -24,9 +31,9 @@ void Sessions::announce_craft(const LogicalSession& player, std::uint32_t type, 
   const wire::ChatPetal petal{type, world::client_rarity(*tier)};
   const std::array<wire::ChatArgument, 2> arguments{petal, player.name};
   const bool named = !player.name.empty();
-  broadcast_chat(wire::localized_notice(named ? "Chat/PetalCraftedNamed" : "Chat/PetalCraftedUnnamed",
-                                         std::span(arguments).first(named ? 2 : 1),
-                                         announcement_color));
+  const auto key = named ? "Chat/PetalCraftedNamed" : "Chat/PetalCraftedUnnamed";
+  broadcast_chat(wire::localized_notice(key, std::span(arguments).first(named ? 2 : 1),
+                                         rarity_colors[petal.rarity]), produced);
 }
 
 void Sessions::publish_announcements(world::WorldInstance& instance) {
@@ -37,9 +44,9 @@ void Sessions::publish_announcements(world::WorldInstance& instance) {
     if (event.kind == Kind::spawned || event.kind == Kind::summoned) {
       const std::string_view special = event.kind == Kind::summoned ? "sacrifice" : "";
       const std::array<wire::ChatArgument, 2> arguments{mob, special};
-      const auto here = wire::localized_notice("Chat/MobSpawnedHere", arguments, announcement_color);
-      const auto elsewhere = wire::localized_notice("Chat/MobSpawnedSomewhere", arguments,
-                                                     announcement_color);
+      const auto color = rarity_colors[mob.rarity];
+      const auto here = wire::localized_notice("Chat/MobSpawnedHere", arguments, color);
+      const auto elsewhere = wire::localized_notice("Chat/MobSpawnedSomewhere", arguments, color);
       for (const auto& [identity, weak] : by_identity_) {
         const auto recipient = weak.lock();
         if (!recipient || recipient->connections.empty()) continue;
@@ -71,7 +78,7 @@ void Sessions::publish_announcements(world::WorldInstance& instance) {
       }
       std::vector<wire::ChatArgument> arguments{mob, static_cast<std::int32_t>(names.size())};
       for (const auto& name : names) arguments.emplace_back(name);
-      broadcast_chat(wire::localized_notice("Chat/MobDefeated", arguments, announcement_color));
+      broadcast_chat(wire::localized_notice("Chat/MobDefeated", arguments, defeat_color));
       continue;
     }
     const auto target = known_accounts_.find(event.target);
@@ -79,7 +86,8 @@ void Sessions::publish_announcements(world::WorldInstance& instance) {
     const auto recipient = online(target->second);
     if (!recipient) continue;
     if (event.kind == Kind::damage_done) {
-      queue_social(*recipient, wire::localized_notice("Chat/DamageDone/Self", {event.damage, mob}));
+      const std::array<wire::ChatArgument, 2> arguments{event.damage, mob};
+      queue_social(*recipient, wire::localized_notice("Chat/DamageDone/Self", arguments, damage_color));
       continue;
     }
     const auto source = actor != known_accounts_.end() ? online(actor->second) : nullptr;

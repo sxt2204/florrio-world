@@ -14,6 +14,7 @@
 #include <chrono>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -61,7 +62,11 @@ struct LogicalSession {
   std::string identity, connection_token, name;
   // Social delivery belongs to the logical group, independently of the socket
   // which accepted the request. Embedded snapshot commands survive pool handoff.
-  std::deque<Bytes> social_outbox;
+  struct SocialMessage {
+    Bytes command;
+    std::uint32_t remaining;
+  };
+  std::deque<SocialMessage> social_outbox;
   std::map<std::uint32_t, Bytes> social_projection;
   std::map<std::uint32_t, std::string> guild_tag_projection;
   std::uint32_t guild_handle{}, squad_handle{};
@@ -222,6 +227,9 @@ class Sessions {
   // Called by the world's pickup phase. SQLite commits before the world removes
   // a drop or emits its pickup event.
   bool commit_checkpoint(core::AccountId account, const world::CheckpointProgress& progress);
+  using RewardTask = std::function<void(store::Guests&)>;
+  using RewardExecutor = std::function<void(RewardTask)>;
+  void set_reward_executor(RewardExecutor executor) { reward_executor_ = std::move(executor); }
   void configure_rewards(world::WorldInstance& instance);
   void prepare_squads();
   void publish(std::span<Publication> batch);
@@ -237,8 +245,10 @@ class Sessions {
  private:
   friend class Session;
   std::map<core::AccountId, std::vector<core::AccountId>> squad_snapshot_;
-  std::vector<bool> commit_pickups(std::span<const world::PickupRequest> requests);
-  bool commit_defeats(std::span<const world::MobDefeat> defeats);
+  RewardExecutor reward_executor_;
+  std::vector<store::PickupClaim> pickup_claims(std::span<const world::PickupRequest> requests);
+  std::vector<store::DefeatReward> defeat_rewards(std::span<const world::MobDefeat> defeats);
+  void refresh_levels(std::span<const world::MobDefeat> defeats);
   store::Guests& guests_;
   store::Guests& rewards_;
   std::string rules_version_;
@@ -282,7 +292,7 @@ class Sessions {
   std::uint64_t next_squad_{1};
   std::shared_ptr<LogicalSession> online(const std::string& identity) const;
   std::optional<std::string> social_target(std::string_view target) const;
-  void queue_social(LogicalSession& state, Bytes command);
+  void queue_social(LogicalSession& state, Bytes command, std::uint32_t copies = 1);
   void social_notice(LogicalSession& state, std::string_view message);
   void receive_social(LogicalSession& state, std::uint32_t command,
                       std::span<const std::uint8_t> payload);
@@ -297,8 +307,9 @@ class Sessions {
   void leave_squad(const std::string& identity);
   void reconcile_squads();
   void publish_announcements(world::WorldInstance& instance);
-  void announce_craft(const LogicalSession& player, std::uint32_t type, int rarity);
-  std::size_t broadcast_chat(const Bytes& command);
+  void announce_craft(const LogicalSession& player, std::uint32_t type, int rarity,
+                      std::uint32_t produced);
+  std::size_t broadcast_chat(const Bytes& command, std::uint32_t copies = 1);
   world::WorldInstance* social_world(const LogicalSession& state) const;
   bool squad_eligible(const LogicalSession& state) const;
   std::vector<std::string> squad_roster(const LogicalSession& state) const;

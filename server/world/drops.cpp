@@ -9,20 +9,32 @@
 
 namespace florr::world {
 
+void WorldInstance::finish_rewards() {
+  next_defeat_commit_ = 0;
+  commit_mob_defeats();
+  commit_pickups();
+}
+
 void WorldInstance::commit_mob_defeats() {
   if ((!mob_defeat_handler_ && !defeat_batch_) || elapsed_ < next_defeat_commit_) {
     return;
   }
   while (!pending_mob_defeats_.empty()) {
     if (defeat_batch_) {
-      const auto count = std::min<std::size_t>(128, pending_mob_defeats_.size());
-      const auto end = pending_mob_defeats_.begin() + static_cast<std::ptrdiff_t>(count);
-      const std::vector<MobDefeat> batch(pending_mob_defeats_.begin(), end);
-      if (!external_call([&] { return defeat_batch_(batch); })) {
+      if (submitted_defeats_.empty()) {
+        const auto count = std::min<std::size_t>(128, pending_mob_defeats_.size());
+        const auto end = pending_mob_defeats_.begin() + static_cast<std::ptrdiff_t>(count);
+        submitted_defeats_.assign(pending_mob_defeats_.begin(), end);
+      }
+      const auto committed = external_call([&] { return defeat_batch_(submitted_defeats_); });
+      if (!committed) return;
+      const auto count = static_cast<std::ptrdiff_t>(submitted_defeats_.size());
+      submitted_defeats_.clear();
+      if (!*committed) {
         next_defeat_commit_ = elapsed_ + 0.5;
         return;
       }
-      pending_mob_defeats_.erase(pending_mob_defeats_.begin(), end);
+      pending_mob_defeats_.erase(pending_mob_defeats_.begin(), pending_mob_defeats_.begin() + count);
       continue;
     }
     if (!external_call([&] { return mob_defeat_handler_(pending_mob_defeats_.front()); })) {
@@ -106,43 +118,10 @@ void WorldInstance::update_drops(double dt) {
 
 void WorldInstance::collect_drops() {
   std::vector<core::EntityId> collected;
-  std::vector<PickupRequest> requests;
-  const auto flush = [&] {
-    if (requests.empty()) {
-      return;
-    }
-    std::vector<bool> results;
-    try {
-      results = external_call([&] {
-        if (pickup_batch_) {
-          return pickup_batch_(requests);
-        }
-        const auto& request = requests.front();
-        return std::vector<bool>{pickup_handler_(request.account, *request.drop)};
-      });
-    } catch (const std::exception&) {
-      // An unconfirmed transaction must leave the original drop available for retry.
-    }
-    for (std::size_t i = 0; i < requests.size(); ++i) {
-      const auto [account, item] = requests[i];
-      const auto& drop = *item;
-      const auto& player = players_.records().at(account);
-      if (i < results.size() && results[i]) {
-        record("pickup", drop.entity, player.life, drop.position, static_cast<double>(drop.count),
-               drop.key, player.body, account, player.life);
-        collected.push_back(drop.entity);
-      } else if (auto* value = profile(drop.entity)) {
-        value->next_action_time = elapsed_ + 0.5;
-        record("pickup-pending", drop.entity, player.life, drop.position, 0,
-               "commit-not-successful", player.body, account, player.life);
-      }
-    }
-    requests.clear();
-  };
   for (auto& drop : drops_) {
+    if (drop.pickup_attempted && reserved_drops_.contains(drop.entity)) continue;
     auto* value = profile(drop.entity);
     if (value && value->lifetime > 0 && elapsed_ >= value->lifetime) {
-      flush();
       collected.push_back(drop.entity);
       continue;
     }
@@ -179,18 +158,62 @@ void WorldInstance::collect_drops() {
         continue;
       }
       drop.pickup_attempted = true;
-      requests.push_back({account, &drop});
-      if (!pickup_batch_ || requests.size() == 128) {
-        flush();
-      }
+      // Preserve eligibility at contact even when a previous WAL sync spans
+      // multiple ticks. The collector can leave and drops_ can reallocate.
+      pending_pickups_.push_back({drop, account, player.life, player.body});
+      reserved_drops_.insert(drop.entity);
       // Account ordering only arbitrates contenders in the same simulation
       // tick. Durable uniqueness is enforced by the transaction handler.
       break;
     }
   }
-  flush();
   for (const auto entity : collected) {
     erase_entity(entity);
+  }
+  commit_pickups();
+}
+
+void WorldInstance::commit_pickups() {
+  std::vector<PickupRequest> requests;
+  while (!pending_pickups_.empty()) {
+    requests.clear();
+    if (!submitted_pickups_) {
+      submitted_pickups_ = pickup_batch_ ? std::min<std::size_t>(128, pending_pickups_.size()) : 1;
+      requests.reserve(submitted_pickups_);
+      for (std::size_t i = 0; i < submitted_pickups_; ++i) {
+        const auto& pickup = pending_pickups_[i];
+        requests.push_back({pickup.account, &pickup.drop});
+      }
+    }
+    std::optional<std::vector<bool>> results;
+    try {
+      results = external_call([&]() -> std::optional<std::vector<bool>> {
+        if (pickup_batch_) return pickup_batch_(requests);
+        const auto& request = requests.front();
+        return std::vector<bool>{pickup_handler_(request.account, *request.drop)};
+      });
+    } catch (const std::exception&) {
+      // An unconfirmed transaction must leave the original drop available for retry.
+      results.emplace();
+    }
+    if (!results) break;
+    for (std::size_t i = 0; i < submitted_pickups_; ++i) {
+      const auto& [drop, account, life, body] = pending_pickups_.front();
+      if (auto* value = profile(drop.entity)) {
+        if (i < results->size() && (*results)[i]) {
+          record("pickup", drop.entity, life, drop.position, static_cast<double>(drop.count),
+                 drop.key, body, account, life);
+          erase_entity(drop.entity);
+        } else {
+          value->next_action_time = elapsed_ + 0.5;
+          record("pickup-pending", drop.entity, life, drop.position, 0,
+                 "commit-not-successful", body, account, life);
+        }
+      }
+      reserved_drops_.erase(drop.entity);
+      pending_pickups_.pop_front();
+    }
+    submitted_pickups_ = 0;
   }
 }
 

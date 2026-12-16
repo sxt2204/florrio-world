@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <deque>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -159,7 +160,11 @@ struct Client {
           notice.second.push_back(std::to_string(type) + "/" + std::to_string(reader.u8()));
         }
       }
-      (void)reader.take(3);
+      const auto color = reader.take(3);
+      if (notice.first == wire::chat_key_id("Chat/DamageDone/Self")) {
+        require(std::ranges::equal(color, wire::ChatColor{0x66, 0x66, 0xff}),
+                "Personal damage must use #6666ff");
+      }
     } else if (command == server_command::hit_flash) {
       const auto handle = reader.u32();
       const auto amount = reader.u8();
@@ -2444,6 +2449,107 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
           "Physical recovery changed life ownership or duplicated an already committed pickup");
 }
 
+void slow_reward_writer(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  auto writer = guests.open_reward_writer();
+  w::WorldInstance world(core::WorldInstanceId(41), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  // Hold submitted work until explicitly released, including across new deaths.
+  std::deque<app::Sessions::RewardTask> queue;
+  sessions.set_reward_executor([&](auto task) { queue.push_back(std::move(task)); });
+  sessions.configure_rewards(world);
+  Client client(sessions);
+  client.identify();
+  client.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, client);
+  const auto player = sole_player(world);
+  const auto position = world.bodies().find(player.body)->position;
+  const auto drop = world.spawn_drop(w::Petal::basic, w::Rarity::rare, position, player.life);
+  for (int i = 0; i < 7; ++i) world.step(.05);
+  const auto defeat = [&] {
+    const auto point = world.bodies().find(player.body)->position + core::Vec2{45, 0};
+    const auto rock = world.spawn_mob_from_catalog(w::Mob::rock, w::Rarity::common, point);
+    world.profile(rock)->health = world.profile(rock)->max_health = 1;
+    world.profile(rock)->damage = 0;
+    world.step(.05);
+    require(!world.profile(rock), "Expected a credited rock defeat");
+  };
+  defeat();
+  defeat();
+  require(queue.size() == 2 && world.rewards_pending() && world.profile(drop) &&
+              guests.pickup_count() == 0 && guests.experience(client.identity) == 0,
+          "Slow commits must keep the original batch and let simulation advance");
+  const auto finish = [&] {
+    require(!queue.empty(), "Missing deferred reward transaction");
+    queue.front()(*writer);
+    queue.pop_front();
+  };
+  finish();
+  finish();
+  world.step(.05);
+  require(!world.profile(drop) && guests.pickup_count() == 1 &&
+              guests.experience(client.identity) == 1 && queue.size() == 1,
+          "A completed defeat must retire only the submitted prefix");
+  finish();
+  world.step(.05);
+  require(!world.rewards_pending() && queue.empty() && guests.experience(client.identity) == 2 &&
+              std::ranges::count_if(world.events(), [&](const auto& event) {
+                return event.type == "pickup" && event.entity == drop && event.life == player.life;
+              }) == 1,
+          "Deferred rewards must settle once for the original collector");
+
+  client.publish(false);
+  const auto rock_drops = world.drops();
+  for (const auto& loot : rock_drops) world.erase_entity(loot.entity);
+  const auto retry = world.spawn_drop(w::Petal::basic, w::Rarity::epic,
+                                      world.bodies().find(player.body)->position, player.life);
+  for (int i = 0; i < 7; ++i) world.step(.05);
+  sqlite3* blocker{};
+  require(sqlite3_open(path.string().c_str(), &blocker) == SQLITE_OK &&
+              sqlite3_exec(blocker, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK,
+          "Cannot hold a competing writer during a deferred claim");
+  finish();
+  client.receipt(client.tick);
+  world.step(.05);
+  sqlite3_close(blocker);
+  require(world.profile(retry) && guests.pickup_count() == 1 &&
+              guests.pending_pickups(client.identity).size() == 1,
+          "A busy writer must preserve both the claim and the earlier pending receipt");
+  client.receipt(client.tick);
+  require(guests.pending_pickups(client.identity).empty(), "A deferred receipt must retry");
+  for (int i = 0; i < 12; ++i) world.step(.05);
+  finish();
+  world.step(.05);
+  require(!world.profile(retry) && queue.empty() && guests.pickup_count() == 2,
+          "A failed deferred claim must become collectible again");
+
+  const auto contact = world.bodies().find(player.body)->position;
+  const auto first = world.spawn_drop(w::Petal::basic, w::Rarity::rare, contact);
+  for (int i = 0; i < 7; ++i) world.step(.05);
+  const auto second = world.spawn_drop(w::Petal::basic, w::Rarity::rare, contact);
+  for (int i = 0; i < 7; ++i) world.step(.05);
+  require(queue.size() == 1 && world.profile(first) && world.profile(second),
+          "Only one pickup batch per map may be in flight");
+  world.bodies().find(player.body)->position += core::Vec2{500, 0};
+  finish();
+  world.step(.05);
+  finish();
+  world.step(.05);
+  require(!world.profile(first) && !world.profile(second) && guests.pickup_count() == 4 &&
+              !world.rewards_pending() && queue.empty(),
+          "Leaving pickup range during a slow commit must preserve later contact claims");
+
+  defeat();
+  defeat();
+  finish();
+  sessions.set_reward_executor([&](auto task) { task(*writer); });
+  world.finish_rewards();
+  require(!world.rewards_pending() && guests.experience(client.identity) == 4,
+          "Stopping between ticks must also commit rewards queued behind the last write");
+}
+
 void delayed_pickup_receipts(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(31), garden(), 37, content_catalog());
@@ -2755,6 +2861,19 @@ void equipment_lifecycle(const std::filesystem::path& path) {
                 client.inventory[483] == partial[3] + complete[3] &&
                 guests.equipment(identity).back() == florr::store::EquipmentEntry{5, 5, 0},
             "Craft-all must spend only the selected rarity and preserve equipment");
+    require(guests.pickup(identity, "square-batch", 4, 1, 250).committed,
+            "Cannot seed batch Square materials");
+    const auto squares = wire::Writer{}.varuint(250).varuint(250).varuint(4).u8(1).bytes;
+    client.send(requests({{11, client_command::craft, squares}}));
+    const auto produced = client.craft_results.back()[3];
+    client.send(requests({{11, client_command::craft, squares}}));
+    for (int tick = 0; tick < 3; ++tick) advance(world, client);
+    require(client.craft_results.size() == 4 &&
+                std::ranges::count_if(client.localized_notices, [](const auto& notice) {
+                  return notice.first == wire::chat_key_id("Chat/PetalCraftedUnnamed") &&
+                         notice.second == std::vector<std::string>{"4/2"};
+                }) == produced,
+            "Craft-all must announce each successful Square once, including after a retry");
   }
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(14), garden(), 47, content_catalog());
@@ -3632,6 +3751,7 @@ int main() {
     replacement_pickup_resume(database, identity);
     std::string bonus_identity;
     replacement_pickup_resume(temporary.path / "bonus-pickup.sqlite", bonus_identity, 3);
+    slow_reward_writer(temporary.path / "slow-rewards.sqlite");
     delayed_pickup_receipts(temporary.path / "delayed-pickup.sqlite");
     drop_merge_projection(temporary.path / "drop-merge.sqlite");
     projection_arrivals(temporary.path / "projection-arrivals.sqlite");

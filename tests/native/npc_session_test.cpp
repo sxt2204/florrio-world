@@ -112,10 +112,21 @@ struct Client {
     require(decoded.size() == 3, "NPC hello must retain all native account bootstrap frames");
   }
   void tick() { consume(session.tick()); }
+  std::size_t snapshot_command_count(const Bytes& record) const {
+    std::size_t matches{};
+    for (const auto& frame : decoded) {
+      auto remaining = std::span(frame);
+      while (!remaining.empty()) {
+        const auto found = std::ranges::search(remaining, record);
+        if (found.empty()) break;
+        ++matches;
+        remaining = std::span(found.end(), remaining.end());
+      }
+    }
+    return matches;
+  }
   bool has_snapshot_command(const Bytes& record) const {
-    return std::ranges::any_of(decoded, [&](const auto& frame) {
-      return std::search(frame.begin(), frame.end(), record.begin(), record.end()) != frame.end();
-    });
+    return snapshot_command_count(record) != 0;
   }
   bool has_reliable_command(const Bytes& record) const {
     return std::ranges::any_of(decoded, [&](const auto& frame) {
@@ -294,9 +305,36 @@ void assembler_requests(const std::filesystem::path& path) {
           "Assembler must allow another immediate operation");
 }
 
-Bytes craft_notice(std::uint32_t type, std::uint32_t rarity) {
+Bytes craft_notice(std::uint32_t type, std::uint32_t rarity, wire::ChatColor color) {
   const std::array<wire::ChatArgument, 1> args{wire::ChatPetal{type, rarity}};
-  return wire::localized_notice("Chat/PetalCraftedUnnamed", args, {43, 255, 163});
+  return wire::localized_notice("Chat/PetalCraftedUnnamed", args, color);
+}
+
+void batch_announcements(const std::filesystem::path& path) {
+  Fixture fixture(path, "factory");
+  fixture.world.spawn_npc(world::MapObjectKind::assembler, world::Rarity::super, {600, 512}, 8);
+  require(fixture.guests.pickup(fixture.account, "batch", 77, 7, 10).committed,
+          "Cannot seed Super Assembler batch");
+  fixture.enter();
+  Client observer(fixture.sessions);
+  observer.hello(fixture.guests.identify("").token);
+  observer.send(request(1, cc::ready, {1}));
+  fixture.advance();
+  observer.tick();
+  // Recipe 8 produces 15 Rocks per operation. The total exceeds the 128-entry outbox.
+  const auto batch = request(2, cc::assemble, {8, 7, 10});
+  fixture.client.send(batch);
+  fixture.client.send(batch);
+  const auto notice = craft_notice(3, 7, {0x2b, 0xff, 0xa3});
+  std::size_t own{}, remote{};
+  for (int tick = 0; tick < 6; ++tick) {
+    fixture.advance();
+    observer.tick();
+    own += fixture.client.snapshot_command_count(notice);
+    remote += observer.snapshot_command_count(notice);
+  }
+  require(own == 150 && remote == 150,
+          "Every Super output must reach both clients once across multiple snapshots");
 }
 
 void square_announcement(const std::filesystem::path& path) {
@@ -308,11 +346,12 @@ void square_announcement(const std::filesystem::path& path) {
   const auto craft = request(2, cc::oracle_craft, descriptor(4, 1));
   fixture.client.send(craft);
   fixture.advance();
-  require(fixture.client.has_snapshot_command(craft_notice(4, 2)),
+  const auto notice = craft_notice(4, 2, {0x4d, 0x52, 0xe3});
+  require(fixture.client.has_snapshot_command(notice),
           "An Uncommon to Rare Square craft must announce the resulting rarity");
   fixture.client.send(craft);
   fixture.advance();
-  require(!fixture.client.has_snapshot_command(craft_notice(4, 2)),
+  require(!fixture.client.has_snapshot_command(notice),
           "A repeated craft request must not announce twice");
 }
 
@@ -328,7 +367,7 @@ void forge_requests(const std::filesystem::path& path) {
   fixture.advance();
   require(count(fixture.guests, fixture.account, 5, 9) == 1 &&
               count(fixture.guests, fixture.account, 5, 7) == 0 &&
-              fixture.client.has_snapshot_command(craft_notice(5, 9)),
+              fixture.client.has_snapshot_command(craft_notice(5, 9, {0x55, 0x55, 0x55})),
           "Delayed native Titan command must forge once after its anti-ping delay");
   require(fixture.guests.pickup(fixture.account, "cancel-supers", 6, 7, 5).committed,
           "Cannot seed cancelled Titan attempt");
@@ -338,7 +377,7 @@ void forge_requests(const std::filesystem::path& path) {
   fixture.advance();
   require(count(fixture.guests, fixture.account, 6, 9) == 0 &&
               count(fixture.guests, fixture.account, 6, 7) == 5 &&
-              !fixture.client.has_snapshot_command(craft_notice(6, 9)),
+              !fixture.client.has_snapshot_command(craft_notice(6, 9, {0x55, 0x55, 0x55})),
           "Moving out of range during the anti-ping delay must cancel without spending");
   fixture.move({700, 512});
   fixture.client.send(request(4, 59, descriptor(6, 7)));
@@ -436,13 +475,14 @@ void cross_map_announcement(const std::filesystem::path& path) {
   garden.enqueue_level(client.session.account(), 75);
   router.step(.05);
   client.tick();
-  desert->spawn_mob_from_catalog(world::Mob::ant_baby, world::Rarity::super, {2048, 2048});
+  desert->spawn_mob_from_catalog(world::Mob::ant_baby, world::Rarity::eternal, {2048, 2048});
   const std::array<wire::ChatArgument, 2> args{
-      wire::ChatMob{world::client_mob(world::Mob::ant_baby), 7}, ""};
-  const auto remote = wire::localized_notice("Chat/MobSpawnedSomewhere", args, {43, 255, 163});
+      wire::ChatMob{world::client_mob(world::Mob::ant_baby), 8}, ""};
+  const wire::ChatColor eternal{0xee, 0xee, 0xee};
+  const auto remote = wire::localized_notice("Chat/MobSpawnedSomewhere", args, eternal);
   client.tick();
   require(client.has_snapshot_command(remote) &&
-              !client.has_snapshot_command(wire::localized_notice("Chat/MobSpawnedHere", args, {43, 255, 163})),
+              !client.has_snapshot_command(wire::localized_notice("Chat/MobSpawnedHere", args, eternal)),
           "A player on another map must only receive the somewhere variant");
   client.tick();
   require(!client.has_snapshot_command(remote), "Cross-map notices must drain exactly once");
@@ -478,6 +518,7 @@ int main() {
     native_profile_fields(temporary.path / "oracle.sqlite");
     absorption_requests(temporary.path / "crystal.sqlite");
     assembler_requests(temporary.path / "assembler.sqlite");
+    batch_announcements(temporary.path / "batch.sqlite");
     square_announcement(temporary.path / "square.sqlite");
     forge_requests(temporary.path / "titan.sqlite");
     cross_map_announcement(temporary.path / "cross-map.sqlite");

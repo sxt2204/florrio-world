@@ -506,7 +506,7 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
     result.varuint(outcome.produced).varuint(outcome.consumed);
     feedback.send(result.bytes);
     if (outcome.committed && !outcome.replayed && outcome.success && outcome.produced) {
-      sessions_.announce_craft(*state_, item.type, item.rarity + 1);
+      sessions_.announce_craft(*state_, item.type, item.rarity + 1, outcome.produced);
     }
   } else {
     std::vector<store::EquipmentEntry> items;
@@ -576,7 +576,9 @@ void Session::handle_npc(const wire::ClientRequest& request, Feedback& feedback)
                                            static_cast<int>(rarity), count, now);
       if (outcome.committed && !outcome.replayed && outcome.success) {
         for (const auto& output : core::assembler_recipes[recipe].outputs) {
-          if (output.type) sessions_.announce_craft(*state_, output.type, static_cast<int>(rarity));
+          if (!output.type) continue;
+          sessions_.announce_craft(*state_, output.type, static_cast<int>(rarity),
+                                   output.count * count);
         }
       }
     }
@@ -596,7 +598,7 @@ void Session::handle_npc(const wire::ClientRequest& request, Feedback& feedback)
     } else if (request.command == client_command::oracle_craft) {
       outcome = sessions_.guests_.oracle_craft(state_->identity, key, type, rarity, now);
       if (outcome.committed && !outcome.replayed && outcome.success) {
-        sessions_.announce_craft(*state_, type, rarity + 1);
+        sessions_.announce_craft(*state_, type, rarity + 1, outcome.produced);
       }
     } else if (request.command == client_command::absorb) {
       outcome = sessions_.guests_.absorb(state_->identity, key, {{type, rarity, selected}}, now);
@@ -645,7 +647,8 @@ void Session::finish_forge() {
   }
   if (outcome.committed) {
     if (outcome.success && !outcome.replayed) {
-      sessions_.announce_craft(*state_, attempt.type, world::client_rarity(world::Rarity::unique));
+      sessions_.announce_craft(*state_, attempt.type, world::client_rarity(world::Rarity::unique),
+                               outcome.produced);
     }
     sessions_.forge_projection_dirty_ = true;
     refresh_equipment();

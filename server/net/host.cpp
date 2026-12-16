@@ -86,6 +86,8 @@ struct Host {
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
   std::size_t account_requests{};
   asio::thread_pool account_workers{2};
+  std::unique_ptr<florr::store::Guests> reward_writer;
+  asio::thread_pool reward_worker{1};
   Host(const asio::ip::address& address, unsigned short port, std::filesystem::path database,
        std::string origin, const florr::app::StartupIdentity& startup,
        std::size_t world_threads = 0)
@@ -119,6 +121,12 @@ struct Host {
       throw std::runtime_error("The world map index is missing");
     }
     router.load_maps(world_index);
+    reward_writer = guests.open_reward_writer();
+    if (reward_writer) {
+      sessions.set_reward_executor([this](florr::app::Sessions::RewardTask task) {
+        asio::post(reward_worker, [this, task = std::move(task)] { task(*reward_writer); });
+      });
+    }
     router.set_initializer([this, combat_rules](florr::world::WorldInstance& instance) {
       configure_instance(instance, combat_rules);
     });
@@ -141,7 +149,16 @@ struct Host {
     sessions.configure_rewards(instance);
   }
   void configure_dev_access();
-  ~Host() { account_workers.join(); }
+  void finish() {
+    reward_worker.join();
+    account_workers.join();
+    if (!reward_writer) return;
+    // A slow batch can have later contacts queued behind it in the world.
+    sessions.set_reward_executor([this](auto task) { task(*reward_writer); });
+    for (const auto& [map, instance] : router.worlds()) {
+      if (instance->rewards_pending()) instance->finish_rewards();
+    }
+  }
   void schedule_cpu() {
     cpu_timer.expires_after(std::chrono::seconds(1));
     cpu_timer.async_wait([this](beast::error_code error) {
@@ -841,6 +858,7 @@ int main(int argc, char** argv) {
               << florr::catalog::build_info().revision
               << "\",\"worldThreads\":" << host.router.simulation_threads() << "}" << std::endl;
     host.io.run();
+    host.finish();
   } catch (const std::exception& error) {
     std::cerr << error.what() << std::endl;
     return 1;

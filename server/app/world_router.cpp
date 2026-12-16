@@ -323,7 +323,7 @@ void WorldRouter::prune_private_worlds() {
     const auto found = crystal_rooms_.find(account);
     if (found == crystal_rooms_.end()) return true;
     auto* instance = found->second;
-    if (world_for(account) == instance) return false;
+    if (world_for(account) == instance || instance->rewards_pending()) return false;
     for (const auto& [identity, operation] : operations_) {
       (void)identity;
       if (operation.account == account && operation.phase == TransferPhase::active &&

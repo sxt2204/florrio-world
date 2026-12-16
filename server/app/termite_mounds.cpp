@@ -141,6 +141,8 @@ void WorldRouter::update_termite_mounds() {
       mound.rewarded = true;
     }
     if (!mound.cleared) mound.source->erase_entity(mound.entrance);
+    // A submitted drop belongs to this instance until its writer confirms it.
+    if (mound.interior->rewards_pending()) continue;
     std::map<core::LifeId, core::LifeId> returned_lives;
     for (const auto& [life, account] : mound.participants) {
       const auto* player = mound.source->players().find_account(account);

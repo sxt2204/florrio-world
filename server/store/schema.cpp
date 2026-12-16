@@ -306,11 +306,19 @@ void record_migration(sqlite3* db, int version, std::string_view sql) {
       core::sha256_hex(sql));
 }
 
+void configure_connection(sqlite3* db, int cache_mib) {
+  // These settings are connection-local. Negative cache_size is in KiB,
+  // independent of the page size of an existing save.
+  execute(db, "PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
+  execute(db, ("PRAGMA cache_size=-" + std::to_string(cache_mib * 1024)).c_str());
+}
+
 void migrate(sqlite3* db) {
   // Check before changing journal mode, then recheck under the write lock in
   // case a second process migrated the database in the meantime.
   schema_version(db);
-  execute(db, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
+  execute(db, "PRAGMA journal_mode=WAL;");
+  configure_connection(db, 32);
   Transaction migration(db);
   const auto schema = schema_version(db);
   for (int version = std::max(1, schema + 1); version <= latest_schema; ++version) {
@@ -330,7 +338,7 @@ void migrate(sqlite3* db) {
 }  // namespace
 
 // SQLite's default WAL hook runs the checkpoint inside the commit that crosses
-// 1000 pages. Keep FULL commit durability, but copy pages on another connection.
+// 1000 pages. Move the checkpoint and its syncs off the committing thread.
 class Guests::WalCheckpointer {
  public:
   explicit WalCheckpointer(sqlite3* writer) {
@@ -339,7 +347,8 @@ class Guests::WalCheckpointer {
                                    SQLITE_OPEN_READWRITE, nullptr);
     connection_.reset(reader);
     check(rc, reader);
-    execute(reader, "PRAGMA main.schema_version; PRAGMA synchronous=FULL;");
+    execute(reader, "PRAGMA main.schema_version;");
+    configure_connection(reader, 4);
     worker_ = std::jthread([this] {
       std::unique_lock lock(mutex_);
       for (;;) {
@@ -413,18 +422,23 @@ Guests& Guests::simulation_store() {
   // Private in-memory databases cannot be reopened by filename.
   if (!checkpointer_) return *this;
   if (!simulation_) {
-    // The owner already migrated this file and enabled WAL. Keep account
-    // workers' mutex and 250 ms busy handler out of the world callback path.
-    auto store = std::unique_ptr<Guests>(new Guests());
-    const auto rc = sqlite3_open_v2(sqlite3_db_filename(db_, "main"), &store->db_,
-                                    SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nullptr);
-    check(rc, store->db_);
-    execute(store->db_, "PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
-    check(sqlite3_busy_timeout(store->db_, 0), store->db_);
-    checkpointer_->attach(store->db_);
-    simulation_ = std::move(store);
+    simulation_ = open_reward_writer();
   }
   return *simulation_;
+}
+
+std::unique_ptr<Guests> Guests::open_reward_writer() {
+  if (!checkpointer_) return {};
+  // The owner already migrated this file and enabled WAL. Keep account
+  // workers' mutex and 250 ms busy handler out of the world callback path.
+  auto store = std::unique_ptr<Guests>(new Guests());
+  const auto rc = sqlite3_open_v2(sqlite3_db_filename(db_, "main"), &store->db_,
+                                  SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nullptr);
+  check(rc, store->db_);
+  configure_connection(store->db_, 16);
+  check(sqlite3_busy_timeout(store->db_, 0), store->db_);
+  checkpointer_->attach(store->db_);
+  return store;
 }
 
 Guests::~Guests() {

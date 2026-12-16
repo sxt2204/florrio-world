@@ -263,6 +263,9 @@ class Guests {
   Guests& operator=(const Guests&) = delete;
   // Dedicated connection for synchronous world callbacks, owned by this store.
   Guests& simulation_store();
+  // A second writer must not hold the simulation reader's mutex during WAL sync.
+  // Returns null for a private memory database. The owner must outlive the writer.
+  std::unique_ptr<Guests> open_reward_writer();
   Guest identify(const std::string& token);
   AccountResult register_account(const std::string& name, const std::string& password);
   [[nodiscard]] AccountResult account_token(const std::string& name,
@@ -378,7 +381,7 @@ class Guests {
   [[nodiscard]] std::vector<PickupOutbox> pending_pickups(const std::string& token,
                                                           std::size_t limit = 128,
                                                           std::uint64_t after_version = 0) const;
-  // Returns true if a full page was retired and a subsequent receipt should continue.
+  // A busy writer or a full page leaves work for a subsequent receipt.
   bool acknowledge_pickups_through(const std::string& token, std::uint64_t version);
   void acknowledge_pickup(const std::string& token, const std::string& drop_key);
   [[nodiscard]] std::optional<WorldProgress> world_progress(const std::string& token) const;

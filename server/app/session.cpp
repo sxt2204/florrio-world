@@ -284,7 +284,8 @@ Result Session::receive_receipt(const Bytes& frame) {
         deliveries.pop_front();
       }
       const auto version = deliveries.front().version;
-      const bool more = sessions_.guests_.acknowledge_pickups_through(state_->identity, version);
+      // A background reward commit may still hold the WAL write lock.
+      const bool more = sessions_.rewards_.acknowledge_pickups_through(state_->identity, version);
       if (!more) {
         deliveries.pop_front();
       }

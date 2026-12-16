@@ -213,16 +213,17 @@ std::optional<std::string> Sessions::social_target(std::string_view target) cons
   }
   return guests_.account_by_name(std::string(target));
 }
-void Sessions::queue_social(LogicalSession& state, Bytes command) {
+void Sessions::queue_social(LogicalSession& state, Bytes command, std::uint32_t copies) {
+  if (!copies) return;
   std::size_t bytes = command.size();
-  for (const auto& queued : state.social_outbox) bytes += queued.size();
+  for (const auto& queued : state.social_outbox) bytes += queued.command.size();
   while (!state.social_outbox.empty() &&
          (state.social_outbox.size() >= 128 || bytes > 64 * 1024)) {
-    bytes -= state.social_outbox.front().size();
+    bytes -= state.social_outbox.front().command.size();
+    state.social_dropped += state.social_outbox.front().remaining;
     state.social_outbox.pop_front();
-    ++state.social_dropped;
   }
-  if (bytes <= 64 * 1024) state.social_outbox.push_back(std::move(command));
+  if (bytes <= 64 * 1024) state.social_outbox.push_back({std::move(command), copies});
 }
 void Sessions::social_notice(LogicalSession& state, std::string_view message) {
   queue_social(state, wire::notice_command(message));
@@ -235,11 +236,11 @@ std::size_t Sessions::broadcast_notice(std::string_view message, std::array<std:
   return broadcast_chat(wire::notice_command(message, color));
 }
 
-std::size_t Sessions::broadcast_chat(const Bytes& command) {
+std::size_t Sessions::broadcast_chat(const Bytes& command, std::uint32_t copies) {
   std::size_t recipients{};
   for (const auto& [identity, weak] : by_identity_) {
     if (auto state = weak.lock(); state && !state->connections.empty()) {
-      queue_social(*state, command);
+      queue_social(*state, command, copies);
       ++recipients;
     }
   }
@@ -968,9 +969,16 @@ LogicalSession::PendingProjection Sessions::project_social(
     changed(13, wire::social_invites_delta(view_handle, inviter, guild_invite));
   std::size_t bytes{};
   while (!state.social_outbox.empty() && result.commands.size() < 32 && bytes < 16 * 1024) {
-    bytes += state.social_outbox.front().size();
-    result.commands.push_back(std::move(state.social_outbox.front()));
-    state.social_outbox.pop_front();
+    // Expand batch crafts within the snapshot budget, keeping one queued copy per output type.
+    auto& next = state.social_outbox.front();
+    bytes += next.command.size();
+    if (next.remaining > 1) {
+      result.commands.push_back(next.command);
+      --next.remaining;
+    } else {
+      result.commands.push_back(std::move(next.command));
+      state.social_outbox.pop_front();
+    }
   }
   return result;
 }

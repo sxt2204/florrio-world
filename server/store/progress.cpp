@@ -210,11 +210,14 @@ std::vector<PickupOutbox> Guests::pending_pickups(const std::string& token, std:
 
 bool Guests::acknowledge_pickups_through(const std::string& token, std::uint64_t version) {
   std::lock_guard lock(mutex_);
-  run(db_,
-      "UPDATE pickup_outbox SET delivered=1 WHERE operation_id IN ("
-      "SELECT operation_id FROM pickup_outbox WHERE account=?1 AND delivered=0 "
-      "AND profile_version<=?2 ORDER BY profile_version LIMIT 128)",
-      token, static_cast<std::int64_t>(version));
+  Statement acknowledge(db_,
+                        "UPDATE pickup_outbox SET delivered=1 WHERE operation_id IN ("
+                        "SELECT operation_id FROM pickup_outbox WHERE account=?1 AND delivered=0 "
+                        "AND profile_version<=?2 ORDER BY profile_version LIMIT 128)",
+                        token, static_cast<std::int64_t>(version));
+  const auto rc = sqlite3_step(acknowledge.value);
+  if (rc == SQLITE_BUSY) return true;
+  check(rc, db_);
   return sqlite3_changes(db_) == 128;
 }
 

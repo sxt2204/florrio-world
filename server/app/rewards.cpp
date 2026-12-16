@@ -3,8 +3,58 @@
 #include "world/level_stats.hpp"
 
 #include <algorithm>
+#include <cstdio>
+#include <future>
 
 namespace florr::app {
+namespace {
+using Clock = TimingWindow::Clock;
+
+void log_slow_reward(const char* phase, const char* operation, std::size_t count,
+                     Clock::duration elapsed) {
+  if (elapsed >= std::chrono::milliseconds(30)) {
+    std::fprintf(stderr, "Slow reward %s operation=%s rows=%zu elapsed_ms=%.2f\n",
+                 phase, operation, count, std::chrono::duration<double, std::milli>(elapsed).count());
+  }
+}
+
+struct CallbackTimer {
+  Clock::duration& total;
+  const char* operation;
+  std::size_t rows{1};
+  Clock::time_point start = Clock::now();
+  ~CallbackTimer() {
+    const auto elapsed = Clock::now() - start;
+    total += elapsed;
+    log_slow_reward("callback", operation, rows, elapsed);
+  }
+};
+
+// A slow WAL sync can take several ticks. Only owned values cross to the writer.
+template <typename Write>
+auto submit_reward(const Sessions::RewardExecutor& executor, const char* operation,
+                   std::size_t count, Write write) {
+  using Result = std::invoke_result_t<Write, store::Guests&>;
+  auto task = std::make_shared<std::packaged_task<Result(store::Guests&)>>(std::move(write));
+  auto result = task->get_future().share();
+  executor([task, operation, count](store::Guests& writer) {
+    const auto start = Clock::now();
+    (*task)(writer);
+    log_slow_reward("write", operation, count, Clock::now() - start);
+  });
+  return result;
+}
+
+// Keep fast commits visible in the same tick. All maps share one wait budget.
+template <typename T>
+bool reward_ready(const std::shared_future<T>& pending, const CallbackTimer& timer, bool submitted) {
+  const auto remaining = std::chrono::microseconds(500) - timer.total;
+  if (!submitted || remaining <= Clock::duration::zero()) {
+    return pending.wait_for(Clock::duration::zero()) == std::future_status::ready;
+  }
+  return pending.wait_until(timer.start + remaining) == std::future_status::ready;
+}
+}  // namespace
 
 bool Sessions::commit_checkpoint(core::AccountId account,
                                  const world::CheckpointProgress& progress) {
@@ -40,13 +90,42 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
   }
   instance.set_forged_unique_types(forged_unique_types_);
   instance.set_reward_batches(
-      [this](auto defeats) {
-        PhaseTimer timer{phases.database};
-        return commit_defeats(defeats);
+      [this, pending = std::shared_future<void>{}](auto defeats) mutable -> std::optional<bool> {
+        CallbackTimer timer{phases.database, "defeat", defeats.size()};
+        try {
+          if (!reward_executor_) {
+            rewards_.record_mob_defeats(defeat_rewards(defeats));
+          } else {
+            const bool submitted = !pending.valid();
+            if (submitted) {
+              pending = submit_reward(reward_executor_, "defeat", defeats.size(),
+                                      [batch = defeat_rewards(defeats)](store::Guests& writer) {
+                                        writer.record_mob_defeats(batch);
+                                      });
+            }
+            if (!reward_ready(pending, timer, submitted)) return std::nullopt;
+            std::exchange(pending, {}).get();
+          }
+          refresh_levels(defeats);
+          return true;
+        } catch (const std::exception&) {
+          return false;
+        }
       },
-      [this](auto pickups) {
-        PhaseTimer timer{phases.database};
-        return commit_pickups(pickups);
+      [this, pending = std::shared_future<std::vector<bool>>{}](auto pickups) mutable
+          -> std::optional<std::vector<bool>> {
+        CallbackTimer timer{phases.database, "pickup", pickups.size()};
+        if (!reward_executor_) return rewards_.claim_pickups(pickup_claims(pickups), rules_version_);
+        const bool submitted = !pending.valid();
+        if (submitted) {
+          pending = submit_reward(reward_executor_, "pickup", pickups.size(),
+                                  [claims = pickup_claims(pickups), rules = rules_version_](
+                                      store::Guests& writer) {
+                                    return writer.claim_pickups(claims, rules);
+                                  });
+        }
+        if (!reward_ready(pending, timer, submitted)) return std::nullopt;
+        return std::exchange(pending, {}).get();
       });
   instance.set_squad_snapshot_reader([this](core::AccountId account) {
     const auto& snapshot = std::as_const(squad_snapshot_);
@@ -54,20 +133,20 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
     return found == snapshot.end() ? std::vector<core::AccountId>{} : found->second;
   });
   instance.set_drop_multiplier_handler([this](auto account) {
-    PhaseTimer timer{phases.database};
+    CallbackTimer timer{phases.database, "bonus"};
     return drop_multiplier(account);
   });
   instance.set_base_drop_multiplier_handler([this] {
-    PhaseTimer timer{phases.database};
+    CallbackTimer timer{phases.database, "world-settings"};
     return rewards_.world_settings().base_drop_multiplier;
   });
   instance.set_checkpoint_handler([this](auto account, const auto& progress) {
-    PhaseTimer timer{phases.database};
+    CallbackTimer timer{phases.database, "checkpoint"};
     return commit_checkpoint(account, progress);
   });
   instance.set_sacrifice_handler([this](core::AccountId account, const std::string& key,
                                         std::size_t slot, world::Rarity rarity) {
-    PhaseTimer timer{phases.database};
+    CallbackTimer timer{phases.database, "sacrifice"};
     const auto identity = known_accounts_.find(account);
     if (identity == known_accounts_.end()) return false;
     const auto outcome = rewards_.consume_equipped(
@@ -97,10 +176,15 @@ void Sessions::prepare_squads() {
 
 bool Sessions::commit_pickup(core::AccountId account, const world::DroppedItem& drop) {
   const world::PickupRequest request{account, &drop};
-  return commit_pickups({&request, 1}).front();
+  try {
+    return rewards_.claim_pickups(pickup_claims({&request, 1}), rules_version_).front();
+  } catch (const std::exception&) {
+    return false;
+  }
 }
 
-std::vector<bool> Sessions::commit_pickups(std::span<const world::PickupRequest> requests) {
+std::vector<store::PickupClaim> Sessions::pickup_claims(
+    std::span<const world::PickupRequest> requests) {
   std::vector<store::PickupClaim> claims;
   claims.reserve(requests.size());
   for (const auto& [account, item] : requests) {
@@ -117,11 +201,7 @@ std::vector<bool> Sessions::commit_pickups(std::span<const world::PickupRequest>
                       static_cast<int>(world::client_rarity(item->rarity)),
                       static_cast<std::int64_t>(item->count)});
   }
-  try {
-    return rewards_.claim_pickups(claims, rules_version_);
-  } catch (const std::exception&) {
-    return std::vector<bool>(requests.size(), false);
-  }
+  return claims;
 }
 
 std::uint32_t Sessions::drop_multiplier(core::AccountId account) const {
@@ -132,12 +212,19 @@ std::uint32_t Sessions::drop_multiplier(core::AccountId account) const {
 }
 
 bool Sessions::commit_mob_defeat(const world::MobDefeat& defeat) {
-  return commit_defeats({&defeat, 1});
+  try {
+    rewards_.record_mob_defeats(defeat_rewards({&defeat, 1}));
+    refresh_levels({&defeat, 1});
+    return true;
+  } catch (const std::exception&) {
+    return false;
+  }
 }
 
-bool Sessions::commit_defeats(std::span<const world::MobDefeat> defeats) {
+std::vector<store::DefeatReward> Sessions::defeat_rewards(
+    std::span<const world::MobDefeat> defeats) {
   std::vector<store::DefeatReward> rewards;
-  std::set<core::AccountId> recipients;
+  rewards.reserve(defeats.size());
   for (const auto& defeat : defeats) {
     const auto identity = known_accounts_.find(defeat.account);
     if (identity == known_accounts_.end()) {
@@ -146,27 +233,28 @@ bool Sessions::commit_defeats(std::span<const world::MobDefeat> defeats) {
     rewards.push_back({identity->second, defeat.key, world::client_mob(defeat.kind),
                        static_cast<std::uint8_t>(world::client_rarity(defeat.rarity)),
                        defeat.experience});
-    recipients.insert(defeat.account);
   }
-  try {
-    rewards_.record_mob_defeats(rewards);
-    for (const auto account : recipients) {
-      const auto& identity = known_accounts_.at(account);
-      const auto found = by_identity_.find(identity);
-      const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
-      if (!state || !state->world || state->account != account) {
-        continue;
-      }
-      const auto level = world::level_from_experience(rewards_.experience(identity));
-      if (router_) {
-        router_->enqueue_level(account, level);
-      } else {
-        state->world->enqueue_level(account, level);
-      }
+  return rewards;
+}
+
+void Sessions::refresh_levels(std::span<const world::MobDefeat> defeats) {
+  std::set<core::AccountId> recipients;
+  for (const auto& defeat : defeats) {
+    if (known_accounts_.contains(defeat.account)) recipients.insert(defeat.account);
+  }
+  for (const auto account : recipients) {
+    const auto& identity = known_accounts_.at(account);
+    const auto found = by_identity_.find(identity);
+    const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
+    if (!state || !state->world || state->account != account) {
+      continue;
     }
-    return true;
-  } catch (const std::exception&) {
-    return false;
+    const auto level = world::level_from_experience(rewards_.experience(identity));
+    if (router_) {
+      router_->enqueue_level(account, level);
+    } else {
+      state->world->enqueue_level(account, level);
+    }
   }
 }
 
