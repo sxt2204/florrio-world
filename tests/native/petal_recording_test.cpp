@@ -2241,6 +2241,20 @@ void desert_stick_sequential_summons_and_lifetime() {
     }
     return result;
   };
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::stick, w::Rarity::unique};
+  auto unique = make_world(loadout);
+  steps(*unique, 200);
+  const auto storms = summons(*unique);
+  check(storms.size() == 2, "A ready Unique Stick summons twice in ten seconds");
+  for (const auto id : storms) {
+    const auto* storm = unique->profile(id);
+    check(storm->rarity == w::Rarity::unique &&
+              near(storm->health, attribute(w::Petal::stick, w::Rarity::unique, "mob_health")) &&
+              near(storm->damage, attribute(w::Petal::stick, w::Rarity::unique, "mob_damage")),
+          "Unique Stick summons Unique Sandstorms with the petal's stats");
+  }
+
   auto world = make_world();
   const auto stick = spawn(*world, w::Petal::stick, w::Rarity::legendary);
   steps(*world, 99);
