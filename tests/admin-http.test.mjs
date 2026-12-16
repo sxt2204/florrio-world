@@ -158,6 +158,7 @@ test(
         allowGuests: true,
         baseDropMultiplier: 1,
         squadLevelLimit: 20,
+        initialLevel: 0,
         bugRewardPool: [],
       });
       assert.equal(
@@ -169,6 +170,7 @@ test(
               allowGuests: false,
               baseDropMultiplier: 5,
               squadLevelLimit: 7,
+              initialLevel: 2,
             },
           })
         ).status,
@@ -176,7 +178,7 @@ test(
       );
       const settings = await (await request('settings')).json();
       assert.deepEqual(settings, {
-        version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, bugRewardPool: [],
+        version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, initialLevel: 2, bugRewardPool: [],
       });
       assert.deepEqual(await policy(), { allowGuests: false });
       assert.equal(
@@ -186,6 +188,7 @@ test(
       for (const body of [
         '{',
         {},
+        ...[-1, 201, 1.5, '1', null].map((initialLevel) => ({ ...settings, initialLevel })),
         { version: settings.version },
         { version: settings.version, allowGuests: 'false' },
         { version: settings.version, allowGuests: 0 },

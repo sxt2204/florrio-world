@@ -492,7 +492,6 @@ fieldset {
   border-left-color: #b4444b;
   background: #fbefef;
 }
-#starter-view,
 #notices-view,
 #settings-view {
   max-width: 840px;
@@ -539,6 +538,7 @@ fieldset {
 #settings-fields .level-row {
   margin-top: 24px;
 }
+#initial-level,
 #base-drop-multiplier,
 #squad-level-limit {
   width: 140px;
@@ -825,8 +825,9 @@ dialog::backdrop {
 .cpu-core.pending meter {
   opacity: 0.4;
 }
-.starter-heading p {
-  margin: 9px 0 20px;
+#starter-form {
+  margin-top: 28px;
+  border-top: 1px solid #d9dfdb;
 }
 #access {
   margin: 70px 0;

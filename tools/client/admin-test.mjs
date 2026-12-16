@@ -56,7 +56,7 @@ async function assertLayout() {
   const layout = await adminPage.evaluate(() => {
     const controls = [
       ...document.querySelectorAll(
-        '#user-editor input, #user-editor button, #starter-view input, #starter-view button, #notices-view input, #notices-view textarea, #notices-view button, #settings-view input, #settings-view button, #spawn-view input, #spawn-view button, #spawn-view select, #item-dialog input, #item-dialog button, .filters input, .roster-footer select, .roster-footer button',
+        '#user-editor input, #user-editor button, #notices-view input, #notices-view textarea, #notices-view button, #settings-view input, #settings-view button, #spawn-view input, #spawn-view button, #spawn-view select, #item-dialog input, #item-dialog button, .filters input, .roster-footer select, .roster-footer button',
       ),
     ];
     return {
@@ -355,12 +355,23 @@ try {
     await assertLayout();
     await adminPage.screenshot({ path: path.join(output, `users-${width}.png`), fullPage: true });
   }
-  await adminPage.locator('#starter-tab').click();
+  await adminPage.locator('#settings-tab').click();
+  await adminPage.locator('#settings-fields:not([disabled])').waitFor();
+  const initialLevel = adminPage.locator('#initial-level');
+  assert.equal(await initialLevel.inputValue(), '0');
+  await initialLevel.fill('2');
+  await adminPage.locator('#save-settings').click();
+  await adminPage.getByText('全局设置已保存。', { exact: true }).waitFor();
+  assert.equal(await initialLevel.inputValue(), '2');
   await adminPage.locator('#starter-inventory .inventory-row').nth(1).waitFor();
   await editCount('starter', 1, 4);
   await adminPage.locator('#save-starter').click();
   await adminPage.getByText('全局初始花瓣已保存。', { exact: true }).waitFor();
   const fresh = await register('NewStarter');
+  assert.equal(
+    withDatabase((db) => db.prepare('SELECT experience FROM profiles WHERE account=?').get(fresh.token).experience),
+    224,
+  );
   assert.equal(
     withDatabase(
       (db) =>

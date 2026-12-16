@@ -78,6 +78,7 @@ struct WorldSettings {
   std::uint32_t base_drop_multiplier{1};
   std::vector<InventoryEntry> bug_reward_pool;
   std::uint32_t squad_level_limit{20};
+  std::uint32_t initial_level{};
 };
 
 struct AdminResult {
@@ -298,7 +299,8 @@ class Guests {
       const std::string& actor, std::uint64_t version, bool allow_guests,
       std::int64_t base_drop_multiplier,
       const std::optional<std::vector<InventoryEntry>>& reward_pool = std::nullopt,
-      std::optional<std::int64_t> squad_level_limit = std::nullopt);
+      std::optional<std::int64_t> squad_level_limit = std::nullopt,
+      std::optional<std::int64_t> initial_level = std::nullopt);
   [[nodiscard]] bool has_passkey(const std::string& token) const;
   [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
   bool add_passkey(const Passkey& credential);

@@ -34,6 +34,7 @@ const errors = {
   'invalid-color': '请填写 #RRGGBB 格式的颜色。',
   'invalid-drop-multiplier': '掉落基础倍率须为至少 1 的整数。',
   'invalid-reward-pool': '奖励花瓣集合包含重复项或无效花瓣。',
+  'invalid-initial-level': '初始等级须为有效范围内的整数。',
   'invalid-squad-level-limit': '组队等级限制须为有效范围内的整数。',
   'unknown-map': '该地图不可用，请刷新地图列表。',
   'invalid-spawn': '请选择有效的怪物、稀有度和数量。',
@@ -438,6 +439,7 @@ async function loadSettings() {
     state.settings = await api('settings');
     $('allow-guests').checked = state.settings.allowGuests;
     $('base-drop-multiplier').value = state.settings.baseDropMultiplier;
+    $('initial-level').value = state.settings.initialLevel;
     $('squad-level-limit').value = state.settings.squadLevelLimit;
     renderInventory('settings', state.settings.bugRewardPool);
     $('settings-dirty').textContent = '';
@@ -655,6 +657,7 @@ $('settings-form').addEventListener('submit', async (event) => {
         version: state.settings.version,
         allowGuests: $('allow-guests').checked,
         baseDropMultiplier: Number($('base-drop-multiplier').value),
+        initialLevel: Number($('initial-level').value),
         squadLevelLimit: Number($('squad-level-limit').value),
         bugRewardPool: inventoryInput('settings'),
       }),
@@ -729,18 +732,17 @@ updateNotice();
 
 function switchTab(view) {
   state.view = view;
-  for (const name of ['users', 'starter', 'spawn', 'notices', 'settings', 'performance']) {
+  for (const name of ['users', 'spawn', 'notices', 'settings', 'performance']) {
     $(`${name}-view`).hidden = name !== view;
     $(`${name}-tab`).setAttribute('aria-pressed', String(name === view));
   }
-  if (view === 'starter' && !state.starter) loadStarter();
+  if (view === 'settings' && !state.starter) loadStarter();
   if (view === 'settings' && !state.settings) loadSettings();
   if (view === 'performance') refreshPerformance();
   if (view === 'spawn') spawnEditor.load();
   updateRefresh();
 }
 $('users-tab').addEventListener('click', () => switchTab('users'));
-$('starter-tab').addEventListener('click', () => switchTab('starter'));
 $('spawn-tab').addEventListener('click', () => switchTab('spawn'));
 $('notices-tab').addEventListener('click', () => switchTab('notices'));
 $('settings-tab').addEventListener('click', () => switchTab('settings'));
@@ -773,6 +775,7 @@ $('reload-starter').addEventListener('click', loadStarter);
 $('reload-settings').addEventListener('click', loadSettings);
 $('allow-guests').addEventListener('change', () => dirty('settings'));
 $('base-drop-multiplier').addEventListener('input', () => dirty('settings'));
+$('initial-level').addEventListener('input', () => dirty('settings'));
 $('squad-level-limit').addEventListener('input', () => dirty('settings'));
 $('add-user-item').addEventListener('click', () => openItemPicker('user'));
 $('add-starter-item').addEventListener('click', () => openItemPicker('starter'));
@@ -792,6 +795,7 @@ async function start() {
     state.catalog = result.petals.sort((a, b) => a.type - b.type);
     state.mobs = result.mobs.sort((a, b) => a.type - b.type);
     $('level').max = result.maxLevel;
+    $('initial-level').max = result.maxLevel;
     $('squad-level-limit').max = result.maxLevel - 1;
     state.authorized = true;
     $('access').hidden = true;

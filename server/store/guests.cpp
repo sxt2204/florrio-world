@@ -3,6 +3,7 @@
 #include "store/account_queries.hpp"
 #include "store/sqlite.hpp"
 #include "core/hash.hpp"
+#include "core/level_stats.hpp"
 #include "core/rng.hpp"
 #include "store/password.hpp"
 
@@ -134,6 +135,19 @@ void remap_equipment(sqlite3* db, const std::string& token, std::uint32_t old_sl
   }
   run(db, "UPDATE profiles SET equipment_slots=?2 WHERE account=?1", token, new_slots);
 }
+
+static std::int64_t initial_experience(sqlite3* db) {
+  Statement query(db, "SELECT initial_level FROM world_settings WHERE id=1");
+  if (query.step() != SQLITE_ROW) {
+    throw std::runtime_error("Missing world settings");
+  }
+  const auto level = static_cast<std::size_t>(sqlite3_column_int(query.value, 0));
+  if (level == 0) return 0;
+  // Each threshold starts a level. Stop one XP before the next promotion.
+  const auto& thresholds = core::level_experience_thresholds;
+  return level == thresholds.size() ? thresholds.back() : thresholds.at(level) - 1;
+}
+
 Guest Guests::identify(const std::string& token) {
   std::lock_guard lock(mutex_);
   if (bounded_text(token, 128)) {
@@ -151,7 +165,8 @@ Guest Guests::identify(const std::string& token) {
   Transaction transaction(db_);
   {
     run(db_, "INSERT INTO guests(token) VALUES(?1)", guest.token);
-    run(db_, "INSERT INTO profiles(account) VALUES(?1)", guest.token);
+    run(db_, "INSERT INTO profiles(account,experience) VALUES(?1,?2)", guest.token,
+        initial_experience(db_));
   }
   transaction.commit();
   ensure_starter_locked(guest.token);
@@ -176,7 +191,8 @@ AccountResult Guests::register_account(const std::string& value, const std::stri
       return {false, {}, {}, "name-taken"};
     }
     run(db_, "INSERT INTO guests(token) VALUES(?1)", token);
-    run(db_, "INSERT INTO profiles(account,name,version) VALUES(?1,?2,1)", token, value);
+    run(db_, "INSERT INTO profiles(account,name,version,experience) VALUES(?1,?2,1,?3)", token,
+        value, initial_experience(db_));
     run(db_,
         "INSERT INTO account_passwords(account,scheme,salt,digest) "
         "VALUES(?1,'scrypt/1',?2,?3)",

@@ -244,6 +244,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
                        ",\"allowGuests\":" + (settings.allow_guests ? "true" : "false") +
                        ",\"baseDropMultiplier\":" + std::to_string(settings.base_drop_multiplier) +
                        ",\"squadLevelLimit\":" + std::to_string(settings.squad_level_limit) +
+                       ",\"initialLevel\":" + std::to_string(settings.initial_level) +
                        ",\"bugRewardPool\":" + inventory_json(settings.bug_reward_pool) + "}"};
     }
     if (route == "/world/admin/users") {
@@ -372,11 +373,13 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     if (route == "/world/admin/settings" && method == "PUT") {
       const auto* pool = input.find("bugRewardPool");
       const auto* squad_limit = input.find("squadLevelLimit");
+      const auto* initial_level = input.find("initialLevel");
       return mutation_result(guests.admin_update_settings(
           actor, version, input.at("allowGuests").as_bool(),
           input.at("baseDropMultiplier").as_integer(),
           pool ? std::optional(inventory_of(*pool, catalog)) : std::nullopt,
-          squad_limit ? std::optional(squad_limit->as_integer()) : std::nullopt));
+          squad_limit ? std::optional(squad_limit->as_integer()) : std::nullopt,
+          initial_level ? std::optional(initial_level->as_integer()) : std::nullopt));
     }
     if (route == "/world/admin/starter-grant" && method == "PUT") {
       return mutation_result(guests.admin_update_starter(

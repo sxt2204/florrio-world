@@ -47,7 +47,6 @@
         </div>
         <nav class="tabs" aria-label="管理视图">
           <button id="users-tab" type="button" aria-pressed="true">用户</button>
-          <button id="starter-tab" type="button" aria-pressed="false">初始花瓣</button>
           <button id="spawn-tab" type="button" aria-pressed="false">刷怪</button>
           <button id="notices-tab" type="button" aria-pressed="false">系统通知</button>
           <button id="settings-tab" type="button" aria-pressed="false">全局设置</button>
@@ -161,29 +160,6 @@
             </aside>
           </div>
         </section>
-        <section id="starter-view" hidden>
-          <div class="section-heading starter-heading">
-            <div>
-              <h2>初始花瓣</h2>
-              <p class="muted">全局 · 仅对之后首次领取的账号生效</p>
-            </div>
-          </div>
-          <form id="starter-form">
-            <fieldset id="starter-fields">
-              <div class="section-heading inventory-heading">
-                <h3>Starter Grant</h3>
-                <button id="add-starter-item" type="button">+ 添加花瓣</button>
-              </div>
-              <div id="starter-inventory" class="inventory"></div>
-              <div class="save-row">
-                <span id="starter-dirty" class="muted"></span
-                ><button id="reload-starter" type="button">重新载入</button
-                ><button id="save-starter" class="primary" type="submit">保存全局配置</button>
-              </div>
-            </fieldset>
-          </form>
-          <p id="starter-status" class="message" role="status" hidden></p>
-        </section>
         <section id="notices-view" hidden>
           <h2>全局系统通知</h2>
           <p class="muted">发送范围：全部在线玩家 · 所有地图</p>
@@ -231,6 +207,20 @@
                 <input id="allow-guests" type="checkbox" />是否允许游客
               </label>
               <div class="level-row">
+                <label for="initial-level">初始等级</label>
+                <input
+                  id="initial-level"
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="1"
+                  value="0"
+                  required
+                  aria-describedby="initial-level-description"
+                />
+                <span id="initial-level-description" class="muted">仅新账号生效。0 表示 0 EXP，其他值表示该级经验满。</span>
+              </div>
+              <div class="level-row">
                 <label for="base-drop-multiplier">掉落基础倍率</label>
                 <input
                   id="base-drop-multiplier"
@@ -274,6 +264,22 @@
             </fieldset>
           </form>
           <p id="settings-status" class="message" role="status" hidden></p>
+          <form id="starter-form">
+            <fieldset id="starter-fields">
+              <div class="section-heading inventory-heading">
+                <h3>初始花瓣</h3>
+                <button id="add-starter-item" type="button">+ 添加花瓣</button>
+              </div>
+              <p class="muted">仅对之后首次领取初始花瓣的账号生效。</p>
+              <div id="starter-inventory" class="inventory"></div>
+              <div class="save-row">
+                <span id="starter-dirty" class="muted"></span
+                ><button id="reload-starter" type="button">重新载入</button
+                ><button id="save-starter" class="primary" type="submit">保存初始花瓣</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="starter-status" class="message" role="status" hidden></p>
         </section>
         <section id="spawn-view" hidden>
           <div class="section-heading">

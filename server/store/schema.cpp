@@ -288,6 +288,9 @@ constexpr const char* migrations[] = {
     "displaced_account TEXT NOT NULL,experience_gained INTEGER NOT NULL DEFAULT 0,"
     "PRIMARY KEY(account,operation_key));",
 
+    // Version 28
+    "ALTER TABLE world_settings ADD COLUMN initial_level INTEGER NOT NULL DEFAULT 0 "
+    "CHECK(typeof(initial_level)='integer' AND initial_level BETWEEN 0 AND 200);",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 
