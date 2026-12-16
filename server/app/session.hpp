@@ -245,6 +245,8 @@ class Sessions {
  private:
   friend class Session;
   std::map<core::AccountId, std::vector<core::AccountId>> squad_snapshot_;
+  std::map<core::AccountId, std::pair<world::WorldInstance*, std::vector<core::AccountId>>>
+      loot_squad_snapshot_;
   RewardExecutor reward_executor_;
   std::vector<store::PickupClaim> pickup_claims(std::span<const world::PickupRequest> requests);
   std::vector<store::DefeatReward> defeat_rewards(std::span<const world::MobDefeat> defeats);

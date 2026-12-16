@@ -105,8 +105,8 @@ void WorldInstance::update_drops(double dt) {
                                                                            source_profile->lifetime)
                                                                 : 0;
       }
-      record("drop-merged", source.entity, source.owner, target->position,
-             static_cast<double>(source.count), target->key, target->entity);
+      record("drop-merged", source.entity, {}, target->position,
+             static_cast<double>(source.count), target->key, target->entity, source.owner);
       merged.insert(source.entity);
       merge_index->remove(index);
     }
@@ -146,25 +146,27 @@ void WorldInstance::collect_drops() {
     if (!pickup_handler_ && !pickup_batch_) {
       continue;
     }
-    for (const auto& [account, player] : players_.records()) {
-      if (drop.owner.valid() && drop.owner != player.life) {
-        continue;
-      }
+    const auto try_pickup = [&](const sim::PlayerRecord& player) {
       const auto* body = store_.find(player.body);
-      if (player.phase != sim::PlayerPhase::alive || !body || !body->alive ||
-          (body->position - drop.position).length() >
-              combat_rules_.pickup_radius * player_stats(player.life).pickup_multiplier +
-                  player_stats(player.life).pickup_bonus + talent_stats(account).pickup) {
-        continue;
-      }
+      if (player.phase != sim::PlayerPhase::alive || !body || !body->alive) return false;
+      const auto stats = player_stats(player.life);
+      const auto radius = combat_rules_.pickup_radius * stats.pickup_multiplier +
+                          stats.pickup_bonus + talent_stats(player.account).pickup;
+      if ((body->position - drop.position).length() > radius) return false;
       drop.pickup_attempted = true;
       // Preserve eligibility at contact even when a previous WAL sync spans
       // multiple ticks. The collector can leave and drops_ can reallocate.
-      pending_pickups_.push_back({drop, account, player.life, player.body});
+      pending_pickups_.push_back({drop, player.account, player.life, player.body});
       reserved_drops_.insert(drop.entity);
-      // Account ordering only arbitrates contenders in the same simulation
-      // tick. Durable uniqueness is enforced by the transaction handler.
-      break;
+      return true;
+    };
+    if (drop.owner.valid()) {
+      if (const auto* owner = players_.find_account(drop.owner)) try_pickup(*owner);
+    } else {
+      // Account ordering arbitrates simultaneous claims on public drops.
+      for (const auto& [account, player] : players_.records()) {
+        if (try_pickup(player)) break;
+      }
     }
   }
   for (const auto entity : collected) {
@@ -218,7 +220,7 @@ void WorldInstance::commit_pickups() {
 }
 
 core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 position,
-                                         core::LifeId owner, std::uint64_t count) {
+                                         core::AccountId owner, std::uint64_t count) {
   const auto& definition = petal_definition(kind);
   (void)client_rarity(rarity);
   if (drops_.size() >= maximum_drops || !position.finite() || count == 0 ||
@@ -226,11 +228,12 @@ core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 p
       drop_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::invalid_argument("Invalid or saturated world drop");
   }
-  const auto entity = spawn_entity(EntityKind::drop, definition.name, position, 35, 1, {}, owner);
+  const auto entity = spawn_entity(EntityKind::drop, definition.name, position, 35, 1, owner);
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
   value.petal = definition.kind;
   value.drop_count = static_cast<std::uint32_t>(count);
+  value.lifetime = elapsed_ + mob_drop_lifetime;
   // Leave time for the native arrival animation before proximity collection.
   // A drop created by settle_deaths must survive this tick's pickup phase.
   value.next_action_time = elapsed_ + 0.3;

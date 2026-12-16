@@ -94,11 +94,11 @@ struct Fixture {
   }
 };
 using Loot = std::vector<std::pair<w::Petal, w::Rarity>>;
-Loot loot_since(const Fixture& fixture, std::size_t start, core::LifeId life) {
+Loot loot_since(const Fixture& fixture, std::size_t start, core::AccountId account) {
   Loot result;
   for (std::size_t index = start; index < fixture.world.drops().size(); ++index) {
     const auto& drop = fixture.world.drops()[index];
-    if (drop.owner == life) result.emplace_back(drop.kind, drop.rarity);
+    if (drop.owner == account) result.emplace_back(drop.kind, drop.rarity);
   }
   return result;
 }
@@ -189,11 +189,18 @@ void current_active_world_members() {
               fixture.player(4).phase == sim::PlayerPhase::dead &&
               other_world.player(99).phase == sim::PlayerPhase::alive,
           "Reward eligibility fixture did not establish offline, dead and other-world members");
+  fixture.world.set_base_drop_multiplier_handler([] { return 64u; });
   const auto target = fixture.mob();
   fixture.damage(1, target, 80);
   fixture.damage(5, target, 20);
   require(fixture.rewarded() == std::set<std::uint64_t>({1, 2, 5}) && fixture.defeats.size() == 3,
           "Dead, offline or other-world members diluted or received the winning reward");
+
+  for (const auto account : {1, 2, 3, 4, 5}) {
+    require(!loot_since(fixture, 0, core::AccountId(account)).empty(),
+            "A qualifying player or offline/dead squad member missed private loot");
+  }
+  require(loot_since(fixture, 0, core::AccountId(99)).empty(), "Loot crossed worlds");
 
   Fixture leaving{1, 2, 3};
   leaving.squad({1, 2});
@@ -215,14 +222,16 @@ void current_active_world_members() {
           "An offline contributor received a squad reward");
 
   Fixture dead_contributor{1};
+  dead_contributor.world.set_base_drop_multiplier_handler([] { return 64u; });
   const auto abandoned = dead_contributor.mob();
   dead_contributor.damage(1, abandoned, 60);
   dead_contributor.world.enqueue_kill(dead_contributor.player(1).life);
   dead_contributor.world.step(.05);
   dead_contributor.world.profile(abandoned)->health = 0;
   dead_contributor.world.step(.05);
-  require(dead_contributor.defeats.empty() && dead_contributor.world.drops().empty(),
-          "A dead contributor's private rewards became unowned public loot");
+  require(dead_contributor.defeats.empty() &&
+              !loot_since(dead_contributor, 0, core::AccountId(1)).empty(),
+          "A dead contributor lost private loot or gained XP");
 }
 void independent_private_rolls_and_solo_compatibility() {
   Fixture squad{1, 2};
@@ -233,14 +242,14 @@ void independent_private_rolls_and_solo_compatibility() {
   for (unsigned kill = 0; kill < 24; ++kill) {
     const auto start = squad.world.drops().size();
     squad.damage(1, squad.mob(), 100);
-    const auto first = loot_since(squad, start, squad.player(1).life);
-    const auto second = loot_since(squad, start, squad.player(2).life);
+    const auto first = loot_since(squad, start, squad.player(1).account);
+    const auto second = loot_since(squad, start, squad.player(2).account);
     first_drops += first.size();
     second_drops += second.size();
     independent |= first != second;
     for (std::size_t index = start; index < squad.world.drops().size(); ++index) {
       const auto& drop = squad.world.drops()[index];
-      require(drop.owner == squad.player(1).life || drop.owner == squad.player(2).life,
+      require(drop.owner == squad.player(1).account || drop.owner == squad.player(2).account,
               "A winning squad's generated drop had no private recipient");
       require(drop_keys.insert(drop.key).second, "Independent rolls reused a durable pickup key");
     }
@@ -263,10 +272,10 @@ void independent_private_rolls_and_solo_compatibility() {
       fixture->damage(1, target, 60);
       fixture->damage(2, target, 40);
     }
-    require(loot_since(original, 0, original.player(1).life) ==
-                loot_since(empty_roster, 0, empty_roster.player(1).life) &&
-                loot_since(original, 0, original.player(1).life) ==
-                loot_since(single_roster, 0, single_roster.player(1).life),
+    require(loot_since(original, 0, original.player(1).account) ==
+                loot_since(empty_roster, 0, empty_roster.player(1).account) &&
+                loot_since(original, 0, original.player(1).account) ==
+                loot_since(single_roster, 0, single_roster.player(1).account),
             "Installing a squad provider changed solo RNG or drop behavior");
   }
   require(original.rewarded() == std::set<std::uint64_t>({1, 2}) && original.defeats.size() == 48,
@@ -307,11 +316,11 @@ void retry_keys_and_overlapping_pickups() {
   const core::Vec2 same_point{1024, 1024};
   for (const auto account : {1u, 2u})
     pickup.world.bodies().find(pickup.player(account).body)->position = same_point;
-  pickup.world.spawn_drop(w::Petal::basic, w::Rarity::common, same_point, pickup.player(2).life);
-  pickup.world.spawn_drop(w::Petal::light, w::Rarity::common, same_point, pickup.player(1).life);
+  pickup.world.spawn_drop(w::Petal::basic, w::Rarity::common, same_point, pickup.player(2).account);
+  pickup.world.spawn_drop(w::Petal::light, w::Rarity::common, same_point, pickup.player(1).account);
   std::vector<core::AccountId> received;
   pickup.world.set_pickup_handler([&](auto account, const auto& drop) {
-    require(drop.owner == pickup.world.players().find_account(account)->life,
+    require(drop.owner == account,
             "A private drop reached another member's inventory commit handler");
     received.push_back(account);
     return true;
@@ -320,6 +329,79 @@ void retry_keys_and_overlapping_pickups() {
   require(received == std::vector<core::AccountId>({core::AccountId(2), core::AccountId(1)}) &&
               pickup.world.drops().empty(),
           "Overlapping members did not each collect their own private drop");
+}
+void offline_contributor_can_return_for_loot() {
+  Fixture fixture{7, 42};
+  auto& world = fixture.world;
+  const auto account = core::AccountId(42);
+  const auto old_life = fixture.player(42).life;
+  const auto target = fixture.mob();
+  fixture.damage(42, target, 60);
+  world.enqueue_leave(core::ConnectionId(42), sim::LeaveKind::expired);
+  world.step(.05);
+  require(!fixture.player(42).life.valid(), "Expired contributor retained a life");
+  world.set_base_drop_multiplier_handler([] { return 64u; });
+  world.profile(target)->health = 0;
+  world.step(.05);
+  require(!world.drops().empty(), "Offline damage failed to qualify for loot");
+  for (const auto& drop : world.drops()) {
+    const auto view = world.view(drop.entity);
+    require(drop.owner == account && view && view->owner == account && !view->owner_life.valid(),
+            "Offline loot must be private to the contributing account");
+  }
+  const auto point = world.drops().front().position;
+  std::vector<core::AccountId> received;
+  world.set_pickup_handler([&](auto collector, const auto&) {
+    received.push_back(collector);
+    return true;
+  });
+  world.bodies().find(fixture.player(7).body)->position = point;
+  world.step(.4);
+  require(received.empty(), "A bystander took offline loot");
+  world.enqueue_join(account, core::ConnectionId(123));
+  world.step(.05);
+  require(fixture.player(42).life != old_life, "Rejoin reused the old life");
+  world.bodies().find(fixture.player(42).body)->position = world.drops().front().position;
+  world.step(.05);
+  require(!received.empty() && std::ranges::all_of(received, [account](auto collector) {
+            return collector == account;
+          }), "A new connection and life could not collect the account's loot");
+}
+void private_drops_survive_death() {
+  Fixture fixture{1, 2};
+  auto& world = fixture.world;
+  const auto life = fixture.player(2).life;
+  const core::Vec2 point{1024, 1024};
+  const auto item = world.spawn_drop(w::Petal::basic, w::Rarity::common, point, core::AccountId(2));
+  const auto key = world.drops().front().key;
+  const auto distant = world.spawn_drop(w::Petal::light, w::Rarity::common, {4096, 4096}, core::AccountId(2));
+  const auto expiry = world.elapsed() + 90;
+  world.bodies().find(fixture.player(1).body)->position = point;
+  std::vector<core::AccountId> received;
+  world.set_pickup_handler([&](auto account, const auto& drop) {
+    require(drop.key == key, "Respawn changed the pickup key");
+    received.push_back(account);
+    return true;
+  });
+  world.enqueue_kill(life);
+  world.step(.5);
+  require(world.drops().size() == 2 && received.empty(), "Death exposed or erased private loot");
+  world.enqueue_respawn(core::ConnectionId(2), life);
+  world.step(.05);
+  const auto& owner = fixture.player(2);
+  require(owner.life != life && world.view(item) && world.view(item)->owner == owner.account &&
+              !world.view(item)->owner_life.valid() &&
+              world.profile(distant) && world.profile(distant)->lifetime == expiry,
+          "Respawn lost private loot visibility or reset its deadline");
+  world.bodies().find(owner.body)->position = point;
+  world.step(.05);
+  require(received == std::vector{owner.account} && world.drops().size() == 1,
+          "Only the respawned owner should collect the original drop");
+  world.enqueue_leave(core::ConnectionId(2), sim::LeaveKind::expired);
+  for (int second = 0; second < 89; ++second) world.step(1);
+  require(world.profile(distant) && world.elapsed() < expiry, "Logout removed loot early");
+  world.step(.5);
+  require(world.drops().empty() && received.size() == 1, "Uncollected loot failed to expire");
 }
 void reward_capacities() {
   Fixture drops{1, 2, 3, 4};
@@ -360,6 +442,8 @@ int main() {
     current_active_world_members();
     independent_private_rolls_and_solo_compatibility();
     retry_keys_and_overlapping_pickups();
+    private_drops_survive_death();
+    offline_contributor_can_return_for_loot();
     reward_capacities();
   } catch (const std::exception& error) {
     std::cerr << "FAIL " << error.what() << '\n';

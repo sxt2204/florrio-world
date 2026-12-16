@@ -857,7 +857,7 @@ void player_face_visibility(const std::filesystem::path& path) {
   };
   const auto* flower = world.bodies().find(body);
   world.spawn_drop(w::Petal::basic, w::Rarity::common, flower->position + core::Vec2{200, 0},
-                   flower->life, 17);
+                   world.profile(body)->owner, 17);
   actor.send(requests({{2, client_command::input, input(1.57079632679f, 100, 5)}}));
   publish_both();
   const auto private_drop = [](const auto& entry) {
@@ -2466,7 +2466,7 @@ void slow_reward_writer(const std::filesystem::path& path) {
   advance(world, client);
   const auto player = sole_player(world);
   const auto position = world.bodies().find(player.body)->position;
-  const auto drop = world.spawn_drop(w::Petal::basic, w::Rarity::rare, position, player.life);
+  const auto drop = world.spawn_drop(w::Petal::basic, w::Rarity::rare, position, player.account);
   for (int i = 0; i < 7; ++i) world.step(.05);
   const auto defeat = [&] {
     const auto point = world.bodies().find(player.body)->position + core::Vec2{45, 0};
@@ -2504,7 +2504,7 @@ void slow_reward_writer(const std::filesystem::path& path) {
   const auto rock_drops = world.drops();
   for (const auto& loot : rock_drops) world.erase_entity(loot.entity);
   const auto retry = world.spawn_drop(w::Petal::basic, w::Rarity::epic,
-                                      world.bodies().find(player.body)->position, player.life);
+                                      world.bodies().find(player.body)->position, player.account);
   for (int i = 0; i < 7; ++i) world.step(.05);
   sqlite3* blocker{};
   require(sqlite3_open(path.string().c_str(), &blocker) == SQLITE_OK &&
@@ -2563,8 +2563,8 @@ void delayed_pickup_receipts(const std::filesystem::path& path) {
   advance(world, client);
   const auto& player = sole_player(world);
   const auto position = world.bodies().find(player.body)->position;
-  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, position, player.life);
-  world.spawn_drop(w::Petal::basic, w::Rarity::rare, position, player.life);
+  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, position, player.account);
+  world.spawn_drop(w::Petal::basic, w::Rarity::rare, position, player.account);
   sqlite3* writer{};
   require(sqlite3_open(path.string().c_str(), &writer) == SQLITE_OK &&
               sqlite3_exec(writer, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK,
@@ -2624,9 +2624,9 @@ void drop_merge_projection(const std::filesystem::path& path) {
   advance(world, client);
   const auto player = sole_player(world);
   const auto origin = world.bodies().find(player.body)->position + core::Vec2{300, 0};
-  const auto source = world.spawn_drop(w::Petal::basic, w::Rarity::unusual, origin, player.life);
+  const auto source = world.spawn_drop(w::Petal::basic, w::Rarity::unusual, origin, player.account);
   const auto target = world.spawn_drop(w::Petal::basic, w::Rarity::unusual,
-                                       origin + core::Vec2{80, 0}, player.life, 2);
+                                       origin + core::Vec2{80, 0}, player.account, 2);
   advance(world, client);
   const auto handle_at = [&](core::Vec2 position) {
     const auto found = std::ranges::find_if(client.entities, [&](const auto& entry) {
@@ -2657,9 +2657,9 @@ void drop_merge_projection(const std::filesystem::path& path) {
   require(client.inventory[11] == 3, "The durable inventory must contain all merged copies");
 
   const auto next_origin = world.bodies().find(player.body)->position + core::Vec2{300, 0};
-  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, next_origin, player.life, 2);
+  world.spawn_drop(w::Petal::basic, w::Rarity::unusual, next_origin, player.account, 2);
   const auto next_target = world.spawn_drop(w::Petal::basic, w::Rarity::unusual,
-      next_origin + core::Vec2{80, 0}, player.life, 4);
+      next_origin + core::Vec2{80, 0}, player.account, 4);
   advance(world, client);
   const auto next_handle = handle_at(next_origin + core::Vec2{80, 0});
   world.step(.6);

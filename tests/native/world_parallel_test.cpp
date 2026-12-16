@@ -123,7 +123,7 @@ struct Fixture {
       const auto account = accounts.at(name);
       const auto* player = instance->players().find_account(account);
       const auto position = instance->bodies().find(player->body)->position;
-      instance->spawn_drop(world::Petal::basic, world::Rarity::common, position, player->life);
+      instance->spawn_drop(world::Petal::basic, world::Rarity::common, position, player->account);
       const auto target = position + core::Vec2{160, 0};
       const auto mob = instance->spawn_mob(world::Mob::rock, target, 20, 100);
       instance->profile(mob)->armor = 0;

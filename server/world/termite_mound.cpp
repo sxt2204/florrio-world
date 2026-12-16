@@ -145,9 +145,12 @@ bool WorldInstance::evacuate_termite_mound(
   }
   const auto drops = drops_;
   for (const auto& drop : drops) {
-    const auto owner = returned_lives.find(drop.owner);
-    if ((drop.owner.valid() && owner == returned_lives.end()) ||
-        destination.drops_.size() >= maximum_drops ||
+    const auto* original = profile(drop.entity);
+    if (!original || (original->lifetime > 0 && original->lifetime <= elapsed_)) {
+      erase_entity(drop.entity);
+      continue;
+    }
+    if (destination.drops_.size() >= maximum_drops ||
         destination.store_.size() >= maximum_entities) {
       pending = true;
       continue;
@@ -159,14 +162,11 @@ bool WorldInstance::evacuate_termite_mound(
       continue;
     }
     const auto spawned = destination.spawn_drop(
-        drop.kind, drop.rarity, *point,
-        owner == returned_lives.end() ? core::LifeId{} : owner->second, drop.count);
+        drop.kind, drop.rarity, *point, drop.owner, drop.count);
     // A pending pickup may already reference this key; moving it must not mint
     // a second economy operation.
     destination.drops_.back().key = drop.key;
-    if (const auto* original = profile(drop.entity)) {
-      destination.profile(spawned)->lifetime = remap_time(original->lifetime);
-    }
+    destination.profile(spawned)->lifetime = remap_time(original->lifetime);
     erase_entity(drop.entity);
   }
   // Placement reused the shared index even when every transfer failed.

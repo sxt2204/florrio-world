@@ -218,7 +218,6 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
     const int limit = static_cast<int>(behavior_value.param("limit", 25));
     int granted = 0;
     for (const auto& [account, other] : players_.records()) {
-      (void)account;
       if (other.phase != sim::PlayerPhase::alive || granted >= limit) {
         continue;
       }
@@ -230,7 +229,7 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
         continue;
       }
       const auto quantity = base_drop_multiplier();
-      spawn_drop(Petal::basic, Rarity::super, other_body->position, other.life, quantity);
+      spawn_drop(Petal::basic, Rarity::super, other_body->position, account, quantity);
       ++granted;
       record("champion-grant", slot.entity, slot.owner_life, other_body->position, quantity,
              "champion-crown");

@@ -132,6 +132,14 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
     const auto found = snapshot.find(account);
     return found == snapshot.end() ? std::vector<core::AccountId>{} : found->second;
   });
+  instance.set_loot_squad_reader([this, &instance](core::AccountId account) {
+    const auto& snapshot = std::as_const(loot_squad_snapshot_);
+    const auto found = snapshot.find(account);
+    if (found == snapshot.end() || found->second.first != &instance) {
+      return std::vector<core::AccountId>{};
+    }
+    return found->second.second;
+  });
   instance.set_drop_multiplier_handler([this](auto account) {
     CallbackTimer timer{phases.database, "bonus"};
     return drop_multiplier(account);
@@ -166,6 +174,18 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
 
 void Sessions::prepare_squads() {
   reconcile_squads();
+  loot_squad_snapshot_.clear();
+  for (const auto& [id, squad] : squads_) {
+    std::vector<core::AccountId> accounts;
+    for (const auto* roster : {&squad.members, &squad.returning}) {
+      for (const auto& identity : *roster) {
+        if (const auto state = by_identity_.at(identity).lock()) accounts.push_back(state->account);
+      }
+    }
+    for (const auto account : accounts) {
+      loot_squad_snapshot_.emplace(account, std::pair{squad.world, accounts});
+    }
+  }
   squad_snapshot_.clear();
   for (const auto& [identity, squad] : squad_members_) {
     if (const auto member = online(identity)) {
@@ -192,7 +212,8 @@ std::vector<store::PickupClaim> Sessions::pickup_claims(
     const auto found = identity == known_accounts_.end() ? by_identity_.end()
                                                          : by_identity_.find(identity->second);
     const auto state = found == by_identity_.end() ? nullptr : found->second.lock();
-    if (!state || state->account != account || !item->count ||
+    if (!state || state->account != account ||
+        (item->owner.valid() && item->owner != account) || !item->count ||
         item->count > std::numeric_limits<std::uint32_t>::max()) {
       claims.emplace_back();  // Invalid claim, retaining the result position.
       continue;

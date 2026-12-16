@@ -251,7 +251,7 @@ void centipede_body_rewards() {
             "original and promoted Centipede bodies keep their own defeat ID and head XP");
       std::uint64_t quantity{};
       for (const auto& drop : instance.drops()) {
-        check(drop.owner == player(instance).life && drop.rarity == w::Rarity::common &&
+        check(drop.owner == player(instance).account && drop.rarity == w::Rarity::common &&
                   std::any_of(definition.drops.begin(), definition.drops.end(),
                               [&](const auto& loot) { return loot.petal == drop.kind; }),
               "Centipede body rewards use the correct variant's private loot table");

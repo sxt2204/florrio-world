@@ -238,6 +238,7 @@ class WorldInstance {
     squad_handler_ = std::move(reader);
     squad_snapshot_ = true;
   }
+  void set_loot_squad_reader(SquadHandler reader) { loot_squad_reader_ = std::move(reader); }
   using DropMultiplierHandler = std::function<std::uint32_t(core::AccountId)>;
   void set_drop_multiplier_handler(DropMultiplierHandler handler) {
     drop_multiplier_handler_ = std::move(handler);
@@ -308,7 +309,7 @@ class WorldInstance {
   core::EntityId spawn_petal_from_catalog(core::LifeId owner_life, Petal kind, Rarity rarity,
                                           core::Vec2 position, double orbit_radius,
                                           double orbit_phase);
-  core::EntityId spawn_drop(Petal kind, Rarity rarity, core::Vec2 position, core::LifeId owner = {},
+  core::EntityId spawn_drop(Petal kind, Rarity rarity, core::Vec2 position, core::AccountId owner = {},
                             std::uint64_t count = 1);
   bool erase_entity(core::EntityId entity);
   void ensure_dev_fixture(core::Vec2 spawn);
@@ -648,6 +649,7 @@ class WorldInstance {
   PickupHandler pickup_handler_;
   MobDefeatHandler mob_defeat_handler_;
   SquadHandler squad_handler_;
+  SquadHandler loot_squad_reader_;
   bool squad_snapshot_{};
   std::vector<core::AccountId> squad_for(core::AccountId account) const {
     if (squad_snapshot_) {

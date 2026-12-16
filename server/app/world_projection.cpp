@@ -690,8 +690,8 @@ std::vector<const world::WorldEntityView*> world_interest_entities(const Logical
     if (hidden_other_petal(state, *entity)) {
       continue;
     }
-    if (entity->kind == world::EntityKind::drop && entity->owner_life.valid() &&
-        entity->owner_life != state.life) {
+    if (entity->kind == world::EntityKind::drop && entity->owner.valid() &&
+        entity->owner != state.account) {
       continue;
     }
     if (entity->kind == world::EntityKind::mob && !entity->owner.valid() &&

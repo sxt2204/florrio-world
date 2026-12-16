@@ -608,10 +608,9 @@ void private_magic_drops() {
     world->profile(shot)->lifetime = world->elapsed() + 1;
     world->step(.05);
   }
-  const auto second_life = world->players().find_account(core::AccountId(2))->life;
   for (const auto& drop : world->drops()) {
-    if (drop.owner == player(*world).life) converted |= drop.kind == w::Petal::orb;
-    if (drop.owner == second_life) {
+    if (drop.owner == player(*world).account) converted |= drop.kind == w::Petal::orb;
+    if (drop.owner == core::AccountId(2)) {
       check(drop.kind != w::Petal::orb, "an Orb in a backup slot does not convert private drops");
       ordinary |= drop.kind == w::Petal::rose;
     }

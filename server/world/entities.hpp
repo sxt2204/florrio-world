@@ -392,7 +392,7 @@ struct DroppedItem {
   core::EntityId entity;
   Rarity rarity{Rarity::common};
   core::Vec2 position;
-  core::LifeId owner;
+  core::AccountId owner;
   std::string key;
   Petal kind{Petal::none};
   std::uint64_t count{1};

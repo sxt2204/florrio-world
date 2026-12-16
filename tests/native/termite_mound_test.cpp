@@ -159,7 +159,7 @@ void clearing_returns_players_and_private_drops() {
   auto& inside = fixture.enter(1, mound);
   const auto previous_life = fixture.player(1, inside).life;
   const auto drop = inside.spawn_drop(w::Petal::soil, w::Rarity::rare,
-                                     inside.spawn_point(), previous_life, 7);
+                                     inside.spawn_point(), core::AccountId(1), 7);
   const auto key = inside.drops().back().key;
   for (const auto& entity : inside.visible_entities()) {
     if (entity.kind == w::EntityKind::mob) inside.erase_entity(entity.id);
@@ -175,8 +175,8 @@ void clearing_returns_players_and_private_drops() {
   const auto returned_drop = std::ranges::find_if(fixture.outside.drops(),
       [&](const auto& item) { return item.key == key; });
   check(!inside.profile(drop) && returned_drop != fixture.outside.drops().end() &&
-            returned_drop->owner == returned.life && returned_drop->count == 7,
-        "uncollected drops must keep their quantity/key and follow the owner's new life");
+            returned_drop->owner == returned.account && returned_drop->count == 7,
+        "uncollected drops must keep their quantity/key and retain account ownership");
   fixture.router.confirm_projection(core::AccountId(1), fixture.outside);
   fixture.advance(.1);
   check(std::ranges::count_if(fixture.defeats, [](const auto& defeat) {
