@@ -555,6 +555,40 @@ void live_buffs_and_health_growth() {
   check(near(flower->health / flower->max_health, .4) &&
             growth->player_stats(player(*growth).life).speed_multiplier < 1,
         "Cactus/Soil growth preserves health percentage and Soil applies its documented speed penalty");
+  growth->enqueue_loadout(player(*growth).account, {});
+  growth->step(.05);
+  check(near(flower->health / flower->max_health, .4),
+        "removing Cactus/Soil preserves the flower's health percentage");
+}
+
+void loadout_changes_preserve_health_percentage() {
+  for (const auto kind : {w::Petal::cactus, w::Petal::soil}) {
+    for (const double fraction : {1.0, .4}) {
+      auto world = make_world();
+      auto* flower = world->profile(player(*world).body);
+      const double base_health = flower->max_health;
+      flower->health = base_health * fraction;
+      w::Loadout loadout{};
+      const auto expect_health = [&](w::Petal equipped_kind, w::Rarity rarity) {
+        loadout[0] = {equipped_kind, rarity};
+        world->enqueue_loadout(player(*world).account, loadout);
+        world->step(.05);
+        check(near(flower->max_health,
+                   base_health + attr(equipped_kind, rarity, "flower_health")) &&
+                  near(flower->health / flower->max_health, fraction),
+              "equipping, downgrading and replacing health petals preserve health percentage");
+      };
+      expect_health(kind, w::Rarity::epic);
+      expect_health(kind, w::Rarity::common);
+      expect_health(kind == w::Petal::cactus ? w::Petal::soil : w::Petal::cactus,
+                    w::Rarity::rare);
+      world->enqueue_loadout(player(*world).account, {});
+      world->step(.05);
+      check(near(flower->max_health, base_health) &&
+                near(flower->health / flower->max_health, fraction),
+            "unequipping health petals preserves full and partial health percentages");
+    }
+  }
 }
 
 void root_selects_highest_equipped() {
@@ -1367,6 +1401,7 @@ int main() {
   catalog_dandelion_reduces_starfish_regeneration();
   mob_dandelion_projectile_reduces_leaf_healing();
   live_buffs_and_health_growth();
+  loadout_changes_preserve_health_percentage();
   root_selects_highest_equipped();
   glass_contact_cooldown();
   sandstorm_phases_through_petals();
