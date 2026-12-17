@@ -128,14 +128,16 @@ void WorldInstance::collect_drops() {
       collected.push_back(drop.entity);
       continue;
     }
-    // Resolve after all deaths so simultaneous mob drops are independent of entity order.
-    if (!deaths_this_tick_.empty() && drop.owner.valid() && !drop.death_pickup_life.valid()) {
-      const auto death = deaths_this_tick_.find(drop.owner);
-      if (death != deaths_this_tick_.end() &&
-          (death->second.position - drop.position).squared_length() <=
-              death_pickup_radius * death_pickup_radius) {
-        drop.death_pickup_life = death->second.life;
-        drop.death_pickup_body = death->second.body;
+    if (!value->map_pickup && !pickup_handler_ && !pickup_batch_) continue;
+    const auto* owner = drop.owner.valid() ? players_.find_account(drop.owner) : nullptr;
+    // Check the retained body each tick, including drops created after the owner died.
+    if (owner && owner->phase == sim::PlayerPhase::dead && owner->controller.valid() &&
+        !drop.death_pickup_life.valid()) {
+      const auto* body = store_.find(owner->body);
+      if (body && (body->position - drop.position).squared_length() <=
+                      death_pickup_radius * death_pickup_radius) {
+        drop.death_pickup_life = owner->life;
+        drop.death_pickup_body = owner->body;
         if (!drop.pickup_attempted) value->next_action_time = elapsed_;
       }
     }
@@ -153,9 +155,6 @@ void WorldInstance::collect_drops() {
         collected.push_back(drop.entity);
         break;
       }
-      continue;
-    }
-    if (!pickup_handler_ && !pickup_batch_) {
       continue;
     }
     const auto reserve = [&](core::AccountId account, core::LifeId life, core::EntityId body) {
@@ -179,7 +178,7 @@ void WorldInstance::collect_drops() {
       return true;
     };
     if (drop.owner.valid()) {
-      if (const auto* owner = players_.find_account(drop.owner)) try_pickup(*owner);
+      if (owner) try_pickup(*owner);
     } else {
       // Account ordering arbitrates simultaneous claims on public drops.
       for (const auto& [account, player] : players_.records()) {
@@ -187,7 +186,6 @@ void WorldInstance::collect_drops() {
       }
     }
   }
-  deaths_this_tick_.clear();
   for (const auto entity : collected) {
     erase_entity(entity);
   }

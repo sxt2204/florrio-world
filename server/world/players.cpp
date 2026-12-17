@@ -312,9 +312,6 @@ void WorldInstance::apply_death(core::LifeId life) {
   const auto damage = last_damage_.find(result.body);
   const auto detail = damage == last_damage_.end() ? DamageEvent{} : damage->second;
   const auto* body = store_.find(result.body);
-  if (body && (pickup_handler_ || pickup_batch_)) {
-    deaths_this_tick_[player->account] = {body->position, life, result.body};
-  }
   record("death", result.body, life, body ? body->position : map_->spawn_point(), 0,
          detail.cause.empty() ? "development-kill" : detail.cause, detail.attacker, detail.owner,
          detail.attacker_life);

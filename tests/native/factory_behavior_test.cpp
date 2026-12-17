@@ -385,7 +385,13 @@ void crab_continuous_native_beam() {
   const auto crab = world->spawn_mob_from_catalog(w::Mob::crab_mecha, w::Rarity::common,
                                                    center(*world) - core::Vec2{350, 0});
   freeze(*world, crab);
+  const auto petal = world->spawn_petal_from_catalog(
+      player(*world).life, w::Petal::basic, w::Rarity::common,
+      center(*world) - core::Vec2{65, 0}, 65, std::acos(-1.0));
+  const auto health = world->profile(petal)->health;
   steps(*world, 10, .05);
+  check(world->profile(petal) && near(world->profile(petal)->health, health),
+        "Mecha Crab's beam passes through an orbiting petal without damaging it");
   const auto count = std::ranges::count_if(world->events(), [&](const auto& event) {
     return event.type == "health-change" && event.entity == body &&
            event.cause == "laser" && event.damage_kind == w::DamageKind::lightning;

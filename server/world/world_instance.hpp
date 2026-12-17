@@ -661,12 +661,6 @@ class WorldInstance {
   BaseDropMultiplierHandler base_drop_multiplier_handler_;
   std::deque<MobDefeat> pending_mob_defeats_;
   std::vector<MobDefeat> submitted_defeats_;
-  struct DeathPickup {
-    core::Vec2 position;
-    core::LifeId life;
-    core::EntityId body;
-  };
-  std::map<core::AccountId, DeathPickup> deaths_this_tick_;
   struct PendingPickup {
     DroppedItem drop;
     core::AccountId account;

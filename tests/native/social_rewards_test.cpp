@@ -396,13 +396,17 @@ void death_pickup() {
                 world.profile(nearby) && world.profile(outside) && world.profile(other) &&
                 world.profile(shared),
             "Death must claim only private loot within 1000 units, including fresh drops");
-    const auto later = spawn({0, 0}, owner.account);
+    const auto later = spawn({0, 900}, owner.account);
     world.step(.4);
-    require(attempts.size() == 2 && world.profile(later), "A corpse kept collecting new drops");
+    require(attempts == std::vector{boundary, nearby, later} && !world.profile(later) &&
+                world.profile(nearby) && world.profile(outside) && world.profile(other) &&
+                world.profile(shared),
+            "A dead player must keep collecting nearby private loot until Continue");
     world.enqueue_leave(owner.controller, sim::LeaveKind::voluntary);
-    world.step(.2);
-    require(attempts == std::vector{boundary, nearby, nearby} && !world.profile(nearby) &&
-                world.profile(later) && world.profile(outside),
+    const auto after_leave = spawn({0, 0}, owner.account);
+    world.step(.4);
+    require(attempts == std::vector{boundary, nearby, later, nearby} && !world.profile(nearby) &&
+                world.profile(after_leave) && world.profile(outside),
             "A failed death pickup must retry after Continue without claiming new loot");
   }
 }

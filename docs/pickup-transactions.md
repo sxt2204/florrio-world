@@ -4,7 +4,7 @@ W2 提前实现 P0 中拾取必需的库存、操作账本、档案版本、通�
 
 ## 提交边界
 
-`Guests::pickup(token, drop_key, type, rarity, count, rules_version)` 只接收权威世界在 tick 内确认的拾取请求。活体按当前拾取范围判定，阵亡时一次性收取死亡点 1000 单位内的个人掉落。`drop_key` 必须由服务端生成，在同一掉落的所有竞争者、重复发布和重连之间不变；世界进程重启的新掉落须有新的命名空间，不能以 wire handle 或可复用 EntityId 单独作 key。
+`Guests::pickup(token, drop_key, type, rarity, count, rules_version)` 只接收权威世界在 tick 内确认的拾取请求。活体按当前拾取范围判定，在线玩家阵亡后持续收取死亡点 1000 单位内的个人掉落，直至退出或复活。`drop_key` 必须由服务端生成，在同一掉落的所有竞争者、重复发布和重连之间不变；世界进程重启的新掉落须有新的命名空间，不能以 wire handle 或可复用 EntityId 单独作 key。
 
 一次 `BEGIN IMMEDIATE` 内依次执行：
 

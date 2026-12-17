@@ -453,7 +453,7 @@ void WorldInstance::MobAttack::laser(const MobAbility& ability, double range) {
         continue;
       }
       const auto* victim = world.profile(other->id);
-      if (!victim || !other->alive || victim->health <= 0 ||
+      if (!victim || !other->alive || victim->health <= 0 || victim->kind == EntityKind::petal ||
           !(mob.owner.valid() ? is_hostile_mob_body(*victim) : is_friendly_target_body(*victim))) {
         continue;
       }
