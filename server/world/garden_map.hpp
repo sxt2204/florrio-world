@@ -105,6 +105,7 @@ class GardenMap {
   [[nodiscard]] const std::string& map_id() const { return map_id_; }
   [[nodiscard]] const std::string& source_sha256() const { return source_sha256_; }
   [[nodiscard]] std::uint32_t pyramid_seed() const { return pyramid_seed_; }
+  [[nodiscard]] const auto& pyramid_layers() const { return pyramid_layers_; }
   [[nodiscard]] int width() const { return width_; }
   [[nodiscard]] int height() const { return height_; }
   [[nodiscard]] double tile_size() const { return tile_size_; }
@@ -162,6 +163,7 @@ class GardenMap {
   std::string map_id_;
   std::string source_sha256_;
   std::uint32_t pyramid_seed_{};
+  std::vector<std::vector<std::uint32_t>> pyramid_layers_;
   int width_{};
   int height_{};
   double tile_size_{512};

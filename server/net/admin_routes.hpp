@@ -10,6 +10,8 @@
 
 namespace florr::net {
 
+[[nodiscard]] AccountResponse public_mobs(std::string_view path, const app::Sessions& sessions,
+                                         const world::WorldCatalog& catalog);
 [[nodiscard]] AccountResponse unique_list(std::string_view authorization, store::Guests& guests,
                                           const app::Sessions& sessions,
                                           const world::WorldCatalog& catalog);

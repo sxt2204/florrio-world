@@ -235,7 +235,7 @@
               <div class="level-row">
                 <label for="super-spawn-cooldown">Super 自然生成默认冷却（秒）</label>
                 <input id="super-spawn-cooldown" type="number" min="0" max="4294967295" step="1" value="900" required />
-                <span class="muted">每张地图按怪物种类独立计时，从自然生成时开始。0 表示关闭。手动生成和召唤不计入冷却。</span>
+                <span class="muted">每张地图按种类独立计时。自然生成的 Super 存活时暂停同种 Super 刷新，死亡后开始冷却。0 表示关闭。手动生成和召唤不计入冷却。<a href="/mobs">查看怪物地图</a></span>
                 <details class="super-cooldown-details">
                   <summary>按怪物设置冷却（秒）</summary>
                   <p class="muted">留空使用默认冷却。</p>

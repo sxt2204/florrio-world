@@ -525,7 +525,20 @@ void Connection::start() {
         const std::string_view target = request.target();
         const std::string_view authorization = request[http::field::authorization];
         const std::string_view type = request[http::field::content_type];
-        if (florr::net::route_path(target) == "/world/unique") {
+        const auto path = florr::net::route_path(target);
+        if (path == "/world/mobs" || path.starts_with("/world/mobs/")) {
+          try {
+            auto result = method == "GET"
+                              ? florr::net::public_mobs(path, self->host.sessions,
+                                                       *self->host.startup.content)
+                              : florr::net::error(405, "method-not-allowed");
+            self->respond(result.status, std::move(result.body));
+          } catch (const std::exception&) {
+            self->respond(503, "{\"error\":\"mobs-unavailable\"}");
+          }
+          return;
+        }
+        if (path == "/world/unique") {
           try {
             auto result = method == "GET"
                               ? florr::net::unique_list(authorization, self->host.guests,

@@ -72,6 +72,7 @@ test(
       for (const route of [
         'admin', 'admin/', 'admin.html', 'admin.js', 'admin.css',
         'unique', 'unique/', 'unique.html', 'unique.js', 'unique.css',
+        'mobs', 'mobs/', 'mobs.html', 'mobs.js', 'mobs.css', 'world-map.js',
       ]) {
         const response = await fetch(host.url + route);
         assert.equal(response.status, 200);
@@ -272,6 +273,22 @@ test(
       );
       const maps = await (await request('maps')).json();
       assert.equal(maps.maxSpawnCount, 100);
+      const publicMaps = await (await fetch(host.url + 'world/mobs')).json();
+      assert.ok(publicMaps.maps.some((map) => map.id === 'garden'));
+      assert.ok(publicMaps.maps.every((map) => !map.id.startsWith('crystal_room')));
+      for (const id of ['missing-map', 'crystal_room', 'crystal_room:1']) {
+        assert.equal((await fetch(host.url + 'world/mobs/' + id)).status, 404);
+      }
+      const dormant = await (await fetch(host.url + 'world/mobs/desert/map')).json();
+      assert.equal(dormant.instance, null);
+      const desert = await (await fetch(host.url + 'world/mobs/desert')).json();
+      assert.equal(desert.instance, null);
+      assert.deepEqual(desert.mobs, []);
+      assert.deepEqual(desert.cooldowns, []);
+      const tiles = await (await fetch(new URL(dormant.resource, host.url))).json();
+      assert.ok(tiles.layers.length && tiles.layers.every((layer) => layer.type === 'tilelayer'));
+      const grass = await (await fetch(host.url + 'static/tiles/grass_c_0.svg')).text();
+      assert.match(grass, /<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
       for (const name of ['garden', 'desert', 'ocean', 'jungle', 'pyramid']) {
         assert.ok(maps.maps.some((map) => map.id === name), name);
       }
@@ -285,6 +302,10 @@ test(
       const pyramid = await (await request('maps/pyramid')).json();
       assert.equal(pyramid.id, 'pyramid');
       assert.ok(pyramid.walls.length > 0 && Number.isInteger(pyramid.pyramidSeed));
+      const publicPyramid = await (await fetch(host.url + 'world/mobs/pyramid/map')).json();
+      assert.equal(publicPyramid.layers.length, 2);
+      assert.deepEqual(publicPyramid.layers, pyramid.layers);
+      assert.ok(publicPyramid.layers.every((layer) => layer.length === pyramid.width * pyramid.height));
       const spawn = {
         map: 'garden', revision: garden.revision, type: 7, rarity: 0,
         x: garden.spawn.x + 200, y: garden.spawn.y, count: 3,
@@ -319,6 +340,21 @@ test(
       assert.equal(spawned.requested, 3);
       assert.equal(spawned.positions.length, 3);
       assert.equal(spawned.revision, garden.revision);
+      const rareSpawns = [{ type: 7, rarity: 7 }, { type: 7, rarity: 8 }, { type: 54, rarity: 9 }];
+      for (const mob of rareSpawns) {
+        const response = await request('spawn', { method: 'POST', body: { ...spawn, ...mob, count: 1 } });
+        assert.equal(response.status, 200, await response.text());
+      }
+      const sightings = await fetch(host.url + 'world/mobs/garden');
+      assert.equal(sightings.headers.get('cache-control'), 'no-store');
+      const report = await sightings.json();
+      assert.equal(report.revision, garden.revision);
+      assert.ok(report.mobs.every((mob) => mob.rarity >= 7 && Number.isFinite(mob.position.x) &&
+        Number.isFinite(mob.position.y)));
+      for (const { type, rarity } of rareSpawns) {
+        assert.ok(report.mobs.some((mob) => mob.type === type && mob.rarity === rarity));
+      }
+      assert.deepEqual(report.cooldowns, []);
       let user = await profile(id);
       assert.equal(user.level, 1);
       const originalVersion = user.version;

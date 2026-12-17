@@ -84,13 +84,46 @@ std::optional<Rarity> choose_spawn_rarity(const MobDefinition* mob, SpawnWeights
 
 }  // namespace
 
-bool WorldInstance::super_spawn_cooling_down(Mob kind) const {
-  const auto last = last_natural_super_.find(kind);
-  if (last == last_natural_super_.end()) return false;
+std::uint32_t WorldInstance::super_cooldown_seconds(Mob kind) const {
   const auto& settings = *super_spawn_settings_;
   const auto custom = settings.overrides.find(client_mob(kind));
-  const auto seconds = custom == settings.overrides.end() ? settings.seconds : custom->second;
-  return elapsed_ + 1e-9 < last->second + seconds;
+  return custom == settings.overrides.end() ? settings.seconds : custom->second;
+}
+
+bool WorldInstance::super_spawn_blocked(Mob kind) const {
+  const auto found = natural_supers_.find(kind);
+  if (found == natural_supers_.end()) return false;
+  const auto seconds = super_cooldown_seconds(kind);
+  const auto& state = found->second;
+  return seconds && (!state.living.empty() || state.remaining(elapsed_, seconds) > 1e-9);
+}
+
+void WorldInstance::remove_rare_mob(core::EntityId id, const EntityProfile& value) {
+  if (!rare_mob_ids_.erase(id)) return;
+  const auto found = natural_supers_.find(value.mob);
+  if (found == natural_supers_.end() || !found->second.living.erase(id)) return;
+  if (value.health <= 0) found->second.last_death = elapsed_;
+}
+
+std::map<Mob, double> WorldInstance::super_cooldowns() const {
+  std::map<Mob, double> result;
+  for (const auto& [kind, state] : natural_supers_) {
+    const auto remaining = state.remaining(elapsed_, super_cooldown_seconds(kind));
+    if (state.living.empty() && remaining > 1e-9) result.emplace(kind, remaining);
+  }
+  return result;
+}
+
+std::vector<RareMobPosition> WorldInstance::rare_mobs() const {
+  std::vector<RareMobPosition> result;
+  result.reserve(rare_mob_ids_.size());
+  for (const auto id : rare_mob_ids_) {
+    const auto* value = profile(id);
+    const auto* body = store_.find(id);
+    if (!body || !body->alive || !value || value->health <= 0 || value->owner.valid()) continue;
+    result.push_back({id, value->mob, value->rarity, body->position});
+  }
+  return result;
 }
 
 void WorldInstance::balance_super_spawns() {
@@ -184,8 +217,8 @@ void WorldInstance::update_spawn_areas() {
       const bool special = is_npc(choice->map_object);
       const double rarity_roll =
           definition || special ? rng_.unit(core::RngStream::ecology) : 0;
-      const bool cooling_down = definition && super_spawn_cooling_down(choice->kind);
-      if (cooling_down && area.force_rarity == Rarity::super) break;
+      const bool super_blocked = definition && super_spawn_blocked(choice->kind);
+      if (super_blocked && area.force_rarity == Rarity::super) break;
       bool spawned = false;
       bool supported = true;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
@@ -212,7 +245,7 @@ void WorldInstance::update_spawn_areas() {
           weights = rarity_weights(area.difficulty + std::log1p(nearby_luck) / std::log(1.3));
           if (super_scale_ > 0) scale_super(weights, super_scale_);
         }
-        if (cooling_down) weights[super] = 0;
+        if (super_blocked) weights[super] = 0;
         const std::optional<Rarity> rarity = definition || special
             ? choose_spawn_rarity(definition, weights, rarity_roll, area)
             : area.force_rarity.value_or(Rarity::common);
@@ -235,7 +268,7 @@ void WorldInstance::update_spawn_areas() {
         core::EntityId entity;
         if (definition) {
           entity = spawn_mob_with_radius(choice->kind, *rarity, position, radius, &entity_index_);
-          if (*rarity == Rarity::super) last_natural_super_[choice->kind] = elapsed_;
+          if (*rarity == Rarity::super) natural_supers_[choice->kind].living.insert(entity);
           announce_spawn(choice->kind, *rarity);
         } else if (special) {
           entity = spawn_npc(choice->map_object, *rarity, position,
@@ -570,6 +603,7 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
   }
   auto& value = profiles_.at(entity);
   value.rarity = rarity;
+  if (rarity >= Rarity::super) rare_mob_ids_.insert(entity);
   if (kind == Mob::gambler) {
     value.npc_next_chat = elapsed_ + 30 + rng_.unit(core::RngStream::effects) * 30;
   }

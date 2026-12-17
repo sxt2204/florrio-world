@@ -1,32 +1,20 @@
 import { gameIcon, mapName, rarities } from './game-icons.js';
+import { createWorldMap, loadTerrain } from './world-map.js';
 
 export function createSpawnEditor({ api, message, getMobs, choose }) {
   const $ = (id) => document.getElementById(id);
   const canvas = $('spawn-canvas');
-  const context = canvas.getContext('2d');
-  const view = { x: 0, y: 0, scale: 1, fit: 1, width: 1, height: 1 };
+  const viewport = createWorldMap(canvas, { drawOverlay, onSelect: selectPoint });
+  const { inside, redraw } = viewport;
   let map = null;
-  let walls = null;
   let point = null;
   let item = null;
   let maxCount = 100;
   let busy = false;
   let sending = false;
   let request = 0;
-  let frame = 0;
   let lastSpawn = [];
-  let drag = null;
-  const pointers = new Map();
 
-  function worldAt(x, y) {
-    return { x: (x - view.x) / view.scale, y: (y - view.y) / view.scale };
-  }
-  function inside(position) {
-    const bounds = map?.bounds;
-    return bounds && Number.isFinite(position?.x) && Number.isFinite(position?.y) &&
-      position.x >= bounds.minX && position.x <= bounds.maxX &&
-      position.y >= bounds.minY && position.y <= bounds.maxY;
-  }
   function updateSubmit() {
     $('spawn-submit').disabled = sending || busy || !map || !inside(point) || !item;
     $('spawn-submit').textContent = sending ? '正在生成…' : '刷怪';
@@ -42,47 +30,7 @@ export function createSpawnEditor({ api, message, getMobs, choose }) {
     updateSubmit();
     redraw();
   }
-  function redraw() {
-    if (!frame) frame = requestAnimationFrame(draw);
-  }
-  function draw() {
-    frame = 0;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, view.width, view.height);
-    context.fillStyle = '#dce5e4';
-    context.fillRect(0, 0, view.width, view.height);
-    if (!map) return;
-    const bounds = map.bounds;
-    context.save();
-    context.translate(view.x, view.y);
-    context.scale(view.scale, view.scale);
-    const colors = map.id.startsWith('ocean') ? ['#84b8c6', '#436b7b'] :
-      /desert|pyramid/.test(map.id) ? ['#e8d297', '#a9915a'] :
-      /hel|factory|sewer/.test(map.id) ? ['#b1b7b5', '#5e6e69'] :
-      ['#b8d7a8', '#587b59'];
-    context.fillStyle = colors[0];
-    context.fillRect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
-    const spacing = map.tileSize * Math.max(1, Math.ceil(25 / (map.tileSize * view.scale)));
-    const left = Math.max(bounds.minX, worldAt(0, 0).x);
-    const top = Math.max(bounds.minY, worldAt(0, 0).y);
-    const right = Math.min(bounds.maxX, worldAt(view.width, view.height).x);
-    const bottom = Math.min(bounds.maxY, worldAt(view.width, view.height).y);
-    context.beginPath();
-    for (let x = Math.ceil(left / spacing) * spacing; x < right; x += spacing) {
-      context.moveTo(x, top);
-      context.lineTo(x, bottom);
-    }
-    for (let y = Math.ceil(top / spacing) * spacing; y < bottom; y += spacing) {
-      context.moveTo(left, y);
-      context.lineTo(right, y);
-    }
-    context.strokeStyle = '#ffffff30';
-    context.lineWidth = 1 / view.scale;
-    context.stroke();
-    context.fillStyle = colors[1];
-    context.fill(walls);
-    context.restore();
+  function drawOverlay(context, view) {
     const marker = (position, color, radius) => {
       context.beginPath();
       context.arc(position.x * view.scale + view.x, position.y * view.scale + view.y, radius, 0, Math.PI * 2);
@@ -113,106 +61,7 @@ export function createSpawnEditor({ api, message, getMobs, choose }) {
         context.lineWidth = 2;
       }
     }
-    $('map-scale').value = `${Math.round(view.scale / view.fit * 100)}%`;
   }
-  function fit() {
-    if (!map) return;
-    const { minX, minY, maxX, maxY } = map.bounds;
-    view.fit = Math.min((view.width - 32) / (maxX - minX), (view.height - 32) / (maxY - minY));
-    view.scale = view.fit;
-    view.x = view.width / 2 - (minX + maxX) / 2 * view.scale;
-    view.y = view.height / 2 - (minY + maxY) / 2 * view.scale;
-    redraw();
-  }
-  function zoom(factor, x = view.width / 2, y = view.height / 2) {
-    if (!map) return;
-    const position = worldAt(x, y);
-    view.scale = Math.max(view.fit, Math.min(view.fit * 48, view.scale * factor));
-    view.x = x - position.x * view.scale;
-    view.y = y - position.y * view.scale;
-    redraw();
-  }
-  function resize() {
-    const bounds = canvas.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return;
-    const center = worldAt(view.width / 2, view.height / 2);
-    const magnification = view.scale / view.fit;
-    view.width = bounds.width;
-    view.height = bounds.height;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(bounds.width * ratio);
-    canvas.height = Math.round(bounds.height * ratio);
-    fit();
-    if (magnification > 1) {
-      view.scale = view.fit * magnification;
-      view.x = view.width / 2 - center.x * view.scale;
-      view.y = view.height / 2 - center.y * view.scale;
-    }
-    redraw();
-  }
-  new ResizeObserver(resize).observe(canvas);
-  $('map-zoom-in').addEventListener('click', () => zoom(1.5));
-  $('map-zoom-out').addEventListener('click', () => zoom(1 / 1.5));
-  $('map-fit').addEventListener('click', fit);
-  canvas.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    const bounds = canvas.getBoundingClientRect();
-    zoom(Math.exp(-Math.max(-300, Math.min(300, event.deltaY)) * 0.002),
-      event.clientX - bounds.left, event.clientY - bounds.top);
-  }, { passive: false });
-  canvas.addEventListener('keydown', (event) => {
-    if (event.key === '+' || event.key === '=') zoom(1.5);
-    else if (event.key === '-') zoom(1 / 1.5);
-    else if (event.key === '0') fit();
-    else return;
-    event.preventDefault();
-  });
-  const local = (event) => {
-    const bounds = canvas.getBoundingClientRect();
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-  };
-  canvas.addEventListener('pointerdown', (event) => {
-    if (!map || event.button !== 0) return;
-    canvas.setPointerCapture(event.pointerId);
-    const position = local(event);
-    pointers.set(event.pointerId, position);
-    drag = { start: position, previous: position, moved: pointers.size > 1 };
-  });
-  canvas.addEventListener('pointermove', (event) => {
-    if (!pointers.has(event.pointerId)) return;
-    const previous = pointers.get(event.pointerId);
-    const position = local(event);
-    if (pointers.size === 2) {
-      const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
-      const before = Math.hypot(previous.x - other.x, previous.y - other.y);
-      const after = Math.hypot(position.x - other.x, position.y - other.y);
-      if (before > 0) zoom(after / before, (position.x + other.x) / 2, (position.y + other.y) / 2);
-      drag.moved = true;
-    } else {
-      if (Math.hypot(position.x - drag.start.x, position.y - drag.start.y) > 5) drag.moved = true;
-      if (drag.moved) {
-        view.x += position.x - previous.x;
-        view.y += position.y - previous.y;
-      }
-    }
-    pointers.set(event.pointerId, position);
-    canvas.classList.toggle('dragging', drag.moved);
-    redraw();
-  });
-  function release(event) {
-    if (!pointers.has(event.pointerId)) return;
-    if (event.type === 'pointerup' && !drag.moved) {
-      const position = local(event);
-      const candidate = worldAt(position.x, position.y);
-      if (inside(candidate)) selectPoint(candidate);
-    }
-    pointers.delete(event.pointerId);
-    if (!pointers.size) drag = null;
-    canvas.classList.remove('dragging');
-  }
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('lostpointercapture', release);
   for (const id of ['spawn-x', 'spawn-y']) $(id).addEventListener('input', () => {
     const x = $('spawn-x').valueAsNumber;
     const y = $('spawn-y').valueAsNumber;
@@ -223,7 +72,7 @@ export function createSpawnEditor({ api, message, getMobs, choose }) {
     const current = ++request;
     busy = true;
     map = null;
-    walls = null;
+    viewport.show(null);
     lastSpawn = [];
     selectPoint(null);
     $('spawn-fields').disabled = true;
@@ -235,12 +84,9 @@ export function createSpawnEditor({ api, message, getMobs, choose }) {
     try {
       const result = await api('maps/' + encodeURIComponent($('spawn-map').value));
       if (current !== request) return;
+      const terrain = await loadTerrain(result);
+      if (current !== request) return;
       map = result;
-      walls = new Path2D();
-      for (const polygon of map.walls) {
-        polygon.forEach(([x, y], index) => index ? walls.lineTo(x, y) : walls.moveTo(x, y));
-        walls.closePath();
-      }
       for (const [axis, minimum, maximum] of [
         ['x', map.bounds.minX, map.bounds.maxX], ['y', map.bounds.minY, map.bounds.maxY],
       ]) {
@@ -252,8 +98,7 @@ export function createSpawnEditor({ api, message, getMobs, choose }) {
         `${Math.round(map.bounds.maxX - map.bounds.minX)} \u00d7 ${Math.round(map.bounds.maxY - map.bounds.minY)}`;
       $('map-empty').hidden = true;
       $('spawn-fields').disabled = false;
-      resize();
-      fit();
+      viewport.show(map, terrain);
     } catch (error) {
       if (current === request) {
         $('map-empty').textContent = '地图加载失败';

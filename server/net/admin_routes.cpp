@@ -149,7 +149,7 @@ std::string map_summary(std::string_view id, const world::WorldInstance* instanc
          (instance ? core::quote_json(map_revision(*instance)) : "null") + "}";
 }
 
-std::string maps_json(const app::Sessions& sessions) {
+std::string maps_json(const app::Sessions& sessions, bool admin) {
   std::map<std::string, const world::WorldInstance*> maps;
   if (const auto* router = sessions.router()) {
     for (const auto& [id, resource] : router->maps()) maps.emplace(id, nullptr);
@@ -159,35 +159,52 @@ std::string maps_json(const app::Sessions& sessions) {
   } else if (const auto* instance = sessions.world()) {
     maps.emplace(instance->map().map_id(), instance);
   }
-  std::string result = "{\"maxSpawnCount\":100,\"maps\":[";
+  std::string result = admin ? "{\"maxSpawnCount\":100,\"maps\":[" : "{\"maps\":[";
   for (const auto& [id, instance] : maps) {
+    if (id == "crystal_room") continue;
     if (result.back() != '[') result += ',';
     result += map_summary(id, instance);
   }
   return result + "]}";
 }
 
-std::string map_json(std::string_view id, const world::WorldInstance& instance) {
-  auto result = map_summary(id, &instance);
+std::string map_background(std::string_view id, const world::WorldInstance* instance,
+                           const world::GardenMap& map) {
+  auto result = map_summary(id, instance);
   result.pop_back();
-  const auto& map = instance.map();
   const auto& bounds = map.bounds();
-  const auto vertex_count = [&] {
-    std::size_t count = 0;
-    for (const auto& shape : map.collision_shapes()) count += shape.points.size();
-    return count;
-  }();
-  result.reserve(vertex_count * 32 + 4096);
   result += ",\"pyramidSeed\":" + std::to_string(map.pyramid_seed()) +
             ",\"width\":" + std::to_string(map.width()) +
             ",\"height\":" + std::to_string(map.height()) +
             ",\"tileSize\":" + std::to_string(map.tile_size()) +
-            ",\"resource\":" + core::quote_json("/static/maps/" + map.map_id() + ".tmj") +
             ",\"bounds\":{\"minX\":" + std::to_string(bounds.min_x) +
             ",\"minY\":" + std::to_string(bounds.min_y) +
             ",\"maxX\":" + std::to_string(bounds.max_x) +
-            ",\"maxY\":" + std::to_string(bounds.max_y) + "},\"spawn\":" +
-            point_json(map.spawn_point()) + ",\"walls\":[";
+            ",\"maxY\":" + std::to_string(bounds.max_y) + "}";
+  if (map.pyramid_layers().empty()) {
+    return result + ",\"resource\":" + core::quote_json("/static/maps/" + map.map_id() + ".tmj") + "}";
+  }
+  result += ",\"layers\":[";
+  for (const auto& layer : map.pyramid_layers()) {
+    if (result.back() != '[') result += ',';
+    result += '[';
+    for (const auto tile : layer) {
+      if (result.back() != '[') result += ',';
+      result += std::to_string(tile);
+    }
+    result += ']';
+  }
+  return result + "]}";
+}
+
+std::string map_json(std::string_view id, const world::WorldInstance& instance) {
+  const auto& map = instance.map();
+  auto result = map_background(id, &instance, map);
+  result.pop_back();
+  std::size_t vertex_count = 0;
+  for (const auto& shape : map.collision_shapes()) vertex_count += shape.points.size();
+  result.reserve(result.size() + vertex_count * 32 + 4096);
+  result += ",\"spawn\":" + point_json(map.spawn_point()) + ",\"walls\":[";
   for (const auto& shape : map.collision_shapes()) {
     if (result.back() != '[') result += ',';
     result += '[';
@@ -220,6 +237,54 @@ std::string map_json(std::string_view id, const world::WorldInstance& instance) 
 }
 
 }  // namespace
+
+AccountResponse public_mobs(std::string_view path, const app::Sessions& sessions,
+                            const world::WorldCatalog& catalog) {
+  if (path == "/world/mobs") return {200, maps_json(sessions, false)};
+  constexpr std::string_view prefix = "/world/mobs/";
+  if (!path.starts_with(prefix)) return error(404, "unknown-route");
+  path.remove_prefix(prefix.size());
+  const bool background = path.ends_with("/map");
+  if (background) path.remove_suffix(4);
+  if (path.empty() || path.starts_with("crystal_room")) return error(404, "unknown-map");
+  const auto* router = sessions.router();
+  const auto* instance = router ? router->find_world(path) : sessions.world();
+  const world::GardenMap* map = nullptr;
+  if (instance && (router || instance->map().map_id() == path)) {
+    map = &instance->map();
+  } else if (router) {
+    // Viewing a dormant map must not start a simulation.
+    const auto resource = router->maps().find(std::string(path));
+    if (resource != router->maps().end()) map = resource->second.get();
+  }
+  if (!map) return error(404, "unknown-map");
+  if (background) return {200, map_background(path, instance, *map)};
+
+  auto result = map_summary(path, instance);
+  result.pop_back();
+  result += ",\"mobs\":[";
+  const auto append_mob = [&](world::Mob kind, world::Rarity rarity) {
+    if (result.back() != '[') result += ',';
+    result += "{\"type\":" + std::to_string(world::client_mob(kind)) +
+              ",\"name\":" + core::quote_json(catalog.mob(kind).name) +
+              ",\"rarity\":" + std::to_string(world::client_rarity(rarity));
+  };
+  if (instance) {
+    for (const auto& mob : instance->rare_mobs()) {
+      append_mob(mob.kind, mob.rarity);
+      result += ",\"id\":\"" + std::to_string(mob.id.slot) + ":" +
+                std::to_string(mob.id.generation) + "\",\"position\":" + point_json(mob.position) + "}";
+    }
+  }
+  result += "],\"cooldowns\":[";
+  if (instance) {
+    for (const auto& [kind, remaining] : instance->super_cooldowns()) {
+      append_mob(kind, world::Rarity::super);
+      result += ",\"remainingMs\":" + std::to_string(std::llround(remaining * 1000)) + "}";
+    }
+  }
+  return {200, result + "]}"};
+}
 
 AccountResponse unique_list(std::string_view authorization, store::Guests& guests,
                             const app::Sessions& sessions, const world::WorldCatalog& catalog) {
@@ -270,7 +335,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
   }
   if (method == "GET") {
     if (route == "/world/admin/maps") {
-      return {200, maps_json(sessions)};
+      return {200, maps_json(sessions, true)};
     }
     constexpr std::string_view map_prefix = "/world/admin/maps/";
     if (route.starts_with(map_prefix)) {

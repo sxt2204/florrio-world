@@ -14,6 +14,7 @@
 #include "world/level_stats.hpp"
 #include "world/world_catalog.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -101,6 +102,13 @@ struct SpawnAreaStatus {
   std::uint64_t successful_spawns{};
   std::string id;
   std::uint64_t blocked_attempts{}, unsupported_spawns{}, rare_spawns{};
+};
+
+struct RareMobPosition {
+  core::EntityId id;
+  Mob kind;
+  Rarity rarity;
+  core::Vec2 position;
 };
 
 struct CheckpointProgress {
@@ -326,6 +334,8 @@ class WorldInstance {
   [[nodiscard]] std::string digest() const;
   [[nodiscard]] std::size_t spawn_area_count() const { return spawn_slots_.size(); }
   [[nodiscard]] std::vector<SpawnAreaStatus> spawn_area_status() const;
+  [[nodiscard]] std::vector<RareMobPosition> rare_mobs() const;
+  [[nodiscard]] std::map<Mob, double> super_cooldowns() const;
 
  private:
   [[nodiscard]] std::vector<core::EntityId> interest_ids_impl(
@@ -544,7 +554,9 @@ class WorldInstance {
   void reset_pyramid();
   void rebuild_spawn_slots();
   void balance_super_spawns();
-  [[nodiscard]] bool super_spawn_cooling_down(Mob kind) const;
+  [[nodiscard]] std::uint32_t super_cooldown_seconds(Mob kind) const;
+  [[nodiscard]] bool super_spawn_blocked(Mob kind) const;
+  void remove_rare_mob(core::EntityId id, const EntityProfile& value);
   void rebuild_pyramid_lights() const;
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600, bool attached = false);
@@ -724,7 +736,17 @@ class WorldInstance {
     std::map<std::uint32_t, std::uint32_t> overrides;
   };
   std::shared_ptr<SuperSpawnSettings> super_spawn_settings_ = std::make_shared<SuperSpawnSettings>();
-  std::map<Mob, double> last_natural_super_;
+  // A Pyramid shift can reassign spawn areas even to manually placed mobs.
+  // Track natural origin by entity identity across those changes.
+  std::set<core::EntityId> rare_mob_ids_;
+  struct NaturalSuperState {
+    std::set<core::EntityId> living;
+    std::optional<double> last_death;
+    [[nodiscard]] double remaining(double now, std::uint32_t duration) const {
+      return last_death ? std::max(0.0, *last_death + duration - now) : 0;
+    }
+  };
+  std::map<Mob, NaturalSuperState> natural_supers_;
   std::vector<core::EntityId> npc_ids_;
   struct DummyChat {
     double damage{};

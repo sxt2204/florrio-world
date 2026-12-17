@@ -59,20 +59,33 @@ void natural_super_cooldowns(std::size_t threads) {
     return primary.spawn_mobs_at(world::Mob::ant_baby, world::Rarity::super, {800, 2500}, 1);
   };
   check(manual().size() == 1, "initial admin spawn failed");
+  const auto manual_id = primary.rare_mobs().at(0).id;
   router.step(1);
   check(natural(primary) == 1 && natural(*other) == 1 && natural(*independent) == 1,
         "same-species Super cooldowns must be independent across concurrent maps");
-  const auto spawned = other->visible_entities();
-  check(spawned.size() == 1 && other->erase_entity(spawned.front().id),
-        "remove the natural Super on the second map");
-  for (int t = 0; t < 4; ++t) router.step(1);
-  check(natural(primary) == 1 && natural(*other) == 1 && other->visible_entities().empty() &&
-            manual().size() == 1,
-        "cooldown must outlive the natural Super and allow manual spawns");
   primary.set_super_spawn_cooldowns(900, {{world::client_mob(world::Mob::ant_baby), 8}});
+  for (int t = 0; t < 9; ++t) router.step(1);
+  check(natural(primary) == 1 && natural(*other) == 1 && primary.rare_mobs().size() == 2 &&
+            other->super_cooldowns().empty(), "living Supers block duplicates without a timer");
+  const auto spawned = other->rare_mobs();
+  check(spawned.size() == 1, "expected one natural Super");
+  other->profile(spawned.front().id)->health = 0;
+  primary.profile(manual_id)->health = 0;
+  router.step(1);
+  check(primary.super_cooldowns().empty() && other->rare_mobs().empty() &&
+            other->super_cooldowns().at(world::Mob::ant_baby) == 8 && manual().size() == 1,
+        "only the natural Super's death starts a full cooldown");
   for (int t = 0; t < 4; ++t) router.step(1);
-  check(natural(primary) == 2 && natural(*other) == 2 && natural(*independent) == 1,
-        "a live override uses the last successful natural spawn, including at exact expiry");
+  primary.set_super_spawn_cooldowns(900, {{world::client_mob(world::Mob::ant_baby), 10}});
+  check(other->super_cooldowns().at(world::Mob::ant_baby) == 6,
+        "live overrides use time elapsed since death");
+  primary.set_super_spawn_cooldowns(900, {{world::client_mob(world::Mob::ant_baby), 8}});
+  for (int t = 0; t < 3; ++t) router.step(1);
+  check(natural(*other) == 1 && other->super_cooldowns().at(world::Mob::ant_baby) == 1,
+        "spawn time must not shorten the cooldown");
+  router.step(1);
+  check(natural(primary) == 1 && natural(*other) == 2 && natural(*independent) == 1 &&
+            other->super_cooldowns().empty(), "a new Super is eligible at exact expiry");
   primary.set_super_spawn_cooldowns(0, {});
   for (int t = 0; t < 4; ++t) router.step(1);
   check(natural(*other) == 3 && natural(*independent) == 2,

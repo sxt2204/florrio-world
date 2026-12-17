@@ -36,7 +36,7 @@ constexpr std::size_t node_index(Cell cell) {
 }
 
 // These draws and their order are shared with client.wasm f464. Floor textures
-// consume randomness before Wilson's walks, even though the server needs no art.
+// consume randomness before Wilson's walks.
 class PyramidRandom {
  public:
   explicit PyramidRandom(std::uint32_t seed) : state_(seed) {}
@@ -71,11 +71,7 @@ void connect(Edges& edges, Cell from, Cell to) {
   }
 }
 
-Edges generate_edges(std::uint32_t seed) {
-  PyramidRandom random(seed);
-  for (int index = 0; index < tile_count * tile_count; ++index) {
-    (void)random.next();
-  }
+Edges generate_edges(PyramidRandom& random) {
   std::array<Cell, maze_size * maze_size> cells{};
   for (int index = 0; index < maze_size * maze_size; ++index) {
     cells[static_cast<std::size_t>(index)] = {index % maze_size, index / maze_size};
@@ -285,8 +281,12 @@ GardenMap GardenMap::generate_pyramid(std::uint32_t seed) {
       {0, 0, tile_count * pyramid_tile_size, tile_count * pyramid_tile_size};
   result.spawn_ = {16384, 32128};
 
-  const auto edges = generate_edges(seed);
+  PyramidRandom random(seed);
+  auto& floor = result.pyramid_layers_.emplace_back(tile_count * tile_count);
+  for (auto& tile : floor) tile = 117u + random.next() % 4;
+  const auto edges = generate_edges(random);
   const auto tiles = wall_tiles(edges);
+  result.pyramid_layers_.emplace_back(tiles.begin(), tiles.end());
   result.collision_.reserve(tiles.size());
   for (int y = 0; y < tile_count; ++y) {
     for (int x = 0; x < tile_count; ++x) {

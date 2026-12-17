@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>florr.io · 怪物地图</title>
+    <link rel="icon" href="/favicon-32x32.png" />
+    <link rel="stylesheet" href="/report-bug.css" />
+    <link rel="stylesheet" href="/game-icons.css" />
+    <link rel="stylesheet" href="/mobs.css" />
+    <script type="module" src="/mobs.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><img src="/favicon-32x32.png" alt="" width="32" height="32" />florr.io</a>
+      <nav aria-label="页面导航">
+        <a href="/unique">Unique 锻造</a>
+        <a href="/">返回游戏 &#8599;</a>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>怪物地图</h1>
+        <select id="map" aria-label="选择地图" disabled></select>
+        <div class="zoom">·
+          <button id="map-zoom-out" class="icon" type="button" aria-label="缩小">−</button>
+          <output id="map-scale" aria-label="缩放比例">100%</output>
+          <button id="map-zoom-in" class="icon" type="button" aria-label="放大">+</button>
+          <button id="map-fit" type="button">全图</button>
+        </div>
+        <span id="status" role="status">正在加载…</span>
+      </div>
+      <div class="atlas">
+        <div class="surface">
+          <canvas id="map-canvas" tabindex="0" aria-label="Super 及以上怪物位置"
+            title="滚轮或双指缩放，拖拽移动"></canvas>
+          <div id="markers"></div>
+        </div>
+        <section class="living">
+          <h2>Super 及以上 <span id="count"></span></h2>
+          <div id="roster"></div>
+          <p id="no-mobs" class="empty" hidden>暂无存活的 Super 及以上怪物</p>
+        </section>
+      </div>
+      <section class="cooling">
+        <h2>Super 冷却中 <span id="cooling-count"></span></h2>
+        <div id="cooldowns"></div>
+        <p id="no-cooldowns" class="empty" hidden>当前地图没有冷却中的 Super</p>
+      </section>
+    </main>
+  </body>
+</html>

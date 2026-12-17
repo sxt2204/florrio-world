@@ -364,6 +364,8 @@ void WorldInstance::settle_deaths() {
     }
     const bool illuminated = pyramid_illuminated(position, value->radius);
     if (mob == Mob::tomb && found) {
+      // The empty shell lingers after the defeat.
+      if (high_rarity) remove_rare_mob(id, *value);
       found->tomb_open = true;
       found->target = {};
       found->aggro = found->provoked = false;

@@ -183,6 +183,7 @@ void WorldInstance::remove_orphans() {
     if (value.mob == Mob::termite_mound) {
       termite_mound_ids_.erase(id);
     }
+    if (value.kind == EntityKind::mob && value.rarity >= Rarity::super) remove_rare_mob(id, value);
     mob_brains_.erase(id);
     profiles_.erase(id);
   }

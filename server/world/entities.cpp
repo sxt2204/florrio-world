@@ -121,7 +121,10 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
   if (const auto* found = profile(entity)) {
     const auto& value = *found;
     if (value.map_object == MapObjectKind::target_dummy) dummy_chat_.erase(entity);
-    if (value.kind == EntityKind::mob && value.rarity >= Rarity::super) super_damage_.erase(entity);
+    if (value.kind == EntityKind::mob && value.rarity >= Rarity::super) {
+      remove_rare_mob(entity, value);
+      super_damage_.erase(entity);
+    }
     if (value.kind == EntityKind::npc) std::erase(npc_ids_, entity);
     if (value.mob == Mob::termite_mound) {
       termite_mound_ids_.erase(entity);

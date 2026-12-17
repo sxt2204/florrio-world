@@ -57,6 +57,12 @@ export async function startWorldHost({
     ['/admin.js', 'admin.js', 'text/javascript; charset=utf-8'],
     ['/admin.css', 'admin.css', 'text/css; charset=utf-8'],
     ['/admin-map.js', 'admin-map.js', 'text/javascript; charset=utf-8'],
+    ['/world-map.js', 'world-map.js', 'text/javascript; charset=utf-8'],
+    ['/mobs', 'mobs.html', 'text/html; charset=utf-8'],
+    ['/mobs/', 'mobs.html', 'text/html; charset=utf-8'],
+    ['/mobs.html', 'mobs.html', 'text/html; charset=utf-8'],
+    ['/mobs.js', 'mobs.js', 'text/javascript; charset=utf-8'],
+    ['/mobs.css', 'mobs.css', 'text/css; charset=utf-8'],
     ['/game-icons.js', 'game-icons.js', 'text/javascript; charset=utf-8'],
     ['/game-icons.css', 'game-icons.css', 'text/css; charset=utf-8'],
     ['/unique', 'unique.html', 'text/html; charset=utf-8'],
@@ -71,6 +77,10 @@ export async function startWorldHost({
     ['/report-bug.css', 'report-bug.css', 'text/css; charset=utf-8'],
   ]) {
     resources.set(route, { path: 'web/' + file, contentType });
+  }
+  for (const file of manifest.files) {
+    const match = file.path.match(/\/embedded\/(maps\/\w+\.tmj|tiles\/(?:tileset\.tsj|\w+\.svg))$/);
+    if (match) resources.set('/static/' + match[1], { ...file });
   }
   const icons = JSON.parse(await readFile(path.join(root, 'web/assets/catalog/manifest.json'), 'utf8'));
   resources.set('/assets/catalog/manifest.json', {
@@ -194,7 +204,7 @@ export async function startWorldHost({
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
       };
-      if (route.startsWith('/assets/catalog/') && resource.sha256) {
+      if ((route.startsWith('/assets/catalog/') || route.startsWith('/static/')) && resource.sha256) {
         headers['Cache-Control'] = 'public, max-age=86400';
         headers.ETag = `"${resource.sha256}"`;
       }
@@ -213,7 +223,18 @@ export async function startWorldHost({
       let body =
         route === '/client.js' && adapted
           ? Buffer.from(adapted.source)
-          : await readFile(path.join(root, resource.path));
+          : resource.preview ?? await readFile(path.join(root, resource.path));
+      if (route.startsWith('/static/maps/') && !resource.preview) {
+        const { layers, tilesets } = JSON.parse(body);
+        const visible = layers.filter((layer) => layer.type === 'tilelayer' && layer.visible);
+        body = Buffer.from(JSON.stringify({ layers: visible, tilesets }));
+        resource.preview = body;
+      }
+      if (route.startsWith('/static/tiles/') && route.endsWith('.svg') && !resource.preview) {
+        // Embedded tiles are SVG fragments. Standalone images need the XML namespace.
+        body = Buffer.from(body.toString().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+        resource.preview = body;
+      }
       if (route === '/' && adapted)
         body = Buffer.from(
           body
