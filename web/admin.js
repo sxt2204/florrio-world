@@ -36,6 +36,7 @@ const errors = {
   'invalid-reward-pool': '奖励花瓣集合包含重复项或无效花瓣。',
   'invalid-initial-level': '初始等级须为有效范围内的整数。',
   'invalid-squad-level-limit': '组队等级限制须为有效范围内的整数。',
+  'invalid-forge-cooldown': 'Forge 冷却须为非负整数，最短冷却不能超过最长冷却。',
   'unknown-map': '该地图不可用，请刷新地图列表。',
   'invalid-spawn': '请选择有效的怪物、稀有度和数量。',
   'invalid-spawn-point': '该位置无法容纳所选怪物，请重新选点。',
@@ -441,6 +442,8 @@ async function loadSettings() {
     $('base-drop-multiplier').value = state.settings.baseDropMultiplier;
     $('initial-level').value = state.settings.initialLevel;
     $('squad-level-limit').value = state.settings.squadLevelLimit;
+    $('forge-min-seconds').value = state.settings.forgeMinSeconds;
+    $('forge-max-seconds').value = state.settings.forgeMaxSeconds;
     renderInventory('settings', state.settings.bugRewardPool);
     $('settings-dirty').textContent = '';
     message('settings-status', '');
@@ -649,6 +652,10 @@ $('starter-form').addEventListener('submit', async (event) => {
 $('settings-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!state.settings) return;
+  if ($('forge-min-seconds').valueAsNumber > $('forge-max-seconds').valueAsNumber) {
+    message('settings-status', errors['invalid-forge-cooldown'], true);
+    return;
+  }
   $('settings-fields').disabled = true;
   try {
     await api('settings', {
@@ -659,6 +666,8 @@ $('settings-form').addEventListener('submit', async (event) => {
         baseDropMultiplier: Number($('base-drop-multiplier').value),
         initialLevel: Number($('initial-level').value),
         squadLevelLimit: Number($('squad-level-limit').value),
+        forgeMinSeconds: $('forge-min-seconds').valueAsNumber,
+        forgeMaxSeconds: $('forge-max-seconds').valueAsNumber,
         bugRewardPool: inventoryInput('settings'),
       }),
     });
@@ -777,6 +786,8 @@ $('allow-guests').addEventListener('change', () => dirty('settings'));
 $('base-drop-multiplier').addEventListener('input', () => dirty('settings'));
 $('initial-level').addEventListener('input', () => dirty('settings'));
 $('squad-level-limit').addEventListener('input', () => dirty('settings'));
+$('forge-min-seconds').addEventListener('input', () => dirty('settings'));
+$('forge-max-seconds').addEventListener('input', () => dirty('settings'));
 $('add-user-item').addEventListener('click', () => openItemPicker('user'));
 $('add-starter-item').addEventListener('click', () => openItemPicker('starter'));
 $('add-reward-item').addEventListener('click', () => openItemPicker('settings'));

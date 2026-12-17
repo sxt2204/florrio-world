@@ -4,6 +4,7 @@
 #include "app/world_router.hpp"
 #include "core/json.hpp"
 #include "core/npc_rules.hpp"
+#include "net/admin_routes.hpp"
 #include "wire/combat_projection.hpp"
 #include "wire/identity.hpp"
 #include "wire/npc_projection.hpp"
@@ -369,6 +370,25 @@ void forge_requests(const std::filesystem::path& path) {
               count(fixture.guests, fixture.account, 5, 7) == 0 &&
               fixture.client.has_snapshot_command(craft_notice(5, 9, {0x55, 0x55, 0x55})),
           "Delayed native Titan command must forge once after its anti-ping delay");
+  sqlite3* db{};
+  require(sqlite3_open(path.string().c_str(), &db) == SQLITE_OK, "Cannot open Titan fixture");
+  const auto promoted = sqlite3_exec(db, "UPDATE guests SET is_admin=1", nullptr, nullptr, nullptr);
+  sqlite3_close(db);
+  require(promoted == SQLITE_OK, "Cannot promote Titan fixture administrator");
+  const auto unique = fixture.guests.public_uniques().front();
+  const auto catalog = world::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) +
+                                                 "/data/catalog/catalog.json");
+  const auto edit = net::handle_admin_request(
+      "PATCH", "/world/admin/unique", "Bearer " + fixture.account, "application/json",
+      R"({"type":5,"version":"1","remainingSeconds":60,"readyAtMs":)" +
+          std::to_string(unique.ready_at_ms) + "}",
+      fixture.guests, fixture.sessions, catalog, {});
+  require(edit.status == 200, "Administrator must be able to change a live forge deadline");
+  fixture.advance();
+  const auto updated = wire::unique_cooldowns_delta(
+      app::region_handle, std::array{wire::UniqueCooldown{5, 1066}});
+  require(fixture.client.has_snapshot_command(updated),
+          "The next native snapshot must publish the edited cooldown to connected players");
   require(fixture.guests.pickup(fixture.account, "cancel-supers", 6, 7, 5).committed,
           "Cannot seed cancelled Titan attempt");
   fixture.client.send(request(3, 59, descriptor(6, 7)));

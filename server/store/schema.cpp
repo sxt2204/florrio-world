@@ -291,6 +291,12 @@ constexpr const char* migrations[] = {
     // Version 28
     "ALTER TABLE world_settings ADD COLUMN initial_level INTEGER NOT NULL DEFAULT 0 "
     "CHECK(typeof(initial_level)='integer' AND initial_level BETWEEN 0 AND 200);",
+
+    // Version 29: bounds in seconds for future Titan forges.
+    "ALTER TABLE world_settings ADD COLUMN forge_min_seconds INTEGER NOT NULL DEFAULT 3600 "
+    "CHECK(typeof(forge_min_seconds)='integer' AND forge_min_seconds>=0);"
+    "ALTER TABLE world_settings ADD COLUMN forge_max_seconds INTEGER NOT NULL DEFAULT 1209600 "
+    "CHECK(typeof(forge_max_seconds)='integer' AND forge_max_seconds BETWEEN forge_min_seconds AND 4294967295);",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

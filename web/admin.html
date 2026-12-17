@@ -246,6 +246,13 @@
                 />
                 <span id="squad-level-description" class="muted">队员之间允许的最大等级差</span>
               </div>
+              <div class="level-row">
+                <label for="forge-min-seconds">Forge 最短冷却（秒）</label>
+                <input id="forge-min-seconds" type="number" min="0" max="4294967295" step="1" required />
+                <label for="forge-max-seconds">最长冷却（秒）</label>
+                <input id="forge-max-seconds" type="number" min="0" max="4294967295" step="1" required />
+                <span class="muted">下次锻造生效。<a href="/unique">查看和调整现有 Unique 冷却</a></span>
+              </div>
               <div class="inventory-heading">
                 <h3>奖励花瓣集合</h3>
                 <button

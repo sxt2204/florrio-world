@@ -780,13 +780,13 @@ NpcResult Guests::forge(const std::string& token, const std::string& key, std::u
   if (previous.forge_count >= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
     return reject_npc("forge-version-exhausted");
   set_balance(db_, token, type, 7, owned(db_, token, type, 7) - 5);
-  // The exact official frequency estimator is not exposed by the client.
-  // Locally, recent reforge intervals halve the cooldown, bounded by wiki limits.
+  Statement bounds(db_, "SELECT forge_min_seconds,forge_max_seconds FROM world_settings WHERE id=1");
+  if (bounds.step() != SQLITE_ROW) throw std::runtime_error("Missing world settings");
+  const auto minimum = sqlite3_column_double(bounds.value, 0);
+  const auto maximum = sqlite3_column_double(bounds.value, 1);
   const auto cooldown = previous.owner.empty()
-                            ? core::forge_maximum_cooldown
-                            : std::clamp((now - previous.forged_at) / 2,
-                                         core::forge_minimum_cooldown,
-                                         core::forge_maximum_cooldown);
+                            ? maximum
+                            : std::clamp((now - previous.forged_at) / 2, minimum, maximum);
   run(db_,
       "INSERT INTO forged_uniques(type,owner,forged_at,ready_at,forge_count) VALUES(?1,?2,?3,?4,?5) "
       "ON CONFLICT(type) DO UPDATE SET owner=excluded.owner,forged_at=excluded.forged_at,"

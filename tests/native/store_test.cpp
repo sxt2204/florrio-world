@@ -142,8 +142,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 28 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 28 &&
+  require(inspect.scalar("PRAGMA user_version") == 29 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 29 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -168,6 +168,8 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
                   "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
                   "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                   "ALTER TABLE world_progress DROP COLUMN selected_map;"
+                  "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
+                  "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                   "ALTER TABLE world_settings DROP COLUMN initial_level;"
                   "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
                   "DELETE FROM schema_migrations WHERE version>=22; PRAGMA user_version=21;");
@@ -727,6 +729,8 @@ void selected_map_migration(const std::filesystem::path& path) {
     Database old(path);
     old.execute("ALTER TABLE world_progress DROP COLUMN selected_map;"
                 "ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
+                "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
                 "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
                 "DELETE FROM schema_migrations WHERE version>=24; PRAGMA user_version=23;");
@@ -955,6 +959,8 @@ void native_preferences_migration(const std::filesystem::path& path) {
     old.execute("DROP TABLE player_setting_fields;"
                 "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                 "ALTER TABLE world_progress DROP COLUMN selected_map;"
+                "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
+                "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
                 "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
                 "DELETE FROM schema_migrations WHERE version>=23; PRAGMA user_version=22;");
@@ -971,7 +977,7 @@ void native_preferences_migration(const std::filesystem::path& path) {
               migrated.settings(token).hide_other_petals,
           "Schema 22 upgrades preserve old preferences and enable raw native settings");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 28 &&
+  require(inspect.scalar("PRAGMA user_version") == 29 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=23") == 1,
           "Native settings migration commits its version and checksum once");
 }
@@ -1009,7 +1015,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 28 &&
+  require(inspect.scalar("PRAGMA user_version") == 29 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -1138,6 +1144,8 @@ void equipment_slots_migration(const std::filesystem::path& path) {
                                         equipment_operation::assign_secondary, {{6, 5, 0}}).committed,
             "Cannot prepare pre-layout migration");
     control.execute("ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                    "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
+                    "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                     "ALTER TABLE world_settings DROP COLUMN initial_level;"
                     "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
                     "DELETE FROM schema_migrations WHERE version>=25; PRAGMA user_version=24;");

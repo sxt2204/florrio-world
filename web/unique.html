@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>florr.io · Unique 锻造</title>
+    <link rel="icon" href="/favicon-32x32.png" />
+    <link rel="stylesheet" href="/report-bug.css" />
+    <link rel="stylesheet" href="/game-icons.css" />
+    <link rel="stylesheet" href="/unique.css" />
+    <script src="/unique.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><img src="/favicon-32x32.png" alt="" width="32" height="32" />florr.io</a>
+      <nav aria-label="页面导航">
+        <a id="admin-link" href="/admin" hidden>管理控制台</a>
+        <a href="/">返回游戏 &#8599;</a>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>Unique 锻造</h1>
+        <button id="refresh" type="button">刷新</button>
+      </div>
+      <p id="status" role="status" class="message">正在加载…</p>
+      <p id="empty" class="empty" hidden>尚未锻造出 Unique 花瓣。</p>
+      <table hidden>
+        <thead>
+          <tr>
+            <th scope="col">花瓣</th>
+            <th scope="col">所有者</th>
+            <th scope="col">锻造时间（本地）</th>
+            <th scope="col">剩余冷却</th>
+            <th scope="col" id="actions" hidden>管理</th>
+          </tr>
+        </thead>
+        <tbody id="uniques"></tbody>
+      </table>
+      <template id="row">
+        <tr>
+          <th scope="row"><div class="petal"></div></th>
+          <td data-label="所有者"><span class="owner"></span> <small></small></td>
+          <td data-label="锻造时间（本地）"><time></time></td>
+          <td data-label="剩余冷却"><span class="remaining"></span></td>
+          <td hidden><button type="button">修改冷却</button></td>
+        </tr>
+      </template>
+    </main>
+    <dialog id="editor" aria-labelledby="edit-title">
+      <form id="edit-form">
+        <h2 id="edit-title"></h2>
+        <label for="seconds">剩余冷却（秒）</label>
+        <input id="seconds" type="number" min="0" max="4294967295" step="1" required />
+        <p>从保存时开始计时，填 0 立即结束冷却。</p>
+        <p id="error" class="message error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="cancel" type="button">取消</button>
+          <button id="save" class="primary" type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

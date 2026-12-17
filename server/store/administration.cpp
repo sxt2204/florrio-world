@@ -5,6 +5,7 @@
 #include "core/level_stats.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <random>
 #include <set>
@@ -246,7 +247,8 @@ StarterGrant Guests::starter_grant() const {
 
 WorldSettings Guests::world_settings(bool include_reward_pool) const {
   std::lock_guard lock(mutex_);
-  Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier,squad_level_limit,initial_level "
+  Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier,squad_level_limit,"
+                       "initial_level,forge_min_seconds,forge_max_seconds "
                        "FROM world_settings WHERE id=1");
   if (query.step() != SQLITE_ROW) {
     throw std::runtime_error("Missing world settings");
@@ -256,7 +258,8 @@ WorldSettings Guests::world_settings(bool include_reward_pool) const {
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 2)),
                        {},
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 3)),
-                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 4))};
+                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 4)),
+                       {sqlite3_column_int64(query.value, 5), sqlite3_column_int64(query.value, 6)}};
   if (include_reward_pool) {
     Statement pool(db_, "SELECT type,rarity FROM bug_reward_pool ORDER BY type,rarity");
     while (pool.step() == SQLITE_ROW) {
@@ -273,7 +276,8 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
                               std::int64_t base_drop_multiplier,
                               const std::optional<std::vector<InventoryEntry>>& reward_pool,
                               std::optional<std::int64_t> squad_level_limit,
-                              std::optional<std::int64_t> initial_level) {
+                              std::optional<std::int64_t> initial_level,
+                              std::optional<ForgeCooldown> forge_cooldown) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   if (!administrator(db_, actor)) {
@@ -293,6 +297,11 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
        *initial_level > static_cast<std::int64_t>(core::level_experience_thresholds.size()))) {
     return {false, "invalid-initial-level"};
   }
+  if (forge_cooldown &&
+      (forge_cooldown->min_seconds < 0 || forge_cooldown->min_seconds > forge_cooldown->max_seconds ||
+       forge_cooldown->max_seconds > std::numeric_limits<std::uint32_t>::max())) {
+    return {false, "invalid-forge-cooldown"};
+  }
   if (reward_pool && (reward_pool->size() > 1180 || !valid_admin_inventory(*reward_pool) ||
                       std::any_of(reward_pool->begin(), reward_pool->end(),
                                   [](const auto& item) { return item.count != 1; }))) {
@@ -302,10 +311,14 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
       "UPDATE world_settings SET allow_guests=?1,base_drop_multiplier=?2,"
       "squad_level_limit=CASE WHEN ?4<0 THEN squad_level_limit ELSE ?4 END,"
       "initial_level=CASE WHEN ?5<0 THEN initial_level ELSE ?5 END,"
+      "forge_min_seconds=CASE WHEN ?6<0 THEN forge_min_seconds ELSE ?6 END,"
+      "forge_max_seconds=CASE WHEN ?7<0 THEN forge_max_seconds ELSE ?7 END,"
       "version=version+1 WHERE id=1 "
       "AND version=?3 AND version<9223372036854775807",
       allow_guests, base_drop_multiplier, static_cast<std::int64_t>(version),
-      squad_level_limit.value_or(-1), initial_level.value_or(-1));
+      squad_level_limit.value_or(-1), initial_level.value_or(-1),
+      forge_cooldown ? forge_cooldown->min_seconds : -1,
+      forge_cooldown ? forge_cooldown->max_seconds : -1);
   if (sqlite3_changes(db_) != 1) {
     return {false, "version-conflict"};
   }
@@ -320,6 +333,41 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
     squad_level_limit_.store(static_cast<std::uint32_t>(*squad_level_limit),
                              std::memory_order_relaxed);
   }
+  return {true, {}};
+}
+
+std::vector<PublicUnique> Guests::public_uniques() const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT f.type,p.name,f.owner,round(f.forged_at*1000),round(f.ready_at*1000),"
+                       "f.forge_count FROM forged_uniques f JOIN profiles p ON p.account=f.owner "
+                       "ORDER BY f.ready_at,f.type");
+  std::vector<PublicUnique> result;
+  while (query.step() == SQLITE_ROW) {
+    result.push_back({static_cast<std::uint32_t>(sqlite3_column_int(query.value, 0)),
+                      column_text(query.value, 1), public_account_id(column_text(query.value, 2)),
+                      sqlite3_column_int64(query.value, 3), sqlite3_column_int64(query.value, 4),
+                      sqlite3_column_int64(query.value, 5)});
+  }
+  return result;
+}
+
+AdminResult Guests::admin_update_unique(const std::string& actor, std::int64_t type,
+                                         std::uint64_t forge_count, std::int64_t ready_at_ms,
+                                         std::int64_t remaining_seconds, double now) {
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (!administrator(db_, actor)) return {false, "admin-required"};
+  if (type < 1 || type > 118 || remaining_seconds < 0 ||
+      remaining_seconds > std::numeric_limits<std::uint32_t>::max() ||
+      !std::isfinite(now) || now < 0 || now >= 1e12) {
+    return {false, "invalid-forge-cooldown"};
+  }
+  // Reject both a reforge and another admin's edit since the list was loaded.
+  run(db_, "UPDATE forged_uniques SET ready_at=?1 WHERE type=?2 AND forge_count=?3 "
+           "AND round(ready_at*1000)=?4 AND forged_at<=?1",
+      now + remaining_seconds, type, forge_count, ready_at_ms);
+  if (sqlite3_changes(db_) != 1) return {false, "version-conflict"};
+  transaction.commit();
   return {true, {}};
 }
 

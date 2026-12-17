@@ -4,7 +4,7 @@
 
 ## 设置管理员
 
-启动一次新版服务，数据库会自动迁移到 schema 21。默认所有账号都是普通用户；在数据库中显式设置管理员：
+启动一次新版服务，数据库会自动迁移到 schema 29。默认所有账号都是普通用户。可在数据库中显式设置管理员。
 
 ```sh
 sqlite3 data/local/guests.sqlite \
@@ -16,6 +16,8 @@ sqlite3 data/local/guests.sqlite \
 ## 功能
 
 - [Bug 报告](bugs.md)页面位于 `/report-bug`，管理员可修改报告状态或删除报告。
+- `/unique` 公开展示当前由 Titan 锻造的 Unique 花瓣、所有者、锻造时间与剩余冷却。倒计时每秒更新，列表每 30 秒刷新。管理员可逐项设置剩余秒数，填 `0` 立即结束冷却。
+- 「全局设置」中的 Forge 冷却上下限从下次锻造起生效，默认最短 3600 秒、最长 1209600 秒。首次锻造采用最长冷却，重铸取两次锻造间隔的一半，再限制在设定范围内。上下限可相等。
 - 用户列表包含已注册账号与游客：公开 ID、昵称、管理员标识、在线状态、地图、公会、等级。在线状态按逻辑会话计算，连接池的多个 socket 只算一个用户；离线显示最后保存的地图。列表每 5 秒刷新，可搜索并筛选在线用户。
 - 编辑库存按花瓣种类、稀有度、数量保存，数量包含已装备的副本。数量设为 `0` 或移除行会清空对应库存；未修改的种类保持原值。数量范围为 `0..4294967295`，仅允许当前目录中存在的花瓣及稀有度。
 - 等级范围为当前客户端的 `1..200`。更改等级将经验设为目标等级的起点；仅改库存不改变经验。降级后若已有天赋的消耗超过新等级可用点数，则退款全部天赋。超出库存数量或新槽位上限的装备自动卸下，花瓣不会额外消耗。在线玩家会通过原生 profile、配装和世界属性投影同步。
@@ -40,8 +42,10 @@ sqlite3 data/local/guests.sqlite \
 | GET | `/world/admin/catalog` | 当前可用花瓣、稀有度及最大等级 |
 | GET | `/world/admin/starter-grant` | 全局配置及 version |
 | PUT | `/world/admin/starter-grant` | `{"version":"0","inventory":[{"type":1,"rarity":0,"count":5},{"type":5,"rarity":0,"count":1}]}`，整体替换 |
-| GET | `/world/admin/settings` | 全局设置 `{"version":"0","allowGuests":true,"baseDropMultiplier":1,"initialLevel":0,"bugRewardPool":[]}` |
-| PUT | `/world/admin/settings` | `{"version":"0","allowGuests":false,"baseDropMultiplier":1,"initialLevel":0,"bugRewardPool":[{"type":1,"rarity":0,"count":1}]}` |
+| GET | `/world/admin/settings` | 全局设置 `{"version":"0","allowGuests":true,"baseDropMultiplier":1,"initialLevel":0,"squadLevelLimit":20,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[]}` |
+| PUT | `/world/admin/settings` | `{"version":"0","allowGuests":false,"baseDropMultiplier":1,"initialLevel":0,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[{"type":1,"rarity":0,"count":1}]}`。两个冷却字段可一并省略以保留当前值 |
+| GET | `/world/unique` | 公开列表，时间戳使用 Unix 毫秒。管理员另可获得每项的 `version` |
+| PATCH | `/world/admin/unique` | `{"type":5,"version":"1","readyAtMs":1797500000000,"remainingSeconds":60}`。提交列表中的原始版本和截止时间，记录变更时返回 `409` |
 | POST | `/world/admin/notices` | `{"message":"服务器将在五分钟后维护","color":"#ffd278"}`，返回 `{"recipients":3}`，人数为本次已入队的在线逻辑会话数量 |
 
 bootstrap 使用公开的 `GET /world/accounts/policy` 获取 `{"allowGuests":true}`，无需管理员身份，不返回其他配置或用户数据。

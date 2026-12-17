@@ -72,6 +72,10 @@ struct StarterGrant {
   std::vector<InventoryEntry> inventory;
 };
 
+struct ForgeCooldown {
+  std::int64_t min_seconds{}, max_seconds{};
+};
+
 struct WorldSettings {
   std::uint64_t version{};
   bool allow_guests{true};
@@ -79,6 +83,7 @@ struct WorldSettings {
   std::vector<InventoryEntry> bug_reward_pool;
   std::uint32_t squad_level_limit{20};
   std::uint32_t initial_level{};
+  ForgeCooldown forge_cooldown;
 };
 
 struct AdminResult {
@@ -192,6 +197,12 @@ struct ForgeState {
   std::uint64_t forge_count{};
 };
 
+struct PublicUnique {
+  std::uint32_t type{};
+  std::string owner_name, owner_id;
+  std::int64_t forged_at_ms{}, ready_at_ms{}, forge_count{};
+};
+
 struct CraftRoll {
   double value{};
   std::uint32_t failure_loss{};
@@ -300,7 +311,12 @@ class Guests {
       std::int64_t base_drop_multiplier,
       const std::optional<std::vector<InventoryEntry>>& reward_pool = std::nullopt,
       std::optional<std::int64_t> squad_level_limit = std::nullopt,
-      std::optional<std::int64_t> initial_level = std::nullopt);
+      std::optional<std::int64_t> initial_level = std::nullopt,
+      std::optional<ForgeCooldown> forge_cooldown = std::nullopt);
+  [[nodiscard]] std::vector<PublicUnique> public_uniques() const;
+  AdminResult admin_update_unique(const std::string& actor, std::int64_t type,
+                                  std::uint64_t forge_count, std::int64_t ready_at_ms,
+                                  std::int64_t remaining_seconds, double now);
   [[nodiscard]] bool has_passkey(const std::string& token) const;
   [[nodiscard]] std::optional<Passkey> passkey(const std::string& credential_id) const;
   bool add_passkey(const Passkey& credential);

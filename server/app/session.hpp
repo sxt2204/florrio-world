@@ -240,6 +240,11 @@ class Sessions {
   [[nodiscard]] std::uint32_t drop_multiplier(core::AccountId account) const;
   [[nodiscard]] std::optional<std::string> online_map(const std::string& identity) const;
   void refresh_admin_profile(const std::string& identity);
+  void invalidate_forge_projection() { forge_projection_dirty_ = true; }
+  [[nodiscard]] double unix_seconds() const {
+    const core::SystemWallClock system;
+    return static_cast<double>((clock_ ? clock_ : &system)->unix_milliseconds()) / 1000;
+  }
   std::size_t broadcast_notice(std::string_view message, std::array<std::uint8_t, 3> color);
 
  private:
@@ -262,10 +267,6 @@ class Sessions {
   std::shared_ptr<const Bytes> forge_projection_;
   std::vector<std::uint32_t> forged_unique_types_;
   bool forge_projection_dirty_{true};
-  [[nodiscard]] double unix_seconds() const {
-    const core::SystemWallClock system;
-    return static_cast<double>((clock_ ? clock_ : &system)->unix_milliseconds()) / 1000;
-  }
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;
   std::map<std::string, std::weak_ptr<LogicalSession>> by_identity_;
   // A queued defeat can still commit after its logical session expires.

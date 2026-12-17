@@ -538,9 +538,7 @@ fieldset {
 #settings-fields .level-row {
   margin-top: 24px;
 }
-#initial-level,
-#base-drop-multiplier,
-#squad-level-limit {
+#settings-fields .level-row input {
   width: 140px;
 }
 #spawn-view {

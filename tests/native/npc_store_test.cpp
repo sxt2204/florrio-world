@@ -224,6 +224,33 @@ void forged_ownership(const std::filesystem::path& path) {
           "Titan ownership must survive restart");
 }
 
+void forge_cooldowns(const std::filesystem::path& path) {
+  store::Guests guests(path);
+  const auto first = guests.identify("").token;
+  const auto second = guests.identify("").token;
+  Database fixture(path);
+  fixture.execute("UPDATE guests SET is_admin=1");
+  require(guests.admin_update_settings(first, 0, true, 1, std::nullopt, std::nullopt,
+                                       std::nullopt, store::ForgeCooldown{15, 90}).committed &&
+              guests.pickup(first, "first-supers", 5, 7, 5).committed &&
+              guests.pickup(second, "second-supers", 5, 7, 5).committed,
+          "Cannot seed configured forge cooldowns");
+  require(guests.forge(first, "forge", 5, 100).committed &&
+              guests.forge_states().front().ready_at == 190,
+          "First forge must use the configured maximum");
+  require(guests.admin_update_settings(first, 1, true, 1, std::nullopt, std::nullopt,
+                                       std::nullopt, store::ForgeCooldown{8, 30}).committed &&
+              guests.admin_update_settings(first, 2, true, 2).committed &&
+              guests.world_settings().forge_cooldown.max_seconds == 30 &&
+              guests.forge_states().front().ready_at == 190,
+          "Settings updates must preserve existing deadlines and omitted bounds");
+  require(guests.admin_update_unique(first, 5, 1, 190000, 0, 102).committed &&
+              guests.forge(second, "reforge", 5, 102).committed &&
+              guests.forge_states().front().ready_at == 110 &&
+              guests.admin_update_unique(first, 5, 1, 110000, 0, 103).error == "version-conflict",
+          "Clearing permits immediate reforge with the new minimum and rejects stale edits");
+}
+
 void concurrent_forge(const std::filesystem::path& path) {
   store::Guests first(path), second(path);
   const auto one = first.identify("").token, two = first.identify("").token;
@@ -299,6 +326,7 @@ int main() {
     absorption(temporary.path / "absorb.sqlite");
     assembling(temporary.path / "assembler.sqlite");
     forged_ownership(temporary.path / "forge.sqlite");
+    forge_cooldowns(temporary.path / "cooldowns.sqlite");
     concurrent_forge(temporary.path / "race.sqlite");
     forged_balance_limits(temporary.path / "limits.sqlite");
     std::cout << "NPC economy, cooldowns, energy, provenance, rollback and concurrency passed\n";

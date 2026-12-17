@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <stdexcept>
@@ -204,6 +205,29 @@ std::string map_json(std::string_view id, const world::WorldInstance& instance) 
 
 }  // namespace
 
+AccountResponse unique_list(std::string_view authorization, store::Guests& guests,
+                            const app::Sessions& sessions, const world::WorldCatalog& catalog) {
+  const auto actor = authenticated_account(authorization, guests);
+  const bool admin = !actor.empty() && guests.is_admin(actor);
+  std::string result = std::string("{\"isAdmin\":") + (admin ? "true" : "false") +
+                       ",\"nowMs\":" + std::to_string(std::llround(sessions.unix_seconds() * 1000)) +
+                       ",\"uniques\":[";
+  for (const auto& item : guests.public_uniques()) {
+    const auto kind = world::petal_from_client(item.type);
+    const auto* petal = kind ? catalog.find_petal(*kind) : nullptr;
+    if (result.back() != '[') result += ',';
+    result += "{\"type\":" + std::to_string(item.type) +
+              ",\"name\":" + core::quote_json(petal ? petal->name : "") +
+              ",\"ownerName\":" + core::quote_json(item.owner_name) +
+              ",\"ownerId\":" + core::quote_json(item.owner_id) +
+              ",\"forgedAtMs\":" + std::to_string(item.forged_at_ms) +
+              ",\"readyAtMs\":" + std::to_string(item.ready_at_ms);
+    if (admin) result += ",\"version\":" + core::quote_json(std::to_string(item.forge_count));
+    result += '}';
+  }
+  return {200, result + "]}"};
+}
+
 bool is_admin_route(std::string_view target) {
   const auto path = route_path(target);
   return path == "/world/admin" || path.starts_with("/world/admin/");
@@ -245,6 +269,8 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
                        ",\"baseDropMultiplier\":" + std::to_string(settings.base_drop_multiplier) +
                        ",\"squadLevelLimit\":" + std::to_string(settings.squad_level_limit) +
                        ",\"initialLevel\":" + std::to_string(settings.initial_level) +
+                       ",\"forgeMinSeconds\":" + std::to_string(settings.forge_cooldown.min_seconds) +
+                       ",\"forgeMaxSeconds\":" + std::to_string(settings.forge_cooldown.max_seconds) +
                        ",\"bugRewardPool\":" + inventory_json(settings.bug_reward_pool) + "}"};
     }
     if (route == "/world/admin/users") {
@@ -370,16 +396,27 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
       }
     }
     const auto version = version_of(input);
+    if (route == "/world/admin/unique" && method == "PATCH") {
+      const auto result = guests.admin_update_unique(
+          actor, input.at("type").as_integer(), version, input.at("readyAtMs").as_integer(),
+          input.at("remainingSeconds").as_integer(), sessions.unix_seconds());
+      if (result.committed) sessions.invalidate_forge_projection();
+      return mutation_result(result);
+    }
     if (route == "/world/admin/settings" && method == "PUT") {
       const auto* pool = input.find("bugRewardPool");
       const auto* squad_limit = input.find("squadLevelLimit");
       const auto* initial_level = input.find("initialLevel");
+      std::optional<store::ForgeCooldown> cooldown;
+      if (input.find("forgeMinSeconds") || input.find("forgeMaxSeconds")) {
+        cooldown = {input.at("forgeMinSeconds").as_integer(), input.at("forgeMaxSeconds").as_integer()};
+      }
       return mutation_result(guests.admin_update_settings(
           actor, version, input.at("allowGuests").as_bool(),
           input.at("baseDropMultiplier").as_integer(),
           pool ? std::optional(inventory_of(*pool, catalog)) : std::nullopt,
           squad_limit ? std::optional(squad_limit->as_integer()) : std::nullopt,
-          initial_level ? std::optional(initial_level->as_integer()) : std::nullopt));
+          initial_level ? std::optional(initial_level->as_integer()) : std::nullopt, cooldown));
     }
     if (route == "/world/admin/starter-grant" && method == "PUT") {
       return mutation_result(guests.admin_update_starter(

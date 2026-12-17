@@ -650,7 +650,7 @@ void Session::finish_forge() {
       sessions_.announce_craft(*state_, attempt.type, world::client_rarity(world::Rarity::unique),
                                outcome.produced);
     }
-    sessions_.forge_projection_dirty_ = true;
+    sessions_.invalidate_forge_projection();
     refresh_equipment();
     if (!outcome.displaced_account.empty()) {
       sessions_.refresh_admin_profile(outcome.displaced_account);

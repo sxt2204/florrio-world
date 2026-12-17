@@ -69,7 +69,10 @@ test(
         return response.json();
       };
       assert.deepEqual(await policy(), { allowGuests: true });
-      for (const route of ['admin', 'admin/', 'admin.html', 'admin.js', 'admin.css']) {
+      for (const route of [
+        'admin', 'admin/', 'admin.html', 'admin.js', 'admin.css',
+        'unique', 'unique/', 'unique.html', 'unique.js', 'unique.css',
+      ]) {
         const response = await fetch(host.url + route);
         assert.equal(response.status, 200);
         assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -159,6 +162,8 @@ test(
         baseDropMultiplier: 1,
         squadLevelLimit: 20,
         initialLevel: 0,
+        forgeMinSeconds: 3600,
+        forgeMaxSeconds: 1209600,
         bugRewardPool: [],
       });
       assert.equal(
@@ -171,6 +176,8 @@ test(
               baseDropMultiplier: 5,
               squadLevelLimit: 7,
               initialLevel: 2,
+              forgeMinSeconds: 0,
+              forgeMaxSeconds: 120,
             },
           })
         ).status,
@@ -178,7 +185,9 @@ test(
       );
       const settings = await (await request('settings')).json();
       assert.deepEqual(settings, {
-        version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, initialLevel: 2, bugRewardPool: [],
+        ...initialSettings,
+        version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, initialLevel: 2,
+        forgeMinSeconds: 0, forgeMaxSeconds: 120,
       });
       assert.deepEqual(await policy(), { allowGuests: false });
       assert.equal(
@@ -189,6 +198,8 @@ test(
         '{',
         {},
         ...[-1, 201, 1.5, '1', null].map((initialLevel) => ({ ...settings, initialLevel })),
+        ...[-1, 121, 1.5, '1', null, undefined].map((forgeMinSeconds) => ({ ...settings, forgeMinSeconds })),
+        { ...settings, forgeMaxSeconds: 4294967296 },
         { version: settings.version },
         { version: settings.version, allowGuests: 'false' },
         { version: settings.version, allowGuests: 0 },
@@ -428,7 +439,45 @@ test(
         sql(database, 'SELECT type FROM inventory WHERE account=?', [afterRestart.token]),
         [],
       );
+      const uniques = async (token) => {
+        const response = await fetch(host.url + 'world/unique', {
+          headers: token ? { Authorization: 'Bearer ' + token } : {},
+        });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+        const text = await response.text();
+        assert.ok(!text.includes(player.token) && !text.includes(admin.token));
+        return JSON.parse(text);
+      };
+      assert.deepEqual((await uniques()).uniques, []);
+      const forgedAtMs = Date.now() - 60000;
+      sql(database, 'INSERT INTO forged_uniques VALUES(5,?,?,?,1)', [
+        player.token, forgedAtMs / 1000, forgedAtMs / 1000 + 120,
+      ]);
+      const uniqueList = await uniques();
+      assert.equal(uniqueList.isAdmin, false);
+      assert.equal(uniqueList.uniques[0].ownerId, id);
+      assert.equal(uniqueList.uniques[0].ownerName, 'PlayerUser');
+      assert.equal(uniqueList.uniques[0].forgedAtMs, forgedAtMs);
+      assert.equal(uniqueList.uniques[0].readyAtMs, forgedAtMs + 120000);
+      assert.deepEqual((await uniques(player.token)).uniques, uniqueList.uniques);
+      const managed = await uniques(admin.token);
+      assert.equal(managed.isAdmin, true);
+      const change = { ...managed.uniques[0], remainingSeconds: 0 };
+      const patch = (body, token) => request('unique', { method: 'PATCH', body, token });
+      assert.equal((await patch(change, '')).status, 401);
+      assert.equal((await patch(change, player.token)).status, 403);
+      for (const remainingSeconds of [-1, 0.5, 4294967296, null, '1']) {
+        assert.equal((await patch({ ...change, remainingSeconds })).status, 400);
+      }
+      assert.equal((await patch(change)).status, 200);
+      assert.equal((await patch(change)).status, 409);
+      const cleared = await uniques();
+      assert.ok(cleared.uniques[0].readyAtMs <= cleared.nowMs);
+      assert.equal(cleared.uniques[0].ownerId, id);
+      assert.equal(cleared.uniques[0].forgedAtMs, forgedAtMs);
       sql(database, 'UPDATE guests SET is_admin=0 WHERE token=?', [admin.token]);
+      assert.equal((await patch(change)).status, 403);
       assert.equal((await request('users')).status, 403);
       assert.equal((await request('notices', { method: 'POST', body: notice })).status, 403);
       assert.equal((await request('settings', { method: 'PUT', body: settings })).status, 403);
