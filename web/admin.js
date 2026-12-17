@@ -33,6 +33,7 @@ const errors = {
   'invalid-notice': '通知须为 1 至 512 字节的有效文本，不能只含空白或包含控制字符。',
   'invalid-color': '请填写 #RRGGBB 格式的颜色。',
   'invalid-drop-multiplier': '掉落基础倍率须为至少 1 的整数。',
+  'invalid-super-spawn-cooldown': 'Super 自然生成冷却须为 0 至 4294967295 之间的整数。',
   'invalid-reward-pool': '奖励花瓣集合包含重复项或无效花瓣。',
   'invalid-initial-level': '初始等级须为有效范围内的整数。',
   'invalid-squad-level-limit': '组队等级限制须为有效范围内的整数。',
@@ -434,12 +435,34 @@ async function loadStarter() {
   }
 }
 
+function renderSuperCooldowns(settings) {
+  $('super-spawn-cooldown').value = settings.superSpawnCooldownSeconds;
+  const overrides = new Map(settings.superSpawnCooldowns.map(({ type, seconds }) => [type, seconds]));
+  const fields = $('super-spawn-overrides');
+  const mobs = state.mobs.filter((mob) => mob.naturalSuper);
+  fields.replaceChildren();
+  for (const mob of mobs) {
+    const label = document.createElement('label');
+    const variant = mobs.some((other) => other !== mob && other.name === mob.name);
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = '4294967295';
+    input.placeholder = '默认';
+    input.dataset.type = mob.type;
+    input.value = overrides.get(mob.type) ?? '';
+    label.append(variant ? `${mob.name} (${mob.sid})` : mob.name, input);
+    fields.append(label);
+  }
+}
+
 async function loadSettings() {
   $('settings-fields').disabled = true;
   try {
     state.settings = await api('settings');
     $('allow-guests').checked = state.settings.allowGuests;
     $('base-drop-multiplier').value = state.settings.baseDropMultiplier;
+    renderSuperCooldowns(state.settings);
     $('initial-level').value = state.settings.initialLevel;
     $('squad-level-limit').value = state.settings.squadLevelLimit;
     $('forge-min-seconds').value = state.settings.forgeMinSeconds;
@@ -664,6 +687,10 @@ $('settings-form').addEventListener('submit', async (event) => {
         version: state.settings.version,
         allowGuests: $('allow-guests').checked,
         baseDropMultiplier: Number($('base-drop-multiplier').value),
+        superSpawnCooldownSeconds: $('super-spawn-cooldown').valueAsNumber,
+        superSpawnCooldowns: [...$('super-spawn-overrides').querySelectorAll('input')]
+          .filter((field) => field.value !== '')
+          .map((field) => ({ type: Number(field.dataset.type), seconds: field.valueAsNumber })),
         initialLevel: Number($('initial-level').value),
         squadLevelLimit: Number($('squad-level-limit').value),
         forgeMinSeconds: $('forge-min-seconds').valueAsNumber,
@@ -784,6 +811,8 @@ $('reload-starter').addEventListener('click', loadStarter);
 $('reload-settings').addEventListener('click', loadSettings);
 $('allow-guests').addEventListener('change', () => dirty('settings'));
 $('base-drop-multiplier').addEventListener('input', () => dirty('settings'));
+$('super-spawn-cooldown').addEventListener('input', () => dirty('settings'));
+$('super-spawn-overrides').addEventListener('input', () => dirty('settings'));
 $('initial-level').addEventListener('input', () => dirty('settings'));
 $('squad-level-limit').addEventListener('input', () => dirty('settings'));
 $('forge-min-seconds').addEventListener('input', () => dirty('settings'));

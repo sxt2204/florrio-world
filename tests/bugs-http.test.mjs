@@ -59,6 +59,7 @@ test('public bug reports, authenticated authorship, admin moderation and durable
       'ALTER TABLE pickup_outbox DROP COLUMN profile_version;' +
       'ALTER TABLE profiles DROP COLUMN equipment_slots;' +
       'ALTER TABLE world_progress DROP COLUMN selected_map;' +
+      'DROP TABLE super_spawn_cooldowns; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN forge_max_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN forge_min_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN initial_level;' +
@@ -68,7 +69,7 @@ test('public bug reports, authenticated authorship, admin moderation and durable
       'DROP TABLE bug_reports; DELETE FROM schema_migrations WHERE version>=19; PRAGMA user_version=18',
     ));
     host = await startWorldHost({ database });
-    assert.equal(db((connection) => connection.prepare('PRAGMA user_version').get().user_version), 29);
+    assert.equal(db((connection) => connection.prepare('PRAGMA user_version').get().user_version), 30);
     assert.deepEqual(await listing(), { bugs: [], nextBefore: null });
     for (const route of [
       'report-bug', 'report-bug/', 'report-bug.html', 'report-bug.js', 'report-bug.css',
@@ -245,6 +246,7 @@ test('all users reply; admin rewards are random, atomic, once-only and durable',
       'ALTER TABLE pickup_outbox DROP COLUMN profile_version;' +
       'ALTER TABLE profiles DROP COLUMN equipment_slots;' +
       'ALTER TABLE world_progress DROP COLUMN selected_map;' +
+      'DROP TABLE super_spawn_cooldowns; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN forge_max_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN forge_min_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN initial_level;' +
@@ -254,7 +256,7 @@ test('all users reply; admin rewards are random, atomic, once-only and durable',
       'DELETE FROM schema_migrations WHERE version>=20; PRAGMA user_version=19',
     ));
     host = await startWorldHost({ database });
-    assert.equal(scalar('PRAGMA user_version'), 29);
+    assert.equal(scalar('PRAGMA user_version'), 30);
     assert.equal((await list())[0].id, id);
     assert.equal((await list())[0].replyCount, 0);
     assert.equal((await list())[0].reward, null);

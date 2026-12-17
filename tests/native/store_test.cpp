@@ -142,8 +142,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "Acknowledgement is idempotent and cannot change committed inventory");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 29 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 29 &&
+  require(inspect.scalar("PRAGMA user_version") == 30 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 30 &&
               inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
           "Database must record versioned migrations and exactly one immutable operation");
   require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
@@ -168,6 +168,8 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
                   "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
                   "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                   "ALTER TABLE world_progress DROP COLUMN selected_map;"
+                  "DROP TABLE super_spawn_cooldowns;"
+                  "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
                   "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
                   "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                   "ALTER TABLE world_settings DROP COLUMN initial_level;"
@@ -729,6 +731,8 @@ void selected_map_migration(const std::filesystem::path& path) {
     Database old(path);
     old.execute("ALTER TABLE world_progress DROP COLUMN selected_map;"
                 "ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                "DROP TABLE super_spawn_cooldowns;"
+                "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
@@ -959,6 +963,8 @@ void native_preferences_migration(const std::filesystem::path& path) {
     old.execute("DROP TABLE player_setting_fields;"
                 "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                 "ALTER TABLE world_progress DROP COLUMN selected_map;"
+                "DROP TABLE super_spawn_cooldowns;"
+                "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
@@ -977,7 +983,7 @@ void native_preferences_migration(const std::filesystem::path& path) {
               migrated.settings(token).hide_other_petals,
           "Schema 22 upgrades preserve old preferences and enable raw native settings");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 29 &&
+  require(inspect.scalar("PRAGMA user_version") == 30 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=23") == 1,
           "Native settings migration commits its version and checksum once");
 }
@@ -997,7 +1003,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
         "ALTER TABLE profiles DROP COLUMN equipment_slots;"
         "ALTER TABLE world_progress DROP COLUMN selected_map;"
         "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
-        "DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
+        "DROP TABLE super_spawn_cooldowns; DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
         "ALTER TABLE guests DROP COLUMN is_admin;"
         "DROP TABLE account_passwords; DROP TABLE account_bonus;"
         "DROP TABLE guild_invites; DROP TABLE blocked_accounts; DROP TABLE social_settings;"
@@ -1015,7 +1021,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 29 &&
+  require(inspect.scalar("PRAGMA user_version") == 30 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -1144,6 +1150,8 @@ void equipment_slots_migration(const std::filesystem::path& path) {
                                         equipment_operation::assign_secondary, {{6, 5, 0}}).committed,
             "Cannot prepare pre-layout migration");
     control.execute("ALTER TABLE profiles DROP COLUMN equipment_slots;"
+                    "DROP TABLE super_spawn_cooldowns;"
+                    "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
                     "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
                     "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                     "ALTER TABLE world_settings DROP COLUMN initial_level;"

@@ -160,6 +160,8 @@ test(
         version: '0',
         allowGuests: true,
         baseDropMultiplier: 1,
+        superSpawnCooldownSeconds: 900,
+        superSpawnCooldowns: [],
         squadLevelLimit: 20,
         initialLevel: 0,
         forgeMinSeconds: 3600,
@@ -174,6 +176,8 @@ test(
               version: initialSettings.version,
               allowGuests: false,
               baseDropMultiplier: 5,
+              superSpawnCooldownSeconds: 600,
+              superSpawnCooldowns: [{ type: 1, seconds: 0 }, { type: 2, seconds: 1200 }],
               squadLevelLimit: 7,
               initialLevel: 2,
               forgeMinSeconds: 0,
@@ -187,6 +191,8 @@ test(
       assert.deepEqual(settings, {
         ...initialSettings,
         version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, initialLevel: 2,
+        superSpawnCooldownSeconds: 600,
+        superSpawnCooldowns: [{ type: 1, seconds: 0 }, { type: 2, seconds: 1200 }],
         forgeMinSeconds: 0, forgeMaxSeconds: 120,
       });
       assert.deepEqual(await policy(), { allowGuests: false });
@@ -198,6 +204,13 @@ test(
         '{',
         {},
         ...[-1, 201, 1.5, '1', null].map((initialLevel) => ({ ...settings, initialLevel })),
+        ...[-1, 4294967296, 1.5, '900', null].map((superSpawnCooldownSeconds) => ({
+          ...settings, superSpawnCooldownSeconds,
+        })),
+        ...[null, {}, [{ type: 1, seconds: -1 }], [{ type: 1, seconds: 4294967296 }],
+          [{ type: 57, seconds: 1 }], [{ type: 75, seconds: 1 }], [{ type: 999, seconds: 1 }],
+          [{ type: 1, seconds: 1 }, { type: 1, seconds: 2 }],
+        ].map((superSpawnCooldowns) => ({ ...settings, superSpawnCooldowns })),
         ...[-1, 121, 1.5, '1', null, undefined].map((forgeMinSeconds) => ({ ...settings, forgeMinSeconds })),
         { ...settings, forgeMaxSeconds: 4294967296 },
         { version: settings.version },

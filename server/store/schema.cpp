@@ -297,6 +297,12 @@ constexpr const char* migrations[] = {
     "CHECK(typeof(forge_min_seconds)='integer' AND forge_min_seconds>=0);"
     "ALTER TABLE world_settings ADD COLUMN forge_max_seconds INTEGER NOT NULL DEFAULT 1209600 "
     "CHECK(typeof(forge_max_seconds)='integer' AND forge_max_seconds BETWEEN forge_min_seconds AND 4294967295);",
+    // Version 30
+    "ALTER TABLE world_settings ADD COLUMN super_spawn_cooldown_seconds INTEGER NOT NULL DEFAULT 900 "
+    "CHECK(typeof(super_spawn_cooldown_seconds)='integer' AND super_spawn_cooldown_seconds BETWEEN 0 AND 4294967295);"
+    "CREATE TABLE super_spawn_cooldowns("
+    "type INTEGER PRIMARY KEY CHECK(type BETWEEN 1 AND 4294967295),"
+    "seconds INTEGER NOT NULL CHECK(typeof(seconds)='integer' AND seconds BETWEEN 0 AND 4294967295));",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

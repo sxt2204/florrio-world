@@ -188,7 +188,7 @@ void migration(const std::filesystem::path& path) {
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
-      "DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
+      "DROP TABLE super_spawn_cooldowns; DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
       "ALTER TABLE guests DROP COLUMN is_admin;"
       "DROP TABLE account_passwords; DELETE FROM schema_migrations WHERE version>=15;"
       "PRAGMA user_version=14;");
@@ -200,7 +200,7 @@ void migration(const std::filesystem::path& path) {
                 guests.register_account("NewAccount", "example-password").success &&
                 guests.world_settings().allow_guests &&
                 guests.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 29 &&
+                scalar(path, "PRAGMA user_version") == 30 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
             "Schema 14 migration must preserve existing accounts without inventing passwords");
   }
@@ -250,6 +250,8 @@ void drop_settings_migration(const std::filesystem::path& path) {
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
+      "DROP TABLE super_spawn_cooldowns;"
+      "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
       "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
       "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
       "ALTER TABLE world_settings DROP COLUMN initial_level;"
@@ -261,7 +263,7 @@ void drop_settings_migration(const std::filesystem::path& path) {
     require(migrated.has_account(account) && migrated.is_admin(account) &&
                 migrated.world_settings().version == 1 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 29 &&
+                scalar(path, "PRAGMA user_version") == 30 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
             "Schema 17 upgrades must default to 1x and preserve policy, version and accounts");
     require(migrated.admin_update_settings(account, 1, false, 4294967295LL).committed &&
@@ -337,7 +339,9 @@ void squad_settings_migration(const std::filesystem::path& path) {
     require(reopened.squad_level_limit() == 0 && reopened.world_settings().squad_level_limit == 0,
             "The simulation cache must restore the durable limit when the host restarts");
   }
-  execute(path, "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
+  execute(path, "DROP TABLE super_spawn_cooldowns;"
+                "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
+                "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
                 "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
@@ -348,7 +352,7 @@ void squad_settings_migration(const std::filesystem::path& path) {
                 migrated.world_settings().squad_level_limit == 20 &&
                 migrated.world_settings().version == 3 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 5 &&
-                scalar(path, "PRAGMA user_version") == 29 &&
+                scalar(path, "PRAGMA user_version") == 30 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=26") == 1 &&
                 migrated.admin_update_settings(account, 3, false, 5, std::nullopt, 199).committed,
             "Schema 25 migration must seed the old limit and preserve policy, version and accounts");

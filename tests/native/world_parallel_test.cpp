@@ -28,7 +28,7 @@ std::shared_ptr<const world::WorldCatalog> catalog() {
   return value;
 }
 
-world::GardenMap map(const std::string& name) {
+world::GardenMap map(const std::string& name, const std::string& mob = "ant_baby", int rarity = 0) {
   return world::GardenMap::load_from_text(R"({"schema":"world.compiled-map/1","mapId":")" + name +
                                           R"(",
     "source":{"sha256":"fixture"},
@@ -37,9 +37,46 @@ world::GardenMap map(const std::string& name) {
     "playableRegion":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
     "spawn":[512,512],"collision":[],
     "spawnAreas":[{"id":"ecology","points":[[2500,2500],[3500,2500],[3500,3500],[2500,3500]],
-      "mobs":"ant_baby","density":2,"difficulty":0,"team":0,"extraSpawnDelay":0,"forceRarity":0}],
+      "mobs":")" + mob + R"(","density":2,"difficulty":0,"team":0,"extraSpawnDelay":0,"forceRarity":)"
+      + std::to_string(rarity) + R"(}],
     "checkpoints":[{"id":"checkpoint","x":256,"y":256,"width":512,"height":512,
       "center":[512,512],"level":1}],"warps":[],"respawnAreas":[]})");
+}
+
+void natural_super_cooldowns(std::size_t threads) {
+  world::WorldInstance primary(core::WorldInstanceId(1), map("a", "ant_baby", 7), 1, catalog());
+  app::WorldRouter router(primary, catalog(), threads);
+  const auto add = [&](const std::string& name, const std::string& mob) {
+    router.register_map(std::make_shared<const world::GardenMap>(map(name, mob, 7)));
+    return router.admin_world(name);
+  };
+  auto* other = add("b", "ant_baby");
+  auto* independent = add("c", "ant_worker");
+  const auto natural = [](const auto& instance) {
+    return instance.spawn_area_status().front().successful_spawns;
+  };
+  const auto manual = [&] {
+    return primary.spawn_mobs_at(world::Mob::ant_baby, world::Rarity::super, {800, 2500}, 1);
+  };
+  check(manual().size() == 1, "initial admin spawn failed");
+  router.step(1);
+  check(natural(primary) == 1 && natural(*other) == 1 && natural(*independent) == 1,
+        "same-species Super cooldowns must be independent across concurrent maps");
+  const auto spawned = other->visible_entities();
+  check(spawned.size() == 1 && other->erase_entity(spawned.front().id),
+        "remove the natural Super on the second map");
+  for (int t = 0; t < 4; ++t) router.step(1);
+  check(natural(primary) == 1 && natural(*other) == 1 && other->visible_entities().empty() &&
+            manual().size() == 1,
+        "cooldown must outlive the natural Super and allow manual spawns");
+  primary.set_super_spawn_cooldowns(900, {{world::client_mob(world::Mob::ant_baby), 8}});
+  for (int t = 0; t < 4; ++t) router.step(1);
+  check(natural(primary) == 2 && natural(*other) == 2 && natural(*independent) == 1,
+        "a live override uses the last successful natural spawn, including at exact expiry");
+  primary.set_super_spawn_cooldowns(0, {});
+  for (int t = 0; t < 4; ++t) router.step(1);
+  check(natural(*other) == 3 && natural(*independent) == 2,
+        "zero disables cooldowns for existing worlds");
 }
 
 struct Fixture {
@@ -222,6 +259,8 @@ int main() {
       identical_simulation_and_external_effects(8, dt);
     }
     exceptions_join_workers_and_release_dispatchers();
+    natural_super_cooldowns(1);
+    natural_super_cooldowns(3);
     std::cout << "parallel world simulation passed\n";
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

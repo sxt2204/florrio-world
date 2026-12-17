@@ -171,7 +171,7 @@ void upgrade_thirteen(const std::filesystem::path& path) {
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
-      "DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
+      "DROP TABLE super_spawn_cooldowns; DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
       "ALTER TABLE guests DROP COLUMN is_admin;"
       "DROP TABLE account_passwords; DROP TABLE account_bonus;"
       "ALTER TABLE player_settings DROP COLUMN auto_activate_bonus;"
@@ -443,6 +443,14 @@ void reward_rolls() {
             "Bonus must preserve every recipient's normal XP");
   }
 
+  for (const auto rarity : {w::Rarity::eternal, w::Rarity::unique}) {
+    RewardFixture high(content);
+    high.kill(rarity);
+    require(high.world.drops().size() == 8 &&
+                drop_quantity(high.world, [](const auto&) { return true; }) == 40,
+            "Ten independent rolls must sample both rarity outcomes for each recipient and petal");
+  }
+
   // Force Clover and both drop types to succeed so the interaction is exact.
   auto& clover = const_cast<w::PetalDefinition&>(content->petal(w::Petal::clover));
   clover.rarities[w::Rarity::legendary]->attributes["extra_drop_chance"] = 1;
@@ -471,6 +479,23 @@ void reward_rolls() {
   }
   require(clover_bonus.world.drops().size() == 4,
           "Clover and Bonus must combine identical results before spawning private stacks");
+  for (const auto rarity : {w::Rarity::eternal, w::Rarity::unique}) {
+    RewardFixture high(content);
+    high.world.enqueue_loadout(core::AccountId(1), loadout);
+    high.world.step(.05);
+    high.world.set_base_drop_multiplier_handler([] { return 3u; });
+    high.kill(rarity);
+    for (const auto kind : {w::Petal::basic, w::Petal::rose}) {
+      for (const auto account : {1u, 2u}) {
+        const auto count = drop_quantity(high.world, [&](const auto& drop) {
+          return drop.kind == kind && drop.owner == core::AccountId(account);
+        });
+        require(count == (account == 1 ? 60 : 30),
+                "Eternal and Unique multiply each petal's base and Clover rolls by ten");
+      }
+    }
+    require(high.defeats.size() == 2, "Additional rolls must not duplicate defeat credit");
+  }
 }
 
 void base_drop_rolls() {

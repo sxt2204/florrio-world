@@ -84,6 +84,8 @@ struct WorldSettings {
   std::uint32_t squad_level_limit{20};
   std::uint32_t initial_level{};
   ForgeCooldown forge_cooldown;
+  std::uint32_t super_spawn_cooldown_seconds{900};
+  std::map<std::uint32_t, std::uint32_t> super_spawn_cooldowns;
 };
 
 struct AdminResult {
@@ -297,7 +299,7 @@ class Guests {
                            const std::optional<std::string>& status);
   [[nodiscard]] std::vector<AdminUser> admin_users() const;
   [[nodiscard]] StarterGrant starter_grant() const;
-  [[nodiscard]] WorldSettings world_settings(bool include_reward_pool = false) const;
+  [[nodiscard]] WorldSettings world_settings(bool include_lists = false) const;
   [[nodiscard]] std::uint32_t squad_level_limit() const {
     return squad_level_limit_.load(std::memory_order_relaxed);
   }
@@ -312,7 +314,9 @@ class Guests {
       const std::optional<std::vector<InventoryEntry>>& reward_pool = std::nullopt,
       std::optional<std::int64_t> squad_level_limit = std::nullopt,
       std::optional<std::int64_t> initial_level = std::nullopt,
-      std::optional<ForgeCooldown> forge_cooldown = std::nullopt);
+      std::optional<ForgeCooldown> forge_cooldown = std::nullopt,
+      std::optional<std::int64_t> super_spawn_cooldown_seconds = std::nullopt,
+      const std::optional<std::map<std::uint32_t, std::uint32_t>>& super_spawn_cooldowns = std::nullopt);
   [[nodiscard]] std::vector<PublicUnique> public_uniques() const;
   AdminResult admin_update_unique(const std::string& actor, std::int64_t type,
                                   std::uint64_t forge_count, std::int64_t ready_at_ms,

@@ -247,6 +247,14 @@ class WorldInstance {
   void set_base_drop_multiplier_handler(BaseDropMultiplierHandler handler) {
     base_drop_multiplier_handler_ = std::move(handler);
   }
+  void set_super_spawn_cooldowns(std::uint32_t seconds,
+                                 std::map<std::uint32_t, std::uint32_t> overrides) {
+    super_spawn_settings_->seconds = seconds;
+    super_spawn_settings_->overrides = std::move(overrides);
+  }
+  void share_super_spawn_settings(const WorldInstance& primary) {
+    super_spawn_settings_ = primary.super_spawn_settings_;
+  }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
   // A host supplies a fresh namespace for drop and defeat keys on each boot. Tests use the
@@ -535,6 +543,8 @@ class WorldInstance {
   void update_pyramid();
   void reset_pyramid();
   void rebuild_spawn_slots();
+  void balance_super_spawns();
+  [[nodiscard]] bool super_spawn_cooling_down(Mob kind) const;
   void rebuild_pyramid_lights() const;
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600, bool attached = false);
@@ -705,8 +715,16 @@ class WorldInstance {
     std::uint64_t attempted_positions{};
     std::uint64_t successful_spawns{};
     std::uint64_t blocked_attempts{}, unsupported_spawns{}, rare_spawns{};
+    std::array<double, client_rarity(Rarity::super) + 1> rarity_weights{};
   };
   std::vector<SpawnSlot> spawn_slots_;
+  double super_scale_{};
+  struct SuperSpawnSettings {
+    std::uint32_t seconds{900};
+    std::map<std::uint32_t, std::uint32_t> overrides;
+  };
+  std::shared_ptr<SuperSpawnSettings> super_spawn_settings_ = std::make_shared<SuperSpawnSettings>();
+  std::map<Mob, double> last_natural_super_;
   std::vector<core::EntityId> npc_ids_;
   struct DummyChat {
     double damage{};

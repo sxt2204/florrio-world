@@ -288,6 +288,7 @@ world::WorldInstance* WorldRouter::ensure_world(const std::string& map) {
   }
   auto instance = std::make_unique<world::WorldInstance>(core::WorldInstanceId(next_instance_++),
                                                          resource->second, 1, catalog_);
+  instance->share_super_spawn_settings(primary_);
   if (initializer_) {
     initializer_(*instance);
   }

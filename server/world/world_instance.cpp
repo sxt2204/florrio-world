@@ -62,6 +62,7 @@ void WorldInstance::rebuild_spawn_slots() {
     spawn_slots_.push_back(
         {&area, area.extra_spawn_delay, area.capacity_override.value_or(static_cast<std::size_t>(capacity))});
   }
+  balance_super_spawns();
 }
 
 std::uint32_t WorldInstance::base_drop_multiplier() const {

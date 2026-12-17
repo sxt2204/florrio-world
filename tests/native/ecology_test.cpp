@@ -17,7 +17,7 @@ void check(bool condition, const std::string& message) {
   }
 }
 
-w::GardenMap fixture(std::string_view biome, std::string_view mobs) {
+w::GardenMap fixture(std::string_view biome, std::string_view mobs, int difficulty = 0) {
   std::ostringstream text;
   text << R"({"schema":"world.compiled-map/1","mapId":")" << biome << R"(",
     "source":{"sha256":"fixture"},"grid":{"width":16,"height":16,"tileWidth":512},
@@ -26,10 +26,36 @@ w::GardenMap fixture(std::string_view biome, std::string_view mobs) {
     "spawn":[500,500],"collision":[],"checkpoints":[],"warps":[],"respawnAreas":[],
     "spawnAreas":[{"id":"pool","points":[[1000,1000],[6000,1000],[6000,6000],[1000,6000]],
       "mobs":")"
-       << mobs << R"(","density":1.4,"difficulty":0,"forceRarity":0,
+       << mobs << R"(","density":1.4,"difficulty":)" << difficulty
+       << (difficulty == 0 ? R"(,"forceRarity":0)" : "") << R"(,
       "team":0,"extraSpawnDelay":0}]
   })";
   return w::GardenMap::load_from_text(text.str());
+}
+
+void balanced_supers(const std::shared_ptr<const w::WorldCatalog>& catalog) {
+  for (const int peak : {60, 75}) {
+    const auto map = std::make_shared<const w::GardenMap>(fixture("fixture", "fly", peak));
+    std::size_t heads{}, ultras{}, supers{};
+    for (std::uint64_t seed = 1; seed <= 128; ++seed) {
+      w::WorldInstance world(core::WorldInstanceId(1), map, seed, catalog);
+      world.set_super_spawn_cooldowns(0, {});
+      world.step(.05);
+      const auto zone = world.spawn_area_status().front();
+      check(zone.capacity == 35 && zone.population == 35, "Super balancing changed density");
+      heads += zone.population;
+      for (const auto& entity : world.visible_entities()) {
+        if (entity.rarity == w::Rarity::ultra) ++ultras;
+        if (entity.rarity == w::Rarity::super) ++supers;
+      }
+    }
+    const double super_rate = static_cast<double>(supers) / heads;
+    check(super_rate > .008 && super_rate < .022, "small maps must bound Super frequency");
+    // Original Gaussian weights among Common through Ultra at difficulty 60 and 75.
+    const double ultra_rate = static_cast<double>(ultras) / (heads - supers);
+    check(std::abs(ultra_rate - (peak == 60 ? .05467 : .73057)) < .025,
+          "Super balancing must preserve the original lower-tier distribution");
+  }
 }
 
 double weight(const w::MapSpawnArea& area, w::Mob kind) {
@@ -164,6 +190,7 @@ int main() {
     sample_pool("garden", 32, catalog);
     sample_pool("jungle", 34, catalog);
     sample_pool("desert", 35, catalog);
+    balanced_supers(catalog);
     w::WorldInstance unchanged(core::WorldInstanceId(1), fixture("fixture", "rock"), 1, catalog);
     check(unchanged.spawn_area_status().front().capacity == 35,
           "other maps keep the previous area-to-population scale");

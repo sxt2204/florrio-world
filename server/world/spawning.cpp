@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 namespace florr::world {
@@ -30,26 +31,48 @@ double rarity_center(double difficulty) {
                    (difficulty - lower->first) / (upper->first - lower->first));
 }
 
-std::optional<Rarity> choose_spawn_rarity(const MobDefinition& mob, double difficulty,
+constexpr auto super = client_rarity(Rarity::super);
+using SpawnWeights = std::array<double, super + 1>;
+
+SpawnWeights rarity_weights(double difficulty) {
+  const double center = rarity_center(difficulty);
+  SpawnWeights weights{};
+  for (std::size_t index = 0; index < weights.size(); ++index) {
+    const double distance = static_cast<double>(index) - center;
+    weights[index] = std::exp(-2.5 * distance * distance);
+  }
+  return weights;
+}
+
+// Spread the Super chance across neighboring endgame zones, especially
+// when a short Pyramid layout has only one room at its maximum depth.
+double super_weight(const SpawnWeights& weights) {
+  return std::sqrt(weights[super] / std::accumulate(weights.begin(), weights.end(), 0.0));
+}
+
+void scale_super(SpawnWeights& weights, double scale) {
+  const double probability = std::min(0.015, super_weight(weights) * scale);
+  const double ordinary = std::accumulate(weights.begin(), weights.begin() + super, 0.0);
+  weights[super] = ordinary * probability / (1 - probability);
+}
+
+std::optional<Rarity> choose_spawn_rarity(const MobDefinition* mob, SpawnWeights weights,
                                           double sample, const MapSpawnArea& area) {
   if (area.force_rarity) {
-    return mob.rarities[*area.force_rarity] ? area.force_rarity : std::nullopt;
+    return !mob || mob->rarities[*area.force_rarity] ? area.force_rarity : std::nullopt;
   }
-  const double center = rarity_center(difficulty);
-  std::array<double, rarity_count> weights{};
   double total = 0;
   for (const auto& rarity : rarity_registry) {
-    if (rarity.kind > Rarity::super || (area.max_rarity && rarity.kind > *area.max_rarity) ||
-        !mob.rarities[rarity.kind]) {
-      continue;
+    if (rarity.kind > Rarity::super) continue;
+    auto& weight = weights[rarity.client_id];
+    if ((area.max_rarity && rarity.kind > *area.max_rarity) || (mob && !mob->rarities[rarity.kind])) {
+      weight = 0;
     }
-    const double distance = rarity.client_id - center;
-    const double weight = std::exp(-2.5 * distance * distance);
-    weights[rarity.client_id] = weight;
     total += weight;
   }
   double roll = sample * total;
   for (const auto& rarity : rarity_registry) {
+    if (rarity.kind > Rarity::super) continue;
     const double weight = weights[rarity.client_id];
     if (roll < weight) {
       return rarity.kind;
@@ -59,25 +82,44 @@ std::optional<Rarity> choose_spawn_rarity(const MobDefinition& mob, double diffi
   return std::nullopt;
 }
 
-Rarity choose_npc_rarity(const MapSpawnArea& area, double sample) {
-  if (area.force_rarity) return *area.force_rarity;
-  const double center = rarity_center(area.difficulty);
-  std::array<double, 8> weights{};
-  double total{};
-  for (std::size_t index = 0; index < weights.size(); ++index) {
-    if (area.max_rarity && index > client_rarity(*area.max_rarity)) continue;
-    const double distance = static_cast<double>(index) - center;
-    weights[index] = std::exp(-2.5 * distance * distance);
-    total += weights[index];
-  }
-  double roll = sample * total;
-  for (std::size_t index = 0; index < weights.size(); ++index) {
-    if (roll < weights[index]) return *rarity_from_client(static_cast<std::int64_t>(index));
-    roll -= weights[index];
-  }
-  return Rarity::super;
-}
 }  // namespace
+
+bool WorldInstance::super_spawn_cooling_down(Mob kind) const {
+  const auto last = last_natural_super_.find(kind);
+  if (last == last_natural_super_.end()) return false;
+  const auto& settings = *super_spawn_settings_;
+  const auto custom = settings.overrides.find(client_mob(kind));
+  const auto seconds = custom == settings.overrides.end() ? settings.seconds : custom->second;
+  return elapsed_ + 1e-9 < last->second + seconds;
+}
+
+void WorldInstance::balance_super_spawns() {
+  super_scale_ = 0;
+  double expected{}, peak{};
+  for (auto& slot : spawn_slots_) {
+    const auto& area = *slot.area;
+    slot.rarity_weights = rarity_weights(area.difficulty);
+    if (area.force_rarity || (area.max_rarity && *area.max_rarity < Rarity::super) ||
+        std::ranges::none_of(area.mobs, [](const auto& choice) {
+          return choice.kind != Mob::none && choice.map_object == MapObjectKind::none;
+        })) {
+      continue;
+    }
+    // Pyramid density grows with depth, but crowded rooms usually fit
+    // only about six independent heads. Keep the actual spawn limit intact.
+    const auto capacity = area.spawn_rectangles.empty()
+                              ? slot.capacity
+                              : std::min(slot.capacity, 6 * area.spawn_rectangles.size());
+    peak = std::max(peak, area.difficulty);
+    expected += static_cast<double>(capacity) * super_weight(slot.rarity_weights);
+  }
+  // Target one Super per full map refill, before luck, placement and cooldowns.
+  // Short Pyramid layouts can end below difficulty 60.
+  if (expected == 0 || (peak < 60 && map_->map_id() != "pyramid")) return;
+  super_scale_ = 1 / expected;
+  for (auto& slot : spawn_slots_) scale_super(slot.rarity_weights, super_scale_);
+}
+
 void WorldInstance::update_spawn_areas() {
   if (fixture_spawned_ || !catalog_) {
     return;
@@ -142,6 +184,8 @@ void WorldInstance::update_spawn_areas() {
       const bool special = is_npc(choice->map_object);
       const double rarity_roll =
           definition || special ? rng_.unit(core::RngStream::ecology) : 0;
+      const bool cooling_down = definition && super_spawn_cooling_down(choice->kind);
+      if (cooling_down && area.force_rarity == Rarity::super) break;
       bool spawned = false;
       bool supported = true;
       for (int attempt = 0; attempt < 32 && !spawned; ++attempt) {
@@ -161,11 +205,17 @@ void WorldInstance::update_spawn_areas() {
             nearby_luck += 1 + player_stats(player.life).luck;
           }
         }
-        const double difficulty = area.difficulty + std::log1p(nearby_luck) / std::log(1.3);
-        const std::optional<Rarity> rarity =
-            definition ? choose_spawn_rarity(*definition, difficulty, rarity_roll, area)
-            : special  ? choose_npc_rarity(area, rarity_roll)
-                       : area.force_rarity.value_or(Rarity::common);
+        auto weights = slot.rarity_weights;
+        if (special) {
+          weights = rarity_weights(area.difficulty);
+        } else if (nearby_luck > 0 && !area.force_rarity) {
+          weights = rarity_weights(area.difficulty + std::log1p(nearby_luck) / std::log(1.3));
+          if (super_scale_ > 0) scale_super(weights, super_scale_);
+        }
+        if (cooling_down) weights[super] = 0;
+        const std::optional<Rarity> rarity = definition || special
+            ? choose_spawn_rarity(definition, weights, rarity_roll, area)
+            : area.force_rarity.value_or(Rarity::common);
         if (!rarity) {
           ++slot.unsupported_spawns;
           record("spawn-unsupported", {}, {}, position, 0,
@@ -185,6 +235,7 @@ void WorldInstance::update_spawn_areas() {
         core::EntityId entity;
         if (definition) {
           entity = spawn_mob_with_radius(choice->kind, *rarity, position, radius, &entity_index_);
+          if (*rarity == Rarity::super) last_natural_super_[choice->kind] = elapsed_;
           announce_spawn(choice->kind, *rarity);
         } else if (special) {
           entity = spawn_npc(choice->map_object, *rarity, position,

@@ -14,6 +14,15 @@
 
 namespace florr::net {
 namespace {
+std::string super_cooldowns_json(const store::WorldSettings& settings) {
+  std::string result = "[";
+  for (const auto& [type, seconds] : settings.super_spawn_cooldowns) {
+    if (result.size() > 1) result += ',';
+    result += "{\"type\":" + std::to_string(type) + ",\"seconds\":" + std::to_string(seconds) + "}";
+  }
+  return result + "]";
+}
+
 std::string inventory_json(const std::vector<store::InventoryEntry>& inventory) {
   std::string result = "[";
   for (const auto& item : inventory) {
@@ -95,6 +104,11 @@ std::string point_json(core::Vec2 point) {
   return result;
 }
 
+bool supports_super_cooldown(const world::MobDefinition& mob) {
+  return mob.role != world::MobRole::segment && mob.rarities[world::Rarity::super] &&
+         !world::map_object_from_sid(world::mob_sid(mob.kind));
+}
+
 std::string mobs_json(const world::WorldCatalog& catalog) {
   std::string result = "[";
   for (const auto& mob : catalog.mobs()) {
@@ -105,6 +119,8 @@ std::string mobs_json(const world::WorldCatalog& catalog) {
     }
     if (result.back() != '[') result += ',';
     result += "{\"type\":" + std::to_string(world::client_mob(mob.kind)) +
+              ",\"sid\":" + core::quote_json(world::mob_sid(mob.kind)) +
+              ",\"naturalSuper\":" + (supports_super_cooldown(mob) ? "true" : "false") +
               ",\"name\":" + core::quote_json(mob.name) + ",\"rarities\":[";
     for (const auto& rarity : world::rarity_registry) {
       if (!mob.rarities[rarity.kind]) continue;
@@ -267,6 +283,9 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
       return {200, "{\"version\":" + core::quote_json(std::to_string(settings.version)) +
                        ",\"allowGuests\":" + (settings.allow_guests ? "true" : "false") +
                        ",\"baseDropMultiplier\":" + std::to_string(settings.base_drop_multiplier) +
+                       ",\"superSpawnCooldownSeconds\":" +
+                           std::to_string(settings.super_spawn_cooldown_seconds) +
+                       ",\"superSpawnCooldowns\":" + super_cooldowns_json(settings) +
                        ",\"squadLevelLimit\":" + std::to_string(settings.squad_level_limit) +
                        ",\"initialLevel\":" + std::to_string(settings.initial_level) +
                        ",\"forgeMinSeconds\":" + std::to_string(settings.forge_cooldown.min_seconds) +
@@ -407,16 +426,37 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
       const auto* pool = input.find("bugRewardPool");
       const auto* squad_limit = input.find("squadLevelLimit");
       const auto* initial_level = input.find("initialLevel");
+      const auto* super_seconds = input.find("superSpawnCooldownSeconds");
+      std::optional<std::map<std::uint32_t, std::uint32_t>> overrides;
+      if (const auto* list = input.find("superSpawnCooldowns")) {
+        if (!list->is_array() || list->size() > world::mob_registry.size()) {
+          return error(400, "invalid-super-spawn-cooldown");
+        }
+        overrides.emplace();
+        for (const auto& item : list->items()) {
+          const auto kind = world::mob_from_client(item.at("type").as_integer());
+          const auto seconds = item.at("seconds").as_integer();
+          const auto* mob = kind ? catalog.find_mob(*kind) : nullptr;
+          if (!mob || !supports_super_cooldown(*mob) || seconds < 0 ||
+              seconds > std::numeric_limits<std::uint32_t>::max() ||
+              !overrides->emplace(world::client_mob(*kind), static_cast<std::uint32_t>(seconds)).second) {
+            return error(400, "invalid-super-spawn-cooldown");
+          }
+        }
+      }
       std::optional<store::ForgeCooldown> cooldown;
       if (input.find("forgeMinSeconds") || input.find("forgeMaxSeconds")) {
         cooldown = {input.at("forgeMinSeconds").as_integer(), input.at("forgeMaxSeconds").as_integer()};
       }
-      return mutation_result(guests.admin_update_settings(
+      const auto result = guests.admin_update_settings(
           actor, version, input.at("allowGuests").as_bool(),
           input.at("baseDropMultiplier").as_integer(),
           pool ? std::optional(inventory_of(*pool, catalog)) : std::nullopt,
           squad_limit ? std::optional(squad_limit->as_integer()) : std::nullopt,
-          initial_level ? std::optional(initial_level->as_integer()) : std::nullopt, cooldown));
+          initial_level ? std::optional(initial_level->as_integer()) : std::nullopt, cooldown,
+          super_seconds ? std::optional(super_seconds->as_integer()) : std::nullopt, overrides);
+      if (result.committed && (super_seconds || overrides)) sessions.reload_super_spawn_cooldowns();
+      return mutation_result(result);
     }
     if (route == "/world/admin/starter-grant" && method == "PUT") {
       return mutation_result(guests.admin_update_starter(

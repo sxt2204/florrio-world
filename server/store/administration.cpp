@@ -245,10 +245,10 @@ StarterGrant Guests::starter_grant() const {
   return result;
 }
 
-WorldSettings Guests::world_settings(bool include_reward_pool) const {
+WorldSettings Guests::world_settings(bool include_lists) const {
   std::lock_guard lock(mutex_);
   Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier,squad_level_limit,"
-                       "initial_level,forge_min_seconds,forge_max_seconds "
+                       "initial_level,forge_min_seconds,forge_max_seconds,super_spawn_cooldown_seconds "
                        "FROM world_settings WHERE id=1");
   if (query.step() != SQLITE_ROW) {
     throw std::runtime_error("Missing world settings");
@@ -259,8 +259,15 @@ WorldSettings Guests::world_settings(bool include_reward_pool) const {
                        {},
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 3)),
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 4)),
-                       {sqlite3_column_int64(query.value, 5), sqlite3_column_int64(query.value, 6)}};
-  if (include_reward_pool) {
+                       {sqlite3_column_int64(query.value, 5), sqlite3_column_int64(query.value, 6)},
+                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 7)), {}};
+  if (include_lists) {
+    Statement cooldowns(db_, "SELECT type,seconds FROM super_spawn_cooldowns");
+    while (cooldowns.step() == SQLITE_ROW) {
+      result.super_spawn_cooldowns.emplace(
+          static_cast<std::uint32_t>(sqlite3_column_int64(cooldowns.value, 0)),
+          static_cast<std::uint32_t>(sqlite3_column_int64(cooldowns.value, 1)));
+    }
     Statement pool(db_, "SELECT type,rarity FROM bug_reward_pool ORDER BY type,rarity");
     while (pool.step() == SQLITE_ROW) {
       result.bug_reward_pool.push_back(
@@ -277,7 +284,10 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
                               const std::optional<std::vector<InventoryEntry>>& reward_pool,
                               std::optional<std::int64_t> squad_level_limit,
                               std::optional<std::int64_t> initial_level,
-                              std::optional<ForgeCooldown> forge_cooldown) {
+                              std::optional<ForgeCooldown> forge_cooldown,
+                              std::optional<std::int64_t> super_spawn_cooldown_seconds,
+                              const std::optional<std::map<std::uint32_t, std::uint32_t>>&
+                                  super_spawn_cooldowns) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   if (!administrator(db_, actor)) {
@@ -302,6 +312,11 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
        forge_cooldown->max_seconds > std::numeric_limits<std::uint32_t>::max())) {
     return {false, "invalid-forge-cooldown"};
   }
+  if (super_spawn_cooldown_seconds &&
+      (*super_spawn_cooldown_seconds < 0 ||
+       *super_spawn_cooldown_seconds > std::numeric_limits<std::uint32_t>::max())) {
+    return {false, "invalid-super-spawn-cooldown"};
+  }
   if (reward_pool && (reward_pool->size() > 1180 || !valid_admin_inventory(*reward_pool) ||
                       std::any_of(reward_pool->begin(), reward_pool->end(),
                                   [](const auto& item) { return item.count != 1; }))) {
@@ -313,14 +328,22 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
       "initial_level=CASE WHEN ?5<0 THEN initial_level ELSE ?5 END,"
       "forge_min_seconds=CASE WHEN ?6<0 THEN forge_min_seconds ELSE ?6 END,"
       "forge_max_seconds=CASE WHEN ?7<0 THEN forge_max_seconds ELSE ?7 END,"
+      "super_spawn_cooldown_seconds=CASE WHEN ?8<0 THEN super_spawn_cooldown_seconds ELSE ?8 END,"
       "version=version+1 WHERE id=1 "
       "AND version=?3 AND version<9223372036854775807",
       allow_guests, base_drop_multiplier, static_cast<std::int64_t>(version),
       squad_level_limit.value_or(-1), initial_level.value_or(-1),
       forge_cooldown ? forge_cooldown->min_seconds : -1,
-      forge_cooldown ? forge_cooldown->max_seconds : -1);
+      forge_cooldown ? forge_cooldown->max_seconds : -1,
+      super_spawn_cooldown_seconds.value_or(-1));
   if (sqlite3_changes(db_) != 1) {
     return {false, "version-conflict"};
+  }
+  if (super_spawn_cooldowns) {
+    execute(db_, "DELETE FROM super_spawn_cooldowns");
+    for (const auto& [type, seconds] : *super_spawn_cooldowns) {
+      run(db_, "INSERT INTO super_spawn_cooldowns(type,seconds) VALUES(?1,?2)", type, seconds);
+    }
   }
   if (reward_pool) {
     execute(db_, "DELETE FROM bug_reward_pool");

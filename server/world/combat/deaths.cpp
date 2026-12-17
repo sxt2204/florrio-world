@@ -358,7 +358,7 @@ void WorldInstance::settle_deaths() {
         });
       }
     }
-    // Unattributed environmental deaths retain their single public loot roll.
+    // Unattributed environmental deaths have one public recipient.
     if (contributions.empty()) {
       recipients.emplace();
     }
@@ -382,7 +382,9 @@ void WorldInstance::settle_deaths() {
       continue;
     }
     bool capacity_reached{};
-    const auto base_rolls = base_drop_multiplier();
+    const std::uint64_t tier_multiplier =
+        rarity == Rarity::eternal || rarity == Rarity::unique ? 10 : 1;
+    const auto base_rolls = tier_multiplier * base_drop_multiplier();
     for (const auto account : recipients) {
       const auto* recipient = players_.find_account(account);
       const auto recipient_life = recipient ? recipient->life : core::LifeId{};
@@ -401,7 +403,7 @@ void WorldInstance::settle_deaths() {
           ++multiplier;
         }
       }
-      const auto rolls = static_cast<std::uint64_t>(base_rolls) * multiplier;
+      const auto rolls = base_rolls * multiplier;
       std::optional<Rarity> magic_cap;
       for (const auto& slot : petal_slots_) {
         if (slot.owner_life == recipient_life && slot.kind == Petal::orb && petal_enabled(slot) &&

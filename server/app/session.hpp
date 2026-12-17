@@ -221,7 +221,15 @@ class Sessions {
                     auth::PasskeyConfig passkeys = {}, const core::WallClock* clock = nullptr)
       : guests_(guests), rewards_(world ? guests.simulation_store() : guests),
         rules_version_(std::move(rules_version)), world_(world), router_(router),
-        passkeys_(std::move(passkeys)), clock_(clock) {}
+        passkeys_(std::move(passkeys)), clock_(clock) {
+    reload_super_spawn_cooldowns();
+  }
+  void reload_super_spawn_cooldowns() {
+    if (!world_) return;
+    auto settings = guests_.world_settings(true);
+    world_->set_super_spawn_cooldowns(settings.super_spawn_cooldown_seconds,
+                                      std::move(settings.super_spawn_cooldowns));
+  }
   [[nodiscard]] world::WorldInstance* world() const { return world_; }
   [[nodiscard]] WorldRouter* router() const { return router_; }
   // Called by the world's pickup phase. SQLite commits before the world removes
