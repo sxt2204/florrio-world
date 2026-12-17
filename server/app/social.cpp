@@ -100,6 +100,9 @@ std::shared_ptr<LogicalSession> Sessions::online(const std::string& identity) co
 world::WorldInstance* Sessions::social_world(const LogicalSession& state) const {
   return router_ ? router_->world_for(state.account) : state.world;
 }
+world::WorldInstance* Sessions::squad_scope(world::WorldInstance* instance) const {
+  return router_ ? router_->exterior_world(instance) : instance;
+}
 bool Sessions::squad_eligible(const LogicalSession& state) const {
   const auto* world = social_world(state);
   if (!squads_allowed(world)) return false;
@@ -115,8 +118,8 @@ void Sessions::reconcile_squads() {
       departed.push_back(identity);
       continue;
     }
-    const auto* world = social_world(*player);
-    if (world != squads_.at(id).world || !squads_allowed(world)) {
+    auto* world = social_world(*player);
+    if (squad_scope(world) != squads_.at(id).scope || !squads_allowed(world)) {
       departed.push_back(identity);
     }
   }
@@ -126,7 +129,7 @@ std::vector<std::string> Sessions::squad_roster(const LogicalSession& state) con
   const auto membership = squad_members_.find(state.identity);
   if (membership == squad_members_.end()) return {};
   const auto& squad = squads_.at(membership->second);
-  if (social_world(state) != squad.world) return {};
+  if (squad_scope(social_world(state)) != squad.scope) return {};
   return squad.members;
 }
 std::vector<core::AccountId> Sessions::squad_map_members(const LogicalSession& state) const {
@@ -445,7 +448,7 @@ bool Sessions::invite_squad(LogicalSession& state, const std::string& target) {
   }
   if (membership == squad_members_.end()) {
     const auto id = next_squad_++;
-    squads_.emplace(id, Squad{id, {state.identity}, social_world(state)});
+    squads_.emplace(id, Squad{id, {state.identity}, squad_scope(social_world(state))});
     membership = squad_members_.emplace(state.identity, id).first;
     queue_social(state, localized_notice("Chat/Squad/Created"));
   }
@@ -493,7 +496,7 @@ void Sessions::accept_squad(LogicalSession& state) {
   }
   const auto inviter_membership = squad_members_.find(invite->second.inviter);
   if (!squad_eligible(state) || !squad_eligible(*inviter) ||
-      social_world(state) != squad.world || social_world(*inviter) != squad.world ||
+      squad_scope(social_world(state)) != squad.scope || social_world(*inviter) != social_world(state) ||
       inviter_membership == squad_members_.end() || inviter_membership->second != squad.id) {
     squad_invites_.erase(invite);
     queue_social(state, localized_notice("Chat/Squad/Error/CannotJoin"));
@@ -533,7 +536,7 @@ void Sessions::match_squad(LogicalSession& state) {
         squads_.at(membership->second).members.size() >= squad_capacity) continue;
     if (membership == squad_members_.end()) {
       const auto id = next_squad_++;
-      squads_.emplace(id, Squad{id, {identity}, social_world(state)});
+      squads_.emplace(id, Squad{id, {identity}, squad_scope(social_world(state))});
       membership = squad_members_.emplace(identity, id).first;
       queue_social(*candidate, localized_notice("Chat/Squad/Created"));
     }
@@ -635,7 +638,7 @@ void Sessions::chat_command(LogicalSession& state, std::string_view message) {
       queue_social(state, localized_notice("Chat/Squad/Error/CannotJoin"));
     } else {
       const auto id = next_squad_++;
-      squads_.emplace(id, Squad{id, {state.identity}, social_world(state)});
+      squads_.emplace(id, Squad{id, {state.identity}, squad_scope(social_world(state))});
       squad_members_[state.identity] = id;
       queue_social(state, localized_notice("Chat/Squad/Created"));
     }
@@ -895,22 +898,21 @@ LogicalSession::PendingProjection Sessions::project_social(
       if (member == profiles.end()) value.member_guild_tags[index] = guests_.guild_tag(identity);
       else if (member->second.guild) value.member_guild_tags[index] = member->second.guild->tag;
       value.member_ids[index] = social_id(identity);
-      bool alive{};
-      if (player && player->playing && social_world(*player)) {
+      const auto* world = player ? social_world(*player) : nullptr;
+      // With no flower, f869 renders '?' for flags 5 and a death portrait for 1.
+      // A different instance hides both the flower and its life state.
+      value.member_flags[index] = world && world != state.world ? 5 : 1;
+      if (player && player->playing && world && world == state.world) {
         // A member's logical life/body can lag death or respawn until that
         // member publishes. Resolve the same authority used by minimap interest.
-        const auto* world = social_world(*player);
         const auto* flower = world->players().find_account(player->account);
-        alive = flower && flower->phase == sim::PlayerPhase::alive;
-        if (flower && world == state.world) {
+        if (flower) {
+          if (flower->phase == sim::PlayerPhase::alive) value.member_flags[index] = 5;
           if (const auto handle = state.wire_handles.find(flower->body);
               handle != state.wire_handles.end())
             value.member_flowers[index] = handle->second;
         }
       }
-      // f869 renders an absent living flower as '?' with bit4; without it the
-      // native HUD retains a death portrait. Present flowers supply health.
-      value.member_flags[index] = 1 | (alive ? 4 : 0);
       ++index;
     }
     changed(23, wire::social_squad_delta(state.squad_handle, value));

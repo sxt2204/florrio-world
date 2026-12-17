@@ -344,15 +344,17 @@ world::WorldInstance* WorldRouter::world_for(core::AccountId account) const {
   const auto found = owners_.find(account);
   return found == owners_.end() ? &primary_ : found->second;
 }
+world::WorldInstance* WorldRouter::exterior_world(world::WorldInstance* instance) const {
+  const auto found = mound_sources_.find(instance);
+  return found == mound_sources_.end() ? instance : found->second;
+}
 std::string WorldRouter::persistent_map(core::AccountId account) const {
   if (const auto found = last_main_maps_.find(account); found != last_main_maps_.end()) {
     return found->second;
   }
-  const auto* current = world_for(account);
-  for (const auto& [id, mound] : termite_mounds_) {
-    (void)id;
-    if (mound.interior == current) return mound.source->map().map_id();
-  }
+  auto* current = world_for(account);
+  if (const auto* exterior = exterior_world(current); exterior != current)
+    return exterior->map().map_id();
   const auto& map = current->map().map_id();
   return is_main_map(map) ? map : primary_.map().map_id();
 }
@@ -423,18 +425,14 @@ bool WorldRouter::select_start_map(core::AccountId account, const std::string& m
 }
 bool WorldRouter::abandon_termite_mound(core::AccountId account) {
   auto* source = world_for(account);
-  for (const auto& [id, mound] : termite_mounds_) {
-    (void)id;
-    if (mound.interior != source) continue;
-    auto* destination = ensure_world(persistent_map(account));
-    if (!destination) destination = &primary_;
-    confirm_projection(account, *source);
-    source->expire_account(account);
-    source->set_reentry_point(account, std::nullopt);
-    enter_start_map(account, *destination);
-    return true;
-  }
-  return false;
+  if (!mound_sources_.contains(source)) return false;
+  auto* destination = ensure_world(persistent_map(account));
+  if (!destination) destination = &primary_;
+  confirm_projection(account, *source);
+  source->expire_account(account);
+  source->set_reentry_point(account, std::nullopt);
+  enter_start_map(account, *destination);
+  return true;
 }
 std::optional<core::Vec2> WorldRouter::safe_point(const world::GardenMap& map, core::Vec2 origin) {
   if (!map.blocked(origin, 25)) {

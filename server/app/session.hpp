@@ -280,7 +280,7 @@ class Sessions {
   struct Squad {
     std::uint64_t id{};
     std::vector<std::string> members;
-    world::WorldInstance* world{};
+    world::WorldInstance* scope{};
   };
   struct SquadInvite {
     std::uint64_t squad{};
@@ -312,6 +312,7 @@ class Sessions {
                       std::uint32_t produced);
   std::size_t broadcast_chat(const Bytes& command, std::uint32_t copies = 1);
   world::WorldInstance* social_world(const LogicalSession& state) const;
+  world::WorldInstance* squad_scope(world::WorldInstance* instance) const;
   bool squad_eligible(const LogicalSession& state) const;
   std::vector<std::string> squad_roster(const LogicalSession& state) const;
   std::vector<core::AccountId> squad_map_members(const LogicalSession& state) const;

@@ -32,6 +32,8 @@ WorldRouter::TermiteMound* WorldRouter::open_termite_mound(
   auto* interior = instance.get();
   owned_.emplace(route, std::move(instance));
   worlds_.emplace(route, interior);
+  // Sessions can still be publishing their return after the route closes.
+  mound_sources_.emplace(interior, &source);
   TermiteMound encounter;
   encounter.source = &source;
   encounter.interior = interior;

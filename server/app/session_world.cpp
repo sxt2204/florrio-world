@@ -87,7 +87,9 @@ void Session::sync_world() {
     persist_world_progress();
     return;
   }
-  sessions_.leave_squad(state_->identity);
+  if (sessions_.squad_scope(state_->world) != sessions_.squad_scope(destination)) {
+    sessions_.leave_squad(state_->identity);
+  }
   state_->squad_accounts.clear();
   if (!state_->playing) {
     retire_map(*state_);

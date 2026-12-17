@@ -1335,6 +1335,62 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
           "Map transfer replay duplicated an already displayed social effect");
 }
 
+void termite_mound_squad(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const std::filesystem::path root = WORLD_SOURCE_ROOT;
+  const auto catalog = std::make_shared<const world::WorldCatalog>(
+      world::WorldCatalog::load(root / "data/catalog/catalog.json"));
+  world::WorldInstance jungle(core::WorldInstanceId(1), map("jungle"), 1, catalog);
+  app::WorldRouter router(jungle, catalog, 1);
+  router.load_maps(root / "data/maps/index.json");
+  app::Sessions sessions(guests, &jungle, "mound-squad", &router);
+  auto alice = named(sessions, guests, "Alice");
+  auto bob = named(sessions, guests, "Bobby");
+  alice->control(client_command::ready, {1});
+  bob->control(client_command::ready, {1});
+  router.step(0.01);
+  drain({alice.get(), bob.get()});
+  alice->slash("/squad-invite Bobby");
+  bob->control(client_command::squad_accept);
+  drain({alice.get(), bob.get()});
+
+  const auto outside = alice->session.account();
+  const auto entering = bob->session.account();
+  const core::Vec2 entrance{2500, 2500};
+  jungle.bodies().find(jungle.players().find_account(entering)->body)->position = entrance;
+  jungle.spawn_mob_from_catalog(world::Mob::termite_mound, world::Rarity::legendary, entrance);
+  router.step(0.001);
+  auto* interior = router.world_for(entering);
+  require(interior != &jungle && router.world_for(outside) == &jungle,
+          "Only Bobby should enter the mound");
+  sessions.prepare_squads();
+  const auto check_member = [](Client& viewer, std::string_view name, bool remote) {
+    const auto squad = squad_update(viewer.poll());
+    require(squad && squad->member_names[0] == name && squad->member_ids[0] != 0,
+            "Mound transfer lost a teammate");
+    require(squad->member_flags[0] == 5 && (squad->member_flowers[0] == 0) == remote,
+            "Mound teammates should show '?' across instances and a flower together");
+    return squad->member_ids[0];
+  };
+  const auto bob_id = check_member(*alice, "Bobby", true);
+  const auto alice_id = check_member(*bob, "Alice", true);
+  require(sessions.reward_squad(outside).size() == 1 && sessions.reward_squad(entering).size() == 1,
+          "Mound squad shared rewards across instances");
+  bob->chat("inside", 1);
+  alice->poll();
+  require(alice->consumer.has("inside"), "Mound entry interrupted squad chat");
+
+  for (const auto& entity : interior->visible_entities()) {
+    if (entity.kind == world::EntityKind::mob) interior->erase_entity(entity.id);
+  }
+  router.step(0.001);
+  require(router.world_for(entering) == &jungle, "Cleared mound did not return Bobby");
+  require(check_member(*bob, "Alice", false) == alice_id &&
+              check_member(*alice, "Bobby", false) == bob_id &&
+              sessions.reward_squad(outside).size() == 2,
+          "Mound return did not restore the original squad's local links");
+}
+
 void squad_return_capacity_and_maps(const std::filesystem::path& path) {
   {
     florr::store::Guests guests(path.string() + ".capacity");
@@ -1467,6 +1523,7 @@ int main() {
     guild_tag_cache_invalidation(temporary.path / "guild-tags.sqlite");
     distant_guild_members(temporary.path / "guild-minimap.sqlite");
     distant_squad_and_transfer_replay(temporary.path / "minimap-transfer.sqlite");
+    termite_mound_squad(temporary.path / "mound-squad.sqlite");
     squad_return_capacity_and_maps(temporary.path / "death-return.sqlite");
     std::cout << "Social channels, membership, validation, duplicate requests and pooled replay passed\n";
   } catch (const std::exception& error) {

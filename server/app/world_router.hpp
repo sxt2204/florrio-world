@@ -63,6 +63,7 @@ class WorldRouter {
   // Administrative mutations run between simulation steps on the host thread.
   [[nodiscard]] world::WorldInstance* admin_world(const std::string& map);
   [[nodiscard]] world::WorldInstance* world_for(core::AccountId account) const;
+  [[nodiscard]] world::WorldInstance* exterior_world(world::WorldInstance* instance) const;
   [[nodiscard]] std::string persistent_map(core::AccountId account) const;
   [[nodiscard]] std::string selected_map(core::AccountId account) const;
   [[nodiscard]] const auto& worlds() const { return worlds_; }
@@ -124,6 +125,7 @@ class WorldRouter {
   std::map<std::string, std::unique_ptr<world::WorldInstance>> owned_;
   std::map<std::string, std::shared_ptr<const world::GardenMap>> mound_maps_;
   std::map<core::EntityId, TermiteMound> termite_mounds_;
+  std::map<world::WorldInstance*, world::WorldInstance*> mound_sources_;
   std::map<core::AccountId, world::WorldInstance*> owners_;
   std::map<core::AccountId, world::WorldInstance*> crystal_rooms_;
   std::set<core::AccountId> retired_crystal_rooms_;

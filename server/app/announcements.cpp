@@ -11,7 +11,6 @@ constexpr std::array<wire::ChatColor, world::rarity_count> rarity_colors{{
     {0xee, 0xee, 0xee}, {0x55, 0x55, 0x55},
 }};
 constexpr wire::ChatColor damage_color{0x66, 0x66, 0xff};
-constexpr auto defeat_color = rarity_colors[world::client_rarity(world::Rarity::super)];
 constexpr std::uint32_t spawn_notice_level = 75;
 }  // namespace
 
@@ -69,7 +68,7 @@ void Sessions::publish_announcements(world::WorldInstance& instance) {
         const auto membership = squad_members_.find(actor->second);
         if (membership != squad_members_.end()) {
           const auto& squad = squads_.at(membership->second);
-          if (squad.world == &instance) {
+          if (squad.scope == squad_scope(&instance)) {
             for (const auto& member : squad.members) {
               if (member != actor->second) add_name(member);
             }
@@ -78,7 +77,7 @@ void Sessions::publish_announcements(world::WorldInstance& instance) {
       }
       std::vector<wire::ChatArgument> arguments{mob, static_cast<std::int32_t>(names.size())};
       for (const auto& name : names) arguments.emplace_back(name);
-      broadcast_chat(wire::localized_notice("Chat/MobDefeated", arguments, defeat_color));
+      broadcast_chat(wire::localized_notice("Chat/MobDefeated", arguments, rarity_colors[mob.rarity]));
       continue;
     }
     const auto target = known_accounts_.find(event.target);

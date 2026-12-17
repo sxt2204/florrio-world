@@ -125,6 +125,7 @@ struct Client {
   std::vector<std::array<std::uint32_t, 5>> craft_results;
   std::vector<std::string> notices;
   std::vector<std::pair<std::uint32_t, std::vector<std::string>>> localized_notices;
+  wire::ChatColor defeat_color{};
   std::vector<std::array<float, 4>> lightning_arcs;
   std::vector<std::uint32_t> hit_flashes;
   std::map<std::uint32_t, std::vector<std::uint8_t>> hit_flash_amounts;
@@ -161,6 +162,9 @@ struct Client {
         }
       }
       const auto color = reader.take(3);
+      if (notice.first == wire::chat_key_id("Chat/MobDefeated")) {
+        std::ranges::copy(color, defeat_color.begin());
+      }
       if (notice.first == wire::chat_key_id("Chat/DamageDone/Self")) {
         require(std::ranges::equal(color, wire::ChatColor{0x66, 0x66, 0xff}),
                 "Personal damage must use #6666ff");
@@ -2969,7 +2973,7 @@ void saved_loadout_switches(const std::filesystem::path& path) {
           "A fresh document must restore native saved presets, desired rarity and zoom");
 }
 
-void localized_mob_chat(const std::filesystem::path& path) {
+void localized_mob_chat(const std::filesystem::path& path, w::Rarity rarity, wire::ChatColor color) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(50), garden(), 73, content_catalog());
   world.enqueue_fixture("empty");
@@ -2991,7 +2995,7 @@ void localized_mob_chat(const std::filesystem::path& path) {
   for (auto* client : {&alice, &bob, &carol, &dana}) client->publish();
   alice.send(requests({{2, client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes}}));
   bob.send(requests({{2, client_command::squad_accept, {}}}));
-  const auto rock = world.spawn_mob_from_catalog(w::Mob::rock, w::Rarity::super, {6500, 6500});
+  const auto rock = world.spawn_mob_from_catalog(w::Mob::rock, rarity, {6500, 6500});
   auto* target = world.profile(rock);
   target->health = target->max_health = 100;
   target->damage = target->armor = 0;
@@ -3010,7 +3014,8 @@ void localized_mob_chat(const std::filesystem::path& path) {
   world.profile(rock)->status.undead_until = 0;
   hit(alice, 39.5);
   hit(carol, 1);
-  const auto mob = std::to_string(w::client_mob(w::Mob::rock)) + "/7";
+  const auto mob = std::to_string(w::client_mob(w::Mob::rock)) + "/" +
+                   std::to_string(w::client_rarity(rarity));
   for (auto* client : {&alice, &bob, &carol, &dana}) {
     client->publish();
     client->publish();
@@ -3023,9 +3028,10 @@ void localized_mob_chat(const std::filesystem::path& path) {
     };
     using Lines = std::vector<std::vector<std::string>>;
     require(messages("Chat/MobSpawnedHere") == (client == &carol ? Lines{} : Lines{{mob, ""}}),
-            "Super spawn notice must reach level 75+ once");
+            "High-rarity spawn notice must reach level 75+ once");
     require(messages("Chat/MobDefeated") == Lines{{mob, "2", "Alice", "Bobby"}},
             "Defeat must credit the highest contributor's squad, regardless of the last hit");
+    require(client->defeat_color == color, "Defeat notice must use the mob's rarity color");
     const auto total = client == &alice ? "99.500000" : "0.500000";
     const auto expected = client == &alice || client == &carol ? Lines{{total, mob}} : Lines{};
     require(messages("Chat/DamageDone/Self") == expected,
@@ -3781,7 +3787,8 @@ int main() {
     egg_summon_slot_projection(temporary.path / "beetle-egg.sqlite", w::Petal::beetle_egg);
     egg_summon_slot_projection(temporary.path / "ant-egg.sqlite", w::Petal::ant_egg);
     saved_loadout_switches(temporary.path / "saved-loadouts.sqlite");
-    localized_mob_chat(temporary.path / "localized-mob-chat.sqlite");
+    localized_mob_chat(temporary.path / "super-chat.sqlite", w::Rarity::super, {0x2b, 0xff, 0xa3});
+    localized_mob_chat(temporary.path / "eternal-chat.sqlite", w::Rarity::eternal, {0xee, 0xee, 0xee});
     localized_corpse_chat(temporary.path / "localized-corpse-chat.sqlite");
     squad_authoritative_status(temporary.path / "squad-status.sqlite");
     antennae_visibility(temporary.path / "antennae.sqlite");
