@@ -20,6 +20,8 @@
   [factory-mob-audit.json](evidence/factory-mob-audit.json)。
 - 原生机械蟹光束、木桶开盖状态：
   [factory-native-renderers.json](evidence/factory-native-renderers.json)。
+- 普通房间的物种刷怪比例：
+  [Desert / Factory 刷怪比例校准](desert-factory-spawn-calibration.md)。
 
 握手中的 protocol identity 与资源 build 分开处理。分析不导出握手凭据、
 角色名或伤害数值。174,592 个二进制帧的外层解码无错误，包含 61,299 个

@@ -13,9 +13,11 @@
 570 个身体和 53 个洞穴句柄；其证据身份和提取限制见 `desert-mobs-calibration.md`。
 这些是进入视野的观测，并不能直接作为生成概率。
 
-本次将两种怪物加入普通 Desert 池，分别使用本地相对权重 `0.25`，其余八项仍各为
-`1`，所以各占池的约 `2.94%`。这是保持稀有生成的本地选择，不宣称是原服务端精确
-概率。原 TMJ 的额外权重照常相加，蜈蚣身体不占独立生成名额。
+后续按 Desert 录像的普通池首见计数重新校准了全部物种权重：
+`centipede_desert` 为 42/1270、`fire_ant_burrow` 为 40/1270，`ladybug_shiny` 人工
+保留为 2，并加入录像可见的 `beetle_nazar`；详见
+[Desert / Factory 刷怪比例校准](desert-factory-spawn-calibration.md)。原 TMJ 的额外
+权重照常相加，蜈蚣身体不占独立生成名额。
 
 ## 移动边界
 

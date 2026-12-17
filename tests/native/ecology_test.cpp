@@ -90,13 +90,39 @@ void pool_contract() {
         "termites stay in explicit outdoor zones and mounds instead of the ordinary pool");
   const auto desert = fixture("desert", "desert");
   const auto& dunes = desert.spawn_areas().front();
-  check(std::abs(weight(dunes, w::Mob::centipede_desert) - .25 / 8.5) < 1e-12 &&
-            std::abs(weight(dunes, w::Mob::fire_ant_burrow) - .25 / 8.5) < 1e-12,
-        "Desert's ordinary pool includes rare Centipede heads and Fire Ant Burrows");
+  constexpr double desert_total = 1270;
+  check(std::abs(weight(dunes, w::Mob::scorpion) - 483 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::beetle) - 457 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::sandstorm) - 153 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::cactus) - 61 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::centipede_desert) - 42 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::fire_ant_burrow) - 40 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::fire_ant_soldier) - 31 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::ladybug_shiny) - 2 / desert_total) < 1e-12 &&
+            std::abs(weight(dunes, w::Mob::beetle_nazar) - 1 / desert_total) < 1e-12,
+        "Desert's ordinary pool follows the recording-calibrated encounter weights");
+  check(weight(dunes, w::Mob::fire_ant_baby) == 0 &&
+            weight(dunes, w::Mob::fire_ant_worker) == 0,
+        "Desert's unobserved old pool placeholders leave the ordinary pool");
   const auto concentrated = fixture("desert", "desert:1;fire_ant_burrow:0.025");
   check(std::abs(weight(concentrated.spawn_areas().front(), w::Mob::fire_ant_burrow) -
-                 (.25 / 8.5 + .025)) < 1e-12,
+                 (40 / desert_total + .025)) < 1e-12,
         "explicit TMJ burrow additions retain their weight alongside the ordinary pool");
+
+  const auto factory = fixture("factory", "factory");
+  const auto& rooms = factory.spawn_areas().front();
+  constexpr double factory_total = 1570;
+  check(std::abs(weight(rooms, w::Mob::wasp_mecha) - 613 / factory_total) < 1e-12 &&
+            std::abs(weight(rooms, w::Mob::spider_mecha) - 516 / factory_total) < 1e-12 &&
+            std::abs(weight(rooms, w::Mob::crab_mecha) - 298 / factory_total) < 1e-12 &&
+            std::abs(weight(rooms, w::Mob::mecha_flower) - 108 / factory_total) < 1e-12 &&
+            std::abs(weight(rooms, w::Mob::barrel) - 35 / factory_total) < 1e-12,
+        "Factory's regular rooms follow the recording-calibrated encounter weights");
+  const auto entrance = fixture(
+      "garden", "mecha_flower:1;wasp_mecha:4;spider_mecha:4;crab_mecha:2;barrel:0.2;");
+  check(std::abs(weight(entrance.spawn_areas().front(), w::Mob::wasp_mecha) - 4) < 1e-12 &&
+            std::abs(weight(entrance.spawn_areas().front(), w::Mob::barrel) - .2) < 1e-12,
+        "the named factory pool does not rewrite the explicit Garden entrance list");
   for (const auto pool : {"ocean", "sewers"}) {
     const auto map = fixture("fixture", pool);
     const auto& choices = map.spawn_areas().front().mobs;
@@ -178,6 +204,23 @@ void original_map_pools() {
       }
     }
   }
+  const auto factory = w::GardenMap::load(
+      std::string(WORLD_SOURCE_ROOT) + "/data/maps/world/factory.compiled.json");
+  bool found_ordinary_room = false;
+  for (const auto& area : factory.spawn_areas()) {
+    double total{};
+    for (const auto& choice : area.mobs) {
+      total += choice.weight;
+    }
+    if (weight(area, w::Mob::wasp_mecha) > 0) {
+      found_ordinary_room = true;
+      check(std::abs(weight(area, w::Mob::wasp_mecha) / total - 613.0 / 1570.0) < 1e-12 &&
+                std::abs(weight(area, w::Mob::barrel) / total - 35.0 / 1570.0) < 1e-12,
+            "compiled Factory rooms use the recording-calibrated ratios");
+    }
+    check(total > 0, "every Factory spawn area has positive total weight");
+  }
+  check(found_ordinary_room, "compiled Factory map retains its regular encounter pool");
 }
 }  // namespace
 

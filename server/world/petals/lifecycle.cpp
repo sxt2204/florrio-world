@@ -82,6 +82,11 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
     value.armor_debuff_on_hit = std::abs(rarity_attribute(rules, "armor_debuff", 0));
     value.armor_debuff_seconds = rarity_attribute(rules, "duration", 3);
   }
+  if (slot.kind == Petal::dandelion) {
+    value.heal_reduction_on_hit = 0.20;
+    value.heal_reduction_seconds =
+        rarity_attribute(rules, "duration", behavior_value.param("durationSeconds", 30));
+  }
   if (behavior_value.param("slowFactor", 1.0) < 1.0 &&
       behavior_value.ability == PetalAbility::contact) {
     value.slow_on_hit = behavior_value.param("slowFactor", 1.0);

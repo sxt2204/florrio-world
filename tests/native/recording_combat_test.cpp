@@ -440,6 +440,87 @@ void dandelion_healing_debuff_stacks_and_expiry() {
         "multiple Dandelion hits can stop healing without producing negative healing");
 }
 
+void catalog_dandelion_reduces_starfish_regeneration() {
+  auto world = make_world();
+  auto rules = world->combat_rules();
+  rules.neutral_radius = 200;
+  rules.orbit_speed = .001;
+  world->set_combat_rules(rules);
+  const auto point = center(*world) + core::Vec2{200, 0};
+  const auto target = world->spawn_mob(w::Mob::starfish, point, 5, 100000);
+  auto* starfish = world->profile(target);
+  starfish->health = 25000;
+  starfish->damage = 100000;
+  starfish->armor = 0;
+  starfish->speed = 0;
+  starfish->status.shock_until = world->elapsed() + 60;
+  const double regeneration =
+      catalog()->mob_behavior(w::Mob::starfish).mechanic("regenPercentMaxHealthPerSecond", 0) /
+      100 * starfish->max_health * .05;
+  check(regeneration > 0, "the Starfish fixture uses its catalogued regeneration rate");
+  for (unsigned hits = 1; hits <= 5; ++hits) {
+    const auto petal = world->spawn_petal_from_catalog(
+        player(*world).life, w::Petal::dandelion, w::Rarity::unusual,
+        world->bodies().find(target)->position, 200, 0);
+    world->step(.05);
+    const double reduction = std::min(1.0, .2 * hits);
+    check(!world->profile(petal) && near(starfish->status.heal_reduction, reduction) &&
+              near(starfish->status.heal_reduction_until, world->elapsed() + 30),
+          "a catalogued Dandelion applies one lasting stack even when the contact breaks it: hit " +
+              std::to_string(hits) + ", reduction " +
+              std::to_string(starfish->status.heal_reduction));
+    const double before = starfish->health;
+    world->step(.05);
+    check(near(starfish->health - before, regeneration * (1 - reduction)),
+          "real Dandelion contacts progressively reduce and finally stop Starfish regeneration: hit " +
+              std::to_string(hits) + ", healing " + std::to_string(starfish->health - before));
+  }
+}
+
+void mob_dandelion_projectile_reduces_leaf_healing() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::leaf, w::Rarity::unusual};
+  auto world = make_world(loadout);
+  for (unsigned tick = 0; tick < 60; ++tick) world->step(.05);
+  const auto body = player(*world).body;
+  auto* flower = world->profile(body);
+  flower->health = flower->max_health / 2;
+  const double healing = attr(w::Petal::leaf, w::Rarity::unusual, "heal_per_second") * .05;
+  const double before_normal = flower->health;
+  world->step(.05);
+  check(near(flower->health - before_normal, healing),
+        "Leaf heals normally before the native Dandelion projectile lands");
+
+  const auto plant = world->spawn_mob_from_catalog(
+      w::Mob::dandelion, w::Rarity::common, center(*world) + core::Vec2{1000, 0});
+  world->step(.05);
+  core::EntityId seed;
+  for (const auto& entity : world->visible_entities()) {
+    if (entity.projectile_source != plant || entity.native_projectile_type != 1) continue;
+    if (!seed.valid()) seed = entity.id;
+    else world->erase_entity(entity.id);
+  }
+  check(seed.valid(), "the real Dandelion mob materializes its native seeds");
+  if (!seed.valid()) return;
+  world->profile(plant)->health = 0;
+  world->step(.05);
+  auto* shot = world->profile(seed);
+  check(shot && !shot->projectile_attached,
+        "the plant's death releases the original Dandelion projectile");
+  if (!shot) return;
+  world->bodies().find(seed)->position = center(*world);
+  shot->velocity = {};
+  shot->projectile_cruise_speed = 0;
+  world->step(.05);
+  check(!world->profile(seed) && near(flower->status.heal_reduction, .2) &&
+            near(flower->status.heal_reduction_until, world->elapsed() + 30),
+        "a consumed native seed preserves its healing payload after its source dies");
+  const double before_reduced = flower->health;
+  world->step(.05);
+  check(near(flower->health - before_reduced, healing * .8),
+        "the native Dandelion projectile reduces actual Leaf healing by twenty percent");
+}
+
 void live_buffs_and_health_growth() {
   auto world = make_world();
   const auto life = player(*world).life;
@@ -1283,6 +1364,8 @@ int main() {
   cotton_overflow_and_lotus_slot_order();
   poison_groups_and_partial_expiry();
   dandelion_healing_debuff_stacks_and_expiry();
+  catalog_dandelion_reduces_starfish_regeneration();
+  mob_dandelion_projectile_reduces_leaf_healing();
   live_buffs_and_health_growth();
   root_selects_highest_equipped();
   glass_contact_cooldown();

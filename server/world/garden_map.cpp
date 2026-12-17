@@ -135,10 +135,16 @@ std::vector<MapMobWeight> parse_mob_weights(std::string_view value) {
        {{"rock", 23}, {"ladybug", 54}, {"bee", 59}, {"ant_baby", 30},
         {"ant_worker", 25}, {"ant_soldier", 39}, {"ant_hole", 2}, {"centipede", 8},
         {"hornet", 43}, {"spider", 30}, {"bumble_bee", 8}, {"dandelion", 7}}},
+      // Desert recording fit: docs/protocol/desert-factory-spawn-calibration.md.
+      // Owned burrow soldiers and body segments do not contribute weights.
       {"desert",
-       {{"cactus", 1}, {"sandstorm", 1}, {"beetle", 1}, {"scorpion", 1},
-        {"ladybug_shiny", 1}, {"fire_ant_baby", 1}, {"fire_ant_worker", 1},
-        {"fire_ant_soldier", 1}, {"centipede_desert", 0.25}, {"fire_ant_burrow", 0.25}}},
+       {{"scorpion", 483}, {"beetle", 457}, {"sandstorm", 153}, {"cactus", 61},
+        {"centipede_desert", 42}, {"fire_ant_burrow", 40}, {"fire_ant_soldier", 31},
+        {"ladybug_shiny", 2}, {"beetle_nazar", 1}}},
+      // Factory recording fit: all eight regular rooms reference this pool.
+      {"factory",
+       {{"wasp_mecha", 613}, {"spider_mecha", 516}, {"crab_mecha", 298},
+        {"mecha_flower", 108}, {"barrel", 35}}},
       {"ocean", {{"bubble", 1}, {"jellyfish", 1}, {"sponge", 1}, {"shell", 1},
                  {"starfish", 1}, {"crab", 1}, {"leech", 1}}},
       {"jungle",

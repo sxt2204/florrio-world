@@ -1,0 +1,483 @@
+{
+  "schema": "world.recorded-desert-factory-spawn-calibration/1",
+  "method": [
+    "Distinct (epoch, handle) first checked mob full observation; earliest tick, then earliest sequence.",
+    "Desert merges all five physical sockets by epoch/tick/sequence; one sample per merged entity handle.",
+    "Desert pool sample: wild mobs whose first position lies in positive-density polygons whose mobs string is exactly \"desert\", with all overlapping positive-density polygons also pure.",
+    "Body segments and owned/summoned entities are not independent pool draws. Desert owned soldiers point at their Fire Ant Burrow through petalOwner.",
+    "Factory pool sample: page:35854:factory, epoch 1, rooms that reference the factory pool; assembler and Garden/exterior first sightings are separate.",
+    "Weights are the raw observed species counts, matching the Garden/Jungle calibration convention, except that the Desert pool retains ladybug_shiny at weight 2."
+  ],
+  "limitations": [
+    "First sight is an encounter, affected by movement, combat, visibility and player routing; it is not an official spawn roll.",
+    "Sample sizes differ per species; zero observations do not prove absence. Except for the retained ladybug_shiny weight, species absent from the pool sample receive no ordinary-pool weight in this fit.",
+    "Desert explicitly weighted zones (cactus/sandstorm/beetle/burrow/ladybug_shiny extras) are excluded from the pool fit and retain their original weights.",
+    "Factory exterior sightings are not ordinary room spawns; Garden entrance weights and Battle Royale copies are not changed.",
+    "No authentication, raw packet payload, player names or damage values are retained in this report."
+  ],
+  "desertWeights": [
+    {
+      "sid": "scorpion",
+      "weight": 483
+    },
+    {
+      "sid": "beetle",
+      "weight": 457
+    },
+    {
+      "sid": "sandstorm",
+      "weight": 153
+    },
+    {
+      "sid": "cactus",
+      "weight": 61
+    },
+    {
+      "sid": "centipede_desert",
+      "weight": 42
+    },
+    {
+      "sid": "fire_ant_burrow",
+      "weight": 40
+    },
+    {
+      "sid": "fire_ant_soldier",
+      "weight": 31
+    },
+    {
+      "sid": "ladybug_shiny",
+      "weight": 2
+    },
+    {
+      "sid": "beetle_nazar",
+      "weight": 1
+    }
+  ],
+  "desertWeightAdjustments": [
+    {
+      "sid": "ladybug_shiny",
+      "weight": 2,
+      "observedFirstSightCount": 0
+    }
+  ],
+  "desertWeightTotal": 1270,
+  "factoryWeights": [
+    {
+      "sid": "wasp_mecha",
+      "weight": 613
+    },
+    {
+      "sid": "spider_mecha",
+      "weight": 516
+    },
+    {
+      "sid": "crab_mecha",
+      "weight": 298
+    },
+    {
+      "sid": "mecha_flower",
+      "weight": 108
+    },
+    {
+      "sid": "barrel",
+      "weight": 35
+    }
+  ],
+  "factoryWeightTotal": 1570,
+  "recordings": {
+    "desert": {
+      "recording": "data/local/recording/Desert",
+      "clientBuild": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+      "eventsSha256": "c67cb37ed0bc005ae23baf99d3cdff3cb978190d663c1d73d86642dfe69629f8",
+      "mapSha256": "1dc1a502be72dd696f531efd5c4adc930bd1bd6ddfaeb86d95180c5158e4449e",
+      "connections": [
+        "page:28257.69",
+        "page:28257.70",
+        "page:28257.71",
+        "page:28257.72",
+        "page:28257.74"
+      ],
+      "worldFrames": 44247,
+      "uniqueEpochHandles": 3231,
+      "parseDiagnostics": {
+        "unsupportedOrInvalidBoundaryStopped": 10917,
+        "geometryFullCandidatesDeferred": 4,
+        "unknown sparse field 103": 5,
+        "unknown sparse field 91": 5
+      },
+      "allFirstSightInventory": {
+        "beetle": 522,
+        "beetle_nazar": 2,
+        "cactus": 209,
+        "centipede_desert": 57,
+        "fire_ant_burrow": 53,
+        "fire_ant_soldier": 1042,
+        "sandstorm": 215,
+        "scorpion": 561
+      },
+      "ownedFirstSightInventory": {
+        "fire_ant_soldier": 1008
+      },
+      "bodyFirstSightInventory": {
+        "centipede_desert_body": 570
+      },
+      "eligibleAreas": {
+        "rule": "density > 0 and the mobs string is exactly \"desert\"; all overlapping positive-density polygons must also be pure desert",
+        "total": 24,
+        "visited": [
+          "desert/5/390",
+          "desert/5/393",
+          "desert/5/394",
+          "desert/5/403",
+          "desert/5/404",
+          "desert/5/408",
+          "desert/5/411"
+        ]
+      },
+      "poolFirstSightInventory": {
+        "beetle": 457,
+        "beetle_nazar": 1,
+        "cactus": 61,
+        "centipede_desert": 42,
+        "fire_ant_burrow": 40,
+        "fire_ant_soldier": 31,
+        "sandstorm": 153,
+        "scorpion": 483
+      },
+      "poolFirstSightCount": 1268,
+      "poolFirstSightByArea": {
+        "desert/5/390": {
+          "cactus": 7,
+          "centipede_desert": 1,
+          "sandstorm": 6
+        },
+        "desert/5/393": {
+          "beetle": 35,
+          "cactus": 5,
+          "centipede_desert": 4,
+          "fire_ant_burrow": 2,
+          "sandstorm": 15,
+          "scorpion": 32
+        },
+        "desert/5/394": {
+          "beetle": 35,
+          "cactus": 1,
+          "centipede_desert": 3,
+          "fire_ant_burrow": 1,
+          "sandstorm": 10,
+          "scorpion": 36
+        },
+        "desert/5/403": {
+          "beetle": 42,
+          "cactus": 8,
+          "centipede_desert": 2,
+          "fire_ant_burrow": 2,
+          "sandstorm": 16,
+          "scorpion": 52
+        },
+        "desert/5/404": {
+          "beetle": 114,
+          "beetle_nazar": 1,
+          "cactus": 10,
+          "centipede_desert": 9,
+          "fire_ant_burrow": 9,
+          "fire_ant_soldier": 25,
+          "sandstorm": 39,
+          "scorpion": 121
+        },
+        "desert/5/408": {
+          "beetle": 53,
+          "cactus": 5,
+          "centipede_desert": 5,
+          "fire_ant_burrow": 4,
+          "sandstorm": 11,
+          "scorpion": 44
+        },
+        "desert/5/411": {
+          "beetle": 178,
+          "cactus": 25,
+          "centipede_desert": 18,
+          "fire_ant_burrow": 22,
+          "fire_ant_soldier": 6,
+          "sandstorm": 56,
+          "scorpion": 198
+        }
+      },
+      "excludedWildFirstSights": {
+        "insideExplicitlyModifiedArea": 351,
+        "outsideSpawnAreas": 34
+      },
+      "firstSightWitnesses": {
+        "sandstorm": {
+          "sequence": 2024,
+          "connection": "page:28257.69",
+          "epoch": 1,
+          "tick": 3727270,
+          "handle": 31470956,
+          "x": 34499.40234375,
+          "y": 47828.88671875,
+          "radius": 59.234046936035156,
+          "type": 25,
+          "rarity": 0,
+          "petalOwner": 32799
+        },
+        "cactus": {
+          "sequence": 2250,
+          "connection": "page:28257.70",
+          "epoch": 1,
+          "tick": 3727341,
+          "handle": 36604519,
+          "x": 33635.4453125,
+          "y": 47434.4453125,
+          "radius": 57.07841873168945,
+          "type": 2,
+          "rarity": 0,
+          "petalOwner": 32799
+        },
+        "centipede_desert": {
+          "sequence": 2296,
+          "connection": "page:28257.70",
+          "epoch": 1,
+          "tick": 3727362,
+          "handle": 39889552,
+          "x": 33483.63671875,
+          "y": 47273.88671875,
+          "radius": 35.0,
+          "type": 16,
+          "rarity": 0,
+          "petalOwner": 32799
+        },
+        "beetle": {
+          "sequence": 15592,
+          "connection": "page:28257.69",
+          "epoch": 1,
+          "tick": 3730388,
+          "handle": 27834057,
+          "x": 32685.162109375,
+          "y": 11606.302734375,
+          "radius": 48.0,
+          "type": 10,
+          "rarity": 1,
+          "petalOwner": 32799
+        },
+        "scorpion": {
+          "sequence": 16032,
+          "connection": "page:28257.69",
+          "epoch": 1,
+          "tick": 3730476,
+          "handle": 32677548,
+          "x": 32834.609375,
+          "y": 8852.5625,
+          "radius": 48.0,
+          "type": 22,
+          "rarity": 1,
+          "petalOwner": 32799
+        },
+        "fire_ant_burrow": {
+          "sequence": 16345,
+          "connection": "page:28257.69",
+          "epoch": 1,
+          "tick": 3730548,
+          "handle": 39987908,
+          "x": 31731.71484375,
+          "y": 6469.6318359375,
+          "radius": 24.0,
+          "type": 24,
+          "rarity": 1,
+          "petalOwner": 32799
+        },
+        "fire_ant_soldier": {
+          "sequence": 40819,
+          "connection": "page:28257.74",
+          "epoch": 1,
+          "tick": 3735694,
+          "handle": 34381208,
+          "x": 11976.5205078125,
+          "y": 28733.978515625,
+          "radius": 38.0,
+          "type": 23,
+          "rarity": 3,
+          "petalOwner": 32799
+        },
+        "beetle_nazar": {
+          "sequence": 161350,
+          "connection": "page:28257.72",
+          "epoch": 1,
+          "tick": 3763518,
+          "handle": 8178347,
+          "x": 9470.392578125,
+          "y": 33437.09765625,
+          "radius": 76.0,
+          "type": 67,
+          "rarity": 3,
+          "petalOwner": 32799
+        }
+      },
+      "total": 1268
+    },
+    "factory": {
+      "recording": "data/local/recording/Factory",
+      "clientBuild": "cf6185d2dc13ee53eb001bc77cf608c2106c6e61",
+      "eventsSha256": "e97b3da6b45f8c85242b7ad2b85c98b7ab37bd144351e86fff906eec6d16e4bd",
+      "mapSha256": "5e9014b568231a23da8da3e10db51d01ba4ab609c7e117d9c921fa78f4c17ee5",
+      "group": "page:35854:factory",
+      "clockTicks": 61295,
+      "observationFullRows": 84776,
+      "entityCount": 6209,
+      "allFirstSightInventory": {
+        "assembler": 8,
+        "barrel": 35,
+        "crab_mecha": 312,
+        "mecha_flower": 115,
+        "spider_mecha": 540,
+        "wasp_mecha": 646
+      },
+      "poolFirstSightInventory": {
+        "barrel": 35,
+        "crab_mecha": 298,
+        "mecha_flower": 108,
+        "spider_mecha": 516,
+        "wasp_mecha": 613
+      },
+      "poolFirstSightCount": 1570,
+      "poolFirstSightByArea": {
+        "factory/3/1": {
+          "barrel": 2,
+          "crab_mecha": 49,
+          "mecha_flower": 25,
+          "spider_mecha": 89,
+          "wasp_mecha": 104
+        },
+        "factory/3/10": {
+          "barrel": 2,
+          "crab_mecha": 26,
+          "mecha_flower": 11,
+          "spider_mecha": 52,
+          "wasp_mecha": 52
+        },
+        "factory/3/12": {
+          "barrel": 6,
+          "crab_mecha": 53,
+          "mecha_flower": 16,
+          "spider_mecha": 115,
+          "wasp_mecha": 135
+        },
+        "factory/3/34": {
+          "barrel": 5,
+          "crab_mecha": 28,
+          "mecha_flower": 10,
+          "spider_mecha": 57,
+          "wasp_mecha": 73
+        },
+        "factory/3/38": {
+          "crab_mecha": 6,
+          "mecha_flower": 1,
+          "spider_mecha": 15,
+          "wasp_mecha": 18
+        },
+        "factory/3/6": {
+          "barrel": 9,
+          "crab_mecha": 68,
+          "mecha_flower": 22,
+          "spider_mecha": 77,
+          "wasp_mecha": 129
+        },
+        "factory/3/8": {
+          "barrel": 11,
+          "crab_mecha": 68,
+          "mecha_flower": 23,
+          "spider_mecha": 111,
+          "wasp_mecha": 102
+        }
+      },
+      "assemblerFirstSights": 8,
+      "outsideRegularAreas": {
+        "crab_mecha": 14,
+        "mecha_flower": 7,
+        "spider_mecha": 24,
+        "wasp_mecha": 33
+      },
+      "eligibleAreas": {
+        "rule": "Factory rooms whose mobs string is the named factory pool",
+        "total": 8,
+        "visited": [
+          "factory/3/1",
+          "factory/3/10",
+          "factory/3/12",
+          "factory/3/34",
+          "factory/3/38",
+          "factory/3/6",
+          "factory/3/8"
+        ]
+      },
+      "firstSightWitnesses": {
+        "spider_mecha": {
+          "sequence": 11152,
+          "connection": "page:35854.39",
+          "epoch": 1,
+          "tick": 404906,
+          "handle": 8716635,
+          "x": 10642.83984375,
+          "y": 42895.44921875,
+          "radius": 17.0,
+          "type": 72,
+          "rarity": 0,
+          "petalOwner": 32796
+        },
+        "wasp_mecha": {
+          "sequence": 11657,
+          "connection": "page:35854.38",
+          "epoch": 1,
+          "tick": 405009,
+          "handle": 8397060,
+          "x": 8471.5322265625,
+          "y": 41907.93359375,
+          "radius": 30.0,
+          "type": 71,
+          "rarity": 0,
+          "petalOwner": 32796
+        },
+        "mecha_flower": {
+          "sequence": 11674,
+          "connection": "page:35854.39",
+          "epoch": 1,
+          "tick": 405012,
+          "handle": 9148879,
+          "x": 8418.546875,
+          "y": 41890.375,
+          "radius": 25.0,
+          "type": 70,
+          "rarity": 0,
+          "petalOwner": 32796
+        },
+        "crab_mecha": {
+          "sequence": 11691,
+          "connection": "page:35854.39",
+          "epoch": 1,
+          "tick": 405016,
+          "handle": 14845175,
+          "x": 8265.466796875,
+          "y": 41776.0546875,
+          "radius": 35.0,
+          "type": 74,
+          "rarity": 0,
+          "petalOwner": 32796
+        },
+        "barrel": {
+          "sequence": 12539,
+          "connection": "page:35854.40",
+          "epoch": 1,
+          "tick": 405183,
+          "handle": 16062507,
+          "x": 11991.7685546875,
+          "y": 43181.04296875,
+          "radius": 39.12000274658203,
+          "type": 76,
+          "rarity": 1,
+          "petalOwner": 32796
+        }
+      },
+      "total": 1570
+    }
+  }
+}
