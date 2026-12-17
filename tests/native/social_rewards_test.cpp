@@ -367,7 +367,67 @@ void offline_contributor_can_return_for_loot() {
             return collector == account;
           }), "A new connection and life could not collect the account's loot");
 }
-void private_drops_survive_death() {
+void death_pickup() {
+  for (const auto& talents : {w::TalentSet{}, w::TalentSet{73}}) {
+    Fixture fixture{1, 2};
+    auto& world = fixture.world;
+    const auto owner = fixture.player(1);
+    const core::Vec2 center{3000, 3000};
+    world.bodies().find(owner.body)->position = center;
+    world.enqueue_talents(owner.account, talents);
+    const auto spawn = [&](core::Vec2 offset, core::AccountId account) {
+      return world.spawn_drop(w::Petal::basic, w::Rarity::common, center + offset, account);
+    };
+    const auto boundary = spawn({600, 800}, owner.account);
+    const auto outside = spawn({601, 800}, owner.account);
+    const auto nearby = spawn({100, 0}, owner.account);
+    const auto other = spawn({0, 100}, fixture.player(2).account);
+    const auto shared = spawn({0, -100}, {});
+    std::vector<core::EntityId> attempts;
+    bool retry_nearby = true;
+    world.set_pickup_handler([&](auto account, const auto& drop) {
+      require(account == owner.account && drop.owner == account, "Death claimed another owner's loot");
+      attempts.push_back(drop.entity);
+      return drop.entity != nearby || !std::exchange(retry_nearby, false);
+    });
+    world.enqueue_kill(owner.life);
+    world.step(.05);
+    require(attempts == std::vector{boundary, nearby} && !world.profile(boundary) &&
+                world.profile(nearby) && world.profile(outside) && world.profile(other) &&
+                world.profile(shared),
+            "Death must claim only private loot within 1000 units, including fresh drops");
+    const auto later = spawn({0, 0}, owner.account);
+    world.step(.4);
+    require(attempts.size() == 2 && world.profile(later), "A corpse kept collecting new drops");
+    world.enqueue_leave(owner.controller, sim::LeaveKind::voluntary);
+    world.step(.2);
+    require(attempts == std::vector{boundary, nearby, nearby} && !world.profile(nearby) &&
+                world.profile(later) && world.profile(outside),
+            "A failed death pickup must retry after Continue without claiming new loot");
+  }
+}
+void simultaneous_death_pickup() {
+  Fixture fixture{1};
+  auto& world = fixture.world;
+  const auto owner = fixture.player(1);
+  const auto target = fixture.mob();
+  fixture.damage(1, target, 60);
+  world.bodies().find(owner.body)->position = {3500, 4096};
+  world.set_base_drop_multiplier_handler([] { return 64u; });
+  std::vector<core::AccountId> received;
+  world.set_pickup_handler([&](auto account, const auto&) {
+    received.push_back(account);
+    return true;
+  });
+  world.profile(owner.body)->health = 0;
+  world.profile(target)->health = 0;
+  world.step(.05);
+  require(fixture.player(1).phase == sim::PlayerPhase::dead && !received.empty() &&
+              std::ranges::all_of(received, [&](auto account) { return account == owner.account; }) &&
+              world.drops().empty(),
+          "A mob dying in the same combat tick must contribute to the death pickup");
+}
+void distant_private_drops_survive_death() {
   Fixture fixture{1, 2};
   auto& world = fixture.world;
   const auto life = fixture.player(2).life;
@@ -377,6 +437,7 @@ void private_drops_survive_death() {
   const auto distant = world.spawn_drop(w::Petal::light, w::Rarity::common, {4096, 4096}, core::AccountId(2));
   const auto expiry = world.elapsed() + 90;
   world.bodies().find(fixture.player(1).body)->position = point;
+  world.bodies().find(fixture.player(2).body)->position = {2600, 2600};
   std::vector<core::AccountId> received;
   world.set_pickup_handler([&](auto account, const auto& drop) {
     require(drop.key == key, "Respawn changed the pickup key");
@@ -442,7 +503,9 @@ int main() {
     current_active_world_members();
     independent_private_rolls_and_solo_compatibility();
     retry_keys_and_overlapping_pickups();
-    private_drops_survive_death();
+    death_pickup();
+    simultaneous_death_pickup();
+    distant_private_drops_survive_death();
     offline_contributor_can_return_for_loot();
     reward_capacities();
   } catch (const std::exception& error) {

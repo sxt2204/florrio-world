@@ -399,6 +399,9 @@ struct DroppedItem {
   core::Vec2 destination;
   double next_merge_time{};
   bool pickup_attempted{};
+  // Keep the original collector for retries after the corpse has left the map.
+  core::LifeId death_pickup_life{};
+  core::EntityId death_pickup_body{};
 };
 
 // One queued damage application. Mitigation (armor, evasion, shield, status)

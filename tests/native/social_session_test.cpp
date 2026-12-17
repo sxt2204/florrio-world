@@ -1176,12 +1176,8 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   for (unsigned step = 0; step < 80; ++step) garden.step(0.05);
   alice->poll();
   const auto solo_count = core::parse_json(alice->session.diagnostic()).at("wireEntities").as_integer();
-  garden.bodies().find(bob_body)->position = origin;
-  garden.step(0.05);
-  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+  alice->slash("/squad-invite Bobby");
   bob->control(client_command::squad_accept);
-  garden.bodies().find(bob_body)->position = {6500, 6500};
-  for (unsigned step = 0; step < 80; ++step) garden.step(0.05);
   alice->poll();
   const auto squad_count = core::parse_json(alice->session.diagnostic()).at("wireEntities").as_integer();
   if (squad_count != solo_count + 1) throw std::runtime_error(
@@ -1199,8 +1195,7 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   require(sessions.reward_squad(alice->session.account()).empty() &&
               sessions.reward_squad(bob->session.account()).empty(),
           "Changing maps must remove the traveler and dissolve a one-member squad");
-  // Returning home releases the active seat and remembers the original squad
-  // for Ready, including after death.
+  // Returning home keeps the seat while pausing active reward sharing.
   router.remember(bob->session.account(), garden);
   bob->poll();
   auto eve = named(sessions, guests, "Evelyn");
@@ -1223,13 +1218,13 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   garden.step(0.05);
   drain({alice.get(), eve.get()});
   require(sessions.reward_squad(alice->session.account()).size() == 1,
-          "Returning home must preserve the original squad's return intent");
+          "Returning home must keep the remaining active member in the squad");
   bob->control(client_command::ready, {1});
   eve->control(client_command::ready, {1});
   garden.step(0.05);
   drain({alice.get(), bob.get(), eve.get()});
   require(sessions.reward_squad(alice->session.account()).size() == 3,
-          "Ready after Abandon must restore the existing squad without another invitation");
+          "Ready after Abandon must resume reward sharing in the existing squad");
   garden.bodies().find(garden.players().find_account(bob->session.account())->body)->position =
       {6500, 6500};
   for (unsigned step = 0; step < 80; ++step) garden.step(0.05);
@@ -1239,7 +1234,7 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   const auto corpse = garden.players().find_account(bob->session.account())->body;
   require(sessions.reward_squad(alice->session.account()).size() == 3 &&
               sessions.reward_squad(bob->session.account()).size() == 3,
-          "A dead flower must remain in its squad until returning home");
+          "A dead flower still in the run must remain in its squad");
   const auto dead_squad = squad_update(alice->poll());
   require(dead_squad.has_value(), "Death did not update the native squad roster");
   const auto dead_name = std::find(dead_squad->member_names.begin(), dead_squad->member_names.end(), "Bobby");
@@ -1251,19 +1246,30 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   bob->chat("dead-still-squad-chat", 1);
   alice->poll();
   require(alice->consumer.has("dead-still-squad-chat"), "Death removed active squad chat membership");
+  clear({alice.get(), bob.get()});
   bob->control(client_command::continue_after_death);
   garden.step(0.05);
   require(!garden.bodies().find(corpse) && sessions.reward_squad(bob->session.account()).empty(),
-          "Continue must remove the corpse and release active squad membership");
-  const auto left_squad = squad_update(alice->poll());
-  require(left_squad && std::find(left_squad->member_names.begin(), left_squad->member_names.end(), "Bobby") ==
-                            left_squad->member_names.end(),
-          "A corpse marker must disappear when its player leaves the run");
+          "Continue must remove the corpse and pause reward sharing");
+  const auto home_squad = squad_update(alice->poll());
+  require(home_squad && home_squad->member_names[dead_index] == "Bobby" &&
+              home_squad->member_ids[dead_index] == dead_squad->member_ids[dead_index] &&
+              home_squad->member_flowers[dead_index] == 0,
+          "Continue must clear only the map link and preserve the teammate's roster slot");
+  alice->chat("squad-at-home", 1);
+  bob->poll();
+  require(bob->consumer.has("squad-at-home"), "A teammate at home lost squad chat");
   bob->control(client_command::ready, {1});
   garden.step(0.05);
-  drain({alice.get(), bob.get(), eve.get()});
-  require(sessions.reward_squad(alice->session.account()).size() == 3,
-          "Death, Continue and Ready must preserve the existing squad");
+  const auto resumed_squad = squad_update(alice->poll());
+  drain({bob.get(), eve.get()});
+  require(resumed_squad && resumed_squad->member_flowers[dead_index] != 0 &&
+              resumed_squad->member_ids[dead_index] == dead_squad->member_ids[dead_index] &&
+              sessions.reward_squad(alice->session.account()).size() == 3 &&
+              !alice->consumer.localized("Chat/Squad/MemberLeft", {"Bobby"}) &&
+              !alice->consumer.localized("Chat/Squad/MemberJoined", {"Bobby"}) &&
+              !bob->consumer.localized("Chat/Squad/Joined"),
+          "Ready must restore the map link without leaving and rejoining the squad");
   const auto* eve_player = garden.players().find_account(eve->session.account());
   const auto eve_life = eve_player->life;
   garden.enqueue_kill(eve_life);
@@ -1282,8 +1288,16 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   eve->poll();
 
   const auto bob_life = garden.players().find_account(bob->session.account())->life;
+  Client backup(sessions);
+  backup.resume(bob->connection_token);
   bob->session.disconnect();
   garden.step(0.05);
+  require(sessions.reward_squad(alice->session.account()).size() == 3,
+          "Closing one socket in a pool removed a connected squad member");
+  backup.session.disconnect();
+  alice->poll();
+  require(alice->consumer.localized("Chat/Squad/MemberLeft", {"Bobby"}),
+          "Closing the last socket did not notify the squad");
   auto reconnected = std::make_unique<Client>(sessions);
   reconnected->identity = bob->identity;
   reconnected->sequence = bob->sequence;
@@ -1292,9 +1306,10 @@ void distant_squad_and_transfer_replay(const std::filesystem::path& path) {
   bob = std::move(reconnected);
   garden.step(0.05);
   drain({alice.get(), bob.get(), eve.get()});
-  require(sessions.reward_squad(alice->session.account()).size() == 3 &&
+  require(sessions.reward_squad(alice->session.account()).size() == 2 &&
+              sessions.reward_squad(bob->session.account()).empty() &&
               garden.players().find_account(bob->session.account())->life == bob_life,
-          "Brief reconnect must retain squad membership and the current life");
+          "Resuming the same life after full disconnect restored a departed squad member");
 
   // A map change retires the old world projection while a pooled successor
   // still needs any unread social effect, under the effect's original tick.
@@ -1349,20 +1364,43 @@ void squad_return_capacity_and_maps(const std::filesystem::path& path) {
     require(sessions.reward_squad(alice->session.account()).size() == 4 &&
                 sessions.reward_squad(bob->session.account()).size() == 4 &&
                 sessions.reward_squad(fifth->session.account()).empty(),
-            "A dead flower must occupy its squad seat until Continue or Abandon");
+            "A dead flower must occupy its squad seat");
     bob->control(client_command::continue_after_death);
     garden.step(0.05);
     alice->control(client_command::squad_invite, wire::Writer{}.cstring("Fifth").bytes);
     fifth->control(client_command::squad_accept);
-    require(sessions.reward_squad(alice->session.account()).size() == 4 &&
-                sessions.reward_squad(bob->session.account()).empty(),
-            "Continue did not release a squad seat for a new flower");
+    require(sessions.reward_squad(alice->session.account()).size() == 3 &&
+                sessions.reward_squad(bob->session.account()).empty() &&
+                sessions.reward_squad(fifth->session.account()).empty(),
+            "A connected teammate at home must still count toward squad capacity");
     bob->control(client_command::ready, {1});
     garden.step(0.05);
     drain({alice.get(), bob.get(), eve.get(), dana.get(), fifth.get()});
     require(sessions.reward_squad(alice->session.account()).size() == 4 &&
-                sessions.reward_squad(bob->session.account()).empty() && bob->consumer.localized("Chat/Squad/Error/Full"),
-            "Returning after death must not exceed the original squad's capacity");
+                sessions.reward_squad(bob->session.account()).size() == 4 &&
+                sessions.reward_squad(fifth->session.account()).empty(),
+            "The returning teammate lost their seat in a full squad");
+    garden.enqueue_kill(garden.players().find_account(bob->session.account())->life);
+    garden.step(0.05);
+    bob->poll();
+    bob->control(client_command::continue_after_death);
+    garden.step(0.05);
+    bob->session.disconnect();
+    alice->control(client_command::squad_invite, wire::Writer{}.cstring("Fifth").bytes);
+    fifth->control(client_command::squad_accept);
+    require(sessions.reward_squad(fifth->session.account()).size() == 4,
+            "Disconnecting from home must free the squad seat immediately");
+    Client replacement(sessions);
+    replacement.identify(fifth->identity);
+    replacement.control(client_command::ready, {1});
+    garden.step(0.05);
+    require(sessions.reward_squad(replacement.session.account()).empty(),
+            "A fresh game document inherited the previous session's squad");
+    alice->control(client_command::squad_invite, wire::Writer{}.cstring("Fifth").bytes);
+    replacement.control(client_command::squad_accept);
+    fifth->session.disconnect();
+    require(sessions.reward_squad(replacement.session.account()).size() == 4,
+            "Closing a replaced document removed the new session's squad membership");
   }
   {
     florr::store::Guests guests(path.string() + ".maps");

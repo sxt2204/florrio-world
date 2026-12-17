@@ -279,7 +279,6 @@ class Sessions {
   struct Squad {
     std::uint64_t id{};
     std::vector<std::string> members;
-    std::vector<std::string> returning;
     world::WorldInstance* world{};
   };
   struct SquadInvite {
@@ -289,7 +288,6 @@ class Sessions {
   };
   std::map<std::uint64_t, Squad> squads_;
   std::map<std::string, std::uint64_t> squad_members_;
-  std::map<std::string, std::uint64_t> squad_returns_;
   std::map<std::string, SquadInvite> squad_invites_;
   std::uint64_t next_squad_{1};
   std::shared_ptr<LogicalSession> online(const std::string& identity) const;
@@ -305,7 +303,7 @@ class Sessions {
   void join_squad(Squad& squad, LogicalSession& state);
   void accept_squad(LogicalSession& state);
   void match_squad(LogicalSession& state);
-  void suspend_squad(const std::string& identity);
+  void cancel_squad_invites(const std::string& identity);
   void leave_squad(const std::string& identity);
   void reconcile_squads();
   void publish_announcements(world::WorldInstance& instance);

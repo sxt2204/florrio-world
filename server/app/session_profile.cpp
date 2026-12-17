@@ -195,6 +195,7 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   if (const auto found = by_identity_.find(identity); found != by_identity_.end()) {
     if (const auto replaced = found->second.lock(); replaced && replaced.get() != &state) {
       // A new document may retire a private room before the old sockets close.
+      leave_squad(identity);
       replaced->world = nullptr;
       replaced->pending_forge.reset();
     }

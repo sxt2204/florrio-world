@@ -117,17 +117,29 @@ void WorldInstance::update_drops(double dt) {
 }
 
 void WorldInstance::collect_drops() {
+  constexpr double death_pickup_radius = 1000;
   std::vector<core::EntityId> collected;
   for (auto& drop : drops_) {
-    if (drop.pickup_attempted && reserved_drops_.contains(drop.entity)) continue;
     auto* value = profile(drop.entity);
-    if (value && value->lifetime > 0 && elapsed_ >= value->lifetime) {
+    if (!value) continue;
+    const bool reserved = drop.pickup_attempted && reserved_drops_.contains(drop.entity);
+    if (value->lifetime > 0 && elapsed_ >= value->lifetime) {
+      if (reserved) continue;
       collected.push_back(drop.entity);
       continue;
     }
-    if (!value || value->next_action_time > elapsed_) {
-      continue;
+    // Resolve after all deaths so simultaneous mob drops are independent of entity order.
+    if (!deaths_this_tick_.empty() && drop.owner.valid() && !drop.death_pickup_life.valid()) {
+      const auto death = deaths_this_tick_.find(drop.owner);
+      if (death != deaths_this_tick_.end() &&
+          (death->second.position - drop.position).squared_length() <=
+              death_pickup_radius * death_pickup_radius) {
+        drop.death_pickup_life = death->second.life;
+        drop.death_pickup_body = death->second.body;
+        if (!drop.pickup_attempted) value->next_action_time = elapsed_;
+      }
     }
+    if (reserved || value->next_action_time > elapsed_) continue;
     if (value->map_pickup) {
       for (const auto& [account, player] : players_.records()) {
         const auto* body = store_.find(player.body);
@@ -146,6 +158,16 @@ void WorldInstance::collect_drops() {
     if (!pickup_handler_ && !pickup_batch_) {
       continue;
     }
+    const auto reserve = [&](core::AccountId account, core::LifeId life, core::EntityId body) {
+      // Preserve eligibility even if the collector leaves during a pending write.
+      drop.pickup_attempted = true;
+      pending_pickups_.push_back({drop, account, life, body});
+      reserved_drops_.insert(drop.entity);
+    };
+    if (drop.death_pickup_life.valid()) {
+      reserve(drop.owner, drop.death_pickup_life, drop.death_pickup_body);
+      continue;
+    }
     const auto try_pickup = [&](const sim::PlayerRecord& player) {
       const auto* body = store_.find(player.body);
       if (player.phase != sim::PlayerPhase::alive || !body || !body->alive) return false;
@@ -153,11 +175,7 @@ void WorldInstance::collect_drops() {
       const auto radius = combat_rules_.pickup_radius * stats.pickup_multiplier +
                           stats.pickup_bonus + talent_stats(player.account).pickup;
       if ((body->position - drop.position).length() > radius) return false;
-      drop.pickup_attempted = true;
-      // Preserve eligibility at contact even when a previous WAL sync spans
-      // multiple ticks. The collector can leave and drops_ can reallocate.
-      pending_pickups_.push_back({drop, player.account, player.life, player.body});
-      reserved_drops_.insert(drop.entity);
+      reserve(player.account, player.life, player.body);
       return true;
     };
     if (drop.owner.valid()) {
@@ -169,6 +187,7 @@ void WorldInstance::collect_drops() {
       }
     }
   }
+  deaths_this_tick_.clear();
   for (const auto entity : collected) {
     erase_entity(entity);
   }
@@ -234,8 +253,7 @@ core::EntityId WorldInstance::spawn_drop(Petal kind, Rarity rarity, core::Vec2 p
   value.petal = definition.kind;
   value.drop_count = static_cast<std::uint32_t>(count);
   value.lifetime = elapsed_ + mob_drop_lifetime;
-  // Leave time for the native arrival animation before proximity collection.
-  // A drop created by settle_deaths must survive this tick's pickup phase.
+  // Ordinary proximity collection waits for the native arrival animation.
   value.next_action_time = elapsed_ + 0.3;
   const auto key =
       drop_epoch_ + ":" + std::to_string(id_.value()) + ":drop:" + std::to_string(++drop_sequence_);

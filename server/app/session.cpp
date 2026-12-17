@@ -81,9 +81,13 @@ std::shared_ptr<LogicalSession> Sessions::resume(const std::string& connection_t
 void Session::disconnect() {
   if (state_ && connection_) {
     const auto connection = connection_;
+    const bool current = sessions_.current(state_);
+    if (current && state_->connections.size() == 1) {
+      sessions_.leave_squad(state_->identity);
+    }
     state_->connections.erase(connection_);
     state_->last_seen = std::chrono::steady_clock::now();
-    if (sessions_.current(state_) && state_->account.valid()) {
+    if (current && state_->account.valid()) {
       auto* world = sessions_.router_ ? sessions_.router_->world_for(state_->account) : state_->world;
       if (world) {
         world->enqueue_leave(core::ConnectionId(connection), sim::LeaveKind::disconnected);

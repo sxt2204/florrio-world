@@ -38,7 +38,8 @@ void retire_map(LogicalSession& state) {
 }
 }  // namespace
 void Session::leave_world() {
-  sessions_.suspend_squad(state_->identity);
+  sessions_.cancel_squad_invites(state_->identity);
+  state_->squad_accounts.clear();
   const auto next_handle = next_player_handle(state_->entity_handle);
   state_->guild_accounts.clear();
   if (auto* world = state_->world; world != nullptr) {

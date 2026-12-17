@@ -177,10 +177,8 @@ void Sessions::prepare_squads() {
   loot_squad_snapshot_.clear();
   for (const auto& [id, squad] : squads_) {
     std::vector<core::AccountId> accounts;
-    for (const auto* roster : {&squad.members, &squad.returning}) {
-      for (const auto& identity : *roster) {
-        if (const auto state = by_identity_.at(identity).lock()) accounts.push_back(state->account);
-      }
+    for (const auto& identity : squad.members) {
+      if (const auto state = by_identity_.at(identity).lock()) accounts.push_back(state->account);
     }
     for (const auto account : accounts) {
       loot_squad_snapshot_.emplace(account, std::pair{squad.world, accounts});
