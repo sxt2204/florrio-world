@@ -468,7 +468,7 @@ void orbit_rose_and_projectile() {
     const auto target = shots->spawn_mob(w::Mob::rock, position + velocity * 0.15, 3, 20);
     shots->step(.25);
     check(!shots->bodies().find(projectile) && !shots->bodies().find(target),
-          "flying Missile sweeps its path, deals damage and expires on first hit");
+          "flying Missile sweeps its path and breaks when target damage depletes its durability");
     check(events(*shots, "projectile-hit", projectile) == 1 && events(*shots, "death", target) == 1,
           "projectile and target settle once");
   }
@@ -964,8 +964,8 @@ void summoned_projectile_contacts() {
     instance->step(0.05);
     check(instance->profile(target)->health == (allied ? 100 : 91),
           "summoned missile hits an opponent once and spares squad summons");
-    check((instance->profile(shot) != nullptr) == allied,
-          "summoned missile is consumed only by a hostile contact");
+    check(instance->profile(shot) && instance->profile(shot)->health == 100,
+          "summoned missile retains its durability after a nonlethal hostile contact");
     if (!allied) {
       check(std::ranges::count_if(instance->events(), [&](const auto& event) {
               return event.type == "health-change" && event.entity == target &&

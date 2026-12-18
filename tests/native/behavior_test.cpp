@@ -947,6 +947,8 @@ void hornet_prediction_and_recoil() {
               std::abs(instance->view(mounted)->projectile_offset.x +
                        instance->profile(mob)->radius * 47 / 30) < 1e-8,
           "the same missile extends to its full rear offset on the next tick");
+    const double damaged_health = instance->profile(mounted)->health * .5;
+    instance->profile(mounted)->health = damaged_health;
     core::Vec2 locked;
     double lock_time = 0;
     bool checked = false;
@@ -1000,6 +1002,8 @@ void hornet_prediction_and_recoil() {
       const auto& rules = *content_catalog()->mob(w::Mob::hornet).rarities[rarity];
       check(shot->max_health == rules.attributes.at("missile_health"),
             "Hornet missiles preserve their exported HP");
+      check(shot->health == damaged_health,
+            "launching a damaged mounted missile preserves its remaining durability");
       instance->bodies().find(flower)->position = {1000, 1000};
       step(*instance, 9);
       check(instance->profile(mounted) && instance->profile(mounted)->velocity.length() > 600 &&

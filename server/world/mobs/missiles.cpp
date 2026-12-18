@@ -148,7 +148,9 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
     }
     projectile.damage = damage;
     projectile.hostile = !mob.owner.valid();
-    projectile.health = projectile.max_health = rarity_attribute(rules, health_key, 1);
+    if (entity != reuse) {
+      projectile.health = projectile.max_health = rarity_attribute(rules, health_key, 1);
+    }
     projectile.homing = ability.homing;
     projectile.chain_bounces = ability.bounces;
     projectile.chain_damage = damage;

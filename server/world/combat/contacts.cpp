@@ -42,9 +42,10 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
                                 first_profile->petal == Petal::uranium &&
                                 first_profile->lifetime > elapsed_;
     const bool projectile = first_profile->kind == EntityKind::projectile;
-    // Pearls are persistent collision targets. Flowers, petals and summons
-    // queue both sides of their contact so the Pearl needs no duplicate pass.
-    if (projectile && first_profile->native_projectile_type == 8) continue;
+    // Flowers, petals and summons queue both sides of native missile contacts.
+    // Hostile missiles and passive Pearls need no duplicate attacking pass.
+    if (projectile && first_profile->native_projectile_type != 0 &&
+        (first_profile->hostile || first_profile->native_projectile_type == 8)) continue;
     const auto* projectile_source =
         projectile ? profile(first_profile->projectile_source) : nullptr;
     const bool summon_projectile =
@@ -131,6 +132,8 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
                  summon] = sources[i];
     const auto entity = first->id;
     const bool hostile_projectile = projectile && first_profile->hostile;
+    const bool durable_projectile =
+        petal_projectile || (projectile && first_profile->native_projectile_type != 0);
     for (const auto candidate : candidates) {
       const auto* second = store_.find_slot(candidate);
       const auto target = second->id;
@@ -274,7 +277,11 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
                             first_profile->petal != Petal::glass &&
                             (second_profile->kind == EntityKind::mob ||
                              second_profile->native_projectile_type == 8);
-      const bool durability_exchange = multihit || petal_projectile;
+      const bool target_projectile = second_profile->kind == EntityKind::projectile &&
+                                     second_profile->native_projectile_type != 0;
+      const bool durability_exchange =
+          multihit || durable_projectile ||
+          ((player || summon || orbiting_petal) && target_projectile);
       hit.amount = durability_exchange ? -damage : -contact_damage(*first_profile, damage);
       if (durability_exchange) {
         hit.contact_petal = first->id;
@@ -327,10 +334,9 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       hit.knockback = first_profile->knockback_amount;
 
       DamageEvent retaliation;
-      if (!projectile || petal_projectile) {
-        if (second_profile->kind == EntityKind::mob || target_cog ||
-            second_profile->native_projectile_type == 8 ||
-            (petal_projectile && second_profile->kind == EntityKind::projectile) ||
+      if (!projectile || durable_projectile) {
+        if (durable_projectile || second_profile->kind == EntityKind::mob || target_cog ||
+            target_projectile ||
             (ground_pollen && second_profile->damage > 0)) {
           retaliation.target = first->id;
           retaliation.attacker = second->id;
@@ -350,6 +356,20 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
           retaliation.poison_dps = second_profile->poison_on_hit;
           retaliation.poison_seconds = second_profile->poison_seconds;
           retaliation.poison_mob = second_profile->mob;
+          if (target_projectile) {
+            retaliation.slow_factor = second_profile->slow_on_hit;
+            retaliation.slow_seconds = second_profile->slow_seconds;
+            retaliation.slow_electric = second_profile->slow_electric;
+            retaliation.slow_rarity = second_profile->rarity;
+            retaliation.armor_debuff = second_profile->armor_debuff_on_hit;
+            retaliation.armor_debuff_seconds = second_profile->armor_debuff_seconds;
+            retaliation.armor_debuff_stacks = second_profile->armor_debuff_stacks;
+            retaliation.heal_reduction = second_profile->heal_reduction_on_hit;
+            retaliation.heal_reduction_seconds = second_profile->heal_reduction_seconds;
+            retaliation.knockback = second_profile->knockback_amount;
+            retaliation.chain = second_profile->chain_bounces;
+            retaliation.chain_damage = second_profile->chain_damage;
+          }
           if (durability_exchange) {
             retaliation.contact_petal = first->id;
             retaliation.contact_mob = second->id;
@@ -380,8 +400,11 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
           apply_damage(retaliation);
         }
       }
+      if (target_projectile && !second_profile->projectile_attached) {
+        record("projectile-hit", target, second->life, second->position, 0, "projectile-contact");
+      }
       if (projectile) {
-        if (petal_projectile) {
+        if (durable_projectile) {
           record("projectile-hit", first->id, first->life, first->position, 0,
                  "projectile-contact");
           continue;

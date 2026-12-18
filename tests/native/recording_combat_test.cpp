@@ -207,6 +207,65 @@ void damaged_petal_projectile() {
             std::to_string(world->profile(target)->health));
 }
 
+void native_projectile_durability() {
+  for (const auto type : {1, 2, 3, 6, 7, 11}) {
+    auto world = make_world();
+    const auto point = center(*world) + core::Vec2{200, 0};
+    const auto petal = contact_petal(*world, w::Petal::basic, point);
+    world->profile(petal)->damage = 10;
+    const auto shot = world->spawn_entity(w::EntityKind::projectile, "durable missile", point,
+                                           3, 100);
+    auto* missile = world->profile(shot);
+    missile->petal = w::Petal::missile;
+    missile->native_projectile_type = type;
+    missile->hostile = true;
+    missile->damage = 20;
+    missile->projectile_age = .05;
+    missile->lifetime = 1;
+    const auto overlap = [&] {
+      // Body separation follows each hit; explicitly arrange another contact.
+      world->bodies().find(petal)->position = point;
+      world->bodies().find(shot)->position = point;
+      world->profile(petal)->orbit_velocity = {};
+      world->profile(shot)->velocity = {};
+    };
+
+    world->step(.05);
+    missile = world->profile(shot);
+    check(missile && near(missile->health, 90) && near(world->profile(petal)->health, 80),
+          "native projectile " + std::to_string(type) +
+              " exchanges damage once and survives a nonlethal interception");
+    if (!missile) continue;
+    overlap();
+    world->step(.05);
+    missile = world->profile(shot);
+    check(missile && near(missile->health, 82) && near(world->profile(petal)->health, 62),
+          "repeated missile contacts scale both sides by their remaining durability");
+    if (!missile) continue;
+
+    const auto behind = contact_petal(*world, w::Petal::basic, point);
+    world->profile(behind)->damage = 0;
+    world->profile(petal)->damage = 10000;
+    overlap();
+    world->step(.05);
+    check(!world->profile(shot) && near(world->profile(behind)->health, 100),
+          "a destroyed missile cannot damage a later target in the same tick");
+
+    const auto expired = world->spawn_entity(w::EntityKind::projectile, "missile lifetime",
+        point + core::Vec2{500, 0}, 3, 100);
+    auto* expiring = world->profile(expired);
+    expiring->native_projectile_type = type;
+    expiring->hostile = true;
+    expiring->projectile_age = .05;
+    expiring->lifetime = .01;
+    world->step(.05);
+    check(!world->profile(expired) && std::ranges::count_if(world->events(), [&](const auto& event) {
+            return event.type == "projectile-expired" && event.entity == expired;
+          }) == 1,
+          "a surviving missile still expires at the end of its lifetime");
+  }
+}
+
 void lightning_factions_and_projectile_bounces() {
   auto world = make_world();
   const auto origin = center(*world) + core::Vec2{200, 0};
@@ -1392,6 +1451,7 @@ int main() {
   claw_extra_damage_per_exchange();
   mitigated_mob_armor();
   damaged_petal_projectile();
+  native_projectile_durability();
   lightning_factions_and_projectile_bounces();
   catalog_lightning_contact_chain();
   bone_armor_and_fang_applied_damage();
