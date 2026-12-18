@@ -3,8 +3,9 @@
 from collections import Counter, defaultdict
 import math
 
+from .commands import server_branch
 from .consumers import byte_destination, consumer_roles
-from .full import full_sections, recognize_full, reference_slot
+from .full import _guards, component_storage, full_sections, recognize_full, reference_slot
 from .instructions import calls, if_ranges, immediate, memory_offset, only, section_match, sparse_switch, switches
 from .signatures import describe, match_roles
 
@@ -458,7 +459,41 @@ def _full_geometry(module, body, installation, branches, fields, slots, componen
                 members=[dict(name=name, type=types[name]) for name in sorted(wire_order, key=wire_order.get)])
 
 
-def recognize_entities(module, world, catalog, build, rotation=0, ready_opcode=None):
+def _damage_marker(module, component_code, dispatcher, combat_number):
+    """Follow the guarded damage accumulator through its per-second calculation."""
+    if dispatcher is None or combat_number is None:
+        return None
+    branch = server_branch(module.functions[dispatcher], combat_number)
+    if branch[-1:] == ('end',):
+        branch = branch[:-1]  # Closing block of the enclosing switch.
+    storage = component_storage(module, component_code)
+    entities = {row[0] for _, row in section_match(branch, (None, None, None, 'i32.and', 'i32.eqz'))
+                if row[0].startswith('local.get ')
+                and (memory_offset(row[1], 'i32.load8_u'), _const(row, 2)) in storage}
+    matches = set()
+    add = (None, None, None, None, None, 'f64.promote_f32', 'f64.add', None)
+    for entity in entities:
+        for identity, left, right in _guards(branch, entity, storage):
+            code = branch[left:right]
+            for at, row in section_match(code, add):
+                total = memory_offset(row[2], 'f64.load')
+                if (total is None or row[0] != row[1] or not row[0].startswith('local.get ')
+                        or memory_offset(row[4], 'f32.load') is None
+                        or memory_offset(row[7], 'f64.store') != total):
+                    continue
+                rate = (row[0], row[2], None, None, None, row[0], None, 'f64.sub', None,
+                        'f64.const 0x1.f4p+9', 'f64.le', 'i32.eqz', 'if', None, None,
+                        'f64.const 0x1.f4p+9', 'f64.div', 'f64.div')
+                for _, calc in section_match(code[at+len(add):], rate):
+                    if (calc[2].startswith('local.set ') and calc[8].startswith('local.tee ')
+                            and calc[13] == calc[2].replace('.set ', '.get ')
+                            and calc[14] == calc[8].replace('.tee ', '.get ')):
+                        matches.add(identity)
+    return only(matches)
+
+
+def recognize_entities(module, world, catalog, build, rotation=0, ready_opcode=None, *,
+                       dispatcher=None, combat_number=None):
     if world is None:
         return {}, {}
     body = module.functions[world]
@@ -539,9 +574,26 @@ def recognize_entities(module, world, catalog, build, rotation=0, ready_opcode=N
         if not choices:
             break
         fields.update(choices)
+    component_ids = _component_ids(component_matches, getters, fields, field_getters, definitions)
+    if 'marker' in catalog['components'] and 'marker' not in component_ids:
+        marker = _damage_marker(module, component_code, dispatcher, combat_number)
+        if marker is not None and marker not in component_ids.values():
+            component_ids['marker'] = marker
+    # Labels can move to the player while effect_flags stays on effects.
+    # Match the optional variant reader after voting so it cannot move the owner.
+    if 'status_labels' in definitions and 'status_labels' not in fields and 'player' in component_ids:
+        candidates = {}
+        for key, branch in branches.items():
+            if key in fields.values() or getters.get(field_getters[key]) != component_ids['player']:
+                continue
+            targets = calls(branch)
+            if len(targets) == 2 and any(len(labels) == 5 for _, labels, _ in
+                                         switches(module.functions.get(targets[1], ()))):
+                candidates[key] = witnesses[key]
+        fields.update(match_roles({'status_labels': definitions['status_labels']['examples']},
+                                  candidates, cutoff=0.94, margin=0.035, use_witness=False))
     named = {name: {'id': identity, 'type': _field_type(name, definitions[name], branches[identity])}
              for name, identity in fields.items()}
-    component_ids = _component_ids(component_matches, getters, fields, field_getters, definitions)
     inline_votes = defaultdict(set)
     for name, identity in fields.items():
         role = definitions[name].get('component')

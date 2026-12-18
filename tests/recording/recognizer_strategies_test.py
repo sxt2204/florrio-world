@@ -3,10 +3,11 @@ import math
 import unittest
 
 from tools.protocol.recognizer.commands import (
-    _environment_payload, _loadout_width, _packet_payload, _renderer_state_payload,
-    _server_commands,
+    _blob_payload, _environment_payload, _extended_transition, _hit_flash_payload,
+    _identity_reader, _initialization_reader, _inline_swap, _loadout_width, _packed_exit_status,
+    _packet_payload, _passkey_writers, _renderer_state_payload, _server_commands, client_write_sites,
 )
-from tools.protocol.recognizer.entity import _full_geometry, _header
+from tools.protocol.recognizer.entity import _damage_marker, _full_geometry, _header
 from tools.protocol.recognizer.instructions import if_ranges, sparse_switch, switches
 from tools.protocol.recognizer.transport import _initial_states, _rounds, identify_handshake
 
@@ -349,6 +350,11 @@ class CommandStrategyTests(unittest.TestCase):
         module = SimpleNamespace(functions={helper: ()})
         self.assertEqual(_environment_payload(module, changed, point, helper),
                          ['B', 'string', 'string', 'string'])
+        cleared = tuple(op for op in changed if op != 'i32.or')
+        self.assertEqual(_environment_payload(module, cleared, point, helper),
+                         ['B', 'string', 'string', 'string'])
+        self.assertIsNone(_environment_payload(module, tuple(op for op in cleared if op != 'br 1'),
+                                                point, helper))
         falls_through = tuple(op for op in changed if op != 'br 1')
         self.assertIsNone(_environment_payload(module, falls_through, point, helper))
         unknown = tuple('local.get 8' if i > start and op == 'local.get 6' else op
@@ -453,6 +459,127 @@ class CommandStrategyTests(unittest.TestCase):
         malformed[4] = 'i32.const 3'
         self.assertIsNone(_loadout_width(SimpleNamespace(functions={3: tuple(malformed)}),
                                         [(writer, 0)]))
+
+
+class CommandVariantTests(unittest.TestCase):
+    queue = ('local.get 9', 'local.get 9', 'i32.load offset=248', 'local.tee 10',
+             'i32.const 1', 'i32.add', 'i32.store offset=248')
+    packet = ('local.get 3', 'local.tee 8', 'i32.store offset=24',
+              'local.get 3', 'i32.const 64', 'i32.store offset=20', 'local.get 8')
+
+    def test_packed_status_needs_multiple_values_in_one_warp_callee(self):
+        def send(opcode, status):
+            return (*self.packet, f'i32.const {status << 8 | opcode}', 'i32.store16 align=1',
+                    'local.get 3', 'i32.const 2', 'i32.store offset=16', *self.queue)
+
+        module = SimpleNamespace(functions={7: send(0, 4) + send(0, 8), 11: send(78, 1) + send(78, 3)})
+        self.assertEqual(_packed_exit_status(module, ('call 7',)), 0)
+        self.assertEqual(_packed_exit_status(module, ('call 11',)), 78)
+        self.assertIsNone(_packed_exit_status(module, ('call 7', 'call 11')))
+        module.functions[7] = send(12, 4) * 2 + send(13, 7)
+        self.assertIsNone(_packed_exit_status(module, ('call 7',)))
+
+    def test_transition_requires_same_flag_and_notification(self):
+        head = ('local.get 2', 'br_if 4', 'i32.const 19264')
+        tail = ('global.get 0', 'call 76', 'br 4', 'end')
+        stop = (*head, 'i32.const 0', 'i32.store8', *tail)
+        start = (*head, 'i32.const 1', 'i32.store8', 'call 41', *tail)
+        self.assertEqual(_extended_transition({None: stop, 81: start}), (None, 81))
+        self.assertIsNone(_extended_transition({2: stop, 3: start, 4: start}))
+        changed = tuple('call 78' if op == 'call 76' else op for op in start)
+        self.assertIsNone(_extended_transition({2: stop, 3: changed}))
+
+    def test_initialization_uses_both_blob_reader_and_settings_guard(self):
+        settings = ('call 85', 'i32.const 8516', 'i32.load8_u', 'i32.eqz', 'if', 'nop', 'end')
+        update = ('i32.const 8516', 'i32.load8_u', 'if', 'i32.const 8516', 'i32.const 1', 'i32.store8', 'end')
+        branches = {0: ('call 85', *update), 22: ('call 89', *update), 33: ('call 85', *update[3:])}
+        self.assertEqual(_initialization_reader(branches, settings, ()), [0])
+        self.assertEqual(_initialization_reader(branches, settings, (0,)), [])
+        branches[12] = branches[0]
+        self.assertEqual(_initialization_reader(branches, settings, ()), [0, 12])
+
+    def test_identity_requires_terminated_string_and_storage_key(self):
+        helper = ('i32.store offset=8', 'local.get 6', 'local.get 5', 'i32.add', 'i32.load8_u', 'i32.eqz')
+        branch = ('call 37', 'local.get 4', 'i32.eqz', 'if', 'i32.const 9642',
+                  'i32.lt_s', 'select', 'call 17', 'end')
+        module = SimpleNamespace(functions={37: helper},
+                                 data_at=lambda addr, size: b'cp6_player_id\0'[:size] if addr == 9642 else b'')
+        self.assertTrue(_identity_reader(module, branch))
+        self.assertFalse(_identity_reader(module, branch[:4] + ('i32.const 80',) + branch[5:]))
+        module.functions[37] = helper[:-1]
+        self.assertFalse(_identity_reader(module, branch))
+
+    def test_flash_payload_accounts_for_extra_packed_input(self):
+        byte = ('i32.load8_u', 'i32.store offset=8')
+        flag = (*byte, 'i32.store offset=12', 'i32.const 1', 'i32.and', 'end')
+        regular = (*byte * 4, 'i32.const 24', 'i32.shl', 'i32.or', *byte,
+                   'i32.store8 offset=72', 'i32.store offset=68')
+        self.assertEqual(_hit_flash_payload(regular), ['I', 'B'])
+        extended = (*flag, 'i32.store8 offset=73', *regular)
+        self.assertEqual(_hit_flash_payload(extended), ['packed_bool', 'I', 'B'])
+        self.assertIsNone(_hit_flash_payload(extended + byte))
+        self.assertIsNone(_hit_flash_payload(flag + regular))
+
+    def test_swap_joins_independent_descriptor_writers_and_rejects_ambiguity(self):
+        single = ('i32.const 1', 'i32.store8', 'call 79', *self.queue)
+        double = ('i32.const 99', 'i32.store8', 'i32.store8 offset=1', 'call 79',
+                  'i32.store8', 'call 79', *self.queue)
+        module = SimpleNamespace(functions={1: single, 2: single, 3: double, 4: double})
+        selected = {'assign_secondary': 2, 'equip_from_inventory': 3}
+        pool = [(1, 0, 2), (2, 0, 3), (3, 0, 99)]
+        self.assertEqual(_inline_swap(module, pool, selected), 99)
+        self.assertIsNone(_inline_swap(module, pool[1:], selected))
+        self.assertIsNone(_inline_swap(module, pool + [(4, 0, 0)], selected))
+
+    def test_blob_writers_share_the_challenge_mode_and_track_a_trailing_string(self):
+        queue = ('i32.const 8192', 'i32.const 8192', 'i32.load', 'local.tee 9',
+                 'i32.const 1', 'i32.add', 'i32.store')
+        header = ('local.get 3', 'i32.const 1', 'i32.store offset=16')
+        callback = ('i32.const 4000', 'i32.load8_u', 'local.tee 4', 'i32.eqz', 'br_if 0',
+                    'local.get 7', 'i32.load8_u offset=92', 'br_if 1',
+                    'local.get 7', 'i32.const 1', 'i32.store8 offset=92',
+                    *self.packet, 'i32.const 91', 'i32.store8', *header, *self.queue)
+
+        def writer(mode, opcode, *suffix):
+            return ('i32.const 4000', 'i32.load8_u', f'i32.const {mode}', 'i32.ne', 'br_if 0',
+                    *self.packet, f'i32.const {opcode}', 'i32.store8', *header,
+                    'local.get 6', 'i32.const 127', 'i32.and', 'local.get 6', 'i32.const 127',
+                    'i32.gt_u', 'local.tee 9', 'i32.const 7', 'i32.shl', 'i32.or', 'i32.store8',
+                    'local.get 6', 'i32.const 7', 'i32.shr_u', 'loop', 'local.get 8', 'i32.load8_u',
+                    'local.set 7', 'local.get 7', 'i32.store8', 'local.get 3', 'local.get 4',
+                    'i32.store offset=16', 'br_if 0', 'end', *suffix, *queue)
+
+        module = SimpleNamespace(functions={1: callback, 2: writer(1, 73), 3: writer(2, 0, 'call 45')})
+        pool = [(fn, i, v) for fn, body in module.functions.items() for i, v in client_write_sites(body)]
+        selected = {'passkey_get': 73}
+        self.assertEqual(_passkey_writers(module, pool, 1, selected, 45),
+                         {'passkey_challenge': (91, ()), 'passkey_get': (73, ('blob',)),
+                          'passkey_create': (0, ('blob', 'string'))})
+        self.assertFalse(_passkey_writers(module, pool, 1, selected, 46))
+        self.assertFalse(_passkey_writers(module, pool, 1, {}, 45))
+        body = module.functions[2]
+        point, _ = next(client_write_sites(body))
+        at = body.index('local.set 7') + 1
+        changed = body[:at] + ('i32.const 0', 'local.set 7') + body[at:]
+        self.assertIsNone(_blob_payload(changed, point))
+        module.functions[2] = ('i32.const 4008', *body[1:])
+        self.assertFalse(_passkey_writers(module, pool, 1, selected, 45))
+
+    def test_damage_marker_links_component_guard_and_per_second_total(self):
+        getter = ('local.get 0', 'i32.load8_u offset=88', 'i32.const 32', 'i32.and', 'if', 'end')
+        branch = ('block', 'local.get 11', 'i32.load8_u offset=88', 'i32.const 32', 'i32.and',
+                  'i32.eqz', 'br_if 0', 'local.get 3', 'local.get 3', 'f64.load offset=80',
+                  'local.get 5', 'f32.load', 'f64.promote_f32', 'f64.add', 'f64.store offset=80',
+                  'local.get 3', 'f64.load offset=80', 'local.set 7', 'local.get 1', 'f64.load',
+                  'local.get 3', 'f64.load offset=24', 'f64.sub', 'local.tee 4', 'f64.const 0x1.f4p+9',
+                  'f64.le', 'i32.eqz', 'if', 'local.get 7', 'local.get 4', 'f64.const 0x1.f4p+9',
+                  'f64.div', 'f64.div', 'end', 'end')
+        module = SimpleNamespace(functions={5: getter, 8: sequential_switch(3, [('nop',), branch] + [('nop',)] * 62)})
+        components = {6: ('local.get 0', 'call 5', 'drop')}
+        self.assertEqual(_damage_marker(module, components, 8, 3), 6)
+        self.assertIsNone(_damage_marker(module, components, 8, 4))
+        module.functions[5] = tuple('i32.const 16' if op == 'i32.const 32' else op for op in getter)
+        self.assertIsNone(_damage_marker(module, components, 8, 3))
 
 
 if __name__ == '__main__':

@@ -24,11 +24,127 @@ def server_cases(body):
     return {}, None, None
 
 
+def server_branch(body, opcode):
+    cases, default, base = server_cases(body)
+    bounds = cases.get(opcode)
+    if bounds is None and base is not None and opcode < base:
+        bounds = default
+    return body[slice(*bounds)] if bounds else ()
+
+
 def _transition_address(body, value):
     if (len(body) < 5 or body[0] != 'local.get 2' or not body[1].startswith('br_if ')
             or body[3:5] != (f'i32.const {value}', 'i32.store8')):
         return None
     return immediate(body[2], 'i32.const')
+
+
+def _extended_transition(branches):
+    # Some builds append the same notification routine after both effects.
+    # Require a shared flag, the extra start effect and matching notification
+    # calls, rather than accepting arbitrary long stores of zero and one.
+    pairs = []
+    for end_key, end in branches.items():
+        address = _transition_address(end, 0)
+        if address is None or not calls(end):
+            continue
+        for start_key, start in branches.items():
+            if len(start) <= len(end) or _transition_address(start, 1) != address:
+                continue
+            split = len(start) - len(end) + 5
+            tail = start[split:]
+            if (calls(start[5:split]) and calls(tail) == calls(end)
+                    and describe(tail)['shape'] == describe(end[5:])['shape']):
+                pairs.append((end_key, start_key))
+    return only(pairs)
+
+
+def _identity_reader(module, branch):
+    # When the string reader isn't inlined, verify its NUL scan and the key
+    # used by the guarded string consumer, not the helper number or address.
+    scan = ('i32.store offset=8', None, None, 'i32.add', 'i32.load8_u', 'i32.eqz')
+    for index, row in section_match(branch, (None, 'i32.eqz', 'if', None)):
+        address = immediate(row[3], 'i32.const')
+        if (not row[0].startswith('local.get ') or address is None or address < 0
+                or index == 0 or (reader := immediate(branch[index-1], 'call')) is None
+                or calls(branch[:index]) != [reader]):
+            continue
+        helper = module.functions.get(reader, ())
+        if (any(section_match(helper, scan))
+                and any(consumer[2].startswith('call ') for _, consumer in section_match(
+                    branch[index+4:], ('i32.lt_s', 'select', None, 'end')))
+                and module.data_at(address, len(b'cp6_player_id\0')) == b'cp6_player_id\0'):
+            return True
+    return False
+
+
+def _hit_flash_payload(reader):
+    """Check the handle and amount reads, optionally preceded by one flag."""
+    packed = 'i32.store offset=12' in reader
+    if packed:
+        bit = reader.index('i32.store offset=12')
+        if (reader[:bit].count('i32.load8_u') != 1
+                or not any(section_match(reader[bit:], ('i32.const 1', 'i32.and', 'end')))):
+            return None
+    if (reader.count('i32.load8_u') != 5 + packed
+            or reader.count('i32.store offset=8') != 5 + packed
+            or reader.count('i32.store offset=12') != int(packed)
+            or not any(section_match(reader, ('i32.const 24', 'i32.shl', 'i32.or')))):
+        return None
+    handle = only(offset for op in reader if (offset := memory_offset(op, 'i32.store')) is not None
+                  and offset not in (8, 12))
+    bytes_written = [offset for op in reader if (offset := memory_offset(op, 'i32.store8')) is not None]
+    if handle is not None and sorted(bytes_written) == list(range(handle+4, handle+5+packed)):
+        return ['packed_bool'] * packed + ['I', 'B']
+    return None
+
+
+def _extended_hit_flash(branches, examples):
+    # Match the effect from the dispatcher's apply guard up to the reviewed
+    # handler length. Both the wire prefix and subsequent effects can vary.
+    samples = []
+    for example in examples:
+        shape = example['shape']
+        if 'br_if' not in shape:
+            continue
+        guard = shape.index('br_if') - 1
+        if guard >= 0 and shape[guard] == 'local.get' and shape[-2:] == ['br', 'end']:
+            samples.append({part: example[part][guard:-2] for part in ('shape', 'detail')})
+    if not samples:
+        return None
+    length = min(len(sample['shape']) for sample in samples)
+    candidates, payloads = {}, {}
+    for key, branch in branches.items():
+        guard = next((at for at in range(len(branch)-length+1)
+                      if branch[at].startswith('local.get ') and branch[at+1].startswith('br_if ')), None)
+        if guard is None:
+            continue
+        if payload := _hit_flash_payload(branch[:guard]):
+            candidates[key] = describe(branch[guard:guard+length])
+            payloads[key] = payload
+    result = match_roles({'hit_flash': samples}, candidates, cutoff=0.91, margin=0.034)
+    if 'hit_flash' in result:
+        key = result['hit_flash']
+        return key, payloads[key]
+    return None
+
+
+def _initialization_reader(branches, settings, assigned):
+    """The initialization blob sets the ready flag tested by the settings reader."""
+    reader = next(iter(calls(settings)), None)
+    flags = {row[0] for _, row in section_match(settings, (None, 'i32.load8_u', 'i32.eqz', 'if'))
+             if row[0].startswith('i32.const ')}
+    if reader is None or not flags:
+        return []
+    matches = []
+    for key, branch in branches.items():
+        if key in assigned or calls(branch)[:1] != [reader]:
+            continue
+        for at, row in section_match(branch, (None, 'i32.const 1', 'i32.store8')):
+            if row[0] in flags and any(section_match(branch[:at], (row[0], 'i32.load8_u'))):
+                matches.append(key)
+                break
+    return matches
 
 
 def _server_commands(module, dispatcher, catalog):
@@ -53,10 +169,25 @@ def _server_commands(module, dispatcher, catalog):
             key = starts[0][0]
             if key is not None or base > 0:
                 roles['warp_start'] = key if key is not None else 0
+    elif pair := _extended_transition(branches):
+        for name, key in zip(('warp_end', 'warp_start'), pair):
+            if key is not None or base > 0:
+                roles[name] = key if key is not None else 0
     positions = {key: describe(branch) for key, branch in branches.items()}
     choice = match_roles({name: row['examples'] for name, row in catalog.items()
                           if name not in ('warp_start', 'warp_end')},
                          positions, cutoff=0.87, margin=0.023)
+    if 'identity' in catalog and 'identity' not in choice:
+        identities = [key for key, branch in branches.items()
+                      if key not in choice.values() and _identity_reader(module, branch)]
+        if len(identities) == 1:
+            choice['identity'] = identities[0]
+    flash = None
+    if 'hit_flash' in catalog and 'hit_flash' not in choice:
+        flash = _extended_hit_flash({key: branch for key, branch in branches.items()
+                                     if key not in choice.values()}, catalog['hit_flash']['examples'])
+        if flash:
+            choice['hit_flash'] = flash[0]
     if 'profile' in catalog and 'profile' not in choice:
         required = {'version', 'inventory_count', 'progress_bytes', 'tag_xor',
                     'gallery', 'talents', 'visited_maps'}
@@ -64,6 +195,10 @@ def _server_commands(module, dispatcher, catalog):
                     if key not in choice.values() and required <= _profile(module, branch).keys()]
         if len(profiles) == 1:
             choice['profile'] = profiles[0]
+    if 'initialize' in catalog and 'initialize' not in choice and 'settings' in choice:
+        initializers = _initialization_reader(branches, branches[choice['settings']], choice.values())
+        if len(initializers) == 1:
+            choice['initialize'] = initializers[0]
     for name, length in READER_PREFIX.items():
         if name in choice or name not in catalog:
             continue
@@ -76,13 +211,21 @@ def _server_commands(module, dispatcher, catalog):
     if 'passkey_challenge' in catalog and 'passkey_challenge' not in choice and 'passkey_unknown' in choice:
         blob_reader = next(iter(calls(branches[choice['passkey_unknown']])), None)
         callbacks = {(key, fn): describe(module.functions[fn])
-                     for key, branch in branches.items() if key is not None and key not in choice.values()
+                     for key, branch in branches.items() if key not in choice.values()
+                     if key is not None or base > 0
                      if len(branch) < 180 and calls(branch)[:1] == [blob_reader]
                      for fn in calls(branch)[1:] if 1500 < len(module.functions.get(fn, ())) < 4000}
         extracted = match_roles({'passkey_challenge': catalog['passkey_challenge']['examples']},
                                 callbacks, cutoff=0.80, margin=0.05)
         if 'passkey_challenge' in extracted:
             choice['passkey_challenge'], challenge_callback = extracted['passkey_challenge']
+        else:
+            # The callback can lose a large inlined block but still issues
+            # an empty challenge request when the response has zero length.
+            requests = [(key, fn) for key, fn in callbacks
+                        if _challenge_request(module.functions[fn]) is not None]
+            if len(requests) == 1:
+                choice['passkey_challenge'], challenge_callback = requests[0]
     payloads = {name: [] for name in roles}
     for name, key in choice.items():
         if 'payload' not in catalog[name]:
@@ -93,7 +236,7 @@ def _server_commands(module, dispatcher, catalog):
                 continue
             key = 0
         roles[name] = key
-        payloads[name] = catalog[name]['payload']
+        payloads[name] = flash[1] if name == 'hit_flash' and flash else catalog[name]['payload']
     return roles, payloads, branches.get(choice['profile']) if 'profile' in choice else None, challenge_callback
 
 
@@ -192,16 +335,53 @@ def _loadout_width(module, writers):
     return only(widths)
 
 
-def _packet_payload(body, point):
+def _packet_payload(body, point, *, static_queue=False):
     """Stop at the queue counter increment, before packet ownership transfers."""
     for at, row in section_match(body[point+2:], (None, None, None, None,
                                                 'i32.const 1', 'i32.add', None)):
         offset = memory_offset(row[2], 'i32.load')
-        if (row[0] == row[1] and row[0].startswith('local.get ')
+        if (row[0] == row[1] and (row[0].startswith('local.get ')
+                                  or static_queue and row[0].startswith('i32.const '))
                 and row[3].startswith('local.tee ') and offset is not None
                 and memory_offset(row[6], 'i32.store') == offset):
             return body[point+2:point+2+at]
     return ()
+
+
+def _blob_payload(body, point, string_writer=None):
+    """Require a varuint length followed by a byte-copy loop up to the queue commit."""
+    if 'i32.const 127' not in body[point+2:point+52]:
+        return None
+    payload = _packet_payload(body, point, static_queue=True)
+    if not payload or payload[1:3] != ('i32.const 1', 'i32.store offset=16'):
+        return None
+    length = (None, 'i32.const 127', 'i32.and', None, 'i32.const 127', 'i32.gt_u', None,
+              'i32.const 7', 'i32.shl', 'i32.or', 'i32.store8')
+    start = only(at for at, row in section_match(payload, length)
+                 if row[0] == row[3] and row[0].startswith('local.get '))
+    if start is None:
+        return None
+    copy = ('loop', None, 'i32.load8_u', None)
+    loop = only(at for at, row in section_match(payload, copy)
+                if at > start and row[3].startswith('local.set '))
+    if loop is None or not any(section_match(payload[start:loop], (payload[start], 'i32.const 7', 'i32.shr_u'))):
+        return None
+    source = payload[loop+3].replace('.set ', '.get ')
+    write = (source, 'i32.store8', payload[0], None, 'i32.store offset=16')
+    at = only(index for index, _ in section_match(payload, write) if index > loop)
+    if at is None:
+        return None
+    if any(op in (payload[loop+3], source.replace('.get ', '.tee ')) for op in payload[loop+4:at]):
+        return None
+    tail = payload[at+len(write):]
+    if tail.count('br_if 0') != 1 or any('.store' in op for op in tail):
+        return None
+    targets = calls(tail)
+    if not targets:
+        return ['blob']
+    if targets == [string_writer] and tail[-1] == f'call {string_writer}':
+        return ['blob', 'string']
+    return None
 
 
 def _empty_packet(body, point):
@@ -210,6 +390,103 @@ def _empty_packet(body, point):
             and payload[1:] == ('i32.const 1', 'i32.store offset=16')
             and any(row[0] == payload[0] for _, row in section_match(
                 body[max(0, point-23):point], (None, None, 'i32.store offset=20'))))
+
+
+def _challenge_request(body):
+    """Join the pending mode and the one-shot empty request in a challenge callback."""
+    requests = []
+    for point, opcode in client_write_sites(body):
+        if not _empty_packet(body, point):
+            continue
+        prefix = body[:point]
+        for at, row in section_match(prefix, (None, 'i32.load8_u', None, 'i32.eqz', None)):
+            if (not row[0].startswith('i32.const ') or not row[2].startswith('local.tee ')
+                    or not row[4].startswith('br_if ')):
+                continue
+            for _, guard in section_match(prefix[at+5:], (None, None, None, None, 'i32.const 1', None)):
+                flag = memory_offset(guard[1], 'i32.load8_u')
+                if (flag is not None and guard[0] == guard[3] and guard[0].startswith('local.get ')
+                        and guard[2].startswith('br_if ') and memory_offset(guard[5], 'i32.store8') == flag):
+                    requests.append((opcode, row[0]))
+    return only(requests)
+
+
+def _passkey_writers(module, pool, callback, selected, string_writer):
+    """Corroborate both mode-specific callbacks with one previously matched writer."""
+    request = _challenge_request(module.functions.get(callback, ()))
+    if not request:
+        return {}
+    challenge, state = request
+    names = {1: 'passkey_get', 2: 'passkey_create'}
+    writers = defaultdict(set)
+    for fn, point, opcode in pool:
+        body = module.functions[fn]
+        for _, row in section_match(body[:min(64, point)], (state, 'i32.load8_u', None, 'i32.ne', None)):
+            name = names.get(immediate(row[2], 'i32.const'))
+            if name and row[4].startswith('br_if ') and (schema := _blob_payload(body, point, string_writer)):
+                writers[name].add((opcode, tuple(schema)))
+    matches = {name: only(items) for name, items in writers.items()}
+    if (not all(matches.get(name) for name in names.values())
+            or not any(selected.get(name) == pair[0] for name, pair in matches.items())):
+        return {}
+    matches['passkey_challenge'] = (challenge, ())
+    if len({pair[0] for pair in matches.values()}) != len(matches):
+        return {}
+    if any(selected.get(name, opcode) != opcode or name not in selected and opcode in selected.values()
+           for name, (opcode, _) in matches.items()):
+        return {}
+    return matches
+
+
+def _packed_exit_status(module, warp):
+    """Warp handling reports multiple statuses with the opcode in the low byte."""
+    candidates = set()
+    for target in set(calls(warp)):
+        body = module.functions.get(target, ())
+        statuses = defaultdict(set)
+        pattern = (None, 'i32.store offset=24', None, None, 'i32.store offset=20',
+                   None, None, 'i32.store16 align=1', None, 'i32.const 2', 'i32.store offset=16')
+        for at, row in section_match(body, pattern):
+            word = immediate(row[6], 'i32.const')
+            if (word is None or not 0 <= word <= 0xffff or (word & 255) >= 128
+                    or not row[0].startswith('local.tee ') or row[0].replace('.tee ', '.get ') != row[5]
+                    or row[2] != row[8] or not row[2].startswith('local.get ')):
+                continue
+            if _packet_payload(body, at+6) == row[8:]:
+                statuses[word & 255].add(word >> 8)
+        candidates.update(opcode for opcode, values in statuses.items() if len(values) > 1)
+    return only(candidates)
+
+
+def _inline_swap(module, pool, selected):
+    """Two byte/descriptor pairs, using the same writer as the single-slot commands."""
+    sources = {selected.get(name) for name in ('assign_secondary', 'unequip_to_inventory', 'equip_from_inventory')}
+    writers = defaultdict(set)
+    for fn, point, opcode in pool:
+        if opcode not in sources:
+            continue
+        targets = calls(module.functions[fn][point+2:point+14])
+        if len(targets) == 1:
+            writers[targets[0]].add(opcode)
+    writer = only(fn for fn, opcodes in writers.items() if len(opcodes) >= 2)
+    if writer is None:
+        return None
+    command = f'call {writer}'
+    swaps = set()
+    for fn, point, opcode in pool:
+        body = module.functions[fn]
+        if opcode in selected.values() or command not in body[point+2:point+32]:
+            continue
+        payload = _packet_payload(body, point)
+        if payload.count(command) != 2 or payload[-1] != command:
+            continue
+        first = payload.index(command)
+        stores = [(i, offset) for i, op in enumerate(payload)
+                  if (offset := memory_offset(op, 'i32.store8')) is not None]
+        if (len(stores) == 2 and stores[0][0] < first < stores[1][0]
+                and stores[0][1] == 1 and stores[1][1] == 0):
+            swaps.add(opcode)
+    return only(swaps)
 
 
 def _bonus_command(module, pool):
@@ -386,6 +663,11 @@ def _environment_payload(module, body, point, string_writer):
                 if source in groups[-1]:
                     return None
                 groups[-1].append(source)
+            elif previous == 'i32.shl' and at >= 3 and payload[at-3].startswith('local.get ') and (
+                    sources.get(payload[at-3].split()[-1]) in groups[-1]
+                    and any(section_match(payload[:at], ('br 1', 'end')))):
+                # The alternative path starts with a cleared byte, eliding the OR.
+                packed[-1] += 1
             elif previous == 'i32.or' and any(
                     payload[j] == 'i32.shl' and payload[j-2].startswith('local.get ')
                     and sources.get(payload[j-2].split()[-1]) in groups[-1]
@@ -410,7 +692,7 @@ def _environment_payload(module, body, point, string_writer):
     return schema
 
 
-def _client_commands(module, catalog, world, dispatcher, challenge_callback):
+def _client_commands(module, catalog, world, dispatcher, challenge_callback, inbound):
     pool = {}
     for fn, body in module.functions.items():
         if 'i32.store offset=24' not in body or 'i32.store offset=20' not in body:
@@ -469,6 +751,7 @@ def _client_commands(module, catalog, world, dispatcher, challenge_callback):
         cutoff = 0.86 if name == 'client_environment' else 0.90
         selected.update(separated_choices({name: scores}, cutoff, 0.08))
     environments = {}
+    string_writer = None
     if 'client_environment' in catalog and 'nickname' in selected:
         strings = {target for fn, point, opcode in pool if opcode == selected['nickname']
                    if len(targets := calls(_packet_payload(module.functions[fn], point))) == 1
@@ -480,6 +763,21 @@ def _client_commands(module, catalog, world, dispatcher, challenge_callback):
                                                                point, string_writer)) is not None}
         if 'client_environment' not in selected and (opcode := only(environments)) is not None:
             selected['client_environment'] = opcode
+    if 'settings' in catalog and 'settings' not in selected and 'renderer_scale' in selected:
+        renderers = {fn for fn, _, opcode in pool if opcode == selected['renderer_scale']}
+        settings = {opcode for fn, point, opcode in pool
+                    if fn in renderers and opcode not in selected.values()
+                    and _blob_payload(module.functions[fn], point) == ['blob']}
+        if (opcode := only(settings)) is not None:
+            selected['settings'] = opcode
+    if 'exit_status' in catalog and 'exit_status' not in selected and 'warp_start' in inbound:
+        warp = server_branch(module.functions[dispatcher], inbound['warp_start'])
+        opcode = _packed_exit_status(module, warp)
+        if opcode is not None and opcode not in selected.values():
+            selected['exit_status'] = opcode
+    if 'swap_equipment' in catalog and 'swap_equipment' not in selected:
+        if (opcode := _inline_swap(module, pool, selected)) is not None:
+            selected['swap_equipment'] = opcode
     if 'renderer_state' in catalog and 'renderer_state' not in selected:
         producers = [{fn for fn, _, opcode in pool if opcode == selected.get(name)}
                      for name in ('renderer_scale', 'settings')]
@@ -507,7 +805,10 @@ def _client_commands(module, catalog, world, dispatcher, challenge_callback):
     if ('activate_bonus' in catalog
             and (opcode := _bonus_command(module, pool)) is not None and opcode not in selected.values()):
         selected['activate_bonus'] = opcode
+    callbacks = _passkey_writers(module, pool, challenge_callback, selected, string_writer)
+    selected.update({name: opcode for name, (opcode, _) in callbacks.items() if name in catalog})
     payloads = {name: catalog[name]['payload'] for name in selected}
+    payloads.update({name: list(schema) for name, (_, schema) in callbacks.items() if name in catalog})
     if selected.get('client_environment') in environments:
         payloads['client_environment'] = environments[selected['client_environment']]
     if 'renderer_state' in selected:
@@ -685,7 +986,7 @@ def recognize_commands(module, dispatch, world, catalog):
     inbound, server_payloads, profile_branch, challenge_callback = _server_commands(
         module, dispatcher, catalog['server'])
     outbound, client_payloads = _client_commands(module, catalog['client'], world, dispatcher,
-                                                 challenge_callback)
+                                                 challenge_callback, inbound)
     body = module.functions.get(dispatcher, ())
     if inbound.get('initialize') == 0 and 'initialize_reply' in outbound:
         _, default, base = server_cases(body)

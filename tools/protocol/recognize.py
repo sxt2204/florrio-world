@@ -36,7 +36,9 @@ def recognize(module, *, snapshot_date=None, catalog=None):
     commands = recognize_commands(module, links, world, catalog)
     rotation = transport.get('fixedInteger', {}).get('u32DecodeRotateRight', 0)
     entities, readers = recognize_entities(module, world, catalog, build, rotation,
-                                          commands.get('clientCommands', {}).get('ready'))
+                                          commands.get('clientCommands', {}).get('ready'),
+                                          dispatcher=links.get('dispatcher'),
+                                          combat_number=commands['serverCommands'].get('combat_number'))
     spec = {
         'schemaVersion': 1, 'buildHash': build, 'snapshotDate': snapshot_date,
         'evidence': {'snapshot': str(module.path), 'wasmSha256': module.sha256,
