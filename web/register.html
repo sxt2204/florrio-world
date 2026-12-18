@@ -29,15 +29,15 @@
           注册账号
         </button>
         <button
-          id="token-tab"
+          id="login-tab"
           type="button"
           role="tab"
           aria-selected="false"
           aria-controls="account-panel"
           tabindex="-1"
-          data-mode="token"
+          data-mode="login"
         >
-          查询 Token
+          登录
         </button>
         <button
           id="reset-password-tab"
@@ -106,18 +106,10 @@
         </form>
       </section>
       <section id="result" aria-labelledby="result-title" aria-live="polite" hidden>
-        <h2 id="result-title">账号已创建</h2>
+        <h2 id="result-title">密码已设置</h2>
         <p class="account-name" id="result-name"></p>
-        <label for="account-token">Account Token</label>
-        <textarea id="account-token" readonly rows="2" spellcheck="false"></textarea>
-        <label for="login-url">登录链接</label>
-        <input id="login-url" readonly type="url" />
-        <div class="actions">
-          <a id="enter-game" class="primary" href="/">进入游戏</a>
-          <button id="copy-link" type="button">复制链接</button>
-        </div>
-        <p class="hint">请妥善保管 Token 和登录链接，持有者可以登录此账号并重设密码。</p>
-        <p id="copy-status" role="status"></p>
+        <p class="hint">请使用用户名和新密码登录。</p>
+        <button id="login-after-reset" class="primary" type="button">前往登录</button>
       </section>
       <a class="back" href="/">返回游戏主页</a>
       <a class="back" href="/report-bug">Bug 报告</a>

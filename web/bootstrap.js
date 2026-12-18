@@ -51,7 +51,7 @@
         }
         throw new Error(
           response.status === 401
-            ? 'Account token not found. Get your login link from /register.'
+            ? 'Account token not found. Log in at /register.'
             : 'Account verification unavailable. Please reload to retry.',
         );
       }

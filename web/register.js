@@ -11,13 +11,12 @@
   const error = document.getElementById('form-error');
   const result = document.getElementById('result');
   const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-  const loginUrl = document.getElementById('login-url');
   let mode = 'register';
   let pending = false;
   const actions = {
-    register: { submit: '注册账号', pending: '正在注册…', title: '账号已创建' },
-    token: { submit: '查询 Token', pending: '正在查询…', title: '已找到账号' },
-    'reset-password': { submit: '重设密码', pending: '正在保存…', title: '密码已设置' },
+    register: { route: 'register', submit: '注册账号', pending: '正在注册…' },
+    login: { route: 'token', submit: '登录', pending: '正在登录…' },
+    'reset-password': { route: 'reset-password', submit: '重设密码', pending: '正在保存…' },
   };
 
   const errors = {
@@ -34,10 +33,6 @@
   function reset() {
     result.hidden = true;
     error.hidden = true;
-    document.getElementById('account-token').value = '';
-    loginUrl.value = '';
-    document.getElementById('enter-game').href = '/';
-    document.getElementById('copy-status').textContent = '';
   }
   function localToken() {
     try {
@@ -63,7 +58,7 @@
     token.value = '';
     useLocal.hidden = !resetting || !localToken();
     document.getElementById('password-label').textContent = resetting ? '新密码' : '密码';
-    password.autocomplete = mode === 'token' ? 'current-password' : 'new-password';
+    password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
     password.value = '';
     submit.textContent = actions[mode].submit;
   }
@@ -116,7 +111,7 @@
     for (const tab of tabs) tab.disabled = true;
     submit.textContent = actions[mode].pending;
     try {
-      const response = await fetch(`/world/accounts/${mode}`, {
+      const response = await fetch(`/world/accounts/${actions[mode].route}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -127,16 +122,26 @@
       if (account.error === 'name-required') nameField.hidden = false;
       if (!response.ok) throw new Error(errors[account.error] || '请求失败，请稍后重试。');
       if (!/^[0-9a-f]{64}$/.test(account.token)) throw new Error('账号服务返回了无效 Token。');
-      const url = new URL('/', window.location.href);
-      url.searchParams.set('token', account.token);
-      document.getElementById('result-title').textContent = actions[mode].title;
+      if (mode !== 'reset-password') {
+        try {
+          localStorage.setItem('cp6_player_id', account.token);
+          if (localStorage.getItem('cp6_player_id') !== account.token) {
+            throw new Error('Storage write failed');
+          }
+        } catch {
+          throw new Error(
+            mode === 'register'
+              ? '账号已创建，但无法保存登录状态。请允许浏览器使用本地存储后，切换到“登录”重试。'
+              : '无法保存登录状态，请允许浏览器使用本地存储后重试。',
+          );
+        }
+        window.location.replace('/');
+        return;
+      }
       document.getElementById('result-name').textContent = account.username;
-      document.getElementById('account-token').value = account.token;
-      loginUrl.value = url.href;
-      document.getElementById('enter-game').href = url.href;
       password.value = '';
       token.value = '';
-      if (mode === 'reset-password') nameField.hidden = true;
+      nameField.hidden = true;
       result.hidden = false;
       result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (failure) {
@@ -152,16 +157,10 @@
       submit.textContent = actions[mode].submit;
     }
   });
-  document.getElementById('copy-link').addEventListener('click', async () => {
-    const status = document.getElementById('copy-status');
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-      await navigator.clipboard.writeText(loginUrl.value);
-      status.textContent = '登录链接已复制。';
-    } catch {
-      loginUrl.focus();
-      loginUrl.select();
-      status.textContent = '请复制已选中的登录链接。';
-    }
+  document.getElementById('login-after-reset').addEventListener('click', () => {
+    const name = document.getElementById('result-name').textContent;
+    setMode('login');
+    username.value = name;
+    password.focus();
   });
 })();

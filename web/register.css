@@ -79,37 +79,21 @@ label {
   margin: 20px 0 8px;
 }
 input,
-textarea,
 button,
 .primary {
   font: inherit;
 }
-input,
-textarea {
+input {
   width: 100%;
   min-width: 0;
+  height: 46px;
   background: white;
   color: #27352d;
   border: 1px solid #b9c5bc;
   border-radius: 5px;
   padding: 12px;
 }
-input {
-  height: 46px;
-}
-textarea {
-  resize: none;
-  overflow-wrap: anywhere;
-}
-input[readonly],
-textarea[readonly] {
-  background: #edf1ed;
-  font:
-    13px/1.6 ui-monospace,
-    monospace;
-}
 input:focus-visible,
-textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
   outline: 3px solid #c69b2c;
@@ -183,17 +167,6 @@ button:disabled {
   color: #526458;
   margin-top: 8px;
   overflow-wrap: anywhere;
-}
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 20px;
-}
-#copy-status {
-  min-height: 20px;
-  font-size: 13px;
-  color: #276541;
 }
 .back {
   display: inline-block;

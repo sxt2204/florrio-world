@@ -88,12 +88,21 @@ try {
   browser = await launchBrowser();
   observed = await observedPage(browser, host.url);
   const page = observed.page;
+  await observed.context.addInitScript(() => {
+    window.__accountAtStartup = localStorage.getItem('cp6_player_id');
+  });
   const originalToken = await until(
     () => page.evaluate(() => localStorage.getItem('cp6_player_id')),
     (value) => /^[0-9a-f]{64}$/.test(value ?? ''),
     'Existing guest identity',
   );
   await page.goto(host.url + 'register');
+  assert.deepEqual(
+    (await page.getByRole('tab').allTextContents()).map((text) => text.trim()),
+    ['注册账号', '登录', '重设密码'],
+  );
+  await assertLayout();
+  await page.screenshot({ path: path.join(output, 'register-desktop.png'), fullPage: true });
   await page.locator('#register-tab').press('End');
   await page.locator('#use-local-token').click();
   assert.equal(await page.locator('#login-token').inputValue(), originalToken);
@@ -103,15 +112,18 @@ try {
   await page.locator('#username').fill('GuestPetal');
   await page.locator('#submit').click();
   await page.getByText('密码已设置').waitFor();
-  assert.equal(await page.locator('#account-token').inputValue(), originalToken);
-  await page.locator('#token-tab').click();
-  await page.locator('#username').fill('GuestPetal');
+  assert.equal(await page.locator('#result-name').textContent(), 'GuestPetal');
+  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), originalToken);
+  await page.locator('#login-after-reset').click();
+  assert.equal(await page.locator('#username').inputValue(), 'GuestPetal');
+  assert.equal(await page.locator('#password').getAttribute('autocomplete'), 'current-password');
   await page.locator('#password').fill(password);
   await page.locator('#submit').click();
-  await page.locator('#result:not([hidden])').waitFor();
-  assert.equal(await page.locator('#account-token').inputValue(), originalToken);
-  checks.push('unnamed guest sets a permanent name and recovers the same token by password');
-  await page.locator('#register-tab').click();
+  await page.waitForURL(host.url);
+  assert.equal(await page.evaluate(() => window.__accountAtStartup), originalToken);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), originalToken);
+  checks.push('unnamed guest sets a permanent name and logs into the same account by password');
+  await page.goto(host.url + 'register');
   await page.locator('#username').fill('bad__name');
   await page.locator('#password').fill(password);
   await page.locator('#submit').click();
@@ -122,55 +134,64 @@ try {
   );
   await page.locator('#username').fill(username);
   await page.locator('#submit').click();
-  await page.locator('#result:not([hidden])').waitFor();
+  await page.waitForURL(host.url);
   const token = withDatabase(
     (db) => db.prepare('SELECT account FROM profiles WHERE name=?').get(username).account,
   );
   const loginLink = host.url + '?token=' + token;
-  assert.equal(await page.locator('#account-token').inputValue(), token);
-  assert.equal(await page.locator('#login-url').inputValue(), loginLink);
   assert.notEqual(token, originalToken);
-  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), originalToken);
-  await assertLayout();
-  await page.screenshot({ path: path.join(output, 'register-desktop.png'), fullPage: true });
-  checks.push('registration creates the named account without switching the current browser');
+  assert.equal(await page.evaluate(() => window.__accountAtStartup), token);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), token);
+  checks.push('registration saves the new account before redirecting to the token-free home URL');
 
-  // Keep clipboard verification inside the isolated test page.
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: async (value) => {
-          window.__accountCopied = value;
-        },
-      },
-    }),
-  );
-  await page.locator('#copy-link').click();
-  assert.equal(await page.evaluate(() => window.__accountCopied), loginLink);
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
-  await page.locator('#copy-link').click();
-  assert.equal(
-    await page
-      .locator('#login-url')
-      .evaluate((element) => element.selectionEnd - element.selectionStart),
-    loginLink.length,
-  );
-  checks.push('copy link and unavailable clipboard fallback');
-
-  await page.locator('#token-tab').click();
+  await page.goto(host.url + 'register');
+  await page.locator('#login-tab').click();
+  await page.locator('#username').fill(username);
   await page.locator('#password').fill('incorrect-password');
   await page.locator('#submit').click();
   await page.getByText('用户名或密码错误。', { exact: true }).waitFor();
   assert.ok(await page.locator('#result').isHidden());
+  assert.equal(page.url(), host.url + 'register');
+  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), token);
   await page.locator('#username').fill(username.toUpperCase());
   await page.locator('#password').fill(password);
-  await page.locator('#submit').click();
-  await page.locator('#result:not([hidden])').waitFor();
-  assert.equal(await page.locator('#account-token').inputValue(), token);
+  for (const blocked of [true, false]) {
+    await page.evaluate(
+      ({ previousToken, blocked }) => {
+        localStorage.setItem('cp6_player_id', previousToken);
+        const setItem = Storage.prototype.setItem;
+        window.__restoreAccountStorage = () => (Storage.prototype.setItem = setItem);
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'cp6_player_id') {
+            if (blocked) throw new Error('Storage blocked');
+            return;
+          }
+          return setItem.call(this, key, value);
+        };
+      },
+      { previousToken: originalToken, blocked },
+    );
+    await page.locator('#submit').click();
+    await page
+      .getByText('无法保存登录状态，请允许浏览器使用本地存储后重试。', { exact: true })
+      .waitFor();
+    assert.equal(page.url(), host.url + 'register');
+    assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), originalToken);
+    await page.evaluate(() => window.__restoreAccountStorage());
+  }
+  checks.push(
+    'blocked and silently ignored storage writes prevent navigation into the previous account',
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await assertLayout();
-  await page.screenshot({ path: path.join(output, 'lookup-mobile.png'), fullPage: true });
+  await page.screenshot({ path: path.join(output, 'login-mobile.png'), fullPage: true });
+  await page.locator('#submit').click();
+  await page.waitForURL(host.url);
+  assert.equal(await page.evaluate(() => window.__accountAtStartup), token);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), token);
+  checks.push('case-insensitive password login switches the stored account before navigating home');
+
+  await page.goto(host.url + 'register');
   await page.locator('#reset-password-tab').click();
   await assertLayout();
   await page.locator('#login-token').fill(token);
@@ -178,20 +199,39 @@ try {
   await page.locator('#submit').click();
   await page.getByText('密码已设置').waitFor();
   assert.equal(await page.locator('#result-name').textContent(), username);
-  await page.locator('#token-tab').click();
-  await page.locator('#username').fill(username);
+  await assertLayout();
+  await page.screenshot({ path: path.join(output, 'reset-mobile.png'), fullPage: true });
+  await page.locator('#login-after-reset').click();
+  assert.equal(await page.locator('#username').inputValue(), username);
+  await page.locator('#password').fill(password);
+  await page.locator('#submit').click();
+  await page.getByText('用户名或密码错误。', { exact: true }).waitFor();
   await page.locator('#password').fill('replacement-password');
   await page.locator('#submit').click();
-  await page.locator('#result:not([hidden])').waitFor();
-  assert.equal(await page.locator('#login-url').inputValue(), loginLink);
+  await page.waitForURL(host.url);
+  assert.equal(await page.evaluate(() => window.__accountAtStartup), token);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), token);
   checks.push('manual token reset and password login on mobile');
   await page.setViewportSize({ width: 1280, height: 900 });
-  checks.push('wrong-password rejection, case-insensitive recovery and mobile layout');
+  const homeRequests = observed.requests.filter(
+    ({ url, type }) => type === 'document' && new URL(url).pathname === '/',
+  );
+  assert.ok(homeRequests.length >= 5);
+  assert.ok(homeRequests.every(({ url }) => !new URL(url).searchParams.has('token')));
+  checks.push('all registration and password login navigations omit token query parameters');
 
   withDatabase((db) =>
     db.prepare('UPDATE profiles SET experience=1234 WHERE account=?').run(token),
   );
-  await page.locator('#enter-game').click();
+  await page.goto(host.url + '?token=' + originalToken);
+  await page.waitForURL(host.url);
+  await until(
+    () => page.evaluate(() => Boolean(window.Module?.calledRun)),
+    Boolean,
+    'Legacy guest token initialization',
+  );
+  assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), originalToken);
+  await page.goto(loginLink);
   await page.waitForURL(host.url);
   await loginTitle();
   assert.equal(await page.evaluate(() => localStorage.getItem('cp6_player_id')), token);
