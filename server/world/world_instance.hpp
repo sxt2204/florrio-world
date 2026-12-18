@@ -11,6 +11,7 @@
 #include "world/entities.hpp"
 #include "world/garden_map.hpp"
 #include "world/talents.hpp"
+#include "world/tick_tasks.hpp"
 #include "world/level_stats.hpp"
 #include "world/world_catalog.hpp"
 
@@ -291,7 +292,7 @@ class WorldInstance {
   void enqueue_expire(core::AccountId account);
   void expire_account(core::AccountId account);
   void enqueue_fixture(std::string name = "default");
-  void step(double dt);
+  void step(double dt, const TickTasks& tasks = {});
 
   [[nodiscard]] std::optional<WorldEntityView> view(core::EntityId id) const;
   [[nodiscard]] std::vector<WorldEntityView> visible_entities() const;
@@ -438,7 +439,7 @@ class WorldInstance {
   void remove_owned_entities(core::LifeId life);
   void release_petal_effects(core::EntityId entity);
   void remove_orphans();
-  void update_petals(double dt);
+  void update_petals(double dt, const TickTasks& tasks);
   void update_mobs(double dt);
   void update_projectiles(double dt);
   void update_statuses(double dt);
@@ -510,7 +511,7 @@ class WorldInstance {
   struct PetalPass;
   struct PetalAction;
   void disable_slot(PetalSlot& slot);
-  void prepare_petals(PetalPass& pass, double dt);
+  void prepare_petals(PetalPass& pass, double dt, const TickTasks& tasks);
   void consume_petal(PetalAction& action, const char* cause);
   void apply_ability(PetalAction& action);
   void approach_corpse(PetalAction& action);
@@ -542,7 +543,7 @@ class WorldInstance {
   [[nodiscard]] bool
   summon_target(const EntityProfile& summon, const EntityProfile& candidate,
                 std::map<core::AccountId, std::vector<core::AccountId>>& squads) const;
-  void resolve_contacts(double dt);
+  void resolve_contacts(double dt, const TickTasks& tasks);
   struct HealthPass;
   void apply_health_changes();
   void settle_deaths();
@@ -562,7 +563,7 @@ class WorldInstance {
   void rebuild_pyramid_lights() const;
   bool rescue_player(core::LifeId rescuer, core::LifeId target, double protection = 5,
                      double cooldown = 600, bool attached = false);
-  void resolve_body_collisions(double dt);
+  void resolve_body_collisions(double dt, const TickTasks& tasks);
   [[nodiscard]] bool mob_underground(core::EntityId entity) const;
   // An optional index must reflect all currently live solid bodies.
   [[nodiscard]] bool position_available(core::Vec2 position, double radius,

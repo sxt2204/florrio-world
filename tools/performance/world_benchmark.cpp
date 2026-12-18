@@ -359,11 +359,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   const double budget_ms = dt * 1000;
   const auto simulate = [&] {
     sessions.prepare_squads();
-    if (opts.all_worlds) {
-      router.step(dt);
-    } else {
-      primary.step(dt);
-    }
+    router.step(dt);
   };
   const auto first_start = Clock::now();
   simulate();

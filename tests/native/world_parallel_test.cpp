@@ -230,6 +230,58 @@ void identical_simulation_and_external_effects(std::size_t threads, double dt) {
         "deferred cross-map level did not apply");
 }
 
+void crowded_world(std::size_t threads) {
+  world::WorldInstance serial(core::WorldInstanceId(1), map("a"), 7, catalog());
+  world::WorldInstance parallel(core::WorldInstanceId(1), map("a"), 7, catalog());
+  app::WorldRouter router(parallel, catalog(), threads);
+  for (auto* instance : {&serial, &parallel}) {
+    for (unsigned i = 0; i < 48; ++i) {
+      const core::AccountId account(i + 1);
+      const core::Vec2 position{500.0 + (i % 8) * 100, 500.0 + (i / 8) * 100};
+      instance->set_reentry_point(account, position);
+      world::Loadout loadout{};
+      loadout[0].kind = world::Petal::basic;
+      loadout[1].kind = world::Petal::light;
+      loadout[2].kind = world::Petal::missile;
+      loadout[3].kind = world::Petal::pollen;
+      loadout[4].kind = world::Petal::rose;
+      instance->enqueue_loadout(account, loadout);
+      instance->enqueue_join(account, core::ConnectionId(i + 1));
+    }
+    for (unsigned i = 0; i < 520; ++i) {
+      const core::Vec2 position{450.0 + (i % 26) * 100, 450.0 + (i / 26) * 100};
+      instance->spawn_mob(world::Mob::rock, position, 24, 100'000);
+    }
+  }
+  bool contact = false;
+  for (unsigned tick = 0; tick < 32; ++tick) {
+    for (auto* instance : {&serial, &parallel}) {
+      for (const auto& [account, player] : instance->players().records()) {
+        const double angle = static_cast<double>(account.value()) * .25;
+        check(instance->enqueue_input(player.controller, player.life, {tick, 1, angle, 100}),
+              "crowded world input rejected");
+      }
+    }
+    serial.step(.03);
+    router.step(.03);
+    check(serial.digest() == parallel.digest(), "intra-world simulation diverged");
+    check(serial.players().records().size() == 48, "crowded world admission failed");
+    auto expected = serial.events().begin();
+    check(serial.events().size() == parallel.events().size(), "different event count");
+    for (const auto& event : parallel.events()) {
+      contact |= event.type == "collision";
+      check(expected->sequence == event.sequence && expected->type == event.type &&
+                expected->entity == event.entity && expected->attacker == event.attacker &&
+                expected->value == event.value,
+            "intra-world event order changed");
+      ++expected;
+    }
+  }
+  check(contact && !serial.petal_states().empty(), "missing petal or contact workload");
+  check(router.worker_threads() > 1 && router.worker_threads() <= threads,
+        "single world did not use a bounded worker pool");
+}
+
 void exceptions_join_workers_and_release_dispatchers() {
   Fixture fixture(2);
   fixture.router.step(0.06);
@@ -272,6 +324,7 @@ int main() {
       identical_simulation_and_external_effects(8, dt);
     }
     exceptions_join_workers_and_release_dispatchers();
+    crowded_world(4);
     natural_super_cooldowns(1);
     natural_super_cooldowns(3);
     std::cout << "parallel world simulation passed\n";

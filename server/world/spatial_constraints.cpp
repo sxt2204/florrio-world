@@ -1,5 +1,6 @@
 #include "world/world_instance.hpp"
 
+#include "world/combat/candidates.hpp"
 #include "world/combat_math.hpp"
 #include "world/rarity_radius.hpp"
 
@@ -178,7 +179,7 @@ core::EntityId WorldInstance::spawn_mob_near(Mob kind, Rarity rarity, core::Vec2
   return spawn_mob_with_radius(kind, rarity, placement->position, placement->radius, index);
 }
 
-void WorldInstance::resolve_body_collisions(double dt) {
+void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
   // Positions give average travel, while impacts exchange retained velocity.
   // Invert the same .992/ms, 125ms kernel used by update_knockback. Sewers
   // contact tails support this conversion for the steering component too.
@@ -308,9 +309,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
 
   // Freeze candidate lists before any correction in this contact pass.
   // Sort the retained slots so each pair is resolved once in ascending order.
-  std::vector<std::size_t> pool, offsets{0};
-  offsets.reserve(bodies.size() + 1);
-  for (std::size_t first = 0; first < bodies.size(); ++first) {
+  const ContactCandidates<128> pairs(tasks, bodies.size(), [&](std::size_t first, auto& pool) {
+    const auto start = pool.size();
     const auto& entry = bodies[first];
     const auto area = core::aabb_around(entry.body->position, entry.profile->radius);
     snapshot_grid_.for_each(area, [&](std::uint32_t slot) {
@@ -319,9 +319,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
         pool.push_back(second - 1);
       }
     });
-    std::sort(pool.begin() + static_cast<std::ptrdiff_t>(offsets.back()), pool.end());
-    offsets.push_back(pool.size());
-  }
+    std::sort(pool.begin() + static_cast<std::ptrdiff_t>(start), pool.end());
+  });
   const auto maternal_egg = [&](const ContactBody& egg, const ContactBody& queen) {
     if (egg.profile->mob != Mob::ant_egg) {
       return false;
@@ -391,8 +390,8 @@ void WorldInstance::resolve_body_collisions(double dt) {
   std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
   for (std::size_t first = 0; first < bodies.size(); ++first) {
     auto& left = bodies[first];
-    for (std::size_t cursor = offsets[first]; cursor < offsets[first + 1]; ++cursor) {
-      auto& right = bodies[pool[cursor]];
+    for (const auto second : pairs[first]) {
+      auto& right = bodies[second];
       auto& a = *left.profile;
       auto& b = *right.profile;
       if (left.underground != right.underground || (!left.dynamic && !right.dynamic)) continue;

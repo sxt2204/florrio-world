@@ -208,7 +208,7 @@ void WorldInstance::rebuild_snapshot(bool bodies_only) {
   }
 }
 
-void WorldInstance::step(double dt) {
+void WorldInstance::step(double dt, const TickTasks& tasks) {
   if (!(dt > 0) || !std::isfinite(dt) || dt > 1.0 ||
       tick_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::invalid_argument("World step requires a bounded positive interval and tick");
@@ -296,7 +296,7 @@ void WorldInstance::step(double dt) {
   update_knockback(dt);
   update_statuses(dt);
   update_mana(dt);
-  update_petals(dt);
+  update_petals(dt, tasks);
   pyramid_light_dirty_ = true;
   while (!rescue_queue_.empty()) {
     const auto request = rescue_queue_.front();
@@ -312,7 +312,7 @@ void WorldInstance::step(double dt) {
   update_projectiles(dt);
   update_ground_petals(dt);
   update_checkpoints();
-  resolve_contacts(dt);
+  resolve_contacts(dt, tasks);
   apply_health_changes();
   update_drops(dt);
   settle_deaths();

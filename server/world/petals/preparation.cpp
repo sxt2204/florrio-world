@@ -83,13 +83,25 @@ void WorldInstance::disable_slot(PetalSlot& slot) {
   slot.healing_ready = false;
 }
 
-void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
+void WorldInstance::prepare_petals(PetalPass& pass, double dt, const TickTasks& tasks) {
   std::map<core::LifeId, double> orbit_speeds;
   std::map<core::LifeId, double> cog_advances;
+  std::vector<core::LifeId> lives;
+  lives.reserve(players_.records().size());
   for (const auto& [account, player] : players_.records()) {
     (void)account;
-    orbit_speeds[player.life] = petal_rotation_speed(player.life);
+    if (player.phase == sim::PlayerPhase::alive) {
+      lives.push_back(player.life);
+      orbit_speeds.emplace(player.life, 0);
+    }
   }
+  tasks.for_each(lives.size(), 16, [&](std::size_t i) {
+    orbit_speeds.at(lives[i]) = petal_rotation_speed(lives[i]);
+  });
+  std::vector<std::uint8_t> enabled(petal_slots_.size());
+  tasks.for_each(petal_slots_.size(), 64, [&](std::size_t i) {
+    enabled[i] = petal_enabled(petal_slots_[i]);
+  });
   // Mob positions do not advance until after this ability pass. Index them
   // once so ordinary petal attraction never scans all world entities per petal.
   if (!petal_slots_.empty()) {
@@ -106,8 +118,9 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
       }
     }
   }
-  for (auto& slot : petal_slots_) {
-    if (!petal_enabled(slot) || petals_disabled(slot.owner_life, slot.kind)) {
+  for (std::size_t i = 0; i < petal_slots_.size(); ++i) {
+    auto& slot = petal_slots_[i];
+    if (!enabled[i] || petals_disabled(slot.owner_life, slot.kind)) {
       continue;
     }
     if (slot.kind == Petal::cog && cog_advances.count(slot.owner_life) == 0) {
@@ -132,7 +145,9 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
 
   pass.active_petals.reserve(petal_slots_.size());
   // Finish shell breaks and reloads before deriving the shared orbit layout.
-  for (auto& slot : petal_slots_) {
+  bool transformed = false;
+  for (std::size_t i = 0; i < petal_slots_.size(); ++i) {
+    auto& slot = petal_slots_[i];
     if (slot.kind == Petal::none) {
       continue;
     }
@@ -141,7 +156,9 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
     if (!player || !owner || player->phase != sim::PlayerPhase::alive) {
       continue;
     }
-    if (!petal_enabled(slot) || petals_disabled(slot.owner_life, slot.kind)) {
+    // Card can change which non-stackable copy wins for later slots.
+    if (!(transformed ? petal_enabled(slot) : enabled[i]) ||
+        petals_disabled(slot.owner_life, slot.kind)) {
       disable_slot(slot);
       continue;
     }
@@ -238,6 +255,7 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
           const auto& chosen = *pool[std::min(index, pool.size() - 1)];
           const auto& rules = *chosen.rarities[slot.rarity];
           slot.kind = chosen.kind;
+          transformed = true;
           slot.name = chosen.name;
           slot.effect = chosen.effect;
           slot.behavior = &petal_behavior(chosen.kind);
@@ -270,12 +288,11 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt) {
     pass.active_petals.emplace_back(&slot, &behavior_value);
   }
 
-  for (const auto& [account, player] : players_.records()) {
-    (void)account;
-    if (player.phase == sim::PlayerPhase::alive) {
-      space_equipped_petals(player.life, 0, true);
-    }
-  }
+  // All reloads and spawns have finished. Each live owner writes only its own
+  // slot phases and petal profiles. Abilities consume them in slot order.
+  tasks.for_each(lives.size(), 8, [&](std::size_t i) {
+    space_equipped_petals(lives[i], 0, true);
+  });
 }
 
 }  // namespace florr::world

@@ -43,14 +43,15 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 同时记录规则版本和 hash。
 比较相同模拟时长时，60 ms 场景的预热和计时 tick 数应取 30 ms 场景的一半。
 `--world-threads 0..64` 控制地图模拟和发布共用的线程池上限。JSON 的 `worldThreads` 是解析后的上限，
-`workerThreads` 是实际常驻 worker 数（串行时为 0）。线程按激活地图数和投影任务数逐步创建，
-不逐 tick 创建。外部处理器仍在调用线程按地图顺序执行，转图与投影在所有地图完成后执行。
+`workerThreads` 是实际常驻 worker 数（串行时为 0）。线程随激活地图数、最大单图实体数和投影任务数逐步创建。
+模拟优先分配地图，空闲线程协助执行同图花瓣及碰撞分块。地图任务自己也处理分块，最后按原顺序结算。
+外部处理器仍在调用线程按地图顺序执行，转图与投影在所有地图完成后执行。
 `worldDigests` 在计时外输出各图最终状态的 SHA-256；无玩家、相同步长/种子/tick 数时
 可直接对比。玩家身份由普通访客流程随机生成，有玩家场景不能据此要求跨进程 digest 一致。
 
 ## 测量口径
 
-- `simulation`：单地图 `WorldInstance::step` 或全部激活地图的 `WorldRouter::step`。
+- `simulation` 覆盖 `Sessions::prepare_squads` 和 `WorldRouter::step`。单图和多图均经过正式调度器。
 - `projection` 记录 `Sessions::publish` 的墙钟耗时，包括批量读取、按地图和观察者分批投影、快照编码和社交更新。
   基准使用内存 SQLite，网络发送由正式 host 计时。未发布的 tick 仅含计时开销。
 - `receive`：服务端处理输入和确认的 `Session::receive` 累计耗时。
@@ -117,6 +118,7 @@ node tools/performance/sample-summary.mjs sewers.sample.txt --root 'WorldInstanc
 首次完整实测见 [2026-12-10 报告](../../reports/world-performance-2026-12-10.md)。
 修复与 60 ms 复测见 [性能修复记录](../../reports/world-performance-fixes-2026-12-10.md)。
 地图线程池的串行、4 线程与自动模式对照见 [并行模拟实测](../../reports/world-parallel-performance-2026-12-10.md)。
+同图分块调度在十个实例、集中与分布负载下的对照见 [单实例并行实测](../../reports/world-instance-parallel-performance-2026-12-18.md)。
 恢复 30 ms 与 `-O3` / `-ffast-math` / `-Ofast` 对照见 [30 ms 性能记录](../../reports/world-30ms-compiler-performance-2026-12-10.md)。
 容量扫描修复、八图装备随机移动及逐图实测见 [2026-12-12 报告](../../reports/world-performance-2026-12-12.md)。
 

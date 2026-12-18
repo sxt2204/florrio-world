@@ -3,6 +3,7 @@
 #include "core/json.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <condition_variable>
 #include <exception>
@@ -12,6 +13,8 @@
 
 namespace florr::app {
 namespace {
+constexpr std::size_t entities_per_helper = 512;
+
 bool is_main_map(std::string_view map) {
   return std::ranges::find(main_maps, map) != main_maps.end();
 }
@@ -37,17 +40,20 @@ class WorldRouter::Workers {
 
   void step(const std::map<std::string, world::WorldInstance*>& worlds, double dt,
             std::size_t limit, std::map<std::string, TimingWindow>& timings) {
-    ensure_threads(std::min(worlds.size(), limit));
+    std::size_t concurrency = worlds.size();
     std::vector<std::unique_ptr<Job>> jobs;
     jobs.reserve(worlds.size());
     for (const auto& [name, instance] : worlds) {
       // Navigation is lazily mutable even through a const map reference.
       instance->map().prepare_navigation();
+      const auto entities = std::as_const(*instance).bodies().size();
+      concurrency = std::max(concurrency, 1 + entities / entities_per_helper);
       auto job = std::make_unique<Job>();
       job->instance = instance;
       job->timing = &timings[name];
       jobs.push_back(std::move(job));
     }
+    ensure_threads(std::min(concurrency, limit));
     // Install every dispatcher before waking any worker. Roll back even if a
     // function allocation fails partway through installation.
     try {
@@ -90,6 +96,63 @@ class WorldRouter::Workers {
   }
 
  private:
+  // Only independent blocks are shared. A worker running a world always
+  // drains its own blocks, so a full pool never waits for queued child jobs.
+  struct Batch {
+    const world::TickTasks::Block& visit;
+    const std::size_t count, helper_limit;
+    std::atomic<std::size_t> next{};
+    std::size_t helpers{};
+    std::condition_variable joined;
+    std::exception_ptr error;
+
+    Batch(const world::TickTasks::Block& work, std::size_t size, std::size_t limit)
+        : visit(work), count(size), helper_limit(limit) {}
+  };
+
+  void drain(Batch& batch) {
+    try {
+      for (;;) {
+        const auto index = batch.next.fetch_add(1, std::memory_order_relaxed);
+        if (index >= batch.count) return;
+        batch.visit(index);
+      }
+    } catch (...) {
+      batch.next.store(batch.count, std::memory_order_relaxed);
+      std::lock_guard lock(mutex_);
+      if (!batch.error) batch.error = std::current_exception();
+    }
+  }
+
+  void parallel(std::size_t count, const world::TickTasks::Block& visit) {
+    std::unique_lock lock(mutex_);
+    // Share spare workers among unfinished maps, including queued ones.
+    // Very short batches cost more to wake and join than to finish inline.
+    const auto lanes = std::min(threads_.size() / remaining_, count / 2);
+    if (lanes < 2) {
+      lock.unlock();
+      for (std::size_t i = 0; i < count; ++i) visit(i);
+      return;
+    }
+    Batch batch(visit, count, lanes - 1);
+    batches_.push_back(&batch);
+    lock.unlock();
+    for (std::size_t i = 0; i < batch.helper_limit; ++i) work_ready_.notify_one();
+    drain(batch);
+    lock.lock();
+    std::erase(batches_, &batch);
+    batch.joined.wait(lock, [&] { return batch.helpers == 0; });
+    if (batch.error) std::rethrow_exception(batch.error);
+  }
+
+  Batch* available_batch() {
+    for (auto* batch : batches_) {
+      if (batch->helpers < batch->helper_limit &&
+          batch->next.load(std::memory_order_relaxed) < batch->count) return batch;
+    }
+    return nullptr;
+  }
+
   struct Job {
     world::WorldInstance* instance{};
     TimingWindow* timing{};
@@ -104,6 +167,7 @@ class WorldRouter::Workers {
       std::lock_guard lock(mutex_);
       jobs_ = std::move(jobs);
       next_ = 0;
+      remaining_ = jobs_.size();
       dt_ = dt;
     }
     work_ready_.notify_all();
@@ -139,9 +203,22 @@ class WorldRouter::Workers {
   void work() {
     for (;;) {
       std::unique_lock lock(mutex_);
-      work_ready_.wait(lock, [&] { return stopping_ || next_ < jobs_.size(); });
+      Batch* batch{};
+      work_ready_.wait(lock, [&] {
+        if (stopping_ || next_ < jobs_.size()) return true;
+        batch = available_batch();
+        return batch != nullptr;
+      });
       if (stopping_) {
         return;
+      }
+      if (batch) {
+        ++batch->helpers;
+        lock.unlock();
+        drain(*batch);
+        lock.lock();
+        if (--batch->helpers == 0) batch->joined.notify_one();
+        continue;
       }
       auto& job = *jobs_[next_++];
       const double dt = dt_;
@@ -150,7 +227,7 @@ class WorldRouter::Workers {
       const auto started = TimingWindow::Clock::now();
       try {
         if (job.projection) job.projection();
-        else job.instance->step(dt);
+        else job.instance->step(dt, tasks_);
       } catch (...) {
         error = std::current_exception();
       }
@@ -158,14 +235,19 @@ class WorldRouter::Workers {
       lock.lock();
       job.error = error;
       job.done = true;
+      --remaining_;
       state_changed_.notify_one();
     }
   }
 
   std::mutex mutex_;
+  const world::TickTasks tasks_{[this](std::size_t count, const world::TickTasks::Block& visit) {
+    parallel(count, visit);
+  }};
+  std::vector<Batch*> batches_;
   std::condition_variable work_ready_, state_changed_, callback_done_;
   std::vector<std::unique_ptr<Job>> jobs_;
-  std::size_t next_{};
+  std::size_t next_{}, remaining_{};
   double dt_{};
   bool stopping_{};
   std::vector<std::jthread> threads_;
@@ -606,7 +688,9 @@ void WorldRouter::step(double dt) {
   stepping_ = true;
   std::exception_ptr error;
   try {
-    if (simulation_threads_ > 1 && worlds_.size() > 1) {
+    if (simulation_threads_ > 1 &&
+        (worlds_.size() > 1 ||
+         std::as_const(primary_).bodies().size() >= entities_per_helper)) {
       if (!workers_) {
         workers_ = std::make_unique<Workers>();
       }

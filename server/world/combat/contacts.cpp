@@ -1,15 +1,22 @@
 #include "world/world_instance.hpp"
 
 #include "world/combat_math.hpp"
+#include "world/combat/candidates.hpp"
 #include "world/combat/damage.hpp"
 
 #include <algorithm>
 
 namespace florr::world {
 
-void WorldInstance::resolve_contacts(double dt) {
+void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
   std::optional<EntityQuery> lightning_targets(std::in_place, *this);
-  std::vector<std::size_t> candidates;
+  struct Source {
+    const sim::Body* body;
+    EntityProfile* profile;
+    bool orbiting_petal, mob_cog, ground_pollen, ground_honey, ground_uranium;
+    bool projectile, summon_projectile, petal_projectile, player, summon;
+  };
+  std::vector<Source> sources;
   std::vector<core::EntityId> spent_projectiles;
   std::vector<core::EntityId> broken_petals;
   std::map<core::AccountId, std::vector<core::AccountId>> summon_squads;
@@ -65,7 +72,6 @@ void WorldInstance::resolve_contacts(double dt) {
                        (!first_profile->owner.valid() && !first_profile->hostile))) {
       continue;
     }
-    const bool hostile_projectile = projectile && first_profile->hostile;
     if (projectile && first_profile->lifetime <= 0) {
       continue;
     }
@@ -75,14 +81,38 @@ void WorldInstance::resolve_contacts(double dt) {
         mob_underground(entity)) {
       continue;
     }
+    sources.push_back({first, first_profile, orbiting_petal, mob_cog, ground_pollen, ground_honey,
+                       ground_uranium, projectile, summon_projectile, petal_projectile, player,
+                       summon});
+  }
+
+  const auto detect = [&](std::size_t i, auto& pool) {
+    const auto& source = sources[i];
+    const auto* first = source.body;
+    const auto* first_profile = source.profile;
     const auto previous = first_profile->previous_position;
     const double envelope = first_profile->radius + combat_rules_.mob_speed + mob_radius;
     const core::Aabb broad{std::min(previous.x, first->position.x) - envelope,
                            std::min(previous.y, first->position.y) - envelope,
                            std::max(previous.x, first->position.x) + envelope,
                            std::max(previous.y, first->position.y) + envelope};
-    snapshot_grid_.query(broad, candidates);
-    if (projectile) {
+    const auto start = pool.size();
+    snapshot_grid_.for_each(broad, [&](std::uint32_t slot) {
+      const auto* second = store_.find_slot(slot);
+      if (!second || !second->alive || second == first) return;
+      const auto* target = profile(second->id);
+      if (!target) return;
+      // Summons can request a squad callback before the geometry test. Keep
+      // that order even for a near miss. All other sweeps are read-only.
+      if (source.summon || source.summon_projectile ||
+          swept_overlap(previous, first->position, target->previous_position,
+                        second->position, first_profile->radius + target->radius)) {
+        pool.push_back(slot);
+      }
+    });
+    auto candidates = std::span(pool).subspan(start);
+    std::sort(candidates.begin(), candidates.end());
+    if (source.projectile) {
       std::stable_sort(candidates.begin(), candidates.end(), [&](auto left, auto right) {
         const auto* left_body = store_.find_slot(left);
         const auto* right_body = store_.find_slot(right);
@@ -90,11 +120,16 @@ void WorldInstance::resolve_contacts(double dt) {
                segment_fraction(previous, first->position, right_body->position);
       });
     }
+  };
+
+  const auto resolve = [&](std::size_t i, std::span<const std::size_t> candidates) {
+    const auto& [first, first_profile, orbiting_petal, mob_cog, ground_pollen, ground_honey,
+                 ground_uranium, projectile, summon_projectile, petal_projectile, player,
+                 summon] = sources[i];
+    const auto entity = first->id;
+    const bool hostile_projectile = projectile && first_profile->hostile;
     for (const auto candidate : candidates) {
       const auto* second = store_.find_slot(candidate);
-      if (!second || !second->alive || second->id == entity) {
-        continue;
-      }
       const auto target = second->id;
       const auto* second_profile = profile(target);
       if (!second_profile ||
@@ -168,8 +203,10 @@ void WorldInstance::resolve_contacts(double dt) {
       if (first_profile->ignore.valid() && first_profile->ignore == target) {
         continue;
       }
-      if (!swept_overlap(previous, first->position, second_profile->previous_position,
-                         second->position, first_profile->radius + second_profile->radius)) {
+      if ((summon || summon_projectile) &&
+          !swept_overlap(first_profile->previous_position, first->position,
+                         second_profile->previous_position, second->position,
+                         first_profile->radius + second_profile->radius)) {
         continue;
       }
 
@@ -338,9 +375,20 @@ void WorldInstance::resolve_contacts(double dt) {
         break;
       }
     }
+  };
+  // Bound scratch memory even if every source covers the entire map. Positions
+  // and the grid stay frozen until separation, including between windows.
+  constexpr std::size_t slot_budget = 4 * 1024 * 1024;
+  const auto window = std::max<std::size_t>(1, slot_budget / (store_.size() + 1));
+  for (std::size_t begin = 0; begin < sources.size(); begin += window) {
+    const auto count = std::min(window, sources.size() - begin);
+    const ContactCandidates<32> hits(tasks, count, [&](std::size_t i, auto& pool) {
+      detect(begin + i, pool);
+    });
+    for (std::size_t i = 0; i < count; ++i) resolve(begin + i, hits[i]);
   }
   lightning_targets.reset();  // Body separation moves targets before on-hit chains.
-  resolve_body_collisions(dt);
+  resolve_body_collisions(dt, tasks);
   for (const auto entity : spent_projectiles) {
     auto* body = store_.find(entity);
     auto* value = profile(entity);

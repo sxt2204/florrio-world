@@ -68,9 +68,9 @@ bool activation_satisfied(PetalActivation activation, const sim::PlayerRecord& p
 
 }  // namespace
 
-void WorldInstance::update_petals(double dt) {
+void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
   PetalPass pass(*this);
-  prepare_petals(pass, dt);
+  prepare_petals(pass, dt, tasks);
   std::vector<std::size_t> nearby_mobs;
   for (const auto& [active, behavior] : pass.active_petals) {
     auto& slot = *active;
