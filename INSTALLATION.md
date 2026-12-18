@@ -259,7 +259,7 @@ curl --fail http://localhost:8490/world/health
 - `sourceSha256`：按仓库相对路径列出的逐文件 SHA256，覆盖 `server/` 的 C++ 源码与头文件、CMake 配置和依赖锁文件。构建时嵌入二进制，运行时不依赖源码目录；增量构建会刷新，源码和构建身份未变时保留原构建时间。设置 `SOURCE_DATE_EPOCH` 时按该时间生成，以支持可复现构建。
 - `environment`：当前运行系统、内核发行版本、内核版本详情和 CPU 架构。
 - `cpu`：CPU 型号、逻辑核心数和物理核心数；无法探测的型号为 `unknown`，核心数为 `null`。支持 macOS 和 Linux（含 WSL2）。
-- `worldThreads`：世界模拟实际生效的并行线程上限，自动模式已解析为具体数值；`worldWorkerThreads` 是当前实际创建的模拟工作线程数，为 `0` 时由主事件线程运行模拟。
+- `worldThreads` 是地图模拟和玩家投影共用的并行线程上限，自动模式已解析为具体数值。`worldWorkerThreads` 是当前已创建的工作线程数，单图多人投影也可使用多个工作线程。
 - `cpu.usagePercent`：运行主机的整体 CPU 利用率（`0`–`100`）；`cpu.cores` 按逻辑核心列出 `id` 和 `usagePercent`，不是仅统计本服务进程。每秒读取系统计数器，以相邻两次采样间的忙碌时间比例计算；Linux 的 idle 和 iowait 均视为空闲。`sampleWindowMs` 是实际采样窗口，`sampleAgeMs` 是样本距当前的时间。首个采样窗口尚未完成或数据不可用时，利用率为 `null`；接口读取最近样本，不等待采样。
 
 管理员可在 `/admin` 的「性能」页查看线程、CPU 和执行耗时，页面可见时每 2 秒刷新。

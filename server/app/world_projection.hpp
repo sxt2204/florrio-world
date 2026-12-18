@@ -4,11 +4,14 @@
 
 namespace florr::app {
 
-// One map, one publish pass. Only selected entities are materialized, and
-// references remain stable while another observer extends the cache.
+// Each worker extends its own cache. Crowded maps share immutable flower
+// views, whose appearance and rotation require scanning the map's petal slots.
 class PublishViews {
  public:
   explicit PublishViews(const world::WorldInstance& world) : world_(world) {}
+
+  // The seed cache must outlive all of its workers.
+  PublishViews for_worker() const { return PublishViews(world_, slots_); }
 
   const world::WorldEntityView* find(core::EntityId id) {
     if (id.slot >= slots_.size()) {
@@ -27,6 +30,10 @@ class PublishViews {
   }
 
  private:
+  PublishViews(const world::WorldInstance& world,
+               const std::vector<const world::WorldEntityView*>& slots)
+      : world_(world), slots_(slots) {}
+
   const world::WorldInstance& world_;
   std::deque<world::WorldEntityView> entities_;
   std::vector<const world::WorldEntityView*> slots_;

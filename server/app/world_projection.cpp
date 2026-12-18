@@ -166,6 +166,8 @@ void clear_petal_slots(LogicalSession& state, std::vector<std::uint32_t>& delete
 void clear_entity_cache(LogicalSession& state) {
   state.wire_handles.clear();
   state.last_entities.clear();
+  state.visible_flowers.clear();
+  state.guild_tag_projection.clear();
   state.last_equipment.clear();
   state.last_talents.clear();
   state.retiring_entities.clear();
@@ -292,6 +294,17 @@ PlayerStatusLabels projected_status_labels(const world::WorldEntityView& entity)
 void append_player_status_labels(std::vector<Bytes>& records, std::uint32_t handle,
                                  const world::WorldEntityView& entity,
                                  const world::WorldEntityView* previous = nullptr) {
+  if (previous &&
+      previous->second_chance_active_remaining == entity.second_chance_active_remaining &&
+      previous->second_chance_cooldown_remaining == entity.second_chance_cooldown_remaining &&
+      previous->undead_remaining == entity.undead_remaining &&
+      previous->unrevivable_remaining == entity.unrevivable_remaining &&
+      previous->second_chance_active_duration == entity.second_chance_active_duration &&
+      previous->second_chance_cooldown_duration == entity.second_chance_cooldown_duration &&
+      previous->undead_duration == entity.undead_duration &&
+      previous->unrevivable_duration == entity.unrevivable_duration) {
+    return;
+  }
   const auto labels = projected_status_labels(entity);
   const auto before = previous ? projected_status_labels(*previous) : PlayerStatusLabels{};
   for (std::size_t index = 0; index < labels.size(); ++index) {
@@ -705,6 +718,7 @@ std::vector<const world::WorldEntityView*> world_interest_entities(const Logical
 }  // namespace
 std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations& phases,
                                           bool include_region, PublishViews& views) {
+  state.visible_flowers.clear();
   state.guild_tag_projection.clear();
   std::vector<Bytes> records;
   if (include_region) {
@@ -731,7 +745,10 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
   // Allocate only entities actually selected for this view, before resolving
   // owner/source links. Reused lower slots can precede their spawning mob.
   for (const auto* entity : entities) {
-    (void)handle_for(state, entity->id);
+    const auto handle = handle_for(state, entity->id);
+    if (entity->kind == world::EntityKind::player) {
+      state.visible_flowers.push_back({entity->owner, handle});
+    }
   }
   for (const auto* entity : entities) {
     auto entity_records = world_entity_records(state, *entity);
@@ -784,6 +801,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
   std::vector<core::EntityId> newly_visible;
   auto previous_entity = state.last_entities.begin();
   auto wire_handle = state.wire_handles.begin();
+  state.visible_flowers.clear();
   for (const auto* entity : entities) {
     const auto id = entity->id;
     while (previous_entity != state.last_entities.end() && previous_entity->first < id) {
@@ -800,6 +818,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     const bool reuse =
         wire_handle != state.wire_handles.end() && wire_handle->first == id && id != state.body;
     const auto handle = reuse ? wire_handle->second : handle_for(state, id);
+    if (entity->kind == world::EntityKind::player) {
+      state.visible_flowers.push_back({entity->owner, handle});
+    }
     projections.push_back({handle, last});
   }
   const auto entered_view = [&](core::EntityId id) {
@@ -996,6 +1017,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
         continue;
       }
       deleted.push_back(it->second);
+      state.guild_tag_projection.erase(it->second);
       state.last_entities.erase(it->first);
       state.last_equipment.erase(it->first);
       state.last_talents.erase(it->first);

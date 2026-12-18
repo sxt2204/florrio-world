@@ -68,6 +68,11 @@ struct LogicalSession {
   };
   std::deque<SocialMessage> social_outbox;
   std::map<std::uint32_t, Bytes> social_projection;
+  struct VisibleFlower {
+    core::AccountId owner;
+    std::uint32_t handle;
+  };
+  std::vector<VisibleFlower> visible_flowers;
   std::map<std::uint32_t, std::string> guild_tag_projection;
   std::uint32_t guild_handle{}, squad_handle{};
   std::vector<core::AccountId> squad_accounts, guild_accounts;
@@ -281,7 +286,7 @@ class Sessions {
   std::map<core::AccountId, std::string> known_accounts_;
   struct GuildTagCache {
     std::uint64_t tick{}, revision{};
-    std::map<std::string, std::string> tags;
+    std::map<core::AccountId, std::string> tags;
   };
   std::map<core::WorldInstanceId, GuildTagCache> guild_tag_cache_;
   std::uint64_t next_connection_{1}, next_group_{1};
@@ -387,7 +392,8 @@ class Session {
   Bytes encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
                         std::span<const Bytes> records, std::span<const Bytes> commands = {},
                         PhaseDurations* phases = nullptr);
-  void tick_world(Result& result, PhaseDurations& phases, PublishViews& views);
+  void tick_world(Result& result, PhaseDurations& phases, PublishViews& views,
+                  std::vector<Session*>& ready_inputs);
   Result tick_projection(const store::PublishProfiles& profiles, bool& needs_world);
   void finish_tick(Result& result, const store::PublishProfiles& profiles);
   Result resume_world();

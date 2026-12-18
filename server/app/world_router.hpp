@@ -77,7 +77,7 @@ class WorldRouter {
   bool abandon_termite_mound(core::AccountId account);
   void release_private_world(core::AccountId account);
   void step(double dt);
-  // One independent projection job per active map, joined before delivery.
+  // Independent observer batches share the simulation pool and join before delivery.
   void project(std::span<const std::function<void()>> jobs);
   [[nodiscard]] const auto& map_timings() const { return map_timings_; }
   // External handlers may run while other maps are simulating. Apply their

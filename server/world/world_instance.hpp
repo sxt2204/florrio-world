@@ -295,6 +295,8 @@ class WorldInstance {
 
   [[nodiscard]] std::optional<WorldEntityView> view(core::EntityId id) const;
   [[nodiscard]] std::vector<WorldEntityView> visible_entities() const;
+  // Finish lazy index writes before concurrent observers read the same world.
+  void prepare_visibility() const;
   // Ordered candidates including required owners and segment leaders.
   // view() still decides whether a candidate has a visible representation.
   [[nodiscard]] std::vector<core::EntityId> interest_ids(core::Vec2 center, double radius) const;

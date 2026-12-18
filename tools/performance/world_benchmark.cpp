@@ -44,6 +44,7 @@ struct Options {
   double minimum_seconds = 0;
   std::string loadout = "starter";
   bool all_worlds = false, moving = false, distribute = false, random_moving = false;
+  bool clustered = false;
 };
 
 std::uint64_t integer(const std::string& value) {
@@ -66,6 +67,8 @@ Options options(int argc, char** argv) {
       result.all_worlds = true;
     } else if (arg == "--distribute") {
       result.distribute = true;
+    } else if (arg == "--clustered") {
+      result.clustered = true;
     } else if (arg == "--moving") {
       result.moving = true;
     } else if (arg == "--random-moving") {
@@ -210,6 +213,14 @@ struct Client {
     }
     if (!session.active_world() || session.active_world()->map().map_id() != map) {
       throw std::runtime_error("Benchmark player entered the wrong map");
+    }
+    if (opts.clustered) {
+      // The ordinary spawn grid has only 128 candidates. Nearby reentry
+      // points keep 200 observers together while still checking safe placement.
+      auto* instance = session.active_world();
+      const core::Vec2 offset{70.0 * static_cast<double>(index % 18) - 200,
+                              70.0 * static_cast<double>(index / 18) - 200};
+      instance->set_reentry_point(session.account(), instance->map().spawn_point() + offset);
     }
     request(command::ready, {1});
   }
@@ -362,7 +373,8 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   if (opts.distribute) {
     destinations.clear();
     for (const auto& [name, instance] : router.worlds()) {
-      (void)instance;
+      // Account-specific routes cannot be selected by other benchmark guests.
+      if (name != instance->map().map_id()) continue;
       destinations.push_back(name);
     }
   }
@@ -548,6 +560,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   std::cout << std::fixed << std::setprecision(6) << "{\"map\":" << std::quoted(map_id)
             << ",\"allWorlds\":" << (opts.all_worlds ? "true" : "false")
             << ",\"distributed\":" << (opts.distribute ? "true" : "false")
+            << ",\"clustered\":" << (opts.clustered ? "true" : "false")
             << ",\"randomMoving\":" << (opts.random_moving ? "true" : "false")
             << ",\"loadout\":" << std::quoted(opts.loadout)
             << ",\"worlds\":" << router.worlds().size() << ",\"players\":" << opts.players
@@ -657,7 +670,7 @@ int main(int argc, char** argv) {
       std::cout << "world_benchmark [--map all|MAP] [--players 0..256] [--ticks N] "
                    "[--warmup N] [--seed N] [--world-threads 0..64] "
                    "[--step-ms 1..1000] [--min-seconds N] "
-                   "[--all-worlds] [--distribute] [--loadout starter|mixed] "
+                   "[--all-worlds] [--distribute] [--clustered] [--loadout starter|mixed] "
                    "[--moving|--random-moving]\n";
       return 0;
     }

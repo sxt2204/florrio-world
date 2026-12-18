@@ -17,6 +17,10 @@ build/performance/world_benchmark --map all --players 0
 build/performance/world_benchmark --map garden --players 32
 build/performance/world_benchmark --map garden --players 32 --moving
 
+# 200 人同图，使用出生区附近的重入点，观察 publishedProjection。
+build/performance/world_benchmark --map garden --players 200 --clustered \
+  --random-moving --loadout mixed --warmup 100 --ticks 300
+
 # 激活全部启用地图，经过正式 router.step 逐图推进，玩家进入指定主地图。
 build/performance/world_benchmark --map garden --all-worlds --players 0
 build/performance/world_benchmark --map garden --all-worlds --players 32
@@ -39,7 +43,7 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 同时记录规则版本和 hash。
 比较相同模拟时长时，60 ms 场景的预热和计时 tick 数应取 30 ms 场景的一半。
 `--world-threads 0..64` 控制地图模拟和发布共用的线程池上限。JSON 的 `worldThreads` 是解析后的上限，
-`workerThreads` 是实际常驻 worker 数（单地图或串行时为 0）。线程按激活地图数逐步创建，
+`workerThreads` 是实际常驻 worker 数（串行时为 0）。线程按激活地图数和投影任务数逐步创建，
 不逐 tick 创建。外部处理器仍在调用线程按地图顺序执行，转图与投影在所有地图完成后执行。
 `worldDigests` 在计时外输出各图最终状态的 SHA-256；无玩家、相同步长/种子/tick 数时
 可直接对比。玩家身份由普通访客流程随机生成，有玩家场景不能据此要求跨进程 digest 一致。
@@ -47,7 +51,7 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 ## 测量口径
 
 - `simulation`：单地图 `WorldInstance::step` 或全部激活地图的 `WorldRouter::step`。
-- `projection` 记录 `Sessions::publish` 的墙钟耗时，包括批量读取、按地图并行投影、快照编码和社交更新。
+- `projection` 记录 `Sessions::publish` 的墙钟耗时，包括批量读取、按地图和观察者分批投影、快照编码和社交更新。
   基准使用内存 SQLite，网络发送由正式 host 计时。未发布的 tick 仅含计时开销。
 - `receive`：服务端处理输入和确认的 `Session::receive` 累计耗时。
 - `total`：整轮墙钟耗时，另外包含基准客户端的编码、响应解码和管理开销。
@@ -73,7 +77,8 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
   `movedClients` 为计时内实际移动人数。计时内缺少已入图玩家、初次采样配装不足五槽，
   或移动场景测量至少 10 tick 后仍有玩家没有移动，基准会报错退出。
 
-默认玩家在主图普通出生区聚集；`--distribute` 配合 `--all-worlds` 按地图名顺序轮流分配，
+默认玩家在主图普通出生区聚集。`--clustered` 在出生点附近按 70 单位间隔设置重入点，
+仍执行安全落点和全员入图校验。`--distribute` 配合 `--all-worlds` 按公共地图名顺序轮流分配，
 使用正式访客入场流程。新会话只能从存档恢复主图，基准在 Ready 前通过 WorldRouter
 将其余访客分配到指定地图。每图内部仍从出生区开始，保留自然怪物和传送门。
 `--random-moving` 每 10..49 tick 随机改变方向和鼠标距离，沿途持续攻击；

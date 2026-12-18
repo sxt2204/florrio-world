@@ -29,12 +29,15 @@ class WorldRouter::Workers {
 
   std::size_t size() const { return threads_.size(); }
 
-  void step(const std::map<std::string, world::WorldInstance*>& worlds, double dt,
-            std::size_t limit, std::map<std::string, TimingWindow>& timings) {
-    const auto count = std::min(worlds.size(), limit);
+  void ensure_threads(std::size_t count) {
     while (threads_.size() < count) {
       threads_.emplace_back([this] { work(); });
     }
+  }
+
+  void step(const std::map<std::string, world::WorldInstance*>& worlds, double dt,
+            std::size_t limit, std::map<std::string, TimingWindow>& timings) {
+    ensure_threads(std::min(worlds.size(), limit));
     std::vector<std::unique_ptr<Job>> jobs;
     jobs.reserve(worlds.size());
     for (const auto& [name, instance] : worlds) {
@@ -205,7 +208,9 @@ std::size_t WorldRouter::worker_threads() const {
 }
 void WorldRouter::project(std::span<const std::function<void()>> jobs) {
   if (stepping_) throw std::logic_error("Projection during simulation");
-  if (workers_ && jobs.size() > 1) {
+  if (simulation_threads_ > 1 && jobs.size() > 1) {
+    if (!workers_) workers_ = std::make_unique<Workers>();
+    workers_->ensure_threads(std::min(jobs.size(), simulation_threads_));
     workers_->project(jobs);
   } else {
     for (const auto& job : jobs) job();

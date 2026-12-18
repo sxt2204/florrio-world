@@ -2,6 +2,7 @@
 
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -254,6 +255,15 @@ void WorldInstance::InterestGrid::rebuild(const WorldInstance& world) {
   }
 }
 
+void WorldInstance::prepare_visibility() const {
+  if (interest_index_state_ == InterestIndex::pending) {
+    if (!interest_grid_) interest_grid_.emplace();
+    interest_grid_->rebuild(*this);
+    interest_index_state_ = InterestIndex::current;
+  }
+  rebuild_pyramid_lights();
+}
+
 std::vector<core::EntityId> WorldInstance::interest_ids(core::Vec2 center, double radius) const {
   return interest_ids_impl(center, {radius, radius}, radius);
 }
@@ -270,7 +280,15 @@ std::vector<core::EntityId> WorldInstance::interest_ids_impl(
   if (!bounds.valid()) {
     throw std::invalid_argument("Invalid interest region");
   }
-  std::vector<core::EntityId> selected;
+  // A live generation occupies a unique slot. Marking slots deduplicates
+  // flowers referenced by many petals and yields EntityId order without a sort.
+  constexpr std::size_t word_bits = 64;
+  std::vector<std::uint64_t> selected((profiles_.slot_count() + word_bits - 1) / word_bits);
+  const auto select = [&](core::EntityId id) {
+    const auto word = id.slot / word_bits;
+    if (word >= selected.size()) selected.resize(word + 1);
+    selected[word] |= std::uint64_t{1} << (id.slot % word_bits);
+  };
   // Segment chains are short (a body plus a handful of leaders), so a small
   // linear buffer beats the per-query node allocations of std::set.
   std::vector<core::EntityId> walked_segments;
@@ -294,7 +312,7 @@ std::vector<core::EntityId> WorldInstance::interest_ids_impl(
                         : gap.squared_length() > value->display_radius * value->display_radius) {
       return;
     }
-    selected.push_back(body.id);
+    select(body.id);
     // A visible tail can cross the view boundary while its previous segment
     // is outside it. Retain the whole reference path for the native renderer.
     if (value->segment || value->mob == Mob::leech) {
@@ -307,34 +325,28 @@ std::vector<core::EntityId> WorldInstance::interest_ids_impl(
           break;
         }
         segment = leader;
-        selected.push_back(segment);
+        select(segment);
       }
     }
     if ((value->projectile_attached ||
          (value->kind == EntityKind::petal && value->petal == Petal::cog)) &&
         store_.find(value->projectile_source)) {
-      selected.push_back(value->projectile_source);
+      select(value->projectile_source);
     }
     if (value->kind == EntityKind::petal || value->kind == EntityKind::projectile) {
-      if (const auto* owner = players_.find_life(value->owner_life); owner && owner->body.valid()) {
-        selected.push_back(owner->body);
+      if (const auto* owner = players_.find_life(value->owner_life);
+          owner && store_.find(owner->body)) {
+        select(owner->body);
       } else if (const auto* source = profile(value->projectile_source);
                  source && source->kind == EntityKind::npc &&
                  store_.find(value->projectile_source)) {
-        selected.push_back(value->projectile_source);
+        select(value->projectile_source);
       }
     }
   };
   if (interest_index_state_ == InterestIndex::pending) {
-    if (!interest_grid_) {
-      interest_grid_.emplace();
-    }
-    interest_grid_->rebuild(*this);
-    interest_index_state_ = InterestIndex::current;
+    prepare_visibility();
   }
-  // Entities inside the view dominate the result; reserve to avoid repeated
-  // growth while the grid walk appends.
-  selected.reserve(64);
   if (interest_index_state_ == InterestIndex::current) {
     const auto& grid = *interest_grid_;
     const auto& map_bounds = map_->bounds();
@@ -356,9 +368,17 @@ std::vector<core::EntityId> WorldInstance::interest_ids_impl(
   } else {
     store_.for_each([&](const sim::Body& body) { consider(body, profile(body.id)); });
   }
-  std::sort(selected.begin(), selected.end());
-  selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
-  return selected;
+  std::size_t count{};
+  for (auto word : selected) count += static_cast<std::size_t>(std::popcount(word));
+  std::vector<core::EntityId> result;
+  result.reserve(count);
+  for (std::size_t i = 0; i < selected.size(); ++i) {
+    for (auto word = selected[i]; word; word &= word - 1) {
+      const auto slot = i * word_bits + static_cast<std::size_t>(std::countr_zero(word));
+      result.push_back(store_.find_slot(slot)->id);
+    }
+  }
+  return result;
 }
 
 std::vector<WorldEntityView> WorldInstance::entities_in_interest(core::Vec2 center,

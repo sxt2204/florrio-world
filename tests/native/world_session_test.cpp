@@ -1,4 +1,5 @@
 #include "app/session.hpp"
+#include "app/world_router.hpp"
 #include "core/json.hpp"
 #include "core/hash.hpp"
 #include "wire/identity.hpp"
@@ -817,6 +818,47 @@ void ready_input_death_continue(w::WorldInstance& world, Client& client) {
   advance(world, client);
   require(world.bodies().find(reborn)->position == reborn_position,
           "A delayed old LifeId input acquired the new body");
+}
+
+void crowded_map_publish(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(1), garden(), 37, content_catalog());
+  app::WorldRouter router(world, content_catalog(), 2);
+  app::Sessions sessions(guests, &world, "crowded/1", &router);
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  std::deque<Client> clients;
+  for (int i = 0; i < 32; ++i) {
+    auto& client = clients.emplace_back(sessions);
+    client.identify();
+    client.receipt(client.tick);
+    client.send(requests({{1, client_command::ready, {1}},
+                          {2, client_command::input, input(0, 0, 5)}}));
+  }
+  // Inputs sent before the first life is bound are released by publication
+  // and must be visible to the next step, including across worker boundaries.
+  for (int step = 0; step < 2; ++step) {
+    router.step(.05);
+    std::vector<app::Publication> batch;
+    for (auto& client : clients) batch.push_back({&client.session});
+    sessions.publish(batch);
+    require(router.worker_threads() == 2, "Crowded single map did not use the projection pool");
+    for (std::size_t i = 0; i < clients.size(); ++i) {
+      if (batch[i].error) std::rethrow_exception(batch[i].error);
+      auto& client = clients[i];
+      client.observe(batch[i].result);
+      client.receipt(client.tick);
+      const auto flowers = std::ranges::count_if(client.entities, [](const auto& entry) {
+        return entry.second.player;
+      });
+      require(static_cast<std::size_t>(flowers) == clients.size(),
+              "Concurrent observers lost a flower in the shared view");
+      if (step == 1) {
+        const auto* player = world.players().find_account(client.session.account());
+        require(player && player->attack, "Publication lost a queued pre-spawn input");
+      }
+    }
+  }
 }
 
 void player_face_visibility(const std::filesystem::path& path) {
@@ -3749,6 +3791,7 @@ void hide_other_petals(const std::filesystem::path& path) {
 int main() {
   try {
     TemporaryDirectory temporary;
+    crowded_map_publish(temporary.path / "crowded.sqlite");
     player_face_visibility(temporary.path / "faces.sqlite");
     abandon_and_reenter(temporary.path / "abandon.sqlite");
     sacrifice_consumption(temporary.path / "sacrifice.sqlite");

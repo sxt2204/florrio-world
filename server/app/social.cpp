@@ -791,34 +791,30 @@ LogicalSession::PendingProjection Sessions::project_guild_tags(
   if (cache.tick != tick || cache.revision != revision) {
     cache = {tick, revision, {}};
   }
-  std::set<std::uint32_t> visible;
-  for (const auto& [entity, value] : state.last_entities) {
-    if (value.kind != world::EntityKind::player) continue;
-    const auto identity = known_accounts_.find(value.owner);
-    const auto handle = state.wire_handles.find(entity);
-    if (identity == known_accounts_.end() || handle == state.wire_handles.end()) continue;
-    visible.insert(handle->second);
+  for (const auto& [owner, handle] : state.visible_flowers) {
     // Include absent guilds: crowded views otherwise repeat the same SQL read
     // once per observer. Membership writes invalidate this publish-tick cache.
-    auto tag_entry = cache.tags.find(identity->second);
+    auto tag_entry = cache.tags.find(owner);
     if (tag_entry == cache.tags.end()) {
+      const auto identity = known_accounts_.find(owner);
+      if (identity == known_accounts_.end()) continue;
       const auto profile = profiles.find(identity->second);
       std::string tag;
       if (profile == profiles.end()) tag = guests_.guild_tag(identity->second);
       else if (profile->second.guild) tag = profile->second.guild->tag;
-      tag_entry = cache.tags.emplace(identity->second, std::move(tag)).first;
+      tag_entry = cache.tags.emplace(owner, std::move(tag)).first;
     }
     const auto& tag = tag_entry->second;
-    const auto previous = state.guild_tag_projection.find(handle->second);
-    if ((previous != state.guild_tag_projection.end() && previous->second != tag) ||
-        (previous == state.guild_tag_projection.end() && !tag.empty())) {
-      // f1247 copies metadata+24 to appearance+48; f1554 formats it as [%.*s].
-      result.records.push_back(wire::SparseEntity(handle->second)
-          .cstring(wire::protocol::entity_field::name_metadata, tag).finish());
+    const auto previous = state.guild_tag_projection.find(handle);
+    if (previous == state.guild_tag_projection.end() ? tag.empty() : previous->second == tag) {
+      continue;
     }
-    state.guild_tag_projection[handle->second] = tag;
+    // f1247 copies metadata+24 to appearance+48; f1554 formats it as [%.*s].
+    result.records.push_back(wire::SparseEntity(handle)
+        .cstring(wire::protocol::entity_field::name_metadata, tag).finish());
+    if (tag.empty()) state.guild_tag_projection.erase(previous);
+    else state.guild_tag_projection[handle] = tag;
   }
-  std::erase_if(state.guild_tag_projection, [&](const auto& entry) { return !visible.contains(entry.first); });
   return result;
 }
 

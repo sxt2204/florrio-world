@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <iterator>
 #include <limits>
 
@@ -21,7 +22,8 @@ Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands));
 }
 
-void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& views) {
+void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& views,
+                         std::vector<Session*>& ready_inputs) {
   auto& frames = result.frames;
   std::size_t retained_records{};
   std::size_t retained_bytes{};
@@ -113,9 +115,9 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
   }
   if (state_->pending_input && state_->life.valid() &&
       state_->last_confirmed_tick >= state_->receipt_floor) {
-    world->enqueue_input(core::ConnectionId(state_->control_connection), state_->life,
-                         *state_->pending_input);
-    state_->pending_input.reset();
+    // Input is consumed by the next simulation step. Only the session thread
+    // writes the shared map queue, after all observers have finished reading.
+    ready_inputs.push_back(this);
   }
   struct FeedbackEvent {
     world::WorldEvent event;
@@ -622,11 +624,7 @@ void Sessions::publish(std::span<Publication> batch) {
     }
   }
   phases.profile_read += TimingWindow::Clock::now() - read_start;
-  struct Group {
-    PhaseDurations phases;
-    std::vector<Publication*> members;
-  };
-  std::map<world::WorldInstance*, Group> groups;
+  std::map<world::WorldInstance*, std::vector<Publication*>> groups;
   for (auto& item : batch) {
     if (item.error) {
       continue;
@@ -635,30 +633,59 @@ void Sessions::publish(std::span<Publication> batch) {
       bool needs_world{};
       item.result = item.session->tick_projection(profiles, needs_world);
       if (needs_world) {
-        groups[item.session->active_world()].members.push_back(&item);
+        groups[item.session->active_world()].push_back(&item);
       }
     } catch (...) {
       item.error = std::current_exception();
     }
   }
 
-  // A map's lazy interest grid and input queue have one owner. Connections
-  // on different maps share neither codec state nor projection caches.
+  // Keep small maps together. On crowded maps each job extends a read-only
+  // flower snapshot for a disjoint set of elected publishers.
+  struct ProjectionWork {
+    PhaseDurations phases;
+    std::vector<Session*> ready_inputs;
+  };
+  std::deque<ProjectionWork> work;
+  std::deque<PublishViews> map_views;
   std::vector<std::function<void()>> jobs;
-  for (auto& [world, group] : groups) {
-    jobs.emplace_back([world, &group] {
-      PublishViews views(*world);
-      for (auto* item : group.members) {
-        try {
-          item->session->tick_world(item->result, group.phases, views);
-        } catch (...) {
-          item->error = std::current_exception();
-        }
-      }
-    });
-  }
   {
     PhaseTimer timer{phases.world_projection};
+    constexpr std::size_t min_observers_per_job = 12;
+    const auto threads = router_ ? router_->simulation_threads() : 1;
+    for (auto& [world, members] : groups) {
+      const auto count = std::clamp(members.size() / min_observers_per_job, std::size_t{1}, threads);
+      auto& seed = map_views.emplace_back(*world);
+      if (count > 1) {
+        PhaseTimer prepare{phases.aoi};
+        try {
+          world->prepare_visibility();
+          for (const auto* member : members) {
+            const auto* player = world->players().find_account(member->session->account());
+            if (player && player->body.valid()) seed.find(player->body);
+          }
+        } catch (...) {
+          for (auto* member : members) member->error = std::current_exception();
+          continue;
+        }
+      }
+      for (std::size_t i = 0; i < count; ++i) {
+        const auto begin = members.size() * i / count;
+        const auto end = members.size() * (i + 1) / count;
+        const auto observers = std::span(members).subspan(begin, end - begin);
+        auto& job = work.emplace_back();
+        jobs.emplace_back([&seed, observers, &job] {
+          auto views = seed.for_worker();
+          for (auto* item : observers) {
+            try {
+              item->session->tick_world(item->result, job.phases, views, job.ready_inputs);
+            } catch (...) {
+              item->error = std::current_exception();
+            }
+          }
+        });
+      }
+    }
     if (router_) {
       router_->project(jobs);
     } else {
@@ -667,9 +694,15 @@ void Sessions::publish(std::span<Publication> batch) {
       }
     }
   }
-  for (const auto& [world, group] : groups) {
-    phases.aoi += group.phases.aoi;
-    phases.encoding += group.phases.encoding;
+  for (const auto& job : work) {
+    phases.aoi += job.phases.aoi;
+    phases.encoding += job.phases.encoding;
+    for (auto* session : job.ready_inputs) {
+      auto& state = *session->state_;
+      state.world->enqueue_input(core::ConnectionId(state.control_connection), state.life,
+                                 *state.pending_input);
+      state.pending_input.reset();
+    }
   }
   // Social state spans maps and references the newly allocated flower handles.
   for (auto& item : batch) {
