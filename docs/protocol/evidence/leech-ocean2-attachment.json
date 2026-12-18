@@ -1,0 +1,964 @@
+{
+  "schema": "world.leech-ocean2-attachment/1",
+  "recording": "data/local/recording/Ocean-2",
+  "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "eventsSha256": "8549b4988ba5cdb41d48b5c709812fcfcbfe7e3915bbc065c25857e80ed56188",
+  "method": [
+    "Inventory known, boundary-checked Leech full records on the main .65 connection.",
+    "Measure only body/previous-segment pairs with both full records in one snapshot.",
+    "Decode exact known handles on selected snapshots using checked sparse boundaries.",
+    "Head and flower geometry comes from the same snapshot; no cross-socket carry-forward.",
+    "Retain entity records only, with no authentication or whole WebSocket frames."
+  ],
+  "inventory": {
+    "heads": 30,
+    "bodies": 300
+  },
+  "bodyCenterDistanceOverRadius": {
+    "1": {
+      "samples": 40,
+      "minimum": 1.9998786478843915,
+      "median": 1.9999969038646643,
+      "maximum": 2.000154489272524,
+      "withinOnePercentOfTwo": 40
+    },
+    "2": {
+      "samples": 30,
+      "minimum": 1.2753968545794983,
+      "median": 1.999980943906876,
+      "maximum": 2.0000804673007955,
+      "withinOnePercentOfTwo": 28
+    },
+    "3": {
+      "samples": 60,
+      "minimum": 1.4578377444553985,
+      "median": 2.0000013185663525,
+      "maximum": 2.000103406267067,
+      "withinOnePercentOfTwo": 58
+    },
+    "4": {
+      "samples": 250,
+      "minimum": 1.634684652442164,
+      "median": 2.00000059551654,
+      "maximum": 2.000073007734579,
+      "withinOnePercentOfTwo": 249
+    },
+    "5": {
+      "samples": 29,
+      "minimum": 1.9999575465464963,
+      "median": 2.000009541298042,
+      "maximum": 2.000044738269153,
+      "withinOnePercentOfTwo": 29
+    }
+  },
+  "identities": [
+    {
+      "source": {
+        "sequence": 10392,
+        "connection": "page:36285.65",
+        "epoch": 1,
+        "tick": 521665,
+        "relativeMs": 96596,
+        "offset": 1005
+      },
+      "handle": 5673522,
+      "recordHex": "32925600056a5580000000009841ff00020c00940042460b800000e0135e47042c001e80000000000000000022030000000000",
+      "radius": 19.0,
+      "mob": {
+        "type": 34,
+        "rarity": 3,
+        "flags": 0
+      },
+      "owner": 32798,
+      "attachedSource": 0,
+      "segmentLeader": 0
+    }
+  ],
+  "samples": [
+    {
+      "name": "before-attachment",
+      "head": {
+        "source": {
+          "sequence": 41292,
+          "connection": "page:36285.65",
+          "epoch": 1,
+          "tick": 527380,
+          "relativeMs": 327090,
+          "offset": 388
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c0a32136aa8664603b60862470034ff13060001",
+        "fields": {
+          "11": 50,
+          "29": 14762.103515625,
+          "31": 57864.7109375,
+          "32": 65332,
+          "50": 6
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41292,
+          "connection": "page:36285.65",
+          "epoch": 1,
+          "tick": 527380,
+          "relativeMs": 327090,
+          "offset": 296
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600cc0fc90e1bb3674603ad0a624701",
+        "fields": {
+          "14": 201,
+          "29": 14828.7763671875,
+          "31": 57866.67578125
+        }
+      },
+      "centerDistance": 66.70179717546651,
+      "facingErrorRadians": -0.049019650402515325,
+      "bodyZeroHealthCount": 0,
+      "bodyRenderFlags": []
+    },
+    {
+      "name": "last-observed-alive",
+      "head": {
+        "source": {
+          "sequence": 41313,
+          "connection": "page:36285.66",
+          "epoch": 1,
+          "tick": 527381,
+          "relativeMs": 327276,
+          "offset": 1267
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c0a321389eb6646032204624700330113060001",
+        "fields": {
+          "11": 50,
+          "29": 14778.8837890625,
+          "31": 57860.1328125,
+          "32": 307,
+          "50": 6
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41313,
+          "connection": "page:36285.66",
+          "epoch": 1,
+          "tick": 527381,
+          "relativeMs": 327276,
+          "offset": 638
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600cc0fd200840206000d05006206000d05004805001106004105000d05003406000d05002f05006a06006a06006a06006a06006a06006a06006a06006a06000f05000c05010652b06746038a0a624701",
+        "fields": {
+          "14": 210,
+          "15": 260,
+          "22": {
+            "1": {
+              "type": 13,
+              "rarity": 5
+            },
+            "2": {
+              "type": 98,
+              "rarity": 6
+            },
+            "3": {
+              "type": 13,
+              "rarity": 5
+            },
+            "4": {
+              "type": 72,
+              "rarity": 5
+            },
+            "5": {
+              "type": 17,
+              "rarity": 6
+            },
+            "6": {
+              "type": 65,
+              "rarity": 5
+            },
+            "7": {
+              "type": 13,
+              "rarity": 5
+            },
+            "8": {
+              "type": 52,
+              "rarity": 6
+            },
+            "9": {
+              "type": 13,
+              "rarity": 5
+            },
+            "10": {
+              "type": 47,
+              "rarity": 5
+            },
+            "11": {
+              "type": 106,
+              "rarity": 6
+            },
+            "12": {
+              "type": 106,
+              "rarity": 6
+            },
+            "13": {
+              "type": 106,
+              "rarity": 6
+            },
+            "14": {
+              "type": 106,
+              "rarity": 6
+            },
+            "15": {
+              "type": 106,
+              "rarity": 6
+            },
+            "16": {
+              "type": 106,
+              "rarity": 6
+            },
+            "17": {
+              "type": 106,
+              "rarity": 6
+            },
+            "18": {
+              "type": 106,
+              "rarity": 6
+            },
+            "19": {
+              "type": 15,
+              "rarity": 5
+            },
+            "20": {
+              "type": 12,
+              "rarity": 5
+            }
+          },
+          "29": 14828.080078125,
+          "31": 57866.5390625
+        }
+      },
+      "centerDistance": 49.611640736661364,
+      "facingErrorRadians": -0.10005627125537019,
+      "bodyZeroHealthCount": 0,
+      "bodyRenderFlags": []
+    },
+    {
+      "name": "first-link-and-death",
+      "head": {
+        "source": {
+          "sequence": 41297,
+          "connection": "page:36285.67",
+          "epoch": 1,
+          "tick": 527382,
+          "relativeMs": 327154,
+          "offset": 1306
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c0a001001009e19674603d4fe6147001c0c13060024a30b460001",
+        "fields": {
+          "11": 0,
+          "28": 1,
+          "29": 14790.404296875,
+          "31": 57854.828125,
+          "32": 3100,
+          "50": 6,
+          "87": 4590499
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41297,
+          "connection": "page:36285.67",
+          "epoch": 1,
+          "tick": 527382,
+          "relativeMs": 327154,
+          "offset": 665
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600c4010af502d2008402040000484203000d05006206000d05004805001106004105000d05003406000d05002f05006a06006a06006a06006a06006a06006a06006a06006a06000f05000c050106e6c1674603b70b624701",
+        "fields": {
+          "11": 245,
+          "14": 210,
+          "15": 260,
+          "20": 50.0,
+          "22": {
+            "1": {
+              "type": 13,
+              "rarity": 5
+            },
+            "2": {
+              "type": 98,
+              "rarity": 6
+            },
+            "3": {
+              "type": 13,
+              "rarity": 5
+            },
+            "4": {
+              "type": 72,
+              "rarity": 5
+            },
+            "5": {
+              "type": 17,
+              "rarity": 6
+            },
+            "6": {
+              "type": 65,
+              "rarity": 5
+            },
+            "7": {
+              "type": 13,
+              "rarity": 5
+            },
+            "8": {
+              "type": 52,
+              "rarity": 6
+            },
+            "9": {
+              "type": 13,
+              "rarity": 5
+            },
+            "10": {
+              "type": 47,
+              "rarity": 5
+            },
+            "11": {
+              "type": 106,
+              "rarity": 6
+            },
+            "12": {
+              "type": 106,
+              "rarity": 6
+            },
+            "13": {
+              "type": 106,
+              "rarity": 6
+            },
+            "14": {
+              "type": 106,
+              "rarity": 6
+            },
+            "15": {
+              "type": 106,
+              "rarity": 6
+            },
+            "16": {
+              "type": 106,
+              "rarity": 6
+            },
+            "17": {
+              "type": 106,
+              "rarity": 6
+            },
+            "18": {
+              "type": 106,
+              "rarity": 6
+            },
+            "19": {
+              "type": 15,
+              "rarity": 5
+            },
+            "20": {
+              "type": 12,
+              "rarity": 5
+            }
+          },
+          "29": 14832.474609375,
+          "31": 57867.71484375
+        }
+      },
+      "centerDistance": 43.99975811284941,
+      "facingErrorRadians": -3.0412814148061962e-05,
+      "bodyZeroHealthCount": 10,
+      "bodyRenderFlags": [
+        1
+      ]
+    },
+    {
+      "name": "link-on-fourth-socket",
+      "head": {
+        "source": {
+          "sequence": 41319,
+          "connection": "page:36285.68",
+          "epoch": 1,
+          "tick": 527383,
+          "relativeMs": 327288,
+          "offset": 1308
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c0a00100100b35a6746038aff614700bd0f13000024a30b460001",
+        "fields": {
+          "11": 0,
+          "28": 1,
+          "29": 14806.6748046875,
+          "31": 57855.5390625,
+          "32": 4029,
+          "50": 0,
+          "87": 4590499
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41319,
+          "connection": "page:36285.68",
+          "epoch": 1,
+          "tick": 527383,
+          "relativeMs": 327288,
+          "offset": 666
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600c4010af502cf008402040000484203000d05006206000d05004805001106004105000d05003406000d05002f05006a06006a06006a06006a06006a06006a06006a06006a06000f05000c050106bbfd6746031e10624701",
+        "fields": {
+          "11": 245,
+          "14": 207,
+          "15": 260,
+          "20": 50.0,
+          "22": {
+            "1": {
+              "type": 13,
+              "rarity": 5
+            },
+            "2": {
+              "type": 98,
+              "rarity": 6
+            },
+            "3": {
+              "type": 13,
+              "rarity": 5
+            },
+            "4": {
+              "type": 72,
+              "rarity": 5
+            },
+            "5": {
+              "type": 17,
+              "rarity": 6
+            },
+            "6": {
+              "type": 65,
+              "rarity": 5
+            },
+            "7": {
+              "type": 13,
+              "rarity": 5
+            },
+            "8": {
+              "type": 52,
+              "rarity": 6
+            },
+            "9": {
+              "type": 13,
+              "rarity": 5
+            },
+            "10": {
+              "type": 47,
+              "rarity": 5
+            },
+            "11": {
+              "type": 106,
+              "rarity": 6
+            },
+            "12": {
+              "type": 106,
+              "rarity": 6
+            },
+            "13": {
+              "type": 106,
+              "rarity": 6
+            },
+            "14": {
+              "type": 106,
+              "rarity": 6
+            },
+            "15": {
+              "type": 106,
+              "rarity": 6
+            },
+            "16": {
+              "type": 106,
+              "rarity": 6
+            },
+            "17": {
+              "type": 106,
+              "rarity": 6
+            },
+            "18": {
+              "type": 106,
+              "rarity": 6
+            },
+            "19": {
+              "type": 15,
+              "rarity": 5
+            },
+            "20": {
+              "type": 12,
+              "rarity": 5
+            }
+          },
+          "29": 14847.4326171875,
+          "31": 57872.1171875
+        }
+      },
+      "centerDistance": 44.000380774497636,
+      "facingErrorRadians": -3.380163104699241e-05,
+      "bodyZeroHealthCount": 10,
+      "bodyRenderFlags": [
+        1
+      ]
+    },
+    {
+      "name": "link-on-fifth-socket",
+      "head": {
+        "source": {
+          "sequence": 41306,
+          "connection": "page:36285.69",
+          "epoch": 1,
+          "tick": 527384,
+          "relativeMs": 327264,
+          "offset": 1308
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c0a00100100588c674603e200624700d61113000024a30b460001",
+        "fields": {
+          "11": 0,
+          "28": 1,
+          "29": 14819.0859375,
+          "31": 57856.8828125,
+          "32": 4566,
+          "50": 0,
+          "87": 4590499
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41306,
+          "connection": "page:36285.69",
+          "epoch": 1,
+          "tick": 527384,
+          "relativeMs": 327264,
+          "offset": 666
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600c4010af50264008402040000484203000d05006206000d05004805001106004105000d05003406000d05002f05006a06006a06006a06006a06006a06006a06006a06006a06000f05000c050106be2b6846038a13624701",
+        "fields": {
+          "11": 245,
+          "14": 100,
+          "15": 260,
+          "20": 50.0,
+          "22": {
+            "1": {
+              "type": 13,
+              "rarity": 5
+            },
+            "2": {
+              "type": 98,
+              "rarity": 6
+            },
+            "3": {
+              "type": 13,
+              "rarity": 5
+            },
+            "4": {
+              "type": 72,
+              "rarity": 5
+            },
+            "5": {
+              "type": 17,
+              "rarity": 6
+            },
+            "6": {
+              "type": 65,
+              "rarity": 5
+            },
+            "7": {
+              "type": 13,
+              "rarity": 5
+            },
+            "8": {
+              "type": 52,
+              "rarity": 6
+            },
+            "9": {
+              "type": 13,
+              "rarity": 5
+            },
+            "10": {
+              "type": 47,
+              "rarity": 5
+            },
+            "11": {
+              "type": 106,
+              "rarity": 6
+            },
+            "12": {
+              "type": 106,
+              "rarity": 6
+            },
+            "13": {
+              "type": 106,
+              "rarity": 6
+            },
+            "14": {
+              "type": 106,
+              "rarity": 6
+            },
+            "15": {
+              "type": 106,
+              "rarity": 6
+            },
+            "16": {
+              "type": 106,
+              "rarity": 6
+            },
+            "17": {
+              "type": 106,
+              "rarity": 6
+            },
+            "18": {
+              "type": 106,
+              "rarity": 6
+            },
+            "19": {
+              "type": 15,
+              "rarity": 5
+            },
+            "20": {
+              "type": 12,
+              "rarity": 5
+            }
+          },
+          "29": 14858.935546875,
+          "31": 57875.5390625
+        }
+      },
+      "centerDistance": 44.000534444510876,
+      "facingErrorRadians": -9.825514280686898e-05,
+      "bodyZeroHealthCount": 10,
+      "bodyRenderFlags": [
+        1
+      ]
+    },
+    {
+      "name": "link-on-first-socket",
+      "head": {
+        "source": {
+          "sequence": 41322,
+          "connection": "page:36285.65",
+          "epoch": 1,
+          "tick": 527385,
+          "relativeMs": 327293,
+          "offset": 1297
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c0a0010010005b06746033102624700191313000024a30b460001",
+        "fields": {
+          "11": 0,
+          "28": 1,
+          "29": 14828.0048828125,
+          "31": 57858.19140625,
+          "32": 4889,
+          "50": 0,
+          "87": 4590499
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41322,
+          "connection": "page:36285.65",
+          "epoch": 1,
+          "tick": 527385,
+          "relativeMs": 327293,
+          "offset": 655
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600c4010af50263008402040000484203000d05006206000d05004805001106004105000d05003406000d05002f05006a06006a06006a06006a06006a06006a06006a06006a06000f05000c050106084d6846031216624701",
+        "fields": {
+          "11": 245,
+          "14": 99,
+          "15": 260,
+          "20": 50.0,
+          "22": {
+            "1": {
+              "type": 13,
+              "rarity": 5
+            },
+            "2": {
+              "type": 98,
+              "rarity": 6
+            },
+            "3": {
+              "type": 13,
+              "rarity": 5
+            },
+            "4": {
+              "type": 72,
+              "rarity": 5
+            },
+            "5": {
+              "type": 17,
+              "rarity": 6
+            },
+            "6": {
+              "type": 65,
+              "rarity": 5
+            },
+            "7": {
+              "type": 13,
+              "rarity": 5
+            },
+            "8": {
+              "type": 52,
+              "rarity": 6
+            },
+            "9": {
+              "type": 13,
+              "rarity": 5
+            },
+            "10": {
+              "type": 47,
+              "rarity": 5
+            },
+            "11": {
+              "type": 106,
+              "rarity": 6
+            },
+            "12": {
+              "type": 106,
+              "rarity": 6
+            },
+            "13": {
+              "type": 106,
+              "rarity": 6
+            },
+            "14": {
+              "type": 106,
+              "rarity": 6
+            },
+            "15": {
+              "type": 106,
+              "rarity": 6
+            },
+            "16": {
+              "type": 106,
+              "rarity": 6
+            },
+            "17": {
+              "type": 106,
+              "rarity": 6
+            },
+            "18": {
+              "type": 106,
+              "rarity": 6
+            },
+            "19": {
+              "type": 15,
+              "rarity": 5
+            },
+            "20": {
+              "type": 12,
+              "rarity": 5
+            }
+          },
+          "29": 14867.2578125,
+          "31": 57878.0703125
+        }
+      },
+      "centerDistance": 43.99958412017218,
+      "facingErrorRadians": -5.2276844384580023e-05,
+      "bodyZeroHealthCount": 10,
+      "bodyRenderFlags": [
+        1
+      ]
+    },
+    {
+      "name": "link-on-second-socket",
+      "head": {
+        "source": {
+          "sequence": 41383,
+          "connection": "page:36285.66",
+          "epoch": 1,
+          "tick": 527386,
+          "relativeMs": 327760,
+          "offset": 655
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c0a001001009ac96746034903624700e51313000024a30b460001",
+        "fields": {
+          "11": 0,
+          "28": 1,
+          "29": 14834.400390625,
+          "31": 57859.28515625,
+          "32": 5093,
+          "50": 0,
+          "87": 4590499
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41383,
+          "connection": "page:36285.66",
+          "epoch": 1,
+          "tick": 527386,
+          "relativeMs": 327760,
+          "offset": 405
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600c4010af5025b0700004842080865684603ee17624701",
+        "fields": {
+          "11": 245,
+          "14": 91,
+          "20": 50.0,
+          "29": 14873.2578125,
+          "31": 57879.9296875
+        }
+      },
+      "centerDistance": 44.00108981950282,
+      "facingErrorRadians": -7.931638239211392e-05,
+      "bodyZeroHealthCount": 10,
+      "bodyRenderFlags": [
+        1
+      ]
+    },
+    {
+      "name": "post-death-following",
+      "head": {
+        "source": {
+          "sequence": 41394,
+          "connection": "page:36285.65",
+          "epoch": 1,
+          "tick": 527400,
+          "relativeMs": 327813,
+          "offset": 498
+        },
+        "handle": 5673522,
+        "recordHex": "329256004c1c809a684603c00b624700acfe01",
+        "fields": {
+          "29": 14886.625,
+          "31": 57867.75,
+          "32": 65196
+        }
+      },
+      "flower": {
+        "source": {
+          "sequence": 41394,
+          "connection": "page:36285.65",
+          "epoch": 1,
+          "tick": 527400,
+          "relativeMs": 327813,
+          "offset": 299
+        },
+        "handle": 4590499,
+        "recordHex": "a30b4600cc0fed000006006a06006a06006a06006a06006a06006a06006a06006a06000f05000c05000d05006206000d05004805001106004105000d05003406000d05002f050106684a694603530a624701",
+        "fields": {
+          "14": 237,
+          "15": 0,
+          "22": {
+            "1": {
+              "type": 106,
+              "rarity": 6
+            },
+            "2": {
+              "type": 106,
+              "rarity": 6
+            },
+            "3": {
+              "type": 106,
+              "rarity": 6
+            },
+            "4": {
+              "type": 106,
+              "rarity": 6
+            },
+            "5": {
+              "type": 106,
+              "rarity": 6
+            },
+            "6": {
+              "type": 106,
+              "rarity": 6
+            },
+            "7": {
+              "type": 106,
+              "rarity": 6
+            },
+            "8": {
+              "type": 106,
+              "rarity": 6
+            },
+            "9": {
+              "type": 15,
+              "rarity": 5
+            },
+            "10": {
+              "type": 12,
+              "rarity": 5
+            },
+            "11": {
+              "type": 13,
+              "rarity": 5
+            },
+            "12": {
+              "type": 98,
+              "rarity": 6
+            },
+            "13": {
+              "type": 13,
+              "rarity": 5
+            },
+            "14": {
+              "type": 72,
+              "rarity": 5
+            },
+            "15": {
+              "type": 17,
+              "rarity": 6
+            },
+            "16": {
+              "type": 65,
+              "rarity": 5
+            },
+            "17": {
+              "type": 13,
+              "rarity": 5
+            },
+            "18": {
+              "type": 52,
+              "rarity": 6
+            },
+            "19": {
+              "type": 13,
+              "rarity": 5
+            },
+            "20": {
+              "type": 47,
+              "rarity": 5
+            }
+          },
+          "29": 14930.6015625,
+          "31": 57866.32421875
+        }
+      },
+      "centerDistance": 43.9996693338627,
+      "facingErrorRadians": -0.00018705522547524112,
+      "bodyZeroHealthCount": 0,
+      "bodyRenderFlags": []
+    }
+  ],
+  "interpretation": [
+    "Normal body/previous-segment center distance is two equal segment radii.",
+    "The Epic head has radius19. Its field87 changes from zero to flower4590499.",
+    "Linked head/flower center distance is 44 (19+25), and head facing follows the link.",
+    "No attached_source44 or owner43 changes occur in the selected link updates.",
+    "The original f6380 line walk stops before non-Leech descriptors, so the flower is a link target but not another body-polyline vertex."
+  ],
+  "limitations": [
+    "The first observed head link coincides with whole-chain health0/render_flags1.",
+    "This establishes the native reference and post-contact geometry, not an isolated live attachment trigger, exact threshold, first lifesteal phase, or escape rule.",
+    "A few full pairs are compressed below two radii; this is not a rigid-distance proof.",
+    "The five sockets report distinct ticks and are not assumed to be duplicate frames.",
+    "Sparse/full scans with known schemas are not a complete sequential world replay.",
+    "f6380 semantics are static WAT observations, not a native runtime execution trace."
+  ]
+}

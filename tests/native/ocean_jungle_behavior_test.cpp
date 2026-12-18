@@ -221,6 +221,141 @@ void leech_tail_web_and_lightning_chain() {
   }
 }
 
+void leech_attachment_and_lifesteal() {
+  auto world = make_world();
+  const auto flower = player(*world).body;
+  world->profile(flower)->damage = world->profile(flower)->armor = 0;
+  const auto head = world->spawn_mob_from_catalog(w::Mob::leech, w::Rarity::common,
+                                                 center(*world) + core::Vec2{-80, 0});
+  for (const auto& view : world->visible_entities()) {
+    if (view.id == head || view.mob == w::Mob::leech_body) {
+      world->profile(view.id)->damage = 0;
+      world->profile(view.id)->armor = 1e9;
+    }
+  }
+  world->profile(head)->health = 50;
+  world->step(.1);
+  check(world->view(head).has_value(), "the attachment fixture leaves its Leech alive");
+  if (!world->view(head)) return;
+  check(world->view(head)->segment_leader == flower,
+        "Leech attaches on arrival without overshooting the flower");
+  check(near((world->bodies().find(head)->position - center(*world)).length(), 35),
+        "an attached Common Leech remains at the sum of head and flower radii");
+  check(!world->view(head)->projectile_attached,
+        "Leech uses the native predecessor link, not a projectile-local transform");
+  const auto attached_at = world->elapsed();
+  const auto cursor = world->event_cursor();
+  steps(*world, 5, .6);
+  check(world->profile(head) != nullptr, "the lifesteal fixture leaves its Leech alive");
+  if (!world->profile(head)) return;
+  std::size_t drains{}, heals{};
+  for (const auto& event : world->events()) {
+    if (event.sequence <= cursor || event.cause != "lifesteal") continue;
+    if (event.entity == flower && event.value < 0) {
+      ++drains;
+      check(near(event.value, -7), "Common Leech drains its catalog lifesteal, not body damage");
+    }
+    if (event.entity == head && event.value > 0) ++heals;
+  }
+  check(drains == 3 && heals == 3 && near(world->profile(head)->health, 71),
+        "Leech lifesteal heals the shared pool once per second without coarse-step timer drift");
+  check(world->elapsed() >= attached_at + 3 - 1e-9, "lifesteal fixture spans three seconds");
+
+  const auto old_head = world->bodies().find(head)->position;
+  world->bodies().find(flower)->position += core::Vec2{300, 400};
+  world->profile(head)->knockback = {-1000, 0};
+  world->step(.05);
+  const auto toward_flower =
+      core::normalized_or(center(*world) - old_head, {1, 0}, 1e-9);
+  const auto* head_body = world->bodies().find(head);
+  check(world->view(head)->segment_leader == flower &&
+            near((head_body->position - center(*world)).length(), 35),
+        "a fast-moving victim and knockback cannot break an established Leech attachment");
+  check(head_body->facing.dot(toward_flower) > .99,
+        "the attached head faces its moving victim instead of retaining a fixed world-angle offset");
+  for (const auto& view : world->visible_entities()) {
+    if (view.mob != w::Mob::leech_body) continue;
+    const auto* previous = world->bodies().find(view.segment_leader);
+    check(previous && near((view.position - previous->position).length(), 20, .01),
+          "the ten native body links stay connected when the attached flower moves quickly");
+  }
+  world->enqueue_kill(player(*world).life);
+  world->step(.05);
+  check(!world->view(head)->segment_leader.valid(),
+        "Leech clears its native attachment when the victim dies");
+}
+
+void leech_attaches_to_large_ally() {
+  auto world = make_world();
+  const auto ally = world->spawn_entity(w::EntityKind::mob, "large ally",
+      center(*world) + core::Vec2{1000, 0}, 90, 10000, player(*world).account, player(*world).life);
+  world->profile(ally)->mob = w::Mob::rock;
+  const auto head = world->spawn_mob_from_catalog(w::Mob::leech, w::Rarity::common,
+      world->bodies().find(ally)->position + core::Vec2{-145, 0});
+  for (const auto& view : world->visible_entities()) {
+    if (view.id == head || view.mob == w::Mob::leech_body) world->profile(view.id)->damage = 0;
+  }
+  world->step(.1);
+  check(world->view(head).has_value(), "the ally attachment fixture leaves its Leech alive");
+  if (!world->view(head)) return;
+  check(world->view(head)->segment_leader == ally &&
+            near((world->bodies().find(head)->position -
+                  world->bodies().find(ally)->position).length(), 100),
+        "Leech attachment uses its actual friendly-unit victim's radius, not player radius");
+  world->erase_entity(ally);
+  world->step(.05);
+  check(world->view(head)->segment_leader != ally,
+        "erasing an attached ally cannot leave a stale native predecessor reference");
+}
+
+void leech_aggro_and_chase() {
+  // Size scaling outside the observed Unusual boundary is a reconstruction fit.
+  for (const auto rarity : {w::Rarity::common, w::Rarity::unusual, w::Rarity::rare,
+                             w::Rarity::epic, w::Rarity::legendary, w::Rarity::mythic}) {
+    auto world = make_world();
+    const auto flower = player(*world).body;
+    world->bodies().find(flower)->position = {600, 3000};
+    const auto head = world->spawn_mob_from_catalog(w::Mob::leech, rarity, {5600, 3000});
+    auto* value = world->profile(head);
+    value->status.slow_factor = 0;
+    value->status.slow_until = 100;
+    const double radius = value->radius * 100;
+    world->bodies().find(head)->position = center(*world) + core::Vec2{radius + 1, 0};
+    steps(*world, 8, .01);
+    check(world->view(head)->mob_state == 0,
+          "Leech does not acquire a flower outside its size-scaled warning range");
+    world->bodies().find(head)->position = center(*world) + core::Vec2{radius - 1, 0};
+    steps(*world, 8, .01);
+    check(world->view(head)->mob_state == 1,
+          "every Leech rarity uses its calibrated warning range instead of generic550");
+    value->status.slow_until = 0;
+    const auto before = world->bodies().find(head)->position;
+    world->step(.1);
+    const auto* body = world->bodies().find(head);
+    check(near((body->position - before).length(), 62.5, .01) && body->facing.x < -.99,
+          "an alerted Leech chases its target at625 units per second");
+  }
+
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::poo, w::Rarity::ultra};
+  auto world = make_world(loadout);
+  steps(*world, 80);
+  check(world->player_stats(player(*world).life).aggro_multiplier < .14,
+        "the Leech warning-range fixture has its live Ultra Poo");
+  const auto head = world->spawn_mob_from_catalog(w::Mob::leech, w::Rarity::epic,
+                                                 center(*world) + core::Vec2{500, 0});
+  world->profile(head)->status.slow_factor = 0;
+  world->profile(head)->status.slow_until = 100;
+  steps(*world, 8, .01);
+  check(world->view(head)->mob_state == 0, "Ultra Poo reduces the Leech's acquisition range");
+  for (const auto& view : world->visible_entities()) {
+    if (view.petal == w::Petal::poo) world->profile(view.id)->health = 0;
+  }
+  steps(*world, 8, .01);
+  check(world->view(head)->mob_state == 1,
+        "destroying Poo exposes a nearby flower to Leech warning and pursuit");
+}
+
 void shell_shield_provocation_and_pearls() {
   auto world = make_world();
   const auto shell = world->spawn_mob_from_catalog(w::Mob::shell, w::Rarity::common,
@@ -984,6 +1119,9 @@ void rubber_collision_bonus_survives_breakage() {
 int main() {
   leech_shared_health_and_status();
   leech_tail_web_and_lightning_chain();
+  leech_attachment_and_lifesteal();
+  leech_attaches_to_large_ally();
+  leech_aggro_and_chase();
   shell_shield_provocation_and_pearls();
   shell_regeneration_and_dash_decay();
   starfish_defensive_latch();

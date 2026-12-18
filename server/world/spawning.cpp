@@ -647,11 +647,11 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
     }
     if (behavior_value.segment_body != Mob::none && behavior_value.segment_count > 1) {
       core::EntityId leader = entity;
-      // Centipedes overlap by 1/11 of the sum of adjacent radii. This
-      // gives 70 units for a Common pair and varies by link in Hel.
-      const bool linked =
+      // Leech links meet at 2r; Centipedes overlap by 1/11 of both radii.
+      const bool centipede =
           kind == Mob::centipede || kind == Mob::centipede_evil ||
           kind == Mob::centipede_desert || kind == Mob::centipede_hel;
+      const bool linked = centipede || kind == Mob::leech;
       auto previous = position;
       double previous_radius = radius;
       core::Vec2 direction{-1, 0};
@@ -661,7 +661,8 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
       for (int part = 1; part < behavior_value.segment_count; ++part) {
         const double segment_radius =
             kind == Mob::centipede_hel ? sample_mob_radius(kind, rarity) : radius;
-        const double spacing = linked ? (previous_radius + segment_radius) / 1.1 : radius * 2 + 0.01;
+        const double spacing = centipede ? (previous_radius + segment_radius) / 1.1
+                                        : previous_radius + segment_radius;
         std::optional<core::Vec2> segment_position;
         if (linked) {
           // Bend around walls and other bodies before falling back to a

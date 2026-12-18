@@ -253,6 +253,34 @@ try {
   report.phases.push({ name: 'native-mound-return', ...returned, authoritative: await state() });
   assert.equal(returned.world.regionCount, 1, 'Mound return must replace the private region');
   await page.screenshot({ path: path.join(output, 'original-mound-return.png') });
+  await post('fixture?name=recorded-leech');
+  await step(8);
+  for (let attempt = 0; attempt < 8; ++attempt) {
+    const value = await scene();
+    const linked = await readSegments(page, value.entities);
+    const flower = value.entities.find(entity => entity.player);
+    if (linked.find(entity => entity.mob.type === 34)?.segment.leader === flower?.handle) break;
+    await step(2);
+  }
+  const attached = await until(async () => {
+    const value = await scene();
+    const linked = await readSegments(page, value.entities);
+    const head = linked.find(entity => entity.mob.type === 34);
+    const flower = value.entities.find(entity => entity.player);
+    return { value, linked, head, flower };
+  }, value => value.head?.segment.leader === value.flower?.handle,
+  'live Leech attaches through native predecessor field87');
+  assert.equal(attached.linked.filter(entity => entity.mob.type === 35).length, 10,
+    'Attached Leech retains all ten native body segments');
+  const attachedDistance = Math.hypot(attached.head.worldTransform.x - attached.flower.worldTransform.x,
+    attached.head.worldTransform.y - attached.flower.worldTransform.y);
+  assert.ok(Math.abs(attachedDistance - attached.head.radius - attached.flower.radius) < 0.1,
+    'Attached Leech head touches the flower at the sum of their radii');
+  const attachedCanvas = await readNativeCanvasProbe(page);
+  report.phases.push({ name: 'live-native-leech-attachment', scene: attached.value,
+    segments: attached.linked, canvas: attachedCanvas });
+  report.attachedDrawEvidence = assertNativeDraws(attached.value, attached.linked, attachedCanvas);
+  await page.screenshot({ path: path.join(output, 'original-leech-attached.png') });
   assert.deepEqual(observed.errors, [], 'Original client runs without errors');
   assert.deepEqual(observed.external, [], 'Native rendering stays on the local test host');
   const events = await page.evaluate(() => window.__worldProbe.events.filter(event =>

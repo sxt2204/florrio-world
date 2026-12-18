@@ -148,7 +148,7 @@ void WorldInstance::enqueue_fixture(std::string name) {
   if (name != "default" && name != "empty" && name != "arena" && name != "target" &&
       name != "orbit" && name != "death" && name != "drop" && name != "wall" &&
       name != "flower-mobs" && name != "recorded-native" && name != "recorded-dandelion" &&
-      name != "recorded-ocean-jungle" && name != "termite-mound" &&
+      name != "recorded-ocean-jungle" && name != "recorded-leech" && name != "termite-mound" &&
       name != "recorded-sewers-battery" && name != "recorded-dandelion-death" &&
       name != "recorded-poison-contact" && name != "recorded-worm" && name != "disabled-petals" &&
       name != "target-dummy" && name != "lightning-contact" && name != "bandage-undead" &&

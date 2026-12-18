@@ -191,6 +191,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
   }
   if (!target && brain.target.valid()) {
     brain.target = {};
+    brain.attached = {};
     brain.aggro = false;
     brain.provoked = false;
     brain.fled = false;
@@ -236,7 +237,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
   }
   // A placed Honey has its own health and becomes the preferred target;
   // passive and neutral mobs do not need their ordinary aggression gate.
-  if (accepts_honey && !candidates.honey_targets.empty() &&
+  if (accepts_honey && !brain.attached.valid() && !candidates.honey_targets.empty() &&
       (target ? profile(brain.target)->petal != Petal::honey
               : pyramid_illuminated(body->position, mob.radius))) {
     double best = std::numeric_limits<double>::infinity();

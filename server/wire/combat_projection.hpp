@@ -188,7 +188,7 @@ inline std::vector<std::uint8_t> mob_state_delta(std::uint32_t handle, std::uint
 }
 
 // segment_leader links the native body segment to its preceding segment.
-// Leech/Centipede heads link to zero; each body links to the preceding segment.
+// Free heads link to zero; an attached Leech head links to its victim.
 inline std::vector<std::uint8_t> segment_leader_delta(std::uint32_t handle,
                                                     std::uint32_t leader_handle = 0) {
   if (!handle || handle == leader_handle)

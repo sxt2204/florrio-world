@@ -51,7 +51,7 @@ Ocean 使用历史 client build `b7216fcfdce20df7d438dec9bec4a7284e66f6f3`；Oce
 | Starfish mob | 追击约312.5；防御退走约125；空闲无主动游走 | 半血以下防御并锁存至满血；失去目标仍可回血；2026-12-15 按服务器时钟校准为约1/3 maxHP/s，补偿旧客户端的状态旋转 | 精确 Dandelion 层数及 Super+ 抗性；见[后续校准](starfish-calibration.md) |
 | Crab | 闲游上包络约87.5；接近/环绕约350；冲刺约825–850 | 环绕/可换向；冲刺锁定当时朝向，约837.5本地速度；不逐帧转向目标 | 完整预备/持续/冷却、环绕半径与换向分布 |
 | Jellyfish | 闲游上包络约87.5；追击约125 | 接近后保持距离；身体电伤与主动连锁分开；两者都绕过物理甲/闪避，可由Rubber吸收 | 链周期、搜索半径、理想保持距离、Super禁用波 |
-| Leech | 闲游约250；追击约625 | 头+10身，共血共状态；贴附后每秒结算catalog lifesteal；整链只奖励一次 | 贴附距离/相对位置/脱离规则、第一跳相位 |
+| Leech | 闲游约250；追击约625 | 头+10身，共血共状态；头到达目标表面后用field87连接目标，十身按2r跟随；贴附后每秒结算catalog lifesteal；整链只奖励一次 | 活体触发与脱离规则、第一跳相位 |
 | Mantis | 追行约300；pea约600 | 顺序三连：当前点、正向预测、反向预测；约1/3s弹间隔、10/3s首发周期为记录拟合；保持距离 | 精确tick常量、预测时长、保持/开火距离 |
 | Wasp | 追行约300；missile约600 | 后置导弹转身释放、后坐力、曲线飞行；Epic起预测；E/L/M周期本地拟合1.4/1.2/1.0s | C/U/R精确周期；弹道幅频/相位、recoil/前摇、保持距离 |
 | Leafbug | 自由追行约300 | 中立、高甲，受激怒后追到目标或自己死亡 | 无Poo裸警戒值 |
@@ -77,7 +77,9 @@ Ocean 开头的 Rock、Ladybug、Bee、Baby/Worker Ant、Garden Centipede，以�
 | U Crab | 780.1 → 742.2；753.4 → 719.3 | 780，宽区间内的暂定值 |
 | R Crab | 973.3 → 944.5 | 975，受采样相位影响的暂定近似 |
 | U Leech | 1188.7 → 1163.1 | 1200，暂定近似 |
-| L Leech | 启动点约1838 / 2082 | 只有启动点，不能构成闭区间或推全档公式 |
+| L Leech | 启动点约1838 / 2082 | 只有启动点，不能构成闭区间 |
+
+Leech暂用警戒拟合为`100 × headRadius`（C/U/R/E/L/M分别1000/1200/1500/1900/3000/5000）；这与U边界及更大稀有度的启动距离相容，但不是闭区间测量，也不是官方全档公式。Super以上无直接边界样本。Leech录像审计见[Ocean-2证据](evidence/leech-ocean2-attachment.json)：有五个socket记录field87指向花朵、中心距为头半径+花朵半径、朝向随目标改变；首次观察到链接时整链同时为死亡状态，所以不能把它当作独立活体吸附时序证据。
 
 Jungle 与 Ocean-2 的旅行装有 **Ultra Poo**：原客户端减少比例 `0.86651611328125`，剩余倍率为 **0.13348388671875**。Poo被毁/重装、攻击花瓣远程挑衅、其他flower/友军、怪体积、索敌扫描相位和高速Bubble旅行都影响启动点。Antennae只改变视野，不能当警戒加成。
 
@@ -158,9 +160,11 @@ Oracle raw中的`invulnerable`先前被merge白名单丢掉。现保留该属性
 
 原生投影在 [combat_projection.hpp](../../server/wire/combat_projection.hpp)、[session.cpp](../../server/app/session.cpp)；录像解码在 [entities.py](../../tools/recording/entities.py)。新增真实字节夹具包括Jungle pea/挂载与释放的Wasp、Ocean-2 Pearl/Leech，不保留认证消息。
 
+Leech修复使用原有field87 predecessor显示组件：头部链接目标时，原客户端的Leech路径仍在花朵之前终止；十个身体按前节各隔两倍半径。开发fixture `recorded-leech` 通过正常WebSocket观察活体追击后的连接和原生双颚/线条，不改写Wasm或添加客户端绘图。
+
 新增/扩展回归：
 
-- [ocean_jungle_behavior_test.cpp](../../tests/native/ocean_jungle_behavior_test.cpp)：Leech共享HP/毒积分/奖励、尾节Web与Lightning、多节链伤害，Shell盾与Pearl，Starfish防御锁存，Jelly/Rubber电伤，Bur/Mantis减甲，移动目标Mantis两轮顺序三连、Common/Epic Wasp挂载释放与预测、Bubble死亡力、毁坏Rubber碰撞加成。
+- [ocean_jungle_behavior_test.cpp](../../tests/native/ocean_jungle_behavior_test.cpp)：Leech共享HP/毒积分/奖励、尾节Web与Lightning、多节链伤害、表面吸附/共血吸血/移动目标跟随、稀有度警戒和Poo触发，Shell盾与Pearl，Starfish防御锁存，Jelly/Rubber电伤，Bur/Mantis减甲，移动目标Mantis两轮顺序三连、Common/Epic Wasp挂载释放与预测、Bubble死亡力、毁坏Rubber碰撞加成。
 - [behavior_test.cpp](../../tests/native/behavior_test.cpp)：Oracle真实接触/毒/地面Web/连锁/外推免疫且自主漂移，双玩家蜈蚣断链改追击杀者。
 - [petal_recording_test.cpp](../../tests/native/petal_recording_test.cpp)：Starfish75%边界及毁坏重装治疗，Root跨Reload天赋的两秒边界。
 - [wire_test.cpp](../../tests/native/wire_test.cpp)、[world_session_test.cpp](../../tests/native/world_session_test.cpp)、[versions_test.py](../../tests/recording/versions_test.py)：原生type6/7/8、attachment44、segment87固定u32及真实记录边界。
@@ -189,7 +193,7 @@ Oracle raw中的`invulnerable`先前被merge白名单丢掉。现保留该属性
 2. **主要移动/攻击类型：已回答；精确动力学：部分回答。** 有清晰速度平台、三连/挂载/脉冲/持续冲刺区别；Crab全周期、Wasp曲线幅频、预测/recoil、mob保持距离仍近似。
 3. **Shell：部分回答。** 盾与Pearl实体已有实帧闭环；回盾延迟、Pearl周期/寿命/数量，以及Super发射回收未恢复。旧/新版冲刺周期差异原样保留。
 4. **Starfish治疗：状态机已回答，速率差异未解决。** 未用不完整debuff覆盖wiki40%/s，也不强称所有rarity固定5或6颗Dandelion全抑。
-5. **Leech：拓扑/共血/每秒lifesteal已回答；附着几何及首跳相位未解决。** 外部身体推力较小的具体比例仍本地。
+5. **Leech：拓扑/共血/表面附着几何/每秒lifesteal已回答；活体录制触发、脱离和首跳相位未解决。** 警戒100×半径是有边界支持的本地跨档拟合；外部身体推力比例仍本地。
 6. **白蚁/特殊实体：规则已核对，完整独立区域与Super技能仍部分回答。** Psionic半径/分摊、Overmind禁用、Mound内部清空奖励与超时需要专门片段。Oracle快速迁移和菜单服务不由本轮战斗修复冒充完成。
 7. **随机大小与petal细节：部分回答。** 不能证明Bubble/Sponge/Bush的精确抽样分布及HP函数；Bubble冲量、Wing/Orange轨道、Powder近敌阈值、Lightning链距、Cog具体停顿仍带本地标记。
 

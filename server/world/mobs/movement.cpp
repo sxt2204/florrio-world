@@ -869,44 +869,44 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
       break;
     }
     case MobPursuit::attach: {
-      if (brain.attached.valid()) {
-        const auto* attached = world.store_.find(brain.attached);
-        if (!attached || !attached->alive) {
-          brain.attached = {};
-        } else {
-          const auto attached_position =
-              attached->position +
-              core::Vec2{std::cos(brain.attach_angle), std::sin(brain.attach_angle)} *
-                  (mob.radius + (world.profile(attached->id) ? world.profile(attached->id)->radius
-                                                             : player_radius));
-          world.position_mob(candidates, *body, mob.radius,
-                             world.map_->resolve_mob_move(
-                                 body->position, attached_position - body->position, mob.radius));
-          if (behavior.has(MobAbilityKind::lifesteal)) {
-            if (world.elapsed_ + 1e-9 >= brain.drain_timer) {
-              const auto& rules = world.mob_definition(mob.mob).rarities[mob.rarity];
-              DamageEvent event;
-              event.target = brain.attached;
-              event.attacker = entity;
-              event.attacker_life = body->life;
-              event.amount = -rarity_attribute(rules, "lifesteal", 0);
-              event.cause = "lifesteal";
-              event.lifesteal = 1.0;
-              world.apply_damage(event);
-              brain.drain_timer =
-                  world.elapsed_ + behavior.mechanic("lifestealTickIntervalSeconds", 1);
-            }
-          }
-        }
-        break;
-      }
-      move(direction, 1.0);
-      if (distance < mob.radius + player_radius + 6) {
+      const auto* victim = world.profile(target_body->id);
+      const double reach = mob.radius + (victim ? victim->radius : player_radius);
+      if (!brain.attached.valid()) {
+        // Test arrival after moving, and stop at this victim's actual surface.
+        // A full chase step can otherwise cross small flowers or never reach
+        // the hard-coded player-radius threshold on a larger friendly unit.
+        approach(direction, 0, std::max(0.0, distance - reach) / mob_dt);
+        if ((target_body->position - body->position).length() > reach + 1e-6) break;
         brain.attached = target_body->id;
-        brain.attach_angle = std::atan2(body->position.y - target_body->position.y,
-                                        body->position.x - target_body->position.x);
         brain.drain_timer = world.elapsed_ + behavior.mechanic("lifestealTickIntervalSeconds", 1);
         world.record("mob-attach", entity, body->life, body->position, 0, "attach");
+      }
+      // Ocean-2 527382..527390: predecessor becomes the flower, with a
+      // 19+25 centre distance and a changing head-to-flower bearing. This is
+      // an absolute, radial body link, not field44 or a fixed angular offset.
+      const auto heading =
+          core::normalized_or(target_body->position - body->position, body->facing, 1e-9);
+      const auto position = target_body->position - heading * reach;
+      world.position_mob(candidates, *body, mob.radius,
+                         world.map_->resolve_mob_move(body->position, position - body->position,
+                                                      mob.radius));
+      body->facing = heading;
+      brain.movement_velocity = {};
+      mob.knockback = {};
+      if (behavior.has(MobAbilityKind::lifesteal)) {
+        const double interval = behavior.mechanic("lifestealTickIntervalSeconds", 1);
+        while (world.elapsed_ + 1e-9 >= brain.drain_timer) {
+          const auto& rules = world.mob_definition(mob.mob).rarities[mob.rarity];
+          DamageEvent event;
+          event.target = brain.attached;
+          event.attacker = entity;
+          event.attacker_life = body->life;
+          event.amount = -rarity_attribute(rules, "lifesteal", 0);
+          event.cause = "lifesteal";
+          event.lifesteal = 1.0;
+          world.apply_damage(event);
+          brain.drain_timer += std::max(interval, .001);
+        }
       }
       break;
     }

@@ -113,7 +113,8 @@ void WorldInstance::apply_fixture(std::string_view name) {
     value->health = value->max_health;
     value->knockback = {};
     if (name != "death" && name != "wall" && name != "recorded-native" &&
-        name != "recorded-ocean-jungle" && !dandelion && name != "recorded-poison-contact" &&
+        name != "recorded-ocean-jungle" && name != "recorded-leech" &&
+        !dandelion && name != "recorded-poison-contact" &&
         name != "recorded-worm") {
       equip_initial_petals(player.life);
     }
@@ -203,6 +204,24 @@ void WorldInstance::apply_fixture(std::string_view name) {
   } else if (name == "recorded-worm") {
     const auto worm = spawn_mob_from_catalog(Mob::worm, Rarity::rare, spawn + core::Vec2{220, 0});
     profiles_.at(worm).damage = 0;
+    prepare_contact_players();
+  } else if (name == "recorded-leech") {
+    // Exercise live pursuit and field87 updates through the unmodified client.
+    const auto head =
+        spawn_mob_from_catalog(Mob::leech, Rarity::common, spawn + core::Vec2{-220, 80});
+    const auto player_body = players_.records().empty() ? core::EntityId{}
+                                                        : players_.records().begin()->second.body;
+    for (auto& [entity, value] : profiles_) {
+      if (entity == head || value.health_owner == head) {
+        value.damage = 0;
+        value.armor = 1e9;
+        value.health = value.max_health / 2;
+      }
+      if (entity == player_body) {
+        value.damage = value.armor = 0;
+        value.status.invulnerable_until = 0;
+      }
+    }
     prepare_contact_players();
   } else if (name == "recorded-poison-contact") {
     // The fixture supplies a real Spider and the original player input makes

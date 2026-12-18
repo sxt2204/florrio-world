@@ -33,7 +33,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
   const bool underground = value->status.burrow_until > elapsed_ ||
                            (brain ? brain->underground : value->mob == Mob::worm);
   if (brain) {
-    segment_leader = brain->leader;
+    segment_leader = brain->attached.valid() ? brain->attached : brain->leader;
     mob_state = static_cast<std::uint8_t>(
         (brain->aggro ? 1 : 0) | (brain->lay_pause_until > elapsed_ || brain->defensive ? 2 : 0));
   }
@@ -297,14 +297,16 @@ std::vector<core::EntityId> WorldInstance::interest_ids_impl(
     selected.push_back(body.id);
     // A visible tail can cross the view boundary while its previous segment
     // is outside it. Retain the whole reference path for the native renderer.
-    if (value->segment) {
+    if (value->segment || value->mob == Mob::leech) {
       auto segment = body.id;
       while (!walked(segment)) {
         auto* brain = mob_brains_.find(segment);
-        if (!brain || !store_.find(brain->leader)) {
+        const auto leader = brain ? brain->attached.valid() ? brain->attached : brain->leader
+                                  : core::EntityId{};
+        if (!store_.find(leader)) {
           break;
         }
-        segment = brain->leader;
+        segment = leader;
         selected.push_back(segment);
       }
     }
