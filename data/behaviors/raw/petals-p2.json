@@ -316,14 +316,14 @@
     "move": "",
     "attack": "",
     "summary": "Contact petal whose Knockback stat shoves whatever it touches away.",
-    "notes": "Jelly's mechanic is its Knockback attribute, which pushes hit entities away by that many pixels (Common 300, scaling to 120k at Eternal) on top of the normal petal-collision knockback. It applies on every contact, so it also pushes while multihitting, and its Damage and Health equal a same-rarity Basic. It is the only petal with a Knockback stat; other petals that feel like knockback (Corn, Heavy) only push by staying in contact longer.",
+    "notes": "Jelly's mechanic is its Knockback attribute, which pushes hit entities away by that many pixels (Common 300, scaling to 120k at Eternal) on top of the normal petal-collision knockback. It applies on every contact, so it also pushes while multihitting, and its Damage and Health equal a same-rarity Basic. It is the only petal with a Knockback stat; other petals that feel like knockback (Corn, Heavy) only push by staying in contact longer. Ocean-3 isolates two Mythic Jelly exchanges against a stationary Legendary Jellyfish (radius150): each adds tooltipKnockback*500/targetRadius^2 units/second away from the owning flower, in addition to ordinary petal collision response. The impulse decays with .992/ms retention and the existing125ms integral. Multihits each add the impulse, including shield-absorbed hits. On a Leech body the struck segment receives the physical impulse while damage/status remain shared with the head.",
     "rarityGates": [],
     "unknowns": [
-      "knockback units/velocity conversion and any decay over time",
-      "whether knockback direction is radial from the petal or along petal motion"
+      "500/radius^2 and flower-radial direction are measured against a radius150 Legendary Jellyfish; other target sizes use that inferred mass rule"
     ],
     "evidence": [
-      "reference/wiki/en/petals/Jelly.md"
+      "reference/wiki/en/petals/Jelly.md",
+      "docs/protocol/evidence/ocean3-jelly-audit.json"
     ],
     "ability": "knockback",
     "activation": "on_hit",

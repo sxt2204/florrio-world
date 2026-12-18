@@ -1011,10 +1011,11 @@
    ],
    "family": "shell",
    "summary": "Neutral ocean mob that sits still until provoked, then chases in repeated split-second dashes while laying pearls, and carries a shield equal to its own health.",
-   "notes": "Passive it is stationary; once damaged or provoked by Light Bulb/Uranium it moves toward its target in periodic dash movements, staying still between extremely fast split-second bursts, and periodically lays pearls on the ground. It chases until the flower is dead or it is killed, and returns to passive if the flower (or friendly unit) that provoked it dies. Its shield equals its starting health and absorbs all incoming damage first, regenerating after a damage-free interval. The current wiki additionally requires full health, but current Ocean-2 tick526145..526165 directly shows health82/255 while shield2→13; the reconstruction follows that captured regeneration at partial health. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Regeneration delay5s remains local; rate0.05/s is an approximate fit. Pearl cadence4s/lifetime12s remain unmeasured local fallbacks. Dash1.8s is a legacy Ocean fit; Ocean-2 also contains ~2.23s.",
+   "notes": "Passive it is stationary; once damaged or provoked by Light Bulb/Uranium it moves toward its target in periodic dash movements, staying still between extremely fast split-second bursts, and periodically lays pearls on the ground. It chases until the flower is dead or it is killed, and returns to passive if the flower (or friendly unit) that provoked it dies. Its shield equals its starting health and absorbs all incoming damage first, regenerating after a damage-free interval. The current wiki additionally requires full health, but current Ocean-2 tick526145..526165 directly shows health82/255 while shield2→13; the reconstruction follows that captured regeneration at partial health. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Regeneration delay5s remains local; rate0.05/s is an approximate fit. Pearl cadence4s/lifetime12s remain unmeasured local fallbacks. Dash1.8s is a legacy Ocean fit; Ocean-2 also contains ~2.23s. Ocean-3: Pearls are persistent, damageable physical projectiles using native type8. They cross wild mobs, exchange contact damage with flowers/petals/friendly units and receive collision impulses without disappearing on contact. Their free impulse tail fits .992 retention per millisecond; the 125ms integral scale reuses the existing body physics fit.",
    "evidence": [
     "reference/wiki/en/mobs/Shell_(Mob).md",
-    "docs/protocol/ocean-jungle-calibration.md"
+    "docs/protocol/ocean-jungle-calibration.md",
+    "docs/protocol/evidence/ocean3-collision-audit.json"
    ],
    "unknowns": [
     "whether Shell dash cadence changed between historical Ocean (~1.8s) and current Ocean-2 (~2.23s observed cycle)",
@@ -1243,17 +1244,19 @@
    ],
    "family": "leech",
    "summary": "Very fast aggressive ocean mob that attaches to its target and drains health with lifesteal every second across a shared-health segmented body.",
-   "notes": "Passively it moves in slow random curved lines; aggressively it approaches at very fast speed (second only to the Roach) and attaches to the target once close, then deals steady lifesteal at set intervals until the victim dies. Head and body segments have separate mob IDs but share one health pool, unlike the Centipede. Body segments take reduced knockback from flower collisions, and any status effect (e.g. Pincer slow) applied to any segment is applied to the head. 2026-12-18 Leech follow-up: native field87 links the head to its victim at the sum of their radii, while ten bodies follow at about 2r. Aggro radius = 100*headRadius is a LOCAL extrapolation from Ocean Unusual approximately 1200 and larger Legendary activation distances, not a recovered all-rarity formula. English and Chinese wiki pages describe attachment/drain behavior; the Ocean-2 sample's first observed link coincides with death, so live trigger timing remains unmeasured. See docs/protocol/ocean-jungle-calibration.md and docs/protocol/evidence/leech-ocean2-attachment.json for evidence and limits.",
+   "notes": "Ocean-3 records one head and ten equal-radius bodies sharing health/status. Common/Unusual/Epic/Legendary/Mythic radii are 12.5/15/23.75/37.5/62.5, with linked spacing 0.8 times the sum of adjacent radii. The head collides with wild mobs at full radius, attaches on touching a victim and rests at victimRadius + 0.6*headRadius using the native predecessor link. The initial attachment exchanges ordinary body damage once; the head then deals catalog Lifesteal and heals once per second, first tick one second after attachment. Body contacts remain damaging. Aggro 80*headRadius preserves the earlier absolute Ocean/Ocean-2 local fit after correcting the radius; Ocean-3 does not independently isolate the aggression boundary.",
    "evidence": [
     "reference/wiki/en/mobs/Leech.md",
     "reference/wiki/zh/mobs/水蛭.md",
     "docs/protocol/ocean-jungle-calibration.md",
-    "docs/protocol/evidence/leech-ocean2-attachment.json"
+    "docs/protocol/evidence/leech-ocean2-attachment.json",
+    "docs/protocol/evidence/ocean3-leech-audit.json",
+    "docs/protocol/evidence/ocean3-collision-audit.json"
    ],
    "unknowns": [
     "attachment escape rules beyond target invalidation are not isolated in recordings",
-    "aggression radius100*headRadius is a local size-scaled fit; only Unusual approximately1200 has a conditional observed boundary",
-    "first lifesteal tick phase relative to attachment is not observed; 1s initial delay is local"
+    "aggression radius80*headRadius is a local size-scaled fit preserving the older absolute ranges",
+    "lifesteal healing under mitigation, shields, evasion and overkill is not isolated"
    ],
    "segments": {
     "bodySid": "leech_body",
@@ -1263,7 +1266,7 @@
     "chaseSpeed": 625,
     "idleSpeed": 250,
     "aggroRadius": 0,
-    "aggroRadiusPerRadius": 100,
+    "aggroRadiusPerRadius": 80,
     "lifestealTickIntervalSeconds": 1
    }
   },
@@ -1278,16 +1281,19 @@
     }
    ],
    "family": "leech",
-   "summary": "Leech body segment that follows its predecessor at two radii and contributes contact damage to the shared pool; only the head drains its attached victim.",
-   "notes": "Body segments follow the head or preceding segment and never act independently. They take reduced knockback when colliding with flowers, pass any status effect applied to them on to the head segment, and share the single health pool of the whole Leech. Only the Leech as a whole drops loot, so the segment has no separate drops or XP. 2026-12-18 Ocean-2 full-record pairs put normal equal-radius predecessor spacing at about 2r; several collision samples are compressed, so this is a nominal linked spacing rather than an invariant constraint. See docs/protocol/ocean-jungle-calibration.md and docs/protocol/evidence/leech-ocean2-attachment.json; these are reconstruction fits, not recovered official server constants.",
+   "summary": "Leech body follows its predecessor at 0.8 times their summed radii, shares head health/status and deals body contact damage; only the head drains its attached victim.",
+   "notes": "Ocean-3 records ten equal-radius bodies trailing the head, with Common spacing20 and radius12.5. Bodies share one health/status/reward owner and can be damaged independently by petal contacts or Lightning arcs. They cross wild Shells, Crabs and other Leech bodies without physical separation, while the head collides with wild mobs. The wiki states reduced body knockback in flower collisions; its exact reduction and friendly-summon collision behavior remain unisolated. Jelly pushes the struck physical segment, not its shared health owner.",
    "evidence": [
     "reference/wiki/en/mobs/Leech.md",
     "reference/wiki/zh/mobs/水蛭.md",
     "docs/protocol/ocean-jungle-calibration.md",
-    "docs/protocol/evidence/leech-ocean2-attachment.json"
+    "docs/protocol/evidence/leech-ocean2-attachment.json",
+    "docs/protocol/evidence/ocean3-leech-audit.json",
+    "docs/protocol/evidence/ocean3-collision-audit.json"
    ],
    "unknowns": [
-    "compressed collision samples occur below2r; exact collision relaxation is not recovered"
+    "exact flower-to-body collision impulse reduction is not recovered; 0.25 remains local",
+    "friendly-summon body collision behavior is not isolated"
    ],
    "mechanics": {
     "chaseSpeed": 625,
@@ -3453,13 +3459,13 @@
     "knockback": 300
    },
    "summary": "Contact petal whose Knockback stat shoves whatever it touches away.",
-   "notes": "Jelly's mechanic is its Knockback attribute, which pushes hit entities away by that many pixels (Common 300, scaling to 120k at Eternal) on top of the normal petal-collision knockback. It applies on every contact, so it also pushes while multihitting, and its Damage and Health equal a same-rarity Basic. It is the only petal with a Knockback stat; other petals that feel like knockback (Corn, Heavy) only push by staying in contact longer.",
+   "notes": "Jelly's mechanic is its Knockback attribute, which pushes hit entities away by that many pixels (Common 300, scaling to 120k at Eternal) on top of the normal petal-collision knockback. It applies on every contact, so it also pushes while multihitting, and its Damage and Health equal a same-rarity Basic. It is the only petal with a Knockback stat; other petals that feel like knockback (Corn, Heavy) only push by staying in contact longer. Ocean-3 isolates two Mythic Jelly exchanges against a stationary Legendary Jellyfish (radius150): each adds tooltipKnockback*500/targetRadius^2 units/second away from the owning flower, in addition to ordinary petal collision response. The impulse decays with .992/ms retention and the existing125ms integral. Multihits each add the impulse, including shield-absorbed hits. On a Leech body the struck segment receives the physical impulse while damage/status remain shared with the head.",
    "evidence": [
-    "reference/wiki/en/petals/Jelly.md"
+    "reference/wiki/en/petals/Jelly.md",
+    "docs/protocol/evidence/ocean3-jelly-audit.json"
    ],
    "unknowns": [
-    "knockback units/velocity conversion and any decay over time",
-    "whether knockback direction is radial from the petal or along petal motion"
+    "500/radius^2 and flower-radial direction are measured against a radius150 Legendary Jellyfish; other target sizes use that inferred mass rule"
    ]
   },
   "claw": {

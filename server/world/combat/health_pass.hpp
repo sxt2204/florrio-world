@@ -40,6 +40,7 @@ struct WorldInstance::HealthPass {
 
   WorldInstance& world;
   bool contact_exchange_active{};
+  double contact_retaliation_scale{};
   std::vector<DamageEvent> followups;
   std::set<core::LifeId> psionic_players;
   std::map<core::AccountId, std::vector<core::AccountId>> psionic_squads;

@@ -198,6 +198,8 @@ try {
   assert.equal(head.segment.leader, 0, 'Native head terminates the predecessor chain');
   const bodies = segments.filter(entity => entity.mob.type === 35);
   assert.equal(bodies.length, 10, 'Common Leech retains ten native body entities');
+  assert.ok(segments.every(entity => Math.abs(entity.radius - 12.5) < .001),
+    'Original Leech components receive the recorded equal Common radii');
   assert.equal(head.healthFlags, 2, 'Only the Leech head enables native health and rarity labels');
   assert.ok(bodies.every(entity => entity.healthFlags === 4 && entity.health === head.health),
     'Leech bodies retain recorded health flags and shared HP without individual health bars');
@@ -214,6 +216,10 @@ try {
   const successors = new Map();
   for (const entity of bodies) {
     assert.ok(byHandle.has(entity.segment.leader), 'Native segment predecessor is visible');
+    const leader = byHandle.get(entity.segment.leader);
+    assert.ok(Math.abs(Math.hypot(entity.worldTransform.x - leader.worldTransform.x,
+      entity.worldTransform.y - leader.worldTransform.y) - 20) < .1,
+    'Original Leech components retain the recorded overlapping 20-unit links');
     assert.notEqual(entity.segment.leader, entity.handle);
     assert.ok(!successors.has(entity.segment.leader), 'Fixture retains one linear Leech chain');
     successors.set(entity.segment.leader, entity.handle);
@@ -274,8 +280,8 @@ try {
     'Attached Leech retains all ten native body segments');
   const attachedDistance = Math.hypot(attached.head.worldTransform.x - attached.flower.worldTransform.x,
     attached.head.worldTransform.y - attached.flower.worldTransform.y);
-  assert.ok(Math.abs(attachedDistance - attached.head.radius - attached.flower.radius) < 0.1,
-    'Attached Leech head touches the flower at the sum of their radii');
+  assert.ok(Math.abs(attachedDistance - .6 * attached.head.radius - attached.flower.radius) < 0.1,
+    'Attached Leech head rests 0.6 head radii outside the flower edge');
   const attachedCanvas = await readNativeCanvasProbe(page);
   report.phases.push({ name: 'live-native-leech-attachment', scene: attached.value,
     segments: attached.linked, canvas: attachedCanvas });

@@ -235,6 +235,12 @@ void WorldInstance::update_projectiles(double dt) {
       const double travel = native_launch_clock ? 0.125 * (1 - decay) : (1 - decay) / response;
       body->position += heading * (cruise * dt + (speed - cruise) * travel);
       value.velocity = heading * (cruise + (speed - cruise) * decay);
+    } else if (value.native_projectile_type == 8) {
+      // Ocean-3 Pearls start stationary and retain collision impulses under
+      // the same 125 ms, .992/ms damping kernel as flowers and mobs.
+      const double decay = std::pow(.992, dt * 1000);
+      body->position += value.velocity * (.125 * (1 - decay));
+      value.velocity = value.velocity * decay;
     } else {
       body->position += value.velocity * dt;
     }

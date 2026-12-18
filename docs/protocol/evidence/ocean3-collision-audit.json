@@ -1,0 +1,1983 @@
+{
+  "schema": "world.ocean3-collision-audit/1",
+  "recording": "data/local/recording/Ocean-3",
+  "buildHash": "35adb4f26da97ae97769676c24d3f4136108e638",
+  "eventsSha256": "3d12becebaf04b5bed2521d62e86fb0b9c2e5bc9c057e9c9586e2d5994160253",
+  "specSha256": "2d62be77acef402ba7140db143be84618b8590d9e0018ae97b8ed1f9b6340541",
+  "reproduce": "python3 tools/recording/audit/ocean3_collision.py --output docs/protocol/evidence/ocean3-collision-audit.json",
+  "method": [
+    "Decode with the matching generated specification, with independent codec state per socket.",
+    "Read validated full records for radius/descriptor identity, and exact-handle sparse records for motion.",
+    "Keep socket histories separate; both witness positions must appear in the same physical snapshot.",
+    "The pearl decay fit uses directly serialized X values at distinct server ticks across five sockets; it does not carry fields across sockets or use network receive time.",
+    "Store entity fragments only; omit authentication, opaque packets, player names and equipment.",
+    "Flower 8201947 radius25 is the unchanged native flower radius; its extended full layout is not decoded here."
+  ],
+  "observations": [
+    "Free Leech heads contact wild Rocks at the sum of their transmitted radii, including r37.5 and r62.5 heads.",
+    "Leech bodies pass through wild Shell and Crab centers and through bodies from another Leech family.",
+    "Leech-body/flower samples remain near the summed radii, with flower HP falling during the surrounding interaction.",
+    "Shell pearl10655228 survives repeated flower interactions and remains at health byte255 while the flower loses HP.",
+    "Pearl10655228 also passes through a wild Crab, with a minimum witnessed distance25.958 for summed radii151."
+  ],
+  "inferences": [
+    "Leech head collision uses the transmitted radius, while the articulated body does not separate from unrelated wild mobs.",
+    "Shell pearls are durable contact bodies, rather than projectiles consumed by their first flower contact.",
+    "The pearl/flower damage window is corroborated by pearl movement and repeated flower HP loss while nearby wild mobs are outside contact reach.",
+    "The pearl's free tail is consistent with the existing0.992-per-ms impulse decay."
+  ],
+  "limitations": [
+    "A sparse field absent from a snapshot is carried from its last validated record; it is not a new measurement.",
+    "Snapshots sample motion at approximately200ms per physical socket, so a resolved contact may already have separated when observed.",
+    "No independent friendly-summon, Leech-body/petal or pearl/petal collision was isolated by this bounded audit.",
+    "The body/flower samples do not determine an exact reduced-knockback coefficient; the English wiki supplies that qualitative rule.",
+    "The high pearl HP means unchanged quantized health cannot prove that it received zero flower body damage.",
+    "Decay fit assumes the nominal40ms server tick; the exact125ms impulse displacement scale cannot be recovered without knowing the initial impulse."
+  ],
+  "pearlImpulseTail": {
+    "handle": 10655228,
+    "nominalTickMs": 40,
+    "method": "Linear regression of log(finalX-X) over ticks477323 through477334.",
+    "asymptoteX": 22187.587890625,
+    "measuredRetainedVelocityPerTick": 0.722147643533415,
+    "measuredRetainedVelocityPerMs": 0.9918948833129443,
+    "existingRetainedVelocityPerMs": 0.992,
+    "relativeError": -0.00010596440227395032,
+    "samples": [
+      {
+        "source": {
+          "sequence": 90192,
+          "connection": "page:82409.56",
+          "relativeMs": 706427,
+          "epoch": 1,
+          "tick": 477322
+        },
+        "position_x": 22182.6328125,
+        "offset": 554,
+        "recordHex": "4501f82beb13294b634702444dad4601"
+      },
+      {
+        "source": {
+          "sequence": 90172,
+          "connection": "page:82409.52",
+          "relativeMs": 706300,
+          "epoch": 1,
+          "tick": 477323
+        },
+        "position_x": 22183.982421875,
+        "offset": 535,
+        "recordHex": "4501f82beb13ba4b634702f74fad4601"
+      },
+      {
+        "source": {
+          "sequence": 90161,
+          "connection": "page:82409.53",
+          "relativeMs": 706257,
+          "epoch": 1,
+          "tick": 477324
+        },
+        "position_x": 22184.994140625,
+        "offset": 536,
+        "recordHex": "4501f82beb13274c634702fd51ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90166,
+          "connection": "page:82409.54",
+          "relativeMs": 706299,
+          "epoch": 1,
+          "tick": 477325
+        },
+        "position_x": 22185.7265625,
+        "offset": 536,
+        "recordHex": "4501f82beb13764c6347027453ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90189,
+          "connection": "page:82409.55",
+          "relativeMs": 706427,
+          "epoch": 1,
+          "tick": 477326
+        },
+        "position_x": 22186.166015625,
+        "offset": 524,
+        "recordHex": "4501f82beb13a54c6347025554ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90195,
+          "connection": "page:82409.56",
+          "relativeMs": 706427,
+          "epoch": 1,
+          "tick": 477327
+        },
+        "position_x": 22186.548828125,
+        "offset": 518,
+        "recordHex": "4501f82beb13ce4c6347021955ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90186,
+          "connection": "page:82409.52",
+          "relativeMs": 706426,
+          "epoch": 1,
+          "tick": 477328
+        },
+        "position_x": 22186.84765625,
+        "offset": 496,
+        "recordHex": "4501f82beb13ee4c634702b255ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90198,
+          "connection": "page:82409.53",
+          "relativeMs": 706450,
+          "epoch": 1,
+          "tick": 477329
+        },
+        "position_x": 22187.0546875,
+        "offset": 474,
+        "recordHex": "4501f82beb13044d6347021c56ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90205,
+          "connection": "page:82409.54",
+          "relativeMs": 706493,
+          "epoch": 1,
+          "tick": 477330
+        },
+        "position_x": 22187.203125,
+        "offset": 474,
+        "recordHex": "4501f82beb13144d6347026856ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90210,
+          "connection": "page:82409.55",
+          "relativeMs": 706529,
+          "epoch": 1,
+          "tick": 477331
+        },
+        "position_x": 22187.314453125,
+        "offset": 474,
+        "recordHex": "4501f82beb13204d634702a156ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90215,
+          "connection": "page:82409.56",
+          "relativeMs": 706580,
+          "epoch": 1,
+          "tick": 477332
+        },
+        "position_x": 22187.390625,
+        "offset": 478,
+        "recordHex": "4501f82beb13284d634702c856ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90250,
+          "connection": "page:82409.52",
+          "relativeMs": 706942,
+          "epoch": 1,
+          "tick": 477333
+        },
+        "position_x": 22187.44921875,
+        "offset": 476,
+        "recordHex": "4501f82beb132e4d634702e656ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90226,
+          "connection": "page:82409.53",
+          "relativeMs": 706829,
+          "epoch": 1,
+          "tick": 477334
+        },
+        "position_x": 22187.48828125,
+        "offset": 476,
+        "recordHex": "4501f82beb13324d634702fa56ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90232,
+          "connection": "page:82409.54",
+          "relativeMs": 706829,
+          "epoch": 1,
+          "tick": 477335
+        },
+        "position_x": 22187.513671875,
+        "offset": 484,
+        "recordHex": "4501f82beb13354d6347020757ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90229,
+          "connection": "page:82409.55",
+          "relativeMs": 706829,
+          "epoch": 1,
+          "tick": 477336
+        },
+        "position_x": 22187.53515625,
+        "offset": 485,
+        "recordHex": "4501f82beb13374d6347021257ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90237,
+          "connection": "page:82409.56",
+          "relativeMs": 706830,
+          "epoch": 1,
+          "tick": 477337
+        },
+        "position_x": 22187.55078125,
+        "offset": 485,
+        "recordHex": "4501f82beb13394d6347021a57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90253,
+          "connection": "page:82409.52",
+          "relativeMs": 706942,
+          "epoch": 1,
+          "tick": 477338
+        },
+        "position_x": 22187.560546875,
+        "offset": 475,
+        "recordHex": "4501f82beb133a4d6347021f57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90278,
+          "connection": "page:82409.53",
+          "relativeMs": 707151,
+          "epoch": 1,
+          "tick": 477339
+        },
+        "position_x": 22187.568359375,
+        "offset": 475,
+        "recordHex": "4501f82beb133b4d6347022357ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90290,
+          "connection": "page:82409.54",
+          "relativeMs": 707265,
+          "epoch": 1,
+          "tick": 477340
+        },
+        "position_x": 22187.57421875,
+        "offset": 465,
+        "recordHex": "4501f82beb133c4d6347022657ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90247,
+          "connection": "page:82409.55",
+          "relativeMs": 706939,
+          "epoch": 1,
+          "tick": 477341
+        },
+        "position_x": 22187.578125,
+        "offset": 465,
+        "recordHex": "4501f82beb133c4d6347022857ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90261,
+          "connection": "page:82409.56",
+          "relativeMs": 706986,
+          "epoch": 1,
+          "tick": 477342
+        },
+        "position_x": 22187.58203125,
+        "offset": 509,
+        "recordHex": "4501f82beb133c4d6347022a57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90266,
+          "connection": "page:82409.52",
+          "relativeMs": 707022,
+          "epoch": 1,
+          "tick": 477343
+        },
+        "position_x": 22187.583984375,
+        "offset": 491,
+        "recordHex": "4501f82beb133c4d6347022b57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90281,
+          "connection": "page:82409.53",
+          "relativeMs": 707151,
+          "epoch": 1,
+          "tick": 477344
+        },
+        "position_x": 22187.5859375,
+        "offset": 491,
+        "recordHex": "4501f82beb133c4d6347022c57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90302,
+          "connection": "page:82409.54",
+          "relativeMs": 707266,
+          "epoch": 1,
+          "tick": 477345
+        },
+        "position_x": 22187.587890625,
+        "offset": 492,
+        "recordHex": "4501f82beb142d57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90318,
+          "connection": "page:82409.55",
+          "relativeMs": 707456,
+          "epoch": 1,
+          "tick": 477346
+        },
+        "position_x": 22187.587890625,
+        "offset": 454,
+        "recordHex": "4501f82beb142d57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90293,
+          "connection": "page:82409.56",
+          "relativeMs": 707265,
+          "epoch": 1,
+          "tick": 477347
+        },
+        "position_x": 22187.587890625,
+        "offset": 435,
+        "recordHex": "4501f82beb142d57ad4601"
+      },
+      {
+        "source": {
+          "sequence": 90299,
+          "connection": "page:82409.52",
+          "relativeMs": 707266,
+          "epoch": 1,
+          "tick": 477348
+        },
+        "position_x": 22187.587890625,
+        "offset": 428,
+        "recordHex": "4501f82beb142d57ad4601"
+      }
+    ]
+  },
+  "samples": [
+    {
+      "name": "mythic-head-rock",
+      "source": {
+        "sequence": 25602,
+        "connection": "page:82409.52",
+        "relativeMs": 219868,
+        "epoch": 1,
+        "tick": 465028
+      },
+      "entities": [
+        {
+          "handle": 8094823,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 65227,
+            "radius": 62.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 34,
+              "rarity": 5
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "segment_leader": 0,
+            "position_x": 45927.2109375,
+            "position_y": 48215.92578125
+          },
+          "fullSource": {
+            "sequence": 25064,
+            "connection": "page:82409.52",
+            "relativeMs": 215779,
+            "epoch": 1,
+            "tick": 464918
+          },
+          "fields": {
+            "position_y": 48215.92578125,
+            "angle": 65227,
+            "position_x": 45927.2109375
+          },
+          "offset": 214,
+          "recordHex": "f700ce08eb13ed573c4703cbfe003667334701"
+        },
+        {
+          "handle": 9111904,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 61793,
+            "radius": 150.28915405273438,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 26,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 46108.5234375,
+            "position_y": 48327.30078125
+          },
+          "fullSource": {
+            "sequence": 24495,
+            "connection": "page:82409.52",
+            "relativeMs": 211547,
+            "epoch": 1,
+            "tick": 464813
+          },
+          "fields": {
+            "position_y": 48327.30078125,
+            "angle": 61793,
+            "position_x": 46108.5234375
+          },
+          "offset": 355,
+          "recordHex": "1601c012eb134dc73c470361f100861c344701"
+        }
+      ],
+      "centerDistance": 212.7877188214818,
+      "sumRadii": 212.78915405273438,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "mythic-head-rock-following",
+      "source": {
+        "sequence": 25637,
+        "connection": "page:82409.52",
+        "relativeMs": 220021,
+        "epoch": 1,
+        "tick": 465033
+      },
+      "entities": [
+        {
+          "handle": 8094823,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 615,
+            "radius": 62.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 34,
+              "rarity": 5
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "segment_leader": 0,
+            "position_x": 45984.1796875,
+            "position_y": 48171.19921875
+          },
+          "fullSource": {
+            "sequence": 25064,
+            "connection": "page:82409.52",
+            "relativeMs": 215779,
+            "epoch": 1,
+            "tick": 464918
+          },
+          "fields": {
+            "position_y": 48171.19921875,
+            "angle": 615,
+            "position_x": 45984.1796875
+          },
+          "offset": 226,
+          "recordHex": "f700ce08eb13332b3c47036702002ea0334701"
+        },
+        {
+          "handle": 9111904,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 61895,
+            "radius": 150.28915405273438,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 26,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 46122.0546875,
+            "position_y": 48333.28125
+          },
+          "fullSource": {
+            "sequence": 24495,
+            "connection": "page:82409.52",
+            "relativeMs": 211547,
+            "epoch": 1,
+            "tick": 464813
+          },
+          "fields": {
+            "position_y": 48333.28125,
+            "angle": 61895,
+            "position_x": 46122.0546875
+          },
+          "offset": 339,
+          "recordHex": "1601c012eb1348cd3c4703c7f1000e2a344701"
+        }
+      ],
+      "centerDistance": 212.79121335037775,
+      "sumRadii": 212.78915405273438,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-before-crossing-crab",
+      "source": {
+        "sequence": 45426,
+        "connection": "page:82409.52",
+        "relativeMs": 368229,
+        "epoch": 1,
+        "tick": 468818
+      },
+      "entities": [
+        {
+          "handle": 10489860,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 515,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 8065807,
+            "segment_leader": 5483907,
+            "position_x": 43227.3515625,
+            "position_y": 48347.91015625
+          },
+          "fullSource": {
+            "sequence": 43083,
+            "connection": "page:82409.52",
+            "relativeMs": 350932,
+            "epoch": 1,
+            "tick": 468373
+          },
+          "fields": {
+            "position_y": 48347.91015625,
+            "angle": 515,
+            "position_x": 43227.3515625
+          },
+          "offset": 502,
+          "recordHex": "40010820eb13e9db3c47030302005adb284701"
+        },
+        {
+          "handle": 5844154,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 21336,
+            "radius": 160.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 29,
+              "rarity": 5
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 43174.83984375,
+            "position_y": 48344.74609375
+          },
+          "fullSource": {
+            "sequence": 44056,
+            "connection": "page:82409.52",
+            "relativeMs": 358128,
+            "epoch": 1,
+            "tick": 468543
+          },
+          "fields": {
+            "position_y": 48344.74609375,
+            "angle": 21336,
+            "position_x": 43174.83984375
+          },
+          "offset": 1571,
+          "recordHex": "b2007459eb13bfd83c4703585300d7a6284701"
+        }
+      ],
+      "centerDistance": 52.606956741318996,
+      "sumRadii": 197.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-crossing-crab",
+      "source": {
+        "sequence": 45451,
+        "connection": "page:82409.52",
+        "relativeMs": 368353,
+        "epoch": 1,
+        "tick": 468823
+      },
+      "entities": [
+        {
+          "handle": 10489860,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 500,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 8065807,
+            "segment_leader": 5483907,
+            "position_x": 43234.21875,
+            "position_y": 48348.2421875
+          },
+          "fullSource": {
+            "sequence": 43083,
+            "connection": "page:82409.52",
+            "relativeMs": 350932,
+            "epoch": 1,
+            "tick": 468373
+          },
+          "fields": {
+            "position_y": 48348.2421875,
+            "angle": 500,
+            "position_x": 43234.21875
+          },
+          "offset": 415,
+          "recordHex": "40010820eb133edc3c4703f4010038e2284701"
+        },
+        {
+          "handle": 5844154,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 32331,
+            "radius": 160.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 29,
+              "rarity": 5
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 43236.90625,
+            "position_y": 48345.90234375
+          },
+          "fullSource": {
+            "sequence": 44056,
+            "connection": "page:82409.52",
+            "relativeMs": 358128,
+            "epoch": 1,
+            "tick": 468543
+          },
+          "fields": {
+            "position_y": 48345.90234375,
+            "angle": 32331,
+            "position_x": 43236.90625
+          },
+          "offset": 1384,
+          "recordHex": "b2007459eb13e7d93c47034b7e00e8e4284701"
+        }
+      ],
+      "centerDistance": 3.563358671873218,
+      "sumRadii": 197.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-after-crossing-crab",
+      "source": {
+        "sequence": 45475,
+        "connection": "page:82409.52",
+        "relativeMs": 368563,
+        "epoch": 1,
+        "tick": 468828
+      },
+      "entities": [
+        {
+          "handle": 10489860,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 493,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 8065807,
+            "segment_leader": 5483907,
+            "position_x": 43237.5546875,
+            "position_y": 48348.40625
+          },
+          "fullSource": {
+            "sequence": 43083,
+            "connection": "page:82409.52",
+            "relativeMs": 350932,
+            "epoch": 1,
+            "tick": 468373
+          },
+          "fields": {
+            "position_y": 48348.40625,
+            "angle": 493,
+            "position_x": 43237.5546875
+          },
+          "offset": 399,
+          "recordHex": "40010820eb1368dc3c4703ed01008ee5284701"
+        },
+        {
+          "handle": 5844154,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 42773,
+            "radius": 160.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 29,
+              "rarity": 5
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 43295.734375,
+            "position_y": 48347.0546875
+          },
+          "fullSource": {
+            "sequence": 44056,
+            "connection": "page:82409.52",
+            "relativeMs": 358128,
+            "epoch": 1,
+            "tick": 468543
+          },
+          "fields": {
+            "position_y": 48347.0546875,
+            "angle": 42773,
+            "position_x": 43295.734375
+          },
+          "offset": 1360,
+          "recordHex": "b2007459eb130edb3c470315a700bc1f294701"
+        }
+      ],
+      "centerDistance": 58.19538434265266,
+      "sumRadii": 197.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "legendary-head-rock",
+      "source": {
+        "sequence": 45658,
+        "connection": "page:82409.52",
+        "relativeMs": 370014,
+        "epoch": 1,
+        "tick": 468863
+      },
+      "entities": [
+        {
+          "handle": 13012574,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 2302,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 34,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "segment_leader": 0,
+            "position_x": 47124.40625,
+            "position_y": 47623.0546875
+          },
+          "fullSource": {
+            "sequence": 45573,
+            "connection": "page:82409.52",
+            "relativeMs": 369284,
+            "epoch": 1,
+            "tick": 468843
+          },
+          "fields": {
+            "position_y": 47623.0546875,
+            "angle": 2302,
+            "position_x": 47124.40625
+          },
+          "offset": 469,
+          "recordHex": "8d01bc1ceb130e073a4703fe08006814384701"
+        },
+        {
+          "handle": 8031328,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 46794,
+            "radius": 256.49835205078125,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 26,
+              "rarity": 5
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 47354.375,
+            "position_y": 47806.21875
+          },
+          "fullSource": {
+            "sequence": 45626,
+            "connection": "page:82409.52",
+            "relativeMs": 369696,
+            "epoch": 1,
+            "tick": 468858
+          },
+          "fields": {
+            "position_y": 47806.21875,
+            "angle": 46794,
+            "position_x": 47354.375
+          },
+          "offset": 439,
+          "recordHex": "f500c018eb1338be3a4703cab60060fa384701"
+        }
+      ],
+      "centerDistance": 293.9977887128854,
+      "sumRadii": 293.99835205078125,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "bodies-of-different-leeches-cross",
+      "source": {
+        "sequence": 45693,
+        "connection": "page:82409.53",
+        "relativeMs": 370334,
+        "epoch": 1,
+        "tick": 468874
+      },
+      "entities": [
+        {
+          "handle": 8889001,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 44449,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 13012574,
+            "segment_leader": 7117848,
+            "position_x": 47068.40234375,
+            "position_y": 47976.9765625
+          },
+          "fullSource": {
+            "sequence": 45550,
+            "connection": "page:82409.53",
+            "relativeMs": 369149,
+            "epoch": 1,
+            "tick": 468844
+          },
+          "fields": {
+            "position_y": 47976.9765625,
+            "angle": 44449,
+            "position_x": 47068.40234375
+          },
+          "offset": 1256,
+          "recordHex": "0f015245eb13fa683b4703a1ad0067dc374701"
+        },
+        {
+          "handle": 6071669,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 39298,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 8850000,
+            "segment_leader": 9378143,
+            "position_x": 47064.76171875,
+            "position_y": 47977.16796875
+          },
+          "fullSource": {
+            "sequence": 45550,
+            "connection": "page:82409.53",
+            "relativeMs": 369149,
+            "epoch": 1,
+            "tick": 468844
+          },
+          "fields": {
+            "position_y": 47977.16796875,
+            "angle": 39298,
+            "position_x": 47064.76171875
+          },
+          "offset": 1493,
+          "recordHex": "b900ea4aeb132b693b4703829900c3d8374701"
+        }
+      ],
+      "centerDistance": 3.6456531298471146,
+      "sumRadii": 75.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "legendary-head-rock-following",
+      "source": {
+        "sequence": 45706,
+        "connection": "page:82409.52",
+        "relativeMs": 370408,
+        "epoch": 1,
+        "tick": 468868
+      },
+      "entities": [
+        {
+          "handle": 13012574,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 2881,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 34,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "segment_leader": 0,
+            "position_x": 47137.56640625,
+            "position_y": 47606.03515625
+          },
+          "fullSource": {
+            "sequence": 45573,
+            "connection": "page:82409.52",
+            "relativeMs": 369284,
+            "epoch": 1,
+            "tick": 468843
+          },
+          "fields": {
+            "position_y": 47606.03515625,
+            "angle": 2881,
+            "position_x": 47137.56640625
+          },
+          "offset": 430,
+          "recordHex": "8d01bc1ceb1309f6394703410b009121384701"
+        },
+        {
+          "handle": 8031328,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 0,
+            "angle": 46706,
+            "radius": 256.49835205078125,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 26,
+              "rarity": 5
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 47354.57421875,
+            "position_y": 47804.38671875
+          },
+          "fullSource": {
+            "sequence": 45626,
+            "connection": "page:82409.52",
+            "relativeMs": 369696,
+            "epoch": 1,
+            "tick": 468858
+          },
+          "fields": {
+            "position_y": 47804.38671875,
+            "angle": 46706,
+            "position_x": 47354.57421875
+          },
+          "offset": 381,
+          "recordHex": "f500c018eb1363bc3a470372b60093fa384701"
+        }
+      ],
+      "centerDistance": 293.99954597282385,
+      "sumRadii": 293.99835205078125,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-before-crossing-shell",
+      "source": {
+        "sequence": 78558,
+        "connection": "page:82409.52",
+        "relativeMs": 617940,
+        "epoch": 1,
+        "tick": 475133
+      },
+      "entities": [
+        {
+          "handle": 6008649,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 10210,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 8199729,
+            "segment_leader": 9505792,
+            "position_x": 23333.560546875,
+            "position_y": 56715.6796875
+          },
+          "fullSource": {
+            "sequence": 77487,
+            "connection": "page:82409.52",
+            "relativeMs": 609930,
+            "epoch": 1,
+            "tick": 474933
+          },
+          "fields": {
+            "position_y": 56715.6796875,
+            "angle": 10210,
+            "position_x": 23333.560546875
+          },
+          "offset": 381,
+          "recordHex": "b700925eeb13ae8b5d4703e227001f4bb64601"
+        },
+        {
+          "handle": 8457990,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 141,
+            "angle": 13418,
+            "radius": 120.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 28,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 23366.6171875,
+            "position_y": 56767.234375
+          },
+          "fullSource": {
+            "sequence": 76610,
+            "connection": "page:82409.52",
+            "relativeMs": 603299,
+            "epoch": 1,
+            "tick": 474758
+          },
+          "fields": {
+            "position_y": 56767.234375,
+            "angle": 13418,
+            "position_x": 23366.6171875
+          },
+          "offset": 124,
+          "recordHex": "02010c1eeb133cbf5d47036a34003c8db64601"
+        }
+      ],
+      "centerDistance": 61.242365178306564,
+      "sumRadii": 157.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-crossing-shell",
+      "source": {
+        "sequence": 78622,
+        "connection": "page:82409.52",
+        "relativeMs": 618410,
+        "epoch": 1,
+        "tick": 475138
+      },
+      "entities": [
+        {
+          "handle": 6008649,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 10748,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 8199729,
+            "segment_leader": 9505792,
+            "position_x": 23366.494140625,
+            "position_y": 56767.9453125
+          },
+          "fullSource": {
+            "sequence": 77487,
+            "connection": "page:82409.52",
+            "relativeMs": 609930,
+            "epoch": 1,
+            "tick": 474933
+          },
+          "fields": {
+            "position_y": 56767.9453125,
+            "angle": 10748,
+            "position_x": 23366.494140625
+          },
+          "offset": 390,
+          "recordHex": "b700925eeb13f2bf5d4703fc2900fd8cb64601"
+        },
+        {
+          "handle": 8457990,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 141,
+            "angle": 13676,
+            "radius": 120.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 28,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 23366.65625,
+            "position_y": 56767.29296875
+          },
+          "fullSource": {
+            "sequence": 76610,
+            "connection": "page:82409.52",
+            "relativeMs": 603299,
+            "epoch": 1,
+            "tick": 474758
+          },
+          "fields": {
+            "position_y": 56767.29296875,
+            "angle": 13676,
+            "position_x": 23366.65625
+          },
+          "offset": 133,
+          "recordHex": "02010c1eeb134bbf5d47036c3500508db64601"
+        }
+      ],
+      "centerDistance": 0.6721843628253733,
+      "sumRadii": 157.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-after-crossing-shell",
+      "source": {
+        "sequence": 78625,
+        "connection": "page:82409.52",
+        "relativeMs": 618410,
+        "epoch": 1,
+        "tick": 475143
+      },
+      "entities": [
+        {
+          "handle": 6008649,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 11373,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 8199729,
+            "segment_leader": 9505792,
+            "position_x": 23393.919921875,
+            "position_y": 56817.5546875
+          },
+          "fullSource": {
+            "sequence": 77487,
+            "connection": "page:82409.52",
+            "relativeMs": 609930,
+            "epoch": 1,
+            "tick": 474933
+          },
+          "fields": {
+            "position_y": 56817.5546875,
+            "angle": 11373,
+            "position_x": 23393.919921875
+          },
+          "offset": 389,
+          "recordHex": "b700925eeb138ef15d47036d2c00d7c3b64601"
+        },
+        {
+          "handle": 8457990,
+          "state": {
+            "health_flags": 2,
+            "health": 255,
+            "shield": 140,
+            "angle": 13872,
+            "radius": 120.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 28,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 23366.662109375,
+            "position_y": 56767.30078125
+          },
+          "fullSource": {
+            "sequence": 76610,
+            "connection": "page:82409.52",
+            "relativeMs": 603299,
+            "epoch": 1,
+            "tick": 474758
+          },
+          "fields": {
+            "shield": 140,
+            "position_y": 56767.30078125,
+            "angle": 13872,
+            "position_x": 23366.662109375
+          },
+          "offset": 128,
+          "recordHex": "02010c1eeb028c0e4dbf5d4703303600538db64601"
+        }
+      ],
+      "centerDistance": 57.17030204283466,
+      "sumRadii": 157.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-flower-near-surface",
+      "source": {
+        "sequence": 86570,
+        "connection": "page:82409.52",
+        "relativeMs": 678950,
+        "epoch": 1,
+        "tick": 476643
+      },
+      "entities": [
+        {
+          "handle": 9117272,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 64292,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 10980100,
+            "segment_leader": 10980100,
+            "position_x": 17168.466796875,
+            "position_y": 59099.2265625
+          },
+          "fullSource": {
+            "sequence": 84309,
+            "connection": "page:82409.52",
+            "relativeMs": 661647,
+            "epoch": 1,
+            "tick": 476213
+          },
+          "fields": {
+            "position_y": 59099.2265625,
+            "angle": 64292,
+            "position_x": 17168.466796875
+          },
+          "offset": 347,
+          "recordHex": "1601b03ceb133adb66470324fb00ef20864601"
+        },
+        {
+          "handle": 8201947,
+          "state": {
+            "flower_flags": 4,
+            "position_y": 59049.21484375,
+            "position_x": 17207.056640625,
+            "health": 203
+          },
+          "fullSource": null,
+          "fields": {
+            "health": 203,
+            "position_y": 59049.21484375,
+            "position_x": 17207.056640625
+          },
+          "offset": 458,
+          "recordHex": "fa00b64dea03cb05800d37a96647021d6e864601"
+        }
+      ],
+      "centerDistance": 63.16920177569538,
+      "sumRadii": 62.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "body-flower-near-surface-second",
+      "source": {
+        "sequence": 87310,
+        "connection": "page:82409.52",
+        "relativeMs": 684508,
+        "epoch": 1,
+        "tick": 476773
+      },
+      "entities": [
+        {
+          "handle": 7219359,
+          "state": {
+            "health_flags": 4,
+            "health": 255,
+            "shield": 0,
+            "angle": 35493,
+            "radius": 37.5,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 35,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 10980100,
+            "segment_leader": 9086077,
+            "position_x": 17212.978515625,
+            "position_y": 59369.38671875
+          },
+          "fullSource": {
+            "sequence": 84309,
+            "connection": "page:82409.52",
+            "relativeMs": 661647,
+            "epoch": 1,
+            "tick": 476213
+          },
+          "fields": {
+            "position_y": 59369.38671875,
+            "angle": 35493,
+            "position_x": 17212.978515625
+          },
+          "offset": 308,
+          "recordHex": "dc003e51eb1363e9674703a58a00f579864601"
+        },
+        {
+          "handle": 8201947,
+          "state": {
+            "flower_flags": 4,
+            "position_y": 59307.22265625,
+            "position_x": 17216.595703125,
+            "health": 163
+          },
+          "fullSource": null,
+          "fields": {
+            "health": 163,
+            "position_y": 59307.22265625,
+            "position_x": 17216.595703125
+          },
+          "offset": 288,
+          "recordHex": "fa00b64dea03a305070d39ab6747023181864601"
+        }
+      ],
+      "centerDistance": 62.26921158898724,
+      "sumRadii": 62.5,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-flower-first-damage",
+      "source": {
+        "sequence": 90044,
+        "connection": "page:82409.52",
+        "relativeMs": 705419,
+        "epoch": 1,
+        "tick": 477303
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22157.0234375,
+            "position_y": 58183.05859375
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58183.05859375,
+            "position_x": 22157.0234375
+          },
+          "offset": 597,
+          "recordHex": "4501f82beb130f476347020c1aad4601"
+        },
+        {
+          "handle": 8201947,
+          "state": {
+            "flower_flags": 4,
+            "position_y": 58176.76953125,
+            "position_x": 22064.396484375,
+            "health": 85
+          },
+          "fullSource": null,
+          "fields": {
+            "health": 85,
+            "position_y": 58176.76953125,
+            "position_x": 22064.396484375
+          },
+          "offset": 895,
+          "recordHex": "fa00b64dea035511c540634702cb60ac4601"
+        }
+      ],
+      "centerDistance": 92.84021085903377,
+      "sumRadii": 80.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-flower-survives-first-contact",
+      "source": {
+        "sequence": 90087,
+        "connection": "page:82409.52",
+        "relativeMs": 705692,
+        "epoch": 1,
+        "tick": 477308
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22163.4453125,
+            "position_y": 58183.44921875
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58183.44921875,
+            "position_x": 22163.4453125
+          },
+          "offset": 629,
+          "recordHex": "4501f82beb137347634702e426ad4601"
+        },
+        {
+          "handle": 8201947,
+          "state": {
+            "flower_flags": 4,
+            "position_y": 58174.5625,
+            "position_x": 22080.5390625,
+            "health": 85
+          },
+          "fullSource": null,
+          "fields": {
+            "position_y": 58174.5625,
+            "position_x": 22080.5390625
+          },
+          "offset": 908,
+          "recordHex": "fa00b64dea13903e6347021481ac4601"
+        }
+      ],
+      "centerDistance": 83.3811732899226,
+      "sumRadii": 80.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-flower-repeated-damage",
+      "source": {
+        "sequence": 90115,
+        "connection": "page:82409.52",
+        "relativeMs": 705938,
+        "epoch": 1,
+        "tick": 477313
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22171.173828125,
+            "position_y": 58184.30078125
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58184.30078125,
+            "position_x": 22171.173828125
+          },
+          "offset": 564,
+          "recordHex": "4501f82beb134d486347025936ad4601"
+        },
+        {
+          "handle": 8201947,
+          "state": {
+            "flower_flags": 4,
+            "position_y": 58168.5703125,
+            "position_x": 22083.47265625,
+            "health": 79
+          },
+          "fullSource": null,
+          "fields": {
+            "health": 79,
+            "position_y": 58168.5703125,
+            "position_x": 22083.47265625
+          },
+          "offset": 812,
+          "recordHex": "fa00b64dea034f119238634702f286ac4601"
+        }
+      ],
+      "centerDistance": 89.10074744547892,
+      "sumRadii": 80.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-flower-repeated-damage-second",
+      "source": {
+        "sequence": 90169,
+        "connection": "page:82409.52",
+        "relativeMs": 706300,
+        "epoch": 1,
+        "tick": 477318
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22178.1796875,
+            "position_y": 58185.66796875
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58185.66796875,
+            "position_x": 22178.1796875
+          },
+          "offset": 474,
+          "recordHex": "4501f82beb13ab496347025c44ad4601"
+        },
+        {
+          "handle": 8201947,
+          "state": {
+            "flower_flags": 4,
+            "position_y": 58157.6640625,
+            "position_x": 22090.431640625,
+            "health": 72
+          },
+          "fullSource": null,
+          "fields": {
+            "health": 72,
+            "position_y": 58157.6640625,
+            "position_x": 22090.431640625
+          },
+          "offset": 724,
+          "recordHex": "fa00b64dea034805fd0daa2d634702dd94ac4601"
+        }
+      ],
+      "centerDistance": 92.10829764812715,
+      "sumRadii": 80.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-flower-later-contact",
+      "source": {
+        "sequence": 90473,
+        "connection": "page:82409.52",
+        "relativeMs": 708610,
+        "epoch": 1,
+        "tick": 477383
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22188.748046875,
+            "position_y": 58186.9140625
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58186.9140625,
+            "position_x": 22188.748046875
+          },
+          "offset": 420,
+          "recordHex": "4501f82beb13ea4a6347027f59ad4601"
+        },
+        {
+          "handle": 8201947,
+          "state": {
+            "flower_flags": 4,
+            "position_y": 58268.26953125,
+            "position_x": 22148.42578125,
+            "health": 33
+          },
+          "fullSource": null,
+          "fields": {
+            "health": 33,
+            "position_y": 58268.26953125,
+            "position_x": 22148.42578125
+          },
+          "offset": 754,
+          "recordHex": "fa00b64dea032105d20d459c634702da08ad4601"
+        }
+      ],
+      "centerDistance": 90.79976542186265,
+      "sumRadii": 80.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-before-crossing-crab",
+      "source": {
+        "sequence": 90490,
+        "connection": "page:82409.52",
+        "relativeMs": 708835,
+        "epoch": 1,
+        "tick": 477388
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22190.560546875,
+            "position_y": 58183.2890625
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58183.2890625,
+            "position_x": 22190.560546875
+          },
+          "offset": 476,
+          "recordHex": "4501f82beb134a476347021f5dad4601"
+        },
+        {
+          "handle": 10159044,
+          "state": {
+            "health_flags": 2,
+            "health": 232,
+            "shield": 0,
+            "angle": 12745,
+            "radius": 96.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 29,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 22245.314453125,
+            "position_y": 58152.90625
+          },
+          "fullSource": {
+            "sequence": 89054,
+            "connection": "page:82409.52",
+            "relativeMs": 697827,
+            "epoch": 1,
+            "tick": 477108
+          },
+          "fields": {
+            "health": 232,
+            "position_y": 58152.90625,
+            "angle": 12745,
+            "position_x": 22245.314453125
+          },
+          "offset": 118,
+          "recordHex": "36018807eb03e811e828634703c93100a1caad4601"
+        }
+      ],
+      "centerDistance": 62.61873158284145,
+      "sumRadii": 151.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-crossing-crab",
+      "source": {
+        "sequence": 90514,
+        "connection": "page:82409.52",
+        "relativeMs": 709031,
+        "epoch": 1,
+        "tick": 477393
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22190.931640625,
+            "position_y": 58182.546875
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58182.546875,
+            "position_x": 22190.931640625
+          },
+          "offset": 399,
+          "recordHex": "4501f82beb138c46634702dd5dad4601"
+        },
+        {
+          "handle": 10159044,
+          "state": {
+            "health_flags": 2,
+            "health": 211,
+            "shield": 0,
+            "angle": 22446,
+            "radius": 96.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 29,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 22208.98828125,
+            "position_y": 58201.1953125
+          },
+          "fullSource": {
+            "sequence": 89054,
+            "connection": "page:82409.52",
+            "relativeMs": 697827,
+            "epoch": 1,
+            "tick": 477108
+          },
+          "fields": {
+            "health": 211,
+            "position_y": 58201.1953125,
+            "angle": 22446,
+            "position_x": 22208.98828125
+          },
+          "offset": 122,
+          "recordHex": "36018807eb03d3113259634703ae5700fa81ad4601"
+        }
+      ],
+      "centerDistance": 25.957782876274443,
+      "sumRadii": 151.0,
+      "sameSnapshotPositions": true
+    },
+    {
+      "name": "pearl-after-crossing-crab",
+      "source": {
+        "sequence": 90549,
+        "connection": "page:82409.52",
+        "relativeMs": 709206,
+        "epoch": 1,
+        "tick": 477398
+      },
+      "entities": [
+        {
+          "handle": 10655228,
+          "state": {
+            "health_flags": 0,
+            "health": 255,
+            "shield": 0,
+            "angle": 0,
+            "radius": 55.0,
+            "render_flags": 0,
+            "attached_source": 0,
+            "petal_owner": 5549584,
+            "projectile_flags": 0,
+            "projectile_type": 8,
+            "position_x": 22191.009765625,
+            "position_y": 58182.390625
+          },
+          "fullSource": {
+            "sequence": 89849,
+            "connection": "page:82409.52",
+            "relativeMs": 703845,
+            "epoch": 1,
+            "tick": 477263
+          },
+          "fields": {
+            "position_y": 58182.390625,
+            "position_x": 22191.009765625
+          },
+          "offset": 389,
+          "recordHex": "4501f82beb136446634702055ead4601"
+        },
+        {
+          "handle": 10159044,
+          "state": {
+            "health_flags": 2,
+            "health": 211,
+            "shield": 0,
+            "angle": 32494,
+            "radius": 96.0,
+            "render_flags": 0,
+            "mob_flags": 0,
+            "mob_descriptor": {
+              "type": 29,
+              "rarity": 4
+            },
+            "attached_source": 0,
+            "petal_owner": 32796,
+            "position_x": 22172.837890625,
+            "position_y": 58252.25390625
+          },
+          "fullSource": {
+            "sequence": 89054,
+            "connection": "page:82409.52",
+            "relativeMs": 697827,
+            "epoch": 1,
+            "tick": 477108
+          },
+          "fields": {
+            "position_y": 58252.25390625,
+            "angle": 32494,
+            "position_x": 22172.837890625
+          },
+          "offset": 125,
+          "recordHex": "36018807eb13418c634703ee7e00ad39ad4601"
+        }
+      ],
+      "centerDistance": 72.18791524924534,
+      "sumRadii": 151.0,
+      "sameSnapshotPositions": true
+    }
+  ]
+}

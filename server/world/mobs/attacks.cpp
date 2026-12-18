@@ -498,6 +498,9 @@ void WorldInstance::MobAttack::laser(const MobAbility& ability, double range) {
 }
 
 void WorldInstance::MobAttack::ground_petal(const MobAbility& ability) {
+  if (world.store_.size() >= maximum_entities) {
+    return;
+  }
   if (ability.kind == MobAbilityKind::pearl && !has_target) {
     return;
   }
@@ -513,13 +516,14 @@ void WorldInstance::MobAttack::ground_petal(const MobAbility& ability) {
       ability.kind == MobAbilityKind::pollen
           ? radius_for_rarity(ability.radius > 0 ? ability.radius : 7, mob.rarity)
           : radius_for_rarity(ability.radius > 0 ? ability.radius : 11, mob.rarity);
-  const auto ground =
-      world.spawn_ground_petal(kind, mob.rarity, origin, radius,
-                               ability.duration_seconds > 0             ? ability.duration_seconds
-                               : ability.kind == MobAbilityKind::pollen ? 5
-                                                                        : 12,
-                               damage);
+  const double lifetime = ability.duration_seconds > 0 ? ability.duration_seconds
+                          : ability.kind == MobAbilityKind::pollen ? 5 : 12;
+  const auto ground = ability.kind == MobAbilityKind::pearl
+      ? world.spawn_effect_petal(kind, mob.rarity, "Pearl", origin, radius, {}, lifetime,
+                                mob.owner_life, mob.owner)
+      : world.spawn_ground_petal(kind, mob.rarity, origin, radius, lifetime, damage);
   if (auto* ground_profile = world.profile(ground)) {
+    ground_profile->damage = damage;
     ground_profile->hostile = !mob.owner.valid();
     ground_profile->owner = mob.owner;
     ground_profile->owner_life = mob.owner_life;

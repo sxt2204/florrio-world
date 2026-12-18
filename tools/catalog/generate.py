@@ -174,7 +174,9 @@ MOB_RADIUS = {"default": 30.0, "rock": 37.5, "ladybug": 33.5, "bee": 25.0, "ant_
               "centipede_hel": 41.25, "centipede_hel_body": 41.25,
               # Ocean / Ocean-2 / Jungle boundary-checked full records.
               "shell": 40.0, "starfish": 32.0, "crab": 35.0, "jellyfish": 50.0,
-              "leech": 10.0, "leech_body": 10.0, "bubble": 62.5, "sponge": 62.5,
+              # Ocean-3: equal head/body hitboxes with 20-unit Common linked
+              # spacing (0.8 times their radius sum).
+              "leech": 12.5, "leech_body": 12.5, "bubble": 62.5, "sponge": 62.5,
               "mantis": 40.0, "leafbug": 50.0, "leafbug_shiny": 50.0,
               "firefly": 25.0, "firefly_magic": 25.0,
               "termite_baby": 17.5, "termite_worker": 20.0, "termite_soldier": 20.0,

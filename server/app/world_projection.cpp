@@ -518,7 +518,7 @@ std::uint8_t render_layer(const world::WorldEntityView& entity) {
     return 2;
   }
   if (entity.native_projectile_type) {
-    return entity.native_projectile_type == 5 ? 11 : 14;
+    return entity.native_projectile_type == 5 || entity.native_projectile_type == 8 ? 11 : 14;
   }
   using Kind = world::EntityKind;
   switch (entity.kind) {

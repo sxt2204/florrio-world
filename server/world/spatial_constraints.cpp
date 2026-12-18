@@ -336,6 +336,10 @@ void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
     return brain && brain->summoner == garbage.body->id;
   };
   const auto linked_to = [&](const ContactBody& segment, const ContactBody& other) {
+    if (segment.profile->mob == Mob::leech) {
+      const auto* brain = mob_brains_.find(segment.body->id);
+      if (brain && brain->attached == other.body->id) return true;
+    }
     if (!segment.profile->segment || other.profile->kind != EntityKind::mob) {
       return false;
     }
@@ -401,6 +405,10 @@ void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
       // through non-flower entities while retaining their contact damage.
       if ((a.mob == Mob::sandstorm && b.kind != EntityKind::player) ||
           (b.mob == Mob::sandstorm && a.kind != EntityKind::player)) continue;
+      // Ocean-3 bodies cross wild Shells/Crabs, while the head meets their
+      // full collision radii. Flowers, petals and enemy summons still hit bodies.
+      if ((a.mob == Mob::leech_body && is_hostile_mob_body(b)) ||
+          (b.mob == Mob::leech_body && is_hostile_mob_body(a))) continue;
       // Garden-3 Soldier Ants and Ant-Hell Beetles meet their own siblings
       // at the sum of their radii, but cross their owner's flower and petals.
       if (a.owner.valid() && a.owner == b.owner &&
@@ -422,7 +430,7 @@ void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
       const auto family_a = a.health_owner.valid() ? a.health_owner : left.body->id;
       const auto family_b = b.health_owner.valid() ? b.health_owner : right.body->id;
       if (family_a == family_b) continue;
-      // The link itself sets the separation of adjacent Centipede bodies.
+      // Native links set adjacent segment and attached head/victim spacing.
       if (linked_to(left, right) || linked_to(right, left)) {
         continue;
       }

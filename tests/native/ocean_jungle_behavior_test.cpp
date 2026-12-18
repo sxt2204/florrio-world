@@ -83,6 +83,57 @@ std::size_t pearls(const w::WorldInstance& world, core::EntityId shell) {
 }
 
 // Ocean: one native head and ten body records, with one health/status/reward owner.
+void leech_recorded_geometry() {
+  struct Sample { w::Rarity rarity; double radius, spacing; };
+  for (const auto sample : {Sample{w::Rarity::common, 12.5, 20},
+                            Sample{w::Rarity::unusual, 15, 24},
+                            Sample{w::Rarity::epic, 23.75, 38},
+                            Sample{w::Rarity::legendary, 37.5, 60},
+                            Sample{w::Rarity::mythic, 62.5, 100}}) {
+    auto world = make_world();
+    const auto head = world->spawn_mob_from_catalog(w::Mob::leech, sample.rarity,
+                                                   center(*world) + core::Vec2{1500, 0});
+    check(near(world->profile(head)->radius, sample.radius),
+          "Ocean-3 Leech heads use their recorded collision/display radius");
+    std::size_t bodies{};
+    for (const auto& view : world->visible_entities()) {
+      if (view.mob != w::Mob::leech_body) continue;
+      ++bodies;
+      const auto* leader = world->bodies().find(view.segment_leader);
+      check(near(view.radius, sample.radius) && leader &&
+                near((view.position - leader->position).length(), sample.spacing),
+            "Ocean-3 Leech bodies overlap at 0.8 times the sum of linked radii");
+    }
+    check(bodies == 10, "every recorded Leech rarity retains ten linked bodies");
+  }
+}
+
+void leech_mob_collision_filter() {
+  for (const auto kind : {w::Mob::leech, w::Mob::leech_body}) {
+    auto world = make_world();
+    const core::Vec2 origin{4200, 3000};
+    const auto leech = world->spawn_entity(w::EntityKind::mob, "Leech collision fixture",
+                                            origin, 37.5, 100000);
+    const auto crab = world->spawn_entity(w::EntityKind::mob, "Crab collision fixture",
+                                           origin + core::Vec2{100, 0}, 120, 100000);
+    for (const auto id : {leech, crab}) {
+      auto* value = world->profile(id);
+      value->mob = id == leech ? kind : w::Mob::crab;
+      value->status.shock_until = 100;
+    }
+    world->step(.01);
+    const auto first = world->bodies().find(leech)->position;
+    const auto second = world->bodies().find(crab)->position;
+    if (kind == w::Mob::leech) {
+      check(near((first - second).length(), 157.5),
+            "a Leech head collides with another wild mob at the sum of their radii");
+    } else {
+      check(first == origin && second == origin + core::Vec2{100, 0},
+            "Leech bodies cross other wild mobs without separation or impulses");
+    }
+  }
+}
+
 void leech_shared_health_and_status() {
   auto world = make_world();
   const auto head = world->spawn_mob_from_catalog(w::Mob::leech, w::Rarity::common,
@@ -239,8 +290,8 @@ void leech_attachment_and_lifesteal() {
   if (!world->view(head)) return;
   check(world->view(head)->segment_leader == flower,
         "Leech attaches on arrival without overshooting the flower");
-  check(near((world->bodies().find(head)->position - center(*world)).length(), 35),
-        "an attached Common Leech remains at the sum of head and flower radii");
+  check(near((world->bodies().find(head)->position - center(*world)).length(), 32.5),
+        "an attached Common Leech sits 0.6 head radii outside the flower's edge");
   check(!world->view(head)->projectile_attached,
         "Leech uses the native predecessor link, not a projectile-local transform");
   const auto attached_at = world->elapsed();
@@ -269,7 +320,7 @@ void leech_attachment_and_lifesteal() {
       core::normalized_or(center(*world) - old_head, {1, 0}, 1e-9);
   const auto* head_body = world->bodies().find(head);
   check(world->view(head)->segment_leader == flower &&
-            near((head_body->position - center(*world)).length(), 35),
+            near((head_body->position - center(*world)).length(), 32.5),
         "a fast-moving victim and knockback cannot break an established Leech attachment");
   check(head_body->facing.dot(toward_flower) > .99,
         "the attached head faces its moving victim instead of retaining a fixed world-angle offset");
@@ -300,12 +351,58 @@ void leech_attaches_to_large_ally() {
   if (!world->view(head)) return;
   check(world->view(head)->segment_leader == ally &&
             near((world->bodies().find(head)->position -
-                  world->bodies().find(ally)->position).length(), 100),
+                  world->bodies().find(ally)->position).length(), 97.5),
         "Leech attachment uses its actual friendly-unit victim's radius, not player radius");
   world->erase_entity(ally);
   world->step(.05);
   check(world->view(head)->segment_leader != ally,
         "erasing an attached ally cannot leave a stale native predecessor reference");
+}
+
+void leech_initial_damage_and_drain_phase() {
+  auto world = make_world();
+  const auto flower = player(*world).body;
+  world->profile(flower)->damage = world->profile(flower)->armor = 0;
+  const auto head = world->spawn_mob_from_catalog(w::Mob::leech, w::Rarity::common,
+                                                 center(*world) + core::Vec2{-37.6, 0});
+  world->profile(head)->health = 50;
+  world->profile(head)->armor = 1e9;
+  const double damage = world->profile(head)->damage;
+  const auto cursor = world->event_cursor();
+  // The head must attach as soon as the full collision radii meet, even when
+  // a small tick cannot yet reach the shorter resting link.
+  world->step(.001);
+  check(world->profile(head) != nullptr, "the initial-contact Leech survives flower retaliation");
+  if (!world->profile(head)) return;
+  check(world->view(head)->segment_leader == flower,
+        "a small chase step attaches at full-radius contact before collision separation");
+  const double attached_at = world->elapsed();
+  until(*world, attached_at + .999);
+  std::size_t body_hits{}, drains{};
+  double body_damage{};
+  const auto count = [&] {
+    body_hits = drains = 0;
+    body_damage = 0;
+    for (const auto& event : world->events()) {
+      if (event.sequence <= cursor || event.entity != flower || event.value >= 0) continue;
+      if (event.cause == "mob-contact" && event.attacker == head) {
+        ++body_hits;
+        body_damage -= event.value;
+      }
+      if (event.cause == "lifesteal") ++drains;
+    }
+  };
+  count();
+  check(damage > 0 && body_hits == 1 && near(body_damage, damage) && drains == 0,
+        "attachment deals ordinary head damage exactly once, with no early lifesteal");
+  world->step(.001);
+  count();
+  check(body_hits == 1 && drains == 1 && near(world->profile(head)->health, 57),
+        "the first drain occurs one second after attachment and heals by seven");
+  until(*world, attached_at + 3);
+  count();
+  check(body_hits == 1 && drains == 3 && near(world->profile(head)->health, 71),
+        "an attached head keeps its one-second lifesteal without repeated body damage");
 }
 
 void leech_aggro_and_chase() {
@@ -319,7 +416,7 @@ void leech_aggro_and_chase() {
     auto* value = world->profile(head);
     value->status.slow_factor = 0;
     value->status.slow_until = 100;
-    const double radius = value->radius * 100;
+    const double radius = value->radius * 80;
     world->bodies().find(head)->position = center(*world) + core::Vec2{radius + 1, 0};
     steps(*world, 8, .01);
     check(world->view(head)->mob_state == 0,
@@ -428,6 +525,194 @@ void shell_regeneration_and_dash_decay() {
   check(first > 50 && second > 0 && second / first > .6 && second / first < .85 &&
             near(second / first, third / second, .005),
         "Shell's split-second dash slows geometrically, matching the recorded impulse decay");
+}
+
+core::EntityId laid_pearl(w::WorldInstance& world) {
+  const auto shell = world.spawn_mob_from_catalog(w::Mob::shell, w::Rarity::common,
+                                                  {5000, 5000});
+  const auto hit = contact(world, world.bodies().find(shell)->position, 5);
+  world.step(.001);
+  world.erase_entity(hit);
+  for (unsigned tick = 0; tick < 100; ++tick) {
+    world.step(.05);
+    for (const auto& view : world.visible_entities()) {
+      if (view.native_projectile_type != 8 || view.projectile_source != shell) continue;
+      world.profile(shell)->status.shock_until = 100;
+      world.bodies().find(shell)->position = {5500, 5500};
+      return view.id;
+    }
+  }
+  check(false, "a provoked Shell creates a real native Pearl for collision tests");
+  return {};
+}
+
+void pearl_flower_collision_and_drag() {
+  auto world = make_world();
+  const auto pearl = laid_pearl(*world);
+  if (!pearl.valid()) return;
+  const auto flower = player(*world).body;
+  auto* value = world->profile(pearl);
+  check(value->kind == w::EntityKind::projectile && value->health > 1,
+        "Shell creates a persistent projectile with its catalog Pearl health");
+  world->profile(flower)->damage = world->profile(flower)->armor = 0;
+  const double damage = value->damage;
+  value->armor = 1e9;  // Isolate persistence from the level-55 flower's body damage.
+  world->profile(flower)->knockback = {100, 0};
+  const double health = world->profile(flower)->health;
+  const double reach = value->radius + world->profile(flower)->radius;
+  world->bodies().find(pearl)->position = center(*world) + core::Vec2{reach - 1, 0};
+  world->step(.001);
+  check(world->profile(pearl) && near(world->profile(flower)->health, health - damage),
+        "a Pearl damages a touching flower once and survives contact");
+  if (!world->profile(pearl)) return;
+  check(value->velocity.x > 0 && near(value->velocity.y, 0),
+        "flower contact pushes the persistent Pearl outward");
+  const auto before = world->bodies().find(pearl)->position;
+  const auto velocity = value->velocity;
+  world->bodies().find(flower)->position -= core::Vec2{500, 0};
+  world->step(.025);
+  const double decay = std::pow(.992, 25);
+  check(near(value->velocity.x, velocity.x * decay) &&
+            near(world->bodies().find(pearl)->position.x - before.x,
+                 velocity.x * .125 * (1 - decay)),
+        "a pushed Pearl follows the recorded .992-per-ms drag and displacement integral");
+
+  const auto crab = world->spawn_entity(w::EntityKind::mob, "Pearl crossing fixture",
+      world->bodies().find(pearl)->position, 80, 100000);
+  world->profile(crab)->mob = w::Mob::crab;
+  world->profile(crab)->status.shock_until = 100;
+  value->velocity = {};
+  const auto overlap = world->bodies().find(pearl)->position;
+  world->step(.001);
+  check(world->bodies().find(pearl)->position == overlap &&
+            world->bodies().find(crab)->position == overlap &&
+            near(world->profile(crab)->health, 100000),
+        "wild mobs cross Shell Pearls without damage, separation or impulses");
+  world->erase_entity(crab);
+  value->lifetime = .01;
+  world->step(.02);
+  check(!world->profile(pearl), "a persistent Pearl still expires when its TTL ends");
+}
+
+void pearl_petal_durability_exchange() {
+  auto world = make_world();
+  const auto pearl = laid_pearl(*world);
+  if (!pearl.valid()) return;
+  const auto origin = center(*world) + core::Vec2{400, 0};
+  world->bodies().find(pearl)->position = origin;
+  auto* value = world->profile(pearl);
+  const auto jelly = contact(*world, origin, 0);
+  world->profile(jelly)->petal = w::Petal::jelly;
+  world->profile(jelly)->health = world->profile(jelly)->max_health = 1e6;
+  world->profile(jelly)->knockback_amount = 300;
+  world->step(.001);
+  check(world->profile(pearl) && near(value->velocity.length(),
+                                    10 * 300 * 500 / (value->radius * value->radius)),
+        "each Jelly exchange pushes the physical Pearl through its projectile velocity");
+  if (!world->profile(pearl)) return;
+  world->erase_entity(jelly);
+  value->velocity = {};
+  world->bodies().find(pearl)->position = origin;
+  const double pearl_health = value->health;
+  const double pearl_damage = value->damage;
+  const auto hit = contact(*world, origin, pearl_health / 3);
+  auto* petal = world->profile(hit);
+  petal->health = petal->max_health = 1e6;
+  double hp = pearl_health, durability = petal->health;
+  for (unsigned round = 0; round < 10 && hp > 0 && durability > 0; ++round) {
+    const double outgoing = pearl_health / 3 * durability / petal->max_health;
+    const double incoming = pearl_damage * hp / pearl_health;
+    hp -= outgoing;
+    durability -= incoming;
+  }
+  world->step(.001);
+  check(!world->profile(pearl) && world->profile(hit) &&
+            near(world->profile(hit)->health, durability),
+        "petals destroy Pearls through alternating hits with current-HP Pearl retaliation");
+}
+
+void jelly_recorded_knockback() {
+  struct Sample { double radius; bool shielded; };
+  for (const auto sample : {Sample{75, false}, Sample{150, false}, Sample{150, true}}) {
+    const double radius = sample.radius;
+    auto world = make_world();
+    const auto origin = center(*world) + core::Vec2{400, 0};
+    const auto target = world->spawn_entity(w::EntityKind::mob, "Jelly contact fixture",
+                                             origin, radius, 1e6);
+    auto* mob = world->profile(target);
+    mob->mob = w::Mob::jellyfish;
+    mob->armor = 65;
+    mob->damage = 2025;
+    mob->status.shock_until = 100;
+    mob->status.shield = sample.shielded ? 1e6 : 0;
+    const auto jelly = contact(*world, origin + core::Vec2{0, radius + .5}, 2430);
+    auto* petal = world->profile(jelly);
+    petal->petal = w::Petal::jelly;
+    petal->health = petal->max_health = 2430 * 1.35;
+    petal->knockback_amount = catalog()->petal(w::Petal::jelly)
+                                  .rarities[w::Rarity::mythic]->attributes.at("knockback");
+    world->step(.001);
+    const double expected_damage = (2430 - 65) + (2430 * (1 - 2025 / (2430 * 1.35)) - 65);
+    check(!world->profile(jelly) &&
+              near(mob->health, 1e6 - (sample.shielded ? 0 : expected_damage)) &&
+              (!sample.shielded || near(mob->status.shield, 1e6 - expected_damage)),
+          "recorded Mythic Jelly survives two Legendary Jellyfish damage exchanges");
+    const auto impulse = mob->knockback;
+    const auto direction = core::normalized_or(
+        world->bodies().find(target)->position - center(*world), {}, 1e-9);
+    check(near(impulse.length(), 2 * 7500 * 500 / (radius * radius)) &&
+              near(impulse.dot(direction), impulse.length()),
+          "each Jelly exchange adds radius-squared-scaled knockback away from its flower");
+  }
+}
+
+void jelly_pushes_struck_leech_body() {
+  auto world = make_world();
+  const auto head = world->spawn_mob_from_catalog(w::Mob::leech, w::Rarity::common,
+                                                  center(*world) + core::Vec2{1000, 0});
+  core::EntityId tail;
+  for (const auto& view : world->visible_entities()) {
+    if (view.mob != w::Mob::leech && view.mob != w::Mob::leech_body) continue;
+    world->profile(view.id)->status.shock_until = 100;
+    world->profile(view.id)->damage = 0;
+    if (view.mob == w::Mob::leech_body) tail = view.id;
+  }
+  const auto origin = world->bodies().find(tail)->position;
+  const auto jelly = contact(*world, origin, 0);
+  world->profile(jelly)->petal = w::Petal::jelly;
+  world->profile(jelly)->knockback_amount = 300;
+  world->step(.001);
+  check(near(world->profile(head)->knockback.length(), 0) &&
+            near(world->profile(tail)->knockback.length(), 10 * 300 * 500 / (12.5 * 12.5)),
+        "Jelly pushes the struck Leech body using its radius while health remains shared");
+}
+
+void heavy_pushes_shielded_shell() {
+  auto world = make_world();
+  const double orbit = world->combat_rules().neutral_radius;
+  const auto origin = center(*world) + core::Vec2{orbit, 0};
+  const auto heavy = world->spawn_petal_from_catalog(player(*world).life, w::Petal::heavy,
+                                                     w::Rarity::rare, origin, orbit, 0);
+  const auto shell = world->spawn_mob_from_catalog(w::Mob::shell, w::Rarity::epic,
+                                                   origin + core::Vec2{200, 0});
+  const double reach = world->profile(heavy)->radius + world->profile(shell)->radius;
+  world->bodies().find(shell)->position = origin + core::Vec2{reach - 1, 0};
+  const double impulse = world->profile(heavy)->knockback_amount;
+  const double health = world->profile(shell)->health;
+  const double shield = world->profile(shell)->status.shield;
+
+  world->step(.001);
+  const auto* target = world->profile(shell);
+  check(target->status.shield < shield && near(target->health, health),
+        "Shell's shield absorbs the Heavy contact damage in full");
+  check(impulse > 0 && target->knockback.x >= impulse * .5,
+        "Shield absorption preserves Heavy's outward impulse");
+
+  world->erase_entity(heavy);
+  const double before = world->bodies().find(shell)->position.x;
+  world->step(.025);
+  check(world->bodies().find(shell)->position.x > before + 1,
+        "Heavy's impulse moves Shell on the next tick");
 }
 
 void starfish_defensive_latch() {
@@ -1117,13 +1402,21 @@ void rubber_collision_bonus_survives_breakage() {
 }  // namespace
 
 int main() {
+  leech_recorded_geometry();
+  leech_mob_collision_filter();
   leech_shared_health_and_status();
   leech_tail_web_and_lightning_chain();
   leech_attachment_and_lifesteal();
   leech_attaches_to_large_ally();
+  leech_initial_damage_and_drain_phase();
   leech_aggro_and_chase();
   shell_shield_provocation_and_pearls();
   shell_regeneration_and_dash_decay();
+  pearl_flower_collision_and_drag();
+  pearl_petal_durability_exchange();
+  jelly_recorded_knockback();
+  jelly_pushes_struck_leech_body();
+  heavy_pushes_shielded_shell();
   starfish_defensive_latch();
   starfish_without_target();
   ocean_spin_and_dash();

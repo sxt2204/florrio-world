@@ -42,6 +42,9 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
                                 first_profile->petal == Petal::uranium &&
                                 first_profile->lifetime > elapsed_;
     const bool projectile = first_profile->kind == EntityKind::projectile;
+    // Pearls are persistent collision targets. Flowers, petals and summons
+    // queue both sides of their contact so the Pearl needs no duplicate pass.
+    if (projectile && first_profile->native_projectile_type == 8) continue;
     const auto* projectile_source =
         projectile ? profile(first_profile->projectile_source) : nullptr;
     const bool summon_projectile =
@@ -145,6 +148,12 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       }
       if (mob_underground(target)) {
         continue;
+      }
+      if (second_profile->mob == Mob::leech) {
+        const auto* brain = mob_brains_.find(target);
+        // Ocean-3: the attaching head exchanges body damage once, then drains
+        // its victim once per second without repeated body-contact damage.
+        if (brain && brain->attached == entity && brain->attachment_tick != tick_) continue;
       }
 
       bool valid_target{};
@@ -263,7 +272,8 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       // ground effects retain their own contact/lifetime rules.
       const bool multihit = (orbiting_petal || petal_projectile) &&
                             first_profile->petal != Petal::glass &&
-                            second_profile->kind == EntityKind::mob;
+                            (second_profile->kind == EntityKind::mob ||
+                             second_profile->native_projectile_type == 8);
       const bool durability_exchange = multihit || petal_projectile;
       hit.amount = durability_exchange ? -damage : -contact_damage(*first_profile, damage);
       if (durability_exchange) {
@@ -319,6 +329,7 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       DamageEvent retaliation;
       if (!projectile || petal_projectile) {
         if (second_profile->kind == EntityKind::mob || target_cog ||
+            second_profile->native_projectile_type == 8 ||
             (petal_projectile && second_profile->kind == EntityKind::projectile) ||
             (ground_pollen && second_profile->damage > 0)) {
           retaliation.target = first->id;
@@ -326,12 +337,16 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
           retaliation.owner = second_profile->owner;
           retaliation.attacker_life =
               second_profile->owner_life.valid() ? second_profile->owner_life : second->life;
-          retaliation.amount = -contact_damage(*second_profile, second_profile->damage);
+          retaliation.amount = durability_exchange
+                                   ? -second_profile->damage
+                                   : -contact_damage(*second_profile, second_profile->damage);
           retaliation.kind =
               second_profile->mob == Mob::jellyfish || second_profile->mob == Mob::spider_mecha
                   ? DamageKind::lightning
                   : DamageKind::physical;
-          retaliation.cause = target_cog ? "cogwheel-contact" : "mob-contact";
+          retaliation.cause = target_cog ? "cogwheel-contact"
+                              : second_profile->kind == EntityKind::projectile
+                                  ? "projectile-contact" : "mob-contact";
           retaliation.poison_dps = second_profile->poison_on_hit;
           retaliation.poison_seconds = second_profile->poison_seconds;
           retaliation.poison_mob = second_profile->mob;

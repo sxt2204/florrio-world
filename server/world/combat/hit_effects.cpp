@@ -139,14 +139,39 @@ void WorldInstance::HealthPass::apply_statuses(Hit hit, const TalentEffects& sou
     victim.status.slow_rarity = change.slow_rarity;
     victim.status.slow_electric = change.slow_electric;
   }
-  if (change.knockback > 0 && victim.map_object == MapObjectKind::none &&
-      (victim.kind == EntityKind::mob || victim.kind == EntityKind::player)) {
-    const auto direction = core::normalized_or(
-        body.position - (change.attacker.valid() && world.profile(change.attacker)
-                             ? world.store_.find(change.attacker)->position
-                             : body.position),
-        {1, 0}, 1e-9);
-    victim.knockback += direction * change.knockback;
+  if (change.knockback > 0) {
+    auto* pushed = &victim;
+    auto* pushed_body = &body;
+    // Leech damage/status belongs to the head; the struck segment keeps its
+    // own physical response and radius, including a Jelly hitting its tail.
+    if (change.attacker == change.contact_petal) {
+      auto* part = world.profile(change.contact_mob);
+      auto* part_body = world.store_.find(change.contact_mob);
+      if (part && part_body && part->health_owner == body.id) {
+        pushed = part;
+        pushed_body = part_body;
+      }
+    }
+    if (pushed->map_object == MapObjectKind::none &&
+        (pushed->kind == EntityKind::mob || pushed->kind == EntityKind::player ||
+         pushed->kind == EntityKind::projectile)) {
+      const auto* source = world.profile(change.attacker);
+      const auto* origin = source ? world.store_.find(change.attacker) : nullptr;
+      double impulse = change.knockback;
+      if (source && source->petal == Petal::jelly) {
+        // Ocean-3 isolates two exchanges: 7500 * 500 / 150^2 each.
+        // The added impulse points away from the flower, not the petal.
+        if (const auto* owner = world.players_.find_life(source->owner_life)) {
+          origin = world.store_.find(owner->body);
+        }
+        impulse *= 500 / (pushed->radius * pushed->radius);
+      }
+      const auto direction = core::normalized_or(
+          pushed_body->position - (origin ? origin->position : pushed_body->position),
+          {1, 0}, 1e-9);
+      if (pushed->kind == EntityKind::projectile) pushed->velocity += direction * impulse;
+      else pushed->knockback += direction * impulse;
+    }
   }
 }
 

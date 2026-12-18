@@ -870,19 +870,22 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
     }
     case MobPursuit::attach: {
       const auto* victim = world.profile(target_body->id);
-      const double reach = mob.radius + (victim ? victim->radius : player_radius);
+      // Ocean-3 live heads sit 0.6 head radii outside their victim's edge.
+      const double reach = .6 * mob.radius + (victim ? victim->radius : player_radius);
       if (!brain.attached.valid()) {
         // Test arrival after moving, and stop at this victim's actual surface.
         // A full chase step can otherwise cross small flowers or never reach
         // the hard-coded player-radius threshold on a larger friendly unit.
         approach(direction, 0, std::max(0.0, distance - reach) / mob_dt);
-        if ((target_body->position - body->position).length() > reach + 1e-6) break;
+        const double contact_reach = mob.radius + (victim ? victim->radius : player_radius);
+        if ((target_body->position - body->position).length() > contact_reach + 1e-6) break;
         brain.attached = target_body->id;
+        brain.attachment_tick = world.tick_;
         brain.drain_timer = world.elapsed_ + behavior.mechanic("lifestealTickIntervalSeconds", 1);
         world.record("mob-attach", entity, body->life, body->position, 0, "attach");
       }
-      // Ocean-2 527382..527390: predecessor becomes the flower, with a
-      // 19+25 centre distance and a changing head-to-flower bearing. This is
+      // Ocean-3: predecessor becomes the flower, with a changing bearing and
+      // a 47.5/62.5-unit centre distance for Legendary/Mythic heads. This is
       // an absolute, radial body link, not field44 or a fixed angular offset.
       const auto heading =
           core::normalized_or(target_body->position - body->position, body->facing, 1e-9);

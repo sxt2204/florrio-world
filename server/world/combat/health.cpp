@@ -84,6 +84,9 @@ bool WorldInstance::HealthPass::begin_contact(DamageEvent& change) {
     if (!contact_exchange_active) {
       return false;
     }
+    // Both sides exchange their pre-hit damage, even in the round that kills
+    // the target. A persistent Pearl's next round uses its remaining HP.
+    contact_retaliation_scale = contact_damage(*mob, 1);
     change.amount = -contact_damage(*petal, -change.amount);
     if (petal->petal == Petal::dice && petal->owner_life.valid()) {
       const double chance =
@@ -96,6 +99,8 @@ bool WorldInstance::HealthPass::begin_contact(DamageEvent& change) {
     }
   } else if (!contact_exchange_active || !petal || petal->health <= 0 || !mob) {
     return false;
+  } else {
+    change.amount *= contact_retaliation_scale;
   }
   return true;
 }
@@ -208,7 +213,7 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   }
   if (amount <= 0 && change.poison_dps <= 0 && change.armor_debuff == 0 &&
       change.heal_reduction == 0 && std::abs(change.slow_factor - 1) < 1e-9 &&
-      (change.chain <= 0 || change.chain_damage <= 0)) {
+      change.knockback <= 0 && (change.chain <= 0 || change.chain_damage <= 0)) {
     return;
   }
   apply_statuses(hit, source_talents);

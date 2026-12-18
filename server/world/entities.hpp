@@ -226,6 +226,7 @@ struct MobBrain {
   core::EntityId carrier;
   double flee_until{};
   core::EntityId attached;
+  std::uint64_t attachment_tick{};
   double attach_angle{};
   double follow_distance{};
   double undead_until{};
