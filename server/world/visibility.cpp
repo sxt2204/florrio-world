@@ -37,7 +37,14 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
     segment_leader = brain->attached.valid() ? brain->attached : brain->leader;
     mob_state = static_cast<std::uint8_t>(
         (brain->aggro ? 1 : 0) | (brain->lay_pause_until > elapsed_ || brain->defensive ? 2 : 0));
+    if (brain->shooter_special != ShooterSpecial::none && elapsed_ + 1e-9 < brain->special_started) {
+      mob_state |= brain->shooter_special == ShooterSpecial::summon ? 2 : 4;
+    }
   }
+  // Recorded bound wasps publish petal_owner even though they are free mobs.
+  const auto source = brain && brain->summoner.valid() && value->kind == EntityKind::mob &&
+                              has_shooter_specials(value->mob)
+                          ? brain->summoner : value->projectile_source;
   const auto talent =
       value->kind == EntityKind::player ? talent_stats(value->owner) : TalentEffects{};
   auto rarity = value->rarity;
@@ -89,7 +96,7 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       invulnerable,
       player ? flower_appearance(body->life) | (value->portal_charging ? 32u : 0u) : 0,
       value->native_projectile_type,
-      value->projectile_source,
+      source,
       value->status.shield,
       value->native_web,
       static_cast<std::uint16_t>((value->status.poisoned(elapsed_) ? 1 : 0) |

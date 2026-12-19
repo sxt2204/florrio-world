@@ -1,0 +1,1433 @@
+{
+  "schema": "world.super-wasp-special-audit/1",
+  "recording": "Super-Wasp",
+  "eventsSha256": "9625e21917d42f6345c14dc7402f597d0c9711439dfc21145304ceca8e94d171",
+  "buildHash": "b7216fcfdce20df7d438dec9bec4a7284e66f6f3",
+  "sourceHandle": 511938469,
+  "mobType": 56,
+  "rarity": 7,
+  "method": [
+    "Protocol specification regenerated directly from original reference/b7216fcf/client.wasm with tools.protocol.recognize.",
+    "Checked full schemas and full anchors; established sparse boundaries; exact-handle sparse recovery rejects overlaps and duplicate handle records.",
+    "Milliseconds use native monotonic field46, not receive/video time. Five independently labelled physical sockets give different ticks of the same source; no quantities count sockets as independent trials."
+  ],
+  "warnings": [
+    {
+      "warning": {
+        "connection": "page:30875.61",
+        "tick": 48219221,
+        "clock": 1820117214.5841067,
+        "sequence": 2296,
+        "handle": 511938469,
+        "offset": 755,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 13592.9326171875,
+          "position_x": 19471.794921875,
+          "angle": 51536,
+          "health": 77,
+          "mob_state": 5
+        },
+        "state": {
+          "x": 19471.794921875,
+          "y": 13592.9326171875,
+          "angle": 51536,
+          "health": 77,
+          "mob_state": 5,
+          "effect_flags": 0
+        }
+      },
+      "lastWarning": {
+        "connection": "page:30875.61",
+        "tick": 48219273,
+        "clock": 1820119179.570107,
+        "sequence": 2593,
+        "handle": 511938469,
+        "offset": 2137,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 13611.193359375,
+          "position_x": 19462.658203125,
+          "health": 73
+        },
+        "state": {
+          "x": 19462.658203125,
+          "y": 13611.193359375,
+          "angle": 51536,
+          "health": 73,
+          "mob_state": 5,
+          "effect_flags": 0
+        }
+      },
+      "spinStart": {
+        "connection": "page:30875.62",
+        "tick": 48219274,
+        "clock": 1820119217.961107,
+        "sequence": 2588,
+        "handle": 511938469,
+        "offset": 2154,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 13611.857421875,
+          "position_x": 19462.853515625,
+          "angle": 52737,
+          "mob_state": 1
+        },
+        "state": {
+          "x": 19462.853515625,
+          "y": 13611.857421875,
+          "angle": 52737,
+          "health": 73,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "warningDurationSeconds": 2.0033770003318785,
+      "spinLast": {
+        "connection": "page:30875.60",
+        "tick": 48219405,
+        "clock": 1820124244.8791058,
+        "sequence": 3259,
+        "handle": 511938469,
+        "offset": 629,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 13662.576171875,
+          "position_x": 20246.818359375,
+          "angle": 13428,
+          "health": 68
+        },
+        "state": {
+          "x": 20246.818359375,
+          "y": 13662.576171875,
+          "angle": 13428,
+          "health": 68,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "spinNext": {
+        "connection": "page:30875.61",
+        "tick": 48219406,
+        "clock": 1820124284.6021059,
+        "sequence": 3252,
+        "handle": 511938469,
+        "offset": 761,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 13694.3056640625,
+          "position_x": 20267.5390625,
+          "angle": 13428,
+          "health": 68
+        },
+        "state": {
+          "x": 20267.5390625,
+          "y": 13694.3056640625,
+          "angle": 13428,
+          "health": 68,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "observedSpinSeconds": 5.026917998790741
+    },
+    {
+      "warning": {
+        "connection": "page:30875.62",
+        "tick": 48219762,
+        "clock": 1820138172.337104,
+        "sequence": 5168,
+        "handle": 511938469,
+        "offset": 1804,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 14456.7421875,
+          "position_x": 20506.66015625,
+          "angle": 18194,
+          "mob_state": 5
+        },
+        "state": {
+          "x": 20506.66015625,
+          "y": 14456.7421875,
+          "angle": 18194,
+          "health": 50,
+          "mob_state": 5,
+          "effect_flags": 0
+        }
+      },
+      "lastWarning": {
+        "connection": "page:30875.64",
+        "tick": 48219814,
+        "clock": 1820140151.0991046,
+        "sequence": 5405,
+        "handle": 511938469,
+        "offset": 1685,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 14509.984375,
+          "position_x": 20508.447265625,
+          "health": 45
+        },
+        "state": {
+          "x": 20508.447265625,
+          "y": 14509.984375,
+          "angle": 18194,
+          "health": 45,
+          "mob_state": 5,
+          "effect_flags": 0
+        }
+      },
+      "spinStart": {
+        "connection": "page:30875.60",
+        "tick": 48219815,
+        "clock": 1820140188.7551045,
+        "sequence": 5436,
+        "handle": 511938469,
+        "offset": 1697,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 14510.595703125,
+          "position_x": 20508.560546875,
+          "angle": 19372,
+          "mob_state": 1
+        },
+        "state": {
+          "x": 20508.560546875,
+          "y": 14510.595703125,
+          "angle": 19372,
+          "health": 45,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "warningDurationSeconds": 2.0164180004596712,
+      "spinLast": {
+        "connection": "page:30875.60",
+        "tick": 48219945,
+        "clock": 1820145191.6911032,
+        "sequence": 6062,
+        "handle": 511938469,
+        "offset": 400,
+        "full": true,
+        "flags": 65,
+        "fields": {
+          "radius_flags": 0,
+          "radius": 390.0,
+          "parent": 32779,
+          "y": 14597.640625,
+          "x": 19664.064453125,
+          "angle": 44848,
+          "health": 40,
+          "shield": 0,
+          "health_flags": 2,
+          "render_flags": 0,
+          "render_layer": 12,
+          "mob_descriptor": {
+            "type": 56,
+            "rarity": 7
+          },
+          "mob_flags": 0,
+          "attached_source": 0,
+          "petal_owner": 32800,
+          "mob_state": 1,
+          "effect_flags": 0
+        },
+        "state": {
+          "x": 19664.064453125,
+          "y": 14597.640625,
+          "angle": 44848,
+          "health": 40,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "spinNext": {
+        "connection": "page:30875.61",
+        "tick": 48219946,
+        "clock": 1820145227.6901033,
+        "sequence": 6090,
+        "handle": 511938469,
+        "offset": 406,
+        "full": true,
+        "flags": 65,
+        "fields": {
+          "radius_flags": 0,
+          "radius": 390.0,
+          "parent": 32779,
+          "y": 14569.8671875,
+          "x": 19640.955078125,
+          "angle": 44848,
+          "health": 39,
+          "shield": 0,
+          "health_flags": 2,
+          "render_flags": 0,
+          "render_layer": 12,
+          "mob_descriptor": {
+            "type": 56,
+            "rarity": 7
+          },
+          "mob_flags": 0,
+          "attached_source": 0,
+          "petal_owner": 32800,
+          "mob_state": 1,
+          "effect_flags": 0
+        },
+        "state": {
+          "x": 19640.955078125,
+          "y": 14569.8671875,
+          "angle": 44848,
+          "health": 39,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "observedSpinSeconds": 5.002935998678208
+    },
+    {
+      "warning": {
+        "connection": "page:30875.60",
+        "tick": 48220210,
+        "clock": 1820155320.5681045,
+        "sequence": 7467,
+        "handle": 511938469,
+        "offset": 929,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 14733.2578125,
+          "position_x": 20095.07421875,
+          "angle": 27051,
+          "health": 20,
+          "mob_state": 5
+        },
+        "state": {
+          "x": 20095.07421875,
+          "y": 14733.2578125,
+          "angle": 27051,
+          "health": 20,
+          "mob_state": 5,
+          "effect_flags": 0
+        }
+      },
+      "lastWarning": {
+        "connection": "page:30875.62",
+        "tick": 48220262,
+        "clock": 1820157291.2461052,
+        "sequence": 7712,
+        "handle": 511938469,
+        "offset": 1928,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 14745.0615234375,
+          "position_x": 20114.162109375,
+          "health": 16
+        },
+        "state": {
+          "x": 20114.162109375,
+          "y": 14745.0615234375,
+          "angle": 27051,
+          "health": 16,
+          "mob_state": 5,
+          "effect_flags": 0
+        }
+      },
+      "spinStart": {
+        "connection": "page:30875.63",
+        "tick": 48220263,
+        "clock": 1820157329.2861052,
+        "sequence": 7845,
+        "handle": 511938469,
+        "offset": 1872,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 14745.5439453125,
+          "position_x": 20114.509765625,
+          "angle": 28242,
+          "health": 16,
+          "mob_state": 1
+        },
+        "state": {
+          "x": 20114.509765625,
+          "y": 14745.5439453125,
+          "angle": 28242,
+          "health": 16,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "warningDurationSeconds": 2.008718000650406,
+      "spinLast": null,
+      "spinNext": null,
+      "observedSpinSeconds": null
+    }
+  ],
+  "angularVelocityRadPerSecond": {
+    "samples": 11,
+    "minimum": 2.999763655522046,
+    "median": 2.9999353439131418,
+    "maximum": 3.0005822070835855
+  },
+  "spinMotion": [
+    {
+      "connection": "page:30875.60",
+      "tick": 48219815,
+      "clock": 1820140188.7551045,
+      "sequence": 5436,
+      "handle": 511938469,
+      "offset": 1697,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14510.595703125,
+        "position_x": 20508.560546875,
+        "angle": 19372,
+        "mob_state": 1
+      },
+      "state": {
+        "x": 20508.560546875,
+        "y": 14510.595703125,
+        "angle": 19372,
+        "health": 45,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219820,
+      "clock": 1820140379.6671042,
+      "sequence": 5448,
+      "handle": 511938469,
+      "offset": 1357,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14639.6796875,
+        "position_x": 20425.8046875,
+        "angle": 25346,
+        "health": 44
+      },
+      "state": {
+        "x": 20425.8046875,
+        "y": 14639.6796875,
+        "angle": 25346,
+        "health": 44,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219825,
+      "clock": 1820140570.0921042,
+      "sequence": 5465,
+      "handle": 511938469,
+      "offset": 1817,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14767.826171875,
+        "position_x": 20234.357421875,
+        "angle": 31305
+      },
+      "state": {
+        "x": 20234.357421875,
+        "y": 14767.826171875,
+        "angle": 31305,
+        "health": 44,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219830,
+      "clock": 1820140758.104104,
+      "sequence": 5506,
+      "handle": 511938469,
+      "offset": 1699,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14787.232421875,
+        "position_x": 19993.771484375,
+        "angle": 37188,
+        "health": 43
+      },
+      "state": {
+        "x": 19993.771484375,
+        "y": 14787.232421875,
+        "angle": 37188,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219835,
+      "clock": 1820140948.2661042,
+      "sequence": 5529,
+      "handle": 511938469,
+      "offset": 1409,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14671.9208984375,
+        "position_x": 19770.62890625,
+        "angle": 43138
+      },
+      "state": {
+        "x": 19770.62890625,
+        "y": 14671.9208984375,
+        "angle": 43138,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219840,
+      "clock": 1820141138.8251042,
+      "sequence": 5561,
+      "handle": 511938469,
+      "offset": 1467,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14457.0625,
+        "position_x": 19642.806640625,
+        "angle": 49101
+      },
+      "state": {
+        "x": 19642.806640625,
+        "y": 14457.0625,
+        "angle": 49101,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219845,
+      "clock": 1820141329.6831043,
+      "sequence": 5600,
+      "handle": 511938469,
+      "offset": 1440,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14219.8837890625,
+        "position_x": 19651.318359375,
+        "angle": 55073
+      },
+      "state": {
+        "x": 19651.318359375,
+        "y": 14219.8837890625,
+        "angle": 55073,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219850,
+      "clock": 1820141518.9101043,
+      "sequence": 5603,
+      "handle": 511938469,
+      "offset": 1313,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14031.5576171875,
+        "position_x": 19795.173828125,
+        "angle": 60994
+      },
+      "state": {
+        "x": 19795.173828125,
+        "y": 14031.5576171875,
+        "angle": 60994,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219855,
+      "clock": 1820141708.8951042,
+      "sequence": 5629,
+      "handle": 511938469,
+      "offset": 1248,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 13935.912109375,
+        "position_x": 20016.55078125,
+        "angle": 1404
+      },
+      "state": {
+        "x": 20016.55078125,
+        "y": 13935.912109375,
+        "angle": 1404,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219860,
+      "clock": 1820141898.8041039,
+      "sequence": 5642,
+      "handle": 511938469,
+      "offset": 1020,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 13968.8271484375,
+        "position_x": 20253.001953125,
+        "angle": 7346
+      },
+      "state": {
+        "x": 20253.001953125,
+        "y": 13968.8271484375,
+        "angle": 7346,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219865,
+      "clock": 1820142088.803104,
+      "sequence": 5697,
+      "handle": 511938469,
+      "offset": 1317,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14123.7060546875,
+        "position_x": 20423.13671875,
+        "angle": 13291
+      },
+      "state": {
+        "x": 20423.13671875,
+        "y": 14123.7060546875,
+        "angle": 13291,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219870,
+      "clock": 1820142279.635104,
+      "sequence": 5716,
+      "handle": 511938469,
+      "offset": 1047,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14361.5234375,
+        "position_x": 20473.8515625,
+        "angle": 19262
+      },
+      "state": {
+        "x": 20473.8515625,
+        "y": 14361.5234375,
+        "angle": 19262,
+        "health": 43,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    }
+  ],
+  "consecutiveAttachedMissiles": [
+    {
+      "connection": "page:30875.60",
+      "tick": 48219815,
+      "clock": 1820140188.7551045,
+      "sequence": 5436,
+      "handle": 507783033,
+      "offset": 4089,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.61",
+      "tick": 48219816,
+      "clock": 1820140226.7851045,
+      "sequence": 5472,
+      "handle": 519745272,
+      "offset": 4733,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.62",
+      "tick": 48219817,
+      "clock": 1820140264.8491044,
+      "sequence": 5424,
+      "handle": 513808886,
+      "offset": 2456,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.63",
+      "tick": 48219818,
+      "clock": 1820140303.0831044,
+      "sequence": 5421,
+      "handle": 462964057,
+      "offset": 7150,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.64",
+      "tick": 48219819,
+      "clock": 1820140340.7031043,
+      "sequence": 5445,
+      "handle": 518426843,
+      "offset": 1724,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219820,
+      "clock": 1820140379.6671042,
+      "sequence": 5448,
+      "handle": 475515162,
+      "offset": 7277,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.61",
+      "tick": 48219821,
+      "clock": 1820140418.2211041,
+      "sequence": 5475,
+      "handle": 514721179,
+      "offset": 678,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.62",
+      "tick": 48219822,
+      "clock": 1820140456.508104,
+      "sequence": 5453,
+      "handle": 516892986,
+      "offset": 4137,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.63",
+      "tick": 48219823,
+      "clock": 1820140493.9341042,
+      "sequence": 5488,
+      "handle": 518400390,
+      "offset": 4293,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.64",
+      "tick": 48219824,
+      "clock": 1820140531.738104,
+      "sequence": 5458,
+      "handle": 507905276,
+      "offset": 746,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219825,
+      "clock": 1820140570.0921042,
+      "sequence": 5465,
+      "handle": 458966889,
+      "offset": 7478,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    }
+  ],
+  "firstMissileAttachmentAndRelease": [
+    {
+      "connection": "page:30875.60",
+      "tick": 48219815,
+      "clock": 1820140188.7551045,
+      "sequence": 5436,
+      "handle": 507783033,
+      "offset": 4089,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219820,
+      "clock": 1820140379.6671042,
+      "sequence": 5448,
+      "handle": 507783033,
+      "offset": 3883,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 13773.96875,
+        "position_x": 20837.021484375,
+        "angle": 54791,
+        "attached_source": 0
+      }
+    },
+    {
+      "connection": "page:30875.60",
+      "tick": 48219825,
+      "clock": 1820140570.0921042,
+      "sequence": 5465,
+      "handle": 507783033,
+      "offset": 4148,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 13665.0302734375,
+        "position_x": 20928.115234375,
+        "angle": 57511
+      }
+    }
+  ],
+  "summon": {
+    "warning": {
+      "connection": "page:30875.63",
+      "tick": 48219678,
+      "clock": 1820134855.8581042,
+      "sequence": 4700,
+      "handle": 511938469,
+      "offset": 549,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14154.8623046875,
+        "position_x": 20537.291015625,
+        "angle": 17341,
+        "mob_state": 3
+      },
+      "state": {
+        "x": 20537.291015625,
+        "y": 14154.8623046875,
+        "angle": 17341,
+        "health": 56,
+        "mob_state": 3,
+        "effect_flags": 0
+      }
+    },
+    "lastWarning": {
+      "connection": "page:30875.63",
+      "tick": 48219698,
+      "clock": 1820135654.499104,
+      "sequence": 4805,
+      "handle": 511938469,
+      "offset": 927,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14160.0322265625,
+        "position_x": 20538.25390625,
+        "health": 55
+      },
+      "state": {
+        "x": 20538.25390625,
+        "y": 14160.0322265625,
+        "angle": 17341,
+        "health": 55,
+        "mob_state": 3,
+        "effect_flags": 0
+      }
+    },
+    "newborn": {
+      "connection": "page:30875.64",
+      "tick": 48219699,
+      "clock": 1820135692.853104,
+      "sequence": 4817,
+      "handle": 530222653,
+      "offset": 985,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 240.0,
+        "parent": 32779,
+        "y": 13553.3681640625,
+        "x": 20594.150390625,
+        "angle": 17191,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 2,
+        "render_flags": 0,
+        "render_layer": 12,
+        "mob_descriptor": {
+          "type": 56,
+          "rarity": 6
+        },
+        "mob_flags": 0,
+        "attached_source": 0,
+        "petal_owner": 511938469,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    "nextSource": {
+      "connection": "page:30875.60",
+      "tick": 48219700,
+      "clock": 1820135731.761104,
+      "sequence": 4830,
+      "handle": 511938469,
+      "offset": 1103,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 14180.921875,
+        "position_x": 20536.521484375,
+        "health": 55,
+        "mob_state": 1
+      },
+      "state": {
+        "x": 20536.521484375,
+        "y": 14180.921875,
+        "angle": 17341,
+        "health": 55,
+        "mob_state": 1,
+        "effect_flags": 0
+      }
+    },
+    "warningToBirthSeconds": 0.836994999885559,
+    "interruptedWarning": {
+      "connection": "page:30875.60",
+      "tick": 48220670,
+      "clock": 1820172944.2611043,
+      "sequence": 9419,
+      "handle": 511938469,
+      "offset": 1573,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 15025.404296875,
+        "position_x": 19190.59765625,
+        "angle": 8374,
+        "health": 1,
+        "mob_state": 3
+      },
+      "state": {
+        "x": 19190.59765625,
+        "y": 15025.404296875,
+        "angle": 8374,
+        "health": 1,
+        "mob_state": 3,
+        "effect_flags": 0
+      }
+    },
+    "bossDeath": {
+      "connection": "page:30875.60",
+      "tick": 48220690,
+      "clock": 1820173728.2671041,
+      "sequence": 9521,
+      "handle": 511938469,
+      "offset": 1837,
+      "full": false,
+      "flags": 2,
+      "fields": {
+        "position_y": 15031.2626953125,
+        "position_x": 19203.791015625,
+        "health": 0,
+        "render_flags": 1
+      },
+      "state": {
+        "x": 19203.791015625,
+        "y": 15031.2626953125,
+        "angle": 8374,
+        "health": 0,
+        "mob_state": 3,
+        "effect_flags": 0
+      }
+    }
+  },
+  "offspring": [
+    {
+      "handle": 525664517,
+      "rarity": 6,
+      "first": {
+        "connection": "page:30875.60",
+        "tick": 48219028,
+        "clock": 1820109831.7751086,
+        "sequence": 1278,
+        "handle": 525664517,
+        "offset": 132,
+        "full": true,
+        "flags": 65,
+        "fields": {
+          "radius_flags": 0,
+          "radius": 240.0,
+          "parent": 32779,
+          "y": 12926.7919921875,
+          "x": 19494.525390625,
+          "angle": 52796,
+          "health": 58,
+          "shield": 0,
+          "health_flags": 2,
+          "render_flags": 0,
+          "render_layer": 12,
+          "mob_descriptor": {
+            "type": 56,
+            "rarity": 6
+          },
+          "mob_flags": 0,
+          "attached_source": 0,
+          "petal_owner": 511938469,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "death": {
+        "connection": "page:30875.60",
+        "tick": 48219590,
+        "clock": 1820131392.8491044,
+        "sequence": 4232,
+        "handle": 525664517,
+        "offset": 112,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 13626.326171875,
+          "position_x": 19725.4296875,
+          "angle": 15468,
+          "health": 0,
+          "render_flags": 1
+        }
+      }
+    },
+    {
+      "handle": 515252718,
+      "rarity": 6,
+      "first": {
+        "connection": "page:30875.60",
+        "tick": 48219028,
+        "clock": 1820109831.7751086,
+        "sequence": 1278,
+        "handle": 515252718,
+        "offset": 2240,
+        "full": true,
+        "flags": 65,
+        "fields": {
+          "radius_flags": 0,
+          "radius": 240.0,
+          "parent": 32779,
+          "y": 13228.89453125,
+          "x": 20122.3515625,
+          "angle": 45820,
+          "health": 173,
+          "shield": 0,
+          "health_flags": 2,
+          "render_flags": 0,
+          "render_layer": 12,
+          "mob_descriptor": {
+            "type": 56,
+            "rarity": 6
+          },
+          "mob_flags": 0,
+          "attached_source": 0,
+          "petal_owner": 511938469,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "death": {
+        "connection": "page:30875.62",
+        "tick": 48220577,
+        "clock": 1820169343.5691044,
+        "sequence": 8927,
+        "handle": 515252718,
+        "offset": 5739,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 14721.259765625,
+          "position_x": 19961.703125,
+          "angle": 29262,
+          "health": 0,
+          "render_flags": 1
+        }
+      }
+    },
+    {
+      "handle": 530222653,
+      "rarity": 6,
+      "first": {
+        "connection": "page:30875.64",
+        "tick": 48219699,
+        "clock": 1820135692.853104,
+        "sequence": 4817,
+        "handle": 530222653,
+        "offset": 985,
+        "full": true,
+        "flags": 97,
+        "fields": {
+          "radius_flags": 0,
+          "radius": 240.0,
+          "parent": 32779,
+          "y": 13553.3681640625,
+          "x": 20594.150390625,
+          "angle": 17191,
+          "health": 255,
+          "shield": 0,
+          "health_flags": 2,
+          "render_flags": 0,
+          "render_layer": 12,
+          "mob_descriptor": {
+            "type": 56,
+            "rarity": 6
+          },
+          "mob_flags": 0,
+          "attached_source": 0,
+          "petal_owner": 511938469,
+          "mob_state": 1,
+          "effect_flags": 0
+        }
+      },
+      "death": {
+        "connection": "page:30875.60",
+        "tick": 48220770,
+        "clock": 1820176912.1651037,
+        "sequence": 9958,
+        "handle": 530222653,
+        "offset": 705,
+        "full": false,
+        "flags": 2,
+        "fields": {
+          "position_y": 15458.9814453125,
+          "position_x": 19780.13671875,
+          "angle": 16025,
+          "health": 0,
+          "render_flags": 1
+        }
+      }
+    }
+  ],
+  "conclusions": [
+    "Observed state5 warnings last approximately2 seconds, followed by state1 +3 rad/s spin for approximately5 seconds.",
+    "Special missile remains attached one observed tick before rearward release, preserving the same handle and type7 renderer.",
+    "One new missile is attached per consecutive visible server tick; the tick durations here are about38ms. A universal fixed30ms emission interval is not established by this recording.",
+    "Only three distinct Ultra child handles were recovered, all owned by the Super Wasp. Two children exist initially; after one dies, a completed state3 warning produces exactly one replacement.",
+    "A cap of two living children is consistent with the complete observed genealogy; the recording does not prove a global cap for every rarity. No lifetime cap of two is consistent with the observed replacement."
+  ],
+  "limitations": [
+    "Partial entity parsing recovers records after unsupported full layouts through checked anchors; it is not a complete replay of every entity.",
+    "Initial visibility is not birth. Only the replacement child is observed arriving immediately after state3 warning.",
+    "No Eternal/Unique or Mecha Wasp are present. Applying this strategy to them is a requested implementation policy.",
+    "Damage/health tuning, exact cooldown distributions, and hidden child counts outside visibility are not independently established.",
+    "Video offsets locate received frames and retain network/render latency."
+  ],
+  "firstMissileOneTickAttachmentObservers": [
+    {
+      "connection": "page:30875.60",
+      "tick": 48219815,
+      "clock": 1820140188.7551045,
+      "sequence": 5436,
+      "handle": 507783033,
+      "offset": 4089,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 0.0,
+        "x": -260.0,
+        "angle": 32767,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 511938469,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.61",
+      "tick": 48219816,
+      "clock": 1820140226.7851045,
+      "sequence": 5472,
+      "handle": 507783033,
+      "offset": 3955,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 13935.2060546875,
+        "x": 20752.2890625,
+        "angle": 53330,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 0,
+        "petal_owner": 511938469
+      }
+    },
+    {
+      "connection": "page:30875.62",
+      "tick": 48219817,
+      "clock": 1820140264.8491044,
+      "sequence": 5424,
+      "handle": 507783033,
+      "offset": 3904,
+      "full": true,
+      "flags": 97,
+      "fields": {
+        "radius_flags": 0,
+        "radius": 88.0,
+        "parent": 32779,
+        "y": 13883.841796875,
+        "x": 20776.3984375,
+        "angle": 53694,
+        "health": 255,
+        "shield": 0,
+        "health_flags": 0,
+        "render_flags": 0,
+        "render_layer": 14,
+        "projectile_flags": 0,
+        "projectile_type": 7,
+        "attached_source": 0,
+        "petal_owner": 511938469
+      }
+    }
+  ]
+}

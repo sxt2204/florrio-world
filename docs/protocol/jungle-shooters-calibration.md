@@ -1,5 +1,7 @@
 # Jungle / Jungle-2：Wasp 与 Mantis
 
+后续 Super Wasp 预警、旋转放刺和后代上限见[专项校准](super-shooter-calibration.md)；下文普通射击证据仍保留。
+
 本轮将朝向、移动驱动、后坐和弹丸飞行分开校准，避免用身体速度方向推断瞄准方向。统计与逐点依据见 [Jungle shooters](evidence/jungle-shooters.json)、[Jungle-2 shooters](evidence/jungle-2-shooters.json) 和 [Wasp flight fixture](../../tests/recording/fixtures/jungle-wasp-flight.json)。较早的射击间隔见 [ocean-jungle-calibration.md](ocean-jungle-calibration.md)。
 
 Jungle-2 使用 build `ecbdece7e3bb3115707365a1ca941ac2111d620c`，其记录定义见 [spec](evidence/jungle-ecbdece7-recording-spec.json)。速度和时序均采用原 client 所命名的单调时钟，不使用录像接收时间。统计窗口按 connection / epoch / generation handle 分开。

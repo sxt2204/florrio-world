@@ -201,6 +201,13 @@ void WorldInstance::update_mobs(double dt) {
       brain.teleport_timer = elapsed_ + 2.0;
       brain.dash_cooldown = elapsed_ + 2.0;
       brain.special_cooldown = elapsed_ + brain.behavior->mechanic("specialIntervalSeconds", 8.0);
+      if (mob.rarity >= Rarity::super && has_shooter_specials(mob.mob)) {
+        brain.summon_timer = elapsed_ + 5;
+        const double minimum = brain.behavior->mechanic("specialIntervalSeconds", 10);
+        const double maximum = brain.behavior->mechanic("specialIntervalMaxSeconds", 15);
+        brain.special_cooldown = elapsed_ + minimum +
+            rng_.unit(core::RngStream::ecology) * std::max(0.0, maximum - minimum);
+      }
       brain.follow_distance = mob.radius * 2.2;
     }
     if (brain.hatch_time == elapsed_) {
@@ -210,6 +217,7 @@ void WorldInstance::update_mobs(double dt) {
     // Combat timers and follower chains (including the Centipede burial
     // wave) need every tick. Other mobs integrate skipped time on their slot.
     const bool full_rate = brain.target.valid() || brain.provoked ||
+                           brain.shooter_special != ShooterSpecial::none ||
                            brain.flee_until > elapsed_ || brain.leader.valid() ||
                            (mob.mob == Mob::centipede_desert && brain.underground) ||
                            (mob.mob == Mob::worm && (brain.surface_at > 0 || !brain.underground)) ||

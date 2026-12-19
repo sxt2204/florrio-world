@@ -1716,6 +1716,101 @@ void magic_and_missile_projection(const std::filesystem::path& path) {
           "A new observer's corpse baseline also hides Mana");
 }
 
+void super_shooter_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(98), garden(), 7, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  actor.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, actor);
+  const auto player = sole_player(world);
+  world.enqueue_loadout(player.account, {});
+  world.profile(player.body)->status.invulnerable_until = 1000;
+  advance(world, actor);
+  const auto source = world.spawn_mob_from_catalog(w::Mob::hornet, w::Rarity::super,
+      world.bodies().find(player.body)->position + core::Vec2{600, 0});
+  world.profile(source)->status.slow_factor = 0;
+  world.profile(source)->status.slow_until = 1000;
+  // Follow the recoiling mother so this protocol test observes the same
+  // entities throughout, independently of the ordinary movement calibration.
+  const auto observe = [&] {
+    world.bodies().find(player.body)->position =
+        world.bodies().find(source)->position - core::Vec2{650, 0};
+    advance(world, actor);
+  };
+  observe();
+  const auto projected = std::ranges::find_if(actor.entities, [](const auto& entry) {
+    return entry.second.mob_type == w::client_mob(w::Mob::hornet);
+  });
+  require(projected != actor.entities.end(), "Super Hornet must enter the real native stream");
+  const auto handle = projected->first;
+  for (unsigned tick = 0; tick < 250 && !(world.view(source)->mob_state & 2); ++tick) {
+    observe();
+  }
+  require(actor.entities.contains(handle), "The warning mother must remain in the summon observer's interest");
+  require(actor.entities.at(handle).mob_state == 3,
+          "A live summon warning must send the original antenna state bit");
+  for (unsigned tick = 0; tick < 30 && (world.view(source)->mob_state & 2); ++tick) {
+    observe();
+  }
+  require(std::ranges::any_of(actor.entities, [&](const auto& entry) {
+            return entry.second.mob_type == w::client_mob(w::Mob::hornet) &&
+                   entry.second.petal_owner == handle && !entry.second.projectile_attachment;
+          }), "The free offspring must publish its recorded native mother relationship");
+  for (unsigned tick = 0; tick < 400 && !(world.view(source)->mob_state & 4); ++tick) {
+    observe();
+  }
+  require(actor.entities.contains(handle), "The warning mother must remain in the spin observer's interest");
+  require(actor.entities.at(handle).mob_state == 5 &&
+              std::ranges::any_of(actor.entities, [&](const auto& entry) {
+                return entry.second.projectile_type == 2 &&
+                       entry.second.projectile_attachment == handle && entry.second.radius > 100;
+              }), "A live spin warning must send state5 with a real attached ordinary missile");
+  Client observer(sessions);
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, client_command::ready, {1}}}));
+  world.step(.05);
+  for (const auto& [account, joined] : world.players().records()) {
+    if (account != player.account) {
+      world.bodies().find(joined.body)->position = world.bodies().find(player.body)->position;
+    }
+  }
+  observer.publish();
+  require(std::ranges::any_of(world.visible_entities(), [&](const auto& entity) {
+            return entity.projectile_source == source && entity.projectile_attached &&
+                   entity.radius > 100;
+          }), "The joining flower must leave the fixture's ordinary missile intact");
+  const auto baseline = std::ranges::find_if(observer.entities, [](const auto& entry) {
+    return entry.second.mob_type == w::client_mob(w::Mob::hornet) && entry.second.mob_state == 5;
+  });
+  require(baseline != observer.entities.end(),
+          "Joining during the warning must restore state5 in the baseline");
+  require(std::ranges::any_of(observer.entities, [&](const auto& entry) {
+                return entry.second.projectile_type == 2 &&
+                       entry.second.projectile_attachment == baseline->first;
+              }), "Joining during the warning must restore the real missile attachment in the baseline");
+  for (unsigned tick = 0; tick < 60 && (world.view(source)->mob_state & 4); ++tick) {
+    observe();
+  }
+  const auto seed = std::ranges::find_if(actor.entities, [&](const auto& entry) {
+    return entry.second.projectile_type == 2 && entry.second.projectile_attachment == handle &&
+           entry.second.radius < 100;
+  });
+  require(seed != actor.entities.end(), "The first extra short-mounted missile must reach the native stream");
+  const auto missile = seed->first;
+  observe();
+  require(actor.entities.contains(missile) && actor.entities.contains(handle),
+          "The mother and released missile must remain visible for the release assertion");
+  require(actor.entities.at(missile).projectile_attachment == 0 &&
+              actor.entities.at(missile).petal_owner == handle && actor.entities.at(handle).mob_state == 1,
+          "Next-tick release must clear attachment, retain mother ownership and clear the warning");
+}
+
 void tomb_opening_projection(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(48), garden(), 37, content_catalog());
@@ -3815,6 +3910,7 @@ int main() {
     web_flight_projection(temporary.path / "web-flight.sqlite", w::Petal::web);
     web_flight_projection(temporary.path / "electric-web-flight.sqlite", w::Petal::electric_web);
     magic_and_missile_projection(temporary.path / "magic-missile.sqlite");
+    super_shooter_projection(temporary.path / "super-shooter.sqlite");
     tomb_opening_projection(temporary.path / "tomb-opening.sqlite");
     ant_hole_overlap_layers(temporary.path / "ant-hole-layers.sqlite");
     dandelion_attachment_projection(temporary.path / "dandelion-attachment.sqlite");

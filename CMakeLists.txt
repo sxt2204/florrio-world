@@ -359,6 +359,13 @@ if(BUILD_TESTING)
     add_test(NAME world_jungle_${jungle_case} COMMAND world_jungle_${jungle_case}_test)
   endforeach()
 
+  add_executable(world_super_shooter_test tests/native/super_shooter_test.cpp)
+  target_link_libraries(world_super_shooter_test PRIVATE world_core)
+  target_compile_definitions(
+    world_super_shooter_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_super_shooter COMMAND world_super_shooter_test)
+
   add_executable(world_termite_mound_test tests/native/termite_mound_test.cpp)
   target_link_libraries(world_termite_mound_test PRIVATE world_server)
   target_compile_definitions(

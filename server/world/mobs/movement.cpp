@@ -214,6 +214,18 @@ void WorldInstance::MobMotion::approach(core::Vec2 direction, double turn_rate,
 }
 
 bool WorldInstance::MobMotion::attack_motion() {
+  if (has_shooter_specials(mob.mob) && brain.shooter_special != ShooterSpecial::none) {
+    brain.movement_velocity = {};
+    if (brain.shooter_special == ShooterSpecial::spin &&
+        world.elapsed_ + 1e-9 >= brain.special_started &&
+        world.elapsed_ < brain.special_until) {
+      body->facing = core::rotate(body->facing,
+                                 behavior.mechanic("specialSpinRadiansPerSecond", 3) * mob_dt);
+    }
+    // The normal impulse pass supplies the circle's motion. Each rearward
+    // missile adds forward recoil; neither a fixed centre nor a drive is used.
+    return true;
+  }
   if (brain.egg_pending && world.elapsed_ + 1e-9 >= brain.lay_pause_until) {
     world.mob_summon(entity, mob, brain, &candidates.placement);
     body = world.store_.find(entity);
@@ -234,8 +246,7 @@ bool WorldInstance::MobMotion::attack_motion() {
   }
 
   if (mob.rarity >= Rarity::super && world.elapsed_ < brain.special_until &&
-      (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_mecha ||
-       mob.mob == Mob::spider || mob.mob == Mob::spider_mecha)) {
+      (mob.mob == Mob::spider || mob.mob == Mob::spider_mecha)) {
     brain.movement_velocity = {};
     if (world.elapsed_ >= brain.special_started) {
       const double progress = std::clamp((world.elapsed_ - brain.special_started) /
@@ -243,13 +254,6 @@ bool WorldInstance::MobMotion::attack_motion() {
                                          0.0, 1.0);
       const double angle = progress * tau * behavior.mechanic("specialSpinTurns", 3);
       body->facing = {std::cos(angle), std::sin(angle)};
-      if (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_mecha) {
-        const auto next =
-            brain.spin_center + body->facing * behavior.mechanic("spinOrbitRadius", 120);
-        world.position_mob(
-            candidates, *body, mob.radius,
-            world.map_->resolve_mob_move(body->position, next - body->position, mob.radius));
-      }
     }
     return true;
   }
@@ -317,7 +321,7 @@ bool WorldInstance::MobMotion::follow_summoner() {
     }
   }
 
-  if (brain.summoner_kind == Mob::hornet || brain.summoner_kind == Mob::wasp ||
+  if (has_shooter_specials(brain.summoner_kind) ||
       (brain.summoner_kind == Mob::ant_hole && mob.mob == Mob::ant_queen)) {
     const auto* parent = world.store_.find(brain.summoner);
     if (parent && parent->alive) {
@@ -332,7 +336,7 @@ bool WorldInstance::MobMotion::follow_summoner() {
     if (returning) {
       brain.target = {};
       auto heading = core::normalized_or(offset, body->facing, 1e-9);
-      if (brain.summoner_kind == Mob::hornet || brain.summoner_kind == Mob::wasp) {
+      if (has_shooter_specials(brain.summoner_kind)) {
         brain.phase += 3.2 * mob_dt;
         heading = core::rotate(heading, 0.4 * std::sin(brain.phase));
       }

@@ -8,20 +8,22 @@
 
 namespace florr::world {
 
-core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, EntityProfile& mob,
+core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, const EntityProfile& mob,
                                                    const MobAbility& ability, core::Vec2 direction,
-                                                   core::EntityId reuse) {
+                                                   core::EntityId reuse, bool barrage) {
   const auto* source_body = store_.find(source);
   const bool mantis_pea = mob.mob == Mob::mantis && ability.kind == MobAbilityKind::pea;
   // Desert, Factory and Jungle-2 resolve the muzzle from the previous transform.
-  const bool previous_origin = mantis_pea || mob.mob == Mob::scorpion || mob.mob == Mob::wasp_mecha;
+  const bool previous_origin =
+      barrage || mantis_pea || mob.mob == Mob::scorpion || mob.mob == Mob::wasp_mecha;
   const auto origin =
       previous_origin || !source_body ? mob.previous_position : source_body->position;
   if (store_.size() >= maximum_entities && !profile(reuse)) {
     return {};
   }
   const auto& definition = mob_definition(mob.mob);
-  const auto& rules = definition.rarities[mob.rarity];
+  const auto rarity = barrage ? *rarity_from_client(client_rarity(mob.rarity) - 1) : mob.rarity;
+  const auto& rules = definition.rarities[rarity];
   const char* damage_key = ability.kind == MobAbilityKind::dandelion_missile ? "dandelion_damage"
                            : ability.kind == MobAbilityKind::pea             ? "mantis_pea_damage"
                            : ability.kind == MobAbilityKind::pearl           ? "pearl_damage"
@@ -33,7 +35,7 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
   const double attribute_damage = rarity_attribute(rules, damage_key, mob.damage);
   const double damage = ability.damage > 0 ? ability.damage : attribute_damage;
   const double speed = ability.speed > 0 ? ability.speed : default_missile_speed;
-  const int count = std::max(1, ability.count);
+  const int count = barrage ? 1 : std::max(1, ability.count);
   const double spread = count > 1 ? tau / static_cast<double>(count) : 0;
   const double base_angle = std::atan2(direction.y, direction.x);
   core::EntityId first;
@@ -67,12 +69,12 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
     const auto position = mantis_pea ? origin : origin + aim * (mob.radius + 6);
     const double radius =
         mob.mob == Mob::wasp_mecha
-            ? radius_for_rarity(definition.simulation_radius * 11 / 30, mob.rarity)
-            : radius_for_rarity(ability.radius > 0 ? ability.radius : 9, mob.rarity);
+            ? radius_for_rarity(definition.simulation_radius * 11 / 30, rarity)
+            : radius_for_rarity(ability.radius > 0 ? ability.radius : 9, rarity);
     const auto entity =
         index == 0 && profile(reuse)
             ? reuse
-            : spawn_effect_petal(visual, mob.rarity, definition.name, position, radius, aim * speed,
+            : spawn_effect_petal(visual, rarity, definition.name, position, radius, aim * speed,
                                  default_missile_lifetime, mob.owner_life, mob.owner);
     if (!entity.valid()) {
       break;
@@ -82,7 +84,9 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
     }
     auto& projectile = profiles_.at(entity);
     if (entity == reuse) {
-      const double offset = mob.radius * (mob.mob == Mob::scorpion ? -0.2875 : 47.0 / 30.0);
+      const double offset = mob.mob == Mob::scorpion
+                                ? -mob.radius * 0.2875
+                                : mob.radius * 1.2 + projectile.radius;
       store_.find(entity)->position = origin + aim * offset;
       refresh_entity_query(entity);
       projectile.previous_position = store_.find(entity)->position;
@@ -124,8 +128,11 @@ core::EntityId WorldInstance::spawn_mob_projectile(core::EntityId source, Entity
       // Jungle/Jungle-2 resolve a one-radian curve whose clock starts while
       // the missile is mounted. Larger Wasps have proportionally slower waves.
       projectile.projectile_curve_amplitude = behavior.mechanic("missileCurveAmplitude", 1);
+      const double source_radius = barrage
+                                       ? radius_for_rarity(definition.simulation_radius, rarity)
+                                       : mob.radius;
       projectile.projectile_curve_frequency = behavior.mechanic("missileCurveFrequency", 10) *
-                                              definition.simulation_radius / mob.radius;
+                                              definition.simulation_radius / source_radius;
       projectile.projectile_curve_phase =
           projectile.projectile_age * projectile.projectile_curve_frequency;
     }
@@ -202,23 +209,33 @@ void WorldInstance::initialize_mounted_missile(core::EntityId entity, EntityProf
       store_.size() >= maximum_entities) {
     return;
   }
+  brain.mounted_projectile = spawn_mounted_missile(entity, mob, mob.rarity);
+}
+
+core::EntityId WorldInstance::spawn_mounted_missile(core::EntityId entity,
+                                                   const EntityProfile& mob, Rarity rarity,
+                                                   bool barrage) {
+  const bool scorpion = mob.mob == Mob::scorpion;
   const auto* body = store_.find(entity);
-  if (!body) {
-    return;
+  if (!body || store_.size() >= maximum_entities) {
+    return {};
   }
   const auto facing = core::normalized_or(body->facing, {1, 0}, 1e-9);
   // A new Hornet/Wasp missile starts near its abdomen. The next native transform
   // update extends the same handle to the tail; the client interpolates it.
   const double offset =
       mob.radius * (scorpion                                         ? 0.2875
-                    : mob.mob == Mob::hornet || mob.mob == Mob::wasp ? 2.0 / 3.0
+                    : barrage || mob.mob == Mob::hornet || mob.mob == Mob::wasp ? 2.0 / 3.0
                                                                      : 47.0 / 30.0);
   const auto position = body->position - facing * offset;
-  const auto missile = spawn_effect_petal(Petal::missile, mob.rarity, mob.name, position,
-                                          mob.radius * (scorpion ? 0.1 : 11.0 / 30.0), {},
+  const double radius = barrage
+                            ? radius_for_rarity(mob_definition(mob.mob).simulation_radius * 11 / 30,
+                                                rarity)
+                            : mob.radius * (scorpion ? 0.1 : 11.0 / 30.0);
+  const auto missile = spawn_effect_petal(Petal::missile, rarity, mob.name, position, radius, {},
                                           default_missile_lifetime, mob.owner_life, mob.owner);
   if (!missile.valid()) {
-    return;
+    return {};
   }
   auto& value = profiles_.at(missile);
   value.projectile_source = entity;
@@ -229,7 +246,7 @@ void WorldInstance::initialize_mounted_missile(core::EntityId entity, EntityProf
   value.projectile_attached = true;
   value.projectile_offset = {-offset, 0};
   value.hostile = !mob.owner.valid();
-  const auto& rules = mob_definition(mob.mob).rarities[mob.rarity];
+  const auto& rules = mob_definition(mob.mob).rarities[rarity];
   if (rules) {
     if (const auto health = rules->attributes.find("missile_health");
         health != rules->attributes.end()) {
@@ -237,7 +254,7 @@ void WorldInstance::initialize_mounted_missile(core::EntityId entity, EntityProf
     }
   }
   store_.find(missile)->facing = facing * -1;
-  brain.mounted_projectile = missile;
+  return missile;
 }
 
 void WorldInstance::initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob,

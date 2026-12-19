@@ -1,0 +1,270 @@
+{
+  "schema": "world.hornet-wasp-native-warnings/1",
+  "evidenceType": "static-original-wasm",
+  "coordinates": "Zero-based instruction indices in tools.protocol.recognizer.module.Module.functions; imports included in Wasm function indices.",
+  "observations": [
+    "All three species share the same original mob draw function in each inspected build.",
+    "Mob state mask0x02 controls an eased vibration weight in the paired antenna drawing path.",
+    "The shared missile helper resolves a real attached source and accepts mob types11,56,71; source mob state mask0x04 controls an eased missile vibration weight.",
+    "The native oscillation uses amplitude0.2 times the eased weight and sin of0.03 times monotonic milliseconds; both drawing paths contain this waveform.",
+    "The current52618cae client retains both warning consumers. No new client drawing is necessary."
+  ],
+  "implementationImplications": [
+    "Project mob_state2 for summon warning and mob_state4 for spin warning, preserving aggro bit1 independently.",
+    "Spin warning must retain a real missile attached via attached_source. petal_owner alone does not feed the current helper entity+136 source lookup.",
+    "No additional projectile_flags warning bit is read by this branch; source mob_state is the switch."
+  ],
+  "builds": [
+    {
+      "path": "reference/52618cae/client.wasm",
+      "sha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+      "build": "52618cae",
+      "typeConstructorSlots": {
+        "hornet11": 234,
+        "wasp56": 279,
+        "mechaWasp71": 294
+      },
+      "sharedConstructorFunction": 1286,
+      "vtableAddress": 4432768,
+      "drawVtableOffset": 36,
+      "drawTableSlot": 3247,
+      "sharedDrawFunction": 7529,
+      "missileHelperFunction": 1101,
+      "mobStateMask2Instruction": 2533,
+      "sourceMobStateMask4Instruction": 438,
+      "attachedSourceEntityOffset": 136,
+      "excerptFile": "52618cae-warning-excerpts.txt",
+      "evidence": [
+        {
+          "label": "Hornet definition type and constructor table slot",
+          "function": 484,
+          "startInstruction": 1042,
+          "endInstructionExclusive": 1056
+        },
+        {
+          "label": "Wasp definition type and constructor table slot",
+          "function": 484,
+          "startInstruction": 7964,
+          "endInstructionExclusive": 7978
+        },
+        {
+          "label": "Mecha Wasp definition type",
+          "function": 484,
+          "startInstruction": 12293,
+          "endInstructionExclusive": 12299
+        },
+        {
+          "label": "Mecha Wasp constructor slot at scratch definition+144",
+          "function": 484,
+          "startInstruction": 12629,
+          "endInstructionExclusive": 12632
+        },
+        {
+          "label": "Shared renderer constructor/vtable",
+          "function": 1286,
+          "startInstruction": 0,
+          "endInstructionExclusive": 17
+        },
+        {
+          "label": "Mob state mask2 and eased antenna weight",
+          "function": 7529,
+          "startInstruction": 2528,
+          "endInstructionExclusive": 2603
+        },
+        {
+          "label": "Antenna oscillation amplitude0.2 and phase0.03*clockMilliseconds",
+          "function": 7529,
+          "startInstruction": 2583,
+          "endInstructionExclusive": 2678
+        },
+        {
+          "label": "Real attached source resolution and Hornet11/Wasp56/MechaWasp71 type gate",
+          "function": 1101,
+          "startInstruction": 297,
+          "endInstructionExclusive": 330
+        },
+        {
+          "label": "Source mob state mask4 and eased missile weight",
+          "function": 1101,
+          "startInstruction": 435,
+          "endInstructionExclusive": 494
+        },
+        {
+          "label": "Missile oscillation amplitude0.2 and phase0.03*clockMilliseconds",
+          "function": 1101,
+          "startInstruction": 573,
+          "endInstructionExclusive": 705
+        }
+      ]
+    },
+    {
+      "path": "reference/367f7f58/client.wasm",
+      "sha256": "0eac9565f03db5cb53bd4efb5eeef9625d5ce96ea39e13d19e122f1ab4d31d10",
+      "build": "367f7f58",
+      "typeConstructorSlots": {
+        "hornet11": 413,
+        "wasp56": 458,
+        "mechaWasp71": 473
+      },
+      "sharedConstructorFunction": 1320,
+      "vtableAddress": 4455892,
+      "drawVtableOffset": 32,
+      "drawTableSlot": 5404,
+      "sharedDrawFunction": 6475,
+      "missileHelperFunction": 1330,
+      "mobStateMask2Instruction": 2472,
+      "sourceMobStateMask4Instruction": 438,
+      "attachedSourceEntityOffset": 148,
+      "excerptFile": "367f7f58-warning-excerpts.txt",
+      "evidence": [
+        {
+          "label": "Hornet definition type and constructor table slot",
+          "function": 490,
+          "startInstruction": 1042,
+          "endInstructionExclusive": 1056
+        },
+        {
+          "label": "Wasp definition type and constructor table slot",
+          "function": 490,
+          "startInstruction": 7964,
+          "endInstructionExclusive": 7978
+        },
+        {
+          "label": "Mecha Wasp definition type",
+          "function": 490,
+          "startInstruction": 12293,
+          "endInstructionExclusive": 12299
+        },
+        {
+          "label": "Mecha Wasp constructor slot at scratch definition+144",
+          "function": 490,
+          "startInstruction": 12629,
+          "endInstructionExclusive": 12632
+        },
+        {
+          "label": "Shared renderer constructor/vtable",
+          "function": 1320,
+          "startInstruction": 0,
+          "endInstructionExclusive": 17
+        },
+        {
+          "label": "Mob state mask2 and eased antenna weight",
+          "function": 6475,
+          "startInstruction": 2467,
+          "endInstructionExclusive": 2542
+        },
+        {
+          "label": "Antenna oscillation amplitude0.2 and phase0.03*clockMilliseconds",
+          "function": 6475,
+          "startInstruction": 2522,
+          "endInstructionExclusive": 2617
+        },
+        {
+          "label": "Real attached source resolution and Hornet11/Wasp56/MechaWasp71 type gate",
+          "function": 1330,
+          "startInstruction": 297,
+          "endInstructionExclusive": 330
+        },
+        {
+          "label": "Source mob state mask4 and eased missile weight",
+          "function": 1330,
+          "startInstruction": 435,
+          "endInstructionExclusive": 494
+        },
+        {
+          "label": "Missile oscillation amplitude0.2 and phase0.03*clockMilliseconds",
+          "function": 1330,
+          "startInstruction": 573,
+          "endInstructionExclusive": 705
+        }
+      ]
+    },
+    {
+      "path": "reference/b7216fcf/client.wasm",
+      "sha256": "5bd99d3ef8e20d6ca7fb61dcee4368373d8615cbf5526e541240ebe67e034633",
+      "build": "b7216fcf",
+      "typeConstructorSlots": {
+        "hornet11": 413,
+        "wasp56": 458,
+        "mechaWasp71": 473
+      },
+      "sharedConstructorFunction": 1315,
+      "vtableAddress": 4291560,
+      "drawVtableOffset": 32,
+      "drawTableSlot": 2858,
+      "sharedDrawFunction": 6157,
+      "missileHelperFunction": 1325,
+      "mobStateMask2Instruction": 2476,
+      "sourceMobStateMask4Instruction": 442,
+      "attachedSourceEntityOffset": 136,
+      "excerptFile": "b7216fcf-warning-excerpts.txt",
+      "evidence": [
+        {
+          "label": "Hornet definition type and constructor table slot",
+          "function": 487,
+          "startInstruction": 1042,
+          "endInstructionExclusive": 1056
+        },
+        {
+          "label": "Wasp definition type and constructor table slot",
+          "function": 487,
+          "startInstruction": 7964,
+          "endInstructionExclusive": 7978
+        },
+        {
+          "label": "Mecha Wasp definition type",
+          "function": 487,
+          "startInstruction": 12293,
+          "endInstructionExclusive": 12299
+        },
+        {
+          "label": "Mecha Wasp constructor slot at scratch definition+144",
+          "function": 487,
+          "startInstruction": 12629,
+          "endInstructionExclusive": 12632
+        },
+        {
+          "label": "Shared renderer constructor/vtable",
+          "function": 1315,
+          "startInstruction": 0,
+          "endInstructionExclusive": 17
+        },
+        {
+          "label": "Mob state mask2 and eased antenna weight",
+          "function": 6157,
+          "startInstruction": 2471,
+          "endInstructionExclusive": 2546
+        },
+        {
+          "label": "Antenna oscillation amplitude0.2 and phase0.03*clockMilliseconds",
+          "function": 6157,
+          "startInstruction": 2526,
+          "endInstructionExclusive": 2621
+        },
+        {
+          "label": "Real attached source resolution and Hornet11/Wasp56/MechaWasp71 type gate",
+          "function": 1325,
+          "startInstruction": 297,
+          "endInstructionExclusive": 330
+        },
+        {
+          "label": "Source mob state mask4 and eased missile weight",
+          "function": 1325,
+          "startInstruction": 439,
+          "endInstructionExclusive": 498
+        },
+        {
+          "label": "Missile oscillation amplitude0.2 and phase0.03*clockMilliseconds",
+          "function": 1325,
+          "startInstruction": 577,
+          "endInstructionExclusive": 709
+        }
+      ]
+    }
+  ],
+  "currentAttachmentFieldEvidence": "reference/52618cae/evidence/entity/projection-fields.json:attached_source100 writes entity+136; petal_owner101 writes entity+148.",
+  "limitations": [
+    "Static code establishes renderer support and bit semantics, not server AI timing, spin movement, projectile cadence, summon caps or actual runtime display.",
+    "Antenna/missile names describe the original geometry/call paths; no browser execution was performed in this audit."
+  ]
+}

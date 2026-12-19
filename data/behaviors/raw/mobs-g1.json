@@ -496,7 +496,7 @@
     "move": "Moderate.",
     "attack": "Body Damage, and shoots missiles toward its target.",
     "summary": "Aggressive ranged mob that holds a set distance and fires recoil missiles which get predictive and faster at higher rarity.",
-    "notes": "Aggressive at every rarity. Approaches and hovers without active radial retreat; normally faces the current target. Locks a rear-facing shot direction at windup start, predicts constant-velocity movement from Epic+ using the earlier LOCAL speed800 fit. Garden-3: rear-facing drive suppression lasts0.5s total, with release after0.3s. Native type2 tail missile has independent exported HP/damage, radius11/30R, initial local offset(-2/3R,0), then(-47/30R,0) next tick. Release reuses its handle, clears attachment and retains source. New handle reload threshold0.5s after release. C/U/R/E/L/M complete release-period thresholds2/2/1.9/1.7/1.5/1.2s (tick quantized); Ultra1.25 remains LOCAL. Initial speed2000 approaches cruise600 using0.992/ms and125ms travel kernel, TTL3s. C–R recoil is400; Epic+ varies400–480 with unresolved amplitude law, so runtime conservatively uses400. Aggro500+12R+targetR, hover threshold and braking8/s remain local fits. At Super+ summons up to five one-lower Hornets and performs a three-volley spin; special constants remain uncalibrated. Details and prior-fit supersession: docs/protocol/garden3-calibration.md.",
+    "notes": "Aggressive at every rarity. Approaches and hovers without active radial retreat; normally faces the current target. Locks a rear-facing shot direction at windup start, predicts constant-velocity movement from Epic+ using the earlier LOCAL speed800 fit. Garden-3: rear-facing drive suppression lasts0.5s total, with release after0.3s. Native type2 tail missile has independent exported HP/damage, radius11/30R, initial local offset(-2/3R,0), then(-47/30R,0) next tick. Release reuses its handle, clears attachment and retains source. New handle reload threshold0.5s after release. C/U/R/E/L/M complete release-period thresholds2/2/1.9/1.7/1.5/1.2s (tick quantized); Ultra1.25 remains LOCAL. Initial speed2000 approaches cruise600 using0.992/ms and125ms travel kernel, TTL3s. C–R recoil is400; Epic+ varies400–480 with unresolved amplitude law, so regular fire conservatively uses400. Aggro500+12R+targetR, hover threshold and braking8/s remain local fits. Details and prior-fit supersession: docs/protocol/garden3-calibration.md. Super+ uses native bit4 for a2s missile warning, then clockwise3rad/s spin for5s. One extra lower-rarity missile is mounted per simulation tick, then released rearward on the next tick; the ordinary mount persists. Motion is forward recoil400--480 with native drag. Native bit2 warns0.8s before one lower-rarity child. Working cap: two living children per mother, replenished after death. The requested common strategy extends to Mecha and Eternal/Unique. Evidence and local scheduling/RNG choices: docs/protocol/super-shooter-calibration.md.",
     "rarityGates": [
       {
         "minRarity": "epic",
@@ -508,17 +508,16 @@
       },
       {
         "minRarity": "super",
-        "effect": "summons up to five Ultra Hornets and performs a spinning missile-volley attack"
+        "effect": "adds mutually exclusive antenna/summon and mounted-missile/spin warnings; releases one lower-rarity child per summon, with at most two living children per mother"
       }
     ],
     "unknowns": [
       "preferred stand-off distance is not stated",
-      "spin-attack duration is only given as 'several seconds'",
-      "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description",
-      "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, spinOrbitRadius, spinMissilesPerVolley, specialSpinTurns.",
       "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants.",
-      "Garden-3: Epic+ recoil amplitude law, Ultra+ regular firing periods, exact aggro/hover thresholds and Super specials remain unresolved; recorded intervals include tick quantization. Prediction speed800 and braking response8 remain earlier local fits.",
-      "The precise movement/drive-suppression integration order on the first windup tick is not isolated; runtime enters windup after normal movement."
+      "Garden-3: Epic+ recoil amplitude law, Ultra+ regular firing periods, exact aggro/hover thresholds remain unresolved; recorded intervals include tick quantization. Prediction speed800 and braking response8 remain earlier local fits.",
+      "The precise movement/drive-suppression integration order on the first windup tick is not isolated; runtime enters windup after normal movement.",
+      "Special cooldown10--15s after spin, summon retry5s and uniform400--480 recoil are local scheduling/RNG choices.",
+      "A two-living-child working cap is supported by Super Wasp. Hornet, Mecha and Eternal/Unique genealogies use the requested common strategy; unseen populations remain unresolved."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Hornet.md",
@@ -527,7 +526,8 @@
       "docs/protocol/garden2-calibration.md",
       "docs/protocol/garden-hornet-bee-evidence.md",
       "docs/protocol/garden-superhornet-calibration.md",
-      "docs/protocol/garden3-calibration.md"
+      "docs/protocol/garden3-calibration.md",
+      "docs/protocol/super-shooter-calibration.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": "common",
@@ -542,29 +542,24 @@
     "spawns": [
       {
         "mob": "hornet",
-        "count": 5,
+        "count": 1,
         "trigger": "periodic",
-        "intervalSeconds": null
+        "intervalSeconds": 5
       }
     ],
     "mechanics": {
       "missilePredictionMinRarity": "epic",
       "fastFireMinRarity": "legendary",
       "superSummonMinRarity": "super",
-      "superSummonCount": 5,
-      "superSpinMissileVolleys": 3,
       "chaseSpeed": 300,
       "idleSpeed": 90,
       "movementResponse": 10,
       "missileRecoil": 400,
       "fastFireIntervalScale": 0.65,
       "summonerFollowDistance": 220,
-      "specialWindupSeconds": 0.3,
-      "specialSpinSeconds": 3,
-      "specialIntervalSeconds": 8,
-      "spinOrbitRadius": 120,
-      "spinMissilesPerVolley": 24,
-      "specialSpinTurns": 3,
+      "specialWindupSeconds": 2,
+      "specialSpinSeconds": 5,
+      "specialIntervalSeconds": 10,
       "missileSpeed": 600,
       "missileLaunchSpeed": 2000,
       "missileSpeedResponse": 8,
@@ -587,7 +582,13 @@
       "missileHoldSeconds": 0.5,
       "missileIntervalRarity0": 2.0,
       "missileIntervalRarity1": 2.0,
-      "missileIntervalRarity2": 1.9
+      "missileIntervalRarity2": 1.9,
+      "specialSpinRadiansPerSecond": 3,
+      "specialIntervalMaxSeconds": 15,
+      "specialRecoilVariation": 0.2,
+      "summonWindupSeconds": 0.8,
+      "maxSummons": 2,
+      "specialRecoil": 400
     },
     "segments": null,
     "family": "hornet"

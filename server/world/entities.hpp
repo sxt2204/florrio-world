@@ -189,6 +189,8 @@ struct EntityProfile {
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
 // depends on AI internals and so a body can be re-used without stale timers.
+enum class ShooterSpecial : std::uint8_t { none, summon, spin };
+
 struct MobBrain {
   const MobBehavior* behavior{};
   bool aggro{};
@@ -255,8 +257,8 @@ struct MobBrain {
   double special_started{};
   double special_until{};
   double special_cooldown{};
-  core::Vec2 spin_center;
-  int special_shots{};
+  ShooterSpecial shooter_special{};
+  core::EntityId special_projectile;
   int fired_projectiles{};
   bool dandelion_seeded{};
   bool dandelion_firing{};
@@ -297,6 +299,9 @@ struct MobBrain {
 [[nodiscard]] inline bool is_mecha_mob(Mob kind) {
   return kind == Mob::mecha_flower || kind == Mob::wasp_mecha || kind == Mob::spider_mecha ||
          kind == Mob::crab_mecha;
+}
+[[nodiscard]] inline bool has_shooter_specials(Mob kind) {
+  return kind == Mob::hornet || kind == Mob::wasp || kind == Mob::wasp_mecha;
 }
 [[nodiscard]] inline bool is_friendly_target_body(const EntityProfile& profile) {
   return profile.kind == EntityKind::player ||

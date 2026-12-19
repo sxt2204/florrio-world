@@ -182,6 +182,9 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       brain.sampled_target = {};
       brain.dash_until = 0;
       brain.special_until = 0;
+      brain.shooter_special = ShooterSpecial::none;
+      if (brain.special_projectile.valid()) erase_entity(brain.special_projectile);
+      brain.special_projectile = {};
       brain.lay_pause_until = 0;
       brain.egg_pending = false;
       brain.attached = {};
@@ -197,6 +200,10 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
     brain.fled = false;
     brain.egg_pending = false;
     brain.lay_pause_until = 0;
+    brain.special_until = 0;
+    brain.shooter_special = ShooterSpecial::none;
+    if (brain.special_projectile.valid()) erase_entity(brain.special_projectile);
+    brain.special_projectile = {};
   }
   const auto aggro_radius = [&] {
     static constexpr std::array<MobParameters::Key, rarity_count> rarity_keys{

@@ -281,49 +281,6 @@ void spider_lightning_contact() {
 }
 
 void super_mecha_specials_use_native_entities() {
-  for (const auto source_rarity : {w::Rarity::super, w::Rarity::eternal}) {
-    auto world = make_world();
-    world->profile(player(*world).body)->status.invulnerable_until = 1000;
-    const auto source = world->spawn_mob_from_catalog(w::Mob::wasp_mecha, source_rarity,
-                                                       center(*world) - core::Vec2{2000, 0});
-    freeze(*world, source);
-    bool barrage = false;
-    std::vector<core::EntityId> children;
-    for (int tick = 0; tick < 600; ++tick) {
-      world->step(.05);
-      children.clear();
-      for (const auto& value : world->visible_entities()) {
-        if (value.kind == w::EntityKind::mob && value.mob == w::Mob::wasp_mecha &&
-            value.id != source) {
-          children.push_back(value.id);
-          check(value.rarity == w::Rarity::ultra,
-                "Super+ Mecha Wasp summons Ultra Mecha Wasps");
-          freeze(*world, value.id);
-        }
-        if (value.projectile_source == source && value.native_projectile_type == 11 &&
-            !value.projectile_attached && value.rarity == w::Rarity::ultra) {
-          barrage = true;
-          check(near(value.radius, w::radius_for_rarity(
-                         catalog()->mob(w::Mob::wasp_mecha).simulation_radius * 11 / 30,
-                         w::Rarity::ultra)),
-                "an Ultra barrage missile has the same native radius as an Ultra Wasp missile");
-        }
-      }
-      check(children.size() <= 5, "Super+ Mecha Wasp never exceeds five living summons");
-    }
-    check(children.size() == 5 && barrage,
-          "Super+ Mecha Wasp fills its summon cap and fires native Ultra Mecha Missile barrages");
-    if (!children.empty()) {
-      world->erase_entity(children.front());
-      steps(*world, 100, .05);
-      const auto population = world->visible_entities();
-      check(std::ranges::count_if(population, [&](const auto& value) {
-              return value.kind == w::EntityKind::mob && value.mob == w::Mob::wasp_mecha &&
-                     value.id != source;
-            }) == 5,
-            "Super+ Mecha Wasp replaces a dead summon without exceeding its living cap");
-    }
-  }
   {
     auto world = make_world();
     world->profile(player(*world).body)->status.invulnerable_until = 1000;

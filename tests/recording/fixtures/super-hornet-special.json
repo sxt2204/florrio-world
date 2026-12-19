@@ -1,0 +1,1422 @@
+{
+  "schema": "recording.super-hornet-special/1",
+  "recording": "Garden-SuperHornet",
+  "buildHash": "367f7f58cf1d58cdab9c5375804f83d84adb471f",
+  "eventsSha256": "b655bfb07f93da7b28e42893c93671a6a78a7167ca9560002ad2d5a3408a8150",
+  "sourceHandle": 8924250,
+  "sourceType": 11,
+  "sourceRarity": 7,
+  "bodyRadius": 390,
+  "sourceSamples": [
+    {
+      "sequence": 67668,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151110,
+      "offset": 1810,
+      "endOffset": 1829,
+      "serverClockMs": 38978088.87900015,
+      "position": [
+        15442.7734375,
+        58616.90625
+      ],
+      "angleU16": 61702,
+      "mobState": 1
+    },
+    {
+      "sequence": 67673,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151111,
+      "offset": 1773,
+      "endOffset": 1792,
+      "serverClockMs": 38978116.73100015,
+      "position": [
+        15450.53125,
+        58613.875
+      ],
+      "angleU16": 61730,
+      "mobState": 1
+    },
+    {
+      "sequence": 67658,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151112,
+      "offset": 1753,
+      "endOffset": 1772,
+      "serverClockMs": 38978143.97700015,
+      "position": [
+        15458.115234375,
+        58610.9296875
+      ],
+      "angleU16": 61757,
+      "mobState": 1
+    },
+    {
+      "sequence": 67823,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151113,
+      "offset": 1738,
+      "endOffset": 1759,
+      "serverClockMs": 38978170.29000015,
+      "position": [
+        15464.021484375,
+        58608.63671875
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 67702,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151114,
+      "offset": 1742,
+      "endOffset": 1763,
+      "serverClockMs": 38978196.38200015,
+      "position": [
+        15468.7666015625,
+        58606.79296875
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 67690,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151115,
+      "offset": 1733,
+      "endOffset": 1754,
+      "serverClockMs": 38978225.123000145,
+      "position": [
+        15472.958984375,
+        58605.1640625
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 67746,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151116,
+      "offset": 1741,
+      "endOffset": 1762,
+      "serverClockMs": 38978254.05400015,
+      "position": [
+        15476.30078125,
+        58603.87109375
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 67710,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151117,
+      "offset": 1737,
+      "endOffset": 1755,
+      "serverClockMs": 38978280.778000146,
+      "position": [
+        15478.765625,
+        58602.91796875
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 67826,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151118,
+      "offset": 1732,
+      "endOffset": 1748,
+      "serverClockMs": 38978309.13600015,
+      "position": [
+        15480.857421875,
+        58602.10546875
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 68039,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151177,
+      "offset": 2042,
+      "endOffset": 2053,
+      "serverClockMs": 38980083.52200015,
+      "position": [
+        15488.8515625,
+        58599.0078125
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 68026,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151178,
+      "offset": 2035,
+      "endOffset": 2046,
+      "serverClockMs": 38980124.35000015,
+      "position": [
+        15488.8515625,
+        58599.0078125
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 68013,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151179,
+      "offset": 2034,
+      "endOffset": 2045,
+      "serverClockMs": 38980159.83500015,
+      "position": [
+        15488.8515625,
+        58599.0078125
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 68021,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151180,
+      "offset": 2073,
+      "endOffset": 2089,
+      "serverClockMs": 38980194.70700015,
+      "position": [
+        15488.8515625,
+        58599.0078125
+      ],
+      "angleU16": 62848,
+      "mobState": 1
+    },
+    {
+      "sequence": 68016,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151181,
+      "offset": 2112,
+      "endOffset": 2133,
+      "serverClockMs": 38980228.72000015,
+      "position": [
+        15502.3701171875,
+        58596.88671875
+      ],
+      "angleU16": 63912,
+      "mobState": 1
+    },
+    {
+      "sequence": 68042,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151182,
+      "offset": 2286,
+      "endOffset": 2307,
+      "serverClockMs": 38980263.256000146,
+      "position": [
+        15525.3681640625,
+        58594.609375
+      ],
+      "angleU16": 64993,
+      "mobState": 1
+    },
+    {
+      "sequence": 68029,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151183,
+      "offset": 2283,
+      "endOffset": 2304,
+      "serverClockMs": 38980295.38500015,
+      "position": [
+        15555.130859375,
+        58593.5859375
+      ],
+      "angleU16": 463,
+      "mobState": 1
+    },
+    {
+      "sequence": 68032,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151184,
+      "offset": 2290,
+      "endOffset": 2311,
+      "serverClockMs": 38980327.81500015,
+      "position": [
+        15590.09765625,
+        58594.46875
+      ],
+      "angleU16": 1478,
+      "mobState": 1
+    },
+    {
+      "sequence": 68049,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151185,
+      "offset": 2341,
+      "endOffset": 2360,
+      "serverClockMs": 38980360.778000146,
+      "position": [
+        15630.3291015625,
+        58598.32421875
+      ],
+      "angleU16": 2510,
+      "mobState": 1
+    },
+    {
+      "sequence": 68076,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151186,
+      "offset": 2363,
+      "endOffset": 2382,
+      "serverClockMs": 38980392.77300014,
+      "position": [
+        15671.4541015625,
+        58605.07421875
+      ],
+      "angleU16": 3511,
+      "mobState": 1
+    },
+    {
+      "sequence": 68057,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151187,
+      "offset": 2268,
+      "endOffset": 2287,
+      "serverClockMs": 38980423.27600014,
+      "position": [
+        15713.6279296875,
+        58615.41015625
+      ],
+      "angleU16": 4465,
+      "mobState": 1
+    },
+    {
+      "sequence": 68082,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151188,
+      "offset": 2285,
+      "endOffset": 2304,
+      "serverClockMs": 38980451.35200014,
+      "position": [
+        15753.630859375,
+        58628.17578125
+      ],
+      "angleU16": 5344,
+      "mobState": 1
+    },
+    {
+      "sequence": 68054,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151189,
+      "offset": 2255,
+      "endOffset": 2274,
+      "serverClockMs": 38980480.04100014,
+      "position": [
+        15794.7900390625,
+        58644.44921875
+      ],
+      "angleU16": 6241,
+      "mobState": 1
+    },
+    {
+      "sequence": 68064,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151190,
+      "offset": 2204,
+      "endOffset": 2223,
+      "serverClockMs": 38980510.25300014,
+      "position": [
+        15838.2802734375,
+        58665.61328125
+      ],
+      "angleU16": 7187,
+      "mobState": 1
+    },
+    {
+      "sequence": 68079,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151191,
+      "offset": 2214,
+      "endOffset": 2233,
+      "serverClockMs": 38980538.40300014,
+      "position": [
+        15877.7265625,
+        58688.4375
+      ],
+      "angleU16": 8068,
+      "mobState": 1
+    },
+    {
+      "sequence": 68099,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151192,
+      "offset": 2231,
+      "endOffset": 2250,
+      "serverClockMs": 38980566.59000014,
+      "position": [
+        15915.900390625,
+        58714.38671875
+      ],
+      "angleU16": 8950,
+      "mobState": 1
+    },
+    {
+      "sequence": 68085,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151193,
+      "offset": 2194,
+      "endOffset": 2213,
+      "serverClockMs": 38980593.58200014,
+      "position": [
+        15952.021484375,
+        58743.63671875
+      ],
+      "angleU16": 9794,
+      "mobState": 1
+    },
+    {
+      "sequence": 68120,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151194,
+      "offset": 2215,
+      "endOffset": 2234,
+      "serverClockMs": 38980621.11000013,
+      "position": [
+        15987.5419921875,
+        58777.28515625
+      ],
+      "angleU16": 10656,
+      "mobState": 1
+    },
+    {
+      "sequence": 68088,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151195,
+      "offset": 2219,
+      "endOffset": 2238,
+      "serverClockMs": 38980651.137000136,
+      "position": [
+        16023.685546875,
+        58817.3125
+      ],
+      "angleU16": 11595,
+      "mobState": 1
+    },
+    {
+      "sequence": 68126,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151196,
+      "offset": 2137,
+      "endOffset": 2156,
+      "serverClockMs": 38980680.54200014,
+      "position": [
+        16055.5234375,
+        58858.375
+      ],
+      "angleU16": 12515,
+      "mobState": 1
+    },
+    {
+      "sequence": 68102,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151197,
+      "offset": 2133,
+      "endOffset": 2152,
+      "serverClockMs": 38980710.25900014,
+      "position": [
+        16084.271484375,
+        58902.75390625
+      ],
+      "angleU16": 13445,
+      "mobState": 1
+    },
+    {
+      "sequence": 68094,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151198,
+      "offset": 2168,
+      "endOffset": 2187,
+      "serverClockMs": 38980739.30400014,
+      "position": [
+        16108.662109375,
+        58948.1796875
+      ],
+      "angleU16": 14354,
+      "mobState": 1
+    },
+    {
+      "sequence": 68123,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151199,
+      "offset": 2131,
+      "endOffset": 2150,
+      "serverClockMs": 38980767.57000014,
+      "position": [
+        16128.8095703125,
+        58994.66015625
+      ],
+      "angleU16": 15238,
+      "mobState": 1
+    },
+    {
+      "sequence": 68115,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151200,
+      "offset": 2237,
+      "endOffset": 2256,
+      "serverClockMs": 38980795.04000014,
+      "position": [
+        16144.7646484375,
+        59041.40625
+      ],
+      "angleU16": 16098,
+      "mobState": 1
+    },
+    {
+      "sequence": 68165,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151201,
+      "offset": 2401,
+      "endOffset": 2420,
+      "serverClockMs": 38980822.59200014,
+      "position": [
+        16157.015625,
+        59089.45703125
+      ],
+      "angleU16": 16960,
+      "mobState": 1
+    },
+    {
+      "sequence": 68131,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151202,
+      "offset": 2560,
+      "endOffset": 2579,
+      "serverClockMs": 38980850.612000145,
+      "position": [
+        16165.5810546875,
+        59138.546875
+      ],
+      "angleU16": 17837,
+      "mobState": 1
+    },
+    {
+      "sequence": 68112,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151203,
+      "offset": 2516,
+      "endOffset": 2535,
+      "serverClockMs": 38980883.35000014,
+      "position": [
+        16170.2490234375,
+        59196.64453125
+      ],
+      "angleU16": 18861,
+      "mobState": 1
+    },
+    {
+      "sequence": 68153,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151204,
+      "offset": 2496,
+      "endOffset": 2515,
+      "serverClockMs": 38980911.55100014,
+      "position": [
+        16169.8603515625,
+        59246.38671875
+      ],
+      "angleU16": 19744,
+      "mobState": 1
+    },
+    {
+      "sequence": 68138,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151205,
+      "offset": 2394,
+      "endOffset": 2413,
+      "serverClockMs": 38980939.43100014,
+      "position": [
+        16165.0322265625,
+        59296.109375
+      ],
+      "angleU16": 20616,
+      "mobState": 1
+    },
+    {
+      "sequence": 68178,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151206,
+      "offset": 2293,
+      "endOffset": 2312,
+      "serverClockMs": 38980967.425000146,
+      "position": [
+        16156.2900390625,
+        59345.05859375
+      ],
+      "angleU16": 21492,
+      "mobState": 1
+    },
+    {
+      "sequence": 68760,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151345,
+      "offset": 2425,
+      "endOffset": 2444,
+      "serverClockMs": 38985133.54900017,
+      "position": [
+        16354.7763671875,
+        59332.21484375
+      ],
+      "angleU16": 20783,
+      "mobState": 1
+    },
+    {
+      "sequence": 69169,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151346,
+      "offset": 2535,
+      "endOffset": 2554,
+      "serverClockMs": 38985160.73300017,
+      "position": [
+        16345.5615234375,
+        59381.47265625
+      ],
+      "angleU16": 21633,
+      "mobState": 1
+    },
+    {
+      "sequence": 68773,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151347,
+      "offset": 2572,
+      "endOffset": 2591,
+      "serverClockMs": 38985188.041000165,
+      "position": [
+        16332.4833984375,
+        59429.7421875
+      ],
+      "angleU16": 22488,
+      "mobState": 1
+    },
+    {
+      "sequence": 68793,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151348,
+      "offset": 2530,
+      "endOffset": 2549,
+      "serverClockMs": 38985215.80100016,
+      "position": [
+        16314.978515625,
+        59477.74609375
+      ],
+      "angleU16": 23356,
+      "mobState": 1
+    },
+    {
+      "sequence": 68790,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151349,
+      "offset": 2453,
+      "endOffset": 2472,
+      "serverClockMs": 38985245.398000166,
+      "position": [
+        16300.150390625,
+        59518.41015625
+      ],
+      "angleU16": 23356,
+      "mobState": 1
+    },
+    {
+      "sequence": 68800,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151350,
+      "offset": 2397,
+      "endOffset": 2416,
+      "serverClockMs": 38985272.99100017,
+      "position": [
+        16289.1669921875,
+        59548.53125
+      ],
+      "angleU16": 23356,
+      "mobState": 1
+    },
+    {
+      "sequence": 69214,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151351,
+      "offset": 2284,
+      "endOffset": 2303,
+      "serverClockMs": 38985299.21200017,
+      "position": [
+        16280.759765625,
+        59571.5859375
+      ],
+      "angleU16": 23356,
+      "mobState": 1
+    },
+    {
+      "sequence": 68817,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151352,
+      "offset": 2217,
+      "endOffset": 2236,
+      "serverClockMs": 38985328.01800017,
+      "position": [
+        16273.3525390625,
+        59591.8984375
+      ],
+      "angleU16": 23356,
+      "mobState": 1
+    },
+    {
+      "sequence": 68825,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151353,
+      "offset": 2223,
+      "endOffset": 2239,
+      "serverClockMs": 38985355.961000174,
+      "position": [
+        16267.6318359375,
+        59607.5859375
+      ],
+      "angleU16": 23356,
+      "mobState": 1
+    }
+  ],
+  "firstSpinMissile": [
+    {
+      "sequence": 68021,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151180,
+      "offset": 1879,
+      "endOffset": 1922,
+      "serverClockMs": 38980194.70700015,
+      "handle": 13117401,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 88.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68016,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151181,
+      "offset": 1914,
+      "endOffset": 1957,
+      "serverClockMs": 38980228.72000015,
+      "handle": 13117401,
+      "position": [
+        14878.0693359375,
+        58694.76953125
+      ],
+      "angleU16": 31145,
+      "radius": 88.0,
+      "attachedSource": 0,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68042,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151182,
+      "offset": 2090,
+      "endOffset": 2133,
+      "serverClockMs": 38980263.256000146,
+      "handle": 13117401,
+      "position": [
+        14825.728515625,
+        58702.9765625
+      ],
+      "angleU16": 31145,
+      "radius": 88.0,
+      "attachedSource": 0,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68029,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151183,
+      "offset": 2087,
+      "endOffset": 2130,
+      "serverClockMs": 38980295.38500015,
+      "handle": 13117401,
+      "position": [
+        14784.0087890625,
+        58709.515625
+      ],
+      "angleU16": 31145,
+      "radius": 88.0,
+      "attachedSource": 0,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68032,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151184,
+      "offset": 2051,
+      "endOffset": 2094,
+      "serverClockMs": 38980327.81500015,
+      "handle": 13117401,
+      "position": [
+        14747.125,
+        58715.296875
+      ],
+      "angleU16": 31145,
+      "radius": 88.0,
+      "attachedSource": 0,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    }
+  ],
+  "visibleConsecutiveMountBirths": [
+    {
+      "sequence": 68021,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151180,
+      "offset": 1879,
+      "endOffset": 1922,
+      "serverClockMs": 38980194.70700015,
+      "handle": 13117401,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 88.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68016,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1151181,
+      "offset": 331,
+      "endOffset": 374,
+      "serverClockMs": 38980228.72000015,
+      "handle": 16680591,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 88.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68042,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151182,
+      "offset": 2966,
+      "endOffset": 3009,
+      "serverClockMs": 38980263.256000146,
+      "handle": 11156598,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 88.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68029,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151183,
+      "offset": 2580,
+      "endOffset": 2623,
+      "serverClockMs": 38980295.38500015,
+      "handle": 11449086,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 88.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68032,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151184,
+      "offset": 2113,
+      "endOffset": 2156,
+      "serverClockMs": 38980327.81500015,
+      "handle": 13805556,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 88.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68049,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151185,
+      "offset": 1015,
+      "endOffset": 1058,
+      "serverClockMs": 38980360.778000146,
+      "handle": 15766554,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 88.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    }
+  ],
+  "ordinaryMountedMissile": [
+    {
+      "sequence": 67480,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1151069,
+      "offset": 2299,
+      "endOffset": 2342,
+      "serverClockMs": 38976905.394000165,
+      "handle": 12761761,
+      "position": [
+        -260.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 143.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68322,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151247,
+      "offset": 2739,
+      "endOffset": 2782,
+      "serverClockMs": 38982189.78700015,
+      "handle": 12761761,
+      "position": [
+        -611.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 143.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    },
+    {
+      "sequence": 68670,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1151322,
+      "offset": 2841,
+      "endOffset": 2884,
+      "serverClockMs": 38984487.97200015,
+      "handle": 12761761,
+      "position": [
+        -611.0,
+        0.0
+      ],
+      "angleU16": 32767,
+      "radius": 143.0,
+      "attachedSource": 8924250,
+      "petalOwner": 8924250,
+      "projectileType": 2
+    }
+  ],
+  "stateTransitions": [
+    {
+      "sequence": 66229,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1150806,
+      "offset": 2240,
+      "endOffset": 2287,
+      "serverClockMs": 38968732.88700025,
+      "position": [
+        13172.6201171875,
+        59303.4375
+      ],
+      "angleU16": 62570,
+      "mobState": 1
+    },
+    {
+      "sequence": 67823,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1151113,
+      "offset": 1738,
+      "endOffset": 1759,
+      "serverClockMs": 38978170.29000015,
+      "position": [
+        15464.021484375,
+        58608.63671875
+      ],
+      "angleU16": 61757,
+      "mobState": 5
+    },
+    {
+      "sequence": 68021,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151180,
+      "offset": 2073,
+      "endOffset": 2089,
+      "serverClockMs": 38980194.70700015,
+      "position": [
+        15488.8515625,
+        58599.0078125
+      ],
+      "angleU16": 62848,
+      "mobState": 1
+    },
+    {
+      "sequence": 70762,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151795,
+      "offset": 1382,
+      "endOffset": 1403,
+      "serverClockMs": 38997873.54500016,
+      "position": [
+        17441.74609375,
+        57578.625
+      ],
+      "angleU16": 56992,
+      "mobState": 5
+    },
+    {
+      "sequence": 71176,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1151870,
+      "offset": 1045,
+      "endOffset": 1056,
+      "serverClockMs": 38999900.64300018,
+      "position": [
+        17457.53515625,
+        57561.14453125
+      ],
+      "angleU16": 57869,
+      "mobState": 1
+    },
+    {
+      "sequence": 74098,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1152440,
+      "offset": 284,
+      "endOffset": 305,
+      "serverClockMs": 39015941.419000216,
+      "position": [
+        20302.4765625,
+        57049.8203125
+      ],
+      "angleU16": 58385,
+      "mobState": 5
+    },
+    {
+      "sequence": 74290,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1152521,
+      "offset": 346,
+      "endOffset": 393,
+      "serverClockMs": 39018136.75200021,
+      "position": [
+        20485.828125,
+        56976.89453125
+      ],
+      "angleU16": 65020,
+      "mobState": 1
+    },
+    {
+      "sequence": 76818,
+      "connection": "page:16590.33",
+      "epoch": 1,
+      "tick": 1153032,
+      "offset": 968,
+      "endOffset": 989,
+      "serverClockMs": 39034034.65300025,
+      "position": [
+        19061.087890625,
+        55860.1171875
+      ],
+      "angleU16": 42502,
+      "mobState": 5
+    },
+    {
+      "sequence": 77096,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1153101,
+      "offset": 985,
+      "endOffset": 1006,
+      "serverClockMs": 39036051.53900025,
+      "position": [
+        19045.701171875,
+        55839.62109375
+      ],
+      "angleU16": 43322,
+      "mobState": 1
+    },
+    {
+      "sequence": 79914,
+      "connection": "page:16590.34",
+      "epoch": 1,
+      "tick": 1153668,
+      "offset": 1832,
+      "endOffset": 1853,
+      "serverClockMs": 39053262.58100022,
+      "position": [
+        22377.09375,
+        57062.55859375
+      ],
+      "angleU16": 7127,
+      "mobState": 5
+    },
+    {
+      "sequence": 80162,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1153735,
+      "offset": 1341,
+      "endOffset": 1362,
+      "serverClockMs": 39055393.40800024,
+      "position": [
+        22434.685546875,
+        57131.6015625
+      ],
+      "angleU16": 11234,
+      "mobState": 1
+    },
+    {
+      "sequence": 85566,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1154799,
+      "offset": 2434,
+      "endOffset": 2455,
+      "serverClockMs": 39090996.77700029,
+      "position": [
+        18719.56640625,
+        56221.83984375
+      ],
+      "angleU16": 39531,
+      "mobState": 5
+    },
+    {
+      "sequence": 85759,
+      "connection": "page:16590.36",
+      "epoch": 1,
+      "tick": 1154855,
+      "offset": 2096,
+      "endOffset": 2112,
+      "serverClockMs": 39093027.0940003,
+      "position": [
+        18701.365234375,
+        56208.13671875
+      ],
+      "angleU16": 40766,
+      "mobState": 1
+    },
+    {
+      "sequence": 91378,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1155999,
+      "offset": 5583,
+      "endOffset": 5630,
+      "serverClockMs": 39133853.89800023,
+      "position": [
+        18010.580078125,
+        56444.79296875
+      ],
+      "angleU16": 13213,
+      "mobState": 5
+    },
+    {
+      "sequence": 91455,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1156016,
+      "offset": 2301,
+      "endOffset": 2324,
+      "serverClockMs": 39134494.75500025,
+      "position": [
+        18011.34375,
+        56456.71875
+      ],
+      "angleU16": 15281,
+      "mobState": 1
+    },
+    {
+      "sequence": 93961,
+      "connection": "page:16590.32",
+      "epoch": 1,
+      "tick": 1156566,
+      "offset": 2786,
+      "endOffset": 2807,
+      "serverClockMs": 39153431.82000028,
+      "position": [
+        17372.98828125,
+        57542.17578125
+      ],
+      "angleU16": 49474,
+      "mobState": 5
+    },
+    {
+      "sequence": 94203,
+      "connection": "page:16590.35",
+      "epoch": 1,
+      "tick": 1156624,
+      "offset": 2500,
+      "endOffset": 2521,
+      "serverClockMs": 39155441.687000275,
+      "position": [
+        17372.55859375,
+        57519.32421875
+      ],
+      "angleU16": 50605,
+      "mobState": 1
+    }
+  ],
+  "fit": {
+    "rotationRadiansPerSecond": 3,
+    "warningSeconds": 2,
+    "spinSeconds": 5,
+    "shotPattern": "one new short-mounted lower-rarity projectile each visible world tick; releases next world tick",
+    "launchOrigin": "previous source position, current source rear heading",
+    "muzzleDistance": 556,
+    "muzzleFormula": "1.2 * source radius + projectile radius",
+    "cruiseSpeed": 600,
+    "launchSpeed": 2000,
+    "speedRetentionPerMillisecond": 0.992,
+    "travelKernelCoefficient": 0.125,
+    "recoilAlongHeadingRange": [
+      400.64546803321963,
+      475.2005646114176
+    ],
+    "recoilAlongHeadingMedian": 439.20790702533577,
+    "recoilPerpendicularRange": [
+      -1.549047630092083,
+      1.4242121853298444
+    ],
+    "recoilSamples": [
+      {
+        "tick": 1151181,
+        "along": 457.9287109225514,
+        "perpendicular": 0.030000844458787874
+      },
+      {
+        "tick": 1151182,
+        "along": 415.7825513550894,
+        "perpendicular": 0.4421665440260071
+      },
+      {
+        "tick": 1151183,
+        "along": 471.76896600939546,
+        "perpendicular": 0.05753667855908837
+      },
+      {
+        "tick": 1151184,
+        "along": 415.2901117648435,
+        "perpendicular": -0.044937790674697095
+      },
+      {
+        "tick": 1151185,
+        "along": 456.6944524990377,
+        "perpendicular": 0.01948429763328554
+      },
+      {
+        "tick": 1151186,
+        "along": 413.17375913090643,
+        "perpendicular": 0.06329749145596343
+      },
+      {
+        "tick": 1151187,
+        "along": 472.577136799409,
+        "perpendicular": 0.07180150506771496
+      },
+      {
+        "tick": 1151188,
+        "along": 424.33886447600355,
+        "perpendicular": -0.0202506568977561
+      },
+      {
+        "tick": 1151189,
+        "along": 405.5156983270242,
+        "perpendicular": 0.5112364377680285
+      },
+      {
+        "tick": 1151190,
+        "along": 445.81274169045685,
+        "perpendicular": -0.03457547606701436
+      },
+      {
+        "tick": 1151191,
+        "along": 409.02952400630005,
+        "perpendicular": 0.06744873783757954
+      },
+      {
+        "tick": 1151192,
+        "along": 403.00954386767,
+        "perpendicular": 0.03402794333950765
+      },
+      {
+        "tick": 1151193,
+        "along": 475.2005646114176,
+        "perpendicular": 0.05352939114553817
+      },
+      {
+        "tick": 1151194,
+        "along": 457.73840298920834,
+        "perpendicular": 0.03374060224183185
+      },
+      {
+        "tick": 1151195,
+        "along": 453.40100002521876,
+        "perpendicular": -0.00145752417723454
+      },
+      {
+        "tick": 1151196,
+        "along": 415.78774373048907,
+        "perpendicular": 0.07460417514349384
+      },
+      {
+        "tick": 1151197,
+        "along": 456.92260684883604,
+        "perpendicular": 0.0284458633944006
+      },
+      {
+        "tick": 1151198,
+        "along": 437.79500000896434,
+        "perpendicular": 0.02422852283048928
+      },
+      {
+        "tick": 1151199,
+        "along": 450.5757526904588,
+        "perpendicular": -1.549047630092083
+      },
+      {
+        "tick": 1151200,
+        "along": 430.01240835345305,
+        "perpendicular": -0.4851483466619398
+      },
+      {
+        "tick": 1151201,
+        "along": 422.1655352131782,
+        "perpendicular": 0.036966256128091755
+      },
+      {
+        "tick": 1151202,
+        "along": 400.64546803321963,
+        "perpendicular": 0.02793573845081003
+      },
+      {
+        "tick": 1151203,
+        "along": 467.26843921353395,
+        "perpendicular": 0.05914779664100061
+      },
+      {
+        "tick": 1151204,
+        "along": 440.62081404170715,
+        "perpendicular": 0.002884485383234764
+      },
+      {
+        "tick": 1151205,
+        "along": 454.5775820311891,
+        "perpendicular": 0.9392307918761138
+      },
+      {
+        "tick": 1151206,
+        "along": 408.538556468764,
+        "perpendicular": 1.4242121853298444
+      }
+    ]
+  },
+  "limitations": [
+    "Every row retains its original physical socket and checked record boundary. Only identical generation-bearing handles on the same shard/epoch are interleaved.",
+    "Source motion is forward recoil per shot, not a fixed circular drive. Recoil magnitudes span 400..480; uniform distribution is a local model fit, not a recovered RNG formula.",
+    "The source leaves visibility during parts of the first burst; an exact total shot count is not established.",
+    "No reproduction warning/state3 or Ultra Hornet child is observed in the selected five Garden connections. Offspring cap must come from other evidence.",
+    "Server monotonic field85 supplies all duration measurements. Capture wall time and arrival order do not measure game time."
+  ]
+}

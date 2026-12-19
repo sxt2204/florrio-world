@@ -661,7 +661,7 @@ void ant_hole_lifetime_budget() {
         "a second hole's population is independent of the damaged hole");
 }
 
-void queen_eggs_and_hornet_parent_caps() {
+void queen_eggs() {
   auto queens = calibration_world();
   queens->profile(player(*queens).body)->health = 1e9;
   queens->profile(player(*queens).body)->max_health = 1e9;
@@ -688,17 +688,7 @@ void queen_eggs_and_hornet_parent_caps() {
     }
   }
 
-  auto hornets = calibration_world();
-  hornets->spawn_mob_from_catalog(w::Mob::hornet, w::Rarity::super, {4500, 4200});
-  hornets->spawn_mob_from_catalog(w::Mob::hornet, w::Rarity::super, {5500, 4200});
-  // An unrelated wild Ultra Hornet must not consume either parent's five slots.
-  hornets->spawn_mob_from_catalog(w::Mob::hornet, w::Rarity::ultra, {4200, 5000});
-  step(*hornets, 25);
-  check(mobs_of_kind(*hornets, w::Mob::hornet) == 13,
-        "each Super Hornet summons five of its own Ultra Hornets");
-  step(*hornets, 80);
-  check(mobs_of_kind(*hornets, w::Mob::hornet) == 13,
-        "living bound Hornets prevent further summons independently per mother");
+
 }
 
 void queen_laying_and_hatch_positions() {
@@ -1677,40 +1667,26 @@ void bumble_continuous_sine_flight() {
 }
 
 void super_mob_spin_attacks() {
-  for (const auto kind : {w::Mob::spider, w::Mob::hornet}) {
-    auto instance = calibration_world();
-    const auto flower = player(*instance).body;
-    instance->profile(flower)->health = instance->profile(flower)->max_health = 1e12;
-    instance->profile(flower)->status.invulnerable_until = instance->elapsed() + 15;
-    const auto mob = instance->spawn_mob_from_catalog(kind, w::Rarity::super, {3400, 3000});
-    instance->profile(mob)->damage = 0;
-    instance->profile(mob)->poison_on_hit = 0;
-    step(*instance, 230);
-    check(events(*instance, "mob-special-start") >= 1,
-          "Super Hornet/Spider starts a timed spin attack against its target");
-    if (kind == w::Mob::spider) {
-      check(events(*instance, "mob-giant-web") == 1,
-            "Super Spider spins three turns then drops one giant hostile web");
-      bool giant = false;
-      for (const auto& entity : instance->visible_entities()) {
-        const auto* value = instance->profile(entity.id);
-        if (value && value->petal == w::Petal::web && value->effect_radius >= 500) {
-          giant = value->hostile;
-        }
-      }
-      check(giant, "the giant Spider web has its own large radius and hostile allegiance");
-    } else {
-      check(events(*instance, "mob-attack") >= 72,
-            "Super Hornet emits three local twenty-four-shot circular volleys");
-      bool lower_rarity = false;
-      for (const auto& entity : instance->visible_entities()) {
-        const auto* value = instance->profile(entity.id);
-        if (value && value->kind == w::EntityKind::projectile &&
-            value->rarity == w::Rarity::ultra && value->hostile) lower_rarity = true;
-      }
-      check(lower_rarity, "Super Hornet spin projectiles use the lower Ultra rarity");
+  auto instance = calibration_world();
+  const auto flower = player(*instance).body;
+  instance->profile(flower)->health = instance->profile(flower)->max_health = 1e12;
+  instance->profile(flower)->status.invulnerable_until = instance->elapsed() + 15;
+  const auto mob = instance->spawn_mob_from_catalog(w::Mob::spider, w::Rarity::super, {3400, 3000});
+  instance->profile(mob)->damage = 0;
+  instance->profile(mob)->poison_on_hit = 0;
+  step(*instance, 230);
+  check(events(*instance, "mob-special-start") >= 1,
+        "Super Spider starts a timed spin attack against its target");
+  check(events(*instance, "mob-giant-web") == 1,
+        "Super Spider spins three turns then drops one giant hostile web");
+  bool giant = false;
+  for (const auto& entity : instance->visible_entities()) {
+    const auto* value = instance->profile(entity.id);
+    if (value && value->petal == w::Petal::web && value->effect_radius >= 500) {
+      giant = value->hostile;
     }
   }
+  check(giant, "the giant Spider web has its own large radius and hostile allegiance");
 }
 
 void centipede_link_spacing() {
@@ -2631,7 +2607,7 @@ int main() {
     ant_hell_alert_distances();
     recorded_ant_hell_motion();
     ant_hole_lifetime_budget();
-    queen_eggs_and_hornet_parent_caps();
+    queen_eggs();
     queen_laying_and_hatch_positions();
     worm_surface_cycle();
     buried_worm_does_not_attract_petals();

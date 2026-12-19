@@ -786,7 +786,7 @@
     "move": "Moderate.",
     "attack": "Body Damage, and shoots missiles in a curved path.",
     "summary": "Aggressive Jungle mob that keeps its distance and fires a single sine-curving missile, with extra abilities from Epic and Super.",
-    "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. A Super Wasp adds two telegraphed special attacks: vibrating its antennae to summon up to five Ultra Wasps bound to it (only while fewer than five of them are alive), and vibrating its missile before circling clockwise while spraying Ultra Wasp missiles for several seconds. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: standoff500+both radii, strafe50, target-facing independent of velocity; turn.2s/hold.3s/recoil400. Native type7 starts at2000 = curved cruise600 + straight1400 inertia with.992/ms retention. Curve amplitude1rad, frequency300/bodyRadius, with its clock starting at mounted birth. Shot-range1000+both radii is an explicit local choice above the observed642/781 windups, not an exact recovered threshold. Jungle/Jungle-2 lock follow-up: body-size sight fit 21*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants.",
+    "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: standoff500+both radii, strafe50, target-facing independent of velocity; turn.2s/hold.3s/recoil400. Native type7 starts at2000 = curved cruise600 + straight1400 inertia with.992/ms retention. Curve amplitude1rad, frequency300/bodyRadius, with its clock starting at mounted birth. Shot-range1000+both radii is an explicit local choice above the observed642/781 windups, not an exact recovered threshold. Jungle/Jungle-2 lock follow-up: body-size sight fit 21*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants. Super+ uses native bit4 for a2s missile warning, then clockwise3rad/s spin for5s. One extra lower-rarity missile is mounted per simulation tick, then released rearward on the next tick; the ordinary mount persists. Motion is forward recoil400--480 with native drag. Native bit2 warns0.8s before one lower-rarity child. Working cap: two living children per mother, replenished after death. The requested common strategy extends to Mecha and Eternal/Unique. Evidence and local scheduling/RNG choices: docs/protocol/super-shooter-calibration.md.",
     "rarityGates": [
       {
         "minRarity": "epic",
@@ -798,14 +798,15 @@
       },
       {
         "minRarity": "super",
-        "effect": "adds the summon-up-to-five-Ultra-Wasps attack and the clockwise missile-spin attack, each preceded by a brief vibration tell"
+        "effect": "adds mutually exclusive antenna/summon and mounted-missile/spin warnings; releases one lower-rarity child per summon, with at most two living children per mother"
       }
     ],
     "unknowns": [
       "C/U/R firing interval, exact prediction speed, and intrinsic firing-range threshold remain unresolved.",
-      "The Super summon/spin scheduling is unchanged local reconstruction; these motion witnesses do not establish its exact timers.",
       "Motion response8/s and shot-range1000+both radii are local fits.",
-      "Acquisition radius and 1.5 retention multiplier are rounded fits to clean C/E Mantis and C/U/R/E Wasp edges; high-rarity extrapolation, unseen allies and exact update-phase error remain unresolved."
+      "Acquisition radius and 1.5 retention multiplier are rounded fits to clean C/E Mantis and C/U/R/E Wasp edges; high-rarity extrapolation, unseen allies and exact update-phase error remain unresolved.",
+      "Special cooldown10--15s after spin, summon retry5s and uniform400--480 recoil are local scheduling/RNG choices.",
+      "A two-living-child working cap is supported by Super Wasp. Hornet, Mecha and Eternal/Unique genealogies use the requested common strategy; unseen populations remain unresolved."
     ],
     "evidence": [
       "reference/wiki/en/mobs/Wasp.md",
@@ -814,7 +815,8 @@
       "tests/recording/fixtures/jungle-wasp-flight.json",
       "docs/protocol/jungle-shooters-calibration.md",
       "docs/protocol/evidence/jungle-shooter-locks.json",
-      "docs/protocol/evidence/jungle-2-shooter-locks.json"
+      "docs/protocol/evidence/jungle-2-shooter-locks.json",
+      "docs/protocol/super-shooter-calibration.md"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -830,9 +832,9 @@
     "spawns": [
       {
         "mob": "wasp",
-        "count": 5,
+        "count": 1,
         "trigger": "periodic",
-        "intervalSeconds": null
+        "intervalSeconds": 5
       }
     ],
     "mechanics": {
@@ -846,10 +848,10 @@
       "recoilOnFire": true,
       "predictsTargetMovementMinRarity": "epic",
       "firesFasterMinRarity": "legendary",
-      "superSummonMaxAlive": 5,
-      "superSummonRarity": "ultra",
-      "superSummonTelegraph": "stops moving and vibrates antennae for a split second",
-      "superSpinAttack": "moves in a large clockwise circle while firing large amounts of Ultra Wasp missiles for several seconds",
+      "superSummonMaxAlive": 2,
+      "superSummonRarity": "one_below_parent",
+      "superSummonTelegraph": "native state bit2 for0.8s before one birth",
+      "superSpinAttack": "native state bit4 for2s, then clockwise3rad/s for5s; one lower-rarity seed per simulation tick, released on the next tick with forward recoil",
       "superSpinTelegraph": "stops moving and vibrates its missile for a split second",
       "chaseSpeed": 300,
       "standoff": 500,
@@ -874,7 +876,16 @@
       "aggroRadiusPerRadius": 21,
       "aggroIncludesTargetRadius": true,
       "aggroRetentionScale": 1.5,
-      "aggroMemorySeconds": 0
+      "aggroMemorySeconds": 0,
+      "specialWindupSeconds": 2,
+      "specialSpinSeconds": 5,
+      "specialSpinRadiansPerSecond": 3,
+      "specialIntervalSeconds": 10,
+      "specialIntervalMaxSeconds": 15,
+      "specialRecoilVariation": 0.2,
+      "summonWindupSeconds": 0.8,
+      "maxSummons": 2,
+      "specialRecoil": 400
     },
     "segments": null,
     "family": "wasp"

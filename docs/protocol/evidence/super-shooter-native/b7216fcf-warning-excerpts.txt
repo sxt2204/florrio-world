@@ -1,0 +1,467 @@
+Hornet definition type and constructor table slot
+f487:1042 i32.const 4598440
+f487:1043 i32.const 68613
+f487:1044 i32.const 11
+f487:1045 local.get 1
+f487:1046 i32.const 54672
+f487:1047 i32.add
+f487:1048 local.get 1
+f487:1049 i32.const 54624
+f487:1050 i32.add
+f487:1051 i32.const 3
+f487:1052 call 436
+f487:1053 local.tee 52
+f487:1054 i32.const 413
+f487:1055 call 486
+
+Wasp definition type and constructor table slot
+f487:7964 i32.const 4649920
+f487:7965 i32.const 77764
+f487:7966 i32.const 56
+f487:7967 local.get 1
+f487:7968 i32.const 28776
+f487:7969 i32.add
+f487:7970 local.get 1
+f487:7971 i32.const 28728
+f487:7972 i32.add
+f487:7973 i32.const 3
+f487:7974 call 436
+f487:7975 local.tee 83
+f487:7976 i32.const 458
+f487:7977 call 486
+
+Mecha Wasp definition type
+f487:12293 local.get 1
+f487:12294 i32.const 71
+f487:12295 i32.store8 offset=12716
+f487:12296 local.get 1
+f487:12297 i32.const 98895
+f487:12298 i32.store offset=12712
+
+Mecha Wasp constructor slot at scratch definition+144
+f487:12629 local.get 1
+f487:12630 i32.const 473
+f487:12631 i32.store offset=12856
+
+Shared renderer constructor/vtable
+f1315:0 i32.const 12
+f1315:1 call 368
+f1315:2 local.tee 1
+f1315:3 local.get 0
+f1315:4 i32.load8_u offset=2
+f1315:5 i32.store8 offset=6
+f1315:6 local.get 1
+f1315:7 local.get 0
+f1315:8 i32.load16_u align=1
+f1315:9 i32.store16 offset=4 align=1
+f1315:10 local.get 1
+f1315:11 i32.const 0
+f1315:12 i32.store offset=8
+f1315:13 local.get 1
+f1315:14 i32.const 4291560
+f1315:15 i32.store
+f1315:16 local.get 1
+
+Mob state mask2 and eased antenna weight
+f6157:2471 f64.const 0x1p+0
+f6157:2472 f64.const 0x0p+0
+f6157:2473 local.get 5
+f6157:2474 i32.load offset=4
+f6157:2475 i32.load8_u offset=12
+f6157:2476 i32.const 2
+f6157:2477 i32.and
+f6157:2478 i32.const 1
+f6157:2479 i32.shr_u
+f6157:2480 select
+f6157:2481 local.set 47
+f6157:2482 end
+f6157:2483 local.get 47
+f6157:2484 local.get 46
+f6157:2485 f64.sub
+f6157:2486 f64.const 0x0p+0
+f6157:2487 local.get 3
+f6157:2488 f64.promote_f32
+f6157:2489 f64.const -0x1.b6b7d3a7ff01ep-7
+f6157:2490 f64.mul
+f6157:2491 call 388
+f6157:2492 local.tee 48
+f6157:2493 f64.neg
+f6157:2494 f64.const 0x1p+0
+f6157:2495 f64.min
+f6157:2496 local.get 48
+f6157:2497 f64.const 0x0p+0
+f6157:2498 f64.gt
+f6157:2499 select
+f6157:2500 local.tee 49
+f6157:2501 f64.mul
+f6157:2502 local.get 46
+f6157:2503 f64.add
+f6157:2504 local.set 48
+f6157:2505 block
+f6157:2506 local.get 49
+f6157:2507 f64.const 0x0p+0
+f6157:2508 f64.gt
+f6157:2509 i32.eqz
+f6157:2510 br_if 0
+f6157:2511 local.get 46
+f6157:2512 local.get 48
+f6157:2513 f64.ne
+f6157:2514 br_if 0
+f6157:2515 local.get 46
+f6157:2516 local.get 47
+f6157:2517 call 383
+f6157:2518 local.set 48
+f6157:2519 end
+f6157:2520 local.get 0
+f6157:2521 local.get 48
+f6157:2522 f32.demote_f64
+f6157:2523 local.tee 3
+f6157:2524 f32.store offset=8
+f6157:2525 f64.const 0x0p+0
+f6157:2526 local.set 46
+f6157:2527 local.get 2
+f6157:2528 i32.const 24
+f6157:2529 i32.add
+f6157:2530 local.set 6
+f6157:2531 local.get 3
+f6157:2532 f64.promote_f32
+f6157:2533 local.tee 47
+f6157:2534 f64.const 0x1.0624dd2f1a9fcp-10
+f6157:2535 f64.gt
+f6157:2536 if
+f6157:2537 local.get 47
+f6157:2538 f64.const 0x1.999999999999ap-3
+f6157:2539 f64.mul
+f6157:2540 local.set 47
+f6157:2541 call 375
+f6157:2542 local.set 48
+f6157:2543 block
+f6157:2544 i32.const 4585848
+f6157:2545 i32.load8_u
+
+Antenna oscillation amplitude0.2 and phase0.03*clockMilliseconds
+f6157:2526 local.set 46
+f6157:2527 local.get 2
+f6157:2528 i32.const 24
+f6157:2529 i32.add
+f6157:2530 local.set 6
+f6157:2531 local.get 3
+f6157:2532 f64.promote_f32
+f6157:2533 local.tee 47
+f6157:2534 f64.const 0x1.0624dd2f1a9fcp-10
+f6157:2535 f64.gt
+f6157:2536 if
+f6157:2537 local.get 47
+f6157:2538 f64.const 0x1.999999999999ap-3
+f6157:2539 f64.mul
+f6157:2540 local.set 47
+f6157:2541 call 375
+f6157:2542 local.set 48
+f6157:2543 block
+f6157:2544 i32.const 4585848
+f6157:2545 i32.load8_u
+f6157:2546 if
+f6157:2547 i32.const 4585840
+f6157:2548 f64.load
+f6157:2549 local.set 46
+f6157:2550 br 1
+f6157:2551 end
+f6157:2552 block
+f6157:2553 i32.const 4585834
+f6157:2554 i32.load8_u
+f6157:2555 i32.eqz
+f6157:2556 if
+f6157:2557 local.get 4
+f6157:2558 i32.const 0
+f6157:2559 i32.store offset=16
+f6157:2560 i32.const 4393355
+f6157:2561 i32.const 4263808
+f6157:2562 local.get 4
+f6157:2563 i32.const 16
+f6157:2564 i32.add
+f6157:2565 call 0
+f6157:2566 local.set 1
+f6157:2567 i32.const 4585834
+f6157:2568 i32.const 1
+f6157:2569 i32.store8
+f6157:2570 i32.const 4585833
+f6157:2571 local.get 1
+f6157:2572 i32.const 0
+f6157:2573 i32.ne
+f6157:2574 local.tee 5
+f6157:2575 i32.store8
+f6157:2576 br 1
+f6157:2577 end
+f6157:2578 i32.const 4585833
+f6157:2579 i32.load8_u
+f6157:2580 local.set 5
+f6157:2581 end
+f6157:2582 i32.const 4393419
+f6157:2583 i32.const 4393449
+f6157:2584 local.get 5
+f6157:2585 i32.const 255
+f6157:2586 i32.and
+f6157:2587 select
+f6157:2588 i32.const 4381857
+f6157:2589 i32.const 0
+f6157:2590 call 2
+f6157:2591 local.set 46
+f6157:2592 i32.const 4585848
+f6157:2593 i32.const 1
+f6157:2594 i32.store8
+f6157:2595 i32.const 4585840
+f6157:2596 local.get 46
+f6157:2597 f64.store
+f6157:2598 end
+f6157:2599 local.get 47
+f6157:2600 local.get 48
+f6157:2601 local.get 46
+f6157:2602 f64.sub
+f6157:2603 f64.const 0x1.eb851eb851eb8p-6
+f6157:2604 f64.mul
+f6157:2605 f64.const 0x1.921fb54442d18p+2
+f6157:2606 call 451
+f6157:2607 call 393
+f6157:2608 f64.mul
+f6157:2609 f32.demote_f64
+f6157:2610 f64.promote_f32
+f6157:2611 local.set 46
+f6157:2612 end
+f6157:2613 local.get 46
+f6157:2614 call 400
+f6157:2615 f32.demote_f64
+f6157:2616 local.set 3
+f6157:2617 local.get 46
+f6157:2618 call 393
+f6157:2619 f32.demote_f64
+f6157:2620 local.tee 38
+
+Real attached source resolution and Hornet11/Wasp56/MechaWasp71 type gate
+f1325:297 i32.const 0
+f1325:298 local.set 6
+f1325:299 block
+f1325:300 local.get 3
+f1325:301 i32.load8_u offset=59
+f1325:302 i32.const 64
+f1325:303 i32.and
+f1325:304 i32.eqz
+f1325:305 br_if 0
+f1325:306 local.get 3
+f1325:307 i32.load offset=136
+f1325:308 local.tee 5
+f1325:309 i32.eqz
+f1325:310 br_if 0
+f1325:311 local.get 5
+f1325:312 i32.load offset=96
+f1325:313 local.tee 8
+f1325:314 i32.eqz
+f1325:315 br_if 0
+f1325:316 block
+f1325:317 block
+f1325:318 local.get 8
+f1325:319 i32.load8_u offset=12
+f1325:320 local.tee 8
+f1325:321 i32.const 56
+f1325:322 i32.sub
+f1325:323 br_table 1 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 0
+f1325:324 end
+f1325:325 local.get 8
+f1325:326 i32.const 11
+f1325:327 i32.ne
+f1325:328 br_if 1
+f1325:329 end
+
+Source mob state mask4 and eased missile weight
+f1325:439 local.get 14
+f1325:440 i32.load offset=4
+f1325:441 i32.load8_u offset=12
+f1325:442 i32.const 4
+f1325:443 i32.and
+f1325:444 i32.const 2
+f1325:445 i32.shr_u
+f1325:446 local.set 6
+f1325:447 end
+f1325:448 local.get 6
+f1325:449 f64.convert_i32_u
+f1325:450 local.tee 20
+f1325:451 local.get 0
+f1325:452 f32.load offset=8
+f1325:453 f64.promote_f32
+f1325:454 local.tee 18
+f1325:455 f64.sub
+f1325:456 f64.const 0x0p+0
+f1325:457 local.get 2
+f1325:458 f64.promote_f32
+f1325:459 f64.const -0x1.b6b7d3a7ff01ep-7
+f1325:460 f64.mul
+f1325:461 call 388
+f1325:462 local.tee 19
+f1325:463 f64.neg
+f1325:464 f64.const 0x1p+0
+f1325:465 f64.min
+f1325:466 local.get 19
+f1325:467 f64.const 0x0p+0
+f1325:468 f64.gt
+f1325:469 select
+f1325:470 local.tee 21
+f1325:471 f64.mul
+f1325:472 local.get 18
+f1325:473 f64.add
+f1325:474 local.set 19
+f1325:475 block
+f1325:476 local.get 21
+f1325:477 f64.const 0x0p+0
+f1325:478 f64.gt
+f1325:479 i32.eqz
+f1325:480 br_if 0
+f1325:481 local.get 18
+f1325:482 local.get 19
+f1325:483 f64.ne
+f1325:484 br_if 0
+f1325:485 local.get 18
+f1325:486 local.get 20
+f1325:487 call 383
+f1325:488 local.set 19
+f1325:489 end
+f1325:490 local.get 0
+f1325:491 local.get 19
+f1325:492 f32.demote_f64
+f1325:493 f32.store offset=8
+f1325:494 local.get 1
+f1325:495 i32.const 1
+f1325:496 i32.store8 offset=48
+f1325:497 local.get 1
+
+Missile oscillation amplitude0.2 and phase0.03*clockMilliseconds
+f1325:577 local.get 0
+f1325:578 f32.load offset=8
+f1325:579 f64.promote_f32
+f1325:580 local.tee 18
+f1325:581 f64.const 0x1.a36e2eb1c432dp-14
+f1325:582 f64.gt
+f1325:583 if
+f1325:584 local.get 18
+f1325:585 f64.const 0x1.999999999999ap-3
+f1325:586 f64.mul
+f1325:587 local.set 19
+f1325:588 call 375
+f1325:589 local.set 20
+f1325:590 block
+f1325:591 i32.const 4585848
+f1325:592 i32.load8_u
+f1325:593 if
+f1325:594 i32.const 4585840
+f1325:595 f64.load
+f1325:596 local.set 18
+f1325:597 br 1
+f1325:598 end
+f1325:599 block
+f1325:600 i32.const 4585834
+f1325:601 i32.load8_u
+f1325:602 i32.eqz
+f1325:603 if
+f1325:604 local.get 4
+f1325:605 i32.const 0
+f1325:606 i32.store offset=32
+f1325:607 i32.const 4393355
+f1325:608 i32.const 4263808
+f1325:609 local.get 4
+f1325:610 i32.const 32
+f1325:611 i32.add
+f1325:612 call 0
+f1325:613 local.set 5
+f1325:614 i32.const 4585834
+f1325:615 i32.const 1
+f1325:616 i32.store8
+f1325:617 i32.const 4585833
+f1325:618 local.get 5
+f1325:619 i32.const 0
+f1325:620 i32.ne
+f1325:621 local.tee 6
+f1325:622 i32.store8
+f1325:623 br 1
+f1325:624 end
+f1325:625 i32.const 4585833
+f1325:626 i32.load8_u
+f1325:627 local.set 6
+f1325:628 end
+f1325:629 i32.const 4393419
+f1325:630 i32.const 4393449
+f1325:631 local.get 6
+f1325:632 i32.const 255
+f1325:633 i32.and
+f1325:634 select
+f1325:635 i32.const 4381857
+f1325:636 i32.const 0
+f1325:637 call 2
+f1325:638 local.set 18
+f1325:639 i32.const 4585848
+f1325:640 i32.const 1
+f1325:641 i32.store8
+f1325:642 i32.const 4585840
+f1325:643 local.get 18
+f1325:644 f64.store
+f1325:645 end
+f1325:646 local.get 1
+f1325:647 f32.load offset=20
+f1325:648 local.tee 22
+f1325:649 local.get 1
+f1325:650 f32.load offset=4
+f1325:651 local.tee 24
+f1325:652 f32.const 0x0p+0
+f1325:653 f32.mul
+f1325:654 local.get 1
+f1325:655 f32.load offset=12
+f1325:656 local.tee 28
+f1325:657 f32.const 0x0p+0
+f1325:658 f32.mul
+f1325:659 f32.add
+f1325:660 f32.add
+f1325:661 local.set 23
+f1325:662 local.get 1
+f1325:663 f32.load offset=16
+f1325:664 local.tee 27
+f1325:665 local.get 1
+f1325:666 f32.load
+f1325:667 local.tee 30
+f1325:668 f32.const 0x0p+0
+f1325:669 f32.mul
+f1325:670 local.get 1
+f1325:671 f32.load offset=8
+f1325:672 local.tee 31
+f1325:673 f32.const 0x0p+0
+f1325:674 f32.mul
+f1325:675 f32.add
+f1325:676 f32.add
+f1325:677 local.set 26
+f1325:678 local.get 19
+f1325:679 local.get 20
+f1325:680 local.get 18
+f1325:681 f64.sub
+f1325:682 f64.const 0x1.eb851eb851eb8p-6
+f1325:683 f64.mul
+f1325:684 f64.const 0x1.921fb54442d18p+2
+f1325:685 call 451
+f1325:686 call 393
+f1325:687 f64.mul
+f1325:688 local.tee 18
+f1325:689 call 393
+f1325:690 local.set 19
+f1325:691 local.get 22
+f1325:692 f32.const 0x0p+0
+f1325:693 f32.mul
+f1325:694 local.tee 32
+f1325:695 local.get 28
+f1325:696 local.get 18
+f1325:697 call 400
+f1325:698 f32.demote_f64
+f1325:699 local.tee 22
+f1325:700 f32.mul
+f1325:701 local.get 24
+f1325:702 local.get 19
+f1325:703 f32.demote_f64
+f1325:704 local.tee 25
+f1325:705 f32.mul
+f1325:706 f32.sub
+f1325:707 f32.add
+f1325:708 local.set 29

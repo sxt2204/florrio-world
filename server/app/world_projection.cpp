@@ -606,6 +606,9 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
                             : world::client_mob(entity.mob);
       records.push_back(wire::mob_appearance_delta(
           handle, type, world::client_rarity(entity.rarity), entity.mob_flags));
+      if (entity.kind == Kind::mob && world::has_shooter_specials(entity.mob)) {
+        append_petal_owner(state, handle, entity, records);
+      }
       if (entity.mob != world::Mob::leech_body && entity.mob_state) {
         records.push_back(wire::mob_state_delta(handle, entity.mob_state));
       }
@@ -873,7 +876,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
          last->projectile_attached != entity.projectile_attached)) {
       records.push_back(projectile_appearance(state, handle, entity));
     }
-    if (entity.kind == world::EntityKind::petal && !entity.native_web &&
+    if ((entity.kind == world::EntityKind::petal ||
+         (entity.kind == world::EntityKind::mob && world::has_shooter_specials(entity.mob))) &&
+        !entity.native_web &&
         entity.projectile_source.valid() &&
         (last->projectile_source != entity.projectile_source ||
          entered_view(entity.projectile_source))) {

@@ -379,14 +379,14 @@
      "kind": "summon",
      "summon": "hornet",
      "trigger": "periodic",
-     "count": 5,
-     "interval": 2.5,
+     "count": 1,
+     "interval": 5.0,
      "minRarity": "super"
     }
    ],
    "family": "hornet",
    "summary": "Aggressive ranged mob that holds a set distance and fires recoil missiles which get predictive and faster at higher rarity.",
-   "notes": "Aggressive at every rarity. Approaches and hovers without active radial retreat; normally faces the current target. Locks a rear-facing shot direction at windup start, predicts constant-velocity movement from Epic+ using the earlier LOCAL speed800 fit. Garden-3: rear-facing drive suppression lasts0.5s total, with release after0.3s. Native type2 tail missile has independent exported HP/damage, radius11/30R, initial local offset(-2/3R,0), then(-47/30R,0) next tick. Release reuses its handle, clears attachment and retains source. New handle reload threshold0.5s after release. C/U/R/E/L/M complete release-period thresholds2/2/1.9/1.7/1.5/1.2s (tick quantized); Ultra1.25 remains LOCAL. Initial speed2000 approaches cruise600 using0.992/ms and125ms travel kernel, TTL3s. C–R recoil is400; Epic+ varies400–480 with unresolved amplitude law, so runtime conservatively uses400. Aggro500+12R+targetR, hover threshold and braking8/s remain local fits. At Super+ summons up to five one-lower Hornets and performs a three-volley spin; special constants remain uncalibrated. Details and prior-fit supersession: docs/protocol/garden3-calibration.md.",
+   "notes": "Aggressive at every rarity. Approaches and hovers without active radial retreat; normally faces the current target. Locks a rear-facing shot direction at windup start, predicts constant-velocity movement from Epic+ using the earlier LOCAL speed800 fit. Garden-3: rear-facing drive suppression lasts0.5s total, with release after0.3s. Native type2 tail missile has independent exported HP/damage, radius11/30R, initial local offset(-2/3R,0), then(-47/30R,0) next tick. Release reuses its handle, clears attachment and retains source. New handle reload threshold0.5s after release. C/U/R/E/L/M complete release-period thresholds2/2/1.9/1.7/1.5/1.2s (tick quantized); Ultra1.25 remains LOCAL. Initial speed2000 approaches cruise600 using0.992/ms and125ms travel kernel, TTL3s. C–R recoil is400; Epic+ varies400–480 with unresolved amplitude law, so regular fire conservatively uses400. Aggro500+12R+targetR, hover threshold and braking8/s remain local fits. Details and prior-fit supersession: docs/protocol/garden3-calibration.md. Super+ uses native bit4 for a2s missile warning, then clockwise3rad/s spin for5s. One extra lower-rarity missile is mounted per simulation tick, then released rearward on the next tick; the ordinary mount persists. Motion is forward recoil400--480 with native drag. Native bit2 warns0.8s before one lower-rarity child. Working cap: two living children per mother, replenished after death. The requested common strategy extends to Mecha and Eternal/Unique. Evidence and local scheduling/RNG choices: docs/protocol/super-shooter-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Hornet.md",
     "reference/wiki/zh/mobs/黄蜂.md",
@@ -394,16 +394,16 @@
     "docs/protocol/garden2-calibration.md",
     "docs/protocol/garden-hornet-bee-evidence.md",
     "docs/protocol/garden-superhornet-calibration.md",
-    "docs/protocol/garden3-calibration.md"
+    "docs/protocol/garden3-calibration.md",
+    "docs/protocol/super-shooter-calibration.md"
    ],
    "unknowns": [
     "preferred stand-off distance is not stated",
-    "spin-attack duration is only given as 'several seconds'",
-    "the three-volley count and the one-rarity-below missile rarity come from the zh page; idle 'curve_wander' is inferred from the passive-state description",
-    "LOCAL spin parameters pending frame calibration: specialWindupSeconds, specialSpinSeconds, specialIntervalSeconds, spinOrbitRadius, spinMissilesPerVolley, specialSpinTurns.",
     "Rounded recording fits and unresolved variables are separated in docs/protocol/garden2-calibration.md; these engine values are not recovered official server constants.",
-    "Garden-3: Epic+ recoil amplitude law, Ultra+ regular firing periods, exact aggro/hover thresholds and Super specials remain unresolved; recorded intervals include tick quantization. Prediction speed800 and braking response8 remain earlier local fits.",
-    "The precise movement/drive-suppression integration order on the first windup tick is not isolated; runtime enters windup after normal movement."
+    "Garden-3: Epic+ recoil amplitude law, Ultra+ regular firing periods, exact aggro/hover thresholds remain unresolved; recorded intervals include tick quantization. Prediction speed800 and braking response8 remain earlier local fits.",
+    "The precise movement/drive-suppression integration order on the first windup tick is not isolated; runtime enters windup after normal movement.",
+    "Special cooldown10--15s after spin, summon retry5s and uniform400--480 recoil are local scheduling/RNG choices.",
+    "A two-living-child working cap is supported by Super Wasp. Hornet, Mecha and Eternal/Unique genealogies use the requested common strategy; unseen populations remain unresolved."
    ],
    "mechanics": {
     "missileLaunchSpeed": 2000,
@@ -423,16 +423,18 @@
     "aggroRadiusPerRadius": 12,
     "aggroIncludesTargetRadius": 1,
     "movementResponse": 10,
+    "maxSummons": 2,
     "summonerFollowDistance": 220,
     "missileRecoil": 400,
     "fastFireIntervalScale": 0.65,
-    "specialWindupSeconds": 0.3,
-    "specialSpinSeconds": 3,
-    "specialIntervalSeconds": 8,
-    "spinOrbitRadius": 120,
-    "spinMissilesPerVolley": 24,
-    "specialSpinTurns": 3,
-    "superSpinMissileVolleys": 3,
+    "specialWindupSeconds": 2,
+    "specialSpinRadiansPerSecond": 3,
+    "specialRecoilVariation": 0.2,
+    "specialRecoil": 400,
+    "specialIntervalMaxSeconds": 15,
+    "summonWindupSeconds": 0.8,
+    "specialSpinSeconds": 5,
+    "specialIntervalSeconds": 10,
     "strafeSpeedScale": 0,
     "retreatSpeedScale": 0,
     "missileReloadDelay": 0.5,
@@ -1984,14 +1986,14 @@
      "kind": "summon",
      "summon": "wasp",
      "trigger": "periodic",
-     "count": 5,
-     "interval": 2.5,
+     "count": 1,
+     "interval": 5.0,
      "minRarity": "super"
     }
    ],
    "family": "wasp",
    "summary": "Aggressive Jungle mob that keeps its distance and fires a single sine-curving missile, with extra abilities from Epic and Super.",
-   "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. A Super Wasp adds two telegraphed special attacks: vibrating its antennae to summon up to five Ultra Wasps bound to it (only while fewer than five of them are alive), and vibrating its missile before circling clockwise while spraying Ultra Wasp missiles for several seconds. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: standoff500+both radii, strafe50, target-facing independent of velocity; turn.2s/hold.3s/recoil400. Native type7 starts at2000 = curved cruise600 + straight1400 inertia with.992/ms retention. Curve amplitude1rad, frequency300/bodyRadius, with its clock starting at mounted birth. Shot-range1000+both radii is an explicit local choice above the observed642/781 windups, not an exact recovered threshold. Jungle/Jungle-2 lock follow-up: body-size sight fit 21*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants.",
+   "notes": "It holds a set distance from its target like a Crab, then spins 180 degrees and fires the missile mounted on its back, which then travels along a sinusoidal curve; the recoil pushes the Wasp away from its target. From Epic upward it is an Einstein Wasp that predicts where the target will move instead of firing at its current position, and Legendary+ Wasps fire noticeably faster. 2026-12-04 Ocean/Ocean-2/Jungle calibration: see docs/protocol/ocean-jungle-calibration.md for observed intervals, fits and unresolved values. These are reconstruction fits, not recovered official server constants. Jungle-2: standoff500+both radii, strafe50, target-facing independent of velocity; turn.2s/hold.3s/recoil400. Native type7 starts at2000 = curved cruise600 + straight1400 inertia with.992/ms retention. Curve amplitude1rad, frequency300/bodyRadius, with its clock starting at mounted birth. Shot-range1000+both radii is an explicit local choice above the observed642/781 windups, not an exact recovered threshold. Jungle/Jungle-2 lock follow-up: body-size sight fit 21*bodyRadius+targetRadius, retained to 1.5 times that centre range, without the generic six-second sight grace. The wider retention band prevents a strafing/recoiling shooter from dropping its flower merely because it leaves acquisition range. These are bounded recording fits, not recovered server constants. Super+ uses native bit4 for a2s missile warning, then clockwise3rad/s spin for5s. One extra lower-rarity missile is mounted per simulation tick, then released rearward on the next tick; the ordinary mount persists. Motion is forward recoil400--480 with native drag. Native bit2 warns0.8s before one lower-rarity child. Working cap: two living children per mother, replenished after death. The requested common strategy extends to Mecha and Eternal/Unique. Evidence and local scheduling/RNG choices: docs/protocol/super-shooter-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Wasp.md",
     "docs/protocol/ocean-jungle-calibration.md",
@@ -1999,13 +2001,15 @@
     "tests/recording/fixtures/jungle-wasp-flight.json",
     "docs/protocol/jungle-shooters-calibration.md",
     "docs/protocol/evidence/jungle-shooter-locks.json",
-    "docs/protocol/evidence/jungle-2-shooter-locks.json"
+    "docs/protocol/evidence/jungle-2-shooter-locks.json",
+    "docs/protocol/super-shooter-calibration.md"
    ],
    "unknowns": [
     "C/U/R firing interval, exact prediction speed, and intrinsic firing-range threshold remain unresolved.",
-    "The Super summon/spin scheduling is unchanged local reconstruction; these motion witnesses do not establish its exact timers.",
     "Motion response8/s and shot-range1000+both radii are local fits.",
-    "Acquisition radius and 1.5 retention multiplier are rounded fits to clean C/E Mantis and C/U/R/E Wasp edges; high-rarity extrapolation, unseen allies and exact update-phase error remain unresolved."
+    "Acquisition radius and 1.5 retention multiplier are rounded fits to clean C/E Mantis and C/U/R/E Wasp edges; high-rarity extrapolation, unseen allies and exact update-phase error remain unresolved.",
+    "Special cooldown10--15s after spin, summon retry5s and uniform400--480 recoil are local scheduling/RNG choices.",
+    "A two-living-child working cap is supported by Super Wasp. Hornet, Mecha and Eternal/Unique genealogies use the requested common strategy; unseen populations remain unresolved."
    ],
    "mechanics": {
     "standoffIncludesRadii": 1,
@@ -2023,7 +2027,16 @@
     "aggroMemorySeconds": 0,
     "movementResponse": 8,
     "standoff": 500,
+    "maxSummons": 2,
     "missileRecoil": 400,
+    "specialWindupSeconds": 2,
+    "specialSpinRadiansPerSecond": 3,
+    "specialRecoilVariation": 0.2,
+    "specialRecoil": 400,
+    "specialIntervalMaxSeconds": 15,
+    "summonWindupSeconds": 0.8,
+    "specialSpinSeconds": 5,
+    "specialIntervalSeconds": 10,
     "missileCurveAmplitude": 1,
     "missileCurveFrequency": 10,
     "missileIntervalRarity3": 1.4,
@@ -2401,8 +2414,8 @@
      "kind": "summon",
      "summon": "wasp_mecha",
      "trigger": "periodic",
-     "count": 5,
-     "interval": 2.5,
+     "count": 1,
+     "interval": 5.0,
      "minRarity": "super"
     }
    ],
@@ -2411,19 +2424,20 @@
    ],
    "family": "wasp",
    "summary": "Aggressive Factory wasp that holds a set distance and fires homing Mecha Missiles that knock it backwards.",
-   "notes": "The Mecha Wasp keeps a set distance from its target like the Crab and Hornet, and once close enough it rotates and fires the Mecha Missile attached to its body, applying recoil that launches it away; it can fire from many angles because the missile homes. Legendary and above shoot noticeably faster. At Super and above it gains two special attacks: summoning up to five Ultra Mecha Wasps bound to it (only when fewer than five survive), and a clockwise circling barrage of Ultra Mecha Wasp missiles lasting several seconds. Factory type 11: lock at ±60 degrees to the target, release after 0.3 s at 1000, then steer under thrust 4000 with .992/ms drag. The release frame includes recoil.",
+   "notes": "The Mecha Wasp keeps a set distance from its target like the Crab and Hornet, and once close enough it rotates and fires the Mecha Missile attached to its body, applying recoil that launches it away; it can fire from many angles because the missile homes. Legendary and above shoot noticeably faster. Factory type 11: lock at ±60 degrees to the target, release after 0.3 s at 1000, then steer under thrust 4000 with .992/ms drag. The release frame includes recoil. Super+ uses native bit4 for a2s missile warning, then clockwise3rad/s spin for5s. One extra lower-rarity missile is mounted per simulation tick, then released rearward on the next tick; the ordinary mount persists. Motion is forward recoil400--480 with native drag. Native bit2 warns0.8s before one lower-rarity child. Working cap: two living children per mother, replenished after death. The requested common strategy extends to Mecha and Eternal/Unique. Evidence and local scheduling/RNG choices: docs/protocol/super-shooter-calibration.md.",
    "evidence": [
     "reference/wiki/en/mobs/Mecha_Wasp.md",
     "docs/protocol/factory-mobs.md",
-    "docs/protocol/evidence/factory-mob-audit.json"
+    "docs/protocol/evidence/factory-mob-audit.json",
+    "docs/protocol/super-shooter-calibration.md"
    ],
    "unknowns": [
     "Common--Rare share a local3.5s release-period fit from only two Unusual and two Rare repeated shots; Common is extrapolated. Ultra/Super release periods are not isolated in this capture",
     "the set distance it keeps from its target",
-    "duration of the Super circling barrage",
-    "cooldown of the summon attack",
     "Aggro center-distance fits are660/780/975/1240/1640/2320 for Common--Mythic; higher tiers use an unmeasured 1.3-per-tier extrapolation.",
-    "The homing target policy, range and the choice of launch side are fits."
+    "The homing target policy, range and the choice of launch side are fits.",
+    "Special cooldown10--15s after spin, summon retry5s and uniform400--480 recoil are local scheduling/RNG choices.",
+    "A two-living-child working cap is supported by Super Wasp. Hornet, Mecha and Eternal/Unique genealogies use the requested common strategy; unseen populations remain unresolved."
    ],
    "mechanics": {
     "standoffIncludesRadii": 1,
@@ -2456,8 +2470,17 @@
     "wanderMinSeconds": 4,
     "wanderMaxSeconds": 8,
     "standoff": 500,
+    "maxSummons": 2,
     "missileRecoil": 200,
     "fastFireIntervalScale": 1,
+    "specialWindupSeconds": 2,
+    "specialSpinRadiansPerSecond": 3,
+    "specialRecoilVariation": 0.2,
+    "specialRecoil": 400,
+    "specialIntervalMaxSeconds": 15,
+    "summonWindupSeconds": 0.8,
+    "specialSpinSeconds": 5,
+    "specialIntervalSeconds": 10,
     "missileReloadDelay": 0.5,
     "aggroRadiusRarity1": 780,
     "aggroRadiusRarity2": 975,

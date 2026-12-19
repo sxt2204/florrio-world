@@ -80,6 +80,14 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     child_brain.attack_timer = elapsed_ + 0.6;
     child_brain.trail_timer = elapsed_ + 0.5;
     child_brain.summon_timer = elapsed_ + 1.0;
+    if (rarity >= Rarity::super && has_shooter_specials(kind)) {
+      child_brain.summon_timer = elapsed_ + 5;
+      const auto& behavior = *child_brain.behavior;
+      const double minimum = behavior.mechanic("specialIntervalSeconds", 10);
+      const double maximum = behavior.mechanic("specialIntervalMaxSeconds", 15);
+      child_brain.special_cooldown = elapsed_ + minimum +
+          rng_.unit(core::RngStream::ecology) * std::max(0.0, maximum - minimum);
+    }
     if (mob.mob == Mob::ant_queen && kind == Mob::ant_egg) {
       child_brain.hatch_at = elapsed_ + brain.behavior->mechanic("eggHatchSeconds", 1.0);
     }
@@ -99,7 +107,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
                         brain.behavior->mechanic("rockEjectSpeed", 400);
     }
     record("mob-summon", spawned, mob.owner_life, store_.find(spawned)->position, 1,
-           std::string(mob_sid(kind)));
+           std::string(mob_sid(kind)), entity);
     return spawned;
   };
 
@@ -343,6 +351,10 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
   if (summon->summon_kind == Mob::none) {
     return;
   }
+  if (has_shooter_specials(mob.mob) &&
+      (brain.shooter_special != ShooterSpecial::summon || elapsed_ + 1e-9 < brain.special_started)) {
+    return;
+  }
   // A capped mother still waits for the next laying attempt.
   if (!brain.egg_pending) {
     brain.summon_timer =
@@ -351,9 +363,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
                                      : brain.behavior->mechanic("summonIntervalSeconds", 2.5));
   }
   Rarity child_rarity = mob.rarity;
-  if (mob.mob == Mob::wasp_mecha) {
-    child_rarity = Rarity::ultra;
-  } else if (mob.mob == Mob::ant_queen || mob.mob == Mob::hornet || mob.mob == Mob::wasp) {
+  if (mob.mob == Mob::ant_queen || has_shooter_specials(mob.mob)) {
     child_rarity =
         static_cast<Rarity>(std::max(0, static_cast<int>(client_rarity(mob.rarity)) - 1));
   } else if (mob.mob == Mob::rock || mob.mob == Mob::bubble) {
@@ -368,7 +378,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
   }
   const int maximum =
       mob.mob == Mob::ant_queen ? static_cast<int>(brain.behavior->mechanic("soldierSummonCap", 20))
-      : (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_mecha) ? 5
+      : has_shooter_specials(mob.mob) ? static_cast<int>(brain.behavior->mechanic("maxSummons", 2))
       : mob.mob == Mob::rock ? static_cast<int>(maximum_entities)
       : summon->maximum > 0
           ? summon->maximum
@@ -400,7 +410,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     }
     brain.egg_pending = false;
   }
-  const int count = std::max(1, summon->count);
+  const int count = has_shooter_specials(mob.mob) ? 1 : std::max(1, summon->count);
   for (int index = 0; index < count && alive < maximum; ++index, ++alive) {
     const auto spawned = spawn_child(summon->summon_kind, child_rarity, index, count);
     if (!spawned.valid()) {

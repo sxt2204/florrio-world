@@ -489,9 +489,9 @@ class WorldInstance {
                               double dt);
   void mob_summon(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                   MobPlacementIndex* placement = nullptr);
-  core::EntityId spawn_mob_projectile(core::EntityId source, EntityProfile& mob,
+  core::EntityId spawn_mob_projectile(core::EntityId source, const EntityProfile& mob,
                                       const MobAbility& ability, core::Vec2 direction,
-                                      core::EntityId reuse = {});
+                                      core::EntityId reuse = {}, bool barrage = false);
   bool spawn_lightning(core::EntityId source, core::AccountId owner, core::LifeId life,
                        core::Vec2 position, double damage, int bounces, double radius,
                        double shock_seconds, core::EntityId first_target = {});
@@ -534,6 +534,8 @@ class WorldInstance {
   bool hatch_ant_egg(core::EntityId egg, MobPlacementIndex* placement = nullptr);
   void initialize_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
   void initialize_mounted_missile(core::EntityId entity, EntityProfile& mob, MobBrain& brain);
+  core::EntityId spawn_mounted_missile(core::EntityId entity, const EntityProfile& mob,
+                                     Rarity rarity, bool barrage = false);
   void release_dandelion_missiles(core::EntityId entity, EntityProfile& mob, MobBrain& brain,
                                   bool all);
   bool provoke_target(MobBrain& brain, core::EntityId mob, core::EntityId attacker);

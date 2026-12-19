@@ -1,5 +1,7 @@
 # Factory 录像：mob 行为与参数校对
 
+后续 Mecha Wasp 的 Super+ 预警、旋转和繁衍统一采用[蜂类专项校准](super-shooter-calibration.md)，取代此前的五只/固定 Ultra 推断。
+
 本次覆盖 Factory 中的 6 个 mob 类型，以及开场约 86 秒 Garden 段的
 15 个原生类型（含蜈蚣身体实体）。花瓣另见
 [factory-petals.md](factory-petals.md)。所有结论均区分录像直接观测、

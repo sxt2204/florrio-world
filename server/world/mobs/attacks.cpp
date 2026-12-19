@@ -32,11 +32,12 @@ struct WorldInstance::MobAttack {
   std::vector<std::size_t> nearby{};
 
   void use_abilities();
+  bool shooter_special();
   const sim::Body* active_body(const sim::PlayerRecord& player) const;
   void damage_per_second(core::EntityId victim, double rate, DamageKind kind, const char* cause);
   void hit_player(core::EntityId victim, double damage, DamageKind kind, const char* cause);
   void fire_missiles(const MobAbility& ability, double range);
-  void recoil(core::Vec2 aim);
+  void recoil(core::Vec2 aim, double impulse = -1);
   void lightning(const MobAbility& ability, double range);
   void laser(const MobAbility& ability, double range);
   void ground_petal(const MobAbility& ability);
@@ -85,55 +86,23 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
     return;
   }
 
-  const bool hornet_special =
-      mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_mecha;
+  MobAttack attack{*this,     entity, mob,       brain,           placement,       dt,
+                   origin,    life,   target_id, target_position, target_velocity, distance,
+                   has_target};
+  if (attack.shooter_special()) return;
   const bool spider_special = mob.mob == Mob::spider || mob.mob == Mob::spider_mecha;
-  if (mob.rarity >= Rarity::super && (hornet_special || spider_special)) {
+  if (mob.rarity >= Rarity::super && spider_special) {
     if (has_target && brain.special_until <= 0 && elapsed_ >= brain.special_cooldown) {
       brain.special_started = elapsed_ + value.mechanic("specialWindupSeconds", 0.3);
       brain.special_until =
-          brain.special_started + value.mechanic("specialSpinSeconds", hornet_special ? 3.0 : 1.5);
+          brain.special_started + value.mechanic("specialSpinSeconds", 1.5);
       brain.special_cooldown = brain.special_until + value.mechanic("specialIntervalSeconds", 8.0);
-      brain.special_shots = 0;
       brain.shot_release_at = 0;
-      brain.spin_center = origin - core::Vec2{value.mechanic("spinOrbitRadius", 120), 0};
       brain.movement_velocity = {};
       record("mob-special-start", entity, mob.owner_life, origin, 0,
-             mob.mob == Mob::wasp_mecha     ? "mecha-wasp-spin"
-             : mob.mob == Mob::spider_mecha ? "mecha-spider-spin"
-             : mob.mob == Mob::wasp         ? "wasp-spin"
-             : hornet_special               ? "hornet-spin"
-                                            : "spider-spin");
+             mob.mob == Mob::spider_mecha ? "mecha-spider-spin" : "spider-spin");
     }
     if (brain.special_until > 0) {
-      if (hornet_special && elapsed_ >= brain.special_started) {
-        const int volleys =
-            std::clamp(static_cast<int>(value.mechanic("superSpinMissileVolleys", 3)), 1, 10);
-        const int per_volley =
-            std::clamp(static_cast<int>(value.mechanic("spinMissilesPerVolley", 24)), 1, 64);
-        const int total = volleys * per_volley;
-        const double progress = std::clamp((elapsed_ - brain.special_started) /
-                                               (brain.special_until - brain.special_started),
-                                           0.0, 1.0);
-        const int due = std::min(total, static_cast<int>(std::floor(progress * total)) + 1);
-        const auto* missile =
-            value.ability(mob.mob == Mob::wasp_mecha ? MobAbilityKind::homing_missile
-                          : mob.mob == Mob::wasp     ? MobAbilityKind::curved_missile
-                                                     : MobAbilityKind::missile);
-        if (missile) {
-          auto lower = mob;
-          lower.rarity = mob.mob == Mob::wasp_mecha
-                             ? Rarity::ultra
-                             : *rarity_from_client(client_rarity(mob.rarity) - 1);
-          auto shot = *missile;
-          shot.count = 1;
-          while (brain.special_shots < due) {
-            const double angle = tau * brain.special_shots / per_volley;
-            spawn_mob_projectile(entity, lower, shot, {std::cos(angle), std::sin(angle)});
-            ++brain.special_shots;
-          }
-        }
-      }
       if (elapsed_ < brain.special_until) {
         return;
       }
@@ -159,10 +128,84 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
     }
   }
 
-  MobAttack attack{*this,     entity, mob,       brain,           placement,       dt,
-                   origin,    life,   target_id, target_position, target_velocity, distance,
-                   has_target};
   attack.use_abilities();
+}
+
+bool WorldInstance::MobAttack::shooter_special() {
+  if (mob.rarity < Rarity::super || !has_shooter_specials(mob.mob)) return false;
+  if (brain.shooter_special == ShooterSpecial::none && has_target &&
+      brain.shot_release_at <= 0 && world.elapsed_ + 1e-9 >= brain.shot_recovery_until) {
+    if (world.elapsed_ + 1e-9 >= brain.special_cooldown &&
+        world.profile(brain.mounted_projectile)) {
+      brain.shooter_special = ShooterSpecial::spin;
+      brain.special_started = world.elapsed_ + behavior.mechanic("specialWindupSeconds", 2);
+      brain.special_until = brain.special_started + behavior.mechanic("specialSpinSeconds", 5);
+      const double minimum = behavior.mechanic("specialIntervalSeconds", 10);
+      const double maximum = behavior.mechanic("specialIntervalMaxSeconds", 15);
+      brain.special_cooldown = brain.special_until + minimum +
+          world.rng_.unit(core::RngStream::ecology) * std::max(0.0, maximum - minimum);
+      world.record("mob-special-start", entity, mob.owner_life, origin, 0,
+                   mob.mob == Mob::hornet ? "hornet-spin"
+                   : mob.mob == Mob::wasp ? "wasp-spin" : "mecha-wasp-spin");
+    } else if (world.elapsed_ + 1e-9 >= brain.summon_timer) {
+      const auto* summon = behavior.ability(MobAbilityKind::summon);
+      if (summon && summon->active_for(mob.rarity)) {
+        brain.summon_timer = world.elapsed_ + std::max(1.0, summon->interval_seconds);
+        // Bound bookkeeping by living children, rather than retaining every
+        // handle ever spawned by a mother that can survive indefinitely.
+        std::erase_if(brain.summons, [&](core::EntityId child) {
+          const auto* value = world.profile(child);
+          return !value || value->health <= 0;
+        });
+        if (brain.summons.size() <
+            static_cast<std::size_t>(behavior.mechanic("maxSummons", 2))) {
+          brain.shooter_special = ShooterSpecial::summon;
+          brain.special_started = world.elapsed_ + behavior.mechanic("summonWindupSeconds", .8);
+          brain.special_until = brain.special_started;
+          world.record("mob-summon-windup", entity, mob.owner_life, origin,
+                       behavior.mechanic("summonWindupSeconds", .8), "antennae");
+        }
+      }
+    }
+    if (brain.shooter_special != ShooterSpecial::none) {
+      brain.shot_release_at = brain.shot_recovery_until = 0;
+      brain.movement_velocity = {};
+    }
+  }
+  if (brain.shooter_special == ShooterSpecial::none) return false;
+  if (world.elapsed_ + 1e-9 < brain.special_started) return true;
+  if (brain.shooter_special == ShooterSpecial::summon) {
+    world.mob_summon(entity, mob, brain, &placement);
+  } else {
+    // Both recordings create one extra, short-mounted lower-rarity missile
+    // per simulation tick. The next tick releases that handle from the rear.
+    // The mother's ordinary mounted missile remains independently attached.
+    const auto* missile = behavior.ability(mob.mob == Mob::wasp_mecha
+                                              ? MobAbilityKind::homing_missile
+                                          : mob.mob == Mob::wasp ? MobAbilityKind::curved_missile
+                                                                 : MobAbilityKind::missile);
+    if (missile) {
+      const auto rarity = *rarity_from_client(client_rarity(mob.rarity) - 1);
+      if (world.profile(brain.special_projectile)) {
+        const auto aim = world.store_.find(entity)->facing * -1;
+        world.spawn_mob_projectile(entity, mob, *missile, aim, brain.special_projectile, true);
+        // The measured impulses span 400--480. A uniform distribution is a
+        // reconstruction choice; the recordings do not recover the RNG law.
+        recoil(aim, behavior.mechanic("specialRecoil", 400) *
+                        (1 + behavior.mechanic("specialRecoilVariation", .2) *
+                                 world.rng_.unit(core::RngStream::ecology)));
+      }
+      brain.special_projectile = {};
+      if (world.elapsed_ + 1e-9 < brain.special_until) {
+        brain.special_projectile = world.spawn_mounted_missile(entity, mob, rarity, true);
+        return true;
+      }
+    }
+  }
+  brain.shooter_special = ShooterSpecial::none;
+  brain.special_until = 0;
+  brain.attack_timer = world.elapsed_ + .5;
+  return true;
 }
 
 void WorldInstance::MobAttack::use_abilities() {
@@ -390,8 +433,8 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
   brain.attack_timer = world.elapsed_ + std::max(0.0, interval - windup);
 }
 
-void WorldInstance::MobAttack::recoil(core::Vec2 aim) {
-  const double impulse = behavior.mechanic("missileRecoil", 140);
+void WorldInstance::MobAttack::recoil(core::Vec2 aim, double impulse) {
+  if (impulse < 0) impulse = behavior.mechanic("missileRecoil", 140);
   if (impulse <= 0) {
     return;
   }
@@ -651,6 +694,7 @@ void WorldInstance::MobAttack::aura(const MobAbility& ability) {
 }
 
 void WorldInstance::MobAttack::summon(const MobAbility& ability, double range) {
+  if (has_shooter_specials(mob.mob)) return;
   if (world.elapsed_ < brain.summon_timer) {
     return;
   }

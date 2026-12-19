@@ -1,5 +1,7 @@
 # Garden-SuperHornet：中立反击、移动和显示层级校准
 
+后续 Super+ Hornet/Wasp 预警、旋转放刺及后代规则见[专项校准](super-shooter-calibration.md)；下文保留本轮原有范围。
+
 2026-12-04。已核对 `data/local/recording/Garden-SuperHornet` 的原canvas画面与同源WebSocket帧，
 再修改服务端行为表和生产逻辑。客户端构建为 `367f7f58cf1d58cdab9c5375804f83d84adb471f`；
 `events.ndjson` SHA-256为 `b655bfb07f93da7b28e42893c93671a6a78a7167ca9560002ad2d5a3408a8150`。
