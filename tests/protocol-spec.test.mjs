@@ -253,6 +253,7 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
       npc.serverPayloads[name] ?? pyramid.serverPayloads[name] ?? server.serverPayloads[name], name);
   assert.deepEqual(spec.entityFields, {
     ...entity.entityFields, mana: { id: 11, type: 'B' }, ...rotation.entityFields,
+    petal_reload_multiplier: { id: 55, type: 'f' },
     ...social.entityFields, ...pyramid.entityFields, ...npc.entityFields,
   });
   assert.equal(components.buildHash, spec.buildHash);
@@ -260,7 +261,7 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
     .filter(({ name }) => name !== null).map(({ name, id }) => [name, id])),
     ...social.entityComponents, ...npc.entityComponents });
   assert.equal(Object.keys(spec.entityFields).length,
-    49 + Object.keys(social.entityFields).length + Object.keys(pyramid.entityFields).length +
+    50 + Object.keys(social.entityFields).length + Object.keys(pyramid.entityFields).length +
     Object.keys(npc.entityFields).length);
   assert.equal(Object.keys(spec.entityComponents).length, 24);
   assert.deepEqual(spec.entityHeader, { xor_mask: 203, full: 1, arriving: 128,

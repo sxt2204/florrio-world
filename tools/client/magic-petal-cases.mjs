@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { observedPage } from './browser.mjs';
+import { readNativeUi } from './native-ui.mjs';
 import { readCombatScene } from './w2-observation.mjs';
 import { waitVisibleWorld } from './world-observation.mjs';
 
@@ -58,9 +59,10 @@ export function magicPetalCases({
         'import json,sqlite3,sys\n' +
         'with sqlite3.connect(sys.argv[1]) as db:\n' +
         ' db.execute("DELETE FROM equipment WHERE account=?",(sys.argv[2],))\n' +
-        ' for slot,(kind,rarity) in enumerate(json.loads(sys.argv[3])):\n' +
+        ' equipment=json.loads(sys.argv[3])\n' +
+        ' for slot,(kind,rarity) in enumerate(equipment):\n' +
         '  if not kind: continue\n' +
-        '  db.execute("INSERT INTO inventory(account,type,rarity,count) VALUES(?,?,?,1) ON CONFLICT(account,type,rarity) DO UPDATE SET count=MAX(count,1)",(sys.argv[2],kind,rarity))\n' +
+        '  db.execute("INSERT INTO inventory(account,type,rarity,count) VALUES(?,?,?,?) ON CONFLICT(account,type,rarity) DO UPDATE SET count=MAX(count,excluded.count)",(sys.argv[2],kind,rarity,equipment.count([kind,rarity])))\n' +
         '  db.execute("INSERT INTO equipment(account,slot,type,rarity) VALUES(?,?,?,?)",(sys.argv[2],slot,kind,rarity))\n',
         database, account, JSON.stringify(equipment)]);
       const restart = async (account, storage, equipment) => {
@@ -182,6 +184,47 @@ export function magicPetalCases({
         await until(s => widget(s, 0)?.type === 1, 'Basic replaces Mimic');
         await observed.page.keyboard.press('1');
         await checkAntennae();
+        await restart(account, storage, [
+          [1, 0], [97, 6], [97, 6], [5, 0], [65, 0],
+          [0, 0], [1, 0], [1, 0],
+        ]);
+        await post('fixture?name=empty');
+        const icons = await readNativeUi(observed.page);
+        const rose = icons.find(label => label.text === 'Rose');
+        const root = icons.find(label => label.text === 'Root');
+        assert.ok(rose && root, 'Native active petal labels are visible');
+        const checkReload = async (slot, seconds, activation) => {
+          const displayedSeconds = Math.round(seconds * 10) / 10;
+          await observed.page.mouse.move(640, 450);
+          await observed.page.waitForTimeout(200);
+          await observed.page.mouse.move(root.x + (slot - 5) * (root.x - rose.x), root.y - 20);
+          let labels;
+          for (let attempt = 0; attempt < 80; ++attempt) {
+            await observed.page.waitForTimeout(70);
+            labels = await readNativeUi(observed.page, 150);
+            const reload = labels.find(label => {
+              const match = label.text.match(/^([\d.]+)s(?: \+ ([\d.]+)s)?$/);
+              return match && Math.abs(Number(match[1]) - displayedSeconds) < 0.001 &&
+                (activation === undefined ? !match[2] :
+                  Math.abs(Number(match[2]) - activation) < 0.01);
+            });
+            if (!reload) continue;
+            stages.push({ reloadSlot: slot, seconds, activation, label: reload });
+            return;
+          }
+          assert.fail(`Native slot ${slot} reload ${seconds}s was absent: ${JSON.stringify(labels)}`);
+        };
+        await checkReload(1, 2.5 * 0.825 ** 2);
+        await checkReload(2, 2.5 * 0.825 ** 2);
+        await checkReload(4, 3.5 * 0.825 ** 2, 1.5);
+        await capture(observed, 'W2-golden-leaf-reload-stacked');
+        await observed.page.keyboard.press('2');
+        await until(scene => widget(scene, 1)?.type === 1, 'First Golden Leaf moves to reserve');
+        await checkReload(1, 2.5 * 0.825);
+        await observed.page.keyboard.press('3');
+        await until(scene => widget(scene, 2)?.type === 1, 'Second Golden Leaf moves to reserve');
+        await checkReload(1, 2.5);
+        await capture(observed, 'W2-golden-leaf-reload-cleared');
         await writeFile(path.join(output, 'W2-magic-petals-state.json'),
           JSON.stringify({ stages }, null, 2) + '\n');
       } catch (error) {

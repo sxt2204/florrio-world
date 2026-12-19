@@ -361,6 +361,7 @@ struct WorldEntityView {
   bool map_pickup{};
   std::uint32_t assembler_recipe{};
   std::shared_ptr<const NpcEquipment> npc_equipment;
+  float petal_reload_multiplier{1};
 };
 
 struct PetalStateView {

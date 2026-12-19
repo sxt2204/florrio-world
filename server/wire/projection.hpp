@@ -154,6 +154,18 @@ inline std::vector<std::uint8_t> player_orbit_speed_delta(std::uint32_t handle, 
   return SparseEntity(handle).f32(protocol::entity_field::orbit_speed, speed).finish();
 }
 
+// 52618cae f1568 field55 writes effects+20; f2464 multiplies the tooltip's
+// primary reload by it after applying Reload talents. Exclude those talents here.
+inline std::vector<std::uint8_t> player_reload_multiplier_delta(std::uint32_t handle,
+                                                                float multiplier) {
+  if (!handle || !std::isfinite(multiplier) || multiplier < 0) {
+    throw std::runtime_error("Invalid player reload multiplier projection");
+  }
+  return SparseEntity(handle)
+      .f32(protocol::entity_field::petal_reload_multiplier, multiplier)
+      .finish();
+}
+
 // The flower_flags/gaze fields update the original flower state. Its renderer
 // uses action flags (attack=1, defend=2), and converts gaze to radians using
 // 2*pi/255, independently of body rotation. Effect tints use effect_flags.

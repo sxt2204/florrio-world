@@ -600,6 +600,10 @@
       "id": 53,
       "type": "H"
     },
+    "petal_reload_multiplier": {
+      "id": 55,
+      "type": "f"
+    },
     "assembler_offer": {
       "id": 54,
       "type": "assembler_offer"

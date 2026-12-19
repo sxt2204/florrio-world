@@ -131,7 +131,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       unrevivable_duration != unrevivable_duration_.end() ? unrevivable_duration->second : 0,
       value->map_pickup,
       value->assembler_recipe,
-      value->npc_equipment};
+      value->npc_equipment,
+      player ? static_cast<float>(player_stats(body->life).reload_multiplier / talent.reload) : 1};
 }
 
 std::vector<PetalStateView> WorldInstance::petal_states() const {

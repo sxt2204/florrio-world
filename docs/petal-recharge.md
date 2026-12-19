@@ -6,6 +6,14 @@
 
 Basic 与 Sawblade 的 Common–Eternal 都是 2.5 秒。Common Basic 正常是因为该档明确写出了 2500 ms；更高稀有度的 Basic 和 Sawblade 都需要继承这个值。Sawblade 没有专属的即时恢复机制。
 
+客户端面板通过原生字段 `petal_reload_multiplier`（当前 build 52618cae 的 field55，f32）显示
+Golden Leaf、Dead Leaf 等装备修正后的主冷却。服务端同步实际冷却倍率除以 Reload 天赋倍率，
+因为原客户端会自行应用天赋；激活等待及独立 Interval 不乘这个字段。倍率在完整投影时发送，
+后续仅变化时更新，卸下装备后显式恢复为 1。
+静态依据为 `reference/52618cae/evidence/entity/f1568.wat` 的 35919–35984 行：field55 写入
+effects component+20；同 build 的 `evidence/protocol/new.wat.gz` 中 f2464 第 62–90、1047–1136 行
+读取所跟随花朵的该值，乘在天赋调整后的主冷却上，第 1140–1177 行另行处理不受其影响的激活等待。
+
 数值按最多 9 位有效数字显示；加载与测试保留原导出的完整数值精度。`tests/native/catalog_test.cpp` 对全部条目逐项比对原导出；`tests/native/combat_test.cpp` 验证 Basic 与 Common/Mythic/Eternal Sawblade 在 health 为 0 或负数时立即开始回充，且满 2.5 秒才恢复。
 
 | ID | 花瓣 | 基础回充时间（仅有效稀有度） |

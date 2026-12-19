@@ -89,6 +89,8 @@ struct Client {
     std::uint32_t petal_owner{};
     std::uint32_t counter{};
     float x{}, y{}, radius{}, zoom{1}, orbit_speed{};
+    float petal_reload_multiplier{1};
+    unsigned reload_multiplier_updates{};
     double world_time{};
     double monotonic_time{};
     std::uint32_t mob_type{}, petal_type{}, projectile_source{}, projectile_attachment{}, drop_count{};
@@ -385,6 +387,10 @@ struct Client {
           break;
         case entity_field::orbit_speed:
           entity.orbit_speed = reader.f32();
+          break;
+        case entity_field::petal_reload_multiplier:
+          entity.petal_reload_multiplier = reader.f32();
+          ++entity.reload_multiplier_updates;
           break;
         case entity_field::view_zoom:
           entity.zoom = reader.f32();
@@ -1714,6 +1720,83 @@ void magic_and_missile_projection(const std::filesystem::path& path) {
   });
   require(corpse != dead_observer.entities.end() && corpse->second.mana == 0,
           "A new observer's corpse baseline also hides Mana");
+}
+
+void golden_leaf_reload_projection(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(59), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client actor(sessions);
+  actor.identify();
+  actor.receipt(actor.tick);
+  const auto account = actor.session.account();
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::basic, w::Rarity::common};
+  loadout[1] = {w::Petal::golden_leaf, w::Rarity::ultra};
+  loadout[2] = {w::Petal::golden_leaf, w::Rarity::common};
+  actor.send(requests({{1, client_command::ready, {1}}}));
+  world.enqueue_loadout(account, loadout);
+  world.enqueue_talents(account, {32});
+  advance(world, actor);
+  const auto player = sole_player(world);
+  const auto flower_handle =
+      static_cast<std::uint32_t>(actor.diagnostic().at("entityHandle").as_integer());
+  const auto attribute = [](w::Petal kind, w::Rarity rarity, std::string_view name) {
+    return w::rarity_attribute(&*content_catalog()->petal(kind).rarities[rarity], name, 0);
+  };
+  const double ultra = 1 - attribute(w::Petal::golden_leaf, w::Rarity::ultra, "reload_perc");
+  const double common = 1 - attribute(w::Petal::golden_leaf, w::Rarity::common, "reload_perc");
+  const auto expect = [&](double multiplier, const char* message) {
+    require(std::abs(actor.entities.at(flower_handle).petal_reload_multiplier - multiplier) <
+                    1e-6 &&
+                std::abs(world.player_stats(player.life).reload_multiplier -
+                         multiplier * world.talent_stats(account).reload) < 1e-6,
+            message);
+  };
+  expect(ultra * common,
+         "The native baseline must include stacked Golden Leaves without Reload talents");
+  auto updates = actor.entities.at(flower_handle).reload_multiplier_updates;
+  advance(world, actor);
+  require(actor.entities.at(flower_handle).reload_multiplier_updates == updates,
+          "Unchanged reload multipliers must not be resent each tick");
+  loadout[6] = loadout[1];
+  loadout[1] = {};
+  world.enqueue_loadout(account, loadout);
+  advance(world, actor);
+  expect(common, "Moving a Golden Leaf to reserve must remove its tooltip reduction");
+  loadout[2] = {};
+  world.enqueue_loadout(account, loadout);
+  advance(world, actor);
+  expect(1, "Removing all active Golden Leaves must explicitly reset the native multiplier to one");
+  loadout[1] = loadout[6];
+  loadout[2] = {w::Petal::mimic, w::Rarity::ultra};
+  loadout[3] = {w::Petal::dead_leaf, w::Rarity::mythic};
+  world.enqueue_loadout(account, loadout);
+  advance(world, actor);
+  const double penalty = 1 + attribute(w::Petal::dead_leaf, w::Rarity::mythic, "reload_perc_inc");
+  expect(ultra * ultra * penalty,
+         "Mimic and Dead Leaf must share the authoritative tooltip multiplier");
+  updates = actor.entities.at(flower_handle).reload_multiplier_updates;
+  world.enqueue_talents(account, {32, 33});
+  advance(world, actor);
+  expect(ultra * ultra * penalty,
+         "Changing Reload talents must not double-apply them in the tooltip");
+  require(actor.entities.at(flower_handle).reload_multiplier_updates == updates,
+          "Talent-only changes must preserve the equipment multiplier on the wire");
+  Client observer(sessions);
+  observer.identify();
+  observer.receipt(observer.tick);
+  observer.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, observer);
+  const auto seen = std::ranges::find_if(observer.entities, [&](const auto& entry) {
+    return entry.second.player &&
+           entry.second.equipment[1].type == w::client_petal(w::Petal::golden_leaf);
+  });
+  require(seen != observer.entities.end() &&
+              std::abs(seen->second.petal_reload_multiplier - ultra * ultra * penalty) < 1e-6,
+          "A new observer must receive the existing flower's reload multiplier baseline");
 }
 
 void super_shooter_projection(const std::filesystem::path& path) {
@@ -3910,6 +3993,7 @@ int main() {
     web_flight_projection(temporary.path / "web-flight.sqlite", w::Petal::web);
     web_flight_projection(temporary.path / "electric-web-flight.sqlite", w::Petal::electric_web);
     magic_and_missile_projection(temporary.path / "magic-missile.sqlite");
+    golden_leaf_reload_projection(temporary.path / "golden-leaf-reload.sqlite");
     super_shooter_projection(temporary.path / "super-shooter.sqlite");
     tomb_opening_projection(temporary.path / "tomb-opening.sqlite");
     ant_hole_overlap_layers(temporary.path / "ant-hole-layers.sqlite");
