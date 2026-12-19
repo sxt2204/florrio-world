@@ -213,10 +213,12 @@ std::vector<AdminUser> Guests::admin_users() const {
   Statement query(
       db_,
       "SELECT g.token,COALESCE(p.name,''),g.created_at,COALESCE(w.map_id,''),"
-      "COALESCE(c.id,''),COALESCE(c.name,''),COALESCE(c.tag,''),p.experience,p.version,g.is_admin "
+      "COALESCE(c.id,''),COALESCE(c.name,''),COALESCE(c.tag,''),p.experience,p.version,g.is_admin,"
+      "COALESCE(b.ban_until,0),COALESCE(b.version,0) "
       "FROM guests g JOIN profiles p ON p.account=g.token "
       "LEFT JOIN world_progress w ON w.account=g.token "
       "LEFT JOIN guild_members m ON m.account=g.token "
+      "LEFT JOIN account_bans b ON b.account=g.token "
       "LEFT JOIN guilds c ON c.id=m.guild_id ORDER BY g.created_at DESC,g.token");
   std::vector<AdminUser> users;
   while (query.step() == SQLITE_ROW) {
@@ -225,9 +227,45 @@ std::vector<AdminUser> Guests::admin_users() const {
                      column_text(query.value, 4), column_text(query.value, 5),
                      column_text(query.value, 6), sqlite3_column_int64(query.value, 7),
                      static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 8)),
-                     sqlite3_column_int(query.value, 9) != 0});
+                     sqlite3_column_int(query.value, 9) != 0,
+                     sqlite3_column_int64(query.value, 10),
+                     static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 11))});
   }
   return users;
+}
+
+std::optional<std::int64_t> Guests::ban_until(const std::string& account, double now) const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT ban_until FROM account_bans WHERE account=?1 AND ban_until>?2", account, now);
+  if (query.step() != SQLITE_ROW) return std::nullopt;
+  return sqlite3_column_int64(query.value, 0);
+}
+
+AdminResult Guests::admin_ban_user(const std::string& actor, const std::string& account,
+                                   std::uint64_t version,
+                                   std::optional<std::int64_t> duration_seconds, double now) {
+  if (!std::isfinite(now) || now < 0 || now >= 1e12 ||
+      (duration_seconds && (*duration_seconds < 0 ||
+                           *duration_seconds > std::numeric_limits<std::uint32_t>::max()))) {
+    return {false, "invalid-ban-duration"};
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  if (!administrator(db_, actor)) return {false, "admin-required"};
+  Statement profile(db_, "SELECT COALESCE(b.version,0) FROM profiles p "
+                        "LEFT JOIN account_bans b ON b.account=p.account WHERE p.account=?1", account);
+  if (profile.step() != SQLITE_ROW) return {false, "unknown-user"};
+  if (version >= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) ||
+      static_cast<std::uint64_t>(sqlite3_column_int64(profile.value, 0)) != version) {
+    return {false, "version-conflict"};
+  }
+  const auto until = !duration_seconds ? std::numeric_limits<std::int64_t>::max()
+      : *duration_seconds == 0 ? 0 : static_cast<std::int64_t>(std::ceil(now)) + *duration_seconds;
+  run(db_, "INSERT INTO account_bans(account,ban_until,version) VALUES(?1,?2,?3) "
+           "ON CONFLICT(account) DO UPDATE SET ban_until=excluded.ban_until,version=excluded.version",
+      account, until, static_cast<std::int64_t>(version + 1));
+  transaction.commit();
+  return {true, {}};
 }
 
 StarterGrant Guests::starter_grant() const {

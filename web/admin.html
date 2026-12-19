@@ -134,6 +134,32 @@
                 </div>
                 <p id="editor-id" class="mono"></p>
                 <p id="editor-meta" class="muted"></p>
+                <form id="ban-form" class="ban-panel">
+                  <fieldset id="ban-fields">
+                    <h3>账号封禁</h3>
+                    <p id="ban-current" role="status"></p>
+                    <div class="ban-controls">
+                      <label for="ban-mode">封禁方式</label>
+                      <select id="ban-mode">
+                        <option value="timed">限时</option>
+                        <option value="permanent">永久</option>
+                      </select>
+                      <label for="ban-duration">时长</label>
+                      <input id="ban-duration" type="number" min="1" max="4294967295" step="1" value="1" required />
+                      <select id="ban-unit" aria-label="封禁时长单位">
+                        <option value="3600">小时</option>
+                        <option value="86400">天</option>
+                        <option value="60">分钟</option>
+                        <option value="1">秒</option>
+                      </select>
+                    </div>
+                    <div class="save-row">
+                      <button id="unban-user" type="button" hidden>解除封禁</button>
+                      <button id="ban-user" class="danger" type="submit">封禁用户</button>
+                    </div>
+                  </fieldset>
+                  <p id="ban-status" class="message" role="status" hidden></p>
+                </form>
                 <form id="user-form">
                   <fieldset id="user-fields">
                     <div class="level-row">

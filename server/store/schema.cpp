@@ -312,6 +312,12 @@ constexpr const char* migrations[] = {
     "DROP TABLE IF EXISTS mob_defeat_events;"
     "DROP TABLE IF EXISTS npc_operation_results;"
     "DROP TABLE IF EXISTS economy_operations;",
+
+    // Version 32: zero means unrestricted; INT64_MAX means permanent.
+    "CREATE TABLE IF NOT EXISTS account_bans("
+    "account TEXT PRIMARY KEY REFERENCES guests(token),"
+    "ban_until INTEGER NOT NULL CHECK(typeof(ban_until)='integer' AND ban_until>=0),"
+    "version INTEGER NOT NULL CHECK(typeof(version)='integer' AND version>0));",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

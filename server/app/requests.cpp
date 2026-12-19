@@ -151,6 +151,7 @@ Result Session::receive_reliable(const Bytes& frame) {
 }
 
 void Session::handle_request(const wire::ClientRequest& request, Feedback& feedback) {
+  if (update_ban()) return;
   switch (request.command) {
     case client_command::passkey_challenge:
     case client_command::passkey_create:

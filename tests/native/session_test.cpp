@@ -4,6 +4,7 @@
 #include "wire/protocol.hpp"
 #include "wire/player_settings.hpp"
 #include "wire/requests.hpp"
+#include <sqlite3.h>
 
 #include <chrono>
 #include <filesystem>
@@ -1401,6 +1402,65 @@ void rejected_identification(florr::app::Sessions& sessions) {
     require(client.session.tick().frames.empty(), "Rejected hello emitted a world tick");
   }
 }
+
+void banned_session(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto admin = guests.identify("").token;
+  sqlite3* db{};
+  require(sqlite3_open(path.string().c_str(), &db) == SQLITE_OK, "Cannot open ban fixture");
+  const auto rc = sqlite3_exec(db, "UPDATE guests SET is_admin=1", nullptr, nullptr, nullptr);
+  sqlite3_close(db);
+  require(rc == SQLITE_OK, "Cannot configure ban administrator");
+  florr::core::ManualWallClock clock(1'000'000);
+  florr::app::Sessions sessions(guests, nullptr, "ban-test", nullptr, {}, &clock);
+  Client client(sessions);
+  const auto token = client.identify();
+  client.send(batch(0, {{1, client_command::ready, {1}}}));
+  client.consume(client.session.tick());
+  require(client.session.diagnostic().find("\"playing\":true") != std::string::npos,
+          "Ban fixture did not enter the world");
+  auto ban = [&](std::optional<std::int64_t> duration) {
+    std::uint64_t version{};
+    for (const auto& user : guests.admin_users()) if (user.account == token) version = user.ban_version;
+    require(guests.admin_ban_user(admin, token, version, duration,
+                                  sessions.unix_seconds()).committed, "Ban mutation failed");
+    sessions.refresh_admin_ban(token);
+  };
+  ban(10);
+  require(guests.ban_until(token, 1000) == 1010, "Timed ban expiry was not persisted");
+  client.consume(client.session.tick());
+  require(client.session.diagnostic().find("\"playing\":false") != std::string::npos,
+          "Online ban retained an active life");
+  client.send(batch(0, {{2, client_command::ready, {1}},
+                        {3, client_command::nickname, wire::Writer{}.cstring("BanBypass").bytes}}));
+  require(guests.name(token).empty() &&
+              client.session.diagnostic().find("\"playing\":false") != std::string::npos,
+          "Banned requests mutated account or started a life");
+  Client pooled(sessions);
+  pooled.consume(pooled.send(wire::Writer{}.u8(transport::resume_hello)
+                                .cstring(client.connection_token).bytes));
+  pooled.send(batch(0, {{4, client_command::ready, {1}}}));
+  require(pooled.session.diagnostic().find("\"playing\":false") != std::string::npos,
+          "Pooled resume bypassed a ban");
+  clock.advance(10'000);
+  client.consume(client.session.tick());
+  require(!guests.ban_until(token, sessions.unix_seconds()), "Timed ban did not expire");
+  pooled.send(batch(0, {{5, client_command::ready, {1}}}));
+  require(pooled.session.diagnostic().find("\"playing\":true") != std::string::npos,
+          "Expired ban still blocked Ready");
+  ban(std::nullopt);
+  client.consume(client.session.tick());
+  Client reloaded(sessions);
+  reloaded.identify(token);
+  reloaded.send(batch(0, {{1, client_command::ready, {1}}}));
+  require(reloaded.session.diagnostic().find("\"playing\":false") != std::string::npos,
+          "Fresh login bypassed a permanent ban");
+  ban(0);
+  reloaded.consume(reloaded.session.tick());
+  reloaded.send(batch(0, {{2, client_command::ready, {1}}}));
+  require(reloaded.session.diagnostic().find("\"playing\":true") != std::string::npos,
+          "Manual unban did not restore Ready");
+}
 }  // namespace
 int main() {
   try {
@@ -1425,6 +1485,7 @@ int main() {
     profile_pending_projection_resume(sessions);
     ready_before_spawn_resume(sessions);
     rejected_identification(sessions);
+    banned_session(temporary.path / "bans.sqlite");
     std::cout
         << "Reliable requests, ACK boundaries, pooled physical recovery and protocol rejection passed\n";
   } catch (const std::exception& error) {

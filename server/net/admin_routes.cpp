@@ -38,10 +38,16 @@ std::string inventory_json(const std::vector<store::InventoryEntry>& inventory) 
 
 std::string user_json(const store::AdminUser& user, const app::Sessions& sessions) {
   const auto map = sessions.online_map(user.account);
+  const bool banned = user.ban_until > sessions.unix_seconds();
+  const bool permanent = user.ban_until == std::numeric_limits<std::int64_t>::max();
   return "{\"id\":" + core::quote_json(store::public_account_id(user.account)) +
          ",\"name\":" + core::quote_json(user.name) +
          ",\"createdAt\":" + core::quote_json(user.created_at) +
          ",\"isAdmin\":" + (user.administrator ? "true" : "false") +
+         ",\"ban\":" + (banned ? std::string("{\"permanent\":") +
+             (permanent ? "true" : "false") + ",\"expiresAt\":" +
+             (permanent ? "null" : std::to_string(user.ban_until)) + "}" : "null") +
+         ",\"banVersion\":" + core::quote_json(std::to_string(user.ban_version)) +
          ",\"online\":" + (map ? "true" : "false") +
          ",\"map\":" + core::quote_json(map ? *map : user.map_id) + ",\"guild\":" +
          (user.guild_id.empty() ? "null"
@@ -529,9 +535,20 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
     }
     constexpr std::string_view prefix = "/world/admin/users/";
     if (route.starts_with(prefix) && method == "PATCH") {
-      const auto account = guests.account_by_public_id(std::string(route.substr(prefix.size())));
+      const bool ban = route.ends_with("/ban");
+      auto id = route.substr(prefix.size());
+      if (ban) id.remove_suffix(4);
+      const auto account = guests.account_by_public_id(std::string(id));
       if (!account) {
         return error(404, "unknown-user");
+      }
+      if (ban) {
+        const auto& duration = input.at("durationSeconds");
+        const auto result = guests.admin_ban_user(actor, *account, version,
+            duration.is_null() ? std::nullopt : std::optional(duration.as_integer()),
+            sessions.unix_seconds());
+        if (result.committed) sessions.refresh_admin_ban(*account);
+        return mutation_result(result);
       }
       std::optional<std::uint32_t> level;
       if (const auto* value = input.find("level")) {

@@ -287,7 +287,7 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
 }
 
 void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick) {
-  if (state_->profile_version == state_->sent_profile_version) {
+  if (state_->profile_version == state_->sent_profile_version && !state_->ban_profile_pending) {
     return;
   }
   std::vector<wire::ReliableCommand> commands;
@@ -314,6 +314,7 @@ void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t ti
        wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))});
   frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
   state_->sent_profile_version = state_->profile_version;
+  state_->ban_profile_pending = false;
   state_->track_profile(tick);
 }
 
@@ -453,8 +454,11 @@ Result Session::tick_projection(const store::PublishProfiles& profiles, bool& ne
     if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
       return {};
     }
-    ++sent_;
-    return {{encode_snapshot(++state_->world_tick, {}, {})}, false, {}};
+    std::vector<Bytes> frames;
+    if (state_->ban_profile_pending) append_profile_update(frames, state_->world_tick + 1);
+    frames.push_back(encode_snapshot(++state_->world_tick, {}, {}));
+    sent_ += frames.size();
+    return {std::move(frames), false, {}};
   }
   const auto& profile = profiles.at(state_->identity);
   state_->profile_version = profile.version;
@@ -552,10 +556,9 @@ void Sessions::publish(std::span<Publication> batch) {
   accounts.reserve(batch.size());
   for (auto& item : batch) {
     auto& session = *item.session;
-    if (!session.publishes() || !current(session.state_)) {
-      continue;
-    }
     try {
+      if (session.identified_ && !session.closed_) session.update_ban();
+      if (!session.publishes() || !current(session.state_)) continue;
       session.sync_world();
       session.settle_equipment_slots();
       accounts.push_back(session.state_->identity);

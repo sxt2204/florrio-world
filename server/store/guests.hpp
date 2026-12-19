@@ -66,6 +66,8 @@ struct AdminUser {
   std::int64_t experience{};
   std::uint64_t version{};
   bool administrator{};
+  std::int64_t ban_until{};
+  std::uint64_t ban_version{};
 };
 
 struct StarterGrant {
@@ -301,6 +303,10 @@ class Guests {
   AdminResult moderate_bug(const std::string& actor, std::int64_t id, std::int64_t version,
                            const std::optional<std::string>& status);
   [[nodiscard]] std::vector<AdminUser> admin_users() const;
+  [[nodiscard]] std::optional<std::int64_t> ban_until(const std::string& account, double now) const;
+  AdminResult admin_ban_user(const std::string& actor, const std::string& account,
+                             std::uint64_t version, std::optional<std::int64_t> duration_seconds,
+                             double now);
   [[nodiscard]] StarterGrant starter_grant() const;
   [[nodiscard]] WorldSettings world_settings(bool include_lists = false) const;
   [[nodiscard]] std::uint32_t squad_level_limit() const {

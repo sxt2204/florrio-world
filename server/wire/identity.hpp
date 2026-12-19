@@ -61,6 +61,7 @@ struct GuestProfile {
   // string is the permanent nickname consumed by the title and HUD.
   std::string support_pin;
   std::string nickname;
+  std::optional<std::int64_t> ban_until;
   std::int64_t experience{};
   std::array<std::uint32_t, protocol::profile::inventory_count> inventory{};
   std::array<std::uint8_t, protocol::profile::progress_bytes> progress{};
@@ -90,7 +91,18 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
       .cstring(profile.token)
       .cstring(profile.support_pin)
       .cstring(profile.nickname);
-  body.u8(0);  // optional u64 absent, following boolean false; next read aligns.
+  // f2545 reads a packed presence bit, then an unsigned varuint64 expiry in
+  // Unix seconds. f2245 treats INT64_MAX as a permanent ban.
+  body.u8(profile.ban_until ? 1 : 0);
+  if (profile.ban_until) {
+    auto until = static_cast<std::uint64_t>(*profile.ban_until);
+    while (until >= 128) {
+      body.u8(static_cast<std::uint8_t>(until) | 128);
+      until >>= 7;
+    }
+    body.u8(static_cast<std::uint8_t>(until));
+    body.u8(0);  // Following packed boolean is false; the next integer aligns.
+  }
   // The second ZigZag i64 updates the native Level Bar.
   body.varint64(0).varint64(profile.experience);
   for (const auto count : profile.inventory) {

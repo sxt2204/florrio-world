@@ -263,6 +263,42 @@ test(
       assert.equal(users.find((user) => user.isAdmin).name, 'AdminUser');
       assert.equal(users.find((user) => user.id === id).online, false);
       assert.equal(users.find((user) => user.id === id).guild.name, 'Flowers');
+      const banRoute = 'users/' + id + '/ban';
+      const original = await profile(id);
+      assert.equal(original.ban, null);
+      for (const token of ['', player.token]) {
+        assert.equal((await request(banRoute, {
+          method: 'PATCH', token, body: { version: original.banVersion, durationSeconds: null },
+        })).status, token ? 403 : 401);
+      }
+      for (const durationSeconds of [-1, 1.5, 4294967296, 'permanent', true]) {
+        assert.equal((await request(banRoute, {
+          method: 'PATCH', body: { version: original.banVersion, durationSeconds },
+        })).status, 400);
+      }
+      const beforeBan = Math.floor(Date.now() / 1000);
+      assert.equal((await request(banRoute, {
+        method: 'PATCH', body: { version: original.banVersion, durationSeconds: 3600 },
+      })).status, 200);
+      const timed = await profile(id);
+      assert.equal(timed.ban.permanent, false);
+      assert.ok(timed.ban.expiresAt >= beforeBan + 3600 && timed.ban.expiresAt <= beforeBan + 3602);
+      assert.equal((await request(banRoute, {
+        method: 'PATCH', body: { version: original.banVersion, durationSeconds: 0 },
+      })).status, 409);
+      assert.equal((await request(banRoute, {
+        method: 'PATCH', body: { version: timed.banVersion, durationSeconds: null },
+      })).status, 200);
+      const permanent = await profile(id);
+      assert.deepEqual(permanent.ban, { permanent: true, expiresAt: null });
+      await host.close();
+      host = await startWorldHost({ database });
+      assert.deepEqual((await profile(id)).ban, permanent.ban, 'Ban survives host restart');
+      assert.equal((await profile(id)).version, original.version, 'Bans preserve gameplay versions');
+      assert.equal((await request(banRoute, {
+        method: 'PATCH', body: { version: permanent.banVersion, durationSeconds: 0 },
+      })).status, 200);
+      assert.equal((await profile(id)).ban, null);
       const catalog = await (await request('catalog')).json();
       assert.equal(catalog.maxLevel, 200);
       assert.ok(catalog.petals.some((petal) => petal.type === 5 && petal.rarities.includes(0)));

@@ -82,6 +82,7 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
   // Keep the secret guest/session bearer in command identity only.
   result.token = store::public_account_id(state.identity);
   result.nickname = state.name;
+  result.ban_until = state.ban_until;
   result.has_passkey = guests.has_passkey(state.identity);
   result.experience = guests.experience(state.identity);
   const auto bonus = guests.bonus(state.identity);
@@ -175,6 +176,8 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
     state.whisper_reply.clear();
   }
   state.identity = identity;
+  state.ban_until = guests_.ban_until(identity, unix_seconds());
+  state.ban_applied = false;
   state.social_settings = guests_.social_settings(identity);
   state.hide_other_petals = guests_.settings(identity).hide_other_petals;
   state.name = guests_.name(identity);
@@ -245,6 +248,36 @@ void Sessions::refresh_admin_profile(const std::string& identity) {
     enqueue_progression(*state, guests_);
   }
   refresh_loadout(*state, guests_);
+}
+
+void Sessions::refresh_admin_ban(const std::string& identity) {
+  const auto until = guests_.ban_until(identity, unix_seconds());
+  // Include replaced documents and every socket in a pooled logical session.
+  for (const auto& [token, state] : sessions_) {
+    if (state->identity != identity) continue;
+    state->ban_until = until;
+    state->ban_profile_pending = true;
+    state->ban_applied = false;
+  }
+}
+
+bool Session::update_ban() {
+  if (!state_->ban_until) return false;
+  if (*state_->ban_until <= sessions_.unix_seconds()) {
+    state_->ban_until.reset();
+    state_->ban_profile_pending = true;
+    return false;
+  }
+  if (!state_->ban_applied) {
+    if (sessions_.current(state_)) {
+      if (state_->playing || state_->transfer_pending) leave_world();
+      sessions_.leave_squad(state_->identity);
+    }
+    state_->pending_input.reset();
+    state_->pending_forge.reset();
+    state_->ban_applied = true;
+  }
+  return true;
 }
 
 std::string Session::select_start_map(std::uint32_t selector) {

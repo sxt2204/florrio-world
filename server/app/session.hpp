@@ -110,6 +110,9 @@ struct LogicalSession {
     double ready_at{};
   };
   std::optional<PendingForge> pending_forge;
+  std::optional<std::int64_t> ban_until;
+  bool ban_profile_pending{};
+  bool ban_applied{};
   Bytes last_npc_interaction;
   std::shared_ptr<const Bytes> unique_cooldowns, last_unique_cooldowns;
   std::map<core::EntityId, std::uint32_t> wire_handles;
@@ -257,6 +260,7 @@ class Sessions {
   [[nodiscard]] std::uint32_t drop_multiplier(core::AccountId account) const;
   [[nodiscard]] std::optional<std::string> online_map(const std::string& identity) const;
   void refresh_admin_profile(const std::string& identity);
+  void refresh_admin_ban(const std::string& identity);
   void invalidate_forge_projection() { forge_projection_dirty_ = true; }
   [[nodiscard]] double unix_seconds() const {
     const core::SystemWallClock system;
@@ -393,6 +397,7 @@ class Session {
   void finish_forge();
   Result unsupported(std::uint64_t code, std::string reason);
   void leave_world();
+  bool update_ban();
   Bytes encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
                         std::span<const Bytes> records, std::span<const Bytes> commands = {},
                         PhaseDurations* phases = nullptr);
