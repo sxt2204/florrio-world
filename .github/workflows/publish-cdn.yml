@@ -19,6 +19,7 @@ on:
       - 'reference/*/embedded/**'
       - 'tools/client/export-cdn.mjs'
       - 'tools/client/resources.mjs'
+      - 'tools/client/cdn-fallback.mjs'
       - 'tools/client/verify.mjs'
       - 'tools/client/adapt.mjs'
       - 'tools/client/protocol.mjs'

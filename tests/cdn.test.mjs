@@ -83,8 +83,14 @@ test('CDN pages use the configured prefix while navigation, accounts and discove
         assert.ok(html.indexOf('local.js') < html.indexOf('bootstrap.js'));
         const window = {};
         const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+        // Recovery itself is exercised in cdn-fallback.test.mjs. Here verify
+        // the injected prefix and the original shell's locateFile contract.
         for (const source of inline)
-          vm.runInNewContext(source, { window, URL, document: { getElementById: () => ({}) } });
+          vm.runInNewContext(source.split('\n(function installCdnFallback')[0], {
+            window,
+            URL,
+            document: { getElementById: () => ({}) },
+          });
         assert.equal(window.Module.locateFile('client.wasm'), cdn + 'client.wasm');
       } else {
         assert.ok(html.includes('href="/"'));
@@ -97,6 +103,21 @@ test('CDN pages use the configured prefix while navigation, accounts and discove
     assert.equal((await discovery.json()).id, 'world-map-0');
     const client = await fetch(host.url + 'client.js');
     assert.equal(await client.text(), adaptClient().source);
+    for (const route of ['', 'register/', 'admin.html', 'mobs', 'unique', 'report-bug']) {
+      for (const options of [
+        { suffix: '?other=1&__world_cdn=off' },
+        { suffix: '', headers: { Cookie: 'other=1; world_cdn_fallback=1' } },
+      ]) {
+        const html = await (
+          await fetch(host.url + route + options.suffix, {
+            headers: options.headers,
+          })
+        ).text();
+        assert.ok(!html.includes('window.__worldCdn ='), route);
+        assert.ok(!html.includes(cdn), route);
+        assert.match(html, /(?:src|href)="\/(?:bootstrap\.js|[^"/]+\.(?:js|css))"/);
+      }
+    }
   } finally {
     await host?.close();
     await rm(directory, { recursive: true, force: true });

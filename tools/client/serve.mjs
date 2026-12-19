@@ -8,6 +8,7 @@ import { root, verifyReference } from './verify.mjs';
 import { adaptClient } from './adapt.mjs';
 import { discoveryResponse } from './discovery.mjs';
 import { createNetworkFixture } from '../../tests/browser/network-fixture.mjs';
+import { useOriginAssets } from './cdn-fallback.mjs';
 import {
   createResources,
   resourceBody,
@@ -177,7 +178,12 @@ export async function startWorldHost({
       }
       let body = await resourceBody(route, resource, adapted);
       if (resource.contentType.startsWith('text/html')) {
-        body = renderPage(body, { route, adapted, cdn, resources });
+        body = renderPage(body, {
+          route,
+          adapted,
+          cdn: useOriginAssets(request) ? undefined : cdn,
+          resources,
+        });
       }
       response.writeHead(200, {
         ...headers,

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { root } from './verify.mjs';
+import { installCdnFallback } from './cdn-fallback.mjs';
 
 // Keep the host and CDN export on the same public resource allowlist.
 export async function createResources(manifest) {
@@ -115,7 +116,10 @@ export function renderPage(body, { route, adapted, cdn, resources }) {
         : match;
     });
     const config = JSON.stringify(cdn).replace(/</g, '\\u003c');
-    html = html.replace('<head>', `<head>\n    <script>window.__worldCdn = ${config};</script>`);
+    html = html.replace(
+      '<head>',
+      `<head>\n    <script>window.__worldCdn = ${config};\n(${installCdnFallback.toString()})(window.__worldCdn);</script>`,
+    );
   }
   return Buffer.from(html);
 }
