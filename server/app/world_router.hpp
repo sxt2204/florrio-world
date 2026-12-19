@@ -78,8 +78,21 @@ class WorldRouter {
   bool abandon_termite_mound(core::AccountId account);
   void release_private_world(core::AccountId account);
   void step(double dt);
-  // Independent observer batches share the simulation pool and join before delivery.
-  void project(std::span<const std::function<void()>> jobs);
+  struct StepTiming {
+    TimingWindow::Clock::time_point started, finished;
+    TimingWindow::Clock::duration callback_wait{};
+  };
+  // Start/poll/wait and every external callback belong to the session owner.
+  // Only simulation runs on the coordinator. Transfers finalize in poll/wait.
+  void start_step(double dt, std::function<void()> notify = {},
+                  TimingWindow::Clock::time_point not_before = TimingWindow::Clock::now());
+  bool poll_step();
+  // Shutdown can start a scheduled step now instead of waiting for its deadline.
+  void wait_step(bool start_scheduled_now = false);
+  [[nodiscard]] bool stepping() const { return stepping_; }
+  [[nodiscard]] const StepTiming& last_step() const { return last_step_; }
+  // Concurrent batches share a bounded pool; concurrent observers must be frozen.
+  void project(std::span<const std::function<void()>> jobs, bool frozen = false);
   [[nodiscard]] const auto& map_timings() const { return map_timings_; }
   // External handlers may run while other maps are simulating. Apply their
   // level changes only after the barrier, before transfers and projection.
@@ -96,6 +109,10 @@ class WorldRouter {
  private:
   void enter_start_map(core::AccountId account, world::WorldInstance& destination);
   class Workers;
+  class AsyncStep;
+  void begin_step(double dt);
+  void simulate_step(double dt, const world::WorldInstance::CallbackDispatcher& dispatch);
+  void finish_step(std::exception_ptr error);
   world::WorldInstance* ensure_world(const std::string& map);
   world::WorldInstance* ensure_crystal_room(core::AccountId account);
   void prune_private_worlds();
@@ -150,6 +167,8 @@ class WorldRouter {
   std::map<std::string, TimingWindow> map_timings_;
   std::size_t simulation_threads_;
   std::unique_ptr<Workers> workers_;
+  std::unique_ptr<AsyncStep> async_;
+  StepTiming last_step_;
   bool stepping_{};
   std::map<core::AccountId, std::uint32_t> pending_levels_;
 };

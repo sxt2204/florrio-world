@@ -41,6 +41,7 @@ struct StartupIdentity {
 struct HealthMetrics {
   std::size_t world_threads{}, world_worker_threads{};
   CpuUsage cpu;
+  bool tick_publish_pipeline{};
 };
 
 [[nodiscard]] std::string health_record(const StartupIdentity& identity,

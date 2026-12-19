@@ -1,0 +1,437 @@
+{
+  "before": {
+    "runs": 3,
+    "simulation": {
+      "runMeanMs": [
+        12.114505,
+        11.870874,
+        10.757576
+      ],
+      "meanMs": 11.580985,
+      "medianRunP99Ms": 23.927792,
+      "maxMs": 80.265833,
+      "overBudget": 2
+    },
+    "projection": {
+      "runMeanMs": [
+        4.170268,
+        4.172413,
+        3.799132
+      ],
+      "meanMs": 4.047271,
+      "medianRunP99Ms": 6.032917,
+      "maxMs": 11.602333,
+      "overBudget": 0
+    },
+    "total": {
+      "runMeanMs": [
+        17.058343,
+        16.803255,
+        15.311348
+      ],
+      "meanMs": 16.390982,
+      "medianRunP99Ms": 29.93075,
+      "maxMs": 87.806167,
+      "overBudget": 2
+    },
+    "cpu": {
+      "runMeanMs": [
+        67.067513,
+        66.066993,
+        63.49176
+      ],
+      "meanMs": 65.54208866666667,
+      "medianRunP99Ms": 95.808,
+      "maxMs": 110.077,
+      "overBudget": 860
+    },
+    "peakRssBytes": 226721792
+  },
+  "serial": {
+    "runs": 3,
+    "simulation": {
+      "runMeanMs": [
+        11.397928,
+        11.161956,
+        10.655357
+      ],
+      "meanMs": 11.071747,
+      "medianRunP99Ms": 23.605459,
+      "maxMs": 56.331125,
+      "overBudget": 1
+    },
+    "projection": {
+      "runMeanMs": [
+        4.022564,
+        3.970999,
+        3.939439
+      ],
+      "meanMs": 3.977667333333333,
+      "medianRunP99Ms": 5.38825,
+      "maxMs": 18.321208,
+      "overBudget": 0
+    },
+    "total": {
+      "runMeanMs": [
+        16.16861,
+        15.911173,
+        15.332094
+      ],
+      "meanMs": 15.803959,
+      "medianRunP99Ms": 28.143416,
+      "maxMs": 62.134917,
+      "overBudget": 1
+    },
+    "cpu": {
+      "runMeanMs": [
+        64.892507,
+        64.541123,
+        62.050577
+      ],
+      "meanMs": 63.828069,
+      "medianRunP99Ms": 85.562,
+      "maxMs": 141.42,
+      "overBudget": 861
+    },
+    "freeze": {
+      "runMeanMs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "meanMs": 0.0,
+      "medianRunP99Ms": 0.0,
+      "maxMs": 0.0,
+      "overBudget": 0
+    },
+    "snapshotRelease": {
+      "runMeanMs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "meanMs": 0.0,
+      "medianRunP99Ms": 0.0,
+      "maxMs": 0.0,
+      "overBudget": 0
+    },
+    "control": {
+      "runMeanMs": [
+        0.639408,
+        0.624926,
+        0.621687
+      ],
+      "meanMs": 0.6286736666666667,
+      "medianRunP99Ms": 0.916833,
+      "maxMs": 2.892083,
+      "overBudget": 0
+    },
+    "callbackWait": {
+      "runMeanMs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "meanMs": 0.0,
+      "medianRunP99Ms": 0.0,
+      "maxMs": 0.0,
+      "overBudget": 0
+    },
+    "joinWait": {
+      "runMeanMs": [
+        1.7e-05,
+        1.9e-05,
+        1.6e-05
+      ],
+      "meanMs": 1.7333333333333332e-05,
+      "medianRunP99Ms": 4.2e-05,
+      "maxMs": 0.000125,
+      "overBudget": 0
+    },
+    "overlap": {
+      "runMeanMs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "meanMs": 0.0,
+      "medianRunP99Ms": 0.0,
+      "maxMs": 0.0,
+      "overBudget": 0
+    },
+    "snapshotAge": {
+      "runMeanMs": [
+        15.419018,
+        15.131432,
+        14.59333
+      ],
+      "meanMs": 15.047926666666667,
+      "medianRunP99Ms": 27.47325,
+      "maxMs": 61.355959,
+      "overBudget": 1
+    },
+    "peakRssBytes": 225411072,
+    "snapshotBytesMean": 0.0,
+    "snapshotBytesMax": 0.0,
+    "frozenEntitiesMean": 0.0,
+    "frozenViewsMean": 0.0
+  },
+  "frozen": {
+    "runs": 3,
+    "simulation": {
+      "runMeanMs": [
+        10.913491,
+        12.714686,
+        14.073519
+      ],
+      "meanMs": 12.567232,
+      "medianRunP99Ms": 35.588125,
+      "maxMs": 57.066583,
+      "overBudget": 3
+    },
+    "projection": {
+      "runMeanMs": [
+        3.927953,
+        4.592085,
+        4.850128
+      ],
+      "meanMs": 4.456722,
+      "medianRunP99Ms": 11.278834,
+      "maxMs": 67.789792,
+      "overBudget": 1
+    },
+    "total": {
+      "runMeanMs": [
+        15.633019,
+        18.069404,
+        19.697566
+      ],
+      "meanMs": 17.799996333333333,
+      "medianRunP99Ms": 46.676333,
+      "maxMs": 126.904208,
+      "overBudget": 6
+    },
+    "cpu": {
+      "runMeanMs": [
+        66.29472,
+        72.55342,
+        75.135617
+      ],
+      "meanMs": 71.327919,
+      "medianRunP99Ms": 110.178,
+      "maxMs": 139.546,
+      "overBudget": 871
+    },
+    "freeze": {
+      "runMeanMs": [
+        1.869714,
+        2.206008,
+        2.32865
+      ],
+      "meanMs": 2.134790666666667,
+      "medianRunP99Ms": 5.247834,
+      "maxMs": 22.654917,
+      "overBudget": 0
+    },
+    "snapshotRelease": {
+      "runMeanMs": [
+        0.142709,
+        0.148674,
+        0.158641
+      ],
+      "meanMs": 0.150008,
+      "medianRunP99Ms": 0.228334,
+      "maxMs": 1.220583,
+      "overBudget": 0
+    },
+    "control": {
+      "runMeanMs": [
+        0.619567,
+        0.657055,
+        0.682519
+      ],
+      "meanMs": 0.6530469999999999,
+      "medianRunP99Ms": 0.999417,
+      "maxMs": 5.708666,
+      "overBudget": 0
+    },
+    "callbackWait": {
+      "runMeanMs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "meanMs": 0.0,
+      "medianRunP99Ms": 0.0,
+      "maxMs": 0.0,
+      "overBudget": 0
+    },
+    "joinWait": {
+      "runMeanMs": [
+        1.7e-05,
+        2.3e-05,
+        1.9e-05
+      ],
+      "meanMs": 1.9666666666666666e-05,
+      "medianRunP99Ms": 4.2e-05,
+      "maxMs": 0.000167,
+      "overBudget": 0
+    },
+    "overlap": {
+      "runMeanMs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "meanMs": 0.0,
+      "medianRunP99Ms": 0.0,
+      "maxMs": 0.0,
+      "overBudget": 0
+    },
+    "snapshotAge": {
+      "runMeanMs": [
+        14.839952,
+        17.305104,
+        18.922017
+      ],
+      "meanMs": 17.022357666666668,
+      "medianRunP99Ms": 43.205,
+      "maxMs": 124.854875,
+      "overBudget": 5
+    },
+    "peakRssBytes": 233078784,
+    "snapshotBytesMean": 6654220.766666667,
+    "snapshotBytesMax": 7926530.0,
+    "frozenEntitiesMean": 8599.430000333334,
+    "frozenViewsMean": 8599.430000333334
+  },
+  "overlap": {
+    "runs": 3,
+    "simulation": {
+      "runMeanMs": [
+        12.955861,
+        10.615239,
+        12.387514
+      ],
+      "meanMs": 11.986204666666668,
+      "medianRunP99Ms": 21.51475,
+      "maxMs": 80.552458,
+      "overBudget": 3
+    },
+    "projection": {
+      "runMeanMs": [
+        8.881595,
+        7.026964,
+        7.38826
+      ],
+      "meanMs": 7.765606333333333,
+      "medianRunP99Ms": 15.682083,
+      "maxMs": 44.550125,
+      "overBudget": 0
+    },
+    "total": {
+      "runMeanMs": [
+        16.678712,
+        14.122641,
+        16.147085
+      ],
+      "meanMs": 15.649479333333334,
+      "medianRunP99Ms": 26.544583,
+      "maxMs": 84.844667,
+      "overBudget": 3
+    },
+    "cpu": {
+      "runMeanMs": [
+        72.546363,
+        66.11858,
+        70.909547
+      ],
+      "meanMs": 69.85816333333334,
+      "medianRunP99Ms": 99.032,
+      "maxMs": 117.882,
+      "overBudget": 877
+    },
+    "freeze": {
+      "runMeanMs": [
+        2.121219,
+        1.919888,
+        2.088702
+      ],
+      "meanMs": 2.0432696666666668,
+      "medianRunP99Ms": 3.668958,
+      "maxMs": 18.940458,
+      "overBudget": 0
+    },
+    "snapshotRelease": {
+      "runMeanMs": [
+        0.330682,
+        0.262486,
+        0.347148
+      ],
+      "meanMs": 0.31343866666666664,
+      "medianRunP99Ms": 1.410125,
+      "maxMs": 4.668292,
+      "overBudget": 0
+    },
+    "control": {
+      "runMeanMs": [
+        0.606761,
+        0.580787,
+        0.60542
+      ],
+      "meanMs": 0.597656,
+      "medianRunP99Ms": 1.06225,
+      "maxMs": 2.750417,
+      "overBudget": 0
+    },
+    "callbackWait": {
+      "runMeanMs": [
+        0.183699,
+        0.131659,
+        0.1404
+      ],
+      "meanMs": 0.15191933333333332,
+      "medianRunP99Ms": 0.871999,
+      "maxMs": 4.433543,
+      "overBudget": 0
+    },
+    "joinWait": {
+      "runMeanMs": [
+        6.987592,
+        6.271029,
+        7.894984
+      ],
+      "meanMs": 7.051201666666667,
+      "medianRunP99Ms": 17.44425,
+      "maxMs": 42.113875,
+      "overBudget": 0
+    },
+    "overlap": {
+      "runMeanMs": [
+        6.112262,
+        4.4891,
+        4.654532
+      ],
+      "meanMs": 5.085298,
+      "medianRunP99Ms": 12.052125,
+      "maxMs": 38.771833,
+      "overBudget": 0
+    },
+    "snapshotAge": {
+      "runMeanMs": [
+        22.824368,
+        18.63636,
+        20.85712
+      ],
+      "meanMs": 20.772616,
+      "medianRunP99Ms": 38.490708,
+      "maxMs": 100.7905,
+      "overBudget": 5
+    },
+    "peakRssBytes": 233603072,
+    "snapshotBytesMean": 6724370.566666667,
+    "snapshotBytesMax": 7899480.0,
+    "frozenEntitiesMean": 8714.316667000001,
+    "frozenViewsMean": 8714.316667000001
+  }
+}

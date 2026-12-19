@@ -20,6 +20,7 @@
 #include <string>
 
 namespace {
+bool frozen_publication{};
 using namespace florr;
 namespace cc = wire::protocol::client_command;
 namespace sc = wire::protocol::server_command;
@@ -96,10 +97,11 @@ world::GardenMap map(const std::string& name) {
 }
 
 struct Client {
+  app::Sessions& owner;
   app::Session session;
   wire::Codec codec;
   std::vector<Bytes> decoded;
-  explicit Client(app::Sessions& sessions) : session(sessions) {}
+  explicit Client(app::Sessions& sessions) : owner(sessions), session(sessions) {}
   void consume(const app::Result& result) {
     if (result.close)
       throw std::runtime_error("NPC protocol request closed the connection: " + result.reason);
@@ -112,7 +114,12 @@ struct Client {
              .cstring(wire::identity_build).bytes);
     require(decoded.size() == 3, "NPC hello must retain all native account bootstrap frames");
   }
-  void tick() { consume(session.tick()); }
+  void tick() {
+    app::Publication item{&session};
+    owner.publish({&item, 1}, {frozen_publication, {}});
+    if (item.error) std::rethrow_exception(item.error);
+    consume(item.result);
+  }
   std::size_t snapshot_command_count(const Bytes& record) const {
     std::size_t matches{};
     for (const auto& frame : decoded) {
@@ -531,7 +538,8 @@ void native_npc_chat(const std::filesystem::path& path) {
 }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  frozen_publication = argc == 2 && std::string_view(argv[1]) == "--frozen";
   try {
     TemporaryDirectory temporary;
     trader_requests(temporary.path / "trader.sqlite");

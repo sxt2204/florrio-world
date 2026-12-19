@@ -32,6 +32,17 @@ build/performance/world_benchmark --map garden --all-worlds --distribute \
 # 同一二进制、相同场景对照串行与并行；0 为自动，1 为串行。
 build/performance/world_benchmark --map garden --all-worlds --players 32 --world-threads 1
 build/performance/world_benchmark --map garden --all-worlds --players 32 --world-threads 4
+
+# 300 人均匀分图并分散落点；对照串行、冻结串行、冻结后跨轮重叠。
+build/performance/world_benchmark --map garden --all-worlds --distribute --spread \
+  --players 300 --random-moving --loadout mixed --step-ms 50 \
+  --world-threads 10 --warmup 100 --ticks 300 --pipeline overlap
+
+# 交替顺序重复三轮，保存原始分布、命令、二进制 hash、峰值 RSS 和进程 CPU。
+python3 tools/performance/pipeline_compare.py --world-threads 10 \
+  --output /tmp/pipeline-throughput
+python3 tools/performance/pipeline_compare.py --world-threads 10 --paced \
+  --output /tmp/pipeline-paced
 ```
 
 每个场景输出一行 JSON，可重定向为 `.jsonl`。`--seed` 控制主地图的随机种子；
@@ -45,8 +56,9 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 `--world-threads 0..64` 控制地图模拟和发布共用的线程池上限。JSON 的 `worldThreads` 是解析后的上限，
 `workerThreads` 是实际常驻 worker 数（串行时为 0）。线程随激活地图数、最大单图实体数和投影任务数逐步创建。
 模拟优先分配地图，空闲线程协助执行同图花瓣及碰撞分块。地图任务自己也处理分块，最后按原顺序结算。
-外部处理器仍在调用线程按地图顺序执行，转图与投影在所有地图完成后执行。
-`worldDigests` 在计时外输出各图最终状态的 SHA-256；无玩家、相同步长/种子/tick 数时
+外部处理器仍在会话所属线程按地图顺序执行。转图、锻造结算、档案读取与输入准备
+在模拟边界完成；流水线冻结本轮发布数据后，允许下一轮模拟与本轮投影重叠。
+`worldDigests` 在计时外输出各图最终状态的 SHA-256；串行模式下无玩家、相同步长/种子/tick 数时
 可直接对比。玩家身份由普通访客流程随机生成，有玩家场景不能据此要求跨进程 digest 一致。
 
 ## 测量口径
@@ -90,9 +102,60 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 若报 `Incomplete benchmark admission`，应增加预热或减少人数；
 该场景不能作为请求人数下的有效性能结果。
 
+`--spread` 按固定候选顺序在各图范围内设置重入点，仍走正式安全落点判定，
+适合 300 人分散场景；它与 `--clustered` 互斥。只使用 `--distribute` 时，
+各图内部仍在出生区聚集，狭小出生区可能无法完成全员入场。
+
+## Tick / Publish 流水线
+
+正式 host 默认启用，使用 `--tick-publish-pipeline off` 回到串行。
+Node 启动器支持同名 CLI 参数及 `tickPublishPipeline: 'on' | 'off'` 选项。
+手动开发时钟保持同步推进。线程池仍受 `--world-threads` 限制，另有一个模拟协调线程；
+会话所属线程可协助投影，不会新建第二个同等大小的线程池。
+
+基准 `--pipeline serial|frozen|overlap` 默认为 `serial`：`frozen` 隔离冻结成本，
+`overlap` 在冻结完成后启动下一轮模拟。每张地图共享一份只读快照，保存本轮 AOI、
+远处队友花朵与保留动画的引用闭包，不复制视野外的渲染数据或重建全图空间索引。
+慢客户端没有投影额度时不冻结其旧事件区间；恢复投影后再按它的游标补齐。
+
+默认基准尽快推进，用 `total.meanMs` 比较稳态吞吐，不能把它解释为单个快照延迟。
+`--paced` 保留配置节拍，适合检查低负载下的额外 CPU、尾部等待与内存成本。
+流水线在冻结后启动的是下一 tick，因此结束时比串行多完成一次模拟，不能直接要求
+两种模式的最终摘要相同；原生并发测试另外以相同步数比较世界摘要和回调顺序。
+`--step-ms 50` 且规则发布间隔为 30 ms 时，每模拟步最多发布一次，实际为 50 ms 一次。
+`publishMs` 仍表示规则间隔，实际次数看 `publishes`。
+
+新增测量字段：
+
+- `freeze` 包含 AOI 选择、共享快照构建与存储估算；其中一部分替代原先投影阶段的读取工作。
+- `snapshotRelease` 为发布完成后释放快照的墙钟耗时，已经计入 `projection`。
+- `control` 为转图、锻造、档案与输入等串行准备，已经计入 `projection`。
+- `callbackWait` 为协调线程等待会话线程执行模拟回调的时间，含回调本身，已经计入 `simulation`。
+- `joinWait` 为发布结束后等待下一模拟完成的时间；`overlap` 为模拟与冻结后发布实际重叠的区间。
+- `snapshotAge` 从被发布模拟的开始计到投影完成，反映端到端时长；它可以在吞吐改善时变大。
+- `snapshotBytesMean/Max` 估算快照自有存储，不含共享地图与分配器头，峰值 RSS 由外部比较脚本记录。
+- `frozenEntitiesMean` / `frozenViewsMean` 为实际保留的实体/渲染视图数。
+- 重叠模式下 `simulationCpu` / `projectionCpu` 输出 `null`，阶段进程 CPU 无法分摊；`cpu` 仍有效。
+
+`pipeline_compare.py --before /path/to/saved/world_benchmark` 可加入修改前二进制。
+先保存采用相同场景参数、编译配置且支持 300 人及 `--spread` 的基准；比较脚本不会替你构建。
+保存的修改前版本不支持 `--paced`，固定节拍对照使用同一新二进制的三个模式。
+`summary.json` 的 `meanMs` 为各次运行均值的平均，`medianRunP99Ms` 是各次 P99 的中位数，
+并非把所有原始 tick 合并后计算的 P99。每次结果均保留在对应 `.jsonl` 中。
+
+管理接口新增 `publishControl`、`snapshotFreeze`、`snapshotRelease`、`simulationCallbackWait`、
+`boundaryRequestWait`，以及 `pipeline` 的有效模式、快照存储估算与请求队列峰值。
+HTTP、游戏请求、回执与断线的权威状态变更在模拟边界应用，网络异步写和延迟探针继续运行。
+`boundaryRequestWait` 可检查这类请求的实际等待；它也可能包含尚未到达下次 deadline 的等待。
+流水线下 `cycle` 是本轮模拟开始到本轮发布结束的端到端耗时，可能与相邻轮次重叠；
+稳定频率应看 `tickInterval` 和 tick rate，不应把 `tick + publish` 当作相邻 tick 间隔。
+
 基准使用独立的内存 SQLite，正式拾取、击杀、检查点等处理器仍然接入；
 它不测磁盘提交延迟、HTTP/WebSocket 传输、慢客户端或原客户端渲染。
 所有场景应串行运行，采样器附加期间的结果应与无采样计时分开。
+
+300 人分散移动的修改前后对照、冻结与内存开销，以及并发验证结果见
+[Tick / Publish 流水线实测](../../reports/tick-publish-pipeline-2026-12-19.md)。
 
 ## 历史转图与高频确认
 

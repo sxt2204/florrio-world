@@ -1,0 +1,146 @@
+
+> florrio-world@0.0.0 test:unit
+> node --test tests/cdn.test.mjs tests/cdn-fallback.test.mjs tests/build-identity.test.mjs tests/client-adapter.test.mjs tests/client-codec-fixture.test.mjs tests/host-http.test.mjs tests/accounts-http.test.mjs tests/admin-http.test.mjs tests/bugs-http.test.mjs tests/account-bootstrap.test.mjs tests/browser/network-fixture.test.mjs tests/player-level-stats.test.mjs tests/protocol-spec.test.mjs
+
+✔ a token link verifies and replaces an existing account before any client code starts (14.152459ms)
+✔ ordinary visits retain the existing account and startup path (0.397083ms)
+✔ CDN startup keeps account checks local and monitors the configured Wasm download (3.255791ms)
+✔ empty, malformed and ambiguous token links never start a different account (1.230917ms)
+✔ unknown tokens and backend failures stop before storage or client startup (1.288084ms)
+✔ blocked local storage prevents the original client from using the previous account (0.391792ms)
+✔ the policy must load before the original client starts (0.338041ms)
+✔ disabled guests redirect missing or malformed local identities before loading client code (1.304667ms)
+✔ disabled guests verify stored identities and retain a valid account without rewriting it (0.352333ms)
+✔ disabled guests accept a verified login link before starting the original client (0.3755ms)
+✔ disabled guests redirect unknown tokens without replacing a previous account (0.5615ms)
+✔ disabled guests redirect malformed login links instead of falling back to a stored account (4.113333ms)
+✔ policy failures stop startup and allow retry without redirecting to registration (1.051916ms)
+✔ verification service failures never create a guest or redirect a valid-looking account (0.804708ms)
+✔ Wasm download reports real byte progress, rolling speed and initialization steps (0.74425ms)
+✔ unknown or compressed resource lengths keep the byte count and speed without a false percentage (0.918833ms)
+✔ the loading monitor leaves unrelated requests untouched and preserves runtime callbacks (0.84325ms)
+✔ resource and script failures show the existing error dialog and release the monitor (2.199125ms)
+✔ a stream failure permits the original Wasm fallback to retry and cancellation releases the timer (1.944625ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ production account HTTP flow persists credentials and validates token links (2582.170541ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ admin HTTP authorization, profile edits, starter grants, guest policy and drop multiplier (9757.8445ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ admin performance measures tick/publish cadences with pipeline on (1981.277958ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ admin performance measures tick/publish cadences with pipeline off (1957.993833ms)
+✔ real TCP bytes survive bidirectional delay, deterministic jitter and rate limiting (148.026083ms)
+✔ a hard queue limit resets both sockets and records bounded saturation (5.355209ms)
+✔ forced TCP loss clears delayed work and dynamic per-direction settings stay isolated (16.278709ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ public bug reports, authenticated authorship, admin moderation and durable migration (3703.123ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ all users reply; admin rewards are random, atomic, once-only and durable (3564.686541ms)
+✔ build identity survives source edits until rebuilt and refreshes on incremental builds (9359.2025ms)
+✔ only the explicit recovery flag or exact fallback cookie select origin assets (2.819625ms)
+✔ resource errors refresh once, retain navigation state and set a bounded fallback cookie (20.216792ms)
+✔ recovery remains bounded when cookies are blocked (0.393084ms)
+✔ script and stylesheet deadlines cover modules and clear when the resource loads (1.255833ms)
+✔ lazy icons start their timeout on visibility and detached map tiles are monitored (2.770083ms)
+✔ font errors and stalled font loads recover, completed font loads clear the deadline (2.424208ms)
+✔ CDN HTTP and network errors recover while account API and unrelated failures do not (10.271875ms)
+✔ CDN connection timeout aborts the request and caller aborts never trip recovery (0.857917ms)
+✔ same-origin CDN prefixes never turn account or discovery errors into CDN recovery (0.538083ms)
+✔ consumer cancellation releases the stream and never schedules recovery (1.082542ms)
+✔ streaming downloads retain MIME, progress resets idle timeout, and completion clears timers (3.296667ms)
+✔ a stalled or broken partial body recovers and slow trickles are capped at sixty seconds (2.229541ms)
+✔ CDN prefixes retain subdirectories and reject ambiguous or executable URLs (1.135542ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ CDN pages use the configured prefix while navigation, accounts and discovery stay local (852.320042ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ CDN export contains the complete public asset set and the same runtime transformations as the host (408.960375ms)
+✔ local startup completes the tutorial before the frozen runtime loads (1.382084ms)
+✔ local frames suppress the Passkey reminder after account resets and heap growth (3.717209ms)
+✔ only the frozen JS can produce an auditable network adaptation (1.086709ms)
+✔ IP pages use their own origin while only the startup hostname bridge is normalized (3.996458ms)
+✔ discovery rewrites retain region/version input and never proxy unrelated APIs (1.20825ms)
+✔ HTTP IP transport and region probes reach the same configured local service (0.81025ms)
+✔ the actual adapted socket bridge retains hostname validation and message queue semantics (1.334334ms)
+✔ local routes preserve comma groups and fail closed for unimplemented worlds and invitations (0.273416ms)
+✔ C++ and browser protocol registries select the same build and wire IDs (11.588083ms)
+✔ codec golden fixtures retain frozen-client identity and exact original samples (3.9445ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ health exposes embedded build source hashes and the current runtime and CPU (1901.006792ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ health reports effective world thread overrides and actual worker counts (1070.502917ms)
+✔ World simulation thread limits reject invalid values before starting a host (0.465541ms)
+✔ World tick/publish pipeline options reject invalid values before starting a host (0.1955ms)
+✔ World runtime cadences reject invalid values before starting a host (0.304833ms)
+✔ native host validates runtime cadence arguments before startup (65.002667ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+✔ client.wasm caches by content identity and revalidates without a download (107.300542ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+▶ World resource host and native socket boundaries
+  ✔ static resources use original identities and correct MIME (35.115125ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+  ✔ simulation and publishing default to 30 ms (0.297791ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+  ✔ runtime cadence overrides are forwarded independently to the native host (1476.686666ms)
+  ✔ IP aliases retain discovery, health and same-origin WebSocket access (32.416834ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+  ✔ wildcard and IPv6 listening addresses serve the same client and sockets (1034.785959ms)
+  ✔ local discovery and production routes are explicit (134.530125ms)
+  ✔ latency echo retains an early frame sent with the HTTP upgrade (1.863166ms)
+  ✔ latency rejects a game identification without touching its session (0.943625ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+  ✔ normal latency close releases its native connection (9.756458ms)
+  ✔ development disconnect uses a normal game close and preserves latency sockets (4.152959ms)
+  ✔ projection control rejects requests without an identified publisher (4.545584ms)
+Verified 289 files; build 52618caec8c835bda88ce34c17aa6214ef3f7f84
+  ✔ failed native launch releases the local listener (30.714208ms)
+✔ World resource host and native socket boundaries (4588.766083ms)
+✔ generated base stats and all XP boundaries agree with original client WASM (206.165209ms)
+✔ native binding is current and JS exposes immutable shared facts (2.794083ms)
+✔ selected fields agree with the independently reviewed original Wasm consumers (7.702917ms)
+✔ c9b02d71 retains its original codec, reordered geometry and consumer roles (25.237166ms)
+✔ display names follow the HUD consumer instead of the previous string-slot offsets (32.384166ms)
+✔ 8dc46ade uses its original codec, deletion prefix and explicit transition branch (25.350791ms)
+✔ 52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields and framing (29.298708ms)
+✔ mob animation and Web retain their independently reviewed native consumers (3.413083ms)
+✔ snapshot command starts follow the original build-specific trailer lengths (18.114625ms)
+✔ complete native command inventory preserves unsupported boundaries and evidence identity (38.852667ms)
+✔ Python recording readers select the same codec, keys, commands and layouts for every build (113.71325ms)
+✔ protocol schema rejects duplicate command IDs (1.064542ms)
+✔ protocol schema rejects duplicate entity IDs (0.331291ms)
+✔ protocol schema rejects unknown payload commands (0.2135ms)
+✔ protocol schema rejects overlapping header bits (0.287ms)
+✔ protocol schema rejects incorrect full mask (0.288875ms)
+✔ protocol schema rejects incorrect geometry type (0.34125ms)
+✔ protocol schema rejects corrupt reliable keys (0.2515ms)
+✔ protocol schema rejects zero snapshot trailer (0.519666ms)
+✔ protocol schema rejects fractional snapshot trailer (0.485375ms)
+✔ protocol schema rejects oversized snapshot trailer (0.334ms)
+✔ protocol schema rejects zero entity prefix (0.310792ms)
+✔ protocol schema rejects zero deletion prefix (0.2645ms)
+✔ protocol schema rejects fractional deletion prefix (0.287917ms)
+ℹ tests 98
+ℹ suites 0
+ℹ pass 98
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13868.952625
+npm notice
+npm notice New major version of npm available! 11.20.0 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

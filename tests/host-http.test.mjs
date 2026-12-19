@@ -120,6 +120,12 @@ test('World simulation thread limits reject invalid values before starting a hos
   }
 });
 
+test('World tick/publish pipeline options reject invalid values before starting a host', async () => {
+  for (const tickPublishPipeline of [true, false, 0, null, 'auto', 'ON']) {
+    await assert.rejects(startWorldHost({ tickPublishPipeline }), /pipeline must be on or off/);
+  }
+});
+
 test('World runtime cadences reject invalid values before starting a host', async () => {
   for (const option of ['tickMs', 'publishMs']) {
     for (const value of [0, -1, 1.5, 86_400_001, NaN, Infinity, '30', null]) {

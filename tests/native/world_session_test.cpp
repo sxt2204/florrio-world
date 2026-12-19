@@ -35,6 +35,7 @@ namespace w = florr::world;
 using Bytes = app::Bytes;
 
 namespace {
+bool frozen_publication{};
 void require(bool value, const char* message) {
   if (!value) {
     throw std::runtime_error(message);
@@ -115,6 +116,7 @@ struct Client {
     std::array<std::uint8_t, 4> squad_flags{};
     std::array<std::string, 4> squad_names{}, squad_guild_tags{};
   };
+  app::Sessions& owner;
   app::Session session;
   wire::Codec codec;
   std::string identity, connection_token;
@@ -143,7 +145,7 @@ struct Client {
   bool damage_before_entity{};
   std::map<std::uint32_t, EntityRecord> entities;
   bool closed{};
-  explicit Client(app::Sessions& sessions) : session(sessions) {}
+  explicit Client(app::Sessions& sessions) : owner(sessions), session(sessions) {}
 
   bool read_combat_feedback(std::uint32_t command, wire::Reader& reader) {
     if (command == server_command::notice) {
@@ -730,7 +732,10 @@ struct Client {
   }
   void publish(bool acknowledge = true) {
     const auto previous = tick;
-    const auto result = session.tick();
+    app::Publication item{&session};
+    owner.publish({&item, 1}, {frozen_publication, {}});
+    if (item.error) std::rethrow_exception(item.error);
+    const auto& result = item.result;
     observe(result);
     if (result.close || result.frames.empty() || tick <= previous) {
       throw std::runtime_error("Live world stream did not advance: " + result.reason +
@@ -861,7 +866,7 @@ void crowded_map_publish(const std::filesystem::path& path) {
     router.step(.05);
     std::vector<app::Publication> batch;
     for (auto& client : clients) batch.push_back({&client.session});
-    sessions.publish(batch);
+    sessions.publish(batch, {frozen_publication, {}});
     require(router.worker_threads() == 2, "Crowded single map did not use the projection pool");
     for (std::size_t i = 0; i < clients.size(); ++i) {
       if (batch[i].error) std::rethrow_exception(batch[i].error);
@@ -912,7 +917,7 @@ void player_face_visibility(const std::filesystem::path& path) {
   const auto publish_both = [&] {
     world.step(0.05);
     app::Publication batch[]{{&actor.session}, {&observer.session}};
-    sessions.publish(batch);
+    sessions.publish(batch, {frozen_publication, {}});
     for (const auto& item : batch) {
       if (item.error) std::rethrow_exception(item.error);
     }
@@ -4064,7 +4069,8 @@ void hide_other_petals(const std::filesystem::path& path) {
 }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  frozen_publication = argc == 2 && std::string_view(argv[1]) == "--frozen";
   try {
     TemporaryDirectory temporary;
     crowded_map_publish(temporary.path / "crowded.sqlite");

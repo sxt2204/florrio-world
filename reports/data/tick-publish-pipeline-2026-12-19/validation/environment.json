@@ -1,0 +1,60 @@
+{
+  "gitHead": "6c7da0af6cab71ac3bc6b0da2560555fc0f5a91c",
+  "platform": "macOS-26.7.3-arm64-arm-64bit",
+  "logicalCpus": 10,
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "benchmarkBuild": {
+    "directory": "build/performance",
+    "configuration": "Release",
+    "cxxFlags": "-O3 -g -DNDEBUG"
+  },
+  "asanUbsanBuild": {
+    "cxxFlags": "-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer",
+    "ASAN_OPTIONS": "detect_leaks=0"
+  },
+  "tsanBuild": {
+    "cxxFlags": "-O1 -g -fsanitize=thread -fno-omit-frame-pointer"
+  },
+  "sourceSha256": {
+    "CMakeLists.txt": "1111b060da52aef77c3fd94ebb79e25a95b61e5ff6a6b2b4a6ae26f2e9c73ce2",
+    "server/app/performance.hpp": "be55936e10475191de6df4467237e77b35ee2554e09521aee0459cbfefc84301",
+    "server/app/publish.cpp": "cdd2e4c32993775759526654de073c83f94f596110f925e06c30e0ca71ab273f",
+    "server/app/requests.cpp": "b12623fac49b1e75296c6f97462755340de068e8e44e1c54e4ea263e58cecfd8",
+    "server/app/session.hpp": "08cab2bfeade219412c7c0a2feb921b343024fa5e0903f0612ba911a456711a7",
+    "server/app/social.cpp": "f41e2afb8b76232e9ec1f71232301b2c393a5b2afc0712ca1b1960abcfe6fae0",
+    "server/app/startup.cpp": "d89d75a9bd616b13836d9721585f1b2348cb57dc212c84dcef1b3b372c08c87d",
+    "server/app/startup.hpp": "0aee860f0b148103d3e0e28c0cbd49e99fff07fba82e898927a11dfc73ffee8e",
+    "server/app/world_projection.cpp": "d46e43b9636df12e0903f44292c103bf5a4dd860b3947b4fe993a2defe435e3a",
+    "server/app/world_projection.hpp": "f02a3dd685806b2ff93ee7428ff807ed0c3789259e8cce923f0e4f5231c53d1f",
+    "server/app/world_router.cpp": "ef34789639b7ba9513530eaf08ba7f92b8b96ff44cd225754fc62a6fef248a63",
+    "server/app/world_router.hpp": "221ae03b1901cadeb686dd27f20875896162d2730c46ec65a54649d123d0c6d3",
+    "server/core/spatial.hpp": "0f69b7b81442e4161ff5910d3b7538f484904cbb0188f9a04a397698be9fab11",
+    "server/net/host.cpp": "753bebd7d0b75b66b104f6437f895b53d2929462e8332dff0e73daefdd9e72ce",
+    "server/world/world_instance.hpp": "00ba3ce50aaa23c64d5a34f816565ee0af87687b134905226b119eca6a16b598",
+    "server/world/world_snapshot.cpp": "3dd07904714597e0aca804c0c84415aa735cb6b2ef7d9d6f12a3af3b39936c73",
+    "server/world/world_snapshot.hpp": "3d87f167591c1041d11ee47299667d39e58561b7ff01f725712cc36c76a6da0b",
+    "tests/admin-http.test.mjs": "c91caa31a5c5ae30ba1ad05202c6ffe2fe5d01bfa628c27852343fb62ef0b52a",
+    "tests/host-http.test.mjs": "9a7e18d2223bd6b945613b9cd7fbdf1e14b2999b04c7f93d51b776cae669e195",
+    "tests/native/npc_session_test.cpp": "8989c529ae1f5c204b3d908134cfede19427561693b5344028ff6ae087149f9f",
+    "tests/native/publish_pipeline_test.cpp": "43ac1217d7ab2c5ab7892f7ea92789f810afafbb61a40860a852d77b9861d0ca",
+    "tests/native/world_parallel_test.cpp": "0f396b86c5f3594575582aa475586e3e0c6c3fa8d3d1545ac149aec9069038e2",
+    "tests/native/world_route_session_test.cpp": "adc18beeb568584f05a3e37feab3fb2989878378fe8ddaf06f7b58bde30c0e92",
+    "tests/native/world_session_test.cpp": "e8f025e0d07931508a6a872f624abca8221181feb839e7755ea981bece81e472",
+    "tools/client/serve.mjs": "2e2a738bd0e3d47762df59bbc0ea7c1a697ec104a6d23cfe29b9d55e9e526892",
+    "tools/performance/pipeline_compare.py": "e2e3e372365626f59fa32db34f2c0520a8cbfa7580e273f62aa0e610cfc288de",
+    "tools/performance/world_benchmark.cpp": "b78eaf263aac3c7c8057ed5ceaa7bf14fef200de2993430dfa6c58c7f5e40ab8",
+    "web/admin.js": "6639a2aa30a412550890ba918bac59cfa1252b4e5a550530b8c4499e4667e8f3"
+  },
+  "validation": {
+    "nativeTests": 57,
+    "nodeTests": 98,
+    "asanUbsanTests": 5,
+    "tsanTests": 2,
+    "asanPlayers": 300,
+    "asanWarmup": 100,
+    "asanMeasuredTicks": 60
+  }
+}

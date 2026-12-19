@@ -149,6 +149,7 @@ class WorldInstance {
 
   [[nodiscard]] core::WorldInstanceId id() const { return id_; }
   [[nodiscard]] const GardenMap& map() const { return *map_; }
+  [[nodiscard]] const std::shared_ptr<const GardenMap>& map_resource() const { return map_; }
   [[nodiscard]] std::uint64_t map_revision() const { return map_revision_; }
   [[nodiscard]] bool pyramid_changing() const { return pyramid_reset_at_ > 0; }
   [[nodiscard]] bool pyramid_has_map(core::AccountId account) const {
@@ -346,6 +347,7 @@ class WorldInstance {
   [[nodiscard]] std::map<Mob, double> super_cooldowns() const;
 
  private:
+  friend class WorldSnapshot;
   [[nodiscard]] std::vector<core::EntityId> interest_ids_impl(
       core::Vec2 center, core::Vec2 half_extents, std::optional<double> circular_radius) const;
   template <typename Callback>

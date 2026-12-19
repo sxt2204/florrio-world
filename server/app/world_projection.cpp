@@ -15,7 +15,7 @@
 namespace florr::app {
 
 namespace {
-std::uint32_t map_seed(const world::WorldInstance* world) {
+std::uint32_t map_seed(world::WorldRead world) {
   return world && world->map().map_id() == "pyramid" ? world->map().pyramid_seed() : 1;
 }
 }
@@ -50,12 +50,12 @@ void append_shop_projection(LogicalSession& state, std::vector<Bytes>& records, 
 }
 
 void append_pyramid_map_command(LogicalSession& state, std::vector<Bytes>& commands, bool force) {
-  if (!state.world || state.world->map().map_id() != "pyramid") {
+  if (!state.world || published_world(state)->map().map_id() != "pyramid") {
     state.pyramid_map_key.reset();
     return;
   }
   // The minimap compares the key with the region's entity handle, not its seed.
-  const auto key = state.world->pyramid_has_map(state.account) ? region_handle : ~region_handle;
+  const auto key = published_world(state)->pyramid_has_map(state.account) ? region_handle : ~region_handle;
   if (force || state.pyramid_map_key != key) {
     commands.push_back(wire::pyramid_map_command(key));
     state.pyramid_map_key = key;
@@ -111,8 +111,8 @@ std::vector<Bytes> start_page_records(LogicalSession& state) {
   std::vector<Bytes> records{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
-          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1,
-          map_seed(state.world)),
+          region_handle, state.world ? wire::map_resource_kind(published_world(state)->map().map_id()) : 1,
+          map_seed(published_world(state))),
       world_clock_record(),
       wire::camera_delta(view_handle, state.entity_x, state.entity_y),
       wire::view_delta(view_handle, 0, ready_view_flags),
@@ -132,8 +132,8 @@ std::vector<Bytes> current_world_records(LogicalSession& state) {
   std::vector<Bytes> region{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
-          region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1,
-          map_seed(state.world)),
+          region_handle, state.world ? wire::map_resource_kind(published_world(state)->map().map_id()) : 1,
+          map_seed(published_world(state))),
       world_clock_record(),
   };
   append_shop_projection(state, region, true);
@@ -230,14 +230,14 @@ wire::Equipment projected_equipment(const LogicalSession& state,
     return state.equipment;
   }
   wire::Equipment result{};
-  if (const auto* saved = state.world->loadout(entity.owner)) {
+  if (const auto* saved = published_world(state)->loadout(entity.owner)) {
     for (std::size_t i = 0; i < result.size(); ++i) {
       result[i] = {world::client_petal((*saved)[i].kind),
                    static_cast<std::uint8_t>(world::client_rarity((*saved)[i].rarity))};
     }
   } else {
     std::size_t index{};
-    for (const auto& petal : state.world->petal_states()) {
+    for (const auto& petal : published_world(state)->petal_states()) {
       if (petal.owner_life != entity.life || index == 10) {
         continue;
       }
@@ -250,11 +250,11 @@ wire::Equipment projected_equipment(const LogicalSession& state,
 wire::TalentBits projected_talents(const LogicalSession& state,
                                    const world::WorldEntityView& entity) {
   wire::TalentBits result{};
-  for (const auto id : state.world->player_talents(entity.owner)) {
+  for (const auto id : published_world(state)->player_talents(entity.owner)) {
     result.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
   }
   // Refunded slots remain usable through the triggered Bandage's position.
-  for (std::size_t slot = 5; slot < state.world->talent_stats(entity.owner).slots; ++slot) {
+  for (std::size_t slot = 5; slot < published_world(state)->talent_stats(entity.owner).slots; ++slot) {
     const auto id = slot + 2;
     result.at(id / 8) |= static_cast<std::uint8_t>(1u << (id % 8));
   }
@@ -349,8 +349,8 @@ std::uint8_t mob_render_layer(world::Mob kind) {
 std::vector<Bytes> world_region_records(LogicalSession& state) {
   std::vector<Bytes> records{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
-      wire::map_region_delta(region_handle, wire::map_resource_kind(state.world->map().map_id()),
-                             map_seed(state.world)),
+      wire::map_region_delta(region_handle, wire::map_resource_kind(published_world(state)->map().map_id()),
+                             map_seed(published_world(state))),
       world_clock_record(),
   };
   append_shop_projection(state, records, true);
@@ -361,7 +361,7 @@ void append_map_portals(LogicalSession& state, std::vector<Bytes>& records) {
   if (!state.portal_handles.empty()) {
     return;
   }
-  for (const auto& warp : state.world->map().warps()) {
+  for (const auto& warp : published_world(state)->map().warps()) {
     if (warp.kind != "warp" || warp.map.empty()) {
       continue;
     }
@@ -408,8 +408,8 @@ std::uint32_t visible_handle(const LogicalSession& state, core::EntityId id) {
 void append_petal_slots(LogicalSession& state, std::vector<Bytes>& records) {
   constexpr auto full_health = std::numeric_limits<std::uint8_t>::max();
   constexpr auto ready = std::numeric_limits<std::uint16_t>::max();
-  const auto slots = state.world->petal_slot_status(state.life);
-  const auto count = state.world->talent_stats(state.account).slots;
+  const auto slots = published_world(state)->petal_slot_status(state.life);
+  const auto count = published_world(state)->talent_stats(state.account).slots;
   for (std::size_t slot = 0; slot < std::min(count, slots.size()); ++slot) {
     // Recorded exhausted charge petals send zero alongside their recharge.
     // Preserve a positive byte for a living petal whose tiny HP rounds to zero:
@@ -467,7 +467,7 @@ void append_npc_interaction(LogicalSession& state, std::vector<Bytes>& records, 
   std::optional<wire::AssemblerOffer> offer;
   if (state.playing &&
       state.transfer_animation == LogicalSession::TransferAnimation::none) {
-    if (const auto npc = state.world->nearby_npc(state.account)) {
+    if (const auto npc = published_world(state)->nearby_npc(state.account)) {
       switch (npc->map_object) {
         case world::MapObjectKind::trader: flags |= wire::npc_interaction::trader; break;
         case world::MapObjectKind::oracle: flags |= wire::npc_interaction::oracle; break;
@@ -494,7 +494,7 @@ void append_npc_interaction(LogicalSession& state, std::vector<Bytes>& records, 
 }
 
 Bytes death_source_record(const LogicalSession& state) {
-  const auto* player = state.world->profile(state.body);
+  const auto* player = published_world(state)->profile(state.body);
   if (player && player->poison_death) {
     return wire::death_source_delta(view_handle, 0, 0, true);
   }
@@ -581,7 +581,7 @@ void append_petal_owner(const LogicalSession& state, std::uint32_t handle,
                         const world::WorldEntityView& entity, std::vector<Bytes>& records) {
   auto source = entity.projectile_source;
   if (entity.owner_life.valid()) {
-    if (const auto* owner = state.world->players().find_life(entity.owner_life)) {
+    if (const auto* owner = published_world(state)->players().find_life(entity.owner_life)) {
       source = owner->body;
     }
   }
@@ -683,14 +683,6 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
   return records;
 }
 
-core::Vec2 world_interest_extents(const LogicalSession& state) {
-  const auto stats = state.world->player_stats(state.life);
-  const auto* player = state.world->players().find_life(state.life);
-  // Allow for tick/camera motion and radius when publishing entities.
-  return world::player_view_extents(stats.vision_delta, player ? player->camera_zoom : 1.0) +
-         core::Vec2{128, 128};
-}
-
 bool hidden_other_petal(const LogicalSession& state, const world::WorldEntityView& entity) {
   return state.hide_other_petals && entity.owner.valid() && entity.owner != state.account &&
          (entity.kind == world::EntityKind::petal || entity.kind == world::EntityKind::projectile);
@@ -701,12 +693,12 @@ std::vector<const world::WorldEntityView*> world_interest_entities(const Logical
                                                                    PhaseDurations& phases,
                                                                    PublishViews& views) {
   PhaseTimer timer{phases.aoi};
-  auto ids = state.world->interest_ids(center, world_interest_extents(state));
+  auto ids = published_world(state)->observer_interest(state.account, center, world_interest_extents(state));
   const auto interest_count = ids.size();
   // Native squad/guild minimap references need flower transforms beyond vision.
   for (const auto* accounts : {&state.squad_accounts, &state.guild_accounts}) {
     for (const auto account : *accounts) {
-      const auto* player = state.world->players().find_account(account);
+      const auto* player = published_world(state)->players().find_account(account);
       if (player && player->body.valid()) {
         ids.push_back(player->body);
       }
@@ -732,7 +724,7 @@ std::vector<const world::WorldEntityView*> world_interest_entities(const Logical
       continue;
     }
     if (entity->kind == world::EntityKind::mob && !entity->owner.valid() &&
-        !state.world->pyramid_illuminated(entity->position, entity->radius)) {
+        !published_world(state)->illuminated(*entity)) {
       continue;
     }
     entities.push_back(entity);
@@ -750,14 +742,14 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
     records = world_region_records(state);
   } else {
     records.push_back(wire::map_region_delta(
-        region_handle, wire::map_resource_kind(state.world->map().map_id()), map_seed(state.world)));
+        region_handle, wire::map_resource_kind(published_world(state)->map().map_id()), map_seed(published_world(state))));
   }
-  state.map_revision = state.world->map_revision();
-  state.map_changing = state.world->pyramid_changing();
-  if (state.world->map().map_id() == "pyramid") {
+  state.map_revision = published_world(state)->map_revision();
+  state.map_changing = published_world(state)->pyramid_changing();
+  if (published_world(state)->map().map_id() == "pyramid") {
     records.push_back(wire::map_changing_delta(region_handle, state.map_changing));
   }
-  const auto* world = state.world;
+  const auto world = published_world(state);
   const auto* player = world->players().find_life(state.life);
   if (player == nullptr || !player->body.valid()) {
     return records;
@@ -795,7 +787,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
 
 std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& phases,
                                        PublishViews& views) {
-  const auto* world = state.world;
+  const auto world = published_world(state);
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
   if (state.map_revision != world->map_revision()) {

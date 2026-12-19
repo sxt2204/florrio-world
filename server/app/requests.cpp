@@ -354,6 +354,8 @@ void Session::handle_input(const wire::ClientRequest& request) {
   const auto control = core::ConnectionId(
       state_->control_connection != 0 ? state_->control_connection : connection_);
   if (auto* world = state_->world; world != nullptr && state_->life.valid() &&
+                                   !state_->transfer_pending &&
+                                   state_->transfer_animation == LogicalSession::TransferAnimation::none &&
                                    state_->last_confirmed_tick >= state_->receipt_floor) {
     world->enqueue_input(control, state_->life, input);
   } else if (!state_->life.valid() && state_->receipt_floor == 0) {

@@ -263,6 +263,16 @@ std::string performance_record(const HealthMetrics& metrics, const TimingSummary
          ",\"publishProfileRead\":" + timing_record(phases.profile_read) +
          ",\"worldProjection\":" + timing_record(phases.world_projection) +
          ",\"delivery\":" + timing_record(phases.delivery) +
+         ",\"publishControl\":" + timing_record(phases.publish_control) +
+         ",\"snapshotFreeze\":" + timing_record(phases.freeze) +
+         ",\"snapshotRelease\":" + timing_record(phases.snapshot_release) +
+         ",\"simulationCallbackWait\":" + timing_record(phases.callback_wait) +
+         ",\"boundaryRequestWait\":" + timing_record(phases.boundary_wait) +
+         ",\"pipeline\":{\"enabled\":" + (metrics.tick_publish_pipeline ? "true" : "false") +
+         ",\"snapshotWorlds\":" + std::to_string(phases.snapshot_worlds) +
+         ",\"snapshotEntities\":" + std::to_string(phases.snapshot_entities) +
+         ",\"snapshotOwnedBytesEstimate\":" + std::to_string(phases.snapshot_bytes) +
+         ",\"boundaryQueuePeak\":" + std::to_string(phases.boundary_queue_peak) + "}" +
          ",\"aoi\":" + timing_record(phases.aoi) +
          ",\"snapshotEncoding\":" + timing_record(phases.encoding) + ",\"maps\":{" + maps + "}}";
 }

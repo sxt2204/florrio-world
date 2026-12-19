@@ -1,0 +1,14 @@
+{
+  "unpaced": {
+    "runs": 12,
+    "measuredTicks": 3600,
+    "players": 300
+  },
+  "paced": {
+    "runs": 9,
+    "measuredTicks": 2700,
+    "players": 300
+  },
+  "sourceAndBinaryIdentityVerified": true,
+  "reportLinksVerified": true
+}

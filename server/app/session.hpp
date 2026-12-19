@@ -9,6 +9,7 @@
 #include "wire/codec.hpp"
 #include "wire/equipment_projection.hpp"
 #include "world/world_instance.hpp"
+#include "world/world_snapshot.hpp"
 
 #include <array>
 #include <chrono>
@@ -46,6 +47,15 @@ struct Publication {
   Result result{};
   std::exception_ptr error{};
 };
+struct PublishOptions {
+  bool freeze_worlds{};
+  // Runs on the session owner after control commits, input enqueue and freeze,
+  // before projection. The next simulation may then start independently.
+  std::function<void()> after_freeze;
+};
+struct SnapshotStorage {
+  std::size_t worlds{}, entities{}, views{}, bytes{};
+};
 enum class ProjectionStep : std::uint8_t {
   delta = 1,
   deleted = 2,
@@ -56,6 +66,7 @@ enum class ProjectionStep : std::uint8_t {
 // A client group pools up to five physical sockets. Codec state belongs to
 // each socket; request sequencing and the projected world belong to the group.
 struct LogicalSession {
+  const world::WorldSnapshot* publication_snapshot{};
   // Diagnostics group id for one logical client. The original client may open
   // several physical World sockets that all resume into this one world state.
   std::uint64_t group{};
@@ -271,7 +282,12 @@ class Sessions {
   void configure_rewards(world::WorldInstance& instance);
   void prune_operations();
   void prepare_squads();
-  void publish(std::span<Publication> batch);
+  void publish(std::span<Publication> batch, const PublishOptions& options = {});
+  [[nodiscard]] world::WorldRead read_world(const world::WorldInstance* instance) const {
+    const auto found = publication_worlds_.find(instance);
+    return {instance, found == publication_worlds_.end() ? nullptr : found->second.get()};
+  }
+  SnapshotStorage snapshot_storage;
   PhaseDurations phases;
   bool commit_pickup(core::AccountId account, const world::DroppedItem& drop);
   bool commit_mob_defeat(const world::MobDefeat& defeat);
@@ -290,6 +306,7 @@ class Sessions {
 
  private:
   friend class Session;
+  std::map<const world::WorldInstance*, std::unique_ptr<world::WorldSnapshot>> publication_worlds_;
   std::map<core::AccountId, std::vector<core::AccountId>> squad_snapshot_;
   std::map<core::AccountId, std::pair<world::WorldInstance*, std::vector<core::AccountId>>>
       loot_squad_snapshot_;
@@ -423,8 +440,8 @@ class Session {
   Bytes encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
                         std::span<const Bytes> records, std::span<const Bytes> commands = {},
                         PhaseDurations* phases = nullptr);
-  void tick_world(Result& result, PhaseDurations& phases, PublishViews& views,
-                  std::vector<Session*>& ready_inputs);
+  void prepare_world_input();
+  void tick_world(Result& result, PhaseDurations& phases, PublishViews& views);
   Result tick_projection(const store::PublishProfiles& profiles, bool& needs_world);
   void finish_tick(Result& result, const store::PublishProfiles& profiles);
   Result resume_world();

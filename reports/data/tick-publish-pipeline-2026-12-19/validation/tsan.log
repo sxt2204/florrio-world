@@ -1,0 +1,9 @@
+Test project /private/tmp/florr-pipeline-tsan
+    Start  1: world_publish_pipeline
+1/2 Test  #1: world_publish_pipeline ...........   Passed    1.66 sec
+    Start 53: world_parallel
+2/2 Test #53: world_parallel ...................   Passed    5.67 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   7.34 sec

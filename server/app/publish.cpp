@@ -14,20 +14,11 @@
 
 namespace florr::app {
 
-Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
-                               std::span<const Bytes> records, std::span<const Bytes> commands,
-                               PhaseDurations* phases) {
-  PhaseTimer timer{phases ? phases->encoding : sessions_.phases.encoding};
-  return codec_.encode_server(
-      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands));
-}
-
-void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& views,
-                         std::vector<Session*>& ready_inputs) {
-  auto& frames = result.frames;
+namespace {
+bool world_projection_credit(const LogicalSession& state) {
   std::size_t retained_records{};
   std::size_t retained_bytes{};
-  for (const auto& entry : state_->pending) {
+  for (const auto& entry : state.pending) {
     retained_records += entry.records.size() + entry.deleted.size();
     retained_bytes += entry.deleted.size() * sizeof(std::uint32_t);
     for (const auto& record : entry.records) {
@@ -43,14 +34,56 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
   // describes the latest authority instead of retaining obsolete deltas.
   // One complete view is always admitted, so the bound is this credit plus
   // one world-capacity-limited projection, regardless of receipt latency.
-  if (state_->pending.size() >= 32 || retained_records >= 8192 || retained_bytes >= 256 * 1024) {
+  return state.pending.size() < 32 && retained_records < 8192 && retained_bytes < 256 * 1024;
+}
+}  // namespace
+
+void Session::prepare_world_input() {
+  if (!world_projection_credit(*state_)) return;
+  const auto* world = state_->world;
+  if (const auto* record = world->players().find_account(state_->account)) {
+    if (state_->life.valid() && state_->life != record->life) {
+      state_->entity_handle = next_player_handle(state_->entity_handle);
+      state_->follow_pending = true;
+      state_->pending_input.reset();
+      state_->last_confirmed_tick = 0;
+      state_->receipt_floor = state_->transfer_pending
+          ? std::numeric_limits<std::uint32_t>::max() : state_->world_tick + 1;
+    }
+    state_->life = record->life;
+    state_->body = record->body;
+  }
+  // Destination presentation raises its receipt floor inside tick_world. Input
+  // preparation now precedes that projection, so retain input until the
+  // destination baseline has been emitted and its floor can be acknowledged.
+  if (state_->transfer_pending ||
+      state_->transfer_animation != LogicalSession::TransferAnimation::none) return;
+  if (state_->pending_input && state_->life.valid() &&
+      state_->last_confirmed_tick >= state_->receipt_floor) {
+    state_->world->enqueue_input(core::ConnectionId(state_->control_connection), state_->life,
+                                  *state_->pending_input);
+    state_->pending_input.reset();
+  }
+}
+
+Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t> deleted,
+                               std::span<const Bytes> records, std::span<const Bytes> commands,
+                               PhaseDurations* phases) {
+  PhaseTimer timer{phases ? phases->encoding : sessions_.phases.encoding};
+  return codec_.encode_server(
+      wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands));
+}
+
+void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& views) {
+  auto& frames = result.frames;
+  if (!world_projection_credit(*state_)) {
     const auto tick = ++state_->world_tick;
     const std::array<Bytes, 1> clock{world_clock_record()};
     frames.push_back(encode_snapshot(tick, {}, clock, {}, &phases));
     sent_ += frames.size();
     return;
   }
-  auto* world = state_->world;
+  const auto world = published_world(*state_);
   std::vector<Bytes> records;
   std::vector<Bytes> commands;
   if (state_->transfer_animation == LogicalSession::TransferAnimation::queued) {
@@ -101,23 +134,6 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
   if (state_->transfer_animation == LogicalSession::TransferAnimation::departing && !departing) {
     state_->transfer_animation = LogicalSession::TransferAnimation::none;
     state_->receipt_floor = state_->world_tick + 1;
-  }
-  if (const auto* record = world->players().find_account(state_->account)) {
-    if (state_->life.valid() && state_->life != record->life) {
-      state_->entity_handle = next_player_handle(state_->entity_handle);
-      state_->follow_pending = true;
-      state_->pending_input.reset();
-      state_->last_confirmed_tick = 0;
-      state_->receipt_floor = state_->world_tick + 1;
-    }
-    state_->life = record->life;
-    state_->body = record->body;
-  }
-  if (state_->pending_input && state_->life.valid() &&
-      state_->last_confirmed_tick >= state_->receipt_floor) {
-    // Input is consumed by the next simulation step. Only the session thread
-    // writes the shared map queue, after all observers have finished reading.
-    ready_inputs.push_back(this);
   }
   struct FeedbackEvent {
     world::WorldEvent event;
@@ -542,7 +558,22 @@ Result Session::tick() {
   return std::move(publication.result);
 }
 
-void Sessions::publish(std::span<Publication> batch) {
+void Sessions::publish(std::span<Publication> batch, const PublishOptions& options) {
+  if (router_ && router_->stepping()) {
+    throw std::logic_error("Publication preparation requires a simulation boundary");
+  }
+  if (!publication_worlds_.empty() || (options.after_freeze && !options.freeze_worlds)) {
+    throw std::logic_error("Overlapping publication requires frozen worlds and one publication");
+  }
+  snapshot_storage = {};
+  const auto reset = [this](Sessions*) {
+    if (publication_worlds_.empty()) return;
+    PhaseTimer release{phases.snapshot_release};
+    for (const auto& [key, state] : sessions_) state->publication_snapshot = nullptr;
+    publication_worlds_.clear();
+  };
+  const std::unique_ptr<Sessions, decltype(reset)> guard(this, reset);
+  const auto control_start = TimingWindow::Clock::now();
   // Drain once on the session thread, before a transfer can change the winning squad.
   if (router_) {
     for (const auto& [route, instance] : router_->worlds()) publish_announcements(*instance);
@@ -637,7 +668,7 @@ void Sessions::publish(std::span<Publication> batch) {
     }
   }
   phases.profile_read += TimingWindow::Clock::now() - read_start;
-  std::map<world::WorldInstance*, std::vector<Publication*>> groups;
+  std::map<const world::WorldInstance*, std::vector<Publication*>> groups;
   for (auto& item : batch) {
     if (item.error) {
       continue;
@@ -653,11 +684,95 @@ void Sessions::publish(std::span<Publication> batch) {
     }
   }
 
+  for (auto& [world, members] : groups) {
+    (void)world;
+    for (auto* item : members) item->session->prepare_world_input();
+  }
+  phases.publish_control += TimingWindow::Clock::now() - control_start;
+  if (options.freeze_worlds) {
+    PhaseTimer timer{phases.freeze};
+    std::map<const world::WorldInstance*, std::uint64_t> floors;
+    for (const auto& [key, state] : sessions_) {
+      if (state->connections.empty()) continue;
+      if (state->world) {
+        floors.try_emplace(state->world, state->world->event_cursor());
+      }
+      if (const auto* active = social_world(*state); active && !floors.contains(active)) {
+        floors.emplace(active, active->event_cursor());
+      }
+    }
+    // Only observers that can project this round need event history. A slow
+    // socket's old cursor must not force every snapshot to copy the whole log.
+    for (const auto& [world, members] : groups) {
+      for (const auto* member : members) {
+        const auto& state = *member->session->state_;
+        if (world_projection_credit(state)) {
+          auto& floor = floors.at(world);
+          floor = std::min(floor, state.event_cursor);
+        }
+      }
+    }
+    std::vector<std::function<void()>> captures;
+    for (const auto& [world, floor] : floors) {
+      auto& target = publication_worlds_[world];
+      std::vector<const LogicalSession*> observers;
+      if (const auto group = groups.find(world); group != groups.end()) {
+        for (const auto* member : group->second) {
+          if (world_projection_credit(*member->session->state_))
+            observers.push_back(member->session->state_.get());
+        }
+      }
+      captures.emplace_back([world, floor, observers = std::move(observers), &target] {
+        world->prepare_visibility();
+        world::SnapshotSelection selection;
+        const auto add = [&](core::EntityId id) { selection.render.push_back(id); };
+        // Remote squad/guild flower references do not need their surrounding
+        // entities. All flower views are cheap and shared across observers.
+        for (const auto& [account, record] : world->players().records()) {
+          (void)account;
+          if (record.body.valid()) add(record.body);
+        }
+        for (const auto* state : observers) {
+          const auto* player = world->players().find_life(state->life);
+          const auto* body = player ? world->bodies().find(player->body) : nullptr;
+          const auto center = body ? body->position : world->spawn_point();
+          const auto extents = world_interest_extents(*state);
+          auto ids = world->interest_ids(center, extents);
+          selection.render.insert(selection.render.end(), ids.begin(), ids.end());
+          selection.interests.push_back({state->account, center, extents, std::move(ids)});
+          // Retained pickup/deletion animations can refer just outside the new
+          // AOI. Freeze those references too, including their prior generations.
+          for (const auto& [id, handle] : state->wire_handles) {
+            (void)handle;
+            add(id);
+          }
+          for (const auto& [id, retiring] : state->retiring_entities) {
+            add(id);
+            add(retiring.pickup_target);
+          }
+        }
+        target = std::make_unique<world::WorldSnapshot>(*world, floor, std::move(selection));
+      });
+    }
+    if (router_) router_->project(captures);
+    else for (const auto& capture : captures) capture();
+    for (const auto& [world, snapshot] : publication_worlds_) {
+      snapshot_storage.bytes += snapshot->owned_bytes();
+      snapshot_storage.entities += snapshot->entity_count();
+      snapshot_storage.views += snapshot->view_count();
+      ++snapshot_storage.worlds;
+    }
+    for (const auto& [key, state] : sessions_) {
+      const auto found = publication_worlds_.find(state->world);
+      if (found != publication_worlds_.end()) state->publication_snapshot = found->second.get();
+    }
+  }
+  if (options.after_freeze) options.after_freeze();
+
   // Keep small maps together. On crowded maps each job extends a read-only
   // flower snapshot for a disjoint set of elected publishers.
   struct ProjectionWork {
     PhaseDurations phases;
-    std::vector<Session*> ready_inputs;
   };
   std::deque<ProjectionWork> work;
   std::deque<PublishViews> map_views;
@@ -668,8 +783,8 @@ void Sessions::publish(std::span<Publication> batch) {
     const auto threads = router_ ? router_->simulation_threads() : 1;
     for (auto& [world, members] : groups) {
       const auto count = std::clamp(members.size() / min_observers_per_job, std::size_t{1}, threads);
-      auto& seed = map_views.emplace_back(*world);
-      if (count > 1) {
+      auto& seed = map_views.emplace_back(read_world(world));
+      if (count > 1 && !options.freeze_worlds) {
         PhaseTimer prepare{phases.aoi};
         try {
           world->prepare_visibility();
@@ -691,7 +806,7 @@ void Sessions::publish(std::span<Publication> batch) {
           auto views = seed.for_worker();
           for (auto* item : observers) {
             try {
-              item->session->tick_world(item->result, job.phases, views, job.ready_inputs);
+              item->session->tick_world(item->result, job.phases, views);
             } catch (...) {
               item->error = std::current_exception();
             }
@@ -700,7 +815,7 @@ void Sessions::publish(std::span<Publication> batch) {
       }
     }
     if (router_) {
-      router_->project(jobs);
+      router_->project(jobs, options.freeze_worlds);
     } else {
       for (const auto& job : jobs) {
         job();
@@ -710,13 +825,8 @@ void Sessions::publish(std::span<Publication> batch) {
   for (const auto& job : work) {
     phases.aoi += job.phases.aoi;
     phases.encoding += job.phases.encoding;
-    for (auto* session : job.ready_inputs) {
-      auto& state = *session->state_;
-      state.world->enqueue_input(core::ConnectionId(state.control_connection), state.life,
-                                 *state.pending_input);
-      state.pending_input.reset();
-    }
   }
+
   // Social state spans maps and references the newly allocated flower handles.
   for (auto& item : batch) {
     if (item.error) {
@@ -744,7 +854,9 @@ void Session::finish_tick(Result& result, const store::PublishProfiles& profiles
       return;
     }
     if (state_->world_tick >= std::numeric_limits<std::uint32_t>::max() - 1) {
-      disconnect();
+      // The host closes this socket at its next authority boundary. The next
+      // simulation may already be running while social frames are appended.
+      if (!sessions_.router_ || !sessions_.router_->stepping()) disconnect();
       result.close = true;
       result.reason = "World tick exhausted";
       return;

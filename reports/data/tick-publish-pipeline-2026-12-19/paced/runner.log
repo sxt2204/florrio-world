@@ -1,0 +1,9 @@
+round-1-serial: total=55.222 ms tick=14.537 ms publish=4.636 ms
+round-1-frozen: total=54.990 ms tick=13.716 ms publish=4.488 ms
+round-1-overlap: total=53.732 ms tick=11.169 ms publish=4.272 ms
+round-2-serial: total=54.915 ms tick=12.582 ms publish=4.471 ms
+round-2-overlap: total=54.022 ms tick=12.102 ms publish=4.792 ms
+round-2-frozen: total=54.943 ms tick=13.503 ms publish=4.436 ms
+round-3-overlap: total=53.786 ms tick=12.327 ms publish=4.554 ms
+round-3-serial: total=55.735 ms tick=15.023 ms publish=4.471 ms
+round-3-frozen: total=54.957 ms tick=12.356 ms publish=4.435 ms

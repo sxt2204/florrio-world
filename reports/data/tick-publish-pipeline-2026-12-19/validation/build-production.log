@@ -1,0 +1,99 @@
+[  1%] Checking server build time and source SHA256 identities
+[  2%] Checking shared protocol specifications and generated binding
+[  2%] Built target world_protocol_check
+[  2%] Built target world_build_identity
+[  3%] Building CXX object CMakeFiles/world_core.dir/server/core/clock.cpp.o
+[  4%] Building CXX object CMakeFiles/world_core.dir/server/core/hash.cpp.o
+[  5%] Building CXX object CMakeFiles/world_core.dir/server/core/json.cpp.o
+[  7%] Building CXX object CMakeFiles/world_core.dir/server/core/rng.cpp.o
+[  8%] Building CXX object CMakeFiles/world_core.dir/server/core/spatial.cpp.o
+[  9%] Building CXX object CMakeFiles/world_core.dir/server/sim/authority.cpp.o
+[ 10%] Building CXX object CMakeFiles/world_core.dir/server/sim/entity_store.cpp.o
+[ 11%] Building CXX object CMakeFiles/world_core.dir/server/sim/player_session.cpp.o
+[ 13%] Building CXX object CMakeFiles/world_core.dir/server/sim/replay.cpp.o
+[ 14%] Building CXX object CMakeFiles/world_core.dir/server/sim/state_digest.cpp.o
+[ 15%] Building CXX object CMakeFiles/world_core.dir/server/world/behavior_catalog.cpp.o
+[ 16%] Building CXX object CMakeFiles/world_core.dir/server/world/behavior_types.cpp.o
+[ 17%] Building CXX object CMakeFiles/world_core.dir/server/world/combat/contacts.cpp.o
+[ 19%] Building CXX object CMakeFiles/world_core.dir/server/world/combat/deaths.cpp.o
+[ 20%] Building CXX object CMakeFiles/world_core.dir/server/world/combat/health.cpp.o
+[ 21%] Building CXX object CMakeFiles/world_core.dir/server/world/combat/hit_effects.cpp.o
+[ 22%] Building CXX object CMakeFiles/world_core.dir/server/world/combat/mitigation.cpp.o
+[ 23%] Building CXX object CMakeFiles/world_core.dir/server/world/combat/projectiles.cpp.o
+[ 25%] Building CXX object CMakeFiles/world_core.dir/server/world/combat/stats.cpp.o
+[ 26%] Building CXX object CMakeFiles/world_core.dir/server/world/drops.cpp.o
+[ 27%] Building CXX object CMakeFiles/world_core.dir/server/world/entities.cpp.o
+[ 28%] Building CXX object CMakeFiles/world_core.dir/server/world/fixtures.cpp.o
+[ 29%] Building CXX object CMakeFiles/world_core.dir/server/world/garden_map.cpp.o
+[ 30%] Building CXX object CMakeFiles/world_core.dir/server/world/instances.cpp.o
+[ 32%] Building CXX object CMakeFiles/world_core.dir/server/world/mobs/ai.cpp.o
+[ 33%] Building CXX object CMakeFiles/world_core.dir/server/world/mobs/attacks.cpp.o
+[ 34%] Building CXX object CMakeFiles/world_core.dir/server/world/mobs/missiles.cpp.o
+[ 35%] Building CXX object CMakeFiles/world_core.dir/server/world/mobs/movement.cpp.o
+[ 36%] Building CXX object CMakeFiles/world_core.dir/server/world/mobs/summons.cpp.o
+[ 38%] Building CXX object CMakeFiles/world_core.dir/server/world/mobs/targeting.cpp.o
+[ 39%] Building CXX object CMakeFiles/world_core.dir/server/world/petals/abilities.cpp.o
+[ 40%] Building CXX object CMakeFiles/world_core.dir/server/world/petals/area_effects.cpp.o
+[ 41%] Building CXX object CMakeFiles/world_core.dir/server/world/petals/launch.cpp.o
+[ 42%] Building CXX object CMakeFiles/world_core.dir/server/world/petals/lifecycle.cpp.o
+[ 44%] Building CXX object CMakeFiles/world_core.dir/server/world/petals/loadout.cpp.o
+[ 45%] Building CXX object CMakeFiles/world_core.dir/server/world/petals/orbit.cpp.o
+[ 46%] Building CXX object CMakeFiles/world_core.dir/server/world/petals/preparation.cpp.o
+[ 47%] Building CXX object CMakeFiles/world_core.dir/server/world/pyramid.cpp.o
+[ 48%] Building CXX object CMakeFiles/world_core.dir/server/world/pyramid_map.cpp.o
+[ 50%] Building CXX object CMakeFiles/world_core.dir/server/world/players.cpp.o
+[ 51%] Building CXX object CMakeFiles/world_core.dir/server/world/spatial_constraints.cpp.o
+[ 52%] Building CXX object CMakeFiles/world_core.dir/server/world/spawning.cpp.o
+[ 53%] Building CXX object CMakeFiles/world_core.dir/server/world/npcs.cpp.o
+[ 54%] Building CXX object CMakeFiles/world_core.dir/server/world/termite_mound.cpp.o
+[ 55%] Building CXX object CMakeFiles/world_core.dir/server/world/travel.cpp.o
+[ 57%] Building CXX object CMakeFiles/world_core.dir/server/world/visibility.cpp.o
+[ 58%] Building CXX object CMakeFiles/world_core.dir/server/world/world_catalog.cpp.o
+[ 59%] Building CXX object CMakeFiles/world_core.dir/server/world/world_instance.cpp.o
+[ 60%] Building CXX object CMakeFiles/world_core.dir/server/world/world_snapshot.cpp.o
+[ 61%] Linking CXX static library libworld_core.a
+[ 61%] Built target world_core
+[ 63%] Building CXX object CMakeFiles/world_server.dir/server/app/publish.cpp.o
+[ 64%] Building CXX object CMakeFiles/world_server.dir/server/app/announcements.cpp.o
+[ 65%] Building CXX object CMakeFiles/world_server.dir/server/app/performance.cpp.o
+[ 66%] Building CXX object CMakeFiles/world_server.dir/server/app/requests.cpp.o
+[ 67%] Building CXX object CMakeFiles/world_server.dir/server/app/rewards.cpp.o
+[ 69%] Building CXX object CMakeFiles/world_server.dir/server/app/runtime_info.cpp.o
+[ 70%] Building CXX object CMakeFiles/world_server.dir/server/app/session.cpp.o
+[ 71%] Building CXX object CMakeFiles/world_server.dir/server/app/session_diagnostics.cpp.o
+[ 72%] Building CXX object CMakeFiles/world_server.dir/server/app/session_profile.cpp.o
+[ 73%] Building CXX object CMakeFiles/world_server.dir/server/app/session_world.cpp.o
+[ 75%] Building CXX object CMakeFiles/world_server.dir/server/app/social.cpp.o
+[ 76%] Building CXX object CMakeFiles/world_server.dir/server/app/startup.cpp.o
+[ 77%] Building CXX object CMakeFiles/world_server.dir/server/app/termite_mounds.cpp.o
+[ 78%] Building CXX object CMakeFiles/world_server.dir/server/app/world_projection.cpp.o
+[ 79%] Building CXX object CMakeFiles/world_server.dir/server/app/world_router.cpp.o
+[ 80%] Building CXX object CMakeFiles/world_server.dir/server/auth/passkey.cpp.o
+[ 82%] Building CXX object CMakeFiles/world_server.dir/server/catalog/package.cpp.o
+[ 83%] Building CXX object CMakeFiles/world_server.dir/server/net/account_routes.cpp.o
+[ 84%] Building CXX object CMakeFiles/world_server.dir/server/net/admin_routes.cpp.o
+[ 85%] Building CXX object CMakeFiles/world_server.dir/server/net/bug_routes.cpp.o
+[ 86%] Building CXX object CMakeFiles/world_server.dir/server/store/administration.cpp.o
+[ 88%] Building CXX object CMakeFiles/world_server.dir/server/store/economy.cpp.o
+[ 89%] Building CXX object CMakeFiles/world_server.dir/server/store/guests.cpp.o
+[ 90%] Building CXX object CMakeFiles/world_server.dir/server/store/password.cpp.o
+[ 91%] Building CXX object CMakeFiles/world_server.dir/server/store/progress.cpp.o
+[ 92%] Building CXX object CMakeFiles/world_server.dir/server/store/schema.cpp.o
+[ 94%] Building CXX object CMakeFiles/world_server.dir/server/store/social.cpp.o
+[ 95%] Building CXX object CMakeFiles/world_server.dir/generated/Release/build_info.cpp.o
+[ 96%] Linking CXX static library libworld_server.a
+[ 96%] Built target world_server
+[ 97%] Building CXX object CMakeFiles/world_host.dir/server/net/host.cpp.o
+[ 98%] Building CXX object CMakeFiles/world_host.dir/server/net/dev_routes_disabled.cpp.o
+[100%] Linking CXX executable world_host
+[100%] Built target world_host
+[  2%] Checking server build time and source SHA256 identities
+[  2%] Checking shared protocol specifications and generated binding
+[  2%] Built target world_protocol_check
+[  2%] Built target world_build_identity
+[ 61%] Built target world_core
+[ 96%] Built target world_server
+[ 97%] Building CXX object CMakeFiles/world_host_dev.dir/server/net/host.cpp.o
+[ 98%] Building CXX object CMakeFiles/world_host_dev.dir/server/net/dev_routes_enabled.cpp.o
+[100%] Linking CXX executable world_host_dev
+[100%] Built target world_host_dev

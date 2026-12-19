@@ -21,6 +21,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -42,9 +43,10 @@ struct Options {
   std::uint64_t seed = 1;
   std::uint64_t step_ms = 0;
   double minimum_seconds = 0;
-  std::string loadout = "starter";
+  std::string loadout = "starter", pipeline = "serial";
+  bool paced = false;
   bool all_worlds = false, moving = false, distribute = false, random_moving = false;
-  bool clustered = false;
+  bool clustered = false, spread = false;
 };
 
 std::uint64_t integer(const std::string& value) {
@@ -63,12 +65,16 @@ Options options(int argc, char** argv) {
   Options result;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
-    if (arg == "--all-worlds") {
+    if (arg == "--paced") {
+      result.paced = true;
+    } else if (arg == "--all-worlds") {
       result.all_worlds = true;
     } else if (arg == "--distribute") {
       result.distribute = true;
     } else if (arg == "--clustered") {
       result.clustered = true;
+    } else if (arg == "--spread") {
+      result.spread = true;
     } else if (arg == "--moving") {
       result.moving = true;
     } else if (arg == "--random-moving") {
@@ -80,6 +86,8 @@ Options options(int argc, char** argv) {
       const std::string value = argv[i];
       if (arg == "--map") {
         result.map = value;
+      } else if (arg == "--pipeline") {
+        result.pipeline = value;
       } else if (arg == "--loadout") {
         result.loadout = value;
       } else if (arg == "--players") {
@@ -109,9 +117,11 @@ Options options(int argc, char** argv) {
       }
     }
   }
-  if (result.players > 256 || result.ticks == 0 || result.ticks > 10'000'000 ||
+  if (result.players > 1024 || result.ticks == 0 || result.ticks > 10'000'000 ||
       result.warmup > 1'000'000 || result.minimum_seconds > 3600 || result.world_threads > 64 ||
       (result.all_worlds && result.map == "all") || (result.distribute && !result.all_worlds) ||
+      (result.clustered && result.spread) ||
+      (result.pipeline != "serial" && result.pipeline != "frozen" && result.pipeline != "overlap") ||
       (result.loadout != "starter" && result.loadout != "mixed")) {
     throw std::invalid_argument(
         "Invalid workload bounds; --all-worlds requires one --map, "
@@ -222,6 +232,26 @@ struct Client {
                               70.0 * static_cast<double>(index / 18) - 200};
       instance->set_reentry_point(session.account(), instance->map().spawn_point() + offset);
     }
+    if (opts.spread) {
+      auto* instance = session.active_world();
+      const auto& bounds = instance->map().bounds();
+      // Deterministic stratified candidates use ordinary safe reentry. This
+      // avoids measuring rejected Ready requests at a tiny shared entrance.
+      bool placed{};
+      for (std::size_t attempt = 0; attempt < 4096; ++attempt) {
+        const auto sample = index + attempt * 1031 + 1;
+        const auto x = std::fmod(static_cast<double>(sample) * 0.6180339887498949, 1.0);
+        const auto y = std::fmod(static_cast<double>(sample) * 0.4142135623730950, 1.0);
+        const core::Vec2 candidate{std::lerp(bounds.min_x + 32, bounds.max_x - 32, x),
+                                   std::lerp(bounds.min_y + 32, bounds.max_y - 32, y)};
+        if (const auto point = instance->available_transfer_point(session.account(), candidate)) {
+          instance->set_reentry_point(session.account(), *point);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) throw std::runtime_error("No safe benchmark position in " + map);
+    }
     request(command::ready, {1});
   }
 
@@ -299,7 +329,7 @@ struct Client {
 };
 
 struct WorldLoad {
-  std::size_t initial_players{}, min_alive{256};
+  std::size_t initial_players{}, min_alive{1024};
   std::uint64_t player_samples{}, alive_samples{};
 };
 
@@ -390,6 +420,9 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   core::Nanoseconds publish_elapsed{};
   Distribution simulation, projection, published_projection, receive, total, cpu;
   Distribution simulation_cpu, projection_cpu;
+  Distribution freeze, release, control, callback_wait, join_wait, overlap, snapshot_age, storage, frozen_entities, frozen_views;
+  const bool pipelined = opts.pipeline == "overlap";
+  const bool frozen = opts.pipeline != "serial";
   std::vector<SlowTick> slowest;
   const auto entity_count = [&] {
     std::size_t count{};
@@ -440,7 +473,9 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     }
     const auto simulation_start = Clock::now();
     const auto simulation_cpu_start = std::clock();
-    simulate();
+    if (!pipelined || step == 0) simulate();
+    const auto published_step = router.last_step();
+    sessions.phases = {};
     const auto simulation_cpu_end = std::clock();
     const auto simulation_end = Clock::now();
     projections.clear();
@@ -451,10 +486,26 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
       for (auto& client : clients) {
         projections.push_back({&client->session});
       }
-      sessions.publish(projections);
+      sessions.publish(projections, {frozen, pipelined ? std::function<void()>([&] {
+        sessions.prepare_squads();
+        const auto deadline = opts.paced ? published_step.started + Nanoseconds(step_ns)
+                                         : Clock::now();
+        router.start_step(dt, {}, deadline);
+      }) : std::function<void()>{}});
     }
     const auto projection_cpu_end = std::clock();
     const auto projection_end = Clock::now();
+    const auto join_start = Clock::now();
+    if (pipelined) {
+      if (!publish) {
+        sessions.prepare_squads();
+        router.start_step(dt, {}, opts.paced ? published_step.started + Nanoseconds(step_ns)
+                                             : Clock::now());
+      }
+      router.wait_step();
+    }
+    const auto join_end = Clock::now();
+    const auto simulated_step = router.last_step();
     for (std::size_t i = 0; i < clients.size(); ++i) {
       if (publish) {
         if (projections[i].error) std::rethrow_exception(projections[i].error);
@@ -463,10 +514,29 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
       }
       receive_time += clients[i]->receive_elapsed;
     }
+    if (opts.paced && !pipelined) {
+      std::this_thread::sleep_until(published_step.started + Nanoseconds(step_ns));
+    }
     const auto end = Clock::now();
     const auto cpu_end = std::clock();
     if (measuring) {
-      simulation.add(simulation_end - simulation_start);
+      const auto simulation_duration = pipelined
+          ? simulated_step.finished - simulated_step.started : simulation_end - simulation_start;
+      simulation.add(simulation_duration);
+      freeze.add(sessions.phases.freeze);
+      release.add(sessions.phases.snapshot_release);
+      control.add(sessions.phases.publish_control);
+      callback_wait.add(simulated_step.callback_wait);
+      join_wait.add(join_end - join_start);
+      overlap.add(pipelined ? std::max(Clock::duration::zero(),
+          std::min(simulated_step.finished, projection_end) -
+          std::max(simulated_step.started, simulation_end + sessions.phases.publish_control +
+                                                       sessions.phases.freeze))
+                            : Clock::duration::zero());
+      if (publish) snapshot_age.add(projection_end - published_step.started);
+      storage.values.push_back(static_cast<double>(sessions.snapshot_storage.bytes));
+      frozen_entities.values.push_back(static_cast<double>(sessions.snapshot_storage.entities));
+      frozen_views.values.push_back(static_cast<double>(sessions.snapshot_storage.views));
       projection.add(projection_end - simulation_end);
       receive.add(receive_time);
       total.add(end - start);
@@ -554,9 +624,12 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
                              "/" + std::to_string(opts.players) + " players moved");
   }
   std::cout << std::fixed << std::setprecision(6) << "{\"map\":" << std::quoted(map_id)
+            << ",\"pipeline\":" << std::quoted(opts.pipeline)
+            << ",\"paced\":" << (opts.paced ? "true" : "false")
             << ",\"allWorlds\":" << (opts.all_worlds ? "true" : "false")
             << ",\"distributed\":" << (opts.distribute ? "true" : "false")
             << ",\"clustered\":" << (opts.clustered ? "true" : "false")
+            << ",\"spread\":" << (opts.spread ? "true" : "false")
             << ",\"randomMoving\":" << (opts.random_moving ? "true" : "false")
             << ",\"loadout\":" << std::quoted(opts.loadout)
             << ",\"worlds\":" << router.worlds().size() << ",\"players\":" << opts.players
@@ -585,12 +658,27 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   std::cout << ",\"cpu\":";
   cpu.print(budget_ms);
   std::cout << ",\"simulationCpu\":";
-  simulation_cpu.print(budget_ms);
+  if (pipelined) std::cout << "null"; else simulation_cpu.print(budget_ms);
   std::cout << ",\"projectionCpu\":";
-  projection_cpu.print(budget_ms);
+  if (pipelined) std::cout << "null"; else projection_cpu.print(budget_ms);
   std::cout << ",\"publishedProjection\":";
   if (published_projection.values.empty()) std::cout << "null";
   else published_projection.print(budget_ms);
+  std::cout << ",\"freeze\":"; freeze.print(budget_ms);
+  std::cout << ",\"snapshotRelease\":"; release.print(budget_ms);
+  std::cout << ",\"control\":"; control.print(budget_ms);
+  std::cout << ",\"callbackWait\":"; callback_wait.print(budget_ms);
+  std::cout << ",\"joinWait\":"; join_wait.print(budget_ms);
+  std::cout << ",\"overlap\":"; overlap.print(budget_ms);
+  std::cout << ",\"snapshotAge\":";
+  if (snapshot_age.values.empty()) std::cout << "null"; else snapshot_age.print(budget_ms);
+  std::cout << ",\"snapshotBytesMean\":" <<
+      std::accumulate(storage.values.begin(), storage.values.end(), 0.0) / storage.values.size();
+  std::cout << ",\"snapshotBytesMax\":" << *std::max_element(storage.values.begin(), storage.values.end());
+  std::cout << ",\"frozenEntitiesMean\":" <<
+      std::accumulate(frozen_entities.values.begin(), frozen_entities.values.end(), 0.0) / frozen_entities.values.size();
+  std::cout << ",\"frozenViewsMean\":" <<
+      std::accumulate(frozen_views.values.begin(), frozen_views.values.end(), 0.0) / frozen_views.values.size();
   std::cout << ",\"worldLoads\":{";
   bool first_load = true;
   for (const auto& [name, instance] : router.worlds()) {
@@ -663,11 +751,11 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
 int main(int argc, char** argv) {
   try {
     if (argc == 2 && std::string(argv[1]) == "--help") {
-      std::cout << "world_benchmark [--map all|MAP] [--players 0..256] [--ticks N] "
+      std::cout << "world_benchmark [--map all|MAP] [--players 0..1024] [--ticks N] "
                    "[--warmup N] [--seed N] [--world-threads 0..64] "
                    "[--step-ms 1..1000] [--min-seconds N] "
-                   "[--all-worlds] [--distribute] [--clustered] [--loadout starter|mixed] "
-                   "[--moving|--random-moving]\n";
+                   "[--all-worlds] [--distribute] [--clustered|--spread] [--loadout starter|mixed] "
+                   "[--moving|--random-moving] [--pipeline serial|frozen|overlap] [--paced]\n";
       return 0;
     }
     const auto opts = options(argc, argv);

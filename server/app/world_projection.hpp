@@ -1,19 +1,34 @@
 #pragma once
 
 #include "app/session.hpp"
+#include "world/world_snapshot.hpp"
 
 namespace florr::app {
+
+inline world::WorldRead published_world(const LogicalSession& state) {
+  return {state.world, state.publication_snapshot};
+}
+
+inline core::Vec2 world_interest_extents(const LogicalSession& state) {
+  const auto stats = published_world(state)->player_stats(state.life);
+  const auto* player = published_world(state)->players().find_life(state.life);
+  // Match the publication AOI, including motion and entity-radius padding.
+  return world::player_view_extents(stats.vision_delta, player ? player->camera_zoom : 1.0) +
+         core::Vec2{128, 128};
+}
 
 // Each worker extends its own cache. Crowded maps share immutable flower
 // views, whose appearance and rotation require scanning the map's petal slots.
 class PublishViews {
  public:
-  explicit PublishViews(const world::WorldInstance& world) : world_(world) {}
+  explicit PublishViews(world::WorldRead world) : world_(world) {}
+  explicit PublishViews(const world::WorldInstance& world) : world_(&world) {}
 
   // The seed cache must outlive all of its workers.
   PublishViews for_worker() const { return PublishViews(world_, slots_); }
 
   const world::WorldEntityView* find(core::EntityId id) {
+    if (world_.frozen()) return world_.frozen_view(id);
     if (id.slot >= slots_.size()) {
       slots_.resize(id.slot + 1);
     }
@@ -30,11 +45,11 @@ class PublishViews {
   }
 
  private:
-  PublishViews(const world::WorldInstance& world,
+  PublishViews(world::WorldRead world,
                const std::vector<const world::WorldEntityView*>& slots)
       : world_(world), slots_(slots) {}
 
-  const world::WorldInstance& world_;
+  world::WorldRead world_;
   std::deque<world::WorldEntityView> entities_;
   std::vector<const world::WorldEntityView*> slots_;
 };

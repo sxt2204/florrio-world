@@ -28,6 +28,7 @@ export async function startWorldHost({
   worldThreads = 0,
   tickMs,
   publishMs,
+  tickPublishPipeline,
   cdn,
 } = {}) {
   cdn = normalizeCdnPrefix(cdn);
@@ -36,6 +37,8 @@ export async function startWorldHost({
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
   if (!Number.isInteger(worldThreads) || worldThreads < 0 || worldThreads > 64)
     throw new Error('World threads must be in 0..64');
+  if (tickPublishPipeline !== undefined && !['on', 'off'].includes(tickPublishPipeline))
+    throw new Error('Tick/publish pipeline must be on or off');
   for (const [option, value] of [
     ['tick-ms', tickMs],
     ['publish-ms', publishMs],
@@ -298,6 +301,7 @@ export async function startWorldHost({
           String(worldThreads),
           ...(tickMs === undefined ? [] : ['--tick-ms', String(tickMs)]),
           ...(publishMs === undefined ? [] : ['--publish-ms', String(publishMs)]),
+          ...(tickPublishPipeline === undefined ? [] : ['--tick-publish-pipeline', tickPublishPipeline]),
         ],
         { stdio: ['ignore', 'pipe', 'pipe'] },
       );
@@ -382,6 +386,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       'world-threads': { type: 'string', default: '0' },
       'tick-ms': { type: 'string' },
       'publish-ms': { type: 'string' },
+      'tick-publish-pipeline': { type: 'string' },
     },
   });
   const host = await startWorldHost({
@@ -392,6 +397,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     worldThreads: Number(values['world-threads']),
     tickMs: values['tick-ms'] === undefined ? undefined : Number(values['tick-ms']),
     publishMs: values['publish-ms'] === undefined ? undefined : Number(values['publish-ms']),
+    tickPublishPipeline: values['tick-publish-pipeline'],
   });
   console.log(`World original client: ${host.url}`);
   if (host.cdn) console.log(`World CDN: ${host.cdn}`);

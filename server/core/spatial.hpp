@@ -20,6 +20,11 @@ class SnapshotGrid {
   void clear();
   void insert(std::uint32_t slot, const Aabb& box);
   void query(const Aabb& area, std::vector<std::size_t>& out) const;
+  [[nodiscard]] std::size_t owned_bytes() const {
+    std::size_t bytes = items_.capacity() * sizeof(Item);
+    for (const auto& level : levels_) bytes += level.capacity() * sizeof(std::uint32_t);
+    return bytes;
+  }
 
   template <typename Visit>
   void for_each(const Aabb& area, Visit visit) const {

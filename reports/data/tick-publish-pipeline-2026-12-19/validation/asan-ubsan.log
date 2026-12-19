@@ -1,0 +1,15 @@
+Test project /private/tmp/florr-pipeline-asan
+    Start 53: world_parallel
+    Start  1: world_publish_pipeline
+1/5 Test  #1: world_publish_pipeline ...........   Passed    4.62 sec
+    Start 26: world_world_session_frozen
+2/5 Test #53: world_parallel ...................   Passed    6.17 sec
+    Start 54: world_route_session_frozen
+3/5 Test #54: world_route_session_frozen .......   Passed    8.33 sec
+    Start 55: world_npc_session_frozen
+4/5 Test #55: world_npc_session_frozen .........   Passed    1.02 sec
+5/5 Test #26: world_world_session_frozen .......   Passed   21.30 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =  25.93 sec

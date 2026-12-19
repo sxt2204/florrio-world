@@ -28,6 +28,7 @@ namespace entity_component = wire::protocol::entity_component;
 namespace entity_header = wire::protocol::entity_header;
 namespace tags = wire::protocol::tags;
 namespace world = florr::world;
+bool frozen_publication{};
 void check(bool value, const char* message) {
   if (!value) {
     throw std::runtime_error(message);
@@ -48,11 +49,12 @@ app::Bytes request(std::uint32_t sequence, std::uint32_t command, const app::Byt
   return wire::Writer{}.u8(transport::client_reliable).varuint(0).append(body).bytes;
 }
 struct Client {
+  app::Sessions& owner;
   app::Session session;
   wire::Codec codec;
   std::string connection_token;
   std::vector<app::Bytes> decoded;
-  explicit Client(app::Sessions& sessions) : session(sessions) {}
+  explicit Client(app::Sessions& sessions) : owner(sessions), session(sessions) {}
   void consume(const app::Result& result) {
     check(!result.close, "Native protocol client was rejected");
     decoded.clear();
@@ -74,7 +76,12 @@ struct Client {
           "Native hello changed its resume token opcode");
     connection_token = connection.cstring(128);
   }
-  void tick() { consume(session.tick()); }
+  void tick() {
+    app::Publication item{&session};
+    owner.publish({&item, 1}, {frozen_publication, {}});
+    if (item.error) std::rethrow_exception(item.error);
+    consume(item.result);
+  }
   bool contains_record(const app::Bytes& record) const {
     return std::any_of(decoded.begin(), decoded.end(), [&](const auto& frame) {
       return !frame.empty() && frame.front() == transport::world_snapshot &&
@@ -739,7 +746,8 @@ void pyramid_native_projection(florr::store::Guests& guests,
   check(!instance.pyramid_has_map(account), "The maze reset retained a departed player's Map");
 }
 
-int main() {
+int main(int argc, char** argv) {
+  frozen_publication = argc == 2 && std::string_view(argv[1]) == "--frozen";
   const auto database =
       std::filesystem::temp_directory_path() /
       ("world-route-session-" +

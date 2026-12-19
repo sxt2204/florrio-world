@@ -1,0 +1,119 @@
+Test project /Users/xcx0902/Documents/Github/florrio-world/build/performance
+      Start 50: world_transfer
+      Start 42: world_super_shooter
+      Start 48: world_pyramid_behavior
+ 1/57 Test #48: world_pyramid_behavior ...........   Passed    5.64 sec
+      Start 34: world_petal_recording
+ 2/57 Test #42: world_super_shooter ..............   Passed    6.23 sec
+      Start 54: world_route_session_frozen
+ 3/57 Test #54: world_route_session_frozen .......   Passed    4.78 sec
+      Start 22: world_social_rewards
+ 4/57 Test #34: world_petal_recording ............   Passed    7.56 sec
+      Start 32: world_behavior
+ 5/57 Test #22: world_social_rewards .............   Passed    5.25 sec
+      Start 25: world_world_session
+ 6/57 Test #32: world_behavior ...................   Passed    7.46 sec
+      Start 45: world_factory_behavior
+ 7/57 Test #25: world_world_session ..............   Passed    8.16 sec
+      Start 51: world_route_session
+ 8/57 Test #45: world_factory_behavior ...........   Passed    4.06 sec
+      Start 33: world_magic_mimic
+ 9/57 Test #51: world_route_session ..............   Passed    3.63 sec
+      Start 37: world_recording_combat
+10/57 Test #33: world_magic_mimic ................   Passed    3.41 sec
+      Start 17: world_account
+11/57 Test #37: world_recording_combat ...........   Passed    2.70 sec
+      Start 31: world_gameplay_fixes
+12/57 Test #17: world_account ....................   Passed    3.26 sec
+      Start 29: world_combat
+13/57 Test #31: world_gameplay_fixes .............   Passed    0.79 sec
+      Start 39: world_jungle_calibration
+14/57 Test #39: world_jungle_calibration .........   Passed    1.25 sec
+      Start 18: world_bonus
+15/57 Test #29: world_combat .....................   Passed    2.25 sec
+      Start 44: world_sewers_behavior
+16/57 Test #18: world_bonus ......................   Passed    2.28 sec
+      Start 43: world_termite_mound
+17/57 Test #44: world_sewers_behavior ............   Passed    2.31 sec
+      Start 15: world_shop_native_protocol
+18/57 Test #15: world_shop_native_protocol .......   Passed    0.30 sec
+      Start 13: world_shop_session
+19/57 Test #13: world_shop_session ...............   Passed    0.57 sec
+      Start 38: world_ocean_jungle_behavior
+20/57 Test #43: world_termite_mound ..............   Passed    2.80 sec
+      Start 21: world_social_session
+21/57 Test #38: world_ocean_jungle_behavior ......   Passed    3.25 sec
+      Start 35: world_desert_physics
+22/57 Test #50: world_transfer ...................   Passed   40.15 sec
+      Start 12: world_shop
+23/57 Test #21: world_social_session .............   Passed    3.25 sec
+      Start 16: world_npc_session
+24/57 Test #12: world_shop .......................   Passed    1.11 sec
+      Start  1: world_publish_pipeline
+25/57 Test #35: world_desert_physics .............   Passed    1.87 sec
+      Start 41: world_jungle_shooter
+26/57 Test #16: world_npc_session ................   Passed    1.27 sec
+      Start 10: world_store
+27/57 Test  #1: world_publish_pipeline ...........   Passed    1.19 sec
+      Start 11: world_npc_store
+28/57 Test #41: world_jungle_shooter .............   Passed    1.18 sec
+      Start 23: world_passkey
+29/57 Test #11: world_npc_store ..................   Passed    1.18 sec
+      Start  4: world_catalog
+30/57 Test #23: world_passkey ....................   Passed    1.06 sec
+      Start 40: world_jungle_petal
+31/57 Test #10: world_store ......................   Passed    2.33 sec
+      Start 24: world_session
+32/57 Test #40: world_jungle_petal ...............   Passed    0.83 sec
+      Start  6: world_performance
+33/57 Test  #4: world_catalog ....................   Passed    1.59 sec
+      Start  9: world_npc_native_protocol
+34/57 Test #24: world_session ....................   Passed    0.79 sec
+      Start 52: world_spatial_constraints
+35/57 Test  #6: world_performance ................   Passed    0.81 sec
+      Start 46: world_pyramid_map
+36/57 Test  #9: world_npc_native_protocol ........   Passed    0.65 sec
+      Start 36: world_attraction2
+37/57 Test #36: world_attraction2 ................   Passed    1.00 sec
+      Start  5: world_runtime_info
+38/57 Test #52: world_spatial_constraints ........   Passed    1.38 sec
+      Start 19: world_social_store
+39/57 Test #46: world_pyramid_map ................   Passed    1.31 sec
+      Start 20: world_social_wire
+40/57 Test  #5: world_runtime_info ...............   Passed    1.04 sec
+      Start 30: world_talents
+41/57 Test #30: world_talents ....................   Passed    0.73 sec
+      Start 56: world_layering
+42/57 Test #56: world_layering ...................   Passed    0.14 sec
+      Start  2: world_core
+43/57 Test  #2: world_core .......................   Passed    0.02 sec
+      Start  3: world_simulation
+44/57 Test  #3: world_simulation .................   Passed    0.01 sec
+      Start  7: world_wire
+45/57 Test  #7: world_wire .......................   Passed    0.03 sec
+      Start 55: world_npc_session_frozen
+46/57 Test #20: world_social_wire ................   Passed    2.01 sec
+      Start 14: world_shop_wire
+47/57 Test #14: world_shop_wire ..................   Passed    0.03 sec
+      Start 47: world_pyramid_lifecycle
+48/57 Test #19: world_social_store ...............   Passed    2.39 sec
+      Start 27: world_world
+49/57 Test #55: world_npc_session_frozen .........   Passed    0.74 sec
+      Start 53: world_parallel
+50/57 Test #47: world_pyramid_lifecycle ..........   Passed    0.70 sec
+      Start 49: world_continuity
+51/57 Test #27: world_world ......................   Passed    1.74 sec
+      Start 57: world_standalone_paths
+52/57 Test #49: world_continuity .................   Passed    2.08 sec
+      Start 28: world_ecology
+53/57 Test #28: world_ecology ....................   Passed    0.15 sec
+      Start  8: world_npc_wire
+54/57 Test  #8: world_npc_wire ...................   Passed    0.01 sec
+      Start 26: world_world_session_frozen
+55/57 Test #53: world_parallel ...................   Passed    2.66 sec
+56/57 Test #57: world_standalone_paths ...........   Passed    1.29 sec
+57/57 Test #26: world_world_session_frozen .......   Passed    9.75 sec
+
+100% tests passed, 0 tests failed out of 57
+
+Total Test time (real) =  61.94 sec

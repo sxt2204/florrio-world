@@ -1,0 +1,12 @@
+round-1-before: total=17.058 ms tick=12.115 ms publish=4.170 ms
+round-1-serial: total=16.169 ms tick=11.398 ms publish=4.023 ms
+round-1-frozen: total=15.633 ms tick=10.913 ms publish=3.928 ms
+round-1-overlap: total=16.679 ms tick=12.956 ms publish=8.882 ms
+round-2-before: total=16.803 ms tick=11.871 ms publish=4.172 ms
+round-2-overlap: total=14.123 ms tick=10.615 ms publish=7.027 ms
+round-2-frozen: total=18.069 ms tick=12.715 ms publish=4.592 ms
+round-2-serial: total=15.911 ms tick=11.162 ms publish=3.971 ms
+round-3-frozen: total=19.698 ms tick=14.074 ms publish=4.850 ms
+round-3-overlap: total=16.147 ms tick=12.388 ms publish=7.388 ms
+round-3-before: total=15.311 ms tick=10.758 ms publish=3.799 ms
+round-3-serial: total=15.332 ms tick=10.655 ms publish=3.939 ms

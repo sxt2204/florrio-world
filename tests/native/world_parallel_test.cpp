@@ -1,4 +1,5 @@
 #include "app/world_router.hpp"
+#include "world/world_snapshot.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -186,7 +187,7 @@ struct Fixture {
   }
 };
 
-void identical_simulation_and_external_effects(std::size_t threads, double dt) {
+void identical_simulation_and_external_effects(std::size_t threads, double dt, bool overlap = false) {
   Fixture serial(1), parallel(threads);
   for (unsigned tick = 0; tick < 80; ++tick) {
     if (tick == 1 || tick == 41) {
@@ -203,7 +204,24 @@ void identical_simulation_and_external_effects(std::size_t threads, double dt) {
           parallel.primary.players().find_account(core::AccountId(1))->life);
     }
     serial.router.step(dt);
-    parallel.router.step(dt);
+    if (overlap) {
+      std::vector<std::unique_ptr<world::WorldSnapshot>> snapshots;
+      std::vector<std::function<void()>> projections;
+      for (const auto& [name, instance] : parallel.router.worlds()) {
+        (void)name;
+        auto& frozen = snapshots.emplace_back(std::make_unique<world::WorldSnapshot>(*instance, 0));
+        const auto expected = instance->interest_ids({700, 700}, core::Vec2{600, 600});
+        projections.emplace_back([view = frozen.get(), expected] {
+          for (int pass = 0; pass < 16; ++pass) {
+            check(view->interest_ids({700, 700}, {600, 600}) == expected,
+                  "concurrent publication changed its frozen interest set");
+          }
+        });
+      }
+      parallel.router.start_step(dt);
+      parallel.router.project(projections, true);
+      parallel.router.wait_step();
+    } else parallel.router.step(dt);
     check(serial.calls == parallel.calls, "external callback order changed");
     check(serial.attempts == parallel.attempts, "callback retry results changed");
     for (const auto& [name, instance] : serial.router.worlds()) {
@@ -221,7 +239,7 @@ void identical_simulation_and_external_effects(std::size_t threads, double dt) {
       }
     }
   }
-  check(parallel.router.worker_threads() == std::min<std::size_t>(threads, 6),
+  check(parallel.router.worker_threads() == (threads == 1 ? 0 : std::min<std::size_t>(threads, 6)),
         "worker count did not follow activated maps and configured limit");
   check(serial.router.worker_threads() == 0, "serial mode created workers");
   check(parallel.defeats > 0 && parallel.pickups > 0 && parallel.checkpoints > 0,
@@ -282,7 +300,7 @@ void crowded_world(std::size_t threads) {
         "single world did not use a bounded worker pool");
 }
 
-void exceptions_join_workers_and_release_dispatchers() {
+void exceptions_join_workers_and_release_dispatchers(bool overlap = false) {
   Fixture fixture(2);
   fixture.router.step(0.06);
   const auto before = fixture.primary.tick();
@@ -301,7 +319,12 @@ void exceptions_join_workers_and_release_dispatchers() {
   primary.set_base_drop_multiplier_handler([]() -> std::uint32_t { throw 17; });
   bool caught{};
   try {
-    fixture.router.step(0.06);
+    if (overlap) {
+      fixture.router.start_step(0.06);
+      const std::array<std::function<void()>, 1> jobs{[] {}};
+      fixture.router.project(jobs, true);
+      fixture.router.wait_step();
+    } else fixture.router.step(0.06);
   } catch (int value) {
     caught = value == 17;
   }
@@ -322,8 +345,12 @@ int main() {
     for (const double dt : {0.03, 0.06}) {
       identical_simulation_and_external_effects(2, dt);
       identical_simulation_and_external_effects(8, dt);
+      for (const std::size_t threads : {1, 2, 8}) {
+        identical_simulation_and_external_effects(threads, dt, true);
+      }
     }
     exceptions_join_workers_and_release_dispatchers();
+    exceptions_join_workers_and_release_dispatchers(true);
     crowded_world(4);
     natural_super_cooldowns(1);
     natural_super_cooldowns(3);

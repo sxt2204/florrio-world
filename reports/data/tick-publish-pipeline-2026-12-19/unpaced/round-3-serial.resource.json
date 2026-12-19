@@ -1,0 +1,30 @@
+{
+  "command": [
+    "/Users/xcx0902/Documents/Github/florrio-world/build/performance/world_benchmark",
+    "--map",
+    "garden",
+    "--all-worlds",
+    "--world-threads",
+    "10",
+    "--players",
+    "300",
+    "--distribute",
+    "--spread",
+    "--random-moving",
+    "--loadout",
+    "mixed",
+    "--step-ms",
+    "50",
+    "--warmup",
+    "100",
+    "--ticks",
+    "300",
+    "--pipeline",
+    "serial"
+  ],
+  "exitCode": 0,
+  "wallSeconds": 6.790635125013068,
+  "userSeconds": 23.596225,
+  "systemSeconds": 0.606629,
+  "maxRssBytes": 225411072
+}

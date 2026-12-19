@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
+#include <deque>
 #include <exception>
 #include <mutex>
 #include <stdexcept>
@@ -29,33 +30,31 @@ class WorldRouter::Workers {
     work_ready_.notify_all();
     threads_.clear();
   }
-
-  std::size_t size() const { return threads_.size(); }
-
-  void ensure_threads(std::size_t count) {
-    while (threads_.size() < count) {
-      threads_.emplace_back([this] { work(); });
-    }
+  std::size_t size() const {
+    std::lock_guard lock(mutex_);
+    return threads_.size();
   }
-
+  void ensure_threads(std::size_t count) {
+    std::lock_guard lock(mutex_);
+    while (threads_.size() < count) threads_.emplace_back([this] { work(); });
+  }
   void step(const std::map<std::string, world::WorldInstance*>& worlds, double dt,
-            std::size_t limit, std::map<std::string, TimingWindow>& timings) {
+            std::size_t limit, std::map<std::string, TimingWindow>& timings,
+            const world::WorldInstance::CallbackDispatcher& dispatch) {
     std::size_t concurrency = worlds.size();
     std::vector<std::unique_ptr<Job>> jobs;
     jobs.reserve(worlds.size());
     for (const auto& [name, instance] : worlds) {
-      // Navigation is lazily mutable even through a const map reference.
       instance->map().prepare_navigation();
       const auto entities = std::as_const(*instance).bodies().size();
       concurrency = std::max(concurrency, 1 + entities / entities_per_helper);
       auto job = std::make_unique<Job>();
       job->instance = instance;
       job->timing = &timings[name];
+      job->dt = dt;
       jobs.push_back(std::move(job));
     }
     ensure_threads(std::min(concurrency, limit));
-    // Install every dispatcher before waking any worker. Roll back even if a
-    // function allocation fails partway through installation.
     try {
       for (const auto& job : jobs) {
         job->instance->set_callback_dispatcher(
@@ -63,27 +62,22 @@ class WorldRouter::Workers {
               std::unique_lock lock(mutex_);
               task->callback = std::move(callback);
               task->waiting = true;
-              state_changed_.notify_one();
+              state_changed_.notify_all();
               callback_done_.wait(lock, [&] { return !task->waiting; });
-              if (task->callback_error) {
-                std::rethrow_exception(task->callback_error);
-              }
+              if (task->callback_error) std::rethrow_exception(task->callback_error);
             });
       }
     } catch (...) {
-      for (const auto& job : jobs) {
-        job->instance->set_callback_dispatcher({});
-      }
+      for (const auto& job : jobs) job->instance->set_callback_dispatcher({});
       throw;
     }
-    run(std::move(jobs), dt);
-    for (const auto& job : jobs_) {
+    run(jobs, false, dispatch);
+    for (const auto& job : jobs) {
       job->instance->set_callback_dispatcher({});
       job->timing->record(job->elapsed);
     }
-    check_errors();
+    check_errors(jobs);
   }
-
   void project(std::span<const std::function<void()>> tasks) {
     std::vector<std::unique_ptr<Job>> jobs;
     for (const auto& task : tasks) {
@@ -91,13 +85,14 @@ class WorldRouter::Workers {
       job->projection = task;
       jobs.push_back(std::move(job));
     }
-    run(std::move(jobs), 0);
-    check_errors();
+    // The owner assists projection only. If every simulation lane waits for an
+    // external callback, publication still completes before those callbacks
+    // mutate session state. This also avoids a second full thread pool.
+    run(jobs, true, {});
+    check_errors(jobs);
   }
 
  private:
-  // Only independent blocks are shared. A worker running a world always
-  // drains its own blocks, so a full pool never waits for queued child jobs.
   struct Batch {
     const world::TickTasks::Block& visit;
     const std::size_t count, helper_limit;
@@ -105,11 +100,9 @@ class WorldRouter::Workers {
     std::size_t helpers{};
     std::condition_variable joined;
     std::exception_ptr error;
-
     Batch(const world::TickTasks::Block& work, std::size_t size, std::size_t limit)
         : visit(work), count(size), helper_limit(limit) {}
   };
-
   void drain(Batch& batch) {
     try {
       for (;;) {
@@ -123,11 +116,8 @@ class WorldRouter::Workers {
       if (!batch.error) batch.error = std::current_exception();
     }
   }
-
   void parallel(std::size_t count, const world::TickTasks::Block& visit) {
     std::unique_lock lock(mutex_);
-    // Share spare workers among unfinished maps, including queued ones.
-    // Very short batches cost more to wake and join than to finish inline.
     const auto lanes = std::min(threads_.size() / remaining_, count / 2);
     if (lanes < 2) {
       lock.unlock();
@@ -144,7 +134,6 @@ class WorldRouter::Workers {
     batch.joined.wait(lock, [&] { return batch.helpers == 0; });
     if (batch.error) std::rethrow_exception(batch.error);
   }
-
   Batch* available_batch() {
     for (auto* batch : batches_) {
       if (batch->helpers < batch->helper_limit &&
@@ -152,66 +141,87 @@ class WorldRouter::Workers {
     }
     return nullptr;
   }
-
   struct Job {
     world::WorldInstance* instance{};
     TimingWindow* timing{};
     TimingWindow::Clock::duration elapsed{};
+    double dt{};
     std::function<void()> projection, callback;
     std::exception_ptr callback_error, error;
     bool waiting{}, done{};
   };
-
-  void run(std::vector<std::unique_ptr<Job>> jobs, double dt) {
+  void run(const std::vector<std::unique_ptr<Job>>& jobs, bool assist,
+           const world::WorldInstance::CallbackDispatcher& dispatch) {
     {
       std::lock_guard lock(mutex_);
-      jobs_ = std::move(jobs);
-      next_ = 0;
-      remaining_ = jobs_.size();
-      dt_ = dt;
+      for (const auto& job : jobs) queue_.push_back(job.get());
+      remaining_ += jobs.size();
     }
     work_ready_.notify_all();
-    // Drain in map order, including when a step fails. No worker may outlive
-    // this call, and external effects keep the serial router's ordering.
-    for (const auto& job : jobs_) {
+    // Each batch retains ownership of its own jobs and drains effects in map
+    // order. Another publication may submit jobs while this batch is waiting.
+    for (const auto& job : jobs) {
       std::unique_lock lock(mutex_);
-      for (;;) {
-        state_changed_.wait(lock, [&] { return job->done || job->waiting; });
-        if (job->done) {
-          break;
+      while (!job->done) {
+        if (assist) {
+          const auto queued = std::ranges::find_if(queue_, [](const auto* value) {
+            return static_cast<bool>(value->projection);
+          });
+          if (queued != queue_.end()) {
+            auto* task = *queued;
+            queue_.erase(queued);
+            lock.unlock();
+            execute(*task);
+            lock.lock();
+            continue;
+          }
+        }
+        if (!job->waiting) {
+          state_changed_.wait(lock);
+          continue;
         }
         auto callback = std::move(job->callback);
         lock.unlock();
-        std::exception_ptr callback_error;
+        std::exception_ptr error;
         try {
-          callback();
-        } catch (...) {
-          callback_error = std::current_exception();
-        }
+          if (dispatch) dispatch(std::move(callback));
+          else callback();
+        } catch (...) { error = std::current_exception(); }
         lock.lock();
-        job->callback_error = callback_error;
+        job->callback_error = error;
         job->waiting = false;
         callback_done_.notify_all();
       }
     }
   }
-  void check_errors() const {
-    for (const auto& job : jobs_) {
-      if (job->error) std::rethrow_exception(job->error);
-    }
+  static void check_errors(const std::vector<std::unique_ptr<Job>>& jobs) {
+    for (const auto& job : jobs) if (job->error) std::rethrow_exception(job->error);
+  }
+  void execute(Job& job) {
+    std::exception_ptr error;
+    const auto started = TimingWindow::Clock::now();
+    try {
+      if (job.projection) job.projection();
+      else job.instance->step(job.dt, tasks_);
+    } catch (...) { error = std::current_exception(); }
+    const auto elapsed = TimingWindow::Clock::now() - started;
+    std::lock_guard lock(mutex_);
+    job.elapsed = elapsed;
+    job.error = error;
+    job.done = true;
+    --remaining_;
+    state_changed_.notify_all();
   }
   void work() {
     for (;;) {
       std::unique_lock lock(mutex_);
       Batch* batch{};
       work_ready_.wait(lock, [&] {
-        if (stopping_ || next_ < jobs_.size()) return true;
+        if (stopping_ || !queue_.empty()) return true;
         batch = available_batch();
         return batch != nullptr;
       });
-      if (stopping_) {
-        return;
-      }
+      if (stopping_) return;
       if (batch) {
         ++batch->helpers;
         lock.unlock();
@@ -220,37 +230,127 @@ class WorldRouter::Workers {
         if (--batch->helpers == 0) batch->joined.notify_one();
         continue;
       }
-      auto& job = *jobs_[next_++];
-      const double dt = dt_;
+      auto* job = queue_.front();
+      queue_.pop_front();
       lock.unlock();
-      std::exception_ptr error;
-      const auto started = TimingWindow::Clock::now();
-      try {
-        if (job.projection) job.projection();
-        else job.instance->step(dt, tasks_);
-      } catch (...) {
-        error = std::current_exception();
-      }
-      job.elapsed = TimingWindow::Clock::now() - started;
-      lock.lock();
-      job.error = error;
-      job.done = true;
-      --remaining_;
-      state_changed_.notify_one();
+      execute(*job);
     }
   }
-
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
   const world::TickTasks tasks_{[this](std::size_t count, const world::TickTasks::Block& visit) {
     parallel(count, visit);
   }};
   std::vector<Batch*> batches_;
   std::condition_variable work_ready_, state_changed_, callback_done_;
-  std::vector<std::unique_ptr<Job>> jobs_;
-  std::size_t next_{}, remaining_{};
-  double dt_{};
+  std::deque<Job*> queue_;
+  std::size_t remaining_{};
   bool stopping_{};
   std::vector<std::jthread> threads_;
+};
+
+// One coordinator, one simulation in flight, and at most one external callback
+// waiting on the session owner. Socket I/O remains on its original executor.
+class WorldRouter::AsyncStep {
+ public:
+  explicit AsyncStep(WorldRouter& router) : router_(router), thread_([this] { work(); }) {}
+  ~AsyncStep() {
+    {
+      std::lock_guard lock(mutex_);
+      stopping_ = true;
+    }
+    changed_.notify_all();
+  }
+  void start(double dt, std::function<void()> notify, TimingWindow::Clock::time_point deadline) {
+    std::lock_guard lock(mutex_);
+    dt_ = dt;
+    notify_ = std::move(notify);
+    deadline_ = deadline;
+    ready_ = false;
+    error_ = {};
+    timing_ = {};
+    urgent_ = false;
+    pending_ = true;
+    changed_.notify_all();
+  }
+  bool poll(StepTiming& timing, std::exception_ptr& error) {
+    std::unique_lock lock(mutex_);
+    while (callback_) {
+      auto callback = std::exchange(callback_, {});
+      lock.unlock();
+      std::exception_ptr callback_error;
+      try { callback(); } catch (...) { callback_error = std::current_exception(); }
+      lock.lock();
+      callback_error_ = callback_error;
+      waiting_ = false;
+      changed_.notify_all();
+    }
+    if (!ready_) return false;
+    timing = timing_;
+    error = error_;
+    ready_ = false;
+    return true;
+  }
+  void wait() {
+    std::unique_lock lock(mutex_);
+    changed_.wait(lock, [&] { return ready_ || static_cast<bool>(callback_); });
+  }
+  void start_scheduled_now() {
+    std::lock_guard lock(mutex_);
+    urgent_ = true;
+    changed_.notify_all();
+  }
+ private:
+  void dispatch(std::function<void()> callback) {
+    std::unique_lock lock(mutex_);
+    const auto started = TimingWindow::Clock::now();
+    callback_ = std::move(callback);
+    waiting_ = true;
+    auto notify = notify_;
+    lock.unlock();
+    if (notify) notify();
+    changed_.notify_all();
+    lock.lock();
+    changed_.wait(lock, [&] { return !waiting_; });
+    timing_.callback_wait += TimingWindow::Clock::now() - started;
+    if (callback_error_) std::rethrow_exception(callback_error_);
+  }
+  void work() {
+    std::unique_lock lock(mutex_);
+    for (;;) {
+      changed_.wait(lock, [&] { return pending_ || stopping_; });
+      if (stopping_) return;
+      changed_.wait_until(lock, deadline_, [&] { return stopping_ || urgent_; });
+      if (stopping_) return;
+      urgent_ = false;
+      const auto dt = dt_;
+      pending_ = false;
+      timing_.started = TimingWindow::Clock::now();
+      lock.unlock();
+      std::exception_ptr error;
+      try {
+        router_.simulate_step(dt, [this](auto callback) { dispatch(std::move(callback)); });
+      } catch (...) { error = std::current_exception(); }
+      lock.lock();
+      timing_.finished = TimingWindow::Clock::now();
+      error_ = error;
+      ready_ = true;
+      auto notify = notify_;
+      lock.unlock();
+      if (notify) notify();
+      changed_.notify_all();
+      lock.lock();
+    }
+  }
+  WorldRouter& router_;
+  std::mutex mutex_;
+  std::condition_variable changed_;
+  std::function<void()> notify_, callback_;
+  std::exception_ptr error_, callback_error_;
+  TimingWindow::Clock::time_point deadline_;
+  StepTiming timing_;
+  double dt_{};
+  bool pending_{}, waiting_{}, ready_{}, stopping_{}, urgent_{};
+  std::jthread thread_;
 };
 
 const char* transfer_phase_name(TransferPhase phase) {
@@ -284,14 +384,19 @@ WorldRouter::WorldRouter(world::WorldInstance& primary,
   if (simulation_threads_ > 64) {
     throw std::invalid_argument("World thread limit exceeds 64");
   }
+  workers_ = std::make_unique<Workers>();
   worlds_.emplace(primary.map().map_id(), &primary);
 }
-WorldRouter::~WorldRouter() = default;
+WorldRouter::~WorldRouter() {
+  if (stepping_ && async_) {
+    try { wait_step(true); } catch (...) { /* Every simulation job has joined. */ }
+  }
+}
 std::size_t WorldRouter::worker_threads() const {
   return workers_ ? workers_->size() : 0;
 }
-void WorldRouter::project(std::span<const std::function<void()>> jobs) {
-  if (stepping_) throw std::logic_error("Projection during simulation");
+void WorldRouter::project(std::span<const std::function<void()>> jobs, bool frozen) {
+  if (stepping_ && !frozen) throw std::logic_error("Live projection during simulation");
   if (simulation_threads_ > 1 && jobs.size() > 1) {
     if (!workers_) workers_ = std::make_unique<Workers>();
     workers_->ensure_threads(std::min(jobs.size(), simulation_threads_));
@@ -554,6 +659,7 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
                                            std::string destination,
                                            std::string destination_point, std::string key,
                                            std::optional<core::Vec2> position, bool immediate) {
+  if (stepping_) throw std::logic_error("Transfer requires a simulation boundary");
   if (key.empty()) {
     key = "transfer-" + std::to_string(next_operation_++);
   }
@@ -662,6 +768,7 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
 }
 void WorldRouter::confirm_projection(core::AccountId account,
                                      const world::WorldInstance& destination) {
+  if (stepping_) throw std::logic_error("Projection receipts require a simulation boundary");
   const auto active = active_transfers_.find(account);
   if (active == active_transfers_.end() || world_for(account) != &destination) {
     return;
@@ -679,39 +786,61 @@ void WorldRouter::confirm_projection(core::AccountId account,
   }
   active_transfers_.erase(active);
 }
-void WorldRouter::step(double dt) {
+void WorldRouter::begin_step(double dt) {
   if (!(dt > 0) || !std::isfinite(dt) || dt > 1.0 || stepping_) {
     throw std::invalid_argument("Router step requires a bounded interval and no active step");
   }
-  // No observers are needed for a world's clock or ecology to keep advancing.
   stepping_ = true;
-  std::exception_ptr error;
-  try {
-    if (simulation_threads_ > 1 &&
-        (worlds_.size() > 1 ||
-         std::as_const(primary_).bodies().size() >= entities_per_helper)) {
-      if (!workers_) {
-        workers_ = std::make_unique<Workers>();
-      }
-      workers_->step(worlds_, dt, simulation_threads_, map_timings_);
-    } else {
-      for (const auto& [name, instance] : worlds_) {
-        const auto started = TimingWindow::Clock::now();
-        instance->step(dt);
-        map_timings_[name].record(TimingWindow::Clock::now() - started);
-      }
+}
+void WorldRouter::simulate_step(double dt,
+    const world::WorldInstance::CallbackDispatcher& dispatch) {
+  if (simulation_threads_ > 1 &&
+      (worlds_.size() > 1 || std::as_const(primary_).bodies().size() >= entities_per_helper)) {
+    workers_->step(worlds_, dt, simulation_threads_, map_timings_, dispatch);
+  } else {
+    for (const auto& [name, instance] : worlds_) {
+      const auto started = TimingWindow::Clock::now();
+      instance->set_callback_dispatcher(dispatch);
+      try { instance->step(dt); }
+      catch (...) { instance->set_callback_dispatcher({}); throw; }
+      instance->set_callback_dispatcher({});
+      map_timings_[name].record(TimingWindow::Clock::now() - started);
     }
-  } catch (...) {
-    error = std::current_exception();
   }
+}
+void WorldRouter::step(double dt) {
+  begin_step(dt);
+  const auto started = TimingWindow::Clock::now();
+  std::exception_ptr error;
+  try { simulate_step(dt, {}); } catch (...) { error = std::current_exception(); }
+  last_step_ = {started, TimingWindow::Clock::now(), {}};
+  finish_step(error);
+}
+void WorldRouter::start_step(double dt, std::function<void()> notify,
+                             TimingWindow::Clock::time_point not_before) {
+  if (!async_) async_ = std::make_unique<AsyncStep>(*this);
+  begin_step(dt);
+  try { async_->start(dt, std::move(notify), not_before); }
+  catch (...) { stepping_ = false; throw; }
+}
+bool WorldRouter::poll_step() {
+  if (!stepping_) return true;
+  std::exception_ptr error;
+  if (!async_ || !async_->poll(last_step_, error)) return false;
+  finish_step(error);
+  return true;
+}
+void WorldRouter::wait_step(bool start_scheduled_now) {
+  if (stepping_ && async_ && start_scheduled_now) async_->start_scheduled_now();
+  while (!poll_step()) async_->wait();
+}
+void WorldRouter::finish_step(std::exception_ptr error) {
   stepping_ = false;
   for (const auto& [account, level] : pending_levels_) {
     world_for(account)->enqueue_level(account, level);
   }
   pending_levels_.clear();
-  if (error) {
-    std::rethrow_exception(error);
-  }
+  if (error) std::rethrow_exception(error);
   update_termite_mounds();
   prune_private_worlds();
   std::erase_if(map_timings_, [&](const auto& item) { return !worlds_.contains(item.first); });

@@ -53,6 +53,7 @@ struct Connection : std::enable_shared_from_this<Connection> {
   Connection(tcp::socket socket, Host& host, std::uint64_t id);
   void start();
   void respond(unsigned status, std::string body);
+  void dispatch_request();
   void read();
   void schedule();
   void deliver(florr::app::Result result);
@@ -76,13 +77,20 @@ struct Host {
   florr::app::LoopTimings loop_timings;
   florr::app::TimingWindow database_timings, aoi_timings, encoding_timings;
   florr::app::TimingWindow profile_read_timings, world_projection_timings, delivery_timings;
+  florr::app::TimingWindow freeze_timings, control_timings, callback_wait_timings;
+  florr::app::TimingWindow snapshot_release_timings;
+  florr::app::TimingWindow boundary_wait_timings;
+  std::size_t boundary_queue_peak{};
   const florr::app::StartupIdentity& startup;
   florr::core::Intervals intervals;
   florr::net::DevAccess dev;
   std::set<std::shared_ptr<Connection>> connections;
   std::uint64_t next_id{1}, accepted{}, closed{}, websocket_accepted{}, websocket_closed{};
   std::string origin;
-  bool manual_clock{};
+  bool manual_clock{}, pipeline_enabled{true}, finishing{};
+  std::uint64_t simulation_generation{};
+  asio::steady_timer::time_point simulation_deadline;
+  std::deque<std::function<void()>> boundary_actions;
   std::int64_t publish_elapsed{};
   std::uint64_t queue_overflows{}, projection_failures{};
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
@@ -92,7 +100,7 @@ struct Host {
   asio::thread_pool reward_worker{1};
   Host(const asio::ip::address& address, unsigned short port, std::filesystem::path database,
        std::string origin, const florr::app::StartupIdentity& startup,
-       std::size_t world_threads = 0)
+       std::size_t world_threads = 0, bool pipeline = true)
       : listener(io, {address, port}), guests(database),
         world(florr::core::WorldInstanceId(1), startup.garden, florr::core::random_seed(),
               startup.content),
@@ -101,6 +109,7 @@ struct Host {
                  florr::auth::PasskeyConfig::for_origin(origin)),
         world_timer(io), cpu_timer(io), startup(startup), intervals(startup.intervals),
         origin(std::move(origin)) {
+    pipeline_enabled = pipeline;
     if (!startup.garden) {
       throw std::runtime_error("The host requires a compiled Garden map");
     }
@@ -152,15 +161,49 @@ struct Host {
     sessions.configure_rewards(instance);
   }
   void configure_dev_access();
+  ~Host() {
+    try { finish(); } catch (const std::exception& error) { std::cerr << error.what() << '\n'; }
+  }
+  void at_boundary(std::function<void()> action) {
+    if (!router.stepping()) {
+      action();
+      return;
+    }
+    const auto queued = std::chrono::steady_clock::now();
+    boundary_actions.emplace_back([this, queued, action = std::move(action)] {
+      boundary_wait_timings.record(std::chrono::steady_clock::now() - queued);
+      action();
+    });
+    boundary_queue_peak = std::max(boundary_queue_peak, boundary_actions.size());
+  }
+  void drain_boundary() {
+    while (!boundary_actions.empty()) {
+      auto action = std::move(boundary_actions.front());
+      boundary_actions.pop_front();
+      action();
+    }
+  }
   void finish() {
+    if (finishing) return;
+    finishing = true;
+    world_timer.cancel();
+    std::exception_ptr simulation_error;
+    try { router.wait_step(true); } catch (...) { simulation_error = std::current_exception(); }
+    const auto remaining_connections = connections;
+    for (const auto& connection : remaining_connections) connection->stop();
+    drain_boundary();
     reward_worker.join();
     account_workers.join();
-    if (!reward_writer) return;
+    if (!reward_writer) {
+      if (simulation_error) std::rethrow_exception(simulation_error);
+      return;
+    }
     // A slow batch can have later contacts queued behind it in the world.
     sessions.set_reward_executor([this](auto task) { task(*reward_writer); });
     for (const auto& [map, instance] : router.worlds()) {
       if (instance->rewards_pending()) instance->finish_rewards();
     }
+    if (simulation_error) std::rethrow_exception(simulation_error);
   }
   void schedule_cpu() {
     cpu_timer.expires_after(std::chrono::seconds(1));
@@ -171,7 +214,7 @@ struct Host {
       cpu_usage.sample();
       const auto now = std::chrono::steady_clock::now();
       if (now >= next_operation_cleanup) {
-        sessions.prune_operations();
+        at_boundary([this] { sessions.prune_operations(); });
         next_operation_cleanup = now + std::chrono::seconds(10);
       }
       schedule_cpu();
@@ -184,6 +227,11 @@ struct Host {
         return;
       }
       if (!manual_clock) {
+        if (pipeline_enabled) {
+          sessions.phases = {};
+          launch_simulation(deadline);
+          return;
+        }
         loop_timings.record_dispatch(std::chrono::steady_clock::now(), deadline);
         advance_world(1);
       } else {
@@ -197,6 +245,88 @@ struct Host {
       schedule_world(std::max(next, now));
     });
   }
+  void publish_world_tick(const florr::app::PublishOptions& options = {}) {
+    const auto publish_start = std::chrono::steady_clock::now();
+    std::vector<std::shared_ptr<Connection>> publishers;
+    std::vector<florr::app::Publication> batch;
+    for (const auto& connection : connections) {
+      if (!connection->upgraded || connection->latency || connection->stopped ||
+          connection->closing || !connection->app.publishes()) {
+        continue;
+      }
+      publishers.push_back(connection);
+      batch.push_back({&connection->app});
+    }
+    sessions.publish(batch, options);
+    const auto delivery_start = std::chrono::steady_clock::now();
+    for (std::size_t i = 0; i < batch.size(); ++i) {
+      const auto& connection = publishers[i];
+      try {
+        if (batch[i].error) {
+          std::rethrow_exception(batch[i].error);
+        }
+        connection->deliver(std::move(batch[i].result));
+      } catch (const std::exception&) {
+        ++projection_failures;
+        connection->deliver({{}, true, "World projection failed"});
+      }
+    }
+    const auto publish_end = std::chrono::steady_clock::now();
+    publish_timings.record(publish_end - publish_start, publish_end);
+    profile_read_timings.record(sessions.phases.profile_read, publish_end);
+    world_projection_timings.record(sessions.phases.world_projection, publish_end);
+    delivery_timings.record(publish_end - delivery_start, publish_end);
+    aoi_timings.record(sessions.phases.aoi, publish_end);
+    encoding_timings.record(sessions.phases.encoding, publish_end);
+    freeze_timings.record(sessions.phases.freeze, publish_end);
+    snapshot_release_timings.record(sessions.phases.snapshot_release, publish_end);
+    control_timings.record(sessions.phases.publish_control, publish_end);
+  }
+  void launch_simulation(asio::steady_timer::time_point deadline) {
+    if (finishing) return;
+    sessions.prepare_squads();
+    simulation_deadline = deadline;
+    const auto generation = ++simulation_generation;
+    router.start_step(static_cast<double>(intervals.simulation_step) / 1e9,
+                      [this, generation] {
+                        asio::post(io, [this, generation] { simulation_ready(generation); });
+                      }, deadline);
+  }
+  void simulation_ready(std::uint64_t generation) {
+    if (finishing || generation != simulation_generation || !router.stepping()) return;
+    if (!router.poll_step()) return;
+    const auto timing = router.last_step();
+    const auto tick_end = std::chrono::steady_clock::now();
+    const auto completed_deadline = simulation_deadline;
+    loop_timings.record_dispatch(timing.started, completed_deadline);
+    tick_timings.record(tick_end - timing.started, tick_end);
+    database_timings.record(sessions.phases.database, tick_end);
+    callback_wait_timings.record(timing.callback_wait, tick_end);
+    // Receipts, authority handoffs, admin requests and disconnects see one
+    // completed simulation. In particular, no old receipt is reinterpreted by
+    // a newly committed destination baseline while projection is in flight.
+    drain_boundary();
+    publish_elapsed += intervals.simulation_step;
+    const auto next_deadline = completed_deadline +
+                               std::chrono::nanoseconds(intervals.simulation_step);
+    bool launched{};
+    if (publish_elapsed >= intervals.publish) {
+      publish_elapsed %= intervals.publish;
+      publish_world_tick({true, [this, next_deadline, &launched] {
+        if (!manual_clock && !finishing) {
+          launch_simulation(std::max(next_deadline, std::chrono::steady_clock::now()));
+          launched = true;
+        }
+      }});
+    }
+    loop_timings.record_cycle(timing.started, std::chrono::steady_clock::now());
+    sessions.phases = {};
+    if (!launched) {
+      const auto next = std::max(next_deadline, std::chrono::steady_clock::now());
+      if (manual_clock) schedule_world(next);
+      else launch_simulation(next);
+    }
+  }
   void advance_world(std::size_t steps) {
     for (std::size_t step = 0; step < steps; ++step) {
       const auto tick_start = std::chrono::steady_clock::now();
@@ -207,43 +337,10 @@ struct Host {
       tick_timings.record(tick_end - tick_start, tick_end);
       database_timings.record(sessions.phases.database, tick_end);
       publish_elapsed += intervals.simulation_step;
-      if (publish_elapsed < intervals.publish) {
-        loop_timings.record_cycle(tick_start, std::chrono::steady_clock::now());
-        continue;
+      if (publish_elapsed >= intervals.publish) {
+        publish_elapsed %= intervals.publish;
+        publish_world_tick();
       }
-      publish_elapsed %= intervals.publish;
-      const auto publish_start = std::chrono::steady_clock::now();
-      std::vector<std::shared_ptr<Connection>> publishers;
-      std::vector<florr::app::Publication> batch;
-      for (const auto& connection : connections) {
-        if (!connection->upgraded || connection->latency || connection->stopped ||
-            connection->closing || !connection->app.publishes()) {
-          continue;
-        }
-        publishers.push_back(connection);
-        batch.push_back({&connection->app});
-      }
-      sessions.publish(batch);
-      const auto delivery_start = std::chrono::steady_clock::now();
-      for (std::size_t i = 0; i < batch.size(); ++i) {
-        const auto& connection = publishers[i];
-        try {
-          if (batch[i].error) {
-            std::rethrow_exception(batch[i].error);
-          }
-          connection->deliver(std::move(batch[i].result));
-        } catch (const std::exception&) {
-          ++projection_failures;
-          connection->deliver({{}, true, "World projection failed"});
-        }
-      }
-      const auto publish_end = std::chrono::steady_clock::now();
-      publish_timings.record(publish_end - publish_start, publish_end);
-      profile_read_timings.record(sessions.phases.profile_read, publish_end);
-      world_projection_timings.record(sessions.phases.world_projection, publish_end);
-      delivery_timings.record(publish_end - delivery_start, publish_end);
-      aoi_timings.record(sessions.phases.aoi, publish_end);
-      encoding_timings.record(sessions.phases.encoding, publish_end);
       loop_timings.record_cycle(tick_start, std::chrono::steady_clock::now());
     }
   }
@@ -529,118 +626,134 @@ void Connection::start() {
           });
           return;
         }
-        const std::string_view method = request.method_string();
-        const std::string_view target = request.target();
-        const std::string_view authorization = request[http::field::authorization];
-        const std::string_view type = request[http::field::content_type];
-        const auto path = florr::net::route_path(target);
-        if (path == "/world/mobs" || path.starts_with("/world/mobs/")) {
-          try {
-            auto result = method == "GET"
-                              ? florr::net::public_mobs(path, self->host.sessions,
-                                                       *self->host.startup.content)
-                              : florr::net::error(405, "method-not-allowed");
-            self->respond(result.status, std::move(result.body));
-          } catch (const std::exception&) {
-            self->respond(503, "{\"error\":\"mobs-unavailable\"}");
-          }
-          return;
-        }
-        if (path == "/world/unique") {
-          try {
-            auto result = method == "GET"
-                              ? florr::net::unique_list(authorization, self->host.guests,
-                                                        self->host.sessions, *self->host.startup.content)
-                              : florr::net::error(405, "method-not-allowed");
-            self->respond(result.status, std::move(result.body));
-          } catch (const std::exception&) {
-            self->respond(503, "{\"error\":\"unique-unavailable\"}");
-          }
-          return;
-        }
-        if (florr::net::is_bug_route(target)) {
-          try {
-            auto result =
-                florr::net::handle_bug_request(method, target, authorization, type, request.body(),
-                                               self->host.guests, *self->host.startup.content);
-            self->respond(result.status, std::move(result.body));
-          } catch (const std::exception&) {
-            self->respond(503, "{\"error\":\"bugs-unavailable\"}");
-          }
-          return;
-        }
-        if (florr::net::is_admin_route(target)) {
-          try {
-            auto result = florr::net::handle_admin_request(
-                method, target, authorization, type, request.body(), self->host.guests,
-                self->host.sessions, *self->host.startup.content, [&host = self->host] {
-                  const auto now = std::chrono::steady_clock::now();
-                  const auto step = std::chrono::nanoseconds(host.intervals.simulation_step);
-                  const auto publish = std::chrono::nanoseconds(host.intervals.publish);
-                  florr::app::PhaseSummary phases{
-                      host.database_timings.summarize(step, now),
-                      host.aoi_timings.summarize(publish, now),
-                      host.encoding_timings.summarize(publish, now),
-                      {},
-                      host.profile_read_timings.summarize(publish, now),
-                      host.world_projection_timings.summarize(publish, now),
-                      host.delivery_timings.summarize(publish, now)};
-                  for (const auto& [route, timing] : host.router.map_timings()) {
-                    phases.maps.emplace(route, timing.summarize(step, now));
-                  }
-                  return florr::app::performance_record(
-                      {host.router.simulation_threads(), host.router.worker_threads(),
-                       host.cpu_usage.usage()},
-                      host.tick_timings.summarize(step, now),
-                      host.publish_timings.summarize(publish, now),
-                      host.loop_timings.summarize(step, now), phases);
-                });
-            self->respond(result.status, std::move(result.body));
-          } catch (const std::exception&) {
-            self->respond(503, "{\"error\":\"admin-unavailable\"}");
-          }
-          return;
-        }
-        if (florr::net::is_account_route(target)) {
-          if (self->host.account_requests >= 8) {
-            self->respond(429, "{\"error\":\"too-many-requests\"}");
-            return;
-          }
-          ++self->host.account_requests;
-          // Password derivation must never block world simulation or socket I/O.
-          asio::post(self->host.account_workers, [self, method, target, type]() {
-            florr::net::AccountResponse result;
-            try {
-              result = florr::net::handle_account_request(method, target, type,
-                                                          self->request.body(), self->host.guests);
-            } catch (const std::exception&) {
-              result = {503, "{\"error\":\"account-unavailable\"}"};
-            }
-            asio::post(self->host.io, [self, result = std::move(result)]() mutable {
-              --self->host.account_requests;
-              if (!self->stopped) {
-                self->respond(result.status, std::move(result.body));
-              }
-            });
-          });
-          return;
-        }
-        unsigned status = 404;
-        std::string body = "{\"error\":\"Unknown local World route\"}";
-        if (request.target() == "/world/health" && request.method() == http::verb::get) {
-          status = 200;
-          body =
-              florr::app::health_record(self->host.startup, {self->host.router.simulation_threads(),
-                                                             self->host.router.worker_threads(),
-                                                             self->host.cpu_usage.usage()});
-        }
-        const auto dev = florr::net::handle_dev_request({method, target}, self->host.dev);
-        if (dev.handled) {
-          status = dev.status;
-          body = dev.body;
-        }
-        self->respond(status, std::move(body));
+        self->host.at_boundary([self] {
+          if (!self->stopped) self->dispatch_request();
+        });
       });
+}
+void Connection::dispatch_request() {
+  const auto self = shared_from_this();
+  auto& request = self->request;
+  const std::string_view method = request.method_string();
+  const std::string_view target = request.target();
+  const std::string_view authorization = request[http::field::authorization];
+  const std::string_view type = request[http::field::content_type];
+  const auto path = florr::net::route_path(target);
+  if (path == "/world/mobs" || path.starts_with("/world/mobs/")) {
+    try {
+      auto result = method == "GET"
+                        ? florr::net::public_mobs(path, self->host.sessions,
+                                                 *self->host.startup.content)
+                        : florr::net::error(405, "method-not-allowed");
+      self->respond(result.status, std::move(result.body));
+    } catch (const std::exception&) {
+      self->respond(503, "{\"error\":\"mobs-unavailable\"}");
+    }
+    return;
+  }
+  if (path == "/world/unique") {
+    try {
+      auto result = method == "GET"
+                        ? florr::net::unique_list(authorization, self->host.guests,
+                                                  self->host.sessions, *self->host.startup.content)
+                        : florr::net::error(405, "method-not-allowed");
+      self->respond(result.status, std::move(result.body));
+    } catch (const std::exception&) {
+      self->respond(503, "{\"error\":\"unique-unavailable\"}");
+    }
+    return;
+  }
+  if (florr::net::is_bug_route(target)) {
+    try {
+      auto result =
+          florr::net::handle_bug_request(method, target, authorization, type, request.body(),
+                                         self->host.guests, *self->host.startup.content);
+      self->respond(result.status, std::move(result.body));
+    } catch (const std::exception&) {
+      self->respond(503, "{\"error\":\"bugs-unavailable\"}");
+    }
+    return;
+  }
+  if (florr::net::is_admin_route(target)) {
+    try {
+      auto result = florr::net::handle_admin_request(
+          method, target, authorization, type, request.body(), self->host.guests,
+          self->host.sessions, *self->host.startup.content, [&host = self->host] {
+            const auto now = std::chrono::steady_clock::now();
+            const auto step = std::chrono::nanoseconds(host.intervals.simulation_step);
+            const auto publish = std::chrono::nanoseconds(host.intervals.publish);
+            florr::app::PhaseSummary phases{
+                host.database_timings.summarize(step, now),
+                host.aoi_timings.summarize(publish, now),
+                host.encoding_timings.summarize(publish, now),
+                {},
+                host.profile_read_timings.summarize(publish, now),
+                host.world_projection_timings.summarize(publish, now),
+                host.delivery_timings.summarize(publish, now)};
+            for (const auto& [route, timing] : host.router.map_timings()) {
+              phases.maps.emplace(route, timing.summarize(step, now));
+            }
+            phases.publish_control = host.control_timings.summarize(publish, now);
+            phases.freeze = host.freeze_timings.summarize(publish, now);
+            phases.snapshot_release = host.snapshot_release_timings.summarize(publish, now);
+            phases.callback_wait = host.callback_wait_timings.summarize(step, now);
+            phases.boundary_wait = host.boundary_wait_timings.summarize(step, now);
+            phases.snapshot_worlds = host.sessions.snapshot_storage.worlds;
+            phases.snapshot_entities = host.sessions.snapshot_storage.entities;
+            phases.snapshot_bytes = host.sessions.snapshot_storage.bytes;
+            phases.boundary_queue_peak = host.boundary_queue_peak;
+            return florr::app::performance_record(
+                {host.router.simulation_threads(), host.router.worker_threads(),
+                 host.cpu_usage.usage(), host.pipeline_enabled && !host.manual_clock},
+                host.tick_timings.summarize(step, now),
+                host.publish_timings.summarize(publish, now),
+                host.loop_timings.summarize(step, now), phases);
+          });
+      self->respond(result.status, std::move(result.body));
+    } catch (const std::exception&) {
+      self->respond(503, "{\"error\":\"admin-unavailable\"}");
+    }
+    return;
+  }
+  if (florr::net::is_account_route(target)) {
+    if (self->host.account_requests >= 8) {
+      self->respond(429, "{\"error\":\"too-many-requests\"}");
+      return;
+    }
+    ++self->host.account_requests;
+    // Password derivation must never block world simulation or socket I/O.
+    asio::post(self->host.account_workers, [self, method, target, type]() {
+      florr::net::AccountResponse result;
+      try {
+        result = florr::net::handle_account_request(method, target, type,
+                                                    self->request.body(), self->host.guests);
+      } catch (const std::exception&) {
+        result = {503, "{\"error\":\"account-unavailable\"}"};
+      }
+      asio::post(self->host.io, [self, result = std::move(result)]() mutable {
+        --self->host.account_requests;
+        if (!self->stopped) {
+          self->respond(result.status, std::move(result.body));
+        }
+      });
+    });
+    return;
+  }
+  unsigned status = 404;
+  std::string body = "{\"error\":\"Unknown local World route\"}";
+  if (request.target() == "/world/health" && request.method() == http::verb::get) {
+    status = 200;
+    body =
+        florr::app::health_record(self->host.startup, {self->host.router.simulation_threads(),
+                                                       self->host.router.worker_threads(),
+                                                       self->host.cpu_usage.usage()});
+  }
+  const auto dev = florr::net::handle_dev_request({method, target}, self->host.dev);
+  if (dev.handled) {
+    status = dev.status;
+    body = dev.body;
+  }
+  self->respond(status, std::move(body));
 }
 void Connection::respond(unsigned status, std::string body) {
   auto response =
@@ -677,11 +790,16 @@ void Connection::read() {
         self->deliver({{}, true, "Unsupported latency probe"});
       }
     } else {
-      self->deliver(self->app.receive(bytes));
+      // One buffered read per connection bounds deferred input while the
+      // simulation owns authority. The next read starts after application.
+      self->host.at_boundary([self, bytes = std::move(bytes)] {
+        if (self->stopped || self->closing) return;
+        self->deliver(self->app.receive(bytes));
+        if (!self->stopped && !self->closing) self->read();
+      });
+      return;
     }
-    if (!self->stopped && !self->closing) {
-      self->read();
-    }
+    if (!self->stopped && !self->closing) self->read();
   });
 }
 void Connection::schedule() {
@@ -798,7 +916,7 @@ void Connection::stop() {
   stopped = true;
   timer.cancel();
   write_deadline.cancel();
-  app.disconnect();
+  host.at_boundary([self = shared_from_this()] { self->app.disconnect(); });
   beast::error_code ignored;
   beast::get_lowest_layer(ws).socket().shutdown(tcp::socket::shutdown_both, ignored);
   beast::get_lowest_layer(ws).socket().close(ignored);
@@ -819,6 +937,7 @@ int main(int argc, char** argv) {
     std::size_t world_threads{};
     std::optional<std::int64_t> tick_ms, publish_ms;
     bool manual_clock{};
+    bool pipeline = true;
     std::int64_t publish_elapsed{};
     std::uint64_t queue_overflows{}, projection_failures{};
     std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
@@ -847,6 +966,12 @@ int main(int argc, char** argv) {
           throw std::runtime_error(argument + " must be a whole millisecond value in 1..86400000");
         }
         (argument == "--tick-ms" ? tick_ms : publish_ms) = parsed;
+      } else if (argument == "--tick-publish-pipeline") {
+        const std::string value = argv[++i];
+        if (value != "on" && value != "off") {
+          throw std::runtime_error("Tick/publish pipeline must be on or off");
+        }
+        pipeline = value == "on";
       } else if (argument == "--world-threads") {
         const std::string value = argv[++i];
         std::size_t end{};
@@ -880,7 +1005,7 @@ int main(int argc, char** argv) {
     }
     std::cout << florr::app::startup_record(identity) << std::endl;
     Host host(address, static_cast<unsigned short>(port), database, origin, identity,
-              world_threads);
+              world_threads, pipeline);
     asio::signal_set signals(host.io, SIGINT, SIGTERM);
     signals.async_wait([&host](beast::error_code, int) { host.io.stop(); });
     host.accept();
@@ -889,7 +1014,8 @@ int main(int argc, char** argv) {
               << "\",\"port\":" << host.listener.local_endpoint().port() << ",\"build\":\""
               << identity.client.build << "\",\"revision\":\""
               << florr::catalog::build_info().revision
-              << "\",\"worldThreads\":" << host.router.simulation_threads() << "}" << std::endl;
+              << "\",\"worldThreads\":" << host.router.simulation_threads() << ",\"tickPublishPipeline\":"
+              << (pipeline ? "true" : "false") << "}" << std::endl;
     host.io.run();
     host.finish();
   } catch (const std::exception& error) {

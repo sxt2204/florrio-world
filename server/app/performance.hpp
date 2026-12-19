@@ -39,7 +39,8 @@ class TimingWindow {
 // Overlapping worker durations can add up to more than publish wall time.
 struct PhaseDurations {
   using Duration = TimingWindow::Clock::duration;
-  Duration database{}, aoi{}, encoding{}, profile_read{}, world_projection{};
+  Duration database{}, aoi{}, encoding{}, profile_read{}, world_projection{}, publish_control{}, freeze{},
+      snapshot_release{};
 };
 
 struct PhaseTimer {
@@ -52,6 +53,8 @@ struct PhaseSummary {
   TimingSummary database, aoi, encoding;
   std::map<std::string, TimingSummary> maps;
   TimingSummary profile_read, world_projection, delivery;
+  TimingSummary publish_control, freeze, callback_wait, boundary_wait, snapshot_release;
+  std::size_t snapshot_worlds{}, snapshot_entities{}, snapshot_bytes{}, boundary_queue_peak{};
 };
 
 struct LoopTimingSummary {
