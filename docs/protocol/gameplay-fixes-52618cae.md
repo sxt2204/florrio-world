@@ -34,7 +34,7 @@
 ## 回归入口
 
 - `tests/native/gameplay_fixes_test.cpp`：吸附、Poo、Moon、密道、Second Chance、Privet、Chip、Card、Nazar、Lightning、三种 Egg、Crown 与 Mummy/Totem。
-- `tests/native/social_rewards_test.cpp`：贡献门槛、前 4 / 15 名、同世界队伍、死亡和离线资格、独立掉落与 XP。
+- `tests/native/social_rewards_test.cpp`：贡献门槛、前 4 / Super、Unique 前 15 / Eternal 不限名次、同世界队伍、死亡和离线资格、独立掉落与 XP。
 - `tests/native/world_session_test.cpp`：伤害归属、花形怪名牌、Pharaoh 实际击杀、图鉴/XP 持久化与重启恢复。
 - `tests/native/session_test.cpp`：Card 句柄花色跨代际回收、重复删除和跳过槽位的再利用。
 - `tests/native/catalog_test.cpp`：Unique 继承及显式覆盖。

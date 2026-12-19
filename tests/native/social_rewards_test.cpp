@@ -143,7 +143,8 @@ void qualifying_damage_and_nonattacking_member() {
           "Duplicate or overlapping squad qualification repeated a recipient");
 }
 void rarity_thresholds_and_rank_limits() {
-  for (const auto rarity : {w::Rarity::ultra, w::Rarity::super, w::Rarity::unique}) {
+  for (const auto rarity : {w::Rarity::ultra, w::Rarity::super, w::Rarity::eternal,
+                            w::Rarity::unique}) {
     Fixture threshold{1, 2, 3};
     threshold.squad({2, 3});
     const auto target = threshold.mob();
@@ -180,6 +181,24 @@ void rarity_thresholds_and_rank_limits() {
   for (std::uint64_t account = 1; account <= 15; ++account) expected.insert(account);
   require(high.rewarded() == expected && high.defeats.size() == expected.size(),
           "Super must take fifteen individual places, break ties consistently and share once");
+
+  Fixture eternal{};
+  for (std::uint64_t account = 1; account <= 17; ++account) {
+    eternal.world.enqueue_loadout(core::AccountId(account), {});
+    eternal.world.enqueue_join(core::AccountId(account), core::ConnectionId(account));
+  }
+  eternal.world.step(.05);
+  const auto eternal_boss = eternal.mob();
+  eternal.world.profile(eternal_boss)->rarity = w::Rarity::eternal;
+  for (std::uint64_t account = 1; account <= 17; ++account)
+    eternal.damage(account, eternal_boss, 1);
+  eternal.world.profile(eternal_boss)->health = 0;
+  eternal.world.step(.05);
+  std::set<std::uint64_t> all_contributors;
+  for (std::uint64_t account = 1; account <= 17; ++account) all_contributors.insert(account);
+  require(eternal.rewarded() == all_contributors &&
+              eternal.defeats.size() == all_contributors.size(),
+          "Eternal must reward every contributor meeting the threshold without a top-15 cap");
 }
 void current_active_world_members() {
   Fixture fixture{1, 2, 3, 4, 5};

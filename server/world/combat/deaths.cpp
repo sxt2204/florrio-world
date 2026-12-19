@@ -257,6 +257,9 @@ void WorldInstance::settle_deaths() {
     const auto mob = value->mob;
     const auto rarity = value->rarity;
     const bool high_rarity = rarity >= Rarity::super;
+    // Eternal rewards every contributor who meets the damage threshold; the
+    // other high rarities still cap individual qualifiers at fifteen.
+    const bool unlimited_places = rarity == Rarity::eternal;
     const std::size_t places = high_rarity ? 15 : 4;
     const double minimum_damage = value->max_health * (high_rarity ? 0.01 : 0.05);
     std::vector<std::pair<core::AccountId, double>> ranked;
@@ -287,8 +290,8 @@ void WorldInstance::settle_deaths() {
     }
     // Loot, gallery and XP share the same contribution ranking and squad
     // expansion, including dead or disconnected contributors.
-    const auto rank_winners = [places](auto& scores) {
-      const auto winners = std::min(places, scores.size());
+    const auto rank_winners = [places, unlimited_places](auto& scores) {
+      const auto winners = unlimited_places ? scores.size() : std::min(places, scores.size());
       std::partial_sort(scores.begin(), scores.begin() + static_cast<std::ptrdiff_t>(winners),
                         scores.end(), [](const auto& left, const auto& right) {
                           return left.second != right.second ? left.second > right.second
