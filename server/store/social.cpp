@@ -67,7 +67,7 @@ std::optional<Guild> read_guild(sqlite3* db, const std::string& id) {
   Statement members(db,
                     "SELECT p.account,p.name,p.experience FROM guild_members m "
                     "JOIN profiles p ON p.account=m.account WHERE m.guild_id=?1 "
-                    "ORDER BY (p.account=(SELECT leader FROM guilds WHERE id=?1)) DESC,p.account",
+                    "ORDER BY p.name COLLATE NOCASE,p.name,p.account",
                     id);
   while (members.step() == SQLITE_ROW) {
     result.members.push_back({column_text(members.value, 0), column_text(members.value, 1),

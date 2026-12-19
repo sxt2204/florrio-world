@@ -1,4 +1,5 @@
 #include "app/session.hpp"
+#include "app/world_projection.hpp"
 #include "core/hash.hpp"
 #include "wire/identity.hpp"
 #include "wire/protocol.hpp"
@@ -1461,6 +1462,29 @@ void banned_session(const std::filesystem::path& path) {
   require(reloaded.session.diagnostic().find("\"playing\":true") != std::string::npos,
           "Manual unban did not restore Ready");
 }
+void card_handles_survive_recycling() {
+  florr::app::LogicalSession state;
+  for (unsigned generation = 0; generation < 8; ++generation) {
+    std::array<std::uint32_t, 4> handles{};
+    for (std::uint8_t suit = 0; suit < 4; ++suit) {
+      handles[suit] = state.allocate_handle(suit);
+      require((((handles[suit] >> 15) ^ handles[suit]) & 3) == suit,
+              "Card's native handle must display the server's suit across generations");
+    }
+    require(state.allocated_handles.size() == 4,
+            "Choosing suits cannot alias live handles or allocate skipped candidates");
+    florr::app::recycle_wire_handles(state, handles);
+    const auto available = state.reusable_handles.size();
+    florr::app::recycle_wire_handles(state, handles);
+    require(state.allocated_handles.empty() && state.reusable_handles.size() == available,
+            "Repeated old deletions cannot recycle Card handles twice");
+  }
+  const auto available = state.reusable_handles.size();
+  std::set<std::uint32_t> allocated;
+  for (std::size_t index = 0; index < available; ++index) allocated.insert(state.allocate_handle());
+  require(allocated.size() == available && state.reusable_handles.empty(),
+          "Ordinary entities can use every handle skipped while selecting Card suits");
+}
 }  // namespace
 int main() {
   try {
@@ -1468,6 +1492,7 @@ int main() {
     florr::store::Guests guests(temporary.path / "guests.sqlite");
     florr::app::Sessions sessions(guests);
     request_boundaries();
+    card_handles_survive_recycling();
     swap_equipment_session(sessions);
     nickname_session(sessions, guests);
     talent_session(sessions, guests);

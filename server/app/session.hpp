@@ -185,12 +185,27 @@ struct LogicalSession {
   std::uint32_t next_handle{32772};
   std::vector<std::uint32_t> reusable_handles;
   std::set<std::uint32_t> allocated_handles;
-  std::uint32_t allocate_handle() {
+  std::uint32_t allocate_handle(std::optional<std::uint8_t> card_suit = {}) {
+    const auto matches = [&](std::uint32_t handle) {
+      // The original Card renderer hashes the native entity handle for its suit.
+      return !card_suit || (((handle >> 15) ^ handle) & 3u) == *card_suit;
+    };
     std::uint32_t handle;
-    if (!reusable_handles.empty()) {
-      handle = reusable_handles.back();
+    auto reusable = reusable_handles.end();
+    for (auto it = reusable_handles.end(); it != reusable_handles.begin();) {
+      if (matches(*--it)) {
+        reusable = it;
+        break;
+      }
+    }
+    if (reusable != reusable_handles.end()) {
+      handle = *reusable;
+      *reusable = reusable_handles.back();
       reusable_handles.pop_back();
     } else {
+      while (next_handle <= 65535 && !matches(next_handle)) {
+        reusable_handles.push_back(next_handle++);
+      }
       if (next_handle > 65535) throw std::runtime_error("Projection entity slots exhausted");
       handle = next_handle++;
     }

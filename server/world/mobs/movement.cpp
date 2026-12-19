@@ -762,6 +762,9 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
   }
   switch (behavior.pursuit) {
     case MobPursuit::none:
+      if (mob.mob == Mob::ant_baby && brain.summoner_kind == Mob::ant_egg && brain.provoked) {
+        approach(direction, behavior.mechanic("pursuitTurnRate", 0), distance / mob_dt);
+      }
       break;
     case MobPursuit::direct:
     case MobPursuit::phase: {

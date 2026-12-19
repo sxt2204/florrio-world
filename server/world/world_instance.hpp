@@ -397,6 +397,7 @@ class WorldInstance {
     bool entering_orbit{};
     bool disabled{};
     bool mimic{};
+    std::uint8_t card_suit{};
 
     void start_reload(double duration) {
       reload_duration = duration;

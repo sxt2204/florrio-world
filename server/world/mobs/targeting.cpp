@@ -219,17 +219,15 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
   };
   if (target && value.mechanic("retainTargetUntilDeath", 0) == 0 && !brain.attached.valid()) {
     const auto* candidate = profile(brain.target);
-    const double visibility = candidate && candidate->kind == EntityKind::player
-                                  ? player_stats(target->life).aggro_multiplier
-                                  : 1.0;
     const double target_radius =
         (candidate ? candidate->radius : 0) * value.mechanic("aggroIncludesTargetRadius", 0);
     const double distance = (target->position - body->position).length();
     // Jungle shooters have a wider range for retaining an existing lock
     // than for acquiring it. Their recorded exits follow distance, rather
     // than the generic six-second out-of-sight grace.
+    // Poo changes acquisition only; equipping it cannot shorten this range.
     const double retention =
-        (aggro_radius() * visibility + target_radius) * value.mechanic("aggroRetentionScale", 1);
+        (aggro_radius() + target_radius) * value.mechanic("aggroRetentionScale", 1);
     if (distance < retention) {
       brain.memory_until = elapsed_ + aggro_memory;
     } else if (aggro_memory <= 0 || elapsed_ >= brain.memory_until) {

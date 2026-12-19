@@ -156,8 +156,8 @@ reference/wiki/{en,zh}           证据（人工阅读，不做运行时依赖�
   复制完整属性、能力、成本与 Duplicator 数量。空槽、其他 Mimic 和 Corruption 不可复制。
   不可叠加花瓣同品质时实体优先，更高品质 Mimic 则禁用实体。
 * **Yin-Yang**：偶数顺时针、奇数逆时针的轨道方向已接线；层数与列数（1 + floor(count/2)）未做布局。
-* **Moon**：作为轨道锚点已实现（花瓣绕 Moon 而非花旋转，Moon 自身不旋转）。
-* **Card**：每次回充变成同稀有度的随机花瓣（`card-transform`）。
+* **Moon**：其他非穿戴花瓣绕 Moon 旋转；Moon 使用随品质增大的实体半径，参与身体及地图碰撞。Bubble / Magic Bubble 在存在 Moon 时只推动 Moon。
+* **Card**：初始黑桃，死亡后随机选择黑桃、梅花、红心或方块；生命和伤害读取原件的 `Health4` / `Damage4`，通过原生实体句柄选择对应花色。重新装备重置为黑桃。
 * **Glass**：在场上不掉血（`damage-blocked/glass`），只按回充消失。
 * **Sacrifice**：死亡时消耗花瓣，从当前区域刷怪池按权重召唤一只与花瓣同稀有度的怪（`sacrifice` 事件），
   池缺失时安全跳过；区域难度封禁（≤20）与"排除列表中怪物"未接线。

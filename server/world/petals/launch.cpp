@@ -240,6 +240,9 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
   if (behavior_value.summon_kind != Mob::none) {
     const bool continuous = slot.kind == Petal::stick || slot.kind == Petal::magic_stick;
     const bool magic = slot.kind == Petal::magic_stick;
+    // The native crown spawn payload explicitly names Mythic Mummy Beetles,
+    // including the Unique crown; its own tier does not select the summon tier.
+    const auto summon_rarity = slot.kind == Petal::pharaoh_crown ? Rarity::mythic : slot.rarity;
     if (continuous) {
       action.advance_orbit();
     }
@@ -269,8 +272,8 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
       const auto spawn_position =
           owner->position + core::Vec2{std::cos(angle), std::sin(angle)} * 60;
       const auto summoned =
-          spawn_mob_near(behavior_value.summon_kind, slot.rarity, spawn_position,
-                         summoned_mob_radius_scale(behavior_value.summon_kind, slot.rarity));
+          spawn_mob_near(behavior_value.summon_kind, summon_rarity, spawn_position,
+                         summoned_mob_radius_scale(behavior_value.summon_kind, summon_rarity));
       if (!summoned.valid()) {
         continue;
       }

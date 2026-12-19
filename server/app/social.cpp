@@ -846,29 +846,18 @@ LogicalSession::PendingProjection Sessions::project_social(
     value.tag = guild->tag;
     value.motd = guild->motd;
     value.leader = store::public_account_id(guild->leader);
-    struct Member {
-      const store::GuildMember* member;
-      std::shared_ptr<LogicalSession> player;
-      unsigned order;
-    };
-    std::vector<Member> members;
-    members.reserve(guild->members.size());
-    for (const auto& member : guild->members) {
-      auto player = online(member.account);
-      const unsigned order = member.account == guild->leader ? 0 : player ? 1 : 2;
-      members.push_back({&member, std::move(player), order});
-    }
-    std::stable_sort(members.begin(), members.end(),
-                     [](const auto& left, const auto& right) { return left.order < right.order; });
-    for (std::size_t index = 0; index < std::min(members.size(), wire::guild_capacity); ++index) {
-      const auto& member = *members[index].member;
-      const auto& player = members[index].player;
+    // Storage orders the complete roster by name, independently of role or presence.
+    for (std::size_t index = 0; index < std::min(guild->members.size(), wire::guild_capacity); ++index) {
+      const auto& member = guild->members[index];
+      const auto player = online(member.account);
+      const auto* member_world = player ? social_world(*player) : nullptr;
       value.member_names[index] = member.name;
       value.member_accounts[index] = store::public_account_id(member.account);
       value.member_ids[index] = social_id(member.account);
-      value.member_flags[index] = 1 | (member.account == guild->leader ? 2 : 0) | (player ? 4 | 32 : 0);
-      value.member_maps[index] = player && player->world
-                                    ? wire::map_resource_kind(player->world->map().map_id()) : 0;
+      value.member_flags[index] = 1 | (member.account == guild->leader ? 2 : 0) | (player ? 4 : 0) |
+                                  (member_world && member_world == state.world ? 32 : 0);
+      value.member_maps[index] = member_world
+                                    ? wire::map_resource_kind(member_world->map().map_id()) : 0;
       if (player && state.world &&
           std::binary_search(state.guild_accounts.begin(), state.guild_accounts.end(), player->account)) {
         if (const auto* flower = state.world->players().find_account(player->account)) {

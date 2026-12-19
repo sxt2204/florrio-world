@@ -12,7 +12,8 @@ inline unsigned natural_petal_copies(Petal kind, Rarity rarity, const PetalRarit
 }
 
 inline bool separate_orbit_copies(Petal kind, Rarity rarity, const PetalRarityRules* rules) {
-  return kind == Petal::light || kind == Petal::ant_egg || kind == Petal::pollen ||
+  return kind == Petal::light || kind == Petal::dandelion || kind == Petal::ant_egg ||
+         kind == Petal::pollen ||
          natural_petal_copies(kind, rarity, rules) == 1;
 }
 
@@ -40,7 +41,7 @@ struct WorldInstance::PetalPass {
   EntityQuery targets;
   std::vector<std::size_t> nearby_targets;
   std::optional<std::map<core::LifeId, std::size_t>> magic_summons;
-  std::map<core::LifeId, core::Vec2> orbit_centers;
+  std::map<core::LifeId, core::EntityId> orbit_anchors;
   std::map<core::LifeId, double> pending_burrows;
   std::map<core::LifeId, core::Vec2> bubble_impulses;
   std::vector<core::EntityId> radiation_sources;

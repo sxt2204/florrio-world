@@ -134,18 +134,10 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt, const TickTasks& 
         cog_advances[slot.owner_life] = std::floor(slot.ability_timer) - before;
       }
     }
-    if (slot.kind != Petal::moon) {
-      continue;
-    }
-    const auto* moon = store_.find(slot.entity);
-    if (moon != nullptr) {
-      pass.orbit_centers[slot.owner_life] = moon->position;
-    }
   }
 
   pass.active_petals.reserve(petal_slots_.size());
   // Finish shell breaks and reloads before deriving the shared orbit layout.
-  bool transformed = false;
   for (std::size_t i = 0; i < petal_slots_.size(); ++i) {
     auto& slot = petal_slots_[i];
     if (slot.kind == Petal::none) {
@@ -156,9 +148,7 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt, const TickTasks& 
     if (!player || !owner || player->phase != sim::PlayerPhase::alive) {
       continue;
     }
-    // Card can change which non-stackable copy wins for later slots.
-    if (!(transformed ? petal_enabled(slot) : enabled[i]) ||
-        petals_disabled(slot.owner_life, slot.kind)) {
+    if (!enabled[i] || petals_disabled(slot.owner_life, slot.kind)) {
       disable_slot(slot);
       continue;
     }
@@ -235,39 +225,6 @@ void WorldInstance::prepare_petals(PetalPass& pass, double dt, const TickTasks& 
       slot.reload_remaining = std::max(0.0, slot.reload_remaining - dt);
       if (slot.reload_remaining > 1e-9) {
         continue;
-      }
-      if (slot.kind == Petal::card) {
-        // Card becomes a random petal of its own rarity each cycle.
-        std::vector<const PetalDefinition*> pool;
-        for (const auto& candidate : catalog_->petals()) {
-          if (candidate.kind == Petal::card || candidate.kind == Petal::mimic ||
-              candidate.kind == Petal::corruption || candidate.kind == Petal::none) {
-            continue;
-          }
-          if (!candidate.rarities[slot.rarity]) {
-            continue;
-          }
-          pool.push_back(&candidate);
-        }
-        if (!pool.empty()) {
-          const auto index = static_cast<std::size_t>(rng_.unit(core::RngStream::effects) *
-                                                      static_cast<double>(pool.size()));
-          const auto& chosen = *pool[std::min(index, pool.size() - 1)];
-          const auto& rules = *chosen.rarities[slot.rarity];
-          slot.kind = chosen.kind;
-          transformed = true;
-          slot.name = chosen.name;
-          slot.effect = chosen.effect;
-          slot.behavior = &petal_behavior(chosen.kind);
-          slot.radius = chosen.simulation_radius;
-          slot.health = rules.health.value_or(1.0);
-          slot.damage = rules.damage.value_or(0.0);
-          slot.heal = rules.heal.value_or(0.0);
-          slot.activation_seconds = rules.activation_seconds.value_or(0.0);
-          slot.reload_seconds = rules.reload_seconds.value_or(0.0);
-          record("card-transform", slot.entity, slot.owner_life, owner->position, 0,
-                 std::string(petal_sid(chosen.kind)));
-        }
       }
       const auto entity = materialize_petal(slot);
       if (entity.valid()) {

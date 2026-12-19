@@ -520,9 +520,6 @@ def build_catalog() -> dict[str, Any]:
         for rarity, raw_rarity in enumerate(record["rarities"]):
             if not isinstance(raw_rarity, dict):
                 raise SystemExit(f"mob {sid} rarity {rarity} is not an object")
-            # Unique Sandstorms use Eternal parameters when the client delta is empty.
-            if sid == "sandstorm" and rarity == 9 and not raw_rarity:
-                raw_rarity = record["rarities"][8]
             entry: dict[str, Any] = {
                 "rarity": rarity,
                 "status": "exported" if raw_rarity else "empty",

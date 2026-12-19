@@ -132,7 +132,8 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       value->map_pickup,
       value->assembler_recipe,
       value->npc_equipment,
-      player ? static_cast<float>(player_stats(body->life).reload_multiplier / talent.reload) : 1};
+      player ? static_cast<float>(player_stats(body->life).reload_multiplier / talent.reload) : 1,
+      value->card_suit};
 }
 
 std::vector<PetalStateView> WorldInstance::petal_states() const {

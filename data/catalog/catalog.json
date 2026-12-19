@@ -42587,37 +42587,8 @@
         },
         {
           "rarity": 9,
-          "status": "exported",
-          "raw": {
-            "tooltip": [
-              [
-                "Mob/Attribute/Health",
-                1968300032
-              ],
-              [
-                "Mob/Attribute/Damage",
-                262440
-              ],
-              [
-                "Mob/Attribute/Armor",
-                583
-              ]
-            ]
-          },
-          "derived": {
-            "health": 1968300032,
-            "damage": 262440,
-            "armor": 583,
-            "attributes": {
-              "health": 1968300032,
-              "damage": 262440,
-              "armor": 583
-            },
-            "body": {
-              "health": 1968300032,
-              "contact_damage": 262440
-            }
-          }
+          "status": "empty",
+          "raw": {}
         }
       ]
     },

@@ -49,14 +49,17 @@ try {
   await page.mouse.click(640, 397);
   await until(scene, s => Boolean(s.labels.Ready), 'Ready before seeding equipment');
   const identity = await page.evaluate(() => localStorage.cp6_player_id);
-  execFileSync('python3', ['-c',
+  const seed = equipment => execFileSync('python3', ['-c',
     'import sqlite3,sys\n' +
+    'import json\n' +
+    'equipment=json.loads(sys.argv[3])\n' +
     'with sqlite3.connect(sys.argv[1]) as db:\n' +
     ' db.execute("DELETE FROM equipment WHERE account=?",(sys.argv[2],))\n' +
-    ' db.executemany("INSERT INTO equipment(account,slot,type,rarity) VALUES(?,?,?,?)",[(sys.argv[2],i,t,r) for i,(t,r) in enumerate([(17,2),(37,0),(43,4),(72,0),(1,0)])])\n' +
-    ' db.executemany("INSERT INTO inventory(account,type,rarity,count) VALUES(?,?,?,1) ON CONFLICT(account,type,rarity) DO UPDATE SET count=MAX(count,1)",[(sys.argv[2],t,r) for t,r in [(17,2),(37,0),(43,4),(72,0),(1,0)]])\n' +
+    ' db.executemany("INSERT INTO equipment(account,slot,type,rarity) VALUES(?,?,?,?)",[(sys.argv[2],i,t,r) for i,(t,r) in enumerate(equipment)])\n' +
+    ' db.executemany("INSERT INTO inventory(account,type,rarity,count) VALUES(?,?,?,1) ON CONFLICT(account,type,rarity) DO UPDATE SET count=MAX(count,1)",[(sys.argv[2],t,r) for t,r in equipment])\n' +
     ' db.execute("UPDATE profiles SET version=version+1 WHERE account=?",(sys.argv[2],))',
-    database, identity]);
+    database, identity, JSON.stringify(equipment)]);
+  seed([[17, 2], [37, 0], [43, 4], [72, 0], [1, 0]]);
   await page.reload();
   await enter();
   const expected = 4 | 8 | 16 | 256;
@@ -137,6 +140,13 @@ try {
     'death retains native decorations after removing orbiting petals'));
   await until(scene, s => Boolean(s.labels.Continue), 'native Continue after death');
   await page.screenshot({ path: path.join(output, 'dead-decorations.png') });
+  seed([[87, 0], [53, 0], [76, 0]]);
+  await page.reload();
+  await enter();
+  samples.push(await until(read,
+    s => s.appearance.includes(1024 | 128) && s.petals.length === 1 && s.petals[0] === 76,
+    'native Magic Eye eyes, orange Relic body and Card sprite'));
+  await page.screenshot({ path: path.join(output, 'magic-eye-relic-card.png') });
   assert.deepEqual(observed.errors, []);
   assert.deepEqual(await page.evaluate(() => window.__worldProbe.events.filter(e => ['error', 'rejection'].includes(e.event))), []);
   await writeFile(path.join(output, 'report.json'), JSON.stringify({ result: 'pass', samples }, null, 2));

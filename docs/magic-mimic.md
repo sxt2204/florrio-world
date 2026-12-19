@@ -15,7 +15,7 @@
 | Magic Cotton | 无可碰撞耐久，吸收伤害不破坏；Common 每点法力抵消 0.5 伤害，随品质乘 1.5。余额不足时透出余伤，与 Cotton / Lotus 按槽从左到右结算，Sponge 先延期再偿付。 |
 | Magic Eye | 攻击时花费当前法力的一半，乘导出 `lightning_per_mana`，最多命中 7 个目标；无目标不扣蓝，使用导出 1 秒激活间隔。 |
 | Magic Stick | 每 0.5 秒尝试生成一只友方 Sandstorm，成功后按单只成本扣蓝；Common 20，召唤物 30 生命/伤害，各品质乘 3，寿命 20 秒。 |
-| Magic Bubble | 生成支付 Common 5；无碰撞、不可叠加，防御时沿实际移动方向推动花和 Moon。 |
+| Magic Bubble | 生成支付 Common 5；无碰撞、不可叠加，防御时沿实际移动方向推动花；存在 Moon 时改为只推动 Moon。 |
 
 主要 wiki 页面为 `Mana_Orb.md`、`Blueberries.md`、`*_ -_Magic.md` 对应页面及 `Mimic.md`。
 Magic Stick 英文上限为 15，中文为 10，按优先级采用英文。英文没有明确上限属于单个花瓣还是玩家，

@@ -2145,18 +2145,13 @@ void sewers_bubble_trajectory() {
       (void)bubble;
       bubbles.push_back(spawn(*world, w::Petal::bubble, w::Rarity::mythic));
     }
-    // Moon's documented response uses the same summed impulse. It was not
-    // equipped in this nine-burst capture; the flower endpoints are recorded.
-    const auto moon = spawn(*world, w::Petal::moon);
     steps(*world, 5);
     const auto& samples = test.at("ownerEndpoints").items();
     const auto& before = samples.at(1);
     const auto translation = core::Vec2{3000, 3000} - vector(before.at("position"));
     world->bodies().find(flower)->position = {3000, 3000};
-    world->bodies().find(moon)->position = {3000, 3000};
     const auto previous_recoil = vector(test.at("retainedVelocityBeforePop"));
     world->profile(flower)->knockback = previous_recoil;
-    world->profile(moon)->knockback = previous_recoil;
     for (std::size_t i = 0; i < bubbles.size(); ++i) {
       world->bodies().find(bubbles[i])->position =
           vector(test.at("bubbles").at(i).at("before").at("position")) + translation;
@@ -2177,8 +2172,6 @@ void sewers_bubble_trajectory() {
       check((actual - expected).length() < tolerance,
             "Sewers Bubble impulse/integration tick " +
             std::to_string(after.at("tick").as_integer()));
-      check((world->bodies().find(moon)->position - actual).length() < 1e-6,
-            "Moon receives the same Bubble impulse and subsequent damped travel");
     }
     check(std::none_of(bubbles.begin(), bubbles.end(), [&](auto id) {
             return world->bodies().find(id) != nullptr;

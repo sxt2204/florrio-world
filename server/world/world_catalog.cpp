@@ -138,6 +138,20 @@ PetalRarityRules parse_petal_rarity(const core::JsonValue& object, Rarity expect
     throw core::JsonError("Catalog derived rarity payload must be an object");
   }
   read_derived_stats(*derived, rules);
+  if (const auto* attributes = derived->find("attributes")) {
+    const auto suits = [&](std::string_view name) -> std::optional<std::array<double, 4>> {
+      const auto* values = attributes->find(name);
+      if (!values) return std::nullopt;
+      if (!values->is_array() || values->size() != 4) {
+        throw core::JsonError("Card suit stats must have four values");
+      }
+      std::array<double, 4> result{};
+      for (std::size_t i = 0; i < result.size(); ++i) result[i] = values->at(i).as_number();
+      return result;
+    };
+    rules.health4 = suits("health4");
+    rules.damage4 = suits("damage4");
+  }
   rules.heal = optional_number(*derived, "heal");
   rules.heal_per_second = optional_number(*derived, "healPerSecond");
   rules.duration_seconds = optional_number(*derived, "durationSeconds");
@@ -402,6 +416,8 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
         if (raw && !raw->find("tooltip")) {
           parsed.health = previous_tooltip.health;
           parsed.damage = previous_tooltip.damage;
+          parsed.health4 = previous_tooltip.health4;
+          parsed.damage4 = previous_tooltip.damage4;
           parsed.heal = previous_tooltip.heal;
           parsed.heal_per_second = previous_tooltip.heal_per_second;
           parsed.duration_seconds = previous_tooltip.duration_seconds;
@@ -527,7 +543,20 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
     }
     for (const auto& identity : rarity_registry) {
       auto parsed = parse_mob_rarity(rarities.at(identity.client_id), identity.kind);
-      if (parsed.exported) {
+      const auto& eternal = mob.rarities[Rarity::eternal];
+      const bool inherited_unique = identity.kind == Rarity::unique && eternal.has_value();
+      if (inherited_unique) {
+        if (!parsed.health) parsed.health = eternal->health;
+        if (!parsed.health_min) parsed.health_min = eternal->health_min;
+        if (!parsed.health_max) parsed.health_max = eternal->health_max;
+        if (!parsed.damage) parsed.damage = eternal->damage;
+        if (!parsed.armor) parsed.armor = eternal->armor;
+        if (!parsed.exp) parsed.exp = eternal->exp;
+        for (const auto& [key, value] : eternal->attributes) {
+          parsed.attributes.try_emplace(key, value);
+        }
+      }
+      if (parsed.exported || inherited_unique) {
         mob.rarities[identity.kind] = std::move(parsed);
       }
     }

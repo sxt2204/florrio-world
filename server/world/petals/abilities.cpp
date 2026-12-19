@@ -197,9 +197,14 @@ void WorldInstance::apply_ability(PetalAction& action) {
       // opposing Bubbles cancel and slot order cannot change the direction.
       const bool bubble = slot.kind == Petal::bubble || slot.kind == Petal::magic_bubble;
       if (bubble && player->defend && slot.active_seconds + 1e-9 >= slot.activation_seconds) {
+        const auto anchor = action.pass.orbit_anchors.find(slot.owner_life);
+        const auto* anchor_profile = anchor != action.pass.orbit_anchors.end()
+                                         ? profile(anchor->second) : action.owner_profile;
+        const auto* anchor_body = anchor != action.pass.orbit_anchors.end()
+                                      ? store_.find(anchor->second) : owner;
         const auto orbit_outward = core::Vec2{std::cos(slot.phase), std::sin(slot.phase)};
         const auto outward =
-            core::normalized_or(value->previous_position - action.owner_profile->previous_position,
+            core::normalized_or(value->previous_position - anchor_profile->previous_position,
                                 orbit_outward, 1e-9);
         const auto direction =
             slot.kind == Petal::magic_bubble
@@ -212,7 +217,7 @@ void WorldInstance::apply_ability(PetalAction& action) {
                 : outward * -1;
         const double speed = behavior_value.param("propelSpeed", 1400);
         action.pass.bubble_impulses[slot.owner_life] += direction * speed;
-        record("petal-propel", slot.entity, slot.owner_life, owner->position, speed, "bubble");
+        record("petal-propel", slot.entity, slot.owner_life, anchor_body->position, speed, "bubble");
         consume_petal(action, "petal-propel");
       }
       break;

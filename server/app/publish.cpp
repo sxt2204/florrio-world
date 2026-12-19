@@ -245,10 +245,8 @@ void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& v
           pending.event.hit_damage > 0 ? pending.event.hit_damage : -pending.event.value;
       // Both Sewers recordings omit numeric flower damage, while retaining
       // native Evade and healing labels. Mob damage retains its original color.
-      // Native dummy statistics accumulate every numeric command received, so
-      // only the damage owner may receive its numbers.
-      if (pending.kind == world::EntityKind::mob &&
-          (!pending.target_dummy || pending.event.owner == state_->account)) {
+      // Native damage labels and dummy statistics belong to the damage owner.
+      if (pending.kind == world::EntityKind::mob && pending.event.owner == state_->account) {
         const auto kind = pending.event.damage_kind == world::DamageKind::poison      ? 1
                           : pending.event.damage_kind == world::DamageKind::lightning ? 2
                                                                                       : 0;

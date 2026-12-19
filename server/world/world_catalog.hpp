@@ -26,6 +26,8 @@ struct PetalRarityRules {
   bool has_shoppable{};
   std::optional<double> health;
   std::optional<double> damage;
+  std::optional<std::array<double, 4>> health4;
+  std::optional<std::array<double, 4>> damage4;
   std::optional<double> heal;
   std::optional<double> heal_per_second;
   std::optional<double> duration_seconds;

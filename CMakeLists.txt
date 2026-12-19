@@ -306,6 +306,11 @@ if(BUILD_TESTING)
   target_compile_definitions(world_talents_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
   add_test(NAME world_talents COMMAND world_talents_test)
 
+  add_executable(world_gameplay_fixes_test tests/native/gameplay_fixes_test.cpp)
+  target_link_libraries(world_gameplay_fixes_test PRIVATE world_core)
+  target_compile_definitions(world_gameplay_fixes_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME world_gameplay_fixes COMMAND world_gameplay_fixes_test)
+
   add_executable(world_behavior_test tests/native/behavior_test.cpp)
   target_link_libraries(world_behavior_test PRIVATE world_core)
   target_compile_definitions(

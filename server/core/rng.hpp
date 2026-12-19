@@ -66,6 +66,9 @@ class SystemEntropy final : public EntropySource {
   std::random_device device_;
 };
 
+// Production worlds draw a fresh seed; replay callers still provide an explicit seed.
+[[nodiscard]] std::uint64_t random_seed();
+
 // Session, guest and guild tokens use system entropy independently of simulation streams.
 [[nodiscard]] std::string random_token();
 

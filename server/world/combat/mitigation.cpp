@@ -52,7 +52,7 @@ std::optional<double> WorldInstance::HealthPass::hit_multiplier(Hit hit) {
   auto [change, body, victim] = hit;
   if (change.amount < 0 && victim.kind == EntityKind::petal) {
     const auto* rules = world.definition_for_rarity(victim.petal, victim.rarity);
-    if (rules && !rules->health) {
+    if (rules && !rules->health && victim.petal != Petal::privet) {
       return std::nullopt;
     }
   }
@@ -165,7 +165,10 @@ std::optional<double> WorldInstance::HealthPass::hit_multiplier(Hit hit) {
       return std::nullopt;
     }
   }
-  if (change.amount < 0 && victim.evasion > 0 && change.kind == DamageKind::physical) {
+  const bool evadable = victim.kind == EntityKind::petal && victim.petal == Petal::chip
+                            ? change.kind != DamageKind::lightning
+                            : change.kind == DamageKind::physical;
+  if (change.amount < 0 && victim.evasion > 0 && evadable) {
     const double roll = world.rng_.unit(core::RngStream::effects);
     if (roll < victim.evasion) {
       world.record("damage-dodged", body.id, body.life, body.position, 0, "evasion",
@@ -260,6 +263,7 @@ double WorldInstance::HealthPass::mitigate_player_hit(Hit hit, double amount) {
   }
   // Nazar absorbs almost all of a hit while it has charges.
   for (auto& slot : world.petal_slots_) {
+    if (change.kind != DamageKind::physical) break;
     if (slot.owner_life != body.life || slot.kind != Petal::nazar || !world.petal_enabled(slot)) {
       continue;
     }

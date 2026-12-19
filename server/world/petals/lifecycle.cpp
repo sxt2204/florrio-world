@@ -28,6 +28,7 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   value.orbit_radius = value.orbit ? combat_rules_.neutral_radius : 0;
   value.orbit_phase = slot.phase;
   value.petal = slot.kind;
+  value.card_suit = slot.card_suit;
   value.rarity = slot.rarity;
   value.damage = slot.damage;
   value.previous_position = position;
@@ -36,9 +37,12 @@ core::EntityId WorldInstance::materialize_petal(PetalSlot& slot) {
   }
   const auto& behavior_value = *slot.behavior;
   const auto& rules = definition_for_rarity(slot.kind, slot.rarity);
-  if (rules && !rules->health) {
+  if (rules && !rules->health && slot.kind != Petal::privet) {
     value.orbit = false;
     value.orbit_radius = 0;
+  }
+  if (slot.kind == Petal::chip) {
+    value.evasion = rarity_attribute(rules, "evasion", 0);
   }
   if (slot.kind == Petal::nazar || slot.kind == Petal::battery) {
     slot.charges = static_cast<int>(rarity_attribute(rules, "charges", 3));
@@ -115,11 +119,18 @@ void WorldInstance::configure_petal(PetalSlot& slot, Petal kind, Rarity rarity) 
   slot.radius = kind == Petal::wax && rules.attributes.contains("radius")
                     ? rules.attributes.at("radius")
                     : definition.simulation_radius;
+  if (kind == Petal::moon) {
+    slot.radius = 25 * (std::min(client_rarity(rarity), 8u) + 1);
+  }
   slot.health = rules.health.value_or(1.0);
   slot.damage = rules.damage.value_or(kind == Petal::blueberries ||
                                               (kind == Petal::mjolnir && rarity == Rarity::unique)
                                           ? rules.attributes.at("damage_lightning")
                                           : 0.0);
+  if (kind == Petal::card) {
+    if (rules.health4) slot.health = rules.health4->at(slot.card_suit);
+    if (rules.damage4) slot.damage = rules.damage4->at(slot.card_suit);
+  }
   slot.heal = rules.heal.value_or(0);
   slot.activation_seconds = rules.activation_seconds.value_or(0);
   slot.reload_seconds = rules.reload_seconds.value_or(0);
@@ -207,6 +218,10 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
   for (auto& slot : petal_slots_) {
     if (slot.entity == entity) {
       slot.entity = {};
+      if (slot.kind == Petal::card && value->health <= 0) {
+        slot.card_suit = static_cast<std::uint8_t>(rng_.unit(core::RngStream::effects) * 4);
+        configure_petal(slot, slot.kind, slot.rarity);
+      }
       if (summoned.valid()) {
         slot.summons.push_back(summoned);
       }

@@ -369,7 +369,8 @@ void append_map_portals(LogicalSession& state, std::vector<Bytes>& records) {
   }
 }
 
-std::uint32_t handle_for(LogicalSession& state, core::EntityId id) {
+std::uint32_t handle_for(LogicalSession& state, const world::WorldEntityView& entity) {
+  const auto id = entity.id;
   if (id == state.body) {
     state.wire_handles[id] = state.entity_handle;
     return state.entity_handle;
@@ -378,7 +379,9 @@ std::uint32_t handle_for(LogicalSession& state, core::EntityId id) {
   if (found != state.wire_handles.end()) {
     return found->second;
   }
-  const auto handle = state.allocate_handle();
+  const auto handle = state.allocate_handle(entity.kind == world::EntityKind::petal &&
+                                                entity.petal == world::Petal::card
+                                            ? std::optional{entity.card_suit} : std::nullopt);
   state.wire_handles.emplace(id, handle);
   return handle;
 }
@@ -578,7 +581,7 @@ void append_petal_owner(const LogicalSession& state, std::uint32_t handle,
 
 std::vector<Bytes> world_entity_records(LogicalSession& state, const world::WorldEntityView& entity,
                                         bool appearance = true) {
-  const auto handle = handle_for(state, entity.id);
+  const auto handle = handle_for(state, entity);
   // Simulation positions are absolute for every kind, including orbiting petals.
   const auto projected = project_transform(handle, entity);
   // The native Web renderer uses the arrival bit to unfold a newly placed net.
@@ -589,7 +592,10 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
     const auto layer = render_layer(entity);
     records.push_back(entity.kind == Kind::player
                           ? wire::basic_appearance_delta(projected, layer)
-                          : wire::entity_style_delta(handle, entity.name, layer));
+                          // Mob descriptors supply their native localized labels.
+                          // A name component on flower-shaped mobs creates a player nameplate.
+                          : wire::entity_style_delta(
+                                handle, entity.kind == Kind::mob ? "" : entity.name, layer));
     if (const auto flags = render_flags(entity)) {
       records.push_back(wire::entity_render_flags_delta(handle, flags));
     }
@@ -750,7 +756,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
   // Allocate only entities actually selected for this view, before resolving
   // owner/source links. Reused lower slots can precede their spawning mob.
   for (const auto* entity : entities) {
-    const auto handle = handle_for(state, entity->id);
+    const auto handle = handle_for(state, *entity);
     if (entity->kind == world::EntityKind::player) {
       state.visible_flowers.push_back({entity->owner, handle});
     }
@@ -822,7 +828,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     }
     const bool reuse =
         wire_handle != state.wire_handles.end() && wire_handle->first == id && id != state.body;
-    const auto handle = reuse ? wire_handle->second : handle_for(state, id);
+    const auto handle = reuse ? wire_handle->second : handle_for(state, *entity);
     if (entity->kind == world::EntityKind::player) {
       state.visible_flowers.push_back({entity->owner, handle});
     }

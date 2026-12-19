@@ -89,7 +89,10 @@ struct Fixture {
   }
   std::set<std::uint64_t> rewarded() const {
     std::set<std::uint64_t> result;
-    for (const auto& defeat : defeats) result.insert(defeat.account.value());
+    for (const auto& defeat : defeats) {
+      require(defeat.experience > 0, "Every loot-qualified defeat must grant XP");
+      result.insert(defeat.account.value());
+    }
     return result;
   }
 };
@@ -193,8 +196,12 @@ void current_active_world_members() {
   const auto target = fixture.mob();
   fixture.damage(1, target, 80);
   fixture.damage(5, target, 20);
-  require(fixture.rewarded() == std::set<std::uint64_t>({1, 2, 5}) && fixture.defeats.size() == 3,
-          "Dead, offline or other-world members diluted or received the winning reward");
+  require(fixture.rewarded() == std::set<std::uint64_t>({1, 2, 3, 4, 5}) &&
+              fixture.defeats.size() == 5,
+          "Gallery eligibility must match loot for dead and offline squad members");
+  for (const auto& defeat : fixture.defeats) {
+    require(defeat.experience > 0, "XP must match loot for dead and offline squad members");
+  }
 
   for (const auto account : {1, 2, 3, 4, 5}) {
     require(!loot_since(fixture, 0, core::AccountId(account)).empty(),
@@ -218,8 +225,9 @@ void current_active_world_members() {
   disconnected.world.enqueue_leave(core::ConnectionId(1), sim::LeaveKind::disconnected);
   disconnected.world.step(.05);
   disconnected.damage(2, damaged, 40);
-  require(disconnected.rewarded() == std::set<std::uint64_t>{2},
-          "An offline contributor received a squad reward");
+  require(disconnected.rewarded() == std::set<std::uint64_t>({1, 2}) &&
+              disconnected.defeats.front().experience > 0,
+          "An offline contributor must retain loot, gallery credit and XP");
 
   Fixture dead_contributor{1};
   dead_contributor.world.set_base_drop_multiplier_handler([] { return 64u; });
@@ -229,9 +237,10 @@ void current_active_world_members() {
   dead_contributor.world.step(.05);
   dead_contributor.world.profile(abandoned)->health = 0;
   dead_contributor.world.step(.05);
-  require(dead_contributor.defeats.empty() &&
+  require(dead_contributor.defeats.size() == 1 &&
+              dead_contributor.defeats.front().experience > 0 &&
               !loot_since(dead_contributor, 0, core::AccountId(1)).empty(),
-          "A dead contributor lost private loot or gained XP");
+          "A dead contributor must receive private loot, gallery credit and XP");
 }
 void independent_private_rolls_and_solo_compatibility() {
   Fixture squad{1, 2};

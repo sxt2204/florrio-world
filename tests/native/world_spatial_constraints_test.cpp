@@ -830,15 +830,16 @@ void wearables() {
                 {w::Petal::goggles, w::Rarity::common}}};
   instance->enqueue_loadout(core::AccountId(1), equipment);
   instance->step(0.05);
-  check(instance->view(owner->body)->appearance_flags == (128 | 16384 | 32768 | 65536 | 131072),
+  check(instance->view(owner->body)->appearance_flags == (1024 | 16384 | 32768 | 65536 | 131072),
         "native wearable variants have incorrect flags");
   equipment = {};
   equipment[0] = {w::Petal::corruption, w::Rarity::common};
   equipment[1] = {w::Petal::champion_crown, w::Rarity::common};
+  equipment[2] = {w::Petal::relic, w::Rarity::common};
   instance->enqueue_loadout(core::AccountId(1), equipment);
   instance->step(0.05);
-  check(instance->view(owner->body)->appearance_flags == (512 | 262144),
-        "native crowns are missing");
+  check(instance->view(owner->body)->appearance_flags == (128 | 512 | 262144),
+        "native Relic body and crowns are missing");
   instance->enqueue_loadout(core::AccountId(1), {});
   instance->step(0.05);
   check(instance->view(owner->body)->appearance_flags == 0, "unequipping leaves stale decorations");

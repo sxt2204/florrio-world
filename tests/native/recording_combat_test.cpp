@@ -1261,9 +1261,10 @@ void sewers_nazar_three_charges() {
   poisoned->profile(target)->status.poison_dps = 60;
   poisoned->profile(target)->status.poison_until = poisoned->elapsed() + .2;
   for (int tick = 0; tick < 4; ++tick) poisoned->step(.05);
-  check(near(poisoned->profile(target)->health, start - 3 * .06 - 3) &&
-            !equipped(*poisoned, 0).valid(),
-        "poison consumes Nazar's three charges on successive damage intervals");
+  check(near(poisoned->profile(target)->health, start - 12) &&
+            equipped(*poisoned, 0).valid() &&
+            near(poisoned->petal_slot_status(player(*poisoned).life)[0].health_fraction, 1),
+        "poison deals full damage without consuming Nazar's contact-damage charges");
 }
 
 void sewers_bulb_exported_radius_and_activation() {

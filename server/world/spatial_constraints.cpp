@@ -12,6 +12,7 @@ namespace florr::world {
 namespace {
 bool solid(const EntityProfile& value) {
   return value.kind == EntityKind::player || value.kind == EntityKind::npc ||
+         (value.kind == EntityKind::petal && value.petal == Petal::moon) ||
          (value.kind == EntityKind::mob && value.mob != Mob::fire_ant_burrow &&
           value.mob != Mob::termite_mound);
 }
@@ -280,8 +281,7 @@ void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
     }
     const bool underground = state ? state->underground : value.mob == Mob::worm;
     if (value.status.burrow_until > elapsed_ ||
-        (underground && value.mob != Mob::worm) ||
-        (value.kind == EntityKind::player && map_->shortcut(body->position))) continue;
+        (underground && value.mob != Mob::worm)) continue;
     // Fixed bodies participate in contact response without receiving impulses.
     const bool fixed = value.projectile_attached ||
         (body_solid && ((value.map_object != MapObjectKind::none &&
@@ -350,7 +350,7 @@ void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
     if (!entry.dynamic) return;
     auto& body = *entry.body;
     const auto& value = *entry.profile;
-    if (value.kind == EntityKind::mob) {
+    if (value.kind == EntityKind::mob || value.petal == Petal::moon) {
       body.position = map_->resolve_mob_move(body.position, displacement, value.radius);
     } else if (value.kind == EntityKind::player) {
       body.position = map_->resolve_move(body.position, displacement, value.radius);
@@ -556,6 +556,10 @@ std::uint32_t WorldInstance::flower_appearance(core::LifeId life) const {
         flags |= 16;
         break;
       case Petal::magic_eye:
+        // f616 -> f1008 checks byte 9 bit 2 to draw type 87 on both eyes.
+        flags |= 1024;
+        break;
+      case Petal::relic:
         flags |= 128;
         break;
       case Petal::disc:

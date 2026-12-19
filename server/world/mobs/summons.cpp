@@ -21,6 +21,8 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
   }
   const auto origin = body->position;
   const auto facing = core::normalized_or(body->facing, {1, 0}, 1e-9);
+  const bool ant_egg = mob.mob == Mob::ant_egg || mob.mob == Mob::fire_ant_egg ||
+                       mob.mob == Mob::termite_egg;
   if (mob.mob == Mob::ant_queen && !brain.target.valid()) {
     return;
   }
@@ -36,7 +38,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
         mob.mob == Mob::fire_ant_burrow
             ? origin + core::Vec2{std::cos(angle), std::sin(angle)} *
                            (std::sqrt(rng_.unit(core::RngStream::ecology)) * brain.home_radius)
-        : mob.mob == Mob::ant_hole || mob.mob == Mob::tomb ? origin
+        : ant_egg || mob.mob == Mob::ant_hole || mob.mob == Mob::tomb ? origin
         : mob.mob == Mob::beetle_pharaoh
             ? origin + core::Vec2{std::cos(angle), std::sin(angle)} *
                            (std::sqrt(rng_.unit(core::RngStream::ecology)) *
@@ -49,7 +51,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     // damage wave. Body overlap is intentional; normal collision resolves it.
     const bool laid_egg = mob.mob == Mob::ant_queen && kind == Mob::ant_egg;
     const bool exact_position =
-        laid_egg || mob.mob == Mob::ant_hole || mob.mob == Mob::fire_ant_burrow ||
+        ant_egg || laid_egg || mob.mob == Mob::ant_hole || mob.mob == Mob::fire_ant_burrow ||
         mob.mob == Mob::tomb || mob.mob == Mob::beetle_pharaoh;
     const auto radius = exact_position ? sample_mob_radius(kind, rarity) : 0.0;
     if (exact_position && map_->mob_blocked(position, radius)) {
@@ -69,7 +71,7 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
     child_brain.behavior = &catalog_->mob_behavior(kind);
     child_brain.home = origin;
     child_brain.home_radius = mob.radius;
-    if (mob.mob == Mob::ant_hole || mob.mob == Mob::fire_ant_burrow) {
+    if (ant_egg || mob.mob == Mob::ant_hole || mob.mob == Mob::fire_ant_burrow) {
       // Like a hatchling, the released ant keeps its exact birth transform for
       // the first snapshot. Mutual ant separation begins on the next tick.
       child_brain.hatch_time = elapsed_;
@@ -110,6 +112,33 @@ void WorldInstance::mob_summon(core::EntityId entity, EntityProfile& mob, MobBra
            std::string(mob_sid(kind)), entity);
     return spawned;
   };
+
+  if (ant_egg) {
+    if (mob.health > 0 || brain.summons_released.contains(mob.mob)) return;
+    brain.summons_released[mob.mob] = 1;
+    if (rng_.unit(core::RngStream::ecology) >= .1) return;
+    const auto baby = mob.mob == Mob::fire_ant_egg ? Mob::fire_ant_baby
+                      : mob.mob == Mob::termite_egg ? Mob::termite_baby : Mob::ant_baby;
+    const auto spawned = spawn_child(baby, mob.rarity, 0, 1);
+    auto* child = mob_brains_.find(spawned);
+    if (!child) return;
+    child->provoked = true;
+    const auto last_hit = last_damage_.find(entity);
+    if (last_hit == last_damage_.end()) return;
+    const auto& damage = last_hit->second;
+    const auto* attacker = damage.owner.valid() ? players_.find_account(damage.owner)
+                                               : players_.find_life(damage.attacker_life);
+    const auto* attacker_body = attacker ? store_.find(attacker->body) : nullptr;
+    const auto* attacker_profile = attacker ? profile(attacker->body) : nullptr;
+    if (attacker && attacker->phase == sim::PlayerPhase::alive && attacker_body &&
+        attacker_body->alive && attacker_profile && attacker_profile->health > 0 &&
+        (!damage.attacker_life.valid() || damage.attacker_life == attacker->life)) {
+      child->target = attacker->body;
+      child->aggro = true;
+      child->memory_until = elapsed_ + aggro_memory_seconds;
+    }
+    return;
+  }
 
   if (mob.mob == Mob::tomb) {
     // The recording resolves the English wiki's same-rarity release. One

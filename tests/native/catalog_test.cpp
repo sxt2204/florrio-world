@@ -212,6 +212,28 @@ void unique_petal_contract(const w::WorldCatalog& catalog) {
         "Unique resolution does not invent missing Eternal rows for special petals");
 }
 
+void unique_mob_contract(const w::WorldCatalog& catalog) {
+  std::size_t inherited{};
+  for (const auto& mob : catalog.mobs()) {
+    const auto& eternal = mob.rarities[w::Rarity::eternal];
+    const auto& unique = mob.rarities[w::Rarity::unique];
+    if (!eternal) continue;
+    check(unique.has_value(), std::string(w::mob_sid(mob.kind)) + " resolves missing Unique stats");
+    if (!unique || unique->exported) continue;
+    ++inherited;
+    check(unique->rarity == w::Rarity::unique && unique->health == eternal->health &&
+              unique->health_min == eternal->health_min && unique->health_max == eternal->health_max &&
+              unique->damage == eternal->damage && unique->armor == eternal->armor &&
+              unique->exp == eternal->exp && unique->attributes == eternal->attributes,
+          std::string(w::mob_sid(mob.kind)) + " copies all missing Unique fields from Eternal");
+  }
+  check(inherited > 60, "Unique fallback covers the mob catalog");
+  const auto& jellyfish = catalog.mob(w::Mob::jellyfish).rarities[w::Rarity::unique];
+  const auto& pharaoh = catalog.mob(w::Mob::beetle_pharaoh).rarities[w::Rarity::unique];
+  check(jellyfish->attributes.at("bounces") == 20 && pharaoh->attributes.at("undead_duration") == 10,
+        "explicit Unique mechanics override their Eternal values");
+}
+
 void malformed_enum_packages() {
   struct TemporaryDirectory {
     std::filesystem::path path =
@@ -299,6 +321,7 @@ int main() {
     drop_chance_contract(*identity.content);
     petal_reload_contract(*identity.content);
     unique_petal_contract(*identity.content);
+    unique_mob_contract(*identity.content);
     malformed_enum_packages();
 
     // The rules package must declare every cadence it is used for, and unknown

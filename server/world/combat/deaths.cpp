@@ -84,9 +84,6 @@ void WorldInstance::settle_deaths() {
       erase_entity(id);
       continue;  // Leech body segments never award independent loot or XP.
     }
-    if (value->mob == Mob::ant_egg && hatch_ant_egg(id)) {
-      continue;
-    }
     auto* found = mob_brains_.find(id);
     if (found && found->tomb_open) {
       continue;
@@ -257,16 +254,6 @@ void WorldInstance::settle_deaths() {
       erase_entity(id);
       continue;
     }
-    const auto active_player = [&](core::AccountId account) -> const sim::PlayerRecord* {
-      const auto* player = players_.find_account(account);
-      const auto* player_body = player ? store_.find(player->body) : nullptr;
-      const auto* player_profile = player ? profile(player->body) : nullptr;
-      return player && player->phase == sim::PlayerPhase::alive && player->controller.valid() &&
-                     player_body && player_body->alive && player_profile &&
-                     player_profile->health > 0
-                 ? player
-                 : nullptr;
-    };
     const auto mob = value->mob;
     const auto rarity = value->rarity;
     const bool high_rarity = rarity >= Rarity::super;
@@ -298,7 +285,8 @@ void WorldInstance::settle_deaths() {
         queue_chat({ChatEvent::Kind::damage_done, mob, rarity, {}, account, amount});
       }
     }
-    // Loot follows contributing accounts. XP and gallery credit still rank active players only.
+    // Loot, gallery and XP share the same contribution ranking and squad
+    // expansion, including dead or disconnected contributors.
     const auto rank_winners = [places](auto& scores) {
       const auto winners = std::min(places, scores.size());
       std::partial_sort(scores.begin(), scores.begin() + static_cast<std::ptrdiff_t>(winners),
@@ -308,25 +296,14 @@ void WorldInstance::settle_deaths() {
                         });
       scores.resize(winners);
     };
-    auto loot_ranked = ranked;
-    rank_winners(loot_ranked);
+    rank_winners(ranked);
     std::set<core::AccountId> recipients;
-    for (const auto& [account, amount] : loot_ranked) {
+    for (const auto& [account, amount] : ranked) {
       recipients.insert(account);
       if (!loot_squad_reader_ && !squad_handler_) continue;
       const auto members = loot_squad_reader_ ? loot_squad_reader_(account) : squad_for(account);
       for (const auto member : members) {
         if (players_.find_account(member)) recipients.insert(member);
-      }
-    }
-    std::erase_if(ranked, [&](const auto& score) { return !active_player(score.first); });
-    rank_winners(ranked);
-    std::set<core::AccountId> rewarded;
-    for (const auto& [account, amount] : ranked) {
-      rewarded.insert(account);
-      if (!squad_handler_) continue;
-      for (const auto member : squad_for(account)) {
-        if (active_player(member)) rewarded.insert(member);
       }
     }
     // Centipede bodies have no exported stat/drop rows, but each segment earns
@@ -346,8 +323,9 @@ void WorldInstance::settle_deaths() {
       }
     }();
     const auto& definition = mob_definition(reward_mob);
-    if (mob_defeat_handler_ || defeat_batch_) {
-      for (const auto account : rewarded) {
+    const bool illuminated = pyramid_illuminated(position, value->radius);
+    if (illuminated && (mob_defeat_handler_ || defeat_batch_)) {
+      for (const auto account : recipients) {
         pending_mob_defeats_.push_back({
             account,
             mob,
@@ -362,7 +340,6 @@ void WorldInstance::settle_deaths() {
     if (contributions.empty()) {
       recipients.emplace();
     }
-    const bool illuminated = pyramid_illuminated(position, value->radius);
     if (mob == Mob::tomb && found) {
       // The empty shell lingers after the defeat.
       if (high_rarity) remove_rare_mob(id, *value);

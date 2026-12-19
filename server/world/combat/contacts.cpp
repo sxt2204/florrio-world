@@ -346,6 +346,9 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
           retaliation.amount = durability_exchange
                                    ? -second_profile->damage
                                    : -contact_damage(*second_profile, second_profile->damage);
+          if (first_profile->petal == Petal::privet) {
+            retaliation.amount = -std::max(first_profile->max_health, -retaliation.amount);
+          }
           retaliation.kind =
               second_profile->mob == Mob::jellyfish || second_profile->mob == Mob::spider_mecha
                   ? DamageKind::lightning

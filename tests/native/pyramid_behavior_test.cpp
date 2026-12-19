@@ -315,13 +315,17 @@ void illumination_gates_new_aggro_and_loot() {
         "Entering illumination enables ordinary Mummy sight aggression");
   world->bodies().find(body)->position = origin;
   const auto tomb = world->spawn_mob_from_catalog(w::Mob::tomb, w::Rarity::ultra, {1000, 1000});
-  unsigned defeats{};
-  world->set_mob_defeat_handler([&](const w::MobDefeat&) { ++defeats; return true; });
+  unsigned gallery{}, experience{};
+  world->set_mob_defeat_handler([&](const w::MobDefeat& defeat) {
+    ++gallery;
+    experience += defeat.experience;
+    return true;
+  });
   world->step(.01);
   hit(*world, tomb, world->profile(tomb)->max_health * 2);
   world->step(.01);
-  check(defeats == 1 && world->drops().empty(),
-        "A dark Tomb retains defeat credit while its loot vanishes outside illumination");
+  check(gallery == 0 && experience == 0 && world->drops().empty(),
+        "A dark Tomb grants no XP, gallery credit or loot");
 }
 }
 

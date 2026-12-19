@@ -51,7 +51,8 @@ class WorldRouter {
  public:
   explicit WorldRouter(world::WorldInstance& primary,
                        std::shared_ptr<const world::WorldCatalog> catalog = nullptr,
-                       std::size_t simulation_threads = 0);
+                       std::size_t simulation_threads = 0,
+                       std::function<std::uint64_t()> seed_source = {});
   ~WorldRouter();
   // Zero selects the hardware limit; one keeps all simulation on the caller.
   [[nodiscard]] std::size_t simulation_threads() const { return simulation_threads_; }
@@ -119,6 +120,7 @@ class WorldRouter {
   static std::optional<core::Vec2> safe_point(const world::GardenMap& map, core::Vec2 origin);
   world::WorldInstance& primary_;
   std::shared_ptr<const world::WorldCatalog> catalog_;
+  std::function<std::uint64_t()> seed_source_;
   std::function<void(world::WorldInstance&)> initializer_;
   std::map<std::string, std::shared_ptr<const world::GardenMap>> maps_;
   std::map<std::string, world::WorldInstance*> worlds_;

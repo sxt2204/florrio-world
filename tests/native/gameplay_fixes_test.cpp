@@ -1,0 +1,451 @@
+#include "world/world_instance.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <numbers>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace core = florr::core;
+namespace sim = florr::sim;
+namespace w = florr::world;
+
+namespace {
+void check(bool condition, const char* message) {
+  if (!condition) throw std::runtime_error(message);
+}
+
+std::shared_ptr<const w::WorldCatalog> catalog() {
+  static const auto value = std::make_shared<const w::WorldCatalog>(w::WorldCatalog::load(
+      std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return value;
+}
+
+std::unique_ptr<w::WorldInstance> world(w::Loadout equipment = {}, w::TalentSet talents = {},
+                                       double initial_mana = 0) {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"fixture","source":{"sha256":"test"},
+    "grid":{"width":100,"height":100,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+    "playableRegion":{"minX":0,"minY":0,"maxX":6400,"maxY":6400},
+    "spawn":[3000,3000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
+    "respawnAreas":[],
+    "shortcuts":[{"bounds":{"minX":400,"minY":100,"maxX":500,"maxY":500},
+                   "center":[450,300]}]
+  })");
+  auto shared_map = std::make_shared<const w::GardenMap>(std::move(map));
+  auto result = std::make_unique<w::WorldInstance>(core::WorldInstanceId(92), shared_map,
+                                                   7, catalog());
+  result->enqueue_loadout(core::AccountId(1), equipment);
+  result->enqueue_talents(core::AccountId(1), talents);
+  result->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  result->enqueue_fixture("empty");
+  result->step(.05);
+  if (initial_mana > 0) {
+    auto incoming = *result->transfer_snapshot(core::AccountId(1));
+    incoming.mana = initial_mana;
+    result = std::make_unique<w::WorldInstance>(core::WorldInstanceId(93), shared_map, 7, catalog());
+    check(result->accept_transfer(incoming, {3000, 3000}), "mana-seeded fixture transfer");
+    result->enqueue_fixture("empty");
+    result->step(.05);
+  }
+  const auto* owner = result->players().find_account(core::AccountId(1));
+  result->profile(owner->body)->status.invulnerable_until = 0;
+  return result;
+}
+
+const sim::PlayerRecord& player(const w::WorldInstance& instance) {
+  return *instance.players().find_account(core::AccountId(1));
+}
+
+void steps(w::WorldInstance& instance, unsigned count) {
+  while (count--) instance.step(.05);
+}
+
+core::EntityId petal(w::WorldInstance& instance, w::Petal kind, core::Vec2 position,
+                     w::Rarity rarity = w::Rarity::common) {
+  return instance.spawn_petal_from_catalog(player(instance).life, kind, rarity, position, 65, 0);
+}
+
+void projectile_hit(w::WorldInstance& instance, core::EntityId target, double damage,
+                    bool hostile = false, w::Petal kind = w::Petal::basic) {
+  const auto point = instance.bodies().find(target)->position;
+  const auto source = instance.spawn_entity(w::EntityKind::projectile, "test hit", point, 1, 100,
+      hostile ? core::AccountId{} : player(instance).account,
+      hostile ? core::LifeId{} : player(instance).life);
+  auto* value = instance.profile(source);
+  value->petal = kind;
+  value->hostile = hostile;
+  value->damage = damage;
+  value->lifetime = instance.elapsed() + 1;
+}
+
+void attraction_eligibility() {
+  for (const auto kind : {w::Petal::wing, w::Petal::lightning, w::Petal::heavy, w::Petal::magnet}) {
+    auto instance = world();
+    auto rules = instance->combat_rules();
+    rules.orbit_speed = .001;
+    instance->set_combat_rules(rules);
+    const auto source = petal(*instance, kind, {3065, 3000});
+    const auto target = instance->spawn_mob(w::Mob::rock, {3140, 3000}, 50, 1e9);
+    instance->profile(target)->damage = 0;
+    instance->step(.001);
+    const auto* value = instance->profile(source);
+    check(value && (value->attraction_target == target) == (kind != w::Petal::magnet),
+          "Wing, Lightning and Heavy acquire petal attraction; Magnet keeps its orbit");
+  }
+}
+
+void dandelion_copies_follow_the_orbit() {
+  w::Loadout equipment{};
+  equipment[0] = {w::Petal::dandelion, w::Rarity::ultra};
+  equipment[1] = {w::Petal::basic, w::Rarity::common};
+  auto instance = world(equipment);
+  steps(*instance, 60);
+  std::vector<core::Vec2> positions;
+  for (const auto& state : instance->petal_states()) {
+    if (state.kind == w::Petal::dandelion) {
+      const auto* body = instance->bodies().find(state.entity);
+      check(body != nullptr, "every recharged Dandelion copy has a body");
+      positions.push_back(body->position);
+    }
+  }
+  check(positions.size() == 3, "Ultra Dandelion has three copies");
+  for (std::size_t i = 0; i < positions.size(); ++i) {
+    for (std::size_t j = i + 1; j < positions.size(); ++j) {
+      check((positions[i] - positions[j]).length() > 70,
+            "Dandelion copies occupy successive orbit positions instead of a tight cluster");
+    }
+  }
+}
+
+void poo_changes_acquisition_only() {
+  auto instance = world();
+  const auto soldier = instance->spawn_mob_from_catalog(w::Mob::ant_soldier, w::Rarity::common,
+                                                        {3320, 3000});
+  instance->profile(soldier)->damage = 0;
+  instance->step(.05);
+  check(instance->view(soldier)->mob_state & 1, "Soldier acquires a flower before Poo is equipped");
+  petal(*instance, w::Petal::poo, {2935, 3000}, w::Rarity::ultra);
+  for (unsigned tick = 0; tick < 160; ++tick) {
+    instance->bodies().find(soldier)->position = {3320, 3000};
+    instance->profile(soldier)->knockback = {};
+    instance->step(.05);
+  }
+  check(instance->player_stats(player(*instance).life).aggro_multiplier < .2,
+        "Ultra Poo reduces the acquisition range");
+  check(instance->view(soldier)->mob_state & 1,
+        "equipping Poo preserves an existing lock beyond the sight-memory window");
+  const auto second = instance->spawn_mob_from_catalog(w::Mob::ant_soldier, w::Rarity::common,
+                                                       {3000, 3280});
+  instance->step(.05);
+  check(!(instance->view(second)->mob_state & 1), "Poo still prevents new distant acquisition");
+}
+
+void moon_orbit_and_bubble_recipient() {
+  for (const auto bubble_kind : {w::Petal::bubble, w::Petal::magic_bubble}) {
+    w::Loadout equipment{};
+    equipment[0] = {w::Petal::magic_cactus, w::Rarity::common};
+    auto instance = world(equipment, {}, 100);
+    auto rules = instance->combat_rules();
+    rules.orbit_speed = .001;
+    instance->set_combat_rules(rules);
+    const auto flower = player(*instance).body;
+    const auto moon = petal(*instance, w::Petal::moon, {3400, 3000}, w::Rarity::mythic);
+    const auto basic = petal(*instance, w::Petal::basic, {3590, 3000});
+    const auto bubble = petal(*instance, bubble_kind, {3590, 3000});
+    check(bubble.valid(), "the Bubble materializes before activation");
+    steps(*instance, 40);
+    check(std::abs(instance->profile(moon)->radius - 150) < 1e-6,
+          "Moon uses its rarity-dependent radius");
+    const auto moon_before = instance->bodies().find(moon)->position;
+    const auto flower_before = instance->bodies().find(flower)->position;
+    const auto offset = instance->bodies().find(basic)->position - moon_before;
+    check(std::abs(offset.length() - 190) < 3 && (moon_before - core::Vec2{3400, 3000}).length() < 1e-6,
+          "ordinary petals clear Moon's surface while the anchor stays independent of the flower");
+    instance->enqueue_input(core::ConnectionId(1), player(*instance).life,
+        {1, static_cast<std::uint8_t>(sim::input_baseline_bit | sim::input_defend_bit), 0, 0, 255, 1});
+    // Magic Bubble follows the flower's aim when its controller is stationary.
+    if (bubble_kind == w::Petal::magic_bubble) {
+      instance->enqueue_input(core::ConnectionId(1), player(*instance).life,
+          {1, static_cast<std::uint8_t>(sim::input_baseline_bit | sim::input_defend_bit), 0, .01, 255, 1});
+    }
+    instance->step(.05);
+    check(!instance->bodies().find(bubble), "defending pops the Bubble");
+    check((instance->bodies().find(moon)->position - moon_before).length() > 1,
+          "Bubble pushes the Moon orbit anchor");
+    check(instance->profile(flower)->knockback == core::Vec2{} &&
+              (instance->bodies().find(flower)->position - flower_before).length() < .01,
+          "Bubble does not apply recoil to the flower while Moon is active");
+  }
+}
+
+void moon_and_shortcut_collision_boxes() {
+  auto instance = world();
+  const auto moon = petal(*instance, w::Petal::moon, {3400, 3000}, w::Rarity::mythic);
+  const auto rock = instance->spawn_mob(w::Mob::rock, {3500, 3000}, 60, 1e9);
+  instance->profile(rock)->damage = 0;
+  instance->step(.05);
+  check((instance->bodies().find(moon)->position - instance->bodies().find(rock)->position).length() >= 210 - 1e-5,
+        "Moon's full body separates from a solid mob");
+
+  instance->enqueue_join(core::AccountId(2), core::ConnectionId(2));
+  instance->step(.05);
+  const auto first = player(*instance).body;
+  const auto second = instance->players().find_account(core::AccountId(2))->body;
+  instance->bodies().find(first)->position = {445, 300};
+  instance->bodies().find(second)->position = {455, 300};
+  instance->step(.05);
+  check((instance->bodies().find(first)->position - instance->bodies().find(second)->position).length() >= 50 - 1e-5,
+        "flowers retain their collision boxes inside a shortcut");
+}
+
+void second_chance_resets_after_continuing() {
+  for (const bool return_to_menu : {false, true}) {
+    auto instance = world({}, {68});
+    const auto flower = player(*instance).body;
+    const auto enemy = instance->spawn_mob(w::Mob::rock, {3035, 3000}, 35, 1e9);
+    instance->profile(enemy)->damage = 1e6;
+    instance->step(.05);
+    check(player(*instance).phase == sim::PlayerPhase::alive && instance->profile(flower)->health == 1,
+          "the first lethal hit consumes Second Chance");
+    instance->profile(flower)->status.invulnerable_until = 0;
+    instance->profile(flower)->status.second_chance_until = 0;
+    instance->profile(flower)->knockback = {};
+    instance->bodies().find(flower)->position = {3000, 3000};
+    instance->bodies().find(enemy)->position = {3035, 3000};
+    instance->step(.05);
+    check(player(*instance).phase == sim::PlayerPhase::dead, "the cooldown prevents a second use in one run");
+    instance->bodies().find(enemy)->position = {5000, 5000};
+    if (return_to_menu) {
+      instance->enqueue_leave(core::ConnectionId(1), sim::LeaveKind::voluntary);
+      instance->step(.05);
+      instance->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+    } else {
+      instance->enqueue_respawn(core::ConnectionId(1), player(*instance).life);
+    }
+    instance->step(.05);
+    const auto next = player(*instance).body;
+    instance->profile(next)->status.invulnerable_until = 0;
+    instance->profile(next)->health = 10;
+    instance->bodies().find(enemy)->position = instance->bodies().find(next)->position + core::Vec2{35, 0};
+    instance->step(.05);
+    check(player(*instance).phase == sim::PlayerPhase::alive && instance->profile(next)->health == 1,
+          "continuing after death resets Second Chance before its old cooldown expires");
+  }
+}
+
+void privet_bursts_existing_poison_once() {
+  for (const bool poisoned : {false, true}) {
+    auto instance = world();
+    const auto berry = petal(*instance, w::Petal::privet, {3160, 3000});
+    const auto target = instance->spawn_mob(w::Mob::rock, {3160, 3000}, 40, 10000);
+    instance->profile(target)->damage = 0;
+    if (poisoned) {
+      instance->profile(target)->status.poison_dps = 100;
+      instance->profile(target)->status.poison_until = instance->elapsed() + 10;
+    }
+    instance->step(.001);
+    double burst{};
+    unsigned hits{};
+    for (const auto& event : instance->events()) {
+      if (event.type == "health-change" && event.cause == "privet" && event.entity == target) {
+        burst -= event.value;
+        ++hits;
+      }
+    }
+    check(poisoned ? hits == 1 && std::abs(burst - 20) < 1e-6 : hits == 0,
+          "Privet bursts one fifth of existing poison DPS exactly once and has no base damage");
+    check(!instance->profile(berry), "Privet breaks on contact even against a zero-damage mob");
+  }
+}
+
+void chip_evades_damage_except_lightning() {
+  auto instance = world();
+  const auto chip = petal(*instance, w::Petal::chip, {3065, 3000});
+  check(std::abs(instance->profile(chip)->evasion - .9) < 1e-6,
+        "Chip receives its own catalog evasion");
+  check(instance->profile(player(*instance).body)->evasion == 0,
+        "Chip does not grant evasion to the flower");
+  for (const auto kind : {w::DamageKind::physical, w::DamageKind::poison,
+                          w::DamageKind::lightning}) {
+    instance->profile(chip)->health = 1;
+    const auto cursor = instance->event_cursor();
+    for (unsigned hit = 0; hit < 200; ++hit) {
+      if (kind == w::DamageKind::poison) {
+        instance->profile(chip)->status.poison_dps = 1;
+        instance->profile(chip)->status.poison_until = instance->elapsed() + .002;
+      } else {
+        projectile_hit(*instance, chip, .001, true,
+                       kind == w::DamageKind::lightning ? w::Petal::blueberries : w::Petal::basic);
+      }
+      instance->step(.001);
+    }
+    instance->profile(chip)->status.poison_until = 0;
+    unsigned dodges{};
+    for (auto event = instance->events_after(cursor); event != instance->events().end(); ++event) {
+      if (event->type == "damage-dodged" && event->entity == chip) ++dodges;
+    }
+    check(kind == w::DamageKind::lightning ? dodges == 0 : dodges > 150 && dodges < 200,
+          "Chip evades about 90 percent of physical and poison hits, but never lightning");
+  }
+}
+
+void card_keeps_type_and_uses_suit_stats() {
+  auto instance = world();
+  auto card = petal(*instance, w::Petal::card, {3065, 3000});
+  check(instance->profile(card)->card_suit == 0 && instance->profile(card)->max_health == 30 &&
+            instance->profile(card)->damage == 5,
+        "a newly equipped Card starts as Spades");
+  std::array<bool, 4> seen{};
+  for (unsigned cycle = 0; cycle < 24; ++cycle) {
+    const auto* value = instance->profile(card);
+    check(value && value->petal == w::Petal::card && value->card_suit < 4,
+          "Card remains a Card after recharging");
+    const auto suit = value->card_suit;
+    seen[suit] = true;
+    check(value->max_health == std::array{30., 25., 20., 15.}[suit] &&
+              value->damage == std::array{5., 10., 15., 20.}[suit],
+          "Card health and damage match the visible suit");
+    instance->profile(card)->health = 0;
+    instance->step(.001);
+    check(!instance->profile(card), "a lethal hit starts Card's recharge");
+    steps(*instance, 52);
+    card = {};
+    for (const auto& state : instance->petal_states()) {
+      if (state.kind == w::Petal::card) card = state.entity;
+    }
+  }
+  check(std::all_of(seen.begin(), seen.end(), [](bool value) { return value; }),
+        "Card can reroll all four suits after death");
+}
+
+void nazar_preserves_charges_for_physical_damage() {
+  auto instance = world();
+  petal(*instance, w::Petal::nazar, {3065, 3000});
+  const auto flower = player(*instance).body;
+  auto* value = instance->profile(flower);
+  value->status.poison_dps = 100;
+  value->status.poison_until = instance->elapsed() + .001;
+  instance->step(.001);
+  const auto before_lightning = value->health;
+  projectile_hit(*instance, flower, 10, true, w::Petal::blueberries);
+  instance->step(.001);
+  check(std::abs(before_lightning - value->health - 10) < 1e-6,
+        "Nazar does not mitigate lightning damage");
+  for (unsigned hit = 0; hit < 4; ++hit) {
+    const auto before = value->health;
+    projectile_hit(*instance, flower, 10, true);
+    instance->step(.001);
+    check(std::abs(before - value->health - (hit < 3 ? .2 : 10)) < 1e-6,
+          "non-physical damage leaves all three Nazar charges available for contact damage");
+  }
+}
+
+void lightning_chain_measures_body_edges() {
+  for (const double gap : {299., 301.}) {
+    auto instance = world();
+    petal(*instance, w::Petal::lightning, {3160, 3000});
+    const auto first = instance->spawn_mob(w::Mob::rock, {3160, 3000}, 50, 1e9);
+    const auto next = instance->spawn_mob(w::Mob::rock, {3160 + 50 + 100 + gap, 3000}, 100, 1e9);
+    instance->profile(first)->damage = instance->profile(next)->damage = 0;
+    instance->step(.001);
+    const bool chained = std::any_of(instance->events().begin(), instance->events().end(),
+        [&](const auto& event) { return event.type == "lightning-arc" && event.entity == next; });
+    check(chained == (gap < 300), "Lightning shares Battery's 300-unit edge-to-edge chain range");
+  }
+}
+
+void egg_hatch_probability_position_and_target() {
+  for (const auto egg_kind : {w::Mob::ant_egg, w::Mob::fire_ant_egg, w::Mob::termite_egg}) {
+    auto instance = world();
+    const auto baby_kind = egg_kind == w::Mob::fire_ant_egg ? w::Mob::fire_ant_baby
+                           : egg_kind == w::Mob::termite_egg ? w::Mob::termite_baby : w::Mob::ant_baby;
+    std::vector<core::EntityId> eggs;
+    for (unsigned index = 0; index < 200; ++index) {
+      const core::Vec2 center{500. + (index % 20) * 250., 500. + (index / 20) * 250.};
+      const auto egg = instance->spawn_mob_from_catalog(egg_kind, w::Rarity::common, center);
+      eggs.push_back(egg);
+      projectile_hit(*instance, egg, 1e9);
+    }
+    instance->step(.001);
+    std::vector<core::Vec2> centers;
+    for (const auto& event : instance->events()) {
+      if (event.type == "death" && std::find(eggs.begin(), eggs.end(), event.entity) != eggs.end()) {
+        centers.push_back(event.position);
+      }
+    }
+    std::vector<std::pair<core::EntityId, double>> babies;
+    const auto flower = instance->bodies().find(player(*instance).body)->position;
+    for (const auto& body : instance->bodies().snapshot()) {
+      const auto* value = instance->profile(body.id);
+      if (!value || value->mob != baby_kind) continue;
+      check(std::any_of(centers.begin(), centers.end(), [&](const auto center) {
+              return (center - body.position).length() < 1e-6;
+            }), "a defeated egg hatches at its exact center");
+      check(instance->view(body.id)->mob_state & 1, "a newly hatched baby is already angry");
+      babies.emplace_back(body.id, (body.position - flower).length());
+    }
+    check(babies.size() >= 8 && babies.size() <= 35,
+          "every egg family rolls a ten-percent hatch chance instead of guaranteed hatching");
+    steps(*instance, 10);
+    unsigned chasing{};
+    for (const auto& [id, distance] : babies) {
+      if (const auto* body = instance->bodies().find(id);
+          body && (body->position - flower).length() < distance - 5) ++chasing;
+    }
+    check(chasing == babies.size(), "all egg hatchlings chase the player who broke their egg");
+  }
+}
+
+void crown_summon_and_mummy_totem_exclusion() {
+  auto instance = world();
+  petal(*instance, w::Petal::pharaoh_crown, {3065, 3000}, w::Rarity::unique);
+  steps(*instance, 100);
+  bool summoned{};
+  for (const auto& body : instance->bodies().snapshot()) {
+    const auto* value = instance->profile(body.id);
+    if (!value || value->mob != w::Mob::beetle_mummy || !value->owner.valid()) continue;
+    check(value->rarity == w::Rarity::mythic, "Unique Pharaoh Crown summons Mythic Mummy Beetles");
+    summoned = true;
+  }
+  check(summoned, "Pharaoh Crown produces its summons");
+  const auto totem = petal(*instance, w::Petal::totem, {3065, 3000});
+  const auto mummy = instance->spawn_mob_from_catalog(w::Mob::beetle_mummy, w::Rarity::common,
+                                                     {4000, 3000});
+  projectile_hit(*instance, mummy, 1e9);
+  steps(*instance, 50);
+  check(instance->profile(totem)->petal_counter == 0,
+        "Mummy Beetle deaths retain the existing Totem exclusion");
+  const auto rock = instance->spawn_mob(w::Mob::rock, {4200, 3000}, 30, 10);
+  projectile_hit(*instance, rock, 100);
+  instance->step(.001);
+  check(instance->profile(totem)->petal_counter == 1, "ordinary kills still add Totem stacks");
+}
+}  // namespace
+
+int main() {
+  try {
+    attraction_eligibility();
+    dandelion_copies_follow_the_orbit();
+    poo_changes_acquisition_only();
+    moon_orbit_and_bubble_recipient();
+    moon_and_shortcut_collision_boxes();
+    second_chance_resets_after_continuing();
+    privet_bursts_existing_poison_once();
+    chip_evades_damage_except_lightning();
+    card_keeps_type_and_uses_suit_stats();
+    nazar_preserves_charges_for_physical_damage();
+    lightning_chain_measures_body_edges();
+    egg_hatch_probability_position_and_target();
+    crown_summon_and_mummy_totem_exclusion();
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+  std::cout << "Gameplay fixes passed\n";
+}

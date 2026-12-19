@@ -79,6 +79,12 @@ void SystemEntropy::fill(std::span<std::uint8_t> bytes) {
   }
 }
 
+std::uint64_t random_seed() {
+  std::uint64_t seed;
+  SystemEntropy{}.fill(std::span(reinterpret_cast<std::uint8_t*>(&seed), sizeof(seed)));
+  return seed;
+}
+
 std::string random_token() {
   std::array<std::uint8_t, 32> bytes;
   SystemEntropy{}.fill(bytes);

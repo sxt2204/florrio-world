@@ -94,8 +94,9 @@ struct Host {
        std::string origin, const florr::app::StartupIdentity& startup,
        std::size_t world_threads = 0)
       : listener(io, {address, port}), guests(database),
-        world(florr::core::WorldInstanceId(1), startup.garden, 1, startup.content),
-        router(world, startup.content, world_threads),
+        world(florr::core::WorldInstanceId(1), startup.garden, florr::core::random_seed(),
+              startup.content),
+        router(world, startup.content, world_threads, florr::core::random_seed),
         sessions(guests, &world, "w2-local-pickup/1:" + startup.rules.identity().sha256, &router,
                  florr::auth::PasskeyConfig::for_origin(origin)),
         world_timer(io), cpu_timer(io), startup(startup), intervals(startup.intervals),

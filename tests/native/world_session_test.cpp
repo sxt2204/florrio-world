@@ -86,6 +86,7 @@ struct Client {
       std::uint8_t progress{};
     };
     std::uint32_t handle{};
+    std::string name;
     std::uint32_t petal_owner{};
     std::uint32_t counter{};
     float x{}, y{}, radius{}, zoom{1}, orbit_speed{};
@@ -422,6 +423,8 @@ struct Client {
           entity.render_layer = reader.u8();
           break;
         case entity_field::name:
+          entity.name = reader.cstring();
+          break;
         case entity_field::name_metadata:
           (void)reader.cstring();
           break;
@@ -931,6 +934,19 @@ void player_face_visibility(const std::filesystem::path& path) {
   actor.send(requests({{5, client_command::input, input(3.14159265359f, 0, 4)}}));
   publish_both();
   check_face(0, 128);
+  for (const auto kind : {w::Mob::mecha_flower, w::Mob::gambler, w::Mob::digger}) {
+    const auto mob = world.spawn_mob_from_catalog(kind, w::Rarity::common,
+        world.bodies().find(body)->position + core::Vec2{300, 0});
+    world.profile(mob)->damage = 0;
+    world.profile(mob)->status.slow_factor = 0;
+    world.profile(mob)->status.slow_until = 10000;
+    publish_both();
+    for (const auto* viewer : {&actor, &observer}) {
+      require(std::ranges::any_of(viewer->entities, [&](const auto& item) {
+                return item.second.mob_type == w::client_mob(kind) && item.second.name.empty();
+              }), "Flower-shaped mobs must use native descriptors without player nameplates");
+    }
+  }
 }
 
 void projection_arrivals(const std::filesystem::path& path) {
@@ -1353,10 +1369,10 @@ void target_dummy_personal_feedback(const std::filesystem::path& path) {
             "Only the dummy must install the native statistics component");
     require(client->damage_hits.at(dummy_handle) ==
                 std::vector<double>{client == &first ? 10.0 : 30.0} &&
-                client->damage_numbers.at(rock_handle) == 5 &&
+                client->damage_numbers.at(rock_handle) == (client == &first ? 2 : 3) &&
                 !client->damage_before_entity &&
                 std::ranges::find(client->hit_flashes, dummy_handle) != client->hit_flashes.end(),
-            "Dummy numbers must be personal while ordinary mob damage remains shared");
+            "Only the viewer's outgoing damage may produce mob or dummy numbers");
   }
   second.hit_flashes.clear();
   hit(first, point, 7);
@@ -2396,6 +2412,10 @@ void sewers_damage_feedback(const std::filesystem::path& path) {
     value->status.invulnerable_until = 0;
     value->status.poison_dps = 10;
     value->status.poison_until = world.elapsed() + 2;
+    if (id == mob) {
+      value->status.poison_source = player.body;
+      value->status.poison_life = player.life;
+    }
   }
   const auto health = world.profile(player.body)->health;
   actor.hit_flashes.clear();
@@ -3830,6 +3850,60 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
           "Host restart must derive authoritative base stats from persisted XP");
 }
 
+void pharaoh_gallery_and_progression(const std::filesystem::path& path) {
+  std::string identity;
+  std::uint64_t experience{};
+  constexpr auto gallery_index = 78 * 8 + 7;
+  {
+    florr::store::Guests guests(path);
+    w::WorldInstance world(core::WorldInstanceId(21), garden(), 37, content_catalog());
+    world.enqueue_fixture("empty");
+    world.step(.05);
+    app::Sessions sessions(guests, &world);
+    sessions.configure_rewards(world);
+    Client winner(sessions);
+    winner.identify();
+    winner.receipt(winner.tick);
+    winner.send(requests({{1, client_command::ready, {1}}}));
+    advance(world, winner);
+    identity = winner.identity;
+    const auto player = sole_player(world);
+    world.profile(player.body)->status.invulnerable_until = 10000;
+    const auto position = world.bodies().find(player.body)->position + core::Vec2{800, 0};
+    const auto pharaoh = world.spawn_mob_from_catalog(w::Mob::beetle_pharaoh, w::Rarity::super,
+                                                     position);
+    auto* target = world.profile(pharaoh);
+    target->status.slow_factor = 0;
+    target->status.slow_until = 10000;
+    const auto shot = world.spawn_entity(w::EntityKind::projectile, "Gallery test", position,
+                                         1, 1, player.account, player.life);
+    world.profile(shot)->damage = target->max_health * 2;
+    world.profile(shot)->lifetime = world.elapsed() + 1;
+    advance(world, winner);
+    require(world.profile(pharaoh) && world.profile(pharaoh)->status.undead(world.elapsed()),
+            "Pharaoh must enter its native Undead phase before reward settlement");
+    require(!winner.gallery.contains(gallery_index), "An Undead Pharaoh is not defeated yet");
+    for (unsigned tick = 0; tick < 180; ++tick) advance(world, winner);
+    require(!world.profile(pharaoh) && winner.gallery.contains(gallery_index) &&
+                winner.gallery.at(gallery_index) == 1,
+            "Defeating Pharaoh must unlock its original Gallery entry");
+    experience = guests.experience(identity);
+    require(experience > 0 && winner.experience == experience,
+            "A loot-qualified Pharaoh defeat also awards and publishes XP");
+  }
+  florr::store::Guests guests(path);
+  w::WorldInstance world(core::WorldInstanceId(22), garden(), 37, content_catalog());
+  app::Sessions sessions(guests, &world);
+  Client reconnect(sessions);
+  reconnect.identify(identity);
+  reconnect.receipt(reconnect.tick);
+  reconnect.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, reconnect);
+  require(reconnect.gallery.contains(gallery_index) && reconnect.gallery.at(gallery_index) == 1 &&
+              reconnect.experience == experience,
+          "Pharaoh Gallery credit and XP must survive a host restart");
+}
+
 void restart_profile(const std::filesystem::path& path, const std::string& identity) {
   florr::store::Guests guests(path);
   w::WorldInstance world(core::WorldInstanceId(12), garden(), 37, content_catalog());
@@ -4034,6 +4108,7 @@ int main() {
     equipment_visibility(temporary.path / "equipment-visibility.sqlite");
     hide_other_petals(temporary.path / "hide-other-petals.sqlite");
     mob_gallery_and_progression(temporary.path / "gallery.sqlite");
+    pharaoh_gallery_and_progression(temporary.path / "pharaoh-gallery.sqlite");
     std::cout
         << "Real Garden sessions: Ready, input, Continue, replacement, pickup ACK and restart passed\n";
   } catch (const std::exception& error) {

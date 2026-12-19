@@ -274,8 +274,10 @@ const char* transfer_phase_name(TransferPhase phase) {
 }
 WorldRouter::WorldRouter(world::WorldInstance& primary,
                          std::shared_ptr<const world::WorldCatalog> catalog,
-                         std::size_t simulation_threads)
-    : primary_(primary), catalog_(std::move(catalog)), next_instance_(primary.id().value() + 1),
+                         std::size_t simulation_threads,
+                         std::function<std::uint64_t()> seed_source)
+    : primary_(primary), catalog_(std::move(catalog)), seed_source_(std::move(seed_source)),
+      next_instance_(primary.id().value() + 1),
       simulation_threads_(simulation_threads == 0
                               ? std::clamp(std::thread::hardware_concurrency(), 1u, 64u)
                               : simulation_threads) {
@@ -374,7 +376,7 @@ world::WorldInstance* WorldRouter::ensure_world(const std::string& map) {
     return nullptr;
   }
   auto instance = std::make_unique<world::WorldInstance>(core::WorldInstanceId(next_instance_++),
-                                                         resource->second, 1, catalog_);
+      resource->second, seed_source_ ? seed_source_() : 1, catalog_);
   instance->share_super_spawn_settings(primary_);
   if (initializer_) {
     initializer_(*instance);
@@ -392,7 +394,8 @@ world::WorldInstance* WorldRouter::ensure_crystal_room(core::AccountId account) 
   const auto resource = maps_.find("crystal_room");
   if (resource == maps_.end()) return nullptr;
   auto instance = std::make_unique<world::WorldInstance>(
-      core::WorldInstanceId(next_instance_++), resource->second, account.value(), catalog_);
+      core::WorldInstanceId(next_instance_++), resource->second,
+      seed_source_ ? seed_source_() : account.value(), catalog_);
   if (initializer_) initializer_(*instance);
   auto* result = instance.get();
   const auto route = "crystal_room:" + std::to_string(account.value());

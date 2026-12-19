@@ -98,6 +98,7 @@ struct EntityProfile {
   Petal petal{Petal::none};
   Mob mob{Mob::none};
   MapObjectKind map_object{MapObjectKind::none};
+  std::uint8_t card_suit{};
   double damage{};
   double speed{};
   double aggro_radius{};
@@ -362,6 +363,7 @@ struct WorldEntityView {
   std::uint32_t assembler_recipe{};
   std::shared_ptr<const NpcEquipment> npc_equipment;
   float petal_reload_multiplier{1};
+  std::uint8_t card_suit{};
 };
 
 struct PetalStateView {

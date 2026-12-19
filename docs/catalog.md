@@ -56,7 +56,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 
 `HealthRange` 的中点仅用于本地模拟的单一生命值，不是官方服务器取值；原始区间仍在 `derived.healthMin|healthMax` 与 `raw.tooltip` 中。
 
-`reloadTime` 是按稀有度变化写出的稀疏字段。运行时加载花瓣目录时，缺省的 `reload_seconds` 继承同一花瓣此前最近一次明确给出的值，明确的 `0` 也会覆盖旧值；`empty` 槽不生成运行时稀有度。JSON 中的 `raw`、`derived` 保留导出原貌。Basic 和 Sawblade 的 Common–Eternal 基础回充均为 2.5 秒。全部 118 种花瓣的回充核对结果见 [petal-recharge.md](petal-recharge.md)。
+`reloadTime` 是按稀有度变化写出的稀疏字段。运行时加载花瓣目录时，缺省的 `reload_seconds` 继承同一花瓣此前最近一次明确给出的值，明确的 `0` 也会覆盖旧值。Unique 缺失的花瓣规则继承同种 Eternal；Unique 怪物缺失的生命、生命区间、伤害、护甲、经验及属性逐字段继承同种 Eternal，显式 Unique 数值优先。其他 `empty` 槽不生成运行时稀有度。JSON 中的 `raw`、`derived` 保留导出原貌。Basic 和 Sawblade 的 Common–Eternal 基础回充均为 2.5 秒。全部 118 种花瓣的回充核对结果见 [petal-recharge.md](petal-recharge.md)。
 
 ## 本地模拟字段
 
@@ -71,7 +71,7 @@ JSON 加载时用 `petal_from_client` / `mob_from_client` / `rarity_from_client`
 
 这些字段让 118/83 个条目都能被目录驱动地创建、查询和投影。W4 已把 118/118 花瓣、
 83/83 怪物的机理记录进 `data/behaviors/behaviors.json`，由 `mob_ai.cpp`、`petal_abilities.cpp`
-与 `combat.cpp` 执行；尚未还原的部分（法力循环、Relic 分摊、Transform、Moon 锚点、区域规则）
+与战斗模块执行；具体实现及尚存近似见 [behaviors.md](behaviors.md)，本次修正见 [玩法修复记录](protocol/gameplay-fixes-52618cae.md)。尚未还原的部分（Transform、部分区域规则）
 逐条列在 [behaviors.md](behaviors.md) §6，不能把"能生成实体"当成"行为已同版"。
 
 ## 运行时接入

@@ -267,9 +267,10 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
   auto origin = position;
   const auto* source_profile = profile(source);
   const bool battery = source_profile && source_profile->petal == Petal::battery;
+  const bool lightning = source_profile && source_profile->petal == Petal::lightning;
   const bool jellyfish = source_profile && source_profile->mob == Mob::jellyfish;
   const double bounce_range =
-      battery ? petal_behavior(Petal::battery).param("chainRange", 300) : radius;
+      battery || lightning ? petal_behavior(Petal::battery).param("chainRange", 300) : radius;
   const auto* source_body = battery ? nullptr : store_.find(source);
   auto visual_origin = source_body ? source_body->position : position;
   core::EntityId last = source;
@@ -282,7 +283,7 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
     // Ocean-2 Jellyfish arcs reach a gap of 498 across multiple body sizes.
     const auto* previous = index > 0 ? profile(last) : source_profile;
     const double origin_radius =
-        previous && (jellyfish || (battery && index > 0)) ? previous->radius : 0;
+        previous && (jellyfish || ((battery || lightning) && index > 0)) ? previous->radius : 0;
     double best_distance = index == 0 ? radius : bounce_range;
     core::EntityId rubber;
     double rubber_distance = best_distance;
@@ -334,7 +335,7 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
            behavior(target->mob).mechanic("immuneMobEffects", 0) != 0)) {
         return;
       }
-      const double padding = battery || jellyfish ? origin_radius + target->radius : 0;
+      const double padding = battery || lightning || jellyfish ? origin_radius + target->radius : 0;
       if (std::abs(offset.x) > best_distance + padding ||
           std::abs(offset.y) > best_distance + padding) {
         return;

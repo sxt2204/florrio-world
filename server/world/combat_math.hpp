@@ -50,6 +50,7 @@ inline std::uint32_t mob_experience(const MobDefinition& mob, Rarity rarity) {
   };
   const auto& row = mob.rarities[rarity];
   if (row && row->exp) return to_experience(*row->exp);
+  if (rarity == Rarity::unique) return mob_experience(mob, Rarity::eternal);
   const auto minimum = std::uint32_t{1} << client_rarity(rarity);
   for (auto index = client_rarity(rarity); index > 0; --index) {
     const auto& lower = mob.rarities[*rarity_from_client(index - 1)];

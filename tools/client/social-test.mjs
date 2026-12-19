@@ -64,6 +64,7 @@ async function socialState(client) {
         return { name: text(guild + 32 + index * 12),
           flower: entity ? u32(entity + layout.entity.handle) : 0,
           online: Boolean(Module.HEAPU8[guild + 2444 + index] & 4),
+          canSquad: Boolean(Module.HEAPU8[guild + 2444 + index] & 32),
           occupied: Boolean(Module.HEAPU8[guild + 2444 + index] & 1) };
       }).filter(member => member.occupied) : [],
       squadCount,
@@ -231,7 +232,7 @@ try {
   await bob.page.mouse.move(640, 450);
   await bob.page.waitForTimeout(600);
   const guildMarkers = await until(() => socialState(alice),
-    value => value.guildMembers.length === 2 && value.guildMembers.every(member => member.flower),
+    value => value.guildMembers.length === 2 && value.guildMembers.every(member => member.flower && member.canSquad),
     'same-map guild flower references');
   const blueDot = await until(() => guildPixels(alice), value => value.count > 0,
     'native blue guild minimap pixels');
@@ -276,12 +277,13 @@ try {
   assert.ok(['active', 'completed'].includes(transfer.status), JSON.stringify(transfer));
   const afterTransfer = await until(() => socialState(alice),
     value => value.squadCount === 0 &&
-      value.guildMembers.some(member => member.name === bob.name && member.flower === 0),
+      value.guildMembers.some(member => member.name === bob.name && member.flower === 0 &&
+        member.online && !member.canSquad),
     'map change clears native squad and guild map marker');
   const blueAfterTransfer = await until(() => guildPixels(alice), value => value.count === 0,
     'cross-map guild marker disappears');
-  const offline = await account('Social_Offline');
-  await say(alice, '/guild-invite Social_Offline');
+  const offline = await account('Social_Aaron');
+  await say(alice, '/guild-invite Social_Aaron');
   await clickPoint(offline, 118, 28);
   await clickLabel(offline, 'Accept');
   await until(() => socialState(bob), value => value.guildMembers.length === 3,
@@ -289,18 +291,19 @@ try {
   await offline.context.close();
   retiredClients.push(offline);
   clients.splice(clients.indexOf(offline), 1);
-  const onlineFirst = await until(() => socialState(bob), value =>
-    value.guildMembers.length === 3 && value.guildMembers[0].name === alice.name &&
-      value.guildMembers[1].name === bob.name && value.guildMembers[1].online &&
-      value.guildMembers[2].name === offline.name && !value.guildMembers[2].online,
-    'guild leader then online then offline roster');
+  const alphabetical = await until(() => socialState(bob), value =>
+    value.guildMembers.length === 3 && value.guildMembers[0].name === offline.name &&
+      !value.guildMembers[0].online && value.guildMembers[1].name === alice.name &&
+      value.guildMembers[2].name === bob.name && value.guildMembers[2].online,
+    'alphabetical guild roster includes offline members before the leader');
   await alice.context.close();
   retiredClients.push(alice);
   clients.splice(clients.indexOf(alice), 1);
   const offlineLeader = await until(() => socialState(bob), value =>
-    value.guildMembers.length === 3 && value.guildMembers[0].name === alice.name &&
-      !value.guildMembers[0].online && value.guildMembers[1].online,
-    'offline guild leader remains first');
+    value.guildMembers.length === 3 && value.guildMembers[0].name === offline.name &&
+      value.guildMembers[1].name === alice.name && !value.guildMembers[1].online &&
+      value.guildMembers[2].name === bob.name && value.guildMembers[2].online,
+    'presence changes preserve alphabetical guild order');
   for (const client of [...clients, ...retiredClients]) {
     assert.deepEqual(client.errors, [], 'original runtime errors');
     assert.deepEqual(client.external, [], 'external requests');
@@ -308,7 +311,7 @@ try {
   await writeFile(path.join(output, 'report.json'), JSON.stringify({
     passed: true, localChat: true, whisper: true, guildMenu: true, squadInvite: true,
     playerLevels, rosters, guildMarkers, blueDot, levelColors, transfer, afterTransfer, blueAfterTransfer,
-    ownNameColors, yellow, onlineFirst, offlineLeader,
+    ownNameColors, yellow, alphabetical, offlineLeader,
     entryImmunity: alice.entryImmunity.entities.filter(entity => entity.player),
     singletonReinvite: true, mapChangeLeavesSquad: true,
     overhead: overhead.find(label => label.text === 'Hello flower'),

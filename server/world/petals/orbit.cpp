@@ -71,6 +71,15 @@ bool activation_satisfied(PetalActivation activation, const sim::PlayerRecord& p
 void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
   PetalPass pass(*this);
   prepare_petals(pass, dt, tasks);
+  // Reloads can create or retire an anchor in this pass. Resolve it only after
+  // preparation, and retain its identity so Bubble uses the same live body.
+  for (const auto& [slot, behavior] : pass.active_petals) {
+    (void)behavior;
+    const auto* value = profile(slot->entity);
+    if (slot->kind == Petal::moon && value && value->health > 0) {
+      pass.orbit_anchors.emplace(slot->owner_life, slot->entity);
+    }
+  }
   std::vector<std::size_t> nearby_mobs;
   for (const auto& [active, behavior] : pass.active_petals) {
     auto& slot = *active;
@@ -105,7 +114,7 @@ void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
     }
     const bool wearable = petal_definition(slot.kind).passive;
     const auto& rules = petal_definition(slot.kind).rarities[slot.rarity];
-    value->previous_position = body->position;
+    if (slot.kind != Petal::moon) value->previous_position = body->position;
     const bool defending_stance = player->defend && !player->attack;
     value->orbit_radius =
         player->attack ? combat_rules_.attack_radius + talents.reach + life_stats.attack_range_bonus
@@ -153,15 +162,16 @@ void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
           0.5 - 0.5 * std::cos(slot.active_seconds * behavior_value.param("oscillationSpeed", 5.0));
       value->orbit_radius += behavior_value.param("oscillationRange", 400.0) * wave;
     }
-    // Air/Soil push petals outward only after the larger flower fits.
-    value->orbit_radius += owner_profile->radius - player_radius;
+    const auto anchor = pass.orbit_anchors.find(slot.owner_life);
+    const auto* moon = anchor != pass.orbit_anchors.end() ? store_.find(anchor->second) : nullptr;
+    const auto* moon_profile = moon ? profile(moon->id) : nullptr;
+    // The orbit clears its centre's body, including a rarity-sized Moon.
+    value->orbit_radius += (moon_profile ? moon_profile->radius : owner_profile->radius) - player_radius;
     value->orbit_phase = slot.phase;
     // Sewers free-flight inversion matches the preceding flower endpoint
     // (median radius residual .00265), while the new endpoint misses by 6.65.
     // Control and knockback already advanced the flower earlier in this tick.
-    const auto center = pass.orbit_centers.count(slot.owner_life) > 0
-                            ? pass.orbit_centers[slot.owner_life]
-                            : owner_profile->previous_position;
+    const auto center = moon ? moon->position : owner_profile->previous_position;
     auto orbit_target = center + core::Vec2{std::cos(slot.phase), std::sin(slot.phase)} *
                                      value->orbit_radius * behavior_value.param("orbitScale", 1.0);
     if (slot.kind == Petal::faster) {
@@ -180,7 +190,8 @@ void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
       value->orbit_radius = 0;
       value->orbit = false;
     } else {
-      const bool has_body = rules && (rules->health.has_value() || rules->damage.has_value());
+      const bool has_body = rules && (rules->health.has_value() || rules->damage.has_value() ||
+                                      slot.kind == Petal::privet);
       value->orbit = has_body && owner_profile->status.burrow_until <= elapsed_;
     }
     if (!wearable && slot.copies > 1 && slot.kind != Petal::orange &&
@@ -250,14 +261,15 @@ void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
     // projectiles. Its exported bonus is already a
     // distance; multiplying it by eight inflated Ultra Lentils' reach.
     const bool attracted =
-        slot.damage > 0 && !wearable && slot.kind != Petal::wing &&
+        (slot.damage > 0 || slot.kind == Petal::lightning) && !wearable &&
+        slot.kind != Petal::magnet && slot.kind != Petal::moon &&
         slot.kind != Petal::pollen && behavior_value.ability != PetalAbility::projectile &&
         behavior_value.ability != PetalAbility::multi_projectile &&
         behavior_value.ability != PetalAbility::bouncing_projectile &&
         behavior_value.ability != PetalAbility::web &&
         behavior_value.ability != PetalAbility::radiation &&
         (behavior_value.ability != PetalAbility::heal_burst || slot.kind == Petal::fang) &&
-        behavior_value.ability != PetalAbility::knockback &&
+        (behavior_value.ability != PetalAbility::knockback || slot.kind == Petal::heavy) &&
         (behavior_value.ability != PetalAbility::debuff_aura || slot.kind == Petal::bur);
     if (attracted) {
       // LOCAL-FIT: 27*sqrt(radius/40) approximates Desert's acquisition
@@ -365,29 +377,23 @@ void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
   const double bubble_retention = std::pow(.992, dt * 1000);
   for (const auto& [life, impulse] : pass.bubble_impulses) {
     const auto* player = players_.find_life(life);
-    auto* flower = player ? store_.find(player->body) : nullptr;
-    auto* value = player ? profile(player->body) : nullptr;
-    if (!flower || !value) {
+    const auto anchor = pass.orbit_anchors.find(life);
+    const auto target = anchor != pass.orbit_anchors.end() ? anchor->second
+                                                         : player ? player->body : core::EntityId{};
+    auto* body = store_.find(target);
+    auto* value = profile(target);
+    if (!body || !value) {
       continue;
     }
     // Existing recoil was integrated before the ability pass. Integrate only
     // the new impulse here, in the pop tick, then retain its damped velocity.
     const auto travel = impulse * (.125 * (1 - bubble_retention));
-    const auto before = flower->position;
-    flower->position = map_->resolve_move(before, travel, value->radius);
-    value->knockback_displacement += flower->position - before;
+    const auto before = body->position;
+    body->position = value->petal == Petal::moon
+                         ? map_->resolve_mob_move(before, travel, value->radius)
+                         : map_->resolve_move(before, travel, value->radius);
+    value->knockback_displacement += body->position - before;
     value->knockback += impulse * bubble_retention;
-    for (const auto& slot : petal_slots_) {
-      if (slot.kind != Petal::moon || slot.owner_life != life) {
-        continue;
-      }
-      if (auto* moon = store_.find(slot.entity)) {
-        moon->position += travel;
-        if (auto* anchor = profile(slot.entity)) {
-          anchor->knockback += impulse * bubble_retention;
-        }
-      }
-    }
   }
 
   for (const auto& [life, until] : pass.pending_burrows) {

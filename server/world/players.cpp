@@ -199,6 +199,7 @@ void WorldInstance::apply_leave(const LeaveQueueEntry& entry) {
     return;
   }
   if (result.bodyRemoved) {
+    if (entry.kind != sim::LeaveKind::transfer) second_chance_ready_.erase(account);
     unrevivable_until_.erase(account);
     unrevivable_duration_.erase(account);
     resize_loadout(account, slots, talent_stats(account).slots);
@@ -339,6 +340,7 @@ void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
     return;
   }
   remove_owned_entities(entry.life);
+  second_chance_ready_.erase(account);
   profiles_.erase(previous_body);
   auto profile_value = new_player_profile(account, result.life);
   profile_value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
@@ -484,7 +486,6 @@ void WorldInstance::update_knockback(double dt) {
     }
     auto* brain = mob_brains_.find(entity);
     if (value.status.burrow_until > elapsed_ ||
-        (value.kind == EntityKind::player && map_->shortcut(body->position)) ||
         (brain && (brain->underground || value.mob == Mob::worm)) || value.mob == Mob::sponge ||
         (value.kind == EntityKind::npc && value.map_object != MapObjectKind::trader) ||
         (value.kind == EntityKind::mob && catalog_ &&
@@ -520,8 +521,7 @@ void WorldInstance::update_knockback(double dt) {
       }
     } else {
       const auto travel = value.knockback * ((drag_scale - retention * drag_scale) / 1000);
-      body->position = value.petal == Petal::moon ? before + travel
-                       : value.kind == EntityKind::mob
+      body->position = value.kind == EntityKind::mob || value.petal == Petal::moon
                            ? map_->resolve_mob_move(before, travel, value.radius)
                            : map_->resolve_move(before, travel, value.radius);
       value.knockback = value.knockback * retention;

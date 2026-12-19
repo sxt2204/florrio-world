@@ -126,6 +126,17 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   }
   if (change.amount <= 0 && change.kind == DamageKind::physical && !change.psionic_shared) {
     const auto* source = world.profile(change.attacker);
+    if (source && source->kind == EntityKind::petal && source->petal == Petal::privet) {
+      // Resolve at contact time, after segment redirection and preceding poison hits.
+      const double dps = victim.status.poisoned(world.elapsed_) ? victim.status.poison_dps : 0;
+      change.amount = -dps * rarity_attribute(
+          world.definition_for_rarity(Petal::privet, source->rarity), "extra_poison", 0.2);
+      change.kind = DamageKind::poison;
+      change.cause = "privet";
+    }
+  }
+  if (change.amount <= 0 && change.kind == DamageKind::physical && !change.psionic_shared) {
+    const auto* source = world.profile(change.attacker);
     if (source && source->kind == EntityKind::petal && source->petal == Petal::claw) {
       // Evaluate each exchange against the victim's current HP, after the
       // preceding exchange. Only ordinary damage scales with petal durability.
@@ -160,7 +171,7 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
   if (const auto* owner = world.players_.find_life(change.attacker_life)) {
     source_talents = world.talent_stats(owner->account);
   }
-  if (change.kind == DamageKind::poison && change.cause != "poison") {
+  if (change.kind == DamageKind::poison && change.cause != "poison" && change.cause != "privet") {
     amount *= source_talents.poison;
   }
   if (victim.kind == EntityKind::player) {
@@ -171,15 +182,6 @@ void WorldInstance::HealthPass::resolve_hit(Hit hit) {
     world.record("damage-blocked", body.id, body.life, body.position, 0, "glass", change.attacker,
                  change.owner, change.attacker_life);
     return;
-  }
-  if (victim.kind == EntityKind::petal && victim.petal == Petal::chip &&
-      change.kind == DamageKind::physical) {
-    const double evasion = 0.9;
-    if (world.rng_.unit(core::RngStream::effects) < evasion) {
-      world.record("damage-dodged", body.id, body.life, body.position, 0, "chip", change.attacker,
-                   change.owner, change.attacker_life);
-      return;
-    }
   }
   amount = apply_resistance(hit, amount);
   if (victim.kind == EntityKind::player) {
