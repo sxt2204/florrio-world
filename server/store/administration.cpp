@@ -286,7 +286,7 @@ StarterGrant Guests::starter_grant() const {
 WorldSettings Guests::world_settings(bool include_lists) const {
   std::lock_guard lock(mutex_);
   Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier,squad_level_limit,"
-                       "initial_level,forge_min_seconds,forge_max_seconds,super_spawn_cooldown_seconds "
+                       "initial_level,forge_min_seconds,forge_max_seconds,super_spawn_cooldown_seconds,area_per_mob "
                        "FROM world_settings WHERE id=1");
   if (query.step() != SQLITE_ROW) {
     throw std::runtime_error("Missing world settings");
@@ -298,8 +298,14 @@ WorldSettings Guests::world_settings(bool include_lists) const {
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 3)),
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 4)),
                        {sqlite3_column_int64(query.value, 5), sqlite3_column_int64(query.value, 6)},
-                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 7)), {}};
+                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 7)), {},
+                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 8)), {}};
   if (include_lists) {
+    Statement areas(db_, "SELECT map_id,area_per_mob FROM spawn_area_overrides");
+    while (areas.step() == SQLITE_ROW) {
+      result.area_per_mob_overrides.emplace(column_text(areas.value, 0),
+          static_cast<std::uint32_t>(sqlite3_column_int64(areas.value, 1)));
+    }
     Statement cooldowns(db_, "SELECT type,seconds FROM super_spawn_cooldowns");
     while (cooldowns.step() == SQLITE_ROW) {
       result.super_spawn_cooldowns.emplace(
@@ -325,7 +331,10 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
                               std::optional<ForgeCooldown> forge_cooldown,
                               std::optional<std::int64_t> super_spawn_cooldown_seconds,
                               const std::optional<std::map<std::uint32_t, std::uint32_t>>&
-                                  super_spawn_cooldowns) {
+                                  super_spawn_cooldowns,
+                              std::optional<std::int64_t> area_per_mob,
+                              const std::optional<std::map<std::string, std::uint32_t>>&
+                                  area_per_mob_overrides) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   if (!administrator(db_, actor)) {
@@ -355,6 +364,15 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
        *super_spawn_cooldown_seconds > std::numeric_limits<std::uint32_t>::max())) {
     return {false, "invalid-super-spawn-cooldown"};
   }
+  if ((area_per_mob && (*area_per_mob < 1 ||
+                       *area_per_mob > std::numeric_limits<std::uint32_t>::max())) ||
+      (area_per_mob_overrides &&
+       (area_per_mob_overrides->size() > 128 ||
+        std::ranges::any_of(*area_per_mob_overrides, [](const auto& entry) {
+          return entry.first.empty() || entry.first.size() > 64 || !entry.second;
+        })))) {
+    return {false, "invalid-area-per-mob"};
+  }
   if (reward_pool && (reward_pool->size() > 1180 || !valid_admin_inventory(*reward_pool) ||
                       std::any_of(reward_pool->begin(), reward_pool->end(),
                                   [](const auto& item) { return item.count != 1; }))) {
@@ -367,15 +385,22 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
       "forge_min_seconds=CASE WHEN ?6<0 THEN forge_min_seconds ELSE ?6 END,"
       "forge_max_seconds=CASE WHEN ?7<0 THEN forge_max_seconds ELSE ?7 END,"
       "super_spawn_cooldown_seconds=CASE WHEN ?8<0 THEN super_spawn_cooldown_seconds ELSE ?8 END,"
+      "area_per_mob=CASE WHEN ?9<0 THEN area_per_mob ELSE ?9 END,"
       "version=version+1 WHERE id=1 "
       "AND version=?3 AND version<9223372036854775807",
       allow_guests, base_drop_multiplier, static_cast<std::int64_t>(version),
       squad_level_limit.value_or(-1), initial_level.value_or(-1),
       forge_cooldown ? forge_cooldown->min_seconds : -1,
       forge_cooldown ? forge_cooldown->max_seconds : -1,
-      super_spawn_cooldown_seconds.value_or(-1));
+      super_spawn_cooldown_seconds.value_or(-1), area_per_mob.value_or(-1));
   if (sqlite3_changes(db_) != 1) {
     return {false, "version-conflict"};
+  }
+  if (area_per_mob_overrides) {
+    execute(db_, "DELETE FROM spawn_area_overrides");
+    for (const auto& [map, area] : *area_per_mob_overrides) {
+      run(db_, "INSERT INTO spawn_area_overrides(map_id,area_per_mob) VALUES(?1,?2)", map, area);
+    }
   }
   if (super_spawn_cooldowns) {
     execute(db_, "DELETE FROM super_spawn_cooldowns");

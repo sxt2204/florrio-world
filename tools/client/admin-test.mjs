@@ -549,6 +549,28 @@ try {
   await adminPage.locator('#settings-fields:not([disabled])').waitFor();
   assert.ok(await adminPage.locator('#allow-guests').isChecked());
   const multiplierInput = adminPage.locator('#base-drop-multiplier');
+  const areaPerMob = adminPage.locator('#area-per-mob');
+  const gardenArea = adminPage.locator('#area-per-mob-overrides input[data-map="garden"]');
+  const jungleArea = adminPage.locator('#area-per-mob-overrides input[data-map="jungle"]');
+  const oceanArea = adminPage.locator('#area-per-mob-overrides input[data-map="ocean"]');
+  assert.equal(await areaPerMob.inputValue(), '1000000');
+  assert.equal(await adminPage.locator('.spawn-area-details').getAttribute('open'), null);
+  await adminPage.locator('.spawn-area-details summary').click();
+  assert.equal(await gardenArea.inputValue(), '1100000');
+  assert.equal(await jungleArea.inputValue(), '1050000');
+  assert.equal(await oceanArea.inputValue(), '');
+  for (const invalid of ['', '0', '-1', '1.5', '4294967296']) {
+    await areaPerMob.fill(invalid);
+    assert.equal(await areaPerMob.evaluate((input) => input.checkValidity()), false);
+  }
+  await areaPerMob.fill('2000000');
+  for (const invalid of ['0', '-1', '1.5', '4294967296']) {
+    await gardenArea.fill(invalid);
+    assert.equal(await gardenArea.evaluate((input) => input.checkValidity()), false);
+  }
+  await gardenArea.fill('1500000');
+  await jungleArea.fill('');
+  await oceanArea.fill('2500000');
   const superCooldown = adminPage.locator('#super-spawn-cooldown');
   const rockCooldown = adminPage.locator('#super-spawn-overrides input[data-type="1"]');
   assert.equal(await superCooldown.inputValue(), '900');
@@ -574,6 +596,10 @@ try {
   withDatabase((db) => db.exec('UPDATE world_settings SET version=version+1'));
   await adminPage.locator('#save-settings').click();
   await adminPage.locator('#settings-status.error').waitFor();
+  assert.equal(await areaPerMob.inputValue(), '2000000');
+  assert.equal(await gardenArea.inputValue(), '1500000');
+  assert.equal(await jungleArea.inputValue(), '');
+  assert.equal(await oceanArea.inputValue(), '2500000');
   assert.equal(await superCooldown.inputValue(), '300');
   assert.equal(await rockCooldown.inputValue(), '0');
   assert.equal(await adminPage.locator('#allow-guests').isChecked(), false);
@@ -598,6 +624,12 @@ try {
   );
   assert.equal(await multiplierInput.inputValue(), '1');
   assert.equal(await squadLimit.inputValue(), '20');
+  assert.equal(await areaPerMob.inputValue(), '1000000');
+  assert.equal(await gardenArea.inputValue(), '1100000');
+  await areaPerMob.fill('2000000');
+  await gardenArea.fill('1500000');
+  await jungleArea.fill('');
+  await oceanArea.fill('2500000');
   assert.equal(await superCooldown.inputValue(), '900');
   assert.equal(await rockCooldown.inputValue(), '');
   await superCooldown.fill('600');
@@ -610,6 +642,14 @@ try {
   await adminPage.getByText('全局设置已保存。', { exact: true }).waitFor();
   assert.equal(await multiplierInput.inputValue(), '5');
   assert.equal(await superCooldown.inputValue(), '600');
+  assert.equal(await areaPerMob.inputValue(), '2000000');
+  assert.equal(await gardenArea.inputValue(), '1500000');
+  assert.equal(await jungleArea.inputValue(), '');
+  assert.equal(await oceanArea.inputValue(), '2500000');
+  assert.equal(withDatabase((db) => db.prepare('SELECT area_per_mob FROM world_settings').get().area_per_mob), 2000000);
+  assert.deepEqual(withDatabase((db) => db.prepare('SELECT map_id,area_per_mob FROM spawn_area_overrides ORDER BY map_id').all()).map((row) => [row.map_id, row.area_per_mob]), [
+    ['garden', 1500000], ['ocean', 2500000], ['pyramid', 700000],
+  ]);
   assert.equal(await rockCooldown.inputValue(), '1200');
   assert.equal(
     withDatabase((db) => db.prepare('SELECT squad_level_limit FROM world_settings').get().squad_level_limit),

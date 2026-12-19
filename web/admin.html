@@ -259,6 +259,16 @@
                 />
               </div>
               <div class="level-row">
+                <label for="area-per-mob">每只怪物的默认面积基准</label>
+                <input id="area-per-mob" type="number" min="1" max="4294967295" step="1" value="1000000" required aria-describedby="area-per-mob-description" />
+                <span id="area-per-mob-description" class="muted">数值越小，怪物越密集。保存后立即调整目标数量，现存怪物继续保留。</span>
+                <details class="spawn-area-details">
+                  <summary>按地图设置面积基准</summary>
+                  <p class="muted">留空使用默认值。地图原有的区域密度倍率仍然生效。</p>
+                  <div id="area-per-mob-overrides"></div>
+                </details>
+              </div>
+              <div class="level-row">
                 <label for="super-spawn-cooldown">Super 自然生成默认冷却（秒）</label>
                 <input id="super-spawn-cooldown" type="number" min="0" max="4294967295" step="1" value="900" required />
                 <span class="muted">每张地图按种类独立计时。自然生成的 Super 存活时暂停同种 Super 刷新，死亡后开始冷却。0 表示关闭。手动生成和召唤不计入冷却。<a href="/mobs">查看怪物地图</a></span>

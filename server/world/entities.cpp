@@ -133,7 +133,7 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
       auto& slot = spawn_slots_.at(*value.spawn_area);
       --slot.population;
       slot.next_spawn =
-          std::max(slot.next_spawn, elapsed_ + mob_respawn_seconds + slot.area->extra_spawn_delay);
+          std::max(slot.next_spawn, elapsed_ + slot.area->extra_spawn_delay);
     }
     if (value.kind == EntityKind::drop) {
       std::erase_if(drops_, [entity](const auto& drop) { return drop.entity == entity; });

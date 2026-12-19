@@ -10,6 +10,18 @@
 
 namespace florr::app {
 
+void Sessions::reload_spawn_area_settings() {
+  if (!world_) return;
+  auto settings = guests_.world_settings(true);
+  world_->set_spawn_area_settings(settings.area_per_mob, std::move(settings.area_per_mob_overrides));
+  if (router_) {
+    for (const auto& [id, instance] : router_->worlds()) {
+      (void)id;
+      if (instance != world_) instance->share_spawn_settings(*world_);
+    }
+  }
+}
+
 namespace {
 void discard_world_projection(LogicalSession& state) {
   // Social effects retain their original ticks across a map transfer. Private

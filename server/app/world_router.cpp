@@ -377,7 +377,7 @@ world::WorldInstance* WorldRouter::ensure_world(const std::string& map) {
   }
   auto instance = std::make_unique<world::WorldInstance>(core::WorldInstanceId(next_instance_++),
       resource->second, seed_source_ ? seed_source_() : 1, catalog_);
-  instance->share_super_spawn_settings(primary_);
+  instance->share_spawn_settings(primary_);
   if (initializer_) {
     initializer_(*instance);
   }
@@ -396,6 +396,7 @@ world::WorldInstance* WorldRouter::ensure_crystal_room(core::AccountId account) 
   auto instance = std::make_unique<world::WorldInstance>(
       core::WorldInstanceId(next_instance_++), resource->second,
       seed_source_ ? seed_source_() : account.value(), catalog_);
+  instance->share_spawn_settings(primary_);
   if (initializer_) initializer_(*instance);
   auto* result = instance.get();
   const auto route = "crystal_room:" + std::to_string(account.value());

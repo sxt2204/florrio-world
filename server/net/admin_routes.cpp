@@ -14,6 +14,34 @@
 
 namespace florr::net {
 namespace {
+std::map<std::string, const world::GardenMap*> spawn_setting_maps(const app::Sessions& sessions) {
+  std::map<std::string, const world::GardenMap*> maps;
+  if (const auto* router = sessions.router()) {
+    for (const auto& [id, map] : router->maps()) maps.emplace(id, map.get());
+  }
+  if (const auto* instance = sessions.world()) maps.emplace(instance->map().map_id(), &instance->map());
+  return maps;
+}
+
+std::string spawn_areas_json(const store::WorldSettings& settings) {
+  std::string result = "[";
+  for (const auto& [map, area] : settings.area_per_mob_overrides) {
+    if (result.size() > 1) result += ',';
+    result += "{\"map\":" + core::quote_json(map) + ",\"areaPerMob\":" + std::to_string(area) + "}";
+  }
+  return result + "]";
+}
+
+std::string spawn_setting_maps_json(const app::Sessions& sessions) {
+  std::string result = "[";
+  for (const auto& [id, map] : spawn_setting_maps(sessions)) {
+    (void)map;
+    if (result.size() > 1) result += ',';
+    result += core::quote_json(id);
+  }
+  return result + "]";
+}
+
 std::string super_cooldowns_json(const store::WorldSettings& settings) {
   std::string result = "[";
   for (const auto& [type, seconds] : settings.super_spawn_cooldowns) {
@@ -357,6 +385,9 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
                        ",\"superSpawnCooldownSeconds\":" +
                            std::to_string(settings.super_spawn_cooldown_seconds) +
                        ",\"superSpawnCooldowns\":" + super_cooldowns_json(settings) +
+                       ",\"areaPerMob\":" + std::to_string(settings.area_per_mob) +
+                       ",\"areaPerMobOverrides\":" + spawn_areas_json(settings) +
+                       ",\"areaPerMobMaps\":" + spawn_setting_maps_json(sessions) +
                        ",\"squadLevelLimit\":" + std::to_string(settings.squad_level_limit) +
                        ",\"initialLevel\":" + std::to_string(settings.initial_level) +
                        ",\"forgeMinSeconds\":" + std::to_string(settings.forge_cooldown.min_seconds) +
@@ -498,6 +529,21 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
       const auto* squad_limit = input.find("squadLevelLimit");
       const auto* initial_level = input.find("initialLevel");
       const auto* super_seconds = input.find("superSpawnCooldownSeconds");
+      const auto* area_per_mob = input.find("areaPerMob");
+      std::optional<std::map<std::string, std::uint32_t>> area_overrides;
+      if (const auto* list = input.find("areaPerMobOverrides")) {
+        const auto maps = spawn_setting_maps(sessions);
+        if (!list->is_array() || list->size() > maps.size()) return error(400, "invalid-area-per-mob");
+        area_overrides.emplace();
+        for (const auto& item : list->items()) {
+          const auto& map = item.at("map").as_string();
+          const auto area = item.at("areaPerMob").as_integer();
+          if (!maps.contains(map) || area < 1 || area > std::numeric_limits<std::uint32_t>::max() ||
+              !area_overrides->emplace(map, static_cast<std::uint32_t>(area)).second) {
+            return error(400, "invalid-area-per-mob");
+          }
+        }
+      }
       std::optional<std::map<std::uint32_t, std::uint32_t>> overrides;
       if (const auto* list = input.find("superSpawnCooldowns")) {
         if (!list->is_array() || list->size() > world::mob_registry.size()) {
@@ -525,8 +571,10 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
           pool ? std::optional(inventory_of(*pool, catalog)) : std::nullopt,
           squad_limit ? std::optional(squad_limit->as_integer()) : std::nullopt,
           initial_level ? std::optional(initial_level->as_integer()) : std::nullopt, cooldown,
-          super_seconds ? std::optional(super_seconds->as_integer()) : std::nullopt, overrides);
+          super_seconds ? std::optional(super_seconds->as_integer()) : std::nullopt, overrides,
+          area_per_mob ? std::optional(area_per_mob->as_integer()) : std::nullopt, area_overrides);
       if (result.committed && (super_seconds || overrides)) sessions.reload_super_spawn_cooldowns();
+      if (result.committed && (area_per_mob || area_overrides)) sessions.reload_spawn_area_settings();
       return mutation_result(result);
     }
     if (route == "/world/admin/starter-grant" && method == "PUT") {

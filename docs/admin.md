@@ -4,7 +4,7 @@
 
 ## 设置管理员
 
-启动一次新版服务，数据库会自动迁移到 schema 29。默认所有账号都是普通用户。可在数据库中显式设置管理员。
+启动一次新版服务，数据库会自动迁移到 schema 33。默认所有账号都是普通用户。可在数据库中显式设置管理员。
 
 ```sh
 sqlite3 data/local/guests.sqlite \
@@ -17,6 +17,7 @@ sqlite3 data/local/guests.sqlite \
 
 - [Bug 报告](bugs.md)页面位于 `/report-bug`，管理员可修改报告状态或删除报告。
 - `/mobs` 向所有访客展示所选地图中存活的 Super、Eternal 和 Unique 怪物。位置每 3 秒更新，点击列表可定位。地图下方按剩余时间展示自然 Super 的冷却。查看未启动的地图只加载底图。
+- 「全局设置」中的「每只怪物的默认面积基准」控制自然刷怪目标数量：区域面积 × 原有 density ÷ 面积基准，向上取整且至少为 1。数值越小越密集；默认 1000000，迁移保留 Garden 1100000、Jungle 1050000、Pyramid 700000 的覆盖值。「按地图设置面积基准」可展开编辑，留空恢复使用默认值。保存后立即重算已加载地图的目标数量，现有怪物保留，新地图和金字塔换图沿用设置。补怪仅等待地图的 extra_spawn_delay，不再加固定 4 秒。
 - 「全局设置」中的 Super 冷却按地图和怪物种类独立计算，默认 900 秒，可按种类覆盖。启用时，同种自然 Super 存活期间暂停补刷，死亡后开始倒计时，到期后恢复自然生成资格。填 `0` 关闭限制。手动生成和召唤不参与计时。
 - `/unique` 公开展示当前由 Titan 锻造的 Unique 花瓣、所有者、锻造时间与剩余冷却。倒计时每秒更新，列表每 30 秒刷新。管理员可逐项设置剩余秒数，填 `0` 立即结束冷却。
 - 「全局设置」中的 Forge 冷却上下限从下次锻造起生效，默认最短 3600 秒、最长 1209600 秒。首次锻造采用最长冷却，重铸取两次锻造间隔的一半，再限制在设定范围内。上下限可相等。
@@ -45,7 +46,7 @@ sqlite3 data/local/guests.sqlite \
 | GET | `/world/admin/starter-grant` | 全局配置及 version |
 | PUT | `/world/admin/starter-grant` | `{"version":"0","inventory":[{"type":1,"rarity":0,"count":5},{"type":5,"rarity":0,"count":1}]}`，整体替换 |
 | GET | `/world/admin/settings` | 全局设置 `{"version":"0","allowGuests":true,"baseDropMultiplier":1,"initialLevel":0,"squadLevelLimit":20,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[]}` |
-| PUT | `/world/admin/settings` | `{"version":"0","allowGuests":false,"baseDropMultiplier":1,"initialLevel":0,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[{"type":1,"rarity":0,"count":1}]}`。两个冷却字段可一并省略以保留当前值 |
+| PUT | `/world/admin/settings` | `{"version":"0","allowGuests":false,"baseDropMultiplier":1,"initialLevel":0,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[{"type":1,"rarity":0,"count":1}]}`。可选的冷却字段及 `areaPerMob`、`areaPerMobOverrides` 可省略以保留当前值。`areaPerMobOverrides` 为 `[{"map":"garden","areaPerMob":1100000}]`，空列表清除地图覆盖；GET 另返回可配置的地图列表 `areaPerMobMaps` |
 | GET | `/world/unique` | 公开列表，时间戳使用 Unix 毫秒。管理员另可获得每项的 `version` |
 | GET | `/world/mobs` | 公开地图列表，含当前可用的白蚁丘实例 |
 | GET | `/world/mobs/<地图 ID>/map` | 公开底图尺寸、版本和图层资源，金字塔直接返回当前迷宫图层 |

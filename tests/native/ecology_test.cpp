@@ -17,7 +17,7 @@ void check(bool condition, const std::string& message) {
   }
 }
 
-w::GardenMap fixture(std::string_view biome, std::string_view mobs, int difficulty = 0) {
+w::GardenMap fixture(std::string_view biome, std::string_view mobs, int difficulty = 0, int delay = 0) {
   std::ostringstream text;
   text << R"({"schema":"world.compiled-map/1","mapId":")" << biome << R"(",
     "source":{"sha256":"fixture"},"grid":{"width":16,"height":16,"tileWidth":512},
@@ -28,9 +28,57 @@ w::GardenMap fixture(std::string_view biome, std::string_view mobs, int difficul
       "mobs":")"
        << mobs << R"(","density":1.4,"difficulty":)" << difficulty
        << (difficulty == 0 ? R"(,"forceRarity":0)" : "") << R"(,
-      "team":0,"extraSpawnDelay":0}]
+      "team":0,"extraSpawnDelay":)" << delay << R"(}]
   })";
   return w::GardenMap::load_from_text(text.str());
+}
+
+void configurable_population(const std::shared_ptr<const w::WorldCatalog>& catalog) {
+  w::WorldInstance world(core::WorldInstanceId(1), fixture("garden", "rock"), 1, catalog);
+  world.step(.05);
+  const auto initial = world.spawn_area_status().front();
+  check(initial.capacity == 32 && initial.population == 32, "Garden retains its initial target");
+  const auto first = world.visible_entities().front().id;
+  world.set_spawn_area_settings(7'000'000, {{"garden", 3'500'000}});
+  auto zone = world.spawn_area_status().front();
+  check(zone.capacity == 10 && zone.population == 32 && world.profile(first) &&
+            zone.next_attempt == initial.next_attempt && zone.successful_spawns == initial.successful_spawns,
+        "changing targets preserves existing mobs, population, timers and statistics");
+  world.step(.05);
+  check(world.spawn_area_status().front().successful_spawns == 32,
+        "an over-capacity area stops replenishing without deleting live mobs");
+  world.set_spawn_area_settings(7'000'000, {});
+  check(world.spawn_area_status().front().capacity == 5, "clearing a map override uses the default");
+  world.set_spawn_area_settings(500'000, {});
+  world.step(.05);
+  zone = world.spawn_area_status().front();
+  check(zone.capacity == 70 && zone.population == 70 && world.profile(first),
+        "increasing the target replenishes the same live area");
+  world.erase_entity(first);
+  check(std::abs(world.spawn_area_status().front().next_attempt - world.elapsed()) < 1e-9,
+        "zero-delay areas have no extra respawn wait");
+  world.step(.05);
+  check(world.spawn_area_status().front().population == 70, "zero-delay areas refill on the next tick");
+
+  w::WorldInstance delayed(core::WorldInstanceId(2), fixture("fixture", "rock", 0, 2), 1, catalog);
+  delayed.step(1);
+  check(delayed.spawn_area_status().front().population == 0, "initial spawn retains the map delay");
+  delayed.step(1);
+  const auto target = delayed.visible_entities().front().id;
+  delayed.erase_entity(target);
+  check(delayed.spawn_area_status().front().next_attempt == 4, "removal waits only the map's two seconds");
+  delayed.step(1);
+  check(delayed.spawn_area_status().front().population == 34, "map delay is respected before expiry");
+  delayed.step(1);
+  check(delayed.spawn_area_status().front().population == 35, "map delay refills at exact expiry");
+
+  w::WorldInstance pyramid(core::WorldInstanceId(3), w::GardenMap::generate_pyramid(1), 1, catalog);
+  pyramid.set_spawn_area_settings(1, {});
+  for (std::size_t i = 0; i < pyramid.map().spawn_areas().size(); ++i) {
+    if (pyramid.map().spawn_areas()[i].capacity_override) {
+      check(pyramid.spawn_area_status()[i].capacity == 1, "fixed Pharaoh encounters retain one slot");
+    }
+  }
 }
 
 void balanced_supers(const std::shared_ptr<const w::WorldCatalog>& catalog) {
@@ -234,6 +282,7 @@ int main() {
     sample_pool("jungle", 34, catalog);
     sample_pool("desert", 35, catalog);
     balanced_supers(catalog);
+    configurable_population(catalog);
     w::WorldInstance unchanged(core::WorldInstanceId(1), fixture("fixture", "rock"), 1, catalog);
     check(unchanged.spawn_area_status().front().capacity == 35,
           "other maps keep the previous area-to-population scale");

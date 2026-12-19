@@ -163,6 +163,16 @@ test(
         baseDropMultiplier: 1,
         superSpawnCooldownSeconds: 900,
         superSpawnCooldowns: [],
+        areaPerMob: 1000000,
+        areaPerMobOverrides: [
+          { map: 'garden', areaPerMob: 1100000 },
+          { map: 'jungle', areaPerMob: 1050000 },
+          { map: 'pyramid', areaPerMob: 700000 },
+        ],
+        areaPerMobMaps: [
+          'ant_hell', 'crystal_room', 'desert', 'factory', 'garden', 'jungle',
+          'ocean', 'pyramid', 'sewers', 'training_grounds',
+        ],
         squadLevelLimit: 20,
         initialLevel: 0,
         forgeMinSeconds: 3600,
@@ -178,6 +188,8 @@ test(
               allowGuests: false,
               baseDropMultiplier: 5,
               superSpawnCooldownSeconds: 600,
+              areaPerMob: 2000000,
+              areaPerMobOverrides: [{ map: 'garden', areaPerMob: 1500000 }],
               superSpawnCooldowns: [{ type: 1, seconds: 0 }, { type: 2, seconds: 1200 }],
               squadLevelLimit: 7,
               initialLevel: 2,
@@ -193,6 +205,8 @@ test(
         ...initialSettings,
         version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, initialLevel: 2,
         superSpawnCooldownSeconds: 600,
+        areaPerMob: 2000000,
+        areaPerMobOverrides: [{ map: 'garden', areaPerMob: 1500000 }],
         superSpawnCooldowns: [{ type: 1, seconds: 0 }, { type: 2, seconds: 1200 }],
         forgeMinSeconds: 0, forgeMaxSeconds: 120,
       });
@@ -204,6 +218,12 @@ test(
       for (const body of [
         '{',
         {},
+        ...[0, -1, 4294967296, 1.5, '1000000', null].map((areaPerMob) => ({ ...settings, areaPerMob })),
+        ...[null, {}, [{ map: 'garden', areaPerMob: 0 }],
+          [{ map: 'garden', areaPerMob: 4294967296 }], [{ map: 'garden', areaPerMob: 1.5 }],
+          [{ map: 'unknown', areaPerMob: 1 }], [{ map: 'mound-1', areaPerMob: 1 }],
+          [{ map: 'garden', areaPerMob: 1 }, { map: 'garden', areaPerMob: 2 }],
+        ].map((areaPerMobOverrides) => ({ ...settings, areaPerMobOverrides })),
         ...[-1, 201, 1.5, '1', null].map((initialLevel) => ({ ...settings, initialLevel })),
         ...[-1, 4294967296, 1.5, '900', null].map((superSpawnCooldownSeconds) => ({
           ...settings, superSpawnCooldownSeconds,
@@ -634,7 +654,8 @@ test('admin performance measures actual tick/publish cadences and reuses host CP
     assert.equal(result.windowMs, 60000);
     assert.equal(result.sampleLimit, 65536);
     assert.equal(result.worldThreads, 3);
-    assert.equal(result.worldWorkerThreads, 0);
+    // Garden fills its zero-delay areas immediately, activating the worker pool.
+    assert.equal(result.worldWorkerThreads, 3);
     for (const [name, budget] of [
       ['tick', 20],
       ['publish', 50],

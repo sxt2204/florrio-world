@@ -22,7 +22,6 @@ inline constexpr std::size_t maximum_event_log = 2048;
 inline constexpr std::size_t maximum_drops = 102400;
 inline constexpr std::size_t maximum_entities = 819200;
 inline constexpr std::size_t maximum_ecology_mobs = 409600;
-inline constexpr double mob_respawn_seconds = 4;
 inline constexpr double mob_drop_lifetime = 90;
 
 // Swept circle predicate, independently of broad-phase indexing. Relative

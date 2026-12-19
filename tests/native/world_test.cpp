@@ -204,8 +204,8 @@ void spawn_area_metrics() {
             zones[1].successful_spawns == 1,
         "each overlapping area fills its own capacity");
   check(zones[2].population == 0 && zones[2].attempted_positions == 32 &&
-            zones[2].successful_spawns == 0 && zones[2].next_attempt > world.elapsed(),
-        "an entirely blocked area accounts for every attempt and schedules a retry");
+            zones[2].successful_spawns == 0 && zones[2].next_attempt == world.elapsed(),
+        "a blocked zero-delay area accounts for every attempt and can retry next tick");
   const auto* owner = world.players().find_account(core::AccountId(1));
   check(owner != nullptr, "the fixture has a projectile owner");
   if (!owner) return;
@@ -214,6 +214,8 @@ void spawn_area_metrics() {
   world.profile(shot)->lifetime = 2;
   const auto outside_circle = world.spawn_entity(w::EntityKind::drop, "Fixture", {415, 110}, 2, 1);
   world.step(0.05);
+  check(world.spawn_area_status()[2].attempted_positions == 64,
+        "a blocked zero-delay area retries on the next tick");
   const auto near_shot = world.entities_in_interest({405, 100}, 12);
   std::set<core::EntityId> reference;
   for (const auto& entity : world.visible_entities()) {
@@ -628,11 +630,10 @@ void garden_ecology() {
 
   const auto initial = population(victim_area);
   world.erase_entity(victim);
-  world.step(1);
-  check(population(victim_area) == initial - 1 && !world.bodies().find(victim),
-        "a depleted area respects its refill delay");
-  for (int step = 0; step < 4; ++step) world.step(1);
-  check(population(victim_area) == initial, "the area replaces a removed mob after its delay");
+  world.step(0.05);
+  check(areas[victim_area].extra_spawn_delay == 0 && population(victim_area) == initial &&
+            !world.bodies().find(victim),
+        "a depleted zero-delay area replaces a removed mob on the next tick");
   for (int step = 0; step < 60; ++step) world.step(1);
   check(population(delayed) == 1, "the delayed Garden spawner eventually fills");
 }

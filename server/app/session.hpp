@@ -249,7 +249,9 @@ class Sessions {
         rules_version_(std::move(rules_version)), world_(world), router_(router),
         passkeys_(std::move(passkeys)), clock_(clock) {
     reload_super_spawn_cooldowns();
+    reload_spawn_area_settings();
   }
+  void reload_spawn_area_settings();
   void reload_super_spawn_cooldowns() {
     if (!world_) return;
     auto settings = guests_.world_settings(true);

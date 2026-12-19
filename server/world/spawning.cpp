@@ -184,7 +184,7 @@ void WorldInstance::update_spawn_areas() {
     if (slot.population >= slot.capacity || slot.next_spawn > elapsed_) {
       continue;
     }
-    slot.next_spawn = elapsed_ + mob_respawn_seconds + area.extra_spawn_delay;
+    slot.next_spawn = elapsed_ + area.extra_spawn_delay;
     double total = 0;
     for (const auto& mob : area.mobs) {
       total += mob.weight;

@@ -262,8 +262,12 @@ class WorldInstance {
     super_spawn_settings_->seconds = seconds;
     super_spawn_settings_->overrides = std::move(overrides);
   }
-  void share_super_spawn_settings(const WorldInstance& primary) {
+  void set_spawn_area_settings(std::uint32_t area_per_mob,
+                               std::map<std::string, std::uint32_t> overrides);
+  void share_spawn_settings(const WorldInstance& primary) {
     super_spawn_settings_ = primary.super_spawn_settings_;
+    spawn_area_settings_ = primary.spawn_area_settings_;
+    refresh_spawn_capacities();
   }
   using PickupHandler = std::function<bool(core::AccountId, const DroppedItem&)>;
   void set_pickup_handler(PickupHandler handler) { pickup_handler_ = std::move(handler); }
@@ -560,6 +564,7 @@ class WorldInstance {
   void update_pyramid();
   void reset_pyramid();
   void rebuild_spawn_slots();
+  void refresh_spawn_capacities();
   void balance_super_spawns();
   [[nodiscard]] std::uint32_t super_cooldown_seconds(Mob kind) const;
   [[nodiscard]] bool super_spawn_blocked(Mob kind) const;
@@ -741,6 +746,12 @@ class WorldInstance {
   };
   std::vector<SpawnSlot> spawn_slots_;
   double super_scale_{};
+  struct SpawnAreaSettings {
+    std::uint32_t area_per_mob{1'000'000};
+    std::map<std::string, std::uint32_t> overrides{
+        {"garden", 1'100'000}, {"jungle", 1'050'000}, {"pyramid", 700'000}};
+  };
+  std::shared_ptr<SpawnAreaSettings> spawn_area_settings_ = std::make_shared<SpawnAreaSettings>();
   struct SuperSpawnSettings {
     std::uint32_t seconds{900};
     std::map<std::uint32_t, std::uint32_t> overrides;

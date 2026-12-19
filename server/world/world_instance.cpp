@@ -48,19 +48,36 @@ WorldInstance::WorldInstance(core::WorldInstanceId id, std::shared_ptr<const Gar
 void WorldInstance::rebuild_spawn_slots() {
   spawn_slots_.clear();
   spawn_slots_.reserve(map_->spawn_areas().size());
-  // Recording windows contain about 1.3 heads / million square units at
-  // TMJ density 1.4. These rounded local fits retain regional density ratios;
-  // body segments do not consume independent natural-spawn slots.
-  const double area_per_mob = map_->map_id() == "garden"   ? 1'100'000.0
-                              : map_->map_id() == "jungle" ? 1'050'000.0
-                              : map_->map_id() == "pyramid" ? 700'000.0
-                                                           : 1'000'000.0;
   for (const auto& area : map_->spawn_areas()) {
+    spawn_slots_.push_back({&area, area.extra_spawn_delay});
+  }
+  refresh_spawn_capacities();
+}
+
+void WorldInstance::set_spawn_area_settings(std::uint32_t area_per_mob,
+                                           std::map<std::string, std::uint32_t> overrides) {
+  if (!area_per_mob || std::ranges::any_of(overrides, [](const auto& entry) {
+        return entry.first.empty() || !entry.second;
+      })) {
+    throw std::invalid_argument("Invalid spawn area per mob");
+  }
+  spawn_area_settings_->area_per_mob = area_per_mob;
+  spawn_area_settings_->overrides = std::move(overrides);
+  refresh_spawn_capacities();
+}
+
+void WorldInstance::refresh_spawn_capacities() {
+  const auto custom = spawn_area_settings_->overrides.find(map_->map_id());
+  const double area_per_mob = custom == spawn_area_settings_->overrides.end()
+                                  ? spawn_area_settings_->area_per_mob : custom->second;
+  // Preserve live populations and timers when changing the target. Body segments
+  // do not consume independent natural-spawn slots; fixed encounters keep theirs.
+  for (auto& slot : spawn_slots_) {
+    const auto& area = *slot.area;
     const double capacity =
         std::min(std::max(1.0, std::ceil(area.area / area_per_mob * area.density)),
                  static_cast<double>(maximum_ecology_mobs));
-    spawn_slots_.push_back(
-        {&area, area.extra_spawn_delay, area.capacity_override.value_or(static_cast<std::size_t>(capacity))});
+    slot.capacity = area.capacity_override.value_or(static_cast<std::size_t>(capacity));
   }
   balance_super_spawns();
 }

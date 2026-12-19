@@ -318,6 +318,13 @@ constexpr const char* migrations[] = {
     "account TEXT PRIMARY KEY REFERENCES guests(token),"
     "ban_until INTEGER NOT NULL CHECK(typeof(ban_until)='integer' AND ban_until>=0),"
     "version INTEGER NOT NULL CHECK(typeof(version)='integer' AND version>0));",
+    // Version 33: retain the previous population targets as editable defaults.
+    "ALTER TABLE world_settings ADD COLUMN area_per_mob INTEGER NOT NULL DEFAULT 1000000 "
+    "CHECK(typeof(area_per_mob)='integer' AND area_per_mob BETWEEN 1 AND 4294967295);"
+    "CREATE TABLE spawn_area_overrides("
+    "map_id TEXT PRIMARY KEY CHECK(length(map_id) BETWEEN 1 AND 64),"
+    "area_per_mob INTEGER NOT NULL CHECK(typeof(area_per_mob)='integer' AND area_per_mob BETWEEN 1 AND 4294967295));"
+    "INSERT INTO spawn_area_overrides VALUES('garden',1100000),('jungle',1050000),('pyramid',700000);",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

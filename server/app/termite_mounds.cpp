@@ -25,6 +25,7 @@ WorldRouter::TermiteMound* WorldRouter::open_termite_mound(
   const auto id = core::WorldInstanceId(next_instance_++);
   auto instance = std::make_unique<world::WorldInstance>(id, resource->second,
       seed_source_ ? seed_source_() : id.value(), catalog_);
+  instance->share_spawn_settings(primary_);
   if (initializer_) initializer_(*instance);
   if (!instance->populate_termite_mound(mound->rarity)) return nullptr;
   const auto route = "mound-" + std::to_string(source.id().value()) + "-" +

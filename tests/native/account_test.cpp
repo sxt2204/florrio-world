@@ -1,3 +1,5 @@
+#include "app/session.hpp"
+#include "app/world_router.hpp"
 #include "core/json.hpp"
 #include "net/account_routes.hpp"
 #include "store/guests.hpp"
@@ -188,7 +190,7 @@ void migration(const std::filesystem::path& path) {
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
-      "DROP TABLE super_spawn_cooldowns; DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
+      "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns; DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
       "ALTER TABLE guests DROP COLUMN is_admin;"
       "DROP TABLE account_passwords; DELETE FROM schema_migrations WHERE version>=15;"
       "PRAGMA user_version=14;");
@@ -200,7 +202,7 @@ void migration(const std::filesystem::path& path) {
                 guests.register_account("NewAccount", "example-password").success &&
                 guests.world_settings().allow_guests &&
                 guests.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 32 &&
+                scalar(path, "PRAGMA user_version") == 33 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
             "Schema 14 migration must preserve existing accounts without inventing passwords");
   }
@@ -249,8 +251,8 @@ void drop_settings_migration(const std::filesystem::path& path) {
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
-      "DROP TABLE super_spawn_cooldowns;"
-      "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
+      "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns;"
+      "ALTER TABLE world_settings DROP COLUMN area_per_mob; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
       "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
       "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
       "ALTER TABLE world_settings DROP COLUMN initial_level;"
@@ -262,7 +264,7 @@ void drop_settings_migration(const std::filesystem::path& path) {
     require(migrated.has_account(account) && migrated.is_admin(account) &&
                 migrated.world_settings().version == 1 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 32 &&
+                scalar(path, "PRAGMA user_version") == 33 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
             "Schema 17 upgrades must default to 1x and preserve policy, version and accounts");
     require(migrated.admin_update_settings(account, 1, false, 4294967295LL).committed &&
@@ -276,6 +278,70 @@ void drop_settings_migration(const std::filesystem::path& path) {
               scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
           "Drop settings must persist across an idempotent reopen");
 }
+void spawn_area_settings_migration(const std::filesystem::path& path) {
+  using florr::store::Guests;
+  std::string admin;
+  {
+    Guests guests(path);
+    admin = guests.identify("").token;
+    execute(path, ("UPDATE guests SET is_admin=1 WHERE token='" + admin + "'").c_str());
+    require(guests.admin_update_settings(admin, 0, false, 5).committed, "prepare settings migration");
+  }
+  execute(path, "DROP TABLE spawn_area_overrides; ALTER TABLE world_settings DROP COLUMN area_per_mob;"
+                "DELETE FROM schema_migrations WHERE version=33; PRAGMA user_version=32;");
+  {
+    Guests guests(path);
+    const auto initial = guests.world_settings(true);
+    require(initial.area_per_mob == 1'000'000 && initial.area_per_mob_overrides ==
+                std::map<std::string, std::uint32_t>{{"garden", 1'100'000}, {"jungle", 1'050'000}, {"pyramid", 700'000}} &&
+                initial.version == 1 && !initial.allow_guests && initial.base_drop_multiplier == 5,
+            "schema 33 preserves settings and the previous map population defaults");
+    require(guests.admin_update_settings(admin, 1, false, 5, std::nullopt, std::nullopt,
+                std::nullopt, std::nullopt, std::nullopt, std::nullopt, 2'000'000,
+                std::map<std::string, std::uint32_t>{{"garden", 1'500'000}}).committed,
+            "default area and map overrides save atomically");
+    require(guests.admin_update_settings(admin, 2, true, 3).committed,
+            "partial updates preserve area settings");
+  }
+  Guests reopened(path);
+  const auto saved = reopened.world_settings(true);
+  require(saved.area_per_mob == 2'000'000 && saved.area_per_mob_overrides ==
+              std::map<std::string, std::uint32_t>{{"garden", 1'500'000}} && saved.version == 3 &&
+              scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=33") == 1,
+          "area settings persist and reopening never restores cleared default overrides");
+
+  const auto map = [](const std::string& name) {
+    return std::make_shared<const florr::world::GardenMap>(
+        florr::world::GardenMap::load_from_text(
+            R"({"schema":"world.compiled-map/1","mapId":")" + name + R"(",
+            "source":{"sha256":"fixture"},"grid":{"width":8,"height":8,"tileWidth":512},
+            "bounds":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},
+            "playableRegion":{"minX":0,"minY":0,"maxX":4096,"maxY":4096},"spawn":[512,512],
+            "collision":[],"checkpoints":[],"warps":[],"respawnAreas":[],
+            "spawnAreas":[{"points":[[2500,2500],[3500,2500],[3500,3500],[2500,3500]],
+              "mobs":"rock","density":2,"difficulty":0,"team":0,"extraSpawnDelay":0}]})"));
+  };
+  florr::world::WorldInstance primary(florr::core::WorldInstanceId(1), map("garden"));
+  florr::app::WorldRouter router(primary, nullptr, 1);
+  for (const auto* name : {"jungle", "ocean", "crystal_room"}) router.register_map(map(name));
+  auto* jungle = router.admin_world("jungle");
+  florr::app::Sessions sessions(reopened, &primary, "test", &router);
+  require(primary.spawn_area_status().front().capacity == 2 &&
+              jungle->spawn_area_status().front().capacity == 1,
+          "session startup applies durable settings to every loaded world");
+  require(reopened.admin_update_settings(admin, 3, true, 3, std::nullopt, std::nullopt,
+              std::nullopt, std::nullopt, std::nullopt, std::nullopt, 500'000,
+              std::map<std::string, std::uint32_t>{{"garden", 2'000'000}}).committed,
+          "prepare live spawn area settings update");
+  sessions.reload_spawn_area_settings();
+  require(primary.spawn_area_status().front().capacity == 1 &&
+              jungle->spawn_area_status().front().capacity == 4 &&
+              router.admin_world("ocean")->spawn_area_status().front().capacity == 4 &&
+              router.restore_map(florr::core::AccountId(1), "crystal_room") &&
+              router.world_for(florr::core::AccountId(1))->spawn_area_status().front().capacity == 4,
+          "live changes update loaded maps and carry into future shared and private worlds");
+}
+
 void initial_level_settings(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   const auto admin = guests.identify("").token;
@@ -338,8 +404,8 @@ void squad_settings_migration(const std::filesystem::path& path) {
     require(reopened.squad_level_limit() == 0 && reopened.world_settings().squad_level_limit == 0,
             "The simulation cache must restore the durable limit when the host restarts");
   }
-  execute(path, "DROP TABLE super_spawn_cooldowns;"
-                "ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
+  execute(path, "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns;"
+                "ALTER TABLE world_settings DROP COLUMN area_per_mob; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
@@ -351,7 +417,7 @@ void squad_settings_migration(const std::filesystem::path& path) {
                 migrated.world_settings().squad_level_limit == 20 &&
                 migrated.world_settings().version == 3 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 5 &&
-                scalar(path, "PRAGMA user_version") == 32 &&
+                scalar(path, "PRAGMA user_version") == 33 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=26") == 1 &&
                 migrated.admin_update_settings(account, 3, false, 5, std::nullopt, 199).committed,
             "Schema 25 migration must seed the old limit and preserve policy, version and accounts");
@@ -409,6 +475,7 @@ int main() {
     concurrent_registration(temporary.path / "race.sqlite");
     migration(temporary.path / "migration.sqlite");
     drop_settings_migration(temporary.path / "drop-settings.sqlite");
+    spawn_area_settings_migration(temporary.path / "spawn-area-settings.sqlite");
     initial_level_settings(temporary.path / "initial-level.sqlite");
     squad_settings_migration(temporary.path / "squad-settings.sqlite");
     routes(temporary.path / "routes.sqlite");
