@@ -288,6 +288,26 @@ bool swept_circle_hits(const CollisionShape& shape, core::Vec2 from, core::Vec2 
   return false;
 }
 
+// A flat wall spanning the whole sweep has no reachable corner. Since the
+// disc starts clear and cannot cross the wall on a short step, only the new
+// endpoint can reduce its clearance. Keep the same strict tangency test.
+struct SweepEdge {
+  core::Vec2 first, second;
+  bool horizontal_span, vertical_span;
+
+  bool hits(core::Vec2 from, core::Vec2 to, double radius) const {
+    if (vertical_span) {
+      const auto dx = to.x - first.x;
+      return dx * dx < radius * radius;
+    }
+    if (horizontal_span) {
+      const auto dy = to.y - first.y;
+      return dy * dy < radius * radius;
+    }
+    return swept_circle_hits_edge(from, to, radius, first, second);
+  }
+};
+
 constexpr double flower_radius = 25;
 enum NavigationCell : std::uint8_t {
   unknown,
@@ -876,6 +896,7 @@ core::Vec2 GardenMap::resolve_movement(core::Vec2 from, core::Vec2 delta, double
   const core::Vec2 increment = delta / static_cast<double>(steps);
   core::Vec2 position = from;
   std::vector<const CollisionShape*> candidates;
+  std::vector<SweepEdge> edges;
   for (int i = 0; i < steps; ++i) {
     const auto before_step = position;
     auto remaining = increment;
@@ -884,25 +905,49 @@ core::Vec2 GardenMap::resolve_movement(core::Vec2 from, core::Vec2 delta, double
         position += remaining;
         break;
       }
-      // Every prefix of the path up to the first contact is safe.
-      // Every prefix also stays inside the full sweep's broad-phase box.
+      // A clear disc moving less than its radius cannot put its centre
+      // inside a polygon. Filter its edges once for all 32 prefix tests.
+      // Keep the full predicate for longer sweeps, points and box triggers.
+      const auto area = swept_bounds(position, position + remaining, radius);
+      const bool short_step = remaining.squared_length() < radius * radius;
       candidates.clear();
-      (void)visit_shapes(swept_bounds(position, position + remaining, radius),
-                         [&](const CollisionShape& shape) {
-                           candidates.push_back(&shape);
-                           return false;
-                         });
+      edges.clear();
+      (void)visit_shapes(area, [&](const CollisionShape& shape) {
+        if (!short_step || shape.rectangle) {
+          candidates.push_back(&shape);
+          return false;
+        }
+        const auto& points = shape.points;
+        for (std::size_t a = 0, b = points.size() - 1; a < points.size(); b = a++) {
+          const auto first = points[b];
+          const auto second = points[a];
+          const auto box = swept_bounds(first, second, 0);
+          if (!area.intersects(box)) continue;
+          const bool horizontal = first.y == second.y &&
+                                  box.min_x <= area.min_x && box.max_x >= area.max_x;
+          const bool vertical = first.x == second.x &&
+                                box.min_y <= area.min_y && box.max_y >= area.max_y;
+          edges.push_back({first, second, horizontal, vertical});
+        }
+        return false;
+      });
+      const auto prefix_blocked = [&](double fraction) {
+        const auto end = position + remaining * fraction;
+        if (!bounds_.contains(core::aabb_around(end, radius))) return true;
+        for (const auto& edge : edges) {
+          if (edge.hits(position, end, radius)) return true;
+        }
+        const auto sweep = swept_bounds(position, end, radius);
+        return std::ranges::any_of(candidates, [&](const CollisionShape* shape) {
+          return shape->bounds.intersects(sweep) &&
+                 swept_circle_hits(*shape, position, end, radius);
+        });
+      };
       double low = 0;
       double high = 1;
       for (int j = 0; j < 32; ++j) {
         const double middle = (low + high) * 0.5;
-        const auto end = position + remaining * middle;
-        const auto sweep = swept_bounds(position, end, radius);
-        if (!bounds_.contains(core::aabb_around(end, radius)) ||
-            std::ranges::any_of(candidates, [&](const CollisionShape* shape) {
-              return shape->bounds.intersects(sweep) &&
-                     swept_circle_hits(*shape, position, end, radius);
-            })) {
+        if (prefix_blocked(middle)) {
           high = middle;
         } else {
           low = middle;

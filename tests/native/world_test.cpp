@@ -56,7 +56,8 @@ void swept_collision() {
     "bounds":{"minX":0,"minY":0,"maxX":160,"maxY":160},
     "playableRegion":{"minX":0,"minY":0,"maxX":160,"maxY":160},"spawn":[10,20],
     "collision":[[[80.25,0],[80.3,0],[80.3,90],[80.25,90]],
-                 [[10,100],[20,101],[19,110],[10,110]]],
+                 [[10,100],[20,101],[19,110],[10,110]],
+                 [[60,115],[60,135],[30,135],[30,115]]],
     "spawnAreas":[],"checkpoints":[],"warps":[],"respawnAreas":[]
   })");
   const auto point = map.resolve_move({10, 20}, {140, 0}, 0);
@@ -72,6 +73,15 @@ void swept_collision() {
   const auto tangent = map.resolve_move({60, 95}, {45, 0}, 5);
   check(tangent == core::Vec2{105, 95}, "tangent movement passes a narrow wall corner");
   check(!map.blocked({19.9, 108}, 0), "non-rectangular polygons are not replaced by their bounds");
+  // Sewers wall tiles can start at any corner, taking the polygon path.
+  const auto slide = map.resolve_mob_move({40, 109}, {1.5, 1.5}, 5);
+  check(std::abs(slide.x - 41.5) < 1e-6 && std::abs(slide.y - 110) < 1e-6,
+        "short mob steps slide along a flat polygon face");
+  const core::Vec2 start{25.8, 112.2}, end{27.2, 110.8};
+  const auto grazing = map.resolve_mob_move(start, end - start, 5);
+  check(!map.blocked(start, 5) && !map.blocked(end, 5) && (grazing - end).length() > .01 &&
+            !map.blocked(grazing, 5),
+        "a short sweep can hit a corner even with both endpoints clear");
   const auto large = map.resolve_move({20, 20}, {1e20, 0}, 0.01);
   check(large.x < 80.25 && !map.blocked(large, 0.01), "very large displacement cannot overflow or tunnel");
   const auto vertical_slide = map.resolve_move({75.25, 20}, {20, 40}, 5);
