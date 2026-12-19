@@ -162,6 +162,11 @@ if(WORLD_BUILD_BENCHMARKS)
   target_compile_definitions(
     world_callback_benchmark PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
   )
+  add_executable(world_transfer_benchmark tools/performance/transfer_confirmation_benchmark.cpp)
+  target_link_libraries(world_transfer_benchmark PRIVATE world_server)
+  target_compile_definitions(
+    world_transfer_benchmark PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
 endif()
 
 include(CTest)

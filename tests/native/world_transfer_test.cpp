@@ -301,6 +301,82 @@ void every_static_edge_commits_once_and_changes_life() {
   check(count == 24, "enabled static-edge denominator changed without acceptance");
 }
 
+void completed_history_does_not_replace_pending_confirmations() {
+  Fixture fixture;
+  auto& source = fixture.join("garden");
+  const auto first_life = source.players().find_account(fixture.account)->life;
+  const core::AccountId other{18};
+  const core::ConnectionId other_connection{24};
+  source.enqueue_name(other, "Other transfer test");
+  source.enqueue_join(other, other_connection);
+  source.step(0.0001);
+  const auto* other_player = source.players().find_account(other);
+  check(other_player && other_player->phase == sim::PlayerPhase::alive,
+        "second transfer account failed to spawn");
+  fixture.router.remember(other, source);
+  const auto first = fixture.router.transfer(fixture.account, fixture.connection, first_life,
+                                             "desert", "", "first");
+  const auto concurrent =
+      fixture.router.transfer(other, other_connection, other_player->life, "ocean", "", "other");
+  check(first.committed() && concurrent.committed(), "independent transfers did not start");
+  auto& desert = *fixture.router.world_for(fixture.account);
+  auto& ocean = *fixture.router.world_for(other);
+  const auto phase = [&](core::AccountId account, const std::string& key) {
+    return fixture.router.operations().at({account, key}).phase;
+  };
+
+  // Grow the retained table while both active entries must keep their identity.
+  for (int i = 0; i < 1024; ++i) {
+    const auto rejected = fixture.router.transfer(fixture.account, fixture.connection, {}, "garden",
+                                                  "", "history-" + std::to_string(i));
+    check(rejected.phase == app::TransferPhase::rejected && !rejected.replayed,
+          "history fixture did not retain a rejected operation");
+  }
+  fixture.router.confirm_projection(core::AccountId(999), desert);
+  fixture.router.confirm_projection(fixture.account, source);
+  fixture.router.confirm_projection(fixture.account, ocean);
+  check(phase(fixture.account, "first") == app::TransferPhase::active &&
+            phase(other, "other") == app::TransferPhase::active,
+        "an unrelated receipt completed an active transfer");
+  fixture.router.confirm_projection(fixture.account, desert);
+  fixture.router.confirm_projection(fixture.account, desert);
+  check(phase(fixture.account, "first") == app::TransferPhase::completed &&
+            phase(other, "other") == app::TransferPhase::active,
+        "destination receipt did not complete only its account's transfer");
+
+  const auto second = fixture.router.transfer(fixture.account, fixture.connection,
+                                              desert.players().find_account(fixture.account)->life,
+                                              "garden", "", "second");
+  check(second.committed(), "completed transfer still blocks the next transfer");
+  const auto replay = fixture.router.transfer(fixture.account, fixture.connection, first_life,
+                                              "desert", "", "first");
+  const auto conflict = fixture.router.transfer(fixture.account, fixture.connection, first_life,
+                                                "ocean", "", "first");
+  check(replay.replayed && replay.phase == app::TransferPhase::completed &&
+            replay.destination_life == first.destination_life && conflict.replayed &&
+            conflict.reason == "operation-conflict",
+        "completed result lost its idempotent replay or conflict result");
+  const auto pending = fixture.router.transfer(fixture.account, fixture.connection,
+                                               source.players().find_account(fixture.account)->life,
+                                               "ocean", "", "pending");
+  check(pending.reason == "transfer-pending", "historical replay replaced the current transfer");
+  fixture.router.confirm_projection(fixture.account, desert);
+  fixture.router.confirm_projection(other, ocean);
+  check(phase(fixture.account, "second") == app::TransferPhase::active &&
+            phase(other, "other") == app::TransferPhase::completed,
+        "old or concurrent receipt changed the current transfer");
+  fixture.router.confirm_projection(fixture.account, source);
+  fixture.router.confirm_projection(fixture.account, source);
+  check(phase(fixture.account, "second") == app::TransferPhase::completed &&
+            phase(fixture.account, "first") == app::TransferPhase::completed &&
+            fixture.active_bodies() == 1,
+        "current receipt did not preserve completed history and one owner");
+  const auto third = fixture.router.transfer(fixture.account, fixture.connection,
+                                             source.players().find_account(fixture.account)->life,
+                                             "desert", "", "third");
+  check(third.committed(), "completed current transfer retained its pending entry");
+}
+
 void every_static_source_warp_triggers_and_arrival_is_debounced() {
   const auto index = core::load_json(root / "data/maps/index.json");
   std::size_t count{};
@@ -712,6 +788,7 @@ int main() {
     all_enabled_resources_load_and_spawn();
     all_enabled_spatial_indices_match_exhaustive_geometry();
     every_static_edge_commits_once_and_changes_life();
+    completed_history_does_not_replace_pending_confirmations();
     every_static_source_warp_triggers_and_arrival_is_debounced();
     recorded_portal_vortex_matches_battery_tail();
     portal_vortex_moves_without_input_and_stops_pulling_after_exit();

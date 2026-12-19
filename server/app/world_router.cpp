@@ -414,10 +414,9 @@ void WorldRouter::prune_private_worlds() {
     if (world_for(account) == instance || instance->rewards_pending() || !instance->drops().empty()) {
       return false;
     }
-    for (const auto& [identity, operation] : operations_) {
-      (void)identity;
-      if (operation.account == account && operation.phase == TransferPhase::active &&
-          (operation.source == "crystal_room" || operation.destination == "crystal_room")) {
+    if (const auto active = active_transfers_.find(account); active != active_transfers_.end()) {
+      const auto& operation = *active->second;
+      if (operation.source == "crystal_room" || operation.destination == "crystal_room") {
         return false;
       }
     }
@@ -607,11 +606,8 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
       break;
     }
   }
-  for (const auto& [operation_id, operation] : operations_) {
-    (void)operation_id;
-    if (operation.account == account && operation.phase == TransferPhase::active) {
-      return reject("transfer-pending");
-    }
+  if (active_transfers_.contains(account)) {
+    return reject("transfer-pending");
   }
   auto* target = destination == "crystal_room" ? ensure_crystal_room(account)
                                                 : ensure_world(destination);
@@ -657,28 +653,27 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
   warp_armed_[account] = false;
   result.destination_life = target->players().find_account(account)->life;
   warp_lives_[account] = result.destination_life;
-  operations_.emplace(identity, result);
+  active_transfers_.emplace(account, &operations_.emplace(identity, result).first->second);
   return result;
 }
 void WorldRouter::confirm_projection(core::AccountId account,
                                      const world::WorldInstance& destination) {
-  if (world_for(account) != &destination) {
+  const auto active = active_transfers_.find(account);
+  if (active == active_transfers_.end() || world_for(account) != &destination) {
     return;
   }
-  for (auto& [identity, operation] : operations_) {
-    (void)identity;
-    const bool matching_destination =
-        operation.destination == "crystal_room"
-            ? destination.map().map_id() == "crystal_room"
-            : find_world(operation.destination) == &destination;
-    if (operation.account == account && matching_destination &&
-        operation.phase == TransferPhase::active) {
-      operation.phase = TransferPhase::completed;
-      if (operation.source == "crystal_room" && operation.destination != "crystal_room") {
-        release_private_world(account);
-      }
-    }
+  auto& operation = *active->second;
+  const bool matching_destination = operation.destination == "crystal_room"
+                                        ? destination.map().map_id() == "crystal_room"
+                                        : find_world(operation.destination) == &destination;
+  if (!matching_destination) {
+    return;
   }
+  operation.phase = TransferPhase::completed;
+  if (operation.source == "crystal_room" && operation.destination != "crystal_room") {
+    release_private_world(account);
+  }
+  active_transfers_.erase(active);
 }
 void WorldRouter::step(double dt) {
   if (!(dt > 0) || !std::isfinite(dt) || dt > 1.0 || stepping_) {

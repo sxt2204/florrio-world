@@ -591,10 +591,11 @@ void scorpion_projectile_projection(florr::store::Guests& guests,
     if (frame.empty() || frame.front() != transport::world_snapshot) continue;
     const auto found = std::search(frame.begin(), frame.end(), prefix.begin(), prefix.end());
     if (found == frame.end() || found - frame.begin() < 4 || frame.end() - found < 18) continue;
-    wire::Reader identity(std::span(frame).subspan(static_cast<std::size_t>(found - frame.begin() - 4)));
+    wire::Reader identity{
+        std::span(frame).subspan(static_cast<std::size_t>(found - frame.begin() - 4))};
     tail_handle = identity.u32();
-    wire::Reader appearance(std::span(frame).subspan(
-        static_cast<std::size_t>(found - frame.begin()) + prefix.size()));
+    wire::Reader appearance{
+        std::span(frame).subspan(static_cast<std::size_t>(found - frame.begin()) + prefix.size())};
     source_handle = appearance.u32();
     check(appearance.varuint() ==
               ((second_link - first_link) ^ tags::xor_mask) &&

@@ -132,6 +132,9 @@ class WorldRouter {
   std::map<core::AccountId, std::string> last_main_maps_;
   std::map<core::AccountId, std::string> selected_maps_;
   std::map<std::pair<core::AccountId, std::string>, TransferOperation> operations_;
+  // History preserves idempotent results; receipts only consult active transfers.
+  // std::map keeps these operation addresses stable across history insertions.
+  std::map<core::AccountId, TransferOperation*> active_transfers_;
   std::map<core::AccountId, bool> warp_armed_;
   std::map<core::AccountId, core::LifeId> warp_lives_;
   std::map<core::AccountId, std::uint64_t> warp_map_revisions_;

@@ -44,11 +44,6 @@ WorldRouter::TermiteMound* WorldRouter::open_termite_mound(
 }
 
 void WorldRouter::update_termite_mounds() {
-  const auto transfer_pending = [this](core::AccountId account) {
-    return std::ranges::any_of(operations_, [&](const auto& entry) {
-      return entry.second.account == account && entry.second.phase == TransferPhase::active;
-    });
-  };
   struct Entry {
     world::WorldInstance* source;
     core::EntityId mound;
@@ -72,7 +67,9 @@ void WorldRouter::update_termite_mounds() {
     if (entrances.empty()) continue;
     for (const auto& [account, player] : instance->players().records()) {
       if (world_for(account) != instance || player.phase != sim::PlayerPhase::alive ||
-          !player.controller.valid() || transfer_pending(account)) continue;
+          !player.controller.valid() || active_transfers_.contains(account)) {
+        continue;
+      }
       const auto* body = std::as_const(*instance).bodies().find(player.body);
       if (!body) continue;
       for (const auto& mound : entrances) {
@@ -127,7 +124,9 @@ void WorldRouter::update_termite_mounds() {
     for (const auto& [account, player] : mound.interior->players().records()) {
       if (world_for(account) != mound.interior) continue;
       if (player.phase != sim::PlayerPhase::alive || !player.controller.valid() ||
-          transfer_pending(account)) continue;
+          active_transfers_.contains(account)) {
+        continue;
+      }
       (void)transfer_to(account, player.controller, player.life,
           mound.source->map().map_id(), "", "", mound.position, true);
     }

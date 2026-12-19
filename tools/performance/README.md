@@ -94,6 +94,22 @@ JSON 的 `budgetMs` 为实际测试步长，`publishMs` 和 `publishes` 记录�
 它不测磁盘提交延迟、HTTP/WebSocket 传输、慢客户端或原客户端渲染。
 所有场景应串行运行，采样器附加期间的结果应与无采样计时分开。
 
+## 历史转图与高频确认
+
+`world_transfer_benchmark` 隔离测量正式 `WorldRouter::confirm_projection`，检查普通世界确认
+是否随历史转图数量变慢。夹具通过正式接口生成 0、1,024、7,713、16,384 条已拒绝记录，
+分别覆盖同一账号与其他账号的历史；没有活动转图，不运行模拟、网络或数据库。
+每组预热 256 次、测量 4,096 次，检查确认没有改变历史条数，每组输出一行 JSON。
+
+```sh
+cmake --build build/performance --target world_transfer_benchmark --parallel 4
+build/performance/world_transfer_benchmark > transfer-confirmations.jsonl
+```
+
+`confirmMeanUs` 为单次确认的平均微秒数。比较相同机器、编译配置下的历史数量趋势；
+该结果不代表线上 tick rate 或定时器 P99，活动转图完成、重试与私有地图回收由原生测试覆盖。
+线上定点采样与修复前后对照见 [历史转图确认性能报告](../../reports/server-tick-dispatch-2026-12-19.md)。
+
 ## macOS 调用栈
 
 ```sh
