@@ -260,9 +260,24 @@ void operation_lifetime(const std::filesystem::path& path) {
   const auto account = guests.identify("").token;
   auto writer = guests.open_reward_writer();
   auto& simulation = guests.simulation_store();
+  require(simulation.active_bonuses(100).empty() &&
+              guests.activate_bonus(account, "bonus", 100).success &&
+              simulation.active_bonuses(100).at(account) == 2 &&
+              simulation.active_bonuses(100 + Bonus::duration).empty() &&
+              simulation.active_bonuses(101).at(account) == 2,
+          "The simulation must see newly activated bonuses, expiry and a rewound clock");
+  std::vector<ProfileChange> changes;
+  const auto initial = guests.profile_version(account);
+  require(guests.profile_changes(account, initial, initial, changes) && changes.empty(),
+          "Initial profile history must be empty");
   writer->pickup(account, "drop", 5, 0, 10);
   writer->record_mob_defeat(account, "mob", 1, 0, 7);
+  require(simulation.profile_changes(account, initial, guests.profile_version(account), changes) &&
+              changes.size() == 2 && changes[0].quantity == 10 && changes[1].experience == 7,
+          "Committed WAL changes must reach the profile reader in version order");
   require(guests.trade(account, "trade", 5, 0, 100).success, "Trade fixture failed");
+  require(!guests.profile_changes(account, initial, guests.profile_version(account), changes),
+          "An untracked mutation must invalidate incremental projection");
   simulation.acknowledge_pickup(account, "drop");
   guests.prune_operations({"drop", "mob", "trade"}, {account});
   simulation.record_mob_defeat(account, "mob", 1, 0, 7);

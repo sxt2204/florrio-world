@@ -1,5 +1,6 @@
 #include "app/performance.hpp"
 #include "app/startup.hpp"
+#include "core/clock.hpp"
 #include "core/json.hpp"
 
 #include <cmath>
@@ -44,6 +45,13 @@ void percentiles_and_budget() {
 void loop_work_and_dispatch() {
   app::LoopTimings loop;
   const auto start = app::TimingWindow::Clock::time_point(1s);
+  constexpr auto step = florr::core::milliseconds(50);
+  const auto late = florr::core::next_step_deadline(start, start + 57ms, step, 2);
+  check(late == start + 50ms &&
+            florr::core::next_step_deadline(late, start + 92ms, step, 2) == start + 100ms,
+        "a short overrun must not shift all subsequent dispatches");
+  check(florr::core::next_step_deadline(start, start + 150ms, step, 2) == start + 150ms,
+        "a stalled simulation must discard backlog at the catch-up limit");
   // Neither a 26 ms simulation nor an 18 ms publish exceeds 40 ms alone.
   loop.record_dispatch(start, start - 3ms);
   loop.record_cycle(start, start + 44ms);

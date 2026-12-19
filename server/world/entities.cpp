@@ -45,6 +45,10 @@ core::EntityId WorldInstance::spawn_entity(EntityKind kind, std::string name, co
 }
 
 bool WorldInstance::erase_entity(core::EntityId entity) {
+  return erase_entity_impl(entity, true);
+}
+
+bool WorldInstance::erase_entity_impl(core::EntityId entity, bool compact_drops) {
   if (const auto* npc = npc_states_.find(entity)) {
     std::vector<core::EntityId> petals;
     for (const auto& slot : npc->petals) {
@@ -135,7 +139,7 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
       // A newly freed position cancels any failed-placement backoff.
       slot.next_spawn = elapsed_ + slot.area->extra_spawn_delay;
     }
-    if (value.kind == EntityKind::drop) {
+    if (compact_drops && value.kind == EntityKind::drop) {
       std::erase_if(drops_, [entity](const auto& drop) { return drop.entity == entity; });
     }
     profiles_.erase(entity);

@@ -21,8 +21,9 @@ bool WorldInstance::petal_enabled(const PetalSlot& slot) const {
   if (petal_definition(slot.kind).stackable) {
     return true;
   }
-  for (const auto& other : petal_slots_) {
-    if (other.owner_life != slot.owner_life || other.kind != slot.kind || &other == &slot) {
+  for (const auto i : petal_indices(slot.owner_life)) {
+    const auto& other = petal_slots_[i];
+    if (other.kind != slot.kind || &other == &slot) {
       continue;
     }
     if (other.rarity > slot.rarity ||
@@ -52,11 +53,10 @@ double WorldInstance::petal_rotation_speed(core::LifeId life) const {
   if (!player || petals_disabled(life)) {
     return 0;
   }
-  const auto yin_yangs =
-      std::count_if(petal_slots_.begin(), petal_slots_.end(), [&](const auto& slot) {
-        return slot.owner_life == life && slot.kind == Petal::yin_yang && slot.copy_index == 0 &&
-               petal_enabled(slot);
-      });
+  const auto yin_yangs = std::ranges::count_if(petal_indices(life), [&](std::size_t i) {
+    const auto& slot = petal_slots_[i];
+    return slot.kind == Petal::yin_yang && slot.copy_index == 0 && petal_enabled(slot);
+  });
   const double direction = yin_yangs % 2 == 0 ? 1.0 : -1.0;
   return (combat_rules_.orbit_speed + talent_stats(player->account).rotation - 2.5 +
           player_stats(life).orbit_speed_multiplier - 1) *

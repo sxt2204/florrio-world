@@ -66,6 +66,7 @@ void WorldInstance::apply_fixture(std::string_view name) {
     erase_entity(entity);
   }
   petal_slots_.clear();
+  petal_indices_.clear();
   contributions_.clear();
   last_damage_.clear();
   const auto fixture_point = [this, name](core::Vec2 origin) {

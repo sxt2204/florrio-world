@@ -57,7 +57,7 @@ struct Operation {
     return result;
   }
 
-  Result commit(Result result) {
+  Result commit(Result result, bool equipment_only = false) {
     auto* db = transaction.db;
     run(db,
         "UPDATE profiles SET version=version+1 WHERE account=?1 "
@@ -76,6 +76,7 @@ struct Operation {
     static_cast<Result&>(entry.result) = result;
     std::lock_guard lock(cache.mutex);
     transaction.commit();
+    if (equipment_only) cache.record_change(token, {result.version, ProfileChange::Kind::equipment});
     cache.economy.merge(staged);
     return result;
   }
@@ -434,7 +435,9 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
         "ON CONFLICT(account) DO UPDATE SET selected_loadout=excluded.selected_loadout",
         token, *loadout_index);
   }
-  return write.commit_success();
+  EconomyResult result;
+  result.success = true;
+  return write.commit(result, true);
 }
 
 PlayerSettings Guests::settings(const std::string& token) const {
@@ -502,6 +505,32 @@ std::uint32_t Bonus::multiplier(double now) const {
 Bonus Guests::bonus(const std::string& token) const {
   std::lock_guard lock(mutex_);
   return read_bonus(db_, token);
+}
+
+std::map<std::string, std::uint32_t> Guests::active_bonuses(double now) const {
+  std::lock_guard lock(mutex_);
+  // Each activation invalidates all connections to this save. Include future
+  // activations for manual clocks and re-evaluate expiry at the tick boundary.
+  const auto revision = operations_->bonus_revision.load();
+  if (bonus_read_time_ < 0 || now < bonus_read_time_ || revision != bonus_revision_) {
+    std::map<std::string, Bonus> bonuses;
+    Statement query(db_, "SELECT account,activated_at,streak FROM account_bonus "
+                         "WHERE activated_at>?1", now - Bonus::duration);
+    while (query.step() == SQLITE_ROW) {
+      bonuses.emplace(column_text(query.value, 0),
+                      Bonus{sqlite3_column_double(query.value, 1),
+                            static_cast<std::uint32_t>(sqlite3_column_int(query.value, 2))});
+    }
+    recent_bonuses_ = std::move(bonuses);
+    bonus_revision_ = revision;
+  }
+  bonus_read_time_ = now;
+  std::map<std::string, std::uint32_t> result;
+  for (const auto& [identity, bonus] : recent_bonuses_) {
+    const auto multiplier = bonus.multiplier(now);
+    if (multiplier > 1) result.emplace(identity, multiplier);
+  }
+  return result;
 }
 
 std::uint32_t Guests::stars(const std::string& token) const {
@@ -645,7 +674,9 @@ EconomyResult Guests::activate_bonus(const std::string& token, const std::string
   }
   // Cache rejected activations too: retrying that request after the
   // cooldown must not turn it into a new activation.
-  return write.commit(result);
+  auto committed = write.commit(result);
+  if (committed.success) ++operations_->bonus_revision;
+  return committed;
 }
 
 EconomyResult

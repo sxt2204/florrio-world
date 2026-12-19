@@ -57,8 +57,7 @@ bool squads_allowed(world::WorldRead world) {
 std::string display_name(const LogicalSession& state) {
   return state.name.empty() ? "Guest" : state.name;
 }
-std::uint32_t social_id(std::string_view identity) {
-  const auto digest = store::public_account_id(identity);
+std::uint32_t social_id(std::string_view digest) {
   std::uint32_t value{};
   std::from_chars(digest.data(), digest.data() + 8, value, 16);
   return value ? value : 1;
@@ -166,20 +165,54 @@ std::vector<core::AccountId> Sessions::reward_squad(core::AccountId account) con
   result.erase(std::unique(result.begin(), result.end()), result.end());
   return result;
 }
-std::vector<core::AccountId> Sessions::guild_map_members(const LogicalSession& state,
-                                                          const store::Guild* guild) const {
-  std::vector<core::AccountId> result;
-  if (!state.playing || !state.world) return result;
-  if (guild) {
-    for (const auto& member : guild->members) {
-      const auto player = online(member.account);
-      if (!player || !player->playing) continue;
-      const auto* world = router_ ? router_->world_for(player->account) : player->world;
-      if (world == state.world) result.push_back(player->account);
+struct GuildRoster {
+  struct Member {
+    std::string name, public_id;
+    core::AccountId account;
+    core::WorldInstanceId world;
+    std::uint16_t map{};
+    bool operator==(const Member&) const = default;
+  };
+  std::string name, tag, motd, leader;
+  std::vector<Member> members;
+  std::map<core::WorldInstanceId, std::vector<core::AccountId>> playing;
+  bool operator==(const GuildRoster&) const = default;
+};
+
+const std::shared_ptr<const GuildRoster>& Sessions::guild_roster(const store::Guild& guild) {
+  auto& cached = publication_guilds_[&guild];
+  if (cached) return cached;
+  auto roster = std::make_shared<GuildRoster>();
+  roster->name = guild.name;
+  roster->tag = guild.tag;
+  roster->motd = guild.motd;
+  roster->leader = store::public_account_id(guild.leader);
+  roster->members.reserve(guild.members.size());
+  for (const auto& member : guild.members) {
+    const auto player = online(member.account);
+    const auto* world = player ? social_world(*player) : nullptr;
+    auto& entry = roster->members.emplace_back();
+    entry.name = member.name;
+    entry.public_id = player ? player->public_id : store::public_account_id(member.account);
+    if (player) entry.account = player->account;
+    if (world) {
+      const auto view = read_world(world);
+      entry.world = view->id();
+      entry.map = wire::map_resource_kind(view->map().map_id());
+      if (player->playing) roster->playing[entry.world].push_back(player->account);
     }
   }
-  std::sort(result.begin(), result.end());
-  return result;
+  for (auto& [world, accounts] : roster->playing) std::sort(accounts.begin(), accounts.end());
+  cached = std::move(roster);
+  return cached;
+}
+
+std::vector<core::AccountId> Sessions::guild_map_members(const LogicalSession& state,
+                                                        const store::Guild* guild) {
+  if (!state.playing || !state.world || !guild) return {};
+  const auto& playing = guild_roster(*guild)->playing;
+  const auto found = playing.find(state.world->id());
+  return found == playing.end() ? std::vector<core::AccountId>{} : found->second;
 }
 std::optional<std::string> Sessions::social_target(std::string_view target) const {
   target = trim(target);
@@ -790,7 +823,7 @@ LogicalSession::PendingProjection Sessions::project_guild_tags(
   LogicalSession::PendingProjection result;
   auto& cache = guild_tag_cache_[state.world ? published_world(state)->id() : core::WorldInstanceId{}];
   const auto tick = state.world ? published_world(state)->tick() : 0;
-  const auto revision = guests_.guild_revision();
+  const auto revision = publication_guild_revision_;
   if (cache.tick != tick || cache.revision != revision) {
     cache = {tick, revision, {}};
   }
@@ -844,33 +877,47 @@ LogicalSession::PendingProjection Sessions::project_social(
   const auto& profile = profiles.at(state.identity);
   if (const auto& guild = profile.guild) {
     if (!state.guild_handle) state.guild_handle = state.allocate_handle();
-    wire::SocialGuildProjection value;
-    value.name = guild->name;
-    value.tag = guild->tag;
-    value.motd = guild->motd;
-    value.leader = store::public_account_id(guild->leader);
-    // Storage orders the complete roster by name, independently of role or presence.
-    for (std::size_t index = 0; index < std::min(guild->members.size(), wire::guild_capacity); ++index) {
-      const auto& member = guild->members[index];
-      const auto player = online(member.account);
-      const auto* member_world = player ? social_world(*player) : nullptr;
-      value.member_names[index] = member.name;
-      value.member_accounts[index] = store::public_account_id(member.account);
-      value.member_ids[index] = social_id(member.account);
-      value.member_flags[index] = 1 | (member.account == guild->leader ? 2 : 0) | (player ? 4 : 0) |
-                                  (member_world && member_world == state.world ? 32 : 0);
-      value.member_maps[index] = member_world
-                                    ? wire::map_resource_kind(read_world(member_world)->map().map_id()) : 0;
-      if (player && state.world &&
-          std::binary_search(state.guild_accounts.begin(), state.guild_accounts.end(), player->account)) {
-        if (const auto* flower = published_world(state)->players().find_account(player->account)) {
-          if (const auto handle = state.wire_handles.find(flower->body); handle != state.wire_handles.end())
-            value.member_flowers[index] = handle->second;
-        }
+    const auto& roster = guild_roster(*guild);
+    const auto world = state.world ? published_world(state)->id() : core::WorldInstanceId{};
+    const auto count = std::min(roster->members.size(), wire::guild_capacity);
+    std::vector<std::uint32_t> flowers(count);
+    for (std::size_t index = 0; index < count; ++index) {
+      const auto account = roster->members[index].account;
+      if (!state.world || !std::binary_search(state.guild_accounts.begin(),
+                                               state.guild_accounts.end(), account)) continue;
+      if (const auto* flower = published_world(state)->players().find_account(account)) {
+        const auto handle = state.wire_handles.find(flower->body);
+        if (handle != state.wire_handles.end()) flowers[index] = handle->second;
       }
     }
-    changed(22, wire::social_guild_delta(state.guild_handle, value));
-  } else remove(22, state.guild_handle);
+    if (!state.social_projection.contains(22) || !state.projected_roster ||
+        state.projected_guild_world != world || state.projected_guild_flowers != flowers ||
+        *state.projected_roster != *roster) {
+      wire::SocialGuildProjection value;
+      value.name = roster->name;
+      value.tag = roster->tag;
+      value.motd = roster->motd;
+      value.leader = roster->leader;
+      for (std::size_t index = 0; index < count; ++index) {
+        const auto& member = roster->members[index];
+        value.member_names[index] = member.name;
+        value.member_accounts[index] = member.public_id;
+        value.member_ids[index] = social_id(member.public_id);
+        value.member_flags[index] = 1 | (member.public_id == roster->leader ? 2 : 0) |
+            (member.account.valid() ? 4 : 0) | (world.valid() && member.world == world ? 32 : 0);
+        value.member_maps[index] = member.map;
+        value.member_flowers[index] = flowers[index];
+      }
+      changed(22, wire::social_guild_delta(state.guild_handle, value));
+      state.projected_roster = roster;
+      state.projected_guild_world = world;
+      state.projected_guild_flowers = std::move(flowers);
+    }
+  } else {
+    remove(22, state.guild_handle);
+    state.projected_roster.reset();
+    state.projected_guild_flowers.clear();
+  }
   const auto membership = squad_members_.find(state.identity);
   if (membership != squad_members_.end()) {
     if (!state.squad_handle) state.squad_handle = state.allocate_handle();
@@ -885,7 +932,7 @@ LogicalSession::PendingProjection Sessions::project_social(
       const auto member = profiles.find(identity);
       if (member == profiles.end()) value.member_guild_tags[index] = guests_.guild_tag(identity);
       else if (member->second.guild) value.member_guild_tags[index] = member->second.guild->tag;
-      value.member_ids[index] = social_id(identity);
+      value.member_ids[index] = social_id(player ? player->public_id : store::public_account_id(identity));
       const auto* world = player ? social_world(*player) : nullptr;
       // With no flower, f869 renders '?' for flags 5 and a death portrait for 1.
       // A different instance hides both the flower and its life state.

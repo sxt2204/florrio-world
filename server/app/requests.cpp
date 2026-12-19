@@ -136,9 +136,8 @@ Result Session::receive_reliable(const Bytes& frame) {
     feedback.send(wire::player_settings_command(stored_settings(sessions_.guests_, *state_)));
   }
   if (feedback.profile_changed) {
-    feedback.send(
-        wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds())));
-    state_->profile_version = sessions_.guests_.profile_version(state_->identity);
+    feedback.send(wire::profile_command(stored_profile(
+        sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds(), &state_->profile_version)));
     state_->sent_profile_version = state_->profile_version;
     state_->track_profile(state_->world_tick + 1);
   }

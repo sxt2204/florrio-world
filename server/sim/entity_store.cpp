@@ -41,29 +41,6 @@ core::EntityId EntityStore::insert(core::LifeId life, core::Vec2 position) {
   return entry.body->id;
 }
 
-Body* EntityStore::find(core::EntityId id) {
-  return const_cast<Body*>(std::as_const(*this).find(id));
-}
-
-const Body* EntityStore::find(core::EntityId id) const {
-  if (id.world != world_ || id.slot == reserved_slot || id.slot >= slots_.size()) {
-    return nullptr;
-  }
-  const auto& entry = slots_[id.slot];
-  if (entry.generation != id.generation || !entry.body) {
-    return nullptr;
-  }
-  return &*entry.body;
-}
-
-const Body* EntityStore::find_slot(std::size_t slot) const {
-  if (slot == reserved_slot || slot >= slots_.size()) {
-    return nullptr;
-  }
-  const auto& entry = slots_[slot];
-  return entry.body ? &*entry.body : nullptr;
-}
-
 bool EntityStore::erase(core::EntityId id) {
   if (id.world != world_ || id.slot == reserved_slot || id.slot >= slots_.size()) {
     return false;

@@ -116,7 +116,7 @@ bool WorldInstance::MobTargets::lod_due(core::Vec2 position, std::uint32_t slot,
   return due;
 }
 
-void WorldInstance::update_mobs(double dt) {
+void WorldInstance::update_mobs(double dt, const TickTasks& tasks) {
   MobTargets candidates(*this);
   auto& targets = candidates.targets;
   auto& placement = candidates.placement;
@@ -155,6 +155,33 @@ void WorldInstance::update_mobs(double dt) {
     hatch_ant_egg(egg, &placement);
   }
   collect_mob_targets(candidates);
+  // Only the geometric visibility test is independent. A preceding mob can
+  // move a follower or spawn a replacement, so validate its position on use.
+  struct LodSample {
+    core::Vec2 position;
+    std::uint32_t generation{};
+    bool due{};
+  };
+  std::vector<LodSample> lod;
+  if (tasks.dispatch && candidates.lod_grid && mob_brains_.slot_count() >= 1024) {
+    lod.resize(mob_brains_.slot_count());
+    tasks.for_each(lod.size(), 256, [&](std::size_t slot) {
+      const auto* body = store_.find_slot(slot);
+      if (!body || !mob_brains_.find(body->id)) return;
+      lod[slot] = {body->position, body->id.generation,
+                   candidates.lod_due(body->position, body->id.slot, tick_)};
+    });
+  }
+  const auto due = [&](const sim::Body& body) {
+    if (body.id.slot < lod.size()) {
+      const auto& sample = lod[body.id.slot];
+      if (sample.generation == body.id.generation && sample.position.x == body.position.x &&
+          sample.position.y == body.position.y) {
+        return sample.due;
+      }
+    }
+    return candidates.lod_due(body.position, body.id.slot, tick_);
+  };
   std::vector<std::vector<core::EntityId>> segments;
   for (auto& [entity, mob] : profiles_) {
     if (mob.kind != EntityKind::mob || mob.map_object != MapObjectKind::none || mob.health <= 0) {
@@ -222,7 +249,7 @@ void WorldInstance::update_mobs(double dt) {
                            (mob.mob == Mob::centipede_desert && brain.underground) ||
                            (mob.mob == Mob::worm && (brain.surface_at > 0 || !brain.underground)) ||
                            mob.status.undead(elapsed_) || mob.mob == Mob::beetle_pharaoh;
-    if (!full_rate && !candidates.lod_due(body->position, entity.slot, tick_)) {
+    if (!full_rate && !due(*body)) {
       brain.lod_pending_dt += dt;
       continue;
     }

@@ -158,8 +158,9 @@ WorldInstance::petal_slot_status(core::LifeId life) const {
   }
   std::array<unsigned, active_loadout_slots> egg_copies{};
   const auto* root = active_root(life);
-  for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.loadout_slot >= status.size()) {
+  for (const auto i : petal_indices(life)) {
+    const auto& slot = petal_slots_[i];
+    if (slot.loadout_slot >= status.size()) {
       continue;
     }
     auto& current = status[slot.loadout_slot];

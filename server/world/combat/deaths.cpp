@@ -374,8 +374,7 @@ void WorldInstance::settle_deaths() {
       std::uint32_t multiplier = 1;
       if (account.valid()) {
         if (client_rarity(rarity) <= client_rarity(Rarity::ultra) && drop_multiplier_handler_) {
-          multiplier =
-              std::clamp(external_call([&] { return drop_multiplier_handler_(account); }), 1u, 3u);
+          multiplier = drop_multiplier(account);
         }
         // Legendary Clover rolls once per rewarded mob and adds one attempt
         // per base copy, alongside the daily Bonus.
@@ -387,8 +386,9 @@ void WorldInstance::settle_deaths() {
       }
       const auto rolls = base_rolls * multiplier;
       std::optional<Rarity> magic_cap;
-      for (const auto& slot : petal_slots_) {
-        if (slot.owner_life == recipient_life && slot.kind == Petal::orb && petal_enabled(slot) &&
+      for (const auto i : petal_indices(recipient_life)) {
+        const auto& slot = petal_slots_[i];
+        if (slot.kind == Petal::orb && petal_enabled(slot) &&
             (!magic_cap || slot.rarity > *magic_cap)) {
           magic_cap = slot.rarity;
         }

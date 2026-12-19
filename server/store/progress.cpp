@@ -23,6 +23,10 @@ struct PickupBatch {
   void publish(Transaction& transaction) {
     std::lock_guard lock(cache.mutex);
     transaction.commit();
+    for (const auto& [key, pickup] : pickups) {
+      cache.record_change(pickup.account, {pickup.result.version, ProfileChange::Kind::pickup,
+                                           pickup.type, pickup.rarity, pickup.quantity});
+    }
     cache.pickups.merge(pickups);
     cache.notices.merge(notices);
   }
@@ -147,6 +151,8 @@ void Guests::record_mob_defeats(std::span<const DefeatReward> rewards) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   std::set<std::string> staged;
+  std::vector<std::pair<const std::string*, ProfileChange>> changes;
+  Statement current(db_, "SELECT version,experience FROM profiles WHERE account=?1");
   for (const auto& [token, key, type, rarity, experience] : rewards) {
     {
       std::lock_guard guard(operations_->mutex);
@@ -157,7 +163,8 @@ void Guests::record_mob_defeats(std::span<const DefeatReward> rewards) {
         "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+1 "
         "WHERE count<4294967295",
         token, type, rarity);
-    if (sqlite3_changes(db_) != 0 || experience != 0) {
+    const auto increment = sqlite3_changes(db_);
+    if (increment || experience != 0) {
       run(db_,
           "UPDATE profiles SET version=version+1, "
           "experience=MIN(experience,?3)+?2 WHERE account=?1 "
@@ -166,11 +173,33 @@ void Guests::record_mob_defeats(std::span<const DefeatReward> rewards) {
       if (sqlite3_changes(db_) != 1) {
         throw std::runtime_error("Mob defeat profile version exhausted");
       }
+      current.bind(1, token);
+      if (current.step() != SQLITE_ROW) throw std::runtime_error("Missing defeat profile");
+      changes.emplace_back(&token, ProfileChange{
+          static_cast<std::uint64_t>(sqlite3_column_int64(current.value, 0)),
+          ProfileChange::Kind::defeat, type, rarity, increment, sqlite3_column_int64(current.value, 1)});
+      check(sqlite3_reset(current.value), db_);
     }
   }
   std::lock_guard guard(operations_->mutex);
   transaction.commit();
+  for (const auto& [token, change] : changes) operations_->record_change(*token, change);
   operations_->defeats.merge(staged);
+}
+
+bool Guests::profile_changes(const std::string& token, std::uint64_t from,
+                             std::uint64_t through, std::vector<ProfileChange>& out) const {
+  std::lock_guard lock(operations_->mutex);
+  const auto& history = operations_->profile_history.try_emplace(token).first->second;
+  out.clear();
+  if (from > through || through - from > history.size()) return false;
+  while (from < through) {
+    ++from;
+    const auto& change = history[from % history.size()];
+    if (change.version != from) return false;
+    out.push_back(change);
+  }
+  return true;
 }
 
 std::vector<MobDefeatCount> Guests::mob_defeats(const std::string& token) const {
@@ -232,6 +261,9 @@ void Guests::prune_operations(const std::set<std::string>& retryable,
   // Never delay a simulation step waiting for an in-flight commit.
   std::unique_lock lock(operations_->mutex, std::try_to_lock);
   if (!lock) return;
+  std::erase_if(operations_->profile_history, [&](const auto& entry) {
+    return !recipients.contains(entry.first);
+  });
   std::erase_if(operations_->notices, [&](const auto& entry) {
     return !recipients.contains(entry.first.first);
   });

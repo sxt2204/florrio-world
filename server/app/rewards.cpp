@@ -1,4 +1,5 @@
 #include "app/session.hpp"
+#include "app/session_profile.hpp"
 #include "app/world_router.hpp"
 #include "world/level_stats.hpp"
 
@@ -166,6 +167,7 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
     CallbackTimer timer{phases.database, "world-settings"};
     return rewards_.world_settings().base_drop_multiplier;
   });
+  instance.enable_drop_snapshot();
   instance.set_checkpoint_handler([this](auto account, const auto& progress) {
     CallbackTimer timer{phases.database, "checkpoint"};
     return commit_checkpoint(account, progress);
@@ -191,6 +193,22 @@ void Sessions::configure_rewards(world::WorldInstance& instance) {
 }
 
 void Sessions::prepare_squads() {
+  auto rates = std::make_shared<world::WorldInstance::DropRates>();
+  rates->base = std::max(1u, rewards_.world_settings().base_drop_multiplier);
+  const auto active = rewards_.active_bonuses(unix_seconds());
+  for (const auto& [identity, multiplier] : active) {
+    const auto found = by_identity_.find(identity);
+    const auto player = found == by_identity_.end() ? nullptr : found->second.lock();
+    const auto account = player ? player->account : account_from_token(identity);
+    if (known_accounts_.contains(account)) rates->bonuses.emplace(account, multiplier);
+  }
+  if (router_) {
+    for (const auto& [route, instance] : router_->worlds()) {
+      instance->prepare_drop_snapshot(rates);
+    }
+  } else if (world_) {
+    world_->prepare_drop_snapshot(rates);
+  }
   reconcile_squads();
   loot_squad_snapshot_.clear();
   for (const auto& [id, squad] : squads_) {

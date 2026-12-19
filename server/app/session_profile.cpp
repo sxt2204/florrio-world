@@ -77,14 +77,20 @@ world::Loadout world_loadout(const wire::Equipment& equipment) {
   return result;
 }
 
-wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
-                                  const WorldRouter* router, double now) {
+struct CachedProfile {
+  std::string identity;
+  std::uint64_t version{};
+  bool has_catalog{};
+  wire::GuestProfile profile;
+  std::vector<std::string> visited;
+};
+
+namespace {
+wire::GuestProfile load_profile(store::Guests& guests, const LogicalSession& state, double now) {
   wire::GuestProfile result;
   // The native Passkey flow uses this public account ID as its credential user.id.
   // Keep the secret guest/session bearer in command identity only.
   result.token = store::public_account_id(state.identity);
-  result.nickname = state.name;
-  result.ban_until = state.ban_until;
   result.has_passkey = guests.has_passkey(state.identity);
   result.experience = guests.experience(state.identity);
   result.stars = guests.stars(state.identity);
@@ -133,9 +139,72 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
       result.mob_defeats[entry.type * rarities + entry.rarity] = entry.count;
     }
   }
+  return result;
+}
+
+void apply_change(wire::GuestProfile& profile, const store::ProfileChange& change) {
+  using Kind = store::ProfileChange::Kind;
+  if (change.kind == Kind::pickup) {
+    auto& count = profile.inventory[wire::inventory_slot_index(change.type, change.rarity)];
+    if (change.quantity > std::numeric_limits<std::uint32_t>::max() - count) {
+      throw std::runtime_error("Inventory count exceeds the current client profile limit");
+    }
+    count += static_cast<std::uint32_t>(change.quantity);
+  } else if (change.kind == Kind::defeat) {
+    profile.experience = change.experience;
+    constexpr auto rarities = wire::GuestProfile::gallery_rarities;
+    if (change.type < wire::GuestProfile::gallery_species &&
+        static_cast<unsigned>(change.rarity) < rarities) {
+      profile.mob_defeats[change.type * rarities + change.rarity] +=
+          static_cast<std::uint32_t>(change.quantity);
+    }
+  }
+  // Equipment changes leave owned counts intact. Slots use their own projection.
+}
+}  // namespace
+
+wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
+                                  const WorldRouter* router, double now, std::uint64_t* read_version) {
+  auto version = guests.profile_version(state.identity);
+  const bool catalog = state.world && state.world->catalog();
+  auto cached = state.cached_profile;
+  if (cached && (cached->identity != state.identity || cached->has_catalog != catalog)) {
+    cached.reset();
+  }
+  if (!cached || cached->version != version) {
+    std::vector<store::ProfileChange> changes;
+    const bool complete = guests.profile_changes(
+        state.identity, cached ? cached->version : version, version, changes);
+    auto next = std::make_shared<CachedProfile>();
+    bool stable = true;
+    if (cached && complete) {
+      *next = *cached;
+      for (const auto& change : changes) apply_change(next->profile, change);
+    } else {
+      next->identity = state.identity;
+      next->has_catalog = catalog;
+      // A WAL writer may commit during the cold read. Retry against the
+      // new version, but do not hold up publication under continuous writes.
+      for (unsigned attempt = 1; ; ++attempt) {
+        next->profile = load_profile(guests, state, now);
+        next->visited = guests.visited_maps(state.identity);
+        const auto after = guests.profile_version(state.identity);
+        stable = after == version;
+        if (stable || attempt == 3) break;
+        version = after;
+      }
+    }
+    next->version = version;
+    if (stable) state.cached_profile = next;
+    cached = std::move(next);
+  }
+  if (read_version) *read_version = cached->version;
+  auto result = cached->profile;
+  result.nickname = state.name;
+  result.ban_until = state.ban_until;
   const auto selected = router ? router->selected_map(state.account)
                                : state.world ? state.world->map().map_id() : std::string{};
-  for (const auto& map : guests.visited_maps(state.identity)) {
+  for (const auto& map : cached->visited) {
     if (!selectable_main_map(router, state.world, map)) {
       continue;
     }
@@ -191,6 +260,7 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
     state.whisper_reply.clear();
   }
   state.identity = identity;
+  state.public_id = store::public_account_id(identity);
   guests_.claim_daily_stars(identity, unix_seconds());
   state.login_stars_day = static_cast<std::int64_t>(std::floor((unix_seconds() + 8 * 3600) / 86400));
   state.ban_until = guests_.ban_until(identity, unix_seconds());

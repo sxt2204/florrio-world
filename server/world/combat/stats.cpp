@@ -78,8 +78,9 @@ int WorldInstance::absorb_charges(core::LifeId life) const {
     return 0;
   }
   int total = 0;
-  for (const auto& slot : petal_slots_) {
-    if (slot.owner_life == life && slot.kind == Petal::nazar && petal_enabled(slot)) {
+  for (const auto i : petal_indices(life)) {
+    const auto& slot = petal_slots_[i];
+    if (slot.kind == Petal::nazar && petal_enabled(slot)) {
       total += slot.charges;
     }
   }
@@ -100,8 +101,9 @@ const WorldInstance::PetalSlot* WorldInstance::active_root(core::LifeId life) co
     return nullptr;
   }
   const PetalSlot* result = nullptr;
-  for (const auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind != Petal::root || slot.copy_index != 0 ||
+  for (const auto i : petal_indices(life)) {
+    const auto& slot = petal_slots_[i];
+    if (slot.kind != Petal::root || slot.copy_index != 0 ||
         !petal_enabled(slot)) {
       continue;
     }
@@ -127,8 +129,9 @@ void WorldInstance::recompute_player_stats(core::LifeId life) {
   result.heal_multiplier = talent.medic;
   result.reload_multiplier = talent.reload;
   const auto* root = active_root(life);
-  for (auto& slot : petal_slots_) {
-    if (slot.owner_life != life || slot.kind == Petal::none || slot.copy_index > 0 ||
+  for (const auto i : petal_indices(life)) {
+    auto& slot = petal_slots_[i];
+    if (slot.kind == Petal::none || slot.copy_index > 0 ||
         !petal_enabled(slot) || petals_disabled(life, slot.kind)) {
       continue;
     }

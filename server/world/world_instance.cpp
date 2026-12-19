@@ -83,8 +83,17 @@ void WorldInstance::refresh_spawn_capacities() {
 }
 
 std::uint32_t WorldInstance::base_drop_multiplier() const {
+  if (use_drop_snapshot_ && drop_rates_tick_ == tick_ && drop_rates_) return drop_rates_->base;
   return base_drop_multiplier_handler_ ? std::max(1u, external_call(base_drop_multiplier_handler_))
                                        : 1u;
+}
+
+std::uint32_t WorldInstance::drop_multiplier(core::AccountId account) const {
+  if (use_drop_snapshot_ && drop_rates_tick_ == tick_ && drop_rates_) {
+    const auto found = drop_rates_->bonuses.find(account);
+    return found != drop_rates_->bonuses.end() ? found->second : 1u;
+  }
+  return std::clamp(external_call([&] { return drop_multiplier_handler_(account); }), 1u, 3u);
 }
 
 const PetalDefinition& WorldInstance::petal_definition(Petal kind) const {
@@ -226,6 +235,10 @@ void WorldInstance::rebuild_snapshot(bool bodies_only) {
 }
 
 void WorldInstance::step(double dt, const TickTasks& tasks) {
+  if (auto finish = step_until_rewards(dt, tasks)) finish();
+}
+
+std::function<void()> WorldInstance::step_until_rewards(double dt, const TickTasks& tasks) {
   if (!(dt > 0) || !std::isfinite(dt) || dt > 1.0 ||
       tick_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::invalid_argument("World step requires a bounded positive interval and tick");
@@ -324,17 +337,46 @@ void WorldInstance::step(double dt, const TickTasks& tasks) {
                           request.attached);
     }
   }
-  update_mobs(dt);
+  update_mobs(dt, tasks);
   update_npcs(dt);
   update_projectiles(dt);
   update_ground_petals(dt);
   update_checkpoints();
   resolve_contacts(dt, tasks);
   apply_health_changes();
-  update_drops(dt);
+  update_drops(dt, tasks);
   settle_deaths();
-  commit_mob_defeats();
-  collect_drops();
+  // Session reward batches never change pickup eligibility in this step.
+  // Finish the independent scan before joining the ordered effect queue.
+  if (use_drop_snapshot_ && defeat_batch_ && pickup_batch_) {
+    collect_drops();
+    if (rewards_pending()) {
+      return [this] {
+        const auto commit = [this] {
+          commit_mob_defeats();
+          commit_pickups();
+        };
+        if (callback_dispatcher_) callback_dispatcher_(commit);
+        else commit();
+        finish_step();
+      };
+    }
+  } else {
+    if (!pending_mob_defeats_.empty()) {
+      if (callback_dispatcher_) callback_dispatcher_([this] { commit_mob_defeats(); });
+      else commit_mob_defeats();
+    }
+    collect_drops();
+    if (!pending_pickups_.empty()) {
+      if (callback_dispatcher_) callback_dispatcher_([this] { commit_pickups(); });
+      else commit_pickups();
+    }
+  }
+  finish_step();
+  return {};
+}
+
+void WorldInstance::finish_step() {
   update_spawn_areas();
   // Most ticks and unobserved maps do not publish. Build the post-step
   // index only on the first interest query for this tick.

@@ -1,4 +1,5 @@
 #include "app/session.hpp"
+#include "app/session_profile.hpp"
 #include "app/world_projection.hpp"
 #include "app/world_router.hpp"
 #include "core/json.hpp"
@@ -98,6 +99,48 @@ struct Fixture {
   }
 };
 
+void incremental_profiles_match_reloads() {
+  store::Guests guests(":memory:");
+  app::LogicalSession state;
+  state.identity = guests.identify("").token;
+  const auto token = state.identity;
+  const auto verify = [&] {
+    auto fresh = state;
+    fresh.cached_profile.reset();
+    std::uint64_t version{};
+    const auto projected = app::stored_profile(guests, state, nullptr, 100, &version);
+    const auto reloaded = app::stored_profile(guests, fresh, nullptr, 100);
+    check(version == guests.profile_version(state.identity) &&
+              wire::profile_command(projected) == wire::profile_command(reloaded),
+          "incremental profile diverged from durable profile");
+  };
+  verify();
+  guests.pickup(token, "card", 5, 0, 3);
+  guests.record_mob_defeat(token, "kill", 1, 0, 42);
+  guests.record_mob_defeat(token, "kill", 1, 0, 42);
+  guests.acknowledge_pickup(token, "card");
+  check(guests.change_equipment(token, "equip", store::equipment_operation::equip_from_inventory,
+                               {{0, 5, 0}}).committed, "profile equipment fixture failed");
+  verify();
+  state.name = "New name";
+  state.ban_until = 1234;
+  check(guests.activate_bonus(token, "bonus", 100).success &&
+            guests.active_bonuses(100).at(token) == 2 &&
+            guests.active_bonuses(100 + store::Bonus::duration).empty(),
+        "bonus snapshot did not follow activation and expiry");
+  guests.pickup(token, "more", 5, 0);
+  verify();
+  for (int i = 0; i < 40; ++i) {
+    guests.record_mob_defeat(token, "wrap-" + std::to_string(i), 2, 1, 1);
+  }
+  verify();
+  guests.prune_operations({}, {});
+  guests.pickup(token, "after-prune", 5, 0);
+  verify();
+  state.identity = guests.identify("").token;
+  verify();
+}
+
 void snapshot_owns_values_and_interest_closure() {
   world::WorldInstance instance(core::WorldInstanceId(1), map("garden"), 1, catalog());
   const core::AccountId account(1);
@@ -126,6 +169,10 @@ void snapshot_owns_values_and_interest_closure() {
   instance.bodies().find(body)->position = {3000, 3000};
   instance.erase_entity(centipede);
   const auto successor = instance.spawn_mob(world::Mob::rock, {1700, 1700}, 30, 100);
+  const world::WorldSnapshot selected(instance, 0,
+      world::SnapshotSelection{{centipede, successor, successor, {}}, {}});
+  check(selected.entity_count() == 1 && selected.find_body(successor) &&
+            !selected.find_body(centipede), "render union captured stale or repeated IDs");
   instance.step(.05);
   check(frozen.bodies().find(body)->position == position, "snapshot retained a mutable body");
   check(frozen.view(centipede).has_value() && !frozen.view(successor),
@@ -369,6 +416,7 @@ void respawn_during_departure_keeps_destination_input_fenced() {
 
 int main() {
   try {
+    incremental_profiles_match_reloads();
     snapshot_owns_values_and_interest_closure();
     selected_snapshot_preserves_baseline_and_deltas();
     publication_keeps_its_camera_and_event_cursor();

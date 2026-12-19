@@ -35,9 +35,19 @@ class EntityStore {
 
   // Body addresses survive insertions during summons/projectile updates.
   // Erasing the body invalidates its address.
-  [[nodiscard]] Body* find(core::EntityId id);
-  [[nodiscard]] const Body* find(core::EntityId id) const;
-  [[nodiscard]] const Body* find_slot(std::size_t slot) const;
+  [[nodiscard]] Body* find(core::EntityId id) {
+    return const_cast<Body*>(static_cast<const EntityStore&>(*this).find(id));
+  }
+  [[nodiscard]] const Body* find(core::EntityId id) const {
+    if (id.world != world_ || id.slot == 0 || id.slot >= slots_.size()) return nullptr;
+    const auto& entry = slots_[id.slot];
+    return entry.generation == id.generation && entry.body ? &*entry.body : nullptr;
+  }
+  [[nodiscard]] const Body* find_slot(std::size_t slot) const {
+    if (slot == 0 || slot >= slots_.size()) return nullptr;
+    const auto& body = slots_[slot].body;
+    return body ? &*body : nullptr;
+  }
   // Erases only when `id` names the live generation; an old generation is a
   // no-op and cannot delete its successor.
   bool erase(core::EntityId id);

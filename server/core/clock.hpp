@@ -49,6 +49,16 @@ struct Intervals {
   Nanoseconds save_batch{milliseconds(5000)};
 };
 
+// Keep the original phase through short overruns. A prolonged stall rebases
+// the schedule instead of replaying an unbounded backlog of simulation steps.
+inline std::chrono::steady_clock::time_point next_step_deadline(
+    std::chrono::steady_clock::time_point previous, std::chrono::steady_clock::time_point now,
+    Nanoseconds step, std::uint32_t catch_up_limit) {
+  const auto interval = std::chrono::nanoseconds(step);
+  const auto next = previous + interval;
+  return now - next >= interval * catch_up_limit ? now : next;
+}
+
 struct AdvanceResult {
   std::uint32_t steps{};
   bool publish{};

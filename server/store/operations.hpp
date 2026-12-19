@@ -2,6 +2,8 @@
 
 #include "store/guests.hpp"
 
+#include <array>
+
 namespace florr::store {
 
 // One cache per open save. BEGIN IMMEDIATE serializes writers across connections.
@@ -28,6 +30,17 @@ struct OperationCache {
   Notices notices;
   std::set<std::string> defeats;
   EconomyLog economy;
+  std::atomic<std::uint64_t> bonus_revision{};
+  // Allocate on first profile read, never after a writer has committed. The
+  // ring is independent of pickup acknowledgements and shared by WAL writers.
+  std::map<std::string, std::array<ProfileChange, 32>> profile_history;
+
+  void record_change(const std::string& account, ProfileChange change) {
+    const auto found = profile_history.find(account);
+    if (found == profile_history.end()) return;
+    auto& history = found->second;
+    history[change.version % history.size()] = change;
+  }
 };
 
 }  // namespace florr::store

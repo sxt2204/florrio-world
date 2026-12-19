@@ -63,7 +63,7 @@ class WorldRouter::Workers {
               task->callback = std::move(callback);
               task->waiting = true;
               state_changed_.notify_all();
-              callback_done_.wait(lock, [&] { return !task->waiting; });
+              task->resumed.wait(lock, [&] { return !task->waiting; });
               if (task->callback_error) std::rethrow_exception(task->callback_error);
             });
       }
@@ -146,7 +146,8 @@ class WorldRouter::Workers {
     TimingWindow* timing{};
     TimingWindow::Clock::duration elapsed{};
     double dt{};
-    std::function<void()> projection, callback;
+    std::function<void()> projection, callback, finish;
+    std::condition_variable resumed;
     std::exception_ptr callback_error, error;
     bool waiting{}, done{};
   };
@@ -190,7 +191,18 @@ class WorldRouter::Workers {
         lock.lock();
         job->callback_error = error;
         job->waiting = false;
-        callback_done_.notify_all();
+        job->resumed.notify_one();
+      }
+      if (job->finish) {
+        lock.unlock();
+        const auto start = TimingWindow::Clock::now();
+        try {
+          // The original dispatcher waits for this coordinator. The worker
+          // has handed off ownership, so dispatch directly to the session.
+          job->instance->set_callback_dispatcher(dispatch);
+          job->finish();
+        } catch (...) { job->error = std::current_exception(); }
+        job->elapsed += TimingWindow::Clock::now() - start;
       }
     }
   }
@@ -202,7 +214,7 @@ class WorldRouter::Workers {
     const auto started = TimingWindow::Clock::now();
     try {
       if (job.projection) job.projection();
-      else job.instance->step(job.dt, tasks_);
+      else job.finish = job.instance->step_until_rewards(job.dt, tasks_);
     } catch (...) { error = std::current_exception(); }
     const auto elapsed = TimingWindow::Clock::now() - started;
     std::lock_guard lock(mutex_);
@@ -241,7 +253,7 @@ class WorldRouter::Workers {
     parallel(count, visit);
   }};
   std::vector<Batch*> batches_;
-  std::condition_variable work_ready_, state_changed_, callback_done_;
+  std::condition_variable work_ready_, state_changed_;
   std::deque<Job*> queue_;
   std::size_t remaining_{};
   bool stopping_{};

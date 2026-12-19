@@ -262,7 +262,7 @@ core::EntityId WorldInstance::spawn_petal(core::LifeId owner_life, Petal kind, c
     throw std::invalid_argument("Petal owner is not alive");
   }
   profiles_.at(entity).orbit_radius = orbit_radius;
-  petal_slots_.push_back(std::move(slot));
+  append_petal_slot(std::move(slot));
   return entity;
 }
 
@@ -294,7 +294,7 @@ core::EntityId WorldInstance::spawn_petal_from_catalog(core::LifeId owner_life, 
       value->orbit_radius = orbit_radius;
     }
   }
-  petal_slots_.push_back(std::move(slot));
+  append_petal_slot(std::move(slot));
   return entity;
 }
 

@@ -39,7 +39,6 @@ bool world_projection_credit(const LogicalSession& state) {
 }  // namespace
 
 void Session::prepare_world_input() {
-  if (!world_projection_credit(*state_)) return;
   const auto* world = state_->world;
   if (const auto* record = world->players().find_account(state_->account)) {
     if (state_->life.valid() && state_->life != record->life) {
@@ -74,9 +73,10 @@ Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands));
 }
 
-void Session::tick_world(Result& result, PhaseDurations& phases, PublishViews& views) {
+void Session::tick_world(Publication& publication, PhaseDurations& phases, PublishViews& views) {
+  auto& result = publication.result;
   auto& frames = result.frames;
-  if (!world_projection_credit(*state_)) {
+  if (!publication.world_credit) {
     const auto tick = ++state_->world_tick;
     const std::array<Bytes, 1> clock{world_clock_record()};
     frames.push_back(encode_snapshot(tick, {}, clock, {}, &phases));
@@ -567,6 +567,7 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
   }
   snapshot_storage = {};
   const auto reset = [this](Sessions*) {
+    publication_guilds_.clear();
     if (publication_worlds_.empty()) return;
     PhaseTimer release{phases.snapshot_release};
     for (const auto& [key, state] : sessions_) state->publication_snapshot = nullptr;
@@ -686,7 +687,11 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
 
   for (auto& [world, members] : groups) {
     (void)world;
-    for (auto* item : members) item->session->prepare_world_input();
+    for (auto* item : members) {
+      // Pending records remain unchanged until this observer's worker runs.
+      item->world_credit = world_projection_credit(*item->session->state_);
+      if (item->world_credit) item->session->prepare_world_input();
+    }
   }
   phases.publish_control += TimingWindow::Clock::now() - control_start;
   if (options.freeze_worlds) {
@@ -706,7 +711,7 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
     for (const auto& [world, members] : groups) {
       for (const auto* member : members) {
         const auto& state = *member->session->state_;
-        if (world_projection_credit(state)) {
+        if (member->world_credit) {
           auto& floor = floors.at(world);
           floor = std::min(floor, state.event_cursor);
         }
@@ -718,7 +723,7 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
       std::vector<const LogicalSession*> observers;
       if (const auto group = groups.find(world); group != groups.end()) {
         for (const auto* member : group->second) {
-          if (world_projection_credit(*member->session->state_))
+          if (member->world_credit)
             observers.push_back(member->session->state_.get());
         }
       }
@@ -806,7 +811,7 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
           auto views = seed.for_worker();
           for (auto* item : observers) {
             try {
-              item->session->tick_world(item->result, job.phases, views);
+              item->session->tick_world(*item, job.phases, views);
             } catch (...) {
               item->error = std::current_exception();
             }
@@ -828,6 +833,7 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
   }
 
   // Social state spans maps and references the newly allocated flower handles.
+  publication_guild_revision_ = guests_.guild_revision();
   for (auto& item : batch) {
     if (item.error) {
       continue;

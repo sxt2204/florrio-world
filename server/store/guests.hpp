@@ -62,6 +62,18 @@ struct InventoryEntry {
   std::int64_t count{};
 };
 
+// Only mutations whose entire effect on the native profile is known can
+// advance a cached version. Other writes leave a gap and force a fresh read.
+struct ProfileChange {
+  enum class Kind { equipment, pickup, defeat };
+  std::uint64_t version{};
+  Kind kind{};
+  std::uint32_t type{};
+  int rarity{};
+  std::int64_t quantity{};
+  std::int64_t experience{};
+};
+
 struct ShopOffer {
   std::uint32_t type{};
   int rarity{};
@@ -393,6 +405,7 @@ class Guests {
                               const std::map<std::uint32_t, std::vector<std::uint8_t>>&
                                   extra_fields = {});
   [[nodiscard]] Bonus bonus(const std::string& token) const;
+  [[nodiscard]] std::map<std::string, std::uint32_t> active_bonuses(double now) const;
   EconomyResult activate_bonus(const std::string& token, const std::string& key, double now);
   [[nodiscard]] SocialSettings social_settings(const std::string& token) const;
   bool save_social_settings(const std::string& token, const SocialSettings& settings);
@@ -429,6 +442,8 @@ class Guests {
   void record_mob_defeat(const std::string& token, const std::string& key, std::uint32_t type,
                          std::uint8_t rarity, std::uint32_t experience);
   [[nodiscard]] std::vector<MobDefeatCount> mob_defeats(const std::string& token) const;
+  [[nodiscard]] bool profile_changes(const std::string& token, std::uint64_t from,
+                                     std::uint64_t through, std::vector<ProfileChange>& out) const;
   [[nodiscard]] std::int64_t experience(const std::string& token) const;
   [[nodiscard]] core::TalentSet talents(const std::string& token) const;
   // An absent ID resets all talents. Individual refunds also remove dependants.
@@ -483,6 +498,9 @@ class Guests {
   std::unique_ptr<Guests> simulation_;
   sqlite3* db_{};
   mutable std::mutex mutex_;
+  mutable std::uint64_t bonus_revision_{};
+  mutable double bonus_read_time_{-1};
+  mutable std::map<std::string, Bonus> recent_bonuses_;
   std::atomic<std::uint32_t> squad_level_limit_{20};
   std::uint64_t guild_revision_{};
   std::shared_ptr<OperationCache> operations_;

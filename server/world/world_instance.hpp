@@ -253,10 +253,24 @@ class WorldInstance {
   using DropMultiplierHandler = std::function<std::uint32_t(core::AccountId)>;
   void set_drop_multiplier_handler(DropMultiplierHandler handler) {
     drop_multiplier_handler_ = std::move(handler);
+    use_drop_snapshot_ = false;
   }
   using BaseDropMultiplierHandler = std::function<std::uint32_t()>;
   void set_base_drop_multiplier_handler(BaseDropMultiplierHandler handler) {
     base_drop_multiplier_handler_ = std::move(handler);
+    use_drop_snapshot_ = false;
+  }
+  struct DropRates {
+    std::uint32_t base{1};
+    std::map<core::AccountId, std::uint32_t> bonuses;
+  };
+  // The owner freezes these values for exactly one step. Standalone worlds
+  // and custom callback handlers retain synchronous reads.
+  void enable_drop_snapshot() { use_drop_snapshot_ = true; }
+  void prepare_drop_snapshot(std::shared_ptr<const DropRates> rates) {
+    if (!use_drop_snapshot_) return;
+    drop_rates_ = std::move(rates);
+    drop_rates_tick_ = tick_ + 1;
   }
   void set_super_spawn_cooldowns(std::uint32_t seconds,
                                  std::map<std::uint32_t, std::uint32_t> overrides) {
@@ -299,6 +313,9 @@ class WorldInstance {
   void expire_account(core::AccountId account);
   void enqueue_fixture(std::string name = "default");
   void step(double dt, const TickTasks& tasks = {});
+  // The router runs any returned continuation in map order before publishing.
+  // A worker can start another map while an earlier map is still simulating.
+  [[nodiscard]] std::function<void()> step_until_rewards(double dt, const TickTasks& tasks);
 
   [[nodiscard]] std::optional<WorldEntityView> view(core::EntityId id) const;
   [[nodiscard]] std::vector<WorldEntityView> visible_entities() const;
@@ -361,6 +378,7 @@ class WorldInstance {
   }
 
   [[nodiscard]] std::uint32_t base_drop_multiplier() const;
+  [[nodiscard]] std::uint32_t drop_multiplier(core::AccountId account) const;
   const PetalDefinition& petal_definition(Petal kind) const;
   const MobDefinition& mob_definition(Mob kind) const;
   [[nodiscard]] const PetalRarityRules* definition_for_rarity(Petal kind, Rarity rarity) const;
@@ -448,7 +466,7 @@ class WorldInstance {
   void release_petal_effects(core::EntityId entity);
   void remove_orphans();
   void update_petals(double dt, const TickTasks& tasks);
-  void update_mobs(double dt);
+  void update_mobs(double dt, const TickTasks& tasks);
   void update_projectiles(double dt);
   void update_statuses(double dt);
   // A lazy, phase-local broad phase. Queries retain EntityStore's slot order;
@@ -558,7 +576,10 @@ class WorldInstance {
   void apply_health_changes();
   void settle_deaths();
   void commit_mob_defeats();
-  void update_drops(double dt);
+  void finish_step();
+  void update_drops(double dt, const TickTasks& tasks);
+  bool erase_entity_impl(core::EntityId entity, bool compact_drops);
+  void erase_drops(std::span<const core::EntityId> entities);
   void collect_drops();
   void commit_pickups();
   void update_spawn_areas();
@@ -640,13 +661,28 @@ class WorldInstance {
   std::map<core::LifeId, PlayerStats> stats_;
   std::map<core::LifeId, double> mana_;
   std::vector<PetalSlot> petal_slots_;
+  // Keep the global orbit order, with a smaller ordered range for each life.
+  // Offsets survive vector growth. Compaction must rebuild them before use.
+  std::map<core::LifeId, std::vector<std::size_t>> petal_indices_;
+  [[nodiscard]] std::span<const std::size_t> petal_indices(core::LifeId life) const;
+  void append_petal_slot(PetalSlot slot);
+  void rebuild_petal_indices();
+  template <class Predicate>
+  void erase_petal_slots(Predicate remove) {
+    if (std::erase_if(petal_slots_, remove)) rebuild_petal_indices();
+  }
   struct DisabledSlot {
     std::size_t index;
     double until;
   };
   std::map<core::LifeId, DisabledSlot> psionic_slots_;
   std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
-  std::map<core::AccountId, TalentSet> talents_, pending_talents_;
+  struct ActiveTalents {
+    TalentSet nodes;
+    TalentEffects effects;
+  };
+  std::map<core::AccountId, ActiveTalents> talents_;
+  std::map<core::AccountId, TalentSet> pending_talents_;
   std::map<core::AccountId, std::uint32_t> levels_, pending_levels_;
   std::map<core::AccountId, double> second_chance_ready_;
   std::map<core::AccountId, std::string> names_, pending_names_;
@@ -698,6 +734,9 @@ class WorldInstance {
   }
   DropMultiplierHandler drop_multiplier_handler_;
   BaseDropMultiplierHandler base_drop_multiplier_handler_;
+  bool use_drop_snapshot_{};
+  std::shared_ptr<const DropRates> drop_rates_;
+  std::uint64_t drop_rates_tick_{};
   std::deque<MobDefeat> pending_mob_defeats_;
   std::vector<MobDefeat> submitted_defeats_;
   struct PendingPickup {

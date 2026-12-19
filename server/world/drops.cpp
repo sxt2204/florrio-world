@@ -39,7 +39,7 @@ void WorldInstance::commit_mob_defeats() {
         const auto end = pending_mob_defeats_.begin() + static_cast<std::ptrdiff_t>(count);
         submitted_defeats_.assign(pending_mob_defeats_.begin(), end);
       }
-      const auto committed = external_call([&] { return defeat_batch_(submitted_defeats_); });
+      const auto committed = defeat_batch_(submitted_defeats_);
       if (!committed) return;
       const auto count = static_cast<std::ptrdiff_t>(submitted_defeats_.size());
       submitted_defeats_.clear();
@@ -50,7 +50,7 @@ void WorldInstance::commit_mob_defeats() {
       pending_mob_defeats_.erase(pending_mob_defeats_.begin(), pending_mob_defeats_.begin() + count);
       continue;
     }
-    if (!external_call([&] { return mob_defeat_handler_(pending_mob_defeats_.front()); })) {
+    if (!mob_defeat_handler_(pending_mob_defeats_.front())) {
       next_defeat_commit_ = elapsed_ + 0.5;
       return;
     }
@@ -58,56 +58,63 @@ void WorldInstance::commit_mob_defeats() {
   }
 }
 
-void WorldInstance::update_drops(double dt) {
+void WorldInstance::erase_drops(std::span<const core::EntityId> entities) {
+  if (entities.empty()) return;
+  if (entities.size() == 1) {
+    erase_entity(entities.front());
+    return;
+  }
+  // Preserve retirement/free-list order, but compact the dense drop array once.
+  for (const auto entity : entities) erase_entity_impl(entity, false);
+  std::erase_if(drops_, [&](const auto& drop) { return !profile(drop.entity); });
+}
+
+void WorldInstance::update_drops(double dt, const TickTasks& tasks) {
   // Garden/Ant-Hell-2: cards share a birth position, then ease into their
   // polygon. Merge searches are delayed so the initial spread remains visible.
-  for (auto& drop : drops_) {
+  const double fraction = -std::expm1(-9 * dt);
+  tasks.for_each(drops_.size(), 256, [&](std::size_t i) {
+    auto& drop = drops_[i];
     auto* body = store_.find(drop.entity);
-    if (!body) {
-      continue;
-    }
+    if (!body) return;
     drop.destination += body->position - drop.position;
     drop.position = body->position;
-    const auto movement = (drop.destination - drop.position) * -std::expm1(-9 * dt);
+    const auto movement = (drop.destination - drop.position) * fraction;
     drop.position = map_->resolve_move(drop.position, movement, 35);
     body->position = drop.position;
-  }
-  std::set<core::EntityId> merged;
-  std::optional<core::QuadTree> merge_index;
+  });
+  std::vector<core::EntityId> merged;
+  std::vector<std::uint8_t> retired;
   std::vector<std::size_t> candidates;
   for (auto target = drops_.rbegin(); target != drops_.rend(); ++target) {
     auto* target_profile = profile(target->entity);
-    if (merged.contains(target->entity) || target->pickup_attempted || !target_profile ||
+    if ((!retired.empty() && retired[target->entity.slot]) || target->pickup_attempted || !target_profile ||
         target_profile->map_pickup ||
         (target_profile->lifetime > 0 && elapsed_ >= target_profile->lifetime) ||
         elapsed_ < target->next_merge_time) {
       continue;
     }
     target->next_merge_time = elapsed_ + 0.5;
-    if (!merge_index) {
-      auto bounds = map_->bounds();
-      for (const auto& drop : drops_) {
-        bounds.min_x = std::min(bounds.min_x, drop.position.x);
-        bounds.min_y = std::min(bounds.min_y, drop.position.y);
-        bounds.max_x = std::max(bounds.max_x, drop.position.x);
-        bounds.max_y = std::max(bounds.max_y, drop.position.y);
-      }
-      merge_index.emplace(bounds, 16, 12);
-      for (std::size_t index = 0; index < drops_.size(); ++index) {
-        merge_index->insert(index, core::aabb_around(drops_[index].position, 0));
+    if (retired.empty()) {
+      // The contact pass has joined all readers of this phase-local grid.
+      snapshot_grid_.clear();
+      retired.resize(profiles_.slot_count());
+      for (std::uint32_t index = 0; index < drops_.size(); ++index) {
+        snapshot_grid_.insert(index, core::aabb_around(drops_[index].position, 0));
       }
     }
     // Vector indices preserve the original oldest-source-first merge order.
     // Include off-map drops too: fixture spawns and external moves may leave them there.
-    merge_index->query(core::aabb_around(target->position, 150), candidates);
+    snapshot_grid_.query(core::aabb_around(target->position, 150), candidates);
     for (const auto index : candidates) {
       const auto& source = drops_[index];
+      if (source.owner != target->owner || source.kind != target->kind ||
+          source.rarity != target->rarity) continue;
       const auto* source_profile = profile(source.entity);
-      if (source.entity == target->entity || merged.contains(source.entity) ||
+      if (source.entity == target->entity || retired[source.entity.slot] ||
           source.pickup_attempted || !source_profile || source_profile->map_pickup ||
           (source_profile->lifetime > 0 && elapsed_ >= source_profile->lifetime) ||
-          source.owner != target->owner || source.kind != target->kind ||
-          source.rarity != target->rarity || (source.position - target->position).length() > 150 ||
+          (source.position - target->position).length() > 150 ||
           source.count > std::numeric_limits<std::uint32_t>::max() - target->count) {
         continue;
       }
@@ -120,17 +127,32 @@ void WorldInstance::update_drops(double dt) {
       }
       record("drop-merged", source.entity, {}, target->position,
              static_cast<double>(source.count), target->key, target->entity, source.owner);
-      merged.insert(source.entity);
-      merge_index->remove(index);
+      retired[source.entity.slot] = 1;
+      merged.push_back(source.entity);
     }
   }
-  for (const auto entity : merged) {
-    erase_entity(entity);
-  }
+  std::sort(merged.begin(), merged.end());
+  erase_drops(merged);
 }
 
 void WorldInstance::collect_drops() {
+  if (drops_.empty()) return;
   constexpr double death_pickup_radius = 1000;
+  struct Collector {
+    const sim::PlayerRecord* player;
+    core::Vec2 position;
+    double radius;
+  };
+  std::vector<Collector> collectors;
+  for (const auto& [account, player] : players_.records()) {
+    if (player.phase != sim::PlayerPhase::alive) continue;
+    const auto* body = store_.find(player.body);
+    if (!body || !body->alive) continue;
+    const auto stats = player_stats(player.life);
+    const auto radius = combat_rules_.pickup_radius * stats.pickup_multiplier +
+                        stats.pickup_bonus + talent_stats(account).pickup;
+    collectors.push_back({&player, body->position, radius});
+  }
   std::vector<core::EntityId> collected;
   for (auto& drop : drops_) {
     auto* value = profile(drop.entity);
@@ -180,29 +202,26 @@ void WorldInstance::collect_drops() {
       reserve(drop.owner, drop.death_pickup_life, drop.death_pickup_body);
       continue;
     }
-    const auto try_pickup = [&](const sim::PlayerRecord& player) {
-      const auto* body = store_.find(player.body);
-      if (player.phase != sim::PlayerPhase::alive || !body || !body->alive) return false;
-      const auto stats = player_stats(player.life);
-      const auto radius = combat_rules_.pickup_radius * stats.pickup_multiplier +
-                          stats.pickup_bonus + talent_stats(player.account).pickup;
-      if ((body->position - drop.position).length() > radius) return false;
+    const auto try_pickup = [&](const Collector& collector) {
+      const auto delta = collector.position - drop.position;
+      if (std::abs(delta.x) > collector.radius || std::abs(delta.y) > collector.radius ||
+          delta.length() > collector.radius) return false;
+      const auto& player = *collector.player;
       reserve(player.account, player.life, player.body);
       return true;
     };
     if (drop.owner.valid()) {
-      if (owner) try_pickup(*owner);
+      const auto found = std::ranges::lower_bound(collectors, drop.owner, {},
+          [](const Collector& entry) { return entry.player->account; });
+      if (found != collectors.end() && found->player == owner) try_pickup(*found);
     } else {
       // Account ordering arbitrates simultaneous claims on public drops.
-      for (const auto& [account, player] : players_.records()) {
-        if (try_pickup(player)) break;
+      for (const auto& collector : collectors) {
+        if (try_pickup(collector)) break;
       }
     }
   }
-  for (const auto entity : collected) {
-    erase_entity(entity);
-  }
-  commit_pickups();
+  erase_drops(collected);
 }
 
 void WorldInstance::commit_pickups() {
@@ -219,23 +238,26 @@ void WorldInstance::commit_pickups() {
     }
     std::optional<std::vector<bool>> results;
     try {
-      results = external_call([&]() -> std::optional<std::vector<bool>> {
-        if (pickup_batch_) return pickup_batch_(requests);
+      if (pickup_batch_) {
+        results = pickup_batch_(requests);
+      } else {
         const auto& request = requests.front();
-        return std::vector<bool>{pickup_handler_(request.account, *request.drop)};
-      });
+        results = std::vector<bool>{pickup_handler_(request.account, *request.drop)};
+      }
     } catch (const std::exception&) {
       // An unconfirmed transaction must leave the original drop available for retry.
       results.emplace();
     }
     if (!results) break;
+    std::vector<core::EntityId> collected;
+    collected.reserve(submitted_pickups_);
     for (std::size_t i = 0; i < submitted_pickups_; ++i) {
       const auto& [drop, account, life, body] = pending_pickups_.front();
       if (auto* value = profile(drop.entity)) {
         if (i < results->size() && (*results)[i]) {
           record("pickup", drop.entity, life, drop.position, static_cast<double>(drop.count),
                  drop.key, body, account, life);
-          erase_entity(drop.entity);
+          collected.push_back(drop.entity);
         } else {
           value->next_action_time = elapsed_ + 0.5;
           record("pickup-pending", drop.entity, life, drop.position, 0,
@@ -245,6 +267,7 @@ void WorldInstance::commit_pickups() {
       reserved_drops_.erase(drop.entity);
       pending_pickups_.pop_front();
     }
+    erase_drops(collected);
     submitted_pickups_ = 0;
   }
 }

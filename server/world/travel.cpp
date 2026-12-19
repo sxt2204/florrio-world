@@ -112,9 +112,7 @@ std::optional<TransferPlayer> WorldInstance::transfer_snapshot(core::AccountId a
   result.max_health = value->max_health;
   result.name = value->name;
   result.loadout = initial_loadout(account);
-  if (const auto found = talents_.find(account); found != talents_.end()) {
-    result.talents = found->second;
-  }
+  result.talents = player_talents(account);
   result.level = player_level(account);
   if (const auto mana = mana_.find(player->life); mana != mana_.end()) {
     result.mana = mana->second;
@@ -201,7 +199,7 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
       controlled && controlled->account != incoming.account) {
     return false;
   }
-  talents_[incoming.account] = incoming.talents;
+  talents_[incoming.account] = {incoming.talents, talent_effects(incoming.talents)};
   levels_[incoming.account] = incoming.level;
   second_chance_ready_[incoming.account] = elapsed_ + incoming.second_chance_remaining;
   pending_talents_.erase(incoming.account);

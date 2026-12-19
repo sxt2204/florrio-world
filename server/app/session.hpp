@@ -35,6 +35,8 @@ namespace florr::app {
 class WorldRouter;
 class Session;
 class PublishViews;
+struct CachedProfile;
+struct GuildRoster;
 
 using Bytes = std::vector<std::uint8_t>;
 struct Result {
@@ -46,6 +48,7 @@ struct Publication {
   Session* session;
   Result result{};
   std::exception_ptr error{};
+  bool world_credit{};
 };
 struct PublishOptions {
   bool freeze_worlds{};
@@ -71,6 +74,8 @@ struct LogicalSession {
   // several physical World sockets that all resume into this one world state.
   std::uint64_t group{};
   std::string identity, connection_token, name;
+  std::string public_id;
+  mutable std::shared_ptr<const CachedProfile> cached_profile;
   [[nodiscard]] std::string operation_key(std::uint32_t sequence) const {
     return connection_token + ":" + std::to_string(sequence);
   }
@@ -89,6 +94,9 @@ struct LogicalSession {
   std::vector<VisibleFlower> visible_flowers;
   std::map<std::uint32_t, std::string> guild_tag_projection;
   std::uint32_t guild_handle{}, squad_handle{};
+  std::shared_ptr<const GuildRoster> projected_roster;
+  std::vector<std::uint32_t> projected_guild_flowers;
+  core::WorldInstanceId projected_guild_world;
   std::vector<core::AccountId> squad_accounts, guild_accounts;
   store::SocialSettings social_settings;
   bool hide_other_petals{};
@@ -336,6 +344,9 @@ class Sessions {
     std::map<core::AccountId, std::string> tags;
   };
   std::map<core::WorldInstanceId, GuildTagCache> guild_tag_cache_;
+  std::uint64_t publication_guild_revision_{};
+  std::map<const store::Guild*, std::shared_ptr<const GuildRoster>> publication_guilds_;
+  const std::shared_ptr<const GuildRoster>& guild_roster(const store::Guild& guild);
   std::uint64_t next_connection_{1}, next_group_{1};
   struct Squad {
     std::uint64_t id{};
@@ -377,7 +388,7 @@ class Sessions {
   std::vector<std::string> squad_roster(const LogicalSession& state) const;
   std::vector<core::AccountId> squad_map_members(const LogicalSession& state) const;
   std::vector<core::AccountId> guild_map_members(const LogicalSession& state,
-                                                const store::Guild* guild) const;
+                                                const store::Guild* guild);
   LogicalSession::PendingProjection project_social(LogicalSession& state,
                                                    const store::PublishProfiles& profiles);
   LogicalSession::PendingProjection project_guild_tags(LogicalSession& state,
@@ -441,7 +452,7 @@ class Session {
                         std::span<const Bytes> records, std::span<const Bytes> commands = {},
                         PhaseDurations* phases = nullptr);
   void prepare_world_input();
-  void tick_world(Result& result, PhaseDurations& phases, PublishViews& views);
+  void tick_world(Publication& publication, PhaseDurations& phases, PublishViews& views);
   Result tick_projection(const store::PublishProfiles& profiles, bool& needs_world);
   void finish_tick(Result& result, const store::PublishProfiles& profiles);
   Result resume_world();

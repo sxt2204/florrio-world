@@ -56,7 +56,10 @@ test('health exposes embedded build source hashes and the current runtime and CP
     assert.ok(health.cpu.model.length > 0);
     assert.equal(health.cpu.logicalCores, cpus().length);
     assert.equal(health.worldThreads, Math.max(1, Math.min(64, cpus().length)));
-    assert.equal(health.worldWorkerThreads, 0, 'one loaded world runs on the event loop');
+    // The first HTTP request can arrive before or after Garden's initial
+    // population has crossed the threshold for same-map simulation helpers.
+    assert.ok(Number.isInteger(health.worldWorkerThreads));
+    assert.ok(health.worldWorkerThreads >= 0 && health.worldWorkerThreads <= health.worldThreads);
     if (process.platform === 'darwin') {
       assert.equal(health.cpu.model, cpus()[0].model);
       assert.ok(health.cpu.physicalCores > 0);
@@ -76,6 +79,9 @@ test('health exposes embedded build source hashes and the current runtime and CP
       assert.ok(Number.isFinite(value) && value >= 0 && value <= 100, String(value));
     };
     checkPercent(sampled.cpu.usagePercent);
+    if (health.worldThreads > 1) {
+      assert.ok(sampled.worldWorkerThreads > 0 && sampled.worldWorkerThreads <= health.worldThreads);
+    }
     assert.ok(sampled.cpu.sampleWindowMs > 0);
     assert.ok(sampled.cpu.sampleAgeMs >= 0 && sampled.cpu.sampleAgeMs < 6000);
     assert.equal(sampled.cpu.cores.length, cpus().length);
@@ -102,9 +108,15 @@ test('health reports effective world thread overrides and actual worker counts',
       try {
         const response = await fetch(host.url + 'world/health');
         assert.equal(response.status, 200);
-        const health = await response.json();
+        let health = await response.json();
         assert.equal(health.worldThreads, worldThreads);
-        assert.equal(health.worldWorkerThreads, 0, 'workers are created only for multiple worlds');
+        const deadline = Date.now() + 5000;
+        while (health.cpu.usagePercent === null && Date.now() < deadline) {
+          await delay(100);
+          health = await (await fetch(host.url + 'world/health')).json();
+        }
+        assert.equal(health.worldWorkerThreads, worldThreads === 1 ? 0 : 3,
+          'populated Garden can use helpers up to the configured limit');
       } finally {
         await host.close();
       }

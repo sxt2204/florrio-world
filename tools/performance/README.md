@@ -133,6 +133,8 @@ Node 启动器支持同名 CLI 参数及 `tickPublishPipeline: 'on' | 'off'` 选
 - `callbackWait` 为协调线程等待会话线程执行模拟回调的时间，含回调本身，已经计入 `simulation`。
 - `joinWait` 为发布结束后等待下一模拟完成的时间；`overlap` 为模拟与冻结后发布实际重叠的区间。
 - `snapshotAge` 从被发布模拟的开始计到投影完成，反映端到端时长；它可以在吞吐改善时变大。
+- `overlap` 的 `dispatchInterval` 记录相邻两次模拟的实际启动间隔，`dispatchHz` 用间隔数除以总秒数。
+  用 `--paced --step-ms 50` 检查 20 Hz 时，结合间隔的 P95、P99 和最大值判断抖动。此时 `total` 包含定时等待。
 - `snapshotBytesMean/Max` 估算快照自有存储，不含共享地图与分配器头，峰值 RSS 由外部比较脚本记录。
 - `frozenEntitiesMean` / `frozenViewsMean` 为实际保留的实体/渲染视图数。
 - 重叠模式下 `simulationCpu` / `projectionCpu` 输出 `null`，阶段进程 CPU 无法分摊；`cpu` 仍有效。

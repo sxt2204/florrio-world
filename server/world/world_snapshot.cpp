@@ -11,12 +11,20 @@ WorldSnapshot::WorldSnapshot(const WorldInstance& world, std::uint64_t event_flo
       revision_(world.map_revision()), cursor_(world.event_cursor()), elapsed_(world.elapsed()),
       changing_(world.pyramid_changing()), selected_(selection.has_value()), grid_(map_->bounds()) {
   world.prepare_visibility();
+  slots_.resize(world.profiles_.slot_count());
   if (selection) {
-    auto& ids = selection->render;
-    std::sort(ids.begin(), ids.end());
-    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
-    entities_.reserve(ids.size());
-    views_.reserve(ids.size());
+    // An observer's previous handles can name a retired generation. Mark
+    // only live IDs, then capture the union in deterministic slot order.
+    std::size_t count{};
+    for (const auto id : selection->render) {
+      if (id.slot < slots_.size() && slots_[id.slot]) continue;
+      if (!world.store_.find(id)) continue;
+      if (id.slot >= slots_.size()) slots_.resize(id.slot + 1);
+      slots_[id.slot] = 1;
+      ++count;
+    }
+    entities_.reserve(count);
+    views_.reserve(count);
     for (auto& interest : selection->interests) {
       interests_.emplace(interest.account, std::move(interest));
     }
@@ -24,7 +32,6 @@ WorldSnapshot::WorldSnapshot(const WorldInstance& world, std::uint64_t event_flo
     entities_.reserve(world.store_.size());
     views_.reserve(world.store_.size());
   }
-  slots_.resize(world.profiles_.slot_count());
   const auto capture = [&](const sim::Body& body) {
     Entity value;
     value.body = body;
@@ -63,8 +70,8 @@ WorldSnapshot::WorldSnapshot(const WorldInstance& world, std::uint64_t event_flo
     entities_.push_back(std::move(value));
   };
   if (selection) {
-    for (const auto id : selection->render) {
-      if (const auto* body = world.store_.find(id)) capture(*body);
+    for (std::size_t slot = 1; slot < slots_.size(); ++slot) {
+      if (slots_[slot]) capture(*world.store_.find_slot(slot));
     }
   } else world.store_.for_each(capture);
   for (const auto& [account, record] : world.players_.records()) {

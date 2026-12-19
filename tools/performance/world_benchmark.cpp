@@ -172,6 +172,7 @@ struct Client {
   std::size_t next_turn{};
   float random_angle{}, random_distance{};
   core::LifeId previous_life;
+  core::WorldInstanceId previous_world;
   core::Vec2 previous_position;
   double distance{};
   Nanoseconds receive_elapsed{};
@@ -313,15 +314,16 @@ struct Client {
                                 .bytes);
   }
 
-  bool sample_movement() {
-    const auto* instance = session.active_world();
+  bool sample_movement(const world::WorldInstance* instance) {
     const auto* player = instance->players().find_account(session.account());
     const auto* body = player ? instance->bodies().find(player->body) : nullptr;
     if (!body || player->phase != sim::PlayerPhase::alive) {
       previous_life = {};
       return false;
     }
-    if (previous_life == player->life) distance += (body->position - previous_position).length();
+    if (previous_world == instance->id() && previous_life == player->life)
+      distance += (body->position - previous_position).length();
+    previous_world = instance->id();
     previous_life = player->life;
     previous_position = body->position;
     return true;
@@ -419,6 +421,8 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   std::uint64_t respawns{}, alive_samples{}, publishes{}, admission_retries{};
   core::Nanoseconds publish_elapsed{};
   Distribution simulation, projection, published_projection, receive, total, cpu;
+  Distribution dispatch_intervals;
+  Clock::time_point deadline;
   Distribution simulation_cpu, projection_cpu;
   Distribution freeze, release, control, callback_wait, join_wait, overlap, snapshot_age, storage, frozen_entities, frozen_views;
   const bool pipelined = opts.pipeline == "overlap";
@@ -453,7 +457,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     for (std::size_t i = 0; i < clients.size(); ++i) {
       auto& client = *clients[i];
       client.receive_elapsed = Nanoseconds::zero();
-      auto* instance = client.session.active_world();
+      auto* instance = router.world_for(client.session.account());
       const auto* player = instance->players().find_account(client.session.account());
       // Ready is consumed even when a crowded spawn rejects the join. Retry
       // through the ordinary leave/Ready flow while earlier players move away.
@@ -475,6 +479,14 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     const auto simulation_cpu_start = std::clock();
     if (!pipelined || step == 0) simulate();
     const auto published_step = router.last_step();
+    if (step == 0) deadline = published_step.started;
+    const auto launch = [&] {
+      sessions.prepare_squads();
+      deadline = opts.paced ? core::next_step_deadline(deadline, Clock::now(), step_ns,
+                                                       identity.max_catch_up_steps)
+                            : Clock::now();
+      router.start_step(dt, {}, deadline);
+    };
     sessions.phases = {};
     const auto simulation_cpu_end = std::clock();
     const auto simulation_end = Clock::now();
@@ -486,22 +498,14 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
       for (auto& client : clients) {
         projections.push_back({&client->session});
       }
-      sessions.publish(projections, {frozen, pipelined ? std::function<void()>([&] {
-        sessions.prepare_squads();
-        const auto deadline = opts.paced ? published_step.started + Nanoseconds(step_ns)
-                                         : Clock::now();
-        router.start_step(dt, {}, deadline);
-      }) : std::function<void()>{}});
+      sessions.publish(projections, {frozen, pipelined ? std::function<void()>(launch)
+                                                       : std::function<void()>{}});
     }
     const auto projection_cpu_end = std::clock();
     const auto projection_end = Clock::now();
     const auto join_start = Clock::now();
     if (pipelined) {
-      if (!publish) {
-        sessions.prepare_squads();
-        router.start_step(dt, {}, opts.paced ? published_step.started + Nanoseconds(step_ns)
-                                             : Clock::now());
-      }
+      if (!publish) launch();
       router.wait_step();
     }
     const auto join_end = Clock::now();
@@ -520,6 +524,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     const auto end = Clock::now();
     const auto cpu_end = std::clock();
     if (measuring) {
+      if (pipelined) dispatch_intervals.add(simulated_step.started - published_step.started);
       const auto simulation_duration = pipelined
           ? simulated_step.finished - simulated_step.started : simulation_end - simulation_start;
       simulation.add(simulation_duration);
@@ -570,12 +575,14 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
       }
       std::map<core::WorldInstanceId, std::size_t> alive_by_map;
       for (auto& client : clients) {
-        const auto* instance = client->session.active_world();
+        // A completed warp changes authority before the next publication
+        // updates the observer's source-world projection.
+        const auto* instance = router.world_for(client->session.account());
         const auto* player = instance->players().find_account(client->session.account());
         if (!player || player->phase == sim::PlayerPhase::departed) {
-          const auto admitted = std::count_if(clients.begin(), clients.end(), [](const auto& value) {
-            const auto* record =
-                value->session.active_world()->players().find_account(value->session.account());
+          const auto admitted = std::count_if(clients.begin(), clients.end(), [&](const auto& value) {
+            const auto account = value->session.account();
+            const auto* record = router.world_for(account)->players().find_account(account);
             return record && record->phase != sim::PlayerPhase::departed;
           });
           throw std::runtime_error("Incomplete benchmark admission in " + instance->map().map_id() +
@@ -595,7 +602,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
         }
         auto& load = world_loads[instance->id()];
         ++load.player_samples;
-        if (client->sample_movement()) {
+        if (client->sample_movement(instance)) {
           ++alive_samples;
           ++load.alive_samples;
           ++alive_by_map[instance->id()];
@@ -655,6 +662,13 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
   receive.print(budget_ms);
   std::cout << ",\"total\":";
   total.print(budget_ms);
+  if (pipelined) {
+    const auto& samples = dispatch_intervals.values;
+    const double elapsed_ms = std::accumulate(samples.begin(), samples.end(), 0.0);
+    std::cout << ",\"dispatchHz\":" << 1000.0 * samples.size() / elapsed_ms
+              << ",\"dispatchInterval\":";
+    dispatch_intervals.print(budget_ms);
+  }
   std::cout << ",\"cpu\":";
   cpu.print(budget_ms);
   std::cout << ",\"simulationCpu\":";
@@ -688,7 +702,7 @@ void run(const Options& opts, const app::StartupIdentity& identity, const core::
     std::size_t end_players{}, equipped_slots{}, petals{}, player_petals{}, moved_clients{};
     double distance{};
     for (const auto& client : clients) {
-      if (client->session.active_world() != instance) continue;
+      if (router.world_for(client->session.account()) != instance) continue;
       ++end_players;
       distance += client->distance;
       moved_clients += client->distance > 0;

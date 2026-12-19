@@ -277,8 +277,11 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       if (!candidate.alive || target_profile.health <= 0) {
         return;
       }
-      const double distance = (candidate.position - body->position).length() -
-                              target_profile.radius * target_radius_factor;
+      const auto offset = candidate.position - body->position;
+      const auto padding = target_profile.radius * target_radius_factor;
+      const auto limit = std::min(radius * visibility, best) + padding;
+      if (std::abs(offset.x) > limit || std::abs(offset.y) > limit) return;
+      const double distance = offset.length() - padding;
       if (distance < radius * visibility && distance < best &&
           visible_target(candidate, target_profile)) {
         best = distance;

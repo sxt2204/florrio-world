@@ -30,7 +30,7 @@ void WorldInstance::enqueue_loadout(core::AccountId account, const Loadout& load
 
 TalentEffects WorldInstance::talent_stats(core::AccountId account) const {
   const auto found = talents_.find(account);
-  auto result = found == talents_.end() ? TalentEffects{} : talent_effects(found->second);
+  auto result = found == talents_.end() ? TalentEffects{} : found->second.effects;
   if (const auto locked = locked_bandage_slot(account)) {
     result.slots = std::max(result.slots, *locked + 1);
   }
@@ -65,7 +65,7 @@ void WorldInstance::resize_loadout(core::AccountId account, std::size_t before,
 const TalentSet& WorldInstance::player_talents(core::AccountId account) const {
   static const TalentSet empty;
   const auto found = talents_.find(account);
-  return found == talents_.end() ? empty : found->second;
+  return found == talents_.end() ? empty : found->second.nodes;
 }
 
 std::uint32_t WorldInstance::player_level(core::AccountId account) const {
@@ -121,9 +121,29 @@ unsigned WorldInstance::orbit_copies(core::LifeId life, Petal kind, Rarity rarit
   return petal_copies(life, kind, rarity, index);
 }
 
+std::span<const std::size_t> WorldInstance::petal_indices(core::LifeId life) const {
+  const auto found = petal_indices_.find(life);
+  if (found == petal_indices_.end()) return {};
+  return found->second;
+}
+
+void WorldInstance::append_petal_slot(PetalSlot slot) {
+  petal_slots_.push_back(std::move(slot));
+  petal_indices_[petal_slots_.back().owner_life].push_back(petal_slots_.size() - 1);
+}
+
+void WorldInstance::rebuild_petal_indices() {
+  for (auto& [life, indices] : petal_indices_) indices.clear();
+  for (std::size_t i = 0; i < petal_slots_.size(); ++i) {
+    petal_indices_[petal_slots_[i].owner_life].push_back(i);
+  }
+  std::erase_if(petal_indices_, [](const auto& item) { return item.second.empty(); });
+}
+
 bool WorldInstance::has_orbit_copy(core::LifeId life, std::size_t index, unsigned copy) const {
-  return std::ranges::any_of(petal_slots_, [&](const auto& slot) {
-    return slot.owner_life == life && slot.loadout_slot == index && slot.copy_index == copy;
+  return std::ranges::any_of(petal_indices(life), [&](std::size_t i) {
+    const auto& slot = petal_slots_[i];
+    return slot.loadout_slot == index && slot.copy_index == copy;
   });
 }
 
@@ -151,7 +171,7 @@ void WorldInstance::equip_slot(core::LifeId life, std::size_t index, const Loado
     } else if (mana_cost(slot) <= 0 && item.kind != Petal::mimic) {
       materialize_petal(slot);
     }
-    petal_slots_.push_back(std::move(slot));
+    append_petal_slot(std::move(slot));
   }
 }
 
@@ -257,7 +277,7 @@ void WorldInstance::resolve_mimics(core::LifeId life, bool swapped) {
         auto slot = make_slot(life, index, {kind, rarity}, copy, copies);
         slot.mimic = true;
         slot.phase = phase;
-        petal_slots_.push_back(std::move(slot));
+        append_petal_slot(std::move(slot));
       }
       continue;
     }
@@ -275,7 +295,7 @@ void WorldInstance::resolve_mimics(core::LifeId life, bool swapped) {
     for (const auto entity : removed) {
       erase_entity(entity);
     }
-    std::erase_if(petal_slots_, [&](const auto& slot) {
+    erase_petal_slots([&](const auto& slot) {
       return slot.owner_life == life && slot.loadout_slot == index;
     });
     for (unsigned copy = 0; copy < copies; ++copy) {
@@ -283,7 +303,7 @@ void WorldInstance::resolve_mimics(core::LifeId life, bool swapped) {
       slot.mimic = true;
       slot.phase = phase;
       slot.pending_swap_reload = swapped && !petal_definition(kind).passive;
-      petal_slots_.push_back(std::move(slot));
+      append_petal_slot(std::move(slot));
     }
     record("mimic", {}, life, store_.find(player->body)->position, 0,
            kind == Petal::mimic ? "inactive" : "copied", {}, player->account, life);
@@ -380,11 +400,11 @@ void WorldInstance::space_equipped_petals(core::LifeId life, double phase, bool 
 
 void WorldInstance::apply_pending_talents() {
   for (const auto& [account, talents] : pending_talents_) {
-    if (talents_[account] == talents) {
+    if (player_talents(account) == talents) {
       continue;
     }
     const auto previous_slots = talent_stats(account).slots;
-    talents_[account] = talents;
+    talents_[account] = {talents, talent_effects(talents)};
     if (locked_bandage_slot(account)) {
       resize_loadout(account, previous_slots, talent_stats(account).slots);
     }
@@ -409,7 +429,7 @@ void WorldInstance::apply_pending_talents() {
       for (const auto entity : removed) {
         erase_entity(entity);
       }
-      std::erase_if(petal_slots_, [&](const auto& slot) {
+      erase_petal_slots([&](const auto& slot) {
         if (slot.owner_life != life) {
           return false;
         }
@@ -434,7 +454,7 @@ void WorldInstance::apply_pending_talents() {
                 })) {
               continue;
             }
-            petal_slots_.push_back(make_slot(life, index, item, copy, copies));
+            append_petal_slot(make_slot(life, index, item, copy, copies));
           }
         }
         space_equipped_petals(life, 0, true);
@@ -483,7 +503,7 @@ void WorldInstance::apply_pending_loadouts() {
             erase_entity(entity);
           }
         }
-        std::erase_if(petal_slots_, [&](const auto& slot) {
+        erase_petal_slots([&](const auto& slot) {
           return slot.owner_life == player->life && slot.loadout_slot == index;
         });
         if (next[index].kind != Petal::none) {

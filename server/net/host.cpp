@@ -47,6 +47,7 @@ struct Connection : std::enable_shared_from_this<Connection> {
   Host& host;
   std::deque<florr::app::Bytes> outgoing;
   std::size_t queued_bytes{};
+  std::size_t deferred_frames{}, deferred_bytes{};
   bool stopped{}, closing{}, latency{}, upgraded{};
   websocket::close_code close_code{websocket::close_code::protocol_error};
   std::uint64_t id;
@@ -307,14 +308,16 @@ struct Host {
     // a newly committed destination baseline while projection is in flight.
     drain_boundary();
     publish_elapsed += intervals.simulation_step;
-    const auto next_deadline = completed_deadline +
-                               std::chrono::nanoseconds(intervals.simulation_step);
+    const auto next_deadline = [this, completed_deadline] {
+      return florr::core::next_step_deadline(completed_deadline, std::chrono::steady_clock::now(),
+                                             intervals.simulation_step, startup.max_catch_up_steps);
+    };
     bool launched{};
     if (publish_elapsed >= intervals.publish) {
       publish_elapsed %= intervals.publish;
       publish_world_tick({true, [this, next_deadline, &launched] {
         if (!manual_clock && !finishing) {
-          launch_simulation(std::max(next_deadline, std::chrono::steady_clock::now()));
+          launch_simulation(next_deadline());
           launched = true;
         }
       }});
@@ -322,9 +325,8 @@ struct Host {
     loop_timings.record_cycle(timing.started, std::chrono::steady_clock::now());
     sessions.phases = {};
     if (!launched) {
-      const auto next = std::max(next_deadline, std::chrono::steady_clock::now());
-      if (manual_clock) schedule_world(next);
-      else launch_simulation(next);
+      if (manual_clock) schedule_world(std::max(next_deadline(), std::chrono::steady_clock::now()));
+      else launch_simulation(next_deadline());
     }
   }
   void advance_world(std::size_t steps) {
@@ -771,12 +773,17 @@ void Connection::respond(unsigned status, std::string body) {
 }
 void Connection::read() {
   ws.async_read(buffer, [self = shared_from_this()](beast::error_code error, std::size_t length) {
+    if (self->stopped || self->closing) return;
     if (error) {
-      self->stop();
+      if (self->deferred_frames) self->host.at_boundary([self] { self->stop(); });
+      else self->stop();
       return;
     }
     if (!self->ws.got_binary()) {
-      self->deliver({{}, true, "World requires binary frames"});
+      self->host.at_boundary([self] {
+        if (!self->stopped && !self->closing)
+          self->deliver({{}, true, "World requires binary frames"});
+      });
       return;
     }
     florr::app::Bytes bytes(length);
@@ -790,14 +797,19 @@ void Connection::read() {
         self->deliver({{}, true, "Unsupported latency probe"});
       }
     } else {
-      // One buffered read per connection bounds deferred input while the
-      // simulation owns authority. The next read starts after application.
-      self->host.at_boundary([self, bytes = std::move(bytes)] {
+      // Drain small bursts of receipts and inputs in wire order. Pause
+      // before starting another read once either per-socket limit is hit.
+      ++self->deferred_frames;
+      self->deferred_bytes += length;
+      const bool paused = self->deferred_frames >= 8 || self->deferred_bytes >= 64 * 1024;
+      self->host.at_boundary([self, paused, bytes = std::move(bytes)] {
+        --self->deferred_frames;
+        self->deferred_bytes -= bytes.size();
         if (self->stopped || self->closing) return;
         self->deliver(self->app.receive(bytes));
-        if (!self->stopped && !self->closing) self->read();
+        if (paused && !self->stopped && !self->closing) self->read();
       });
-      return;
+      if (paused) return;
     }
     if (!self->stopped && !self->closing) self->read();
   });
