@@ -204,8 +204,8 @@ void spawn_area_metrics() {
             zones[1].successful_spawns == 1,
         "each overlapping area fills its own capacity");
   check(zones[2].population == 0 && zones[2].attempted_positions == 32 &&
-            zones[2].successful_spawns == 0 && zones[2].next_attempt == world.elapsed(),
-        "a blocked zero-delay area accounts for every attempt and can retry next tick");
+            zones[2].successful_spawns == 0 && zones[2].next_attempt > world.elapsed(),
+        "a blocked zero-delay area accounts for every attempt and backs off before retrying");
   const auto* owner = world.players().find_account(core::AccountId(1));
   check(owner != nullptr, "the fixture has a projectile owner");
   if (!owner) return;
@@ -214,8 +214,8 @@ void spawn_area_metrics() {
   world.profile(shot)->lifetime = 2;
   const auto outside_circle = world.spawn_entity(w::EntityKind::drop, "Fixture", {415, 110}, 2, 1);
   world.step(0.05);
-  check(world.spawn_area_status()[2].attempted_positions == 64,
-        "a blocked zero-delay area retries on the next tick");
+  check(world.spawn_area_status()[2].attempted_positions == 32,
+        "a blocked zero-delay area does not retry on the next tick");
   const auto near_shot = world.entities_in_interest({405, 100}, 12);
   std::set<core::EntityId> reference;
   for (const auto& entity : world.visible_entities()) {

@@ -132,8 +132,8 @@ bool WorldInstance::erase_entity(core::EntityId entity) {
     if (value.spawn_area) {
       auto& slot = spawn_slots_.at(*value.spawn_area);
       --slot.population;
-      slot.next_spawn =
-          std::max(slot.next_spawn, elapsed_ + slot.area->extra_spawn_delay);
+      // A newly freed position cancels any failed-placement backoff.
+      slot.next_spawn = elapsed_ + slot.area->extra_spawn_delay;
     }
     if (value.kind == EntityKind::drop) {
       std::erase_if(drops_, [entity](const auto& drop) { return drop.entity == entity; });

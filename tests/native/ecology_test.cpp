@@ -81,6 +81,55 @@ void configurable_population(const std::shared_ptr<const w::WorldCatalog>& catal
   }
 }
 
+void failed_spawn_retries(const std::shared_ptr<const w::WorldCatalog>& catalog) {
+  for (const int delay : {0, 2}) {
+    std::ostringstream text;
+    text << R"({"schema":"world.compiled-map/1","mapId":"fixture",
+      "source":{"sha256":"fixture"},"grid":{"width":8,"height":8,"tileWidth":64},
+      "bounds":{"minX":0,"minY":0,"maxX":512,"maxY":512},
+      "playableRegion":{"minX":0,"minY":0,"maxX":512,"maxY":512},
+      "spawn":[55,55],"collision":[],"checkpoints":[],"warps":[],"respawnAreas":[],
+      "spawnAreas":[{"points":[[255,255],[256,255],[256,256],[255,256]],
+        "mobs":"rock","density":2,"difficulty":0,"forceRarity":0,
+        "team":0,"extraSpawnDelay":)" << delay << R"(}]})";
+    w::WorldInstance world(core::WorldInstanceId(1), w::GardenMap::load_from_text(text.str()),
+                           1, catalog);
+    world.set_spawn_area_settings(1, {});
+    world.step(1);
+    if (delay) world.step(1);
+    const auto initial = world.spawn_area_status().front();
+    check(initial.capacity == 2 && initial.population == 1 && initial.blocked_attempts == 1,
+          "a crowded area can only partially fill its target");
+    check(initial.next_attempt == world.elapsed() + 4,
+          "a partial refill backs off after exhausting placement attempts");
+    for (int tick = 0; tick < 60; ++tick) world.step(.05);
+    check(world.spawn_area_status().front().attempted_positions == initial.attempted_positions,
+          "crowded areas do not repeat placement work on intervening ticks");
+    world.step(1);
+    world.step(.05);
+    const auto retried = world.spawn_area_status().front();
+    check(retried.blocked_attempts == 2 &&
+              retried.attempted_positions == initial.attempted_positions + 32,
+          "crowded areas resume bounded placement attempts after the retry delay");
+
+    const auto victim = world.visible_entities().front().id;
+    world.erase_entity(victim);
+    check(world.spawn_area_status().front().next_attempt == world.elapsed() + delay,
+          "a freed position cancels failure backoff and keeps only the map delay");
+    if (delay) {
+      world.step(1);
+      check(world.spawn_area_status().front().population == 0,
+            "cancelling failure backoff still respects the map delay");
+      world.step(1);
+    } else {
+      world.step(.03);
+    }
+    const auto refilled = world.spawn_area_status().front();
+    check(refilled.population == 1 && refilled.successful_spawns == 2 && !world.profile(victim),
+          "freed positions refill without inheriting the failed-placement wait");
+  }
+}
+
 void balanced_supers(const std::shared_ptr<const w::WorldCatalog>& catalog) {
   for (const int peak : {60, 75}) {
     const auto map = std::make_shared<const w::GardenMap>(fixture("fixture", "fly", peak));
@@ -283,6 +332,7 @@ int main() {
     sample_pool("desert", 35, catalog);
     balanced_supers(catalog);
     configurable_population(catalog);
+    failed_spawn_retries(catalog);
     w::WorldInstance unchanged(core::WorldInstanceId(1), fixture("fixture", "rock"), 1, catalog);
     check(unchanged.spawn_area_status().front().capacity == 35,
           "other maps keep the previous area-to-population scale");
