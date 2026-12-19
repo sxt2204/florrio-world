@@ -1,6 +1,8 @@
 // The original runtime may read cp6_player_id as soon as its script executes.
 (() => {
   'use strict';
+  const assetUrl = (name) =>
+    window.__worldCdn ? new URL(name, window.__worldCdn).href : '/' + name;
   const loading = createLoadingProgress();
 
   function createLoadingProgress() {
@@ -16,6 +18,10 @@
     let active = true;
     let timer;
     const originalFetch = window.fetch;
+    const wasmUrl = new URL(
+      window.Module.locateFile?.('client.wasm') ?? assetUrl('client.wasm'),
+      window.location.href,
+    ).href;
 
     function stage(index, label = steps[index], detail = '') {
       if (!active) return;
@@ -47,7 +53,7 @@
     async function trackedFetch(input, options) {
       const url = new URL(input && typeof input === 'object' && 'url' in input ? input.url : input,
         window.location.href);
-      if (!active || url.href !== new URL('/client.wasm', window.location.href).href) {
+      if (!active || url.href !== wasmUrl) {
         return originalFetch.call(this, input, options);
       }
       window.clearInterval(timer);
@@ -215,7 +221,7 @@
     }
     loading.stage(1);
     const script = window.document.createElement('script');
-    script.src = '/client.js';
+    script.src = assetUrl('client.js');
     script.onerror = () => fail(new Error('Client could not load. Please reload to retry.'));
     window.document.body.appendChild(script);
   }

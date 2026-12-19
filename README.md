@@ -25,6 +25,10 @@ npm start -- --host 0.0.0.0
 
 随后在其他设备访问 `http://服务器IP:8490/`。`--host` 也可指定本机的某个 IPv4 或 IPv6 地址；默认只监听 `127.0.0.1`。客户端的发现与 WebSocket 会跟随页面地址和端口。
 
+静态资源可通过启动参数 `--cdn https://static.example.com/florrio/release-001/` 改为从 CDN 加载；
+不指定时仍由本机服务器提供。先运行 `npm run export:cdn -- --out build/cdn/release-001`，
+将输出目录内的文件按原结构上传到该前缀。上传清单、响应头和更新步骤见 [CDN 部署](docs/cdn.md)。
+
 地图模拟和玩家投影共用常驻线程池。线程池优先分配各地图的模拟任务，空闲线程协助同图的花瓣转速、
 启用判定、轨道排布、伤害接触检测和实体碰撞候选生成。单图达到 512 个实体后也会启用线程池。
 同图玩家较多时分批并行投影。可通过 `npm start -- --world-threads 4` 限制工作线程，`--world-threads 1` 切回串行。

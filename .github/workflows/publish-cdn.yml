@@ -1,0 +1,81 @@
+name: Publish CDN assets
+
+on:
+  push:
+    branches-ignore:
+      - cdn
+    # Include the exporter's inputs as well as the public assets themselves.
+    paths:
+      - '.github/workflows/publish-cdn.yml'
+      - 'package.json'
+      - 'web/**/*.js'
+      - 'web/**/*.css'
+      - 'web/assets/**'
+      - 'reference/client-manifest.json'
+      - 'reference/*/client.*'
+      - 'reference/*/*.ttf'
+      - 'reference/*/*.png'
+      - 'reference/*/manifest.json'
+      - 'reference/*/embedded/**'
+      - 'tools/client/export-cdn.mjs'
+      - 'tools/client/resources.mjs'
+      - 'tools/client/verify.mjs'
+      - 'tools/client/adapt.mjs'
+      - 'tools/client/protocol.mjs'
+      - 'tools/protocol/spec.mjs'
+      - 'protocol/builds/*.json'
+      - 'data/client.json'
+
+permissions:
+  contents: write
+
+# All source branches publish to the same destination; serialize their writes.
+concurrency:
+  group: publish-cdn
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Export current CDN release
+        # This command uses only Node.js built-ins; no dependency install is needed.
+        run: npm run export:cdn -- --out "$RUNNER_TEMP/cdn-release"
+
+      - name: Publish to cdn branch
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          if git ls-remote --exit-code --heads origin refs/heads/cdn > /dev/null; then
+            git fetch --no-tags --depth=1 origin refs/heads/cdn
+            git checkout -B cdn FETCH_HEAD
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              exit "$status"
+            fi
+            git checkout --orphan cdn
+          fi
+
+          git rm -r --force --ignore-unmatch .
+          cp -a "$RUNNER_TEMP/cdn-release/." .
+          git add --all
+          if git diff --cached --quiet; then
+            echo 'CDN assets are unchanged; skipping publication.'
+            exit 0
+          fi
+
+          git commit -m "Publish CDN assets from ${GITHUB_SHA}"
+          git push origin HEAD:refs/heads/cdn

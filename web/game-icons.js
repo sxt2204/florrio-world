@@ -8,7 +8,7 @@ let mapNames = {};
 export const mapName = (id) => mapNames[id] || id;
 
 export async function loadGameIcons() {
-  const response = await fetch('/assets/catalog/manifest.json');
+  const response = await fetch(new URL('./assets/catalog/manifest.json', import.meta.url));
   if (!response.ok) throw new Error('游戏贴图加载失败，请刷新重试。');
   const manifest = await response.json();
   assets = new Set(manifest.files.map((file) => file.path));
@@ -28,7 +28,7 @@ export function gameIcon(group, item, definition, { interactive = true } = {}) {
   node.setAttribute('aria-label', node.title);
   const layer = (file, className) => {
     const image = document.createElement('img');
-    image.src = '/assets/catalog/' + file;
+    image.src = new URL('./assets/catalog/' + file, import.meta.url).href;
     image.alt = '';
     image.draggable = false;
     image.className = className;

@@ -2,7 +2,7 @@ const tileMask = 0x0fffffff;
 const overviewSize = 16;
 
 async function readJson(url) {
-  const response = await fetch(url);
+  const response = await fetch(new URL(url.replace(/^\//, ''), import.meta.url));
   if (!response.ok) throw new Error('无法加载地图资源。');
   return response.json();
 }
@@ -15,7 +15,8 @@ async function readLayer(layer) {
 
 async function loadTile(file) {
   const image = new Image();
-  image.src = '/static/tiles/' + file;
+  image.crossOrigin = 'anonymous';
+  image.src = new URL('./static/tiles/' + file, import.meta.url).href;
   await image.decode();
   const tile = document.createElement('canvas');
   tile.width = tile.height = 256;

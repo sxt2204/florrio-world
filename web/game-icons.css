@@ -1,6 +1,6 @@
 @font-face {
   font-family: Game;
-  src: url('/Ubuntu-B.ttf') format('truetype');
+  src: url('./Ubuntu-B.ttf') format('truetype');
   font-weight: 700;
   font-display: swap;
 }

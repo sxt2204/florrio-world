@@ -1,7 +1,6 @@
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -9,6 +8,13 @@ import { root, verifyReference } from './verify.mjs';
 import { adaptClient } from './adapt.mjs';
 import { discoveryResponse } from './discovery.mjs';
 import { createNetworkFixture } from '../../tests/browser/network-fixture.mjs';
+import {
+  createResources,
+  resourceBody,
+  renderPage,
+  normalizeCdnPrefix,
+  contentSecurityPolicy,
+} from './resources.mjs';
 
 export async function startWorldHost({
   host = '127.0.0.1',
@@ -21,7 +27,9 @@ export async function startWorldHost({
   worldThreads = 0,
   tickMs,
   publishMs,
+  cdn,
 } = {}) {
+  cdn = normalizeCdnPrefix(cdn);
   if (typeof host !== 'string' || (!net.isIP(host) && host !== 'localhost'))
     throw new Error('Invalid World host; expected an IP address or localhost');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid World port');
@@ -38,63 +46,10 @@ export async function startWorldHost({
   if (!['normal', 'offline', 'empty'].includes(discovery))
     throw new Error('Invalid discovery fixture');
   const manifest = await verifyReference();
-  const resources = new Map(manifest.files.filter((f) => f.serveAt).map((f) => [f.serveAt, f]));
-  resources.set('/', { path: 'web/index.html', contentType: 'text/html; charset=utf-8' });
-  resources.set('/local.js', {
-    path: 'web/local.js',
-    contentType: 'text/javascript; charset=utf-8',
-  });
-  for (const [route, file, contentType] of [
-    ['/register', 'register.html', 'text/html; charset=utf-8'],
-    ['/register/', 'register.html', 'text/html; charset=utf-8'],
-    ['/register.html', 'register.html', 'text/html; charset=utf-8'],
-    ['/register.js', 'register.js', 'text/javascript; charset=utf-8'],
-    ['/register.css', 'register.css', 'text/css; charset=utf-8'],
-    ['/bootstrap.js', 'bootstrap.js', 'text/javascript; charset=utf-8'],
-    ['/admin', 'admin.html', 'text/html; charset=utf-8'],
-    ['/admin/', 'admin.html', 'text/html; charset=utf-8'],
-    ['/admin.html', 'admin.html', 'text/html; charset=utf-8'],
-    ['/admin.js', 'admin.js', 'text/javascript; charset=utf-8'],
-    ['/admin.css', 'admin.css', 'text/css; charset=utf-8'],
-    ['/admin-map.js', 'admin-map.js', 'text/javascript; charset=utf-8'],
-    ['/world-map.js', 'world-map.js', 'text/javascript; charset=utf-8'],
-    ['/mobs', 'mobs.html', 'text/html; charset=utf-8'],
-    ['/mobs/', 'mobs.html', 'text/html; charset=utf-8'],
-    ['/mobs.html', 'mobs.html', 'text/html; charset=utf-8'],
-    ['/mobs.js', 'mobs.js', 'text/javascript; charset=utf-8'],
-    ['/mobs.css', 'mobs.css', 'text/css; charset=utf-8'],
-    ['/game-icons.js', 'game-icons.js', 'text/javascript; charset=utf-8'],
-    ['/game-icons.css', 'game-icons.css', 'text/css; charset=utf-8'],
-    ['/unique', 'unique.html', 'text/html; charset=utf-8'],
-    ['/unique/', 'unique.html', 'text/html; charset=utf-8'],
-    ['/unique.html', 'unique.html', 'text/html; charset=utf-8'],
-    ['/unique.js', 'unique.js', 'text/javascript; charset=utf-8'],
-    ['/unique.css', 'unique.css', 'text/css; charset=utf-8'],
-    ['/report-bug', 'report-bug.html', 'text/html; charset=utf-8'],
-    ['/report-bug/', 'report-bug.html', 'text/html; charset=utf-8'],
-    ['/report-bug.html', 'report-bug.html', 'text/html; charset=utf-8'],
-    ['/report-bug.js', 'report-bug.js', 'text/javascript; charset=utf-8'],
-    ['/report-bug.css', 'report-bug.css', 'text/css; charset=utf-8'],
-  ]) {
-    resources.set(route, { path: 'web/' + file, contentType });
-  }
-  for (const file of manifest.files) {
-    const match = file.path.match(/\/embedded\/(maps\/\w+\.tmj|tiles\/(?:tileset\.tsj|\w+\.svg))$/);
-    if (match) resources.set('/static/' + match[1], { ...file });
-  }
-  const icons = JSON.parse(await readFile(path.join(root, 'web/assets/catalog/manifest.json'), 'utf8'));
-  resources.set('/assets/catalog/manifest.json', {
-    path: 'web/assets/catalog/manifest.json', contentType: 'application/json',
-  });
-  for (const file of icons.files) {
-    resources.set('/assets/catalog/' + file.path, {
-      path: 'web/assets/catalog/' + file.path, contentType: 'image/svg+xml', sha256: file.sha256,
-    });
-  }
+  const resources = await createResources(manifest);
   const adapted = staticOnly ? null : adaptClient();
   const networkFixture = transport === undefined ? null : createNetworkFixture(transport);
-  const csp =
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'";
+  const csp = contentSecurityPolicy(cdn);
   let backendPort, backendOrigin, child;
   const sockets = new Set();
   const upstreamSockets = new Set();
@@ -220,30 +175,10 @@ export async function startWorldHost({
           return;
         }
       }
-      let body =
-        route === '/client.js' && adapted
-          ? Buffer.from(adapted.source)
-          : resource.preview ?? await readFile(path.join(root, resource.path));
-      if (route.startsWith('/static/maps/') && !resource.preview) {
-        const { layers, tilesets } = JSON.parse(body);
-        const visible = layers.filter((layer) => layer.type === 'tilelayer' && layer.visible);
-        body = Buffer.from(JSON.stringify({ layers: visible, tilesets }));
-        resource.preview = body;
+      let body = await resourceBody(route, resource, adapted);
+      if (resource.contentType.startsWith('text/html')) {
+        body = renderPage(body, { route, adapted, cdn, resources });
       }
-      if (route.startsWith('/static/tiles/') && route.endsWith('.svg') && !resource.preview) {
-        // Embedded tiles are SVG fragments. Standalone images need the XML namespace.
-        body = Buffer.from(body.toString().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
-        resource.preview = body;
-      }
-      if (route === '/' && adapted)
-        body = Buffer.from(
-          body
-            .toString()
-            .replace(
-              '<script src="/bootstrap.js">',
-              '<script src="/local.js"></script>\n  <script src="/bootstrap.js">',
-            ),
-        );
       response.writeHead(200, {
         ...headers,
         'Content-Length': body.length,
@@ -421,6 +356,7 @@ export async function startWorldHost({
     port: server.address().port,
     url,
     manifest,
+    cdn,
     adaptation: adapted?.audit,
     transport: networkFixture,
     close,
@@ -436,6 +372,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       host: { type: 'string', default: process.env.WORLD_PREVIEW_HOST || '127.0.0.1' },
       port: { type: 'string', default: process.env.WORLD_PREVIEW_PORT || '8490' },
       static: { type: 'boolean', default: false },
+      cdn: { type: 'string' },
       'world-threads': { type: 'string', default: '0' },
       'tick-ms': { type: 'string' },
       'publish-ms': { type: 'string' },
@@ -445,11 +382,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     host: values.host,
     port: Number(values.port),
     staticOnly: values.static,
+    cdn: values.cdn,
     worldThreads: Number(values['world-threads']),
     tickMs: values['tick-ms'] === undefined ? undefined : Number(values['tick-ms']),
     publishMs: values['publish-ms'] === undefined ? undefined : Number(values['publish-ms']),
   });
   console.log(`World original client: ${host.url}`);
+  if (host.cdn) console.log(`World CDN: ${host.cdn}`);
   const address = net.isIP(host.host) === 6 ? `[${host.host}]` : host.host;
   console.log(`World listening on ${address}:${host.port}`);
   console.log(

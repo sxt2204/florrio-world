@@ -16,6 +16,7 @@ function boot(
     blockedRead = false,
     resource = async () => { throw new Error('Resource unavailable'); },
     module = {},
+    cdn,
   } = {},
 ) {
   const storage = new Map([['other-setting', 'preserved']]);
@@ -32,6 +33,7 @@ function boot(
     }]),
   );
   const window = {
+    __worldCdn: cdn,
     Module: module,
     performance: { now: () => now },
     setInterval(callback) {
@@ -126,6 +128,28 @@ test('ordinary visits retain the existing account and startup path', async () =>
   await runtime.done;
   assert.equal(runtime.scripts[0].tokenAtStartup, 'previous-account');
   assert.deepEqual(runtime.events, ['policy', 'client']);
+});
+
+test('CDN startup keeps account checks local and monitors the configured Wasm download', async () => {
+  const cdn = 'https://static.example/game/release-001/';
+  const runtime = boot('http://localhost:8490/', {
+    cdn,
+    resource: async (url) => {
+      assert.equal(url, cdn + 'client.wasm');
+      return new Response(new Uint8Array(1024), {
+        headers: { 'Content-Type': 'application/wasm', 'Content-Length': '1024' },
+      });
+    },
+  });
+  await runtime.done;
+  assert.deepEqual(runtime.events, ['policy', 'client']);
+  assert.equal(runtime.scripts[0].src, cdn + 'client.js');
+  const response = await runtime.window.fetch(cdn + 'client.wasm');
+  assert.equal((await response.arrayBuffer()).byteLength, 1024);
+  assert.match(runtime.elements.get('loading-step').textContent, /4\/5.*compilation/);
+  assert.equal(runtime.elements.get('loading-detail').textContent, 'Downloaded 1.0 KiB');
+  runtime.window.Module.onRuntimeInitialized();
+  assert.equal(runtime.window.fetch, runtime.originalFetch);
 });
 
 test('empty, malformed and ambiguous token links never start a different account', async () => {

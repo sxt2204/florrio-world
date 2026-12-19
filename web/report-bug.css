@@ -1,7 +1,7 @@
 @font-face {
   font-family: Game;
   font-weight: 700;
-  src: url('/Ubuntu-B.ttf') format('truetype');
+  src: url('./Ubuntu-B.ttf') format('truetype');
 }
 :root {
   font-family: system-ui, -apple-system, 'Microsoft YaHei', sans-serif;

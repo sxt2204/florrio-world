@@ -2,7 +2,7 @@
   font-family: Game;
   font-style: normal;
   font-weight: 700;
-  src: url('/Ubuntu-B.ttf') format('truetype');
+  src: url('./Ubuntu-B.ttf') format('truetype');
 }
 :root {
   color-scheme: light;
