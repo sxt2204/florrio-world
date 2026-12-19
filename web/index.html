@@ -22,8 +22,20 @@
       #canvas[data-fake-landscape="true"],#textInputContainer[data-fake-landscape="true"] { width:100dvh; height:100dvw; transform:translate(100dvw,0) rotate(90deg); transform-origin:left top; }
       #textInputContainer { position:fixed; pointer-events:none; }
       .textInput { background:transparent; font-family:Game,'Microsoft YaHei',sans-serif; font-weight:700; padding:0; border:0; outline:none; pointer-events:all; }
-      #status-container { color:white; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); font:700 32px sans-serif; text-align:center; }
+      #status-container { color:white; position:fixed; z-index:1; top:50%; left:50%; transform:translate(-50%,-50%); width:min(420px,calc(100vw - 48px)); font:700 32px sans-serif; text-align:center; }
       #status-container small { font-size:50%; }
+      #loading-step { margin-top:24px; font-size:15px; line-height:1.5; color:#ddd; }
+      .loading-meter { display:flex; align-items:center; gap:12px; margin-top:12px; }
+      #loading-progress { appearance:none; flex:1; min-width:0; height:10px; border:0; border-radius:5px; overflow:hidden; background:#383838; color:#8cce65; }
+      #loading-progress::-webkit-progress-bar { background:#383838; border-radius:5px; }
+      #loading-progress::-webkit-progress-value { background:#8cce65; border-radius:5px; }
+      #loading-progress::-moz-progress-bar { background:#8cce65; border-radius:5px; }
+      #loading-progress:indeterminate { animation:loading-pulse 1.2s ease-in-out infinite alternate; }
+      #loading-percent { min-width:4ch; font-size:14px; font-variant-numeric:tabular-nums; text-align:right; }
+      .loading-transfer { display:flex; justify-content:space-between; gap:12px; margin-top:10px; font-size:12px; font-weight:400; line-height:1.5; color:#aaa; font-variant-numeric:tabular-nums; }
+      #loading-speed { white-space:nowrap; }
+      @keyframes loading-pulse { to { opacity:.4; } }
+      @media (prefers-reduced-motion:reduce) { #loading-progress:indeterminate { animation:none; } }
       #xsolla-container { display:none; }
       #local-network-status { position:fixed; z-index:2; bottom:24px; left:50%; transform:translateX(-50%); max-width:80%; padding:10px 16px; border-radius:6px; background:#342510; color:white; font:700 16px Game,sans-serif; text-align:center; pointer-events:none; }
     </style>
@@ -34,7 +46,18 @@
       <div id="xsolla-container2"><div id="xsolla-close"></div></div>
     </div>
     <div id="status-container">
-      <span id="loading">Loading...</span>
+      <div id="loading">
+        <div>Loading...</div>
+        <div id="loading-step" role="status">1/5 · Checking account policy…</div>
+        <div class="loading-meter">
+          <progress id="loading-progress" max="100" aria-label="Current loading step progress"></progress>
+          <span id="loading-percent">…</span>
+        </div>
+        <div class="loading-transfer">
+          <span id="loading-detail">Waiting for response…</span>
+          <span id="loading-speed">—</span>
+        </div>
+      </div>
       <span id="unsupported" style="display:none">Unsupported browser</span>
       <span id="errorDialog" style="display:none">Client could not load</span>
     </div>

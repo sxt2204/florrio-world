@@ -14,16 +14,31 @@ function boot(
     storedToken = 'previous-account',
     blockedStorage = false,
     blockedRead = false,
+    resource = async () => { throw new Error('Resource unavailable'); },
+    module = {},
   } = {},
 ) {
   const storage = new Map([['other-setting', 'preserved']]);
   if (storedToken !== null) storage.set('cp6_player_id', storedToken);
   const scripts = [];
   const events = [];
+  let now = 0;
+  let nextTimer = 0;
+  const timers = new Map();
   const elements = new Map(
-    ['loading', 'canvas', 'errorDialog'].map((id) => [id, { style: {}, textContent: '' }]),
+    ['loading', 'loading-step', 'loading-progress', 'loading-percent', 'loading-detail',
+      'loading-speed', 'canvas', 'errorDialog'].map((id) => [id, {
+      style: {}, textContent: '', removeAttribute(name) { delete this[name]; },
+    }]),
   );
   const window = {
+    Module: module,
+    performance: { now: () => now },
+    setInterval(callback) {
+      timers.set(++nextTimer, callback);
+      return nextTimer;
+    },
+    clearInterval(id) { timers.delete(id); },
     location: {
       href: url,
       replace(value) {
@@ -36,6 +51,8 @@ function boot(
         events.push('policy');
         return policy(...args);
       }
+      const route = typeof args[0] === 'string' ? args[0] : args[0].url;
+      if (!route.includes('/world/accounts/verify')) return resource(...args);
       events.push('verify');
       return fetch(...args);
     },
@@ -67,8 +84,14 @@ function boot(
       },
     },
   };
-  const done = vm.runInNewContext(source, { window, URL });
-  return { done, window, scripts, storage, elements, events };
+  const originalFetch = window.fetch;
+  const done = vm.runInNewContext(source, { window, URL, Response, ReadableStream });
+  return { done, window, scripts, storage, elements, events, timers, originalFetch,
+    tick(milliseconds) {
+      now += milliseconds;
+      for (const callback of timers.values()) callback();
+    },
+  };
 }
 
 test('a token link verifies and replaces an existing account before any client code starts', async () => {
@@ -257,4 +280,145 @@ test('verification service failures never create a guest or redirect a valid-loo
     assert.equal(runtime.elements.get('errorDialog').style.display, 'block');
     assert.deepEqual(runtime.events, ['policy', 'verify']);
   }
+});
+
+test('Wasm download reports real byte progress, rolling speed and initialization steps', async () => {
+  let download;
+  const body = new ReadableStream({ start(controller) { download = controller; } });
+  const runtime = boot('http://localhost:8490/', {
+    resource: async () => new Response(body, { headers: {
+      'Content-Type': 'application/wasm', 'Content-Length': '2048',
+    } }),
+  });
+  await runtime.done;
+  assert.match(runtime.elements.get('loading-step').textContent, /2\/5.*client.js/);
+  const response = await runtime.window.fetch('/client.wasm', { credentials: 'same-origin' });
+  assert.equal(response.headers.get('content-type'), 'application/wasm');
+  const reader = response.body.getReader();
+  download.enqueue(new Uint8Array(1024).fill(42));
+  assert.equal((await reader.read()).value[0], 42);
+  runtime.tick(200);
+  assert.match(runtime.elements.get('loading-step').textContent, /3\/5.*client.wasm/);
+  assert.equal(runtime.elements.get('loading-progress').value, 50);
+  assert.equal(runtime.elements.get('loading-percent').textContent, '50%');
+  assert.equal(runtime.elements.get('loading-detail').textContent, '1.0 KiB / 2.0 KiB');
+  assert.equal(runtime.elements.get('loading-speed').textContent, '5.0 KiB/s');
+  runtime.tick(1200);
+  assert.equal(runtime.elements.get('loading-speed').textContent, '0 B/s');
+  download.enqueue(new Uint8Array(1024));
+  await reader.read();
+  runtime.tick(200);
+  assert.equal(runtime.elements.get('loading-progress').value, 99, '100% requires end of stream');
+  download.close();
+  assert.equal((await reader.read()).done, true);
+  assert.match(runtime.elements.get('loading-step').textContent, /4\/5.*compilation/);
+  assert.equal(runtime.elements.get('loading-detail').textContent, 'Downloaded 2.0 KiB');
+  assert.equal(runtime.timers.size, 0);
+  runtime.window.Module.monitorRunDependencies(0);
+  assert.match(runtime.elements.get('loading-step').textContent, /5\/5.*Initializing/);
+  runtime.window.Module.onRuntimeInitialized();
+  assert.equal(runtime.elements.get('loading').style.display, 'none');
+  assert.equal(runtime.window.fetch, runtime.originalFetch);
+});
+
+test('unknown or compressed resource lengths keep the byte count and speed without a false percentage', async () => {
+  for (const headers of [{}, { 'Content-Encoding': 'gzip', 'Content-Length': '10' }]) {
+    let download;
+    const runtime = boot('http://localhost:8490/', {
+      resource: async () => new Response(new ReadableStream({
+        start(controller) { download = controller; },
+      }), { headers }),
+    });
+    await runtime.done;
+    const response = await runtime.window.fetch('/client.wasm');
+    const reader = response.body.getReader();
+    download.enqueue(new Uint8Array(1024));
+    await reader.read();
+    runtime.tick(200);
+    assert.equal(runtime.elements.get('loading-progress').value, undefined);
+    assert.equal(runtime.elements.get('loading-percent').textContent, '…');
+    assert.equal(runtime.elements.get('loading-detail').textContent, '1.0 KiB');
+    assert.equal(runtime.elements.get('loading-speed').textContent, '5.0 KiB/s');
+    download.close();
+    await reader.read();
+    runtime.window.Module.onRuntimeInitialized();
+    assert.equal(runtime.timers.size, 0);
+  }
+});
+
+test('the loading monitor leaves unrelated requests untouched and preserves runtime callbacks', async () => {
+  const calls = [];
+  const originalResponse = new Response('unrelated');
+  const module = {
+    onRuntimeInitialized(...args) { calls.push(['initialized', this === module, ...args]); },
+    monitorRunDependencies(...args) { calls.push(['dependencies', this === module, ...args]); },
+    setStatus(...args) { calls.push(['status', this === module, ...args]); },
+  };
+  const input = new Request('http://example.test/client.wasm');
+  const options = { cache: 'no-store' };
+  const runtime = boot('http://localhost:8490/', {
+    module,
+    resource: async (request, init) => {
+      assert.equal(request, input);
+      assert.equal(init, options);
+      return originalResponse;
+    },
+  });
+  await runtime.done;
+  assert.equal(await runtime.window.fetch(input, options), originalResponse);
+  assert.equal(runtime.timers.size, 0);
+  module.monitorRunDependencies(0);
+  module.setStatus('Running...');
+  module.onRuntimeInitialized('ready');
+  assert.deepEqual(calls, [
+    ['dependencies', true, 0], ['status', true, 'Running...'], ['initialized', true, 'ready'],
+  ]);
+  assert.equal(runtime.window.fetch, runtime.originalFetch);
+});
+
+test('resource and script failures show the existing error dialog and release the monitor', async () => {
+  for (const resource of [
+    async () => new Response('', { status: 503 }),
+    async () => { throw new Error('offline'); },
+  ]) {
+    const runtime = boot('http://localhost:8490/', { resource });
+    await runtime.done;
+    await assert.rejects(runtime.window.fetch('/client.wasm'));
+    assert.equal(runtime.elements.get('loading').style.display, 'none');
+    assert.equal(runtime.elements.get('canvas').style.display, 'none');
+    assert.equal(runtime.elements.get('errorDialog').style.display, 'block');
+    assert.equal(runtime.window.fetch, runtime.originalFetch);
+    assert.equal(runtime.timers.size, 0);
+  }
+  const runtime = boot('http://localhost:8490/');
+  await runtime.done;
+  runtime.scripts[0].onerror();
+  assert.match(runtime.elements.get('errorDialog').textContent, /Client could not load/);
+  assert.equal(runtime.window.fetch, runtime.originalFetch);
+});
+
+test('a stream failure permits the original Wasm fallback to retry and cancellation releases the timer', async () => {
+  let download;
+  let cancelled;
+  const runtime = boot('http://localhost:8490/', {
+    resource: async () => new Response(new ReadableStream({
+      start(controller) { download = controller; },
+      cancel(reason) { cancelled = reason; },
+    })),
+  });
+  await runtime.done;
+  const failed = await runtime.window.fetch('/client.wasm');
+  const reader = failed.body.getReader();
+  download.error(new Error('interrupted'));
+  await assert.rejects(reader.read(), /interrupted/);
+  assert.match(runtime.elements.get('loading-step').textContent, /Retrying/);
+  assert.equal(runtime.timers.size, 0);
+  const retried = await runtime.window.fetch('/client.wasm');
+  assert.equal(runtime.timers.size, 1);
+  await retried.body.cancel('compile fallback');
+  assert.equal(cancelled, 'compile fallback');
+  assert.equal(runtime.timers.size, 0);
+  runtime.window.Module.onAbort('cannot initialize');
+  assert.equal(runtime.elements.get('errorDialog').style.display, 'block');
+  assert.equal(runtime.window.fetch, runtime.originalFetch);
 });
