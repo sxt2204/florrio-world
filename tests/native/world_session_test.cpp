@@ -2632,6 +2632,7 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
               guests.pending_pickups(identity).size() == 1 &&
               world.drops().empty(),
           "Real world proximity did not commit a unique pickup before removing the drop");
+  sessions.prune_operations();
   const auto confirmed_before_profile = current.tick;
   const auto profiles_before = current.profiles;
   current.publish(false);
@@ -2660,9 +2661,13 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
   require(current.profiles == profiles_before + 1 && guests.pickup_count() == 1,
           "Repeating world projections re-sent rewards or changed absolute inventory");
 
+  sessions.prune_operations();
+  require(guests.pickup_count() == 0, "Confirmed pickups must be reclaimed between ticks");
   const auto resume_token = current.connection_token;
   current.session.disconnect();
   Client resumed(sessions);
+  // A resumed socket reuses the document's identity without another identity command.
+  resumed.identity = current.identity;
   require(
       !resumed.send(wire::Writer{}.u8(transport::resume_hello).cstring(resume_token).bytes).close,
       "Current physical session could not resume");
@@ -2671,6 +2676,11 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
               world.players().live_count() == 1 && guests.inventory(identity)[1].count == quantity &&
               guests.inventory(identity)[0].count == 5,
           "Physical recovery changed life ownership or duplicated an already committed pickup");
+  require(guests.pickup(identity, "last-unconfirmed", 5, 1).committed,
+          "Cannot seed an unconfirmed pickup before shutdown");
+  resumed.publish(false);
+  require(resumed.pickup_notices.size() == 1 && guests.pending_pickups(identity).size() == 1,
+          "Shutdown fixture requires an outstanding pickup notification");
 }
 
 void slow_reward_writer(const std::filesystem::path& path) {
@@ -2739,8 +2749,8 @@ void slow_reward_writer(const std::filesystem::path& path) {
   world.step(.05);
   sqlite3_close(blocker);
   require(world.profile(retry) && guests.pickup_count() == 1 &&
-              guests.pending_pickups(client.identity).size() == 1,
-          "A busy writer must preserve both the claim and the earlier pending receipt");
+              guests.pending_pickups(client.identity).empty(),
+          "A busy SQLite writer must defer the claim without blocking in-memory receipts");
   client.receipt(client.tick);
   require(guests.pending_pickups(client.identity).empty(), "A deferred receipt must retry");
   for (int i = 0; i < 12; ++i) world.step(.05);
@@ -3767,6 +3777,7 @@ void mob_gallery_and_progression(const std::filesystem::path& path) {
       require(!world.bodies().find(rock), "Contact did not defeat the low-HP Rock");
     };
     defeat_rock(w::Rarity::common);
+    sessions.prune_operations();
     for (int tick = 0; tick < 12; ++tick) advance(world, winner);
     require(deliveries == 2 && winner.experience == 1 && guests.experience(identity) == 1,
             "Retrying a committed defeat must credit its experience only once");
@@ -3829,7 +3840,9 @@ void restart_profile(const std::filesystem::path& path, const std::string& ident
   restored.receipt(restored.tick);
   require(restored.identity == identity && restored.inventory[11] == 1 &&
               restored.inventory[10] == 5 && restored.inventory[50] == 1 &&
-              guests.profile_version(identity) == 2 && guests.pickup_count() == 1 &&
+              restored.inventory[51] == 1 && guests.profile_version(identity) == 3 &&
+              guests.pickup_count() == 0 &&
+              restored.pickup_notices.empty() &&
               guests.pending_pickups(identity).empty(),
           "Restart did not restore the committed inventory through the actual profile protocol");
 }

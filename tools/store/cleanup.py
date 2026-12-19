@@ -23,17 +23,22 @@ OPERATION = re.compile(rf"([0-9a-f]{{64}}:[0-9]+|{EPOCH}:sacrifice:[0-9]+)")
 
 def candidates(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if not 6 <= version <= 27:
+    if not 6 <= version <= 31:
         raise ValueError(f"unsupported World schema {version}")
+    rules = {"inventory": "count=0"}
+    if version >= 12:
+        rules["guild_invites"] = "expires_at<=CAST(strftime('%s','now') AS INTEGER)"
+    if version >= 31:
+        return rules
+
+    # Older hosts still consume pending pickup notifications.
     for name, pattern in (("host_drop", DROP), ("host_defeat", DEFEAT),
                           ("host_operation", OPERATION)):
         db.create_function(
             name, 1, lambda key, p=pattern: isinstance(key, str) and p.fullmatch(key) is not None
         )
 
-    # Ordered for foreign keys. A pending outbox row still needs its claim
-    # after restart. Old schemas have no account/version columns on the outbox.
-    rules = {
+    rules.update({
         "pickup_outbox": "delivered=1",
         "pickup_operations": (
             "host_drop(drop_key) AND NOT EXISTS (SELECT 1 FROM pickup_outbox "
@@ -41,10 +46,7 @@ def candidates(db):
         ),
         "mob_defeat_events": "host_defeat(key)",
         "economy_operations": "host_operation(operation_key)",
-        "inventory": "count=0",
-    }
-    if version >= 12:
-        rules["guild_invites"] = "expires_at<=CAST(strftime('%s','now') AS INTEGER)"
+    })
     if version >= 27:
         rules["npc_operation_results"] = "host_operation(operation_key)"
     return rules
@@ -101,7 +103,10 @@ def clean(db, path, apply):
         count = db.execute(f"SELECT count(*) FROM {table} WHERE {where}").fetchone()[0]
         print(f"{table:24} {count:9d}")
         total += count
-    if not apply or not total:
+    free_pages = db.execute("PRAGMA freelist_count").fetchone()[0]
+    page_size = db.execute("PRAGMA page_size").fetchone()[0]
+    print(f"Free pages: {free_pages} ({free_pages * page_size:,} bytes)")
+    if not apply or not (total or free_pages):
         return
 
     backup(db, path)
@@ -109,16 +114,19 @@ def clean(db, path, apply):
         db.execute("BEGIN EXCLUSIVE")
         # Only offline archival may retire host-scoped claims. Restore the
         # exact schema guard in the same transaction, including on rollback.
-        guard = db.execute(
-            "SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name='pickup_operations' "
-            "AND name='pickup_operations_immutable_delete'"
-        ).fetchone()
-        if not guard:
-            raise ValueError("missing pickup ledger protection")
-        db.execute("DROP TRIGGER pickup_operations_immutable_delete")
+        guard = None
+        if "pickup_operations" in rules:
+            guard = db.execute(
+                "SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name='pickup_operations' "
+                "AND name='pickup_operations_immutable_delete'"
+            ).fetchone()
+            if not guard:
+                raise ValueError("missing pickup ledger protection")
+            db.execute("DROP TRIGGER pickup_operations_immutable_delete")
         for table, where in rules.items():
             db.execute(f"DELETE FROM {table} WHERE {where}")
-        db.execute(guard[0])
+        if guard:
+            db.execute(guard[0])
         after = foreign_key_violations(db)
         added = after - before
         if added:

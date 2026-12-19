@@ -9,6 +9,19 @@
 
 namespace florr::world {
 
+void WorldInstance::collect_retryable_rewards(std::set<std::string>& keys) const {
+  // Submitted batches stay in the queues until the world consumes their results.
+  for (const auto& defeat : pending_mob_defeats_) keys.insert(defeat.key);
+  for (const auto& pickup : pending_pickups_) keys.insert(pickup.drop.key);
+  // An unconfirmed pickup can also be between attempts, outside the queue.
+  for (const auto& drop : drops_) {
+    if (drop.pickup_attempted) keys.insert(drop.key);
+  }
+  for (const auto& [account, player] : players_.records()) {
+    if (player.life.valid()) keys.insert(sacrifice_key(player.life));
+  }
+}
+
 void WorldInstance::finish_rewards() {
   next_defeat_commit_ = 0;
   commit_mob_defeats();

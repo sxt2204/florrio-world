@@ -86,7 +86,7 @@ void timed_exchange(const std::filesystem::path& path) {
   require(reopened.npc_status(account, 300).trade_ready_at ==
               100 + 2 * core::trader_cooldown &&
               reopened.oracle_craft(account, "oracle", 5, 0, 300).replayed,
-          "NPC cooldowns and successful request replay must survive restart");
+          "Open connections share NPC cooldowns and successful request replay");
   const auto special = guests.identify("").token;
   require(guests.pickup(special, "squares", 4, 7, 5).committed &&
               guests.oracle_craft(special, "square-oracle", 4, 7, 100).consumed == 5 &&

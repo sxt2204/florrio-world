@@ -1,6 +1,7 @@
 #include "app/session.hpp"
 #include "core/hash.hpp"
 #include "store/guests.hpp"
+#include "legacy_pickups.hpp"
 #include "wire/identity.hpp"
 #include "wire/player_settings.hpp"
 #include "wire/requests.hpp"
@@ -143,7 +144,7 @@ void atomic_activation(const std::filesystem::path& path) {
           "Concurrent database connections must grant exactly one Bonus");
   const auto before = first.bonus(account);
   const auto version = first.profile_version(account);
-  execute(path, "CREATE TRIGGER fail_bonus BEFORE INSERT ON economy_operations "
+  execute(path, "CREATE TRIGGER fail_bonus BEFORE UPDATE OF version ON profiles "
                 "BEGIN SELECT RAISE(ABORT,'injected bonus failure'); END;");
   bool failed{};
   try {
@@ -153,7 +154,7 @@ void atomic_activation(const std::filesystem::path& path) {
   }
   require(failed && second.bonus(account).activated_at == before.activated_at &&
               second.bonus(account).streak == before.streak && second.profile_version(account) == version,
-          "Ledger failure must roll back the activation and profile version together");
+          "Version update failure must roll back the activation and profile version together");
   execute(path, "DROP TRIGGER fail_bonus");
 }
 void upgrade_thirteen(const std::filesystem::path& path) {
@@ -164,10 +165,9 @@ void upgrade_thirteen(const std::filesystem::path& path) {
     require(guests.save_settings(account, "preset", {{2, {{0, 1, 0}}, .5f}}, false).success,
             "Cannot prepare migration settings");
   }
+  execute(path, legacy_pickups);
   execute(
       path,
-      "DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
-      "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"

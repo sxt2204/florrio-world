@@ -1,6 +1,7 @@
 #include "store/guests.hpp"
 
 #include "store/account_queries.hpp"
+#include "store/operations.hpp"
 #include "store/sqlite.hpp"
 #include "core/level_stats.hpp"
 #include "core/npc_rules.hpp"
@@ -32,93 +33,60 @@ EconomyResult rejected(const char* error) {
 
 // A key and fingerprint identify one mutation from replay check through commit.
 // A failed roll or unavailable bonus can be a committed, replayable outcome.
-struct EconomyOperation {
+template <typename Result>
+struct Operation {
   Transaction transaction;
+  OperationCache& cache;
   const std::string& token;
   const std::string& key;
   const std::string& fingerprint;
 
-  std::optional<EconomyResult> replay() const;
-  EconomyResult commit(EconomyResult result);
-  EconomyResult commit_success() {
-    EconomyResult result;
+  std::optional<Result> replay() const {
+    std::lock_guard lock(cache.mutex);
+    const auto entry = cache.economy.find({token, key});
+    if (entry == cache.economy.end()) return std::nullopt;
+    if (entry->second.fingerprint != fingerprint) {
+      Result conflict;
+      conflict.error = "operation-conflict";
+      return conflict;
+    }
+    Result result = entry->second.result;
+    result.replayed = true;
+    return result;
+  }
+
+  Result commit(Result result) {
+    auto* db = transaction.db;
+    run(db,
+        "UPDATE profiles SET version=version+1 WHERE account=?1 "
+        "AND version<9223372036854775807",
+        token);
+    if (sqlite3_changes(db) != 1) {
+      throw std::runtime_error("Economy profile version exhausted");
+    }
+    Statement version(db, "SELECT version FROM profiles WHERE account=?1", token);
+    version.step();
+    result.version = static_cast<std::uint64_t>(sqlite3_column_int64(version.value, 0));
+    result.committed = true;
+    OperationCache::EconomyLog staged;
+    auto& entry = staged[{token, key}];
+    entry.fingerprint = fingerprint;
+    static_cast<Result&>(entry.result) = result;
+    std::lock_guard lock(cache.mutex);
+    transaction.commit();
+    cache.economy.merge(staged);
+    return result;
+  }
+
+  Result commit_success() {
+    Result result;
     result.success = true;
     return commit(result);
   }
 };
 
-std::optional<EconomyResult> EconomyOperation::replay() const {
-  auto* db = transaction.db;
-  Statement query(db,
-                  "SELECT fingerprint,version,success,produced,consumed,error "
-                  "FROM economy_operations WHERE account=?1 AND operation_key=?2",
-                  token, key);
-  if (query.step() != SQLITE_ROW) {
-    return std::nullopt;
-  }
-  if (column_text(query.value, 0) != fingerprint) {
-    return rejected("operation-conflict");
-  }
-  return EconomyResult{true,
-                       true,
-                       sqlite3_column_int(query.value, 2) != 0,
-                       static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 1)),
-                       static_cast<std::uint32_t>(sqlite3_column_int(query.value, 3)),
-                       static_cast<std::uint32_t>(sqlite3_column_int(query.value, 4)),
-                       column_text(query.value, 5)};
-}
-
-EconomyResult EconomyOperation::commit(EconomyResult result) {
-  auto* db = transaction.db;
-  run(db,
-      "UPDATE profiles SET version=version+1 WHERE account=?1 "
-      "AND version<9223372036854775807",
-      token);
-  if (sqlite3_changes(db) != 1) {
-    throw std::runtime_error("Economy profile version exhausted");
-  }
-  Statement version(db, "SELECT version FROM profiles WHERE account=?1", token);
-  version.step();
-  result.version = static_cast<std::uint64_t>(sqlite3_column_int64(version.value, 0));
-  run(db,
-      "INSERT INTO economy_operations "
-      "(account,operation_key,fingerprint,version,success,produced,consumed,error) "
-      "VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
-      token, key, fingerprint, static_cast<std::int64_t>(result.version), result.success,
-      result.produced, result.consumed, result.error);
-  result.committed = true;
-  transaction.commit();
-  return result;
-}
-
-struct NpcOperation : EconomyOperation {
-  std::optional<NpcResult> replay() const {
-    const auto stored = EconomyOperation::replay();
-    if (!stored) return std::nullopt;
-    NpcResult result;
-    static_cast<EconomyResult&>(result) = *stored;
-    if (result.committed) {
-      Statement detail(transaction.db,
-                       "SELECT displaced_account,experience_gained FROM npc_operation_results "
-                       "WHERE account=?1 AND operation_key=?2",
-                       token, key);
-      if (detail.step() == SQLITE_ROW) {
-        result.displaced_account = column_text(detail.value, 0);
-        result.experience_gained = sqlite3_column_int64(detail.value, 1);
-      }
-    }
-    return result;
-  }
-
-  NpcResult commit(NpcResult result) {
-    run(transaction.db,
-        "INSERT INTO npc_operation_results(account,operation_key,displaced_account,experience_gained)"
-        "VALUES(?1,?2,?3,?4)",
-        token, key, result.displaced_account, result.experience_gained);
-    static_cast<EconomyResult&>(result) = EconomyOperation::commit(result);
-    return result;
-  }
-};
+using EconomyOperation = Operation<EconomyResult>;
+using NpcOperation = Operation<NpcResult>;
 
 NpcResult reject_npc(const char* error) {
   NpcResult result;
@@ -211,7 +179,7 @@ EconomyResult Guests::consume_equipped(const std::string& token, const std::stri
   }
   const auto fingerprint = "consume/1" + equipment_fingerprint(item);
   std::lock_guard lock(mutex_);
-  EconomyOperation write{Transaction(db_), token, key, fingerprint};
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) {
     return *replay;
   }
@@ -248,7 +216,7 @@ EconomyResult Guests::change_talents(const std::string& token, const std::string
       talent ? "talent/1:" + std::to_string(*talent) + (unlock ? ":unlock" : ":refund")
              : "talent/1:reset";
   std::lock_guard lock(mutex_);
-  EconomyOperation write{Transaction(db_), token, key, fingerprint};
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) {
     return *replay;
   }
@@ -319,7 +287,7 @@ EconomyResult Guests::change_equipment(const std::string& token, const std::stri
     fingerprint += equipment_fingerprint(item);
   }
   std::lock_guard lock(mutex_);
-  EconomyOperation write{Transaction(db_), token, key, fingerprint};
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) {
     return *replay;
   }
@@ -479,7 +447,7 @@ EconomyResult Guests::activate_bonus(const std::string& token, const std::string
   }
   std::lock_guard lock(mutex_);
   const std::string fingerprint = "activate-bonus/1";
-  EconomyOperation write{Transaction(db_), token, key, fingerprint};
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) {
     return *replay;
   }
@@ -501,7 +469,7 @@ EconomyResult Guests::activate_bonus(const std::string& token, const std::string
   } else {
     result.error = "bonus-unavailable";
   }
-  // Rejected activations are durable too: retrying that request after the
+  // Cache rejected activations too: retrying that request after the
   // cooldown must not turn it into a new activation.
   return write.commit(result);
 }
@@ -560,7 +528,7 @@ Guests::save_settings(const std::string& token, const std::string& key,
     }
   }
   std::lock_guard lock(mutex_);
-  EconomyOperation write{Transaction(db_), token, key, fingerprint};
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) {
     return *replay;
   }
@@ -625,7 +593,7 @@ EconomyResult Guests::craft(const std::string& token, const std::string& key, st
   const auto fingerprint = "craft/1:" + std::to_string(type) + ":" + std::to_string(rarity) + ":" +
                            std::to_string(selected) + ":" + std::to_string(observed_count);
   std::lock_guard lock(mutex_);
-  EconomyOperation write{Transaction(db_), token, key, fingerprint};
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) {
     return *replay;
   }
@@ -644,7 +612,7 @@ EconomyResult Guests::craft(const std::string& token, const std::string& key, st
   // Craft-All command 7 selects any count, including nonmultiples of five.
   // Reuse failed attempts' survivors until fewer than five selected copies remain;
   // command 34 reports the aggregate output and loss (e.g. 36 -> 2 outputs, 35 loss).
-  // Each attempt draws independently, after the durable replay and ownership checks.
+  // Each attempt draws independently, after the replay and ownership checks.
   const auto chance = std::ldexp(0.64, -rarity);
   while (selected - result.consumed >= 5) {
     const auto roll = next_roll();
@@ -703,7 +671,7 @@ NpcResult Guests::trade(const std::string& token, const std::string& key, std::u
     return reject_npc("invalid-trade");
   const auto fingerprint = "trade/1:" + std::to_string(type) + ":" + std::to_string(rarity);
   std::lock_guard lock(mutex_);
-  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  NpcOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) return *replay;
   if (!has_profile(db_, token)) return reject_npc("unknown-account");
   if (read_npc_status(db_, token, now).trade_ready_at > now) return reject_npc("trade-cooldown");
@@ -729,7 +697,7 @@ NpcResult Guests::oracle_craft(const std::string& token, const std::string& key,
     return reject_npc("invalid-oracle-craft");
   const auto fingerprint = "oracle/1:" + std::to_string(type) + ":" + std::to_string(rarity);
   std::lock_guard lock(mutex_);
-  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  NpcOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) return *replay;
   if (!has_profile(db_, token)) return reject_npc("unknown-account");
   if (read_npc_status(db_, token, now).oracle_ready_at > now) return reject_npc("oracle-cooldown");
@@ -756,7 +724,7 @@ NpcResult Guests::forge(const std::string& token, const std::string& key, std::u
     return reject_npc("invalid-forge");
   const auto fingerprint = "forge/1:" + std::to_string(type);
   std::lock_guard lock(mutex_);
-  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  NpcOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) return *replay;
   if (!has_profile(db_, token)) return reject_npc("unknown-account");
   ForgeState previous;
@@ -845,7 +813,7 @@ NpcResult Guests::absorb(const std::string& token, const std::string& key,
     fingerprint += ":" + std::to_string(item.first) + "/" + std::to_string(item.second) + "/" +
                    std::to_string(count);
   std::lock_guard lock(mutex_);
-  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  NpcOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) return *replay;
   Statement profile(db_, "SELECT experience FROM profiles WHERE account=?1", token);
   if (profile.step() != SQLITE_ROW) return reject_npc("unknown-account");
@@ -888,7 +856,7 @@ NpcResult Guests::assemble(const std::string& token, const std::string& key,
       "assemble/1:" + std::to_string(recipe_index) + ":" + std::to_string(rarity) + ":" +
       std::to_string(count);
   std::lock_guard lock(mutex_);
-  NpcOperation write{{Transaction(db_), token, key, fingerprint}};
+  NpcOperation write{Transaction(db_), *operations_, token, key, fingerprint};
   if (const auto replay = write.replay()) return *replay;
   if (!has_profile(db_, token)) return reject_npc("unknown-account");
   const auto& recipe = core::assembler_recipes[recipe_index];

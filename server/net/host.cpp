@@ -69,6 +69,8 @@ struct Host {
   florr::app::Sessions sessions;
   asio::steady_timer world_timer;
   asio::steady_timer cpu_timer;
+  std::chrono::steady_clock::time_point next_operation_cleanup{
+      std::chrono::steady_clock::now() + std::chrono::seconds(10)};
   florr::app::CpuUsageSampler cpu_usage;
   florr::app::TimingWindow tick_timings, publish_timings;
   florr::app::LoopTimings loop_timings;
@@ -166,6 +168,11 @@ struct Host {
         return;
       }
       cpu_usage.sample();
+      const auto now = std::chrono::steady_clock::now();
+      if (now >= next_operation_cleanup) {
+        sessions.prune_operations();
+        next_operation_cleanup = now + std::chrono::seconds(10);
+      }
       schedule_cpu();
     });
   }

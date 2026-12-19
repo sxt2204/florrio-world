@@ -1,4 +1,5 @@
 #include "store/guests.hpp"
+#include "legacy_pickups.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -50,6 +51,10 @@ struct Database {
     return result;
   }
 };
+
+constexpr char operation_tables[] =
+    "SELECT count(*) FROM sqlite_master WHERE tbl_name IN "
+    "('pickup_operations','pickup_outbox','mob_defeat_events','economy_operations','npc_operation_results')";
 
 auto fixed_craft_roll(double value, std::uint32_t failure_loss) {
   return [=] { return florr::store::CraftRoll{value, failure_loss}; };
@@ -129,26 +134,56 @@ void identities_and_restart(const std::filesystem::path& path) {
                 inventory[1].type == 5 && inventory[1].rarity == 0 && inventory[1].count == 1 &&
                 inventory[2].type == 5 && inventory[2].rarity == 1 && inventory[2].count == 1 &&
                 reopened.profile_version(first) == 2 && reopened.equipment(first).size() == 5 &&
-                reopened.pending_pickups(first).size() == 1 && reopened.pickup_count() == 1,
-            "Committed inventory, version and outbox must survive restart");
-    require(reopened.pickup(first, "persistent-world/drop/1", 5, 1).replayed,
-            "A restarted host must not credit the same drop twice");
-    reopened.acknowledge_pickup(second, "persistent-world/drop/1");
-    require(reopened.pending_pickups(first).size() == 1,
-            "Another account cannot acknowledge an owner's notification");
-    reopened.acknowledge_pickup(first, "persistent-world/drop/1");
-    reopened.acknowledge_pickup(first, "persistent-world/drop/1");
-    require(reopened.pending_pickups(first).empty() && reopened.pickup_count() == 1,
-            "Acknowledgement is idempotent and cannot change committed inventory");
+                reopened.pending_pickups(first).empty() && reopened.pickup_count() == 0,
+            "A restart restores the full inventory without old pickup animations or claims");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 30 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 30 &&
-              inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
-          "Database must record versioned migrations and exactly one immutable operation");
-  require(sqlite3_exec(inspect.value, "DELETE FROM pickup_operations", nullptr, nullptr, nullptr) !=
-              SQLITE_OK,
-          "Committed operation ledger must be immutable");
+  require(inspect.scalar("PRAGMA user_version") == 31 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 31 &&
+              inspect.scalar(operation_tables) == 0,
+          "Pickup claims and notices must stay out of the save");
+}
+
+void retire_operation_tables(const std::filesystem::path& path) {
+  using florr::store::Guests;
+  std::string account;
+  {
+    Guests guests(path);
+    account = guests.identify("").token;
+    require(guests.pickup(account, "pending", 9, 1, 3).committed, "Cannot prepare legacy pickup");
+    guests.record_mob_defeat(account, "kill", 1, 0, 42);
+  }
+  Database control(path);
+  control.execute(legacy_pickups);
+  control.execute(
+      "PRAGMA foreign_keys=OFF;"
+      "ALTER TABLE pickup_outbox ADD COLUMN account TEXT;"
+      "ALTER TABLE pickup_outbox ADD COLUMN profile_version INTEGER;"
+      "CREATE INDEX pickup_pending_account ON pickup_outbox(account,profile_version) WHERE delivered=0;"
+      "INSERT INTO pickup_operations SELECT 1,account,version FROM profiles;"
+      "INSERT INTO pickup_outbox SELECT id,0,account,profile_version FROM pickup_operations;"
+      "INSERT INTO pickup_outbox(operation_id,delivered) VALUES(99,1);"
+      "CREATE TABLE mob_defeat_events(key TEXT PRIMARY KEY,account TEXT) WITHOUT ROWID;"
+      "INSERT INTO mob_defeat_events SELECT 'kill',account FROM profiles;"
+      "CREATE TABLE economy_operations(account TEXT,operation_key TEXT);"
+      "INSERT INTO economy_operations SELECT account,'trade' FROM profiles;"
+      "CREATE TABLE npc_operation_results(account TEXT,operation_key TEXT);"
+      "INSERT INTO npc_operation_results SELECT account,'trade' FROM profiles;"
+      "INSERT INTO npc_accounts(account,trade_ready_at) SELECT account,12345 FROM profiles;"
+      "DELETE FROM schema_migrations WHERE version=31; PRAGMA user_version=30;");
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    Guests migrated(path);
+    require(control.scalar("PRAGMA user_version") == 31 &&
+                control.scalar("SELECT count(*) FROM schema_migrations") == 31 &&
+                control.scalar(operation_tables) == 0 &&
+                control.scalar("SELECT count(*) FROM pragma_foreign_key_check") == 0,
+            "Migration retires all five tables, their indexes and triggers exactly once");
+    require(migrated.pending_pickups(account).empty() && migrated.experience(account) == 42 &&
+                control.scalar("SELECT count FROM inventory WHERE type=9 AND rarity=1") == 3 &&
+                control.scalar("SELECT count FROM mob_defeats WHERE type=1") == 1 &&
+                control.scalar("SELECT trade_ready_at FROM npc_accounts") == 12345,
+            "Retiring pending and orphaned notices preserves balances, kills and NPC cooldowns");
+  }
 }
 
 void pickup_migration_and_batches(const std::filesystem::path& path) {
@@ -164,8 +199,10 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
     guests.pickup(second, "other", 9, 1);
   }
   Database control(path);
-  control.execute("DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
-                  "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
+  control.execute(legacy_pickups);
+  control.execute("INSERT INTO pickup_operations(account,profile_version) "
+                  "SELECT account,version FROM profiles WHERE version=3;"
+                  "INSERT INTO pickup_outbox(operation_id) SELECT id FROM pickup_operations;"
                   "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                   "ALTER TABLE world_progress DROP COLUMN selected_map;"
                   "DROP TABLE super_spawn_cooldowns;"
@@ -176,28 +213,30 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
                   "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
                   "DELETE FROM schema_migrations WHERE version>=22; PRAGMA user_version=21;");
   Guests guests(path);
-  const auto migrated = guests.pending_pickups(first);
-  require(migrated.size() == 1 && migrated.front().key == "pending" &&
-              guests.pending_pickups(second).size() == 1 && guests.pickup_count() == 3,
-          "Migration must retain pending ownership, delivery state and immutable history");
+  require(guests.pending_pickups(first).empty() && guests.pending_pickups(second).empty() &&
+              guests.pickup_count() == 0 && guests.profile_version(first) == 3,
+          "Migration retains progress without restoring transient notifications");
+  guests.pickup(second, "other-new", 9, 1);
+  guests.acknowledge_pickup(first, "other-new");
+  const auto before = guests.profile_version(first);
   const std::vector<PickupClaim> claims{{first, "a", 9, 1, 1}, {first, "b", 9, 1, 2},
                                         {second, "a", 9, 1, 1}, {first, "large", 9, 1, 4294967295}};
-  control.execute("CREATE TRIGGER fail_second BEFORE INSERT ON pickup_operations "
-                  "WHEN NEW.drop_key='b' BEGIN SELECT RAISE(ABORT,'second failed'); END;");
+  control.execute("CREATE TRIGGER fail_second BEFORE UPDATE OF count ON inventory "
+                  "WHEN NEW.type=9 AND NEW.count=5 BEGIN SELECT RAISE(ABORT,'second failed'); END;");
   bool failed = false;
   try {
     guests.claim_pickups(claims, "batch");
   } catch (const std::runtime_error&) {
     failed = true;
   }
-  require(failed && guests.pickup_count() == 3 && guests.pending_pickups(first).size() == 1,
+  require(failed && guests.pickup_count() == 1 && guests.pending_pickups(first).empty(),
           "A failed batch must roll back every claim and notification");
   control.execute("DROP TRIGGER fail_second");
   const std::vector<bool> expected{true, true, false, false};
   require(guests.claim_pickups(claims, "batch") == expected &&
-              guests.claim_pickups(claims, "batch") == expected && guests.pickup_count() == 5,
+              guests.claim_pickups(claims, "batch") == expected && guests.pickup_count() == 3,
           "Batches enforce identity, replay and cumulative balance limits");
-  guests.acknowledge_pickups_through(first, migrated.front().version + 1);
+  guests.acknowledge_pickups_through(first, before + 1);
   const auto pending = guests.pending_pickups(first);
   require(pending.size() == 1 && pending.front().key == "b" &&
               guests.pending_pickups(second).size() == 1,
@@ -206,6 +245,35 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
   guests.record_mob_defeats(rewards);
   guests.record_mob_defeats(rewards);
   require(guests.experience(first) == 23, "A repeated defeat batch credits XP once");
+}
+
+void operation_lifetime(const std::filesystem::path& path) {
+  using namespace florr::store;
+  Guests guests(path);
+  const auto account = guests.identify("").token;
+  auto writer = guests.open_reward_writer();
+  auto& simulation = guests.simulation_store();
+  writer->pickup(account, "drop", 5, 0, 10);
+  writer->record_mob_defeat(account, "mob", 1, 0, 7);
+  require(guests.trade(account, "trade", 5, 0, 100).success, "Trade fixture failed");
+  simulation.acknowledge_pickup(account, "drop");
+  guests.prune_operations({"drop", "mob", "trade"}, {account});
+  simulation.record_mob_defeat(account, "mob", 1, 0, 7);
+  require(guests.experience(account) == 7 && guests.pending_pickups(account).empty() &&
+              guests.pickup(account, "drop", 5, 0, 10).replayed &&
+              writer->trade(account, "trade", 5, 0, 101).replayed,
+          "Pruning must retain in-flight results across all connections");
+  writer->pickup(account, "notice", 5, 1);
+  guests.prune_operations({}, {account});
+  require(guests.pickup_count() == 1 && guests.pending_pickups(account).size() == 1 &&
+              simulation.trade(account, "trade", 5, 0, 101).error == "trade-cooldown",
+          "Completed keys expire while pending notices and durable cooldowns remain");
+  guests.prune_operations({}, {});
+  require(guests.pickup_count() == 0 && guests.pending_pickups(account).empty(),
+          "An expired session must release its remaining notifications");
+  Database inspect(path);
+  require(inspect.scalar(operation_tables) == 0,
+          "Runtime operations must not accumulate in SQLite");
 }
 
 void concurrent_claim(const std::filesystem::path& path) {
@@ -244,8 +312,10 @@ void failure_boundaries(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   const auto account = guests.identify("").token;
   Database control(path);
-  control.execute("CREATE TRIGGER fail_outbox BEFORE INSERT ON pickup_outbox "
-                  "BEGIN SELECT RAISE(ABORT,'injected failure before commit'); END;");
+  control.execute("CREATE TABLE deferred_failure(account TEXT REFERENCES profiles(account) "
+                  "DEFERRABLE INITIALLY DEFERRED);"
+                  "CREATE TRIGGER fail_outbox AFTER UPDATE OF version ON profiles "
+                  "BEGIN INSERT INTO deferred_failure VALUES('missing'); END;");
   bool failed = false;
   try {
     (void)guests.pickup(account, "rollback-drop", 9, 1);
@@ -293,10 +363,9 @@ void starter_for_existing_accounts(const std::filesystem::path& path) {
                 "CREATE TABLE inventory(account TEXT,type INTEGER,rarity INTEGER,count INTEGER,"
                 "PRIMARY KEY(account,type,rarity));"
                 "INSERT INTO inventory VALUES('existing-account',1,0,2),('existing-account',5,0,3);"
-                "CREATE TABLE pickup_operations(id INTEGER PRIMARY KEY,account TEXT);"
-                "CREATE TABLE pickup_outbox(operation_id INTEGER PRIMARY KEY,delivered INTEGER);"
                 "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,checksum TEXT);"
                 "PRAGMA user_version=2;");
+    old.execute(legacy_pickups);
   }
   florr::store::Guests first(path), second(path);
   Database control(path);
@@ -421,7 +490,7 @@ void equipment_and_crafting(const std::filesystem::path& path) {
             "Untrusted material counts and noncraftable Common Basic must be rejected");
 
     Database control(path);
-    control.execute("CREATE TRIGGER fail_economy BEFORE INSERT ON economy_operations "
+    control.execute("CREATE TRIGGER fail_economy BEFORE UPDATE OF version ON profiles "
                     "BEGIN SELECT RAISE(ABORT,'injected economy failure'); END;");
     bool failed{};
     try {
@@ -431,7 +500,7 @@ void equipment_and_crafting(const std::filesystem::path& path) {
       failed = true;
     }
     require(failed && guests.equipment(token).size() == 5,
-            "Failed ledger insertion must roll back equipment changes");
+            "Failed version update must roll back equipment changes");
     control.execute("DROP TRIGGER fail_economy;");
     version = guests.profile_version(token);
   }
@@ -439,8 +508,8 @@ void equipment_and_crafting(const std::filesystem::path& path) {
   require(reopened.identify(token).restored && reopened.profile_version(token) == version &&
               reopened.equipment(token).size() == 5 && item_count(reopened, token, 5, 0) == 2 &&
               item_count(reopened, token, 5, 1) == 1 &&
-              reopened.craft(token, "failure", 5, 0, 5, 5, fixed_craft_roll(0.0, 1)).replayed,
-          "Equipment, crafted inventory and original operation results survive restart");
+              !reopened.craft(token, "failure", 5, 0, 5, 5, fixed_craft_roll(0.0, 1)).committed,
+          "Equipment and inventory survive restart without cached craft results");
 }
 
 void batch_crafting(const std::filesystem::path& path) {
@@ -485,8 +554,6 @@ void batch_crafting(const std::filesystem::path& path) {
                 guests.equipment(token).front() == florr::store::EquipmentEntry{0, 5, 0} &&
                 guests.equipment(token).back() == florr::store::EquipmentEntry{5, 5, 0},
             "Craft-all must leave fewer than five free copies and protect both equipment rows");
-    version = all.version;
-
     require(guests.pickup(token, "rare-air", 48, 2, 36).committed,
             "Cannot seed the Craft-All recording's nonmultiple selection");
     draws = 0;
@@ -510,7 +577,7 @@ void batch_crafting(const std::filesystem::path& path) {
             "Cannot seed batch rollback");
     const auto rollback_version = guests.profile_version(token);
     Database control(path);
-    control.execute("CREATE TRIGGER fail_batch BEFORE INSERT ON economy_operations "
+    control.execute("CREATE TRIGGER fail_batch BEFORE UPDATE OF version ON profiles "
                     "BEGIN SELECT RAISE(ABORT,'injected batch failure'); END;");
     bool failed{};
     try {
@@ -520,7 +587,7 @@ void batch_crafting(const std::filesystem::path& path) {
     }
     require(failed && guests.profile_version(token) == rollback_version &&
                 item_count(guests, token, 48, 2) == 36 && item_count(guests, token, 48, 3) == 2,
-            "A ledger failure must roll back every output and material in the batch");
+            "A version update failure must roll back every output and material in the batch");
     control.execute("DROP TRIGGER fail_batch;");
     draws = 0;
     const auto invalid = guests.craft(token, "invalid-roll", 48, 2, 36, 36, [&] {
@@ -538,14 +605,13 @@ void batch_crafting(const std::filesystem::path& path) {
                 item_count(guests, token, 48, 2) == 36 &&
                 item_count(guests, token, 48, 3) == std::numeric_limits<std::uint32_t>::max() - 1LL,
             "Overflow on a later output must not commit an earlier part of the batch");
+    version = guests.profile_version(token);
   }
   florr::store::Guests reopened(path);
-  const auto replay = reopened.craft(token, "all", 5, 0, 8, 8, []() -> florr::store::CraftRoll {
-    throw std::runtime_error("A durable replay must never draw");
-  });
-  require(replay.replayed && replay.version == version && replay.produced == 1 &&
-              replay.consumed == 5 && item_count(reopened, token, 5, 0) == 5,
-          "The complete batch result must survive restart");
+  require(reopened.profile_version(token) == version && item_count(reopened, token, 5, 0) == 5 &&
+              item_count(reopened, token, 5, 1) == 4 &&
+              !reopened.craft(token, "all", 5, 0, 8, 8, fixed_craft_roll(0, 1)).committed,
+          "The batch inventory survives restart and a stale selection cannot spend it twice");
 }
 
 void concurrent_crafting(const std::filesystem::path& path) {
@@ -606,7 +672,7 @@ void migrations(const std::filesystem::path& path) {
   require(rejected, "Future schemas must fail instead of being silently downgraded");
   Database inspect(path);
   require(inspect.scalar("PRAGMA user_version") == 99 &&
-              inspect.scalar("SELECT count(*) FROM pickup_operations") == 1,
+              inspect.scalar("SELECT count FROM inventory WHERE type=1 AND rarity=1") == 1,
           "Rejecting a future schema must leave committed data unchanged");
 }
 
@@ -819,7 +885,7 @@ void saved_loadouts(const std::filesystem::path& path) {
                     "invalid-settings" && guests.profile_version(token) == before,
             "Invalid preset descriptors and zoom values cannot alter durable settings");
     Database fault(path);
-    fault.execute("CREATE TRIGGER fail_settings BEFORE INSERT ON economy_operations "
+    fault.execute("CREATE TRIGGER fail_settings BEFORE UPDATE OF version ON profiles "
                   "BEGIN SELECT RAISE(ABORT,'injected settings failure'); END;");
     bool settings_failed{}, selection_failed{};
     try {
@@ -838,7 +904,7 @@ void saved_loadouts(const std::filesystem::path& path) {
                 settings.loadouts[1] == desired && settings.selected_loadout == 0 &&
                 guests.equipment(token) == std::vector<EquipmentEntry>{{0, 1, 0}} &&
                 guests.profile_version(token) == before,
-            "Ledger failure rolls back presets, settings, selected slot and active equipment");
+            "Version update failure rolls back presets, settings, selected slot and active equipment");
     fault.execute("DROP TRIGGER fail_settings;");
     version = guests.profile_version(token);
   }
@@ -846,9 +912,8 @@ void saved_loadouts(const std::filesystem::path& path) {
   const auto settings = reopened.settings(token);
   require(settings.auto_save && settings.selected_loadout == 0 &&
               settings.loadouts == std::vector<SavedLoadout>{{0, {}, 1}, desired, missing} &&
-              reopened.profile_version(token) == version &&
-              reopened.save_settings(token, "save", {desired, missing}, false).replayed,
-          "Saved loadouts, zoom, auto-save, selection and their request ledger survive restart");
+              reopened.profile_version(token) == version,
+          "Saved loadouts, zoom, auto-save and selection survive restart");
 }
 
 void native_preferences(const std::filesystem::path& path) {
@@ -899,7 +964,7 @@ void native_preferences(const std::filesystem::path& path) {
                                      original).error == "unknown-account",
             "Invalid or unknown-account saves cannot change existing preferences");
     Database fault(path);
-    fault.execute("CREATE TRIGGER fail_native_settings BEFORE INSERT ON economy_operations "
+    fault.execute("CREATE TRIGGER fail_native_settings BEFORE UPDATE OF version ON profiles "
                   "BEGIN SELECT RAISE(ABORT,'injected native settings failure'); END;");
     bool failed{};
     try {
@@ -910,7 +975,7 @@ void native_preferences(const std::filesystem::path& path) {
     require(failed && guests.settings(token).extra_fields == expected &&
                 guests.settings(token).auto_save && guests.settings(token).loadouts.empty() &&
                 guests.profile_version(token) == before,
-            "Ledger failure rolls back raw preferences, flags, presets and profile version");
+            "Version update failure rolls back raw preferences, flags, presets and profile version");
     fault.execute("DROP TRIGGER fail_native_settings;");
     const auto bounded = guests.identify("").token;
     require(guests.save_settings(bounded, "large-a", {}, std::nullopt, std::nullopt,
@@ -938,10 +1003,8 @@ void native_preferences(const std::filesystem::path& path) {
   florr::store::Guests reopened(path);
   require(reopened.settings(token).extra_fields == expected &&
               !reopened.settings(token).hide_other_petals &&
-              reopened.profile_version(token) == version &&
-              reopened.save_settings(token, "native", {}, std::nullopt, std::nullopt, original)
-                  .replayed,
-          "All native settings and their replay ledger survive reopening the database");
+              reopened.profile_version(token) == version,
+          "Native preferences survive reopening the database");
 }
 
 void native_preferences_migration(const std::filesystem::path& path) {
@@ -983,7 +1046,7 @@ void native_preferences_migration(const std::filesystem::path& path) {
               migrated.settings(token).hide_other_petals,
           "Schema 22 upgrades preserve old preferences and enable raw native settings");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 30 &&
+  require(inspect.scalar("PRAGMA user_version") == 31 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=23") == 1,
           "Native settings migration commits its version and checksum once");
 }
@@ -997,9 +1060,8 @@ void visited_maps_migration(const std::filesystem::path& path) {
   }
   {
     Database old(path);
+    old.execute(legacy_pickups);
     old.execute(
-        "DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;"
-        "ALTER TABLE pickup_outbox DROP COLUMN profile_version;"
         "ALTER TABLE profiles DROP COLUMN equipment_slots;"
         "ALTER TABLE world_progress DROP COLUMN selected_map;"
         "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
@@ -1021,7 +1083,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 30 &&
+  require(inspect.scalar("PRAGMA user_version") == 31 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -1064,7 +1126,7 @@ void talent_transactions(const std::filesystem::path& path) {
             "Refunding a parent cascades dependants and restores reserve slot indexes");
     require(guests.change_talents(token, "health", 12).committed, "Health purchase failed");
     const auto version = guests.profile_version(token);
-    control.execute("CREATE TRIGGER fail_talent BEFORE INSERT ON economy_operations "
+    control.execute("CREATE TRIGGER fail_talent BEFORE UPDATE OF version ON profiles "
                     "BEGIN SELECT RAISE(ABORT,'injected talent failure'); END;");
     bool failed{};
     try {
@@ -1169,6 +1231,8 @@ int main() {
   try {
     TemporaryDirectory temporary;
     identities_and_restart(temporary.path / "identities.sqlite");
+    operation_lifetime(temporary.path / "operation-lifetime.sqlite");
+    retire_operation_tables(temporary.path / "retire-operations.sqlite");
     permanent_nickname(temporary.path / "names.sqlite");
     pickup_migration_and_batches(temporary.path / "batch-rewards.sqlite");
     concurrent_claim(temporary.path / "race.sqlite");

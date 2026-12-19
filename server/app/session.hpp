@@ -60,6 +60,9 @@ struct LogicalSession {
   // several physical World sockets that all resume into this one world state.
   std::uint64_t group{};
   std::string identity, connection_token, name;
+  [[nodiscard]] std::string operation_key(std::uint32_t sequence) const {
+    return connection_token + ":" + std::to_string(sequence);
+  }
   // Social delivery belongs to the logical group, independently of the socket
   // which accepted the request. Embedded snapshot commands survive pool handoff.
   struct SocialMessage {
@@ -244,6 +247,7 @@ class Sessions {
   using RewardExecutor = std::function<void(RewardTask)>;
   void set_reward_executor(RewardExecutor executor) { reward_executor_ = std::move(executor); }
   void configure_rewards(world::WorldInstance& instance);
+  void prune_operations();
   void prepare_squads();
   void publish(std::span<Publication> batch);
   PhaseDurations phases;

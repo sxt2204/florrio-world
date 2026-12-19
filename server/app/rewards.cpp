@@ -81,6 +81,24 @@ bool Sessions::commit_checkpoint(core::AccountId account,
   }
 }
 
+void Sessions::prune_operations() {
+  prune();
+  std::set<std::string> retryable, recipients;
+  if (router_) {
+    for (const auto& [map, world] : router_->worlds()) world->collect_retryable_rewards(retryable);
+  } else if (world_) {
+    world_->collect_retryable_rewards(retryable);
+  }
+  for (const auto& [token, state] : sessions_) {
+    // The reliable receiver skips acknowledged requests and rejects gaps.
+    // Only the very next sequence could have committed before an exception.
+    retryable.insert(state->operation_key(state->request_ack + 1));
+    if (state->pending_forge) retryable.insert(state->pending_forge->operation);
+    if (current(state)) recipients.insert(state->identity);
+  }
+  guests_.prune_operations(retryable, recipients);
+}
+
 void Sessions::configure_rewards(world::WorldInstance& instance) {
   if (forge_projection_dirty_) {
     forged_unique_types_.clear();

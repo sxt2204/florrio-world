@@ -229,6 +229,7 @@ class WorldInstance {
   }
   // At shutdown the writer has drained and new batches execute inline.
   void finish_rewards();
+  void collect_retryable_rewards(std::set<std::string>& keys) const;
   void set_reward_batches(DefeatBatch defeats, PickupBatch pickups) {
     defeat_batch_ = std::move(defeats);
     pickup_batch_ = std::move(pickups);
@@ -645,6 +646,9 @@ class WorldInstance {
   std::map<core::AccountId, core::Vec2> reentry_points_;
   CheckpointHandler checkpoint_handler_;
   SacrificeHandler sacrifice_handler_;
+  std::string sacrifice_key(core::LifeId life) const {
+    return drop_epoch_ + ":sacrifice:" + std::to_string(life.value());
+  }
   struct RescueRequest {
     core::ConnectionId rescuer;
     core::LifeId rescuer_life, target_life;

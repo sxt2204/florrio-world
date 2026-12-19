@@ -61,9 +61,7 @@ const clickLabel = async (text, predicate = () => true, recenter = false) => {
 const count = (type, rarity) => sql(
   'SELECT count FROM inventory WHERE account=? AND type=? AND rarity=?', [token, type, rarity],
 )[0]?.[0] ?? 0;
-const operations = action => sql(
-  'SELECT fingerprint,success,produced,consumed FROM economy_operations ' +
-  'WHERE account=? AND fingerprint LIKE ? ORDER BY rowid', [token, `${action}/%`]);
+const inventory = () => sql('SELECT type,rarity,count FROM inventory WHERE account=? ORDER BY type,rarity', [token]);
 const selectRock = () => clickLabel('Rock', value => value.y > 800 && value.x < 150, true);
 const command = text => clickLabel(text,
   value => value.x > 390 && value.x < 500 && value.y < 750, true);
@@ -138,7 +136,8 @@ try {
   await command('Trade');
   await until(() => count(74, 0), value => value === 1, 'Native Trade commits one Coin');
   assert.equal(count(3, 0), 39);
-  assert.equal(operations('trade').length, 1);
+  assert.equal(sql("SELECT count(*) FROM sqlite_master WHERE type='table' AND " +
+    "name IN ('economy_operations','npc_operation_results')")[0][0], 0);
   await capture('trade-result');
   await observed.page.waitForTimeout(300);
   assert.equal(count(74, 0), 1, 'Trade cooldown prevents another exchange');
@@ -180,19 +179,22 @@ try {
   [token, JSON.stringify(types)]);
   sql('UPDATE profiles SET version=version+1 WHERE account=?', [token]);
   await approach('factory', 75, 'Assemble');
-  const before = new Map(sql('SELECT type,rarity,count FROM inventory WHERE account=?', [token])
-    .map(([type, rarity, count]) => [`${type}:${rarity}`, count]));
+  const before = new Map(inventory().map(([type, rarity, count]) => [`${type}:${rarity}`, count]));
   await command('Assemble');
-  const assembled = await until(() => operations('assemble'), value => value.length === 1,
-    'Native Assembler commits its offered recipe');
-  const [, recipeId, rarity, repetitions] = assembled[0][0].split(':').map(Number);
-  const recipe = recipes[recipeId];
-  const delta = new Map();
-  for (const item of recipe.inputs) delta.set(item.type, (delta.get(item.type) ?? 0) - item.count);
-  for (const item of recipe.outputs) delta.set(item.type, (delta.get(item.type) ?? 0) + item.count);
-  for (const [type, change] of delta) {
-    assert.equal(count(type, rarity), before.get(`${type}:${rarity}`) + change * repetitions);
-  }
+  const changes = await until(() => inventory().map(([type, rarity, count]) =>
+    [type, rarity, count - (before.get(`${type}:${rarity}`) ?? 0)]).filter(([, , delta]) => delta),
+  rows => rows.length > 0, 'Native Assembler commits its offered recipe');
+  const rarity = changes[0][1];
+  assert.ok(changes.every(([, tier]) => tier === rarity));
+  const recipe = recipes.find(candidate => {
+    const delta = new Map();
+    for (const item of candidate.inputs) delta.set(item.type, (delta.get(item.type) ?? 0) - item.count);
+    for (const item of candidate.outputs) delta.set(item.type, (delta.get(item.type) ?? 0) + item.count);
+    const repetitions = changes[0][2] / delta.get(changes[0][0]);
+    return Number.isInteger(repetitions) && repetitions > 0 && delta.size === changes.length &&
+      changes.every(([type, , change]) => delta.get(type) * repetitions === change);
+  });
+  assert.ok(recipe, `Inventory changes must match one recipe: ${JSON.stringify(changes)}`);
   await capture('assemble-result');
   const catalog = JSON.parse(await readFile('data/catalog/catalog.json', 'utf8'));
   const outputType = recipe.outputs[0].type;
@@ -200,8 +202,9 @@ try {
     : catalog.petals.find(item => item.id === outputType).name;
   await clickLabel(outputName, value =>
     value.x > 100 && value.x < 350 && value.y > 650 && value.y < 830, true);
+  const previous = JSON.stringify(inventory());
   await command('Assemble');
-  await until(() => operations('assemble'), value => value.length === 2,
+  await until(inventory, value => JSON.stringify(value) !== previous,
     'Assembler allows repeated exchanges without cooldown');
   await observed.page.keyboard.press('c');
   sql('DELETE FROM inventory WHERE account=?', [token]);
@@ -211,9 +214,9 @@ try {
   const previousXp = sql('SELECT experience FROM profiles WHERE account=?', [token])[0][0];
   await selectRock();
   await clickLabel('Absorb', value => value.x > 200 && value.x < 350 && value.y < 750, true);
-  await until(() => operations('absorb'), value => value.length === 1,
+  const remaining = await until(() => count(3, 0), value => value < 10,
     'Native Crystal consumes petals');
-  const absorbed = operations('absorb')[0][3];
+  const absorbed = 10 - remaining;
   assert.equal(count(3, 0), 10 - absorbed);
   assert.equal(sql('SELECT experience FROM profiles WHERE account=?', [token])[0][0],
     previousXp + absorbed);
@@ -222,7 +225,7 @@ try {
   await capture('absorb-result');
   await clickLabel('x20', value => value.y > 800 && value.x > 450, true);
   await clickLabel('Absorb', value => value.x > 200 && value.x < 350 && value.y < 750, true);
-  await until(() => operations('absorb'), value => value.length === 2,
+  await until(() => count(3, 7), value => value === 19,
     'Native Crystal absorbs a Super and spends visible energy');
   assert.equal(count(3, 7), 19);
   assert.equal(sql('SELECT experience FROM profiles WHERE account=?', [token])[0][0],

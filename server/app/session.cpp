@@ -288,7 +288,7 @@ Result Session::receive_receipt(const Bytes& frame) {
         deliveries.pop_front();
       }
       const auto version = deliveries.front().version;
-      // A background reward commit may still hold the WAL write lock.
+      // A background reward commit may still be publishing its in-memory batch.
       const bool more = sessions_.rewards_.acknowledge_pickups_through(state_->identity, version);
       if (!more) {
         deliveries.pop_front();

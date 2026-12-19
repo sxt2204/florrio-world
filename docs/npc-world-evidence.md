@@ -179,7 +179,8 @@ requires clicking its output card to collect the result before the next
 assembly; this is an original UI state, not a server delay. Fragment is type94
 (Mjolnir at Unique), distinct from type111 Dust.
 
-Schema27 keeps `npc_accounts`, `forged_uniques` and `npc_operation_results`.
+SQLite stores NPC state in `npc_accounts` and `forged_uniques`. The host keeps
+NPC replay results in the same process cache as the associated economy request.
 All operations run in transactions with reliable-request idempotency,
 equipment reservations and integer bounds. A rejected request leaves balances,
 cooldowns and ownership unchanged.

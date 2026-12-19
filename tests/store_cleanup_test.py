@@ -57,6 +57,44 @@ class CleanupTest(unittest.TestCase):
             with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
                 db.execute("DELETE FROM pickup_operations")
 
+    def upgrade_to_v31(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DROP TABLE pickup_outbox;
+                DROP TABLE pickup_operations;
+                DROP TABLE mob_defeat_events;
+                DROP TABLE npc_operation_results;
+                DROP TABLE economy_operations;
+                PRAGMA user_version=31;
+            """)
+
+    def test_v31_compacts_dropped_tables_even_without_expired_rows(self):
+        self.upgrade_to_v31()
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("DELETE FROM inventory WHERE count=0; DELETE FROM guild_invites WHERE expires_at=1;")
+            free = db.execute("PRAGMA freelist_count").fetchone()[0]
+            self.assertGreater(free, 0)
+        size = self.path.stat().st_size
+        preview = self.cleanup()
+        self.assertIn(f"Free pages: {free} ", preview.stdout)
+        self.assertFalse((self.path.parent / "backups").exists())
+        self.cleanup("--apply")
+        self.assertLess(self.path.stat().st_size, size)
+        self.cleanup("--apply")
+        backup, = (self.path.parent / "backups").glob("*.sqlite")
+        with closing(sqlite3.connect(backup)) as db:
+            self.assertEqual(db.execute("PRAGMA freelist_count").fetchone(), (free,))
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA freelist_count").fetchone(), (0,))
+            self.assertEqual(db.execute("SELECT * FROM profiles").fetchall(), [(1234,)])
+
+    def test_v31_cleans_inventory_and_expired_invites(self):
+        self.upgrade_to_v31()
+        self.cleanup("--apply")
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT * FROM guild_invites").fetchall(), [(9999999999,)])
+            self.assertEqual(db.execute("SELECT * FROM inventory").fetchall(), [(1,)])
+
     def test_retention_backup_and_rerun(self):
         self.cleanup()
         self.check_original(self.path)

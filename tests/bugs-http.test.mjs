@@ -6,6 +6,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { startWorldHost } from '../tools/client/serve.mjs';
 
+const legacyPickups =
+  'CREATE TABLE pickup_operations(id INTEGER PRIMARY KEY,account TEXT,profile_version INTEGER);' +
+  'CREATE TABLE pickup_outbox(operation_id INTEGER PRIMARY KEY,delivered INTEGER);';
+
 test('public bug reports, authenticated authorship, admin moderation and durable migration', {
   timeout: 60000,
 }, async () => {
@@ -55,8 +59,7 @@ test('public bug reports, authenticated authorship, admin moderation and durable
     await host.close();
     // Reconstruct the previous production schema to exercise the real upgrade.
     db((connection) => connection.exec(
-      'DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;' +
-      'ALTER TABLE pickup_outbox DROP COLUMN profile_version;' +
+      legacyPickups +
       'ALTER TABLE profiles DROP COLUMN equipment_slots;' +
       'ALTER TABLE world_progress DROP COLUMN selected_map;' +
       'DROP TABLE super_spawn_cooldowns; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;' +
@@ -64,12 +67,12 @@ test('public bug reports, authenticated authorship, admin moderation and durable
       'ALTER TABLE world_settings DROP COLUMN forge_min_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN initial_level;' +
       'ALTER TABLE world_settings DROP COLUMN squad_level_limit;' +
-      'DROP TABLE npc_accounts; DROP TABLE forged_uniques; DROP TABLE npc_operation_results;' +
+      'DROP TABLE npc_accounts; DROP TABLE forged_uniques;' +
       'DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; ' +
       'DROP TABLE bug_reports; DELETE FROM schema_migrations WHERE version>=19; PRAGMA user_version=18',
     ));
     host = await startWorldHost({ database });
-    assert.equal(db((connection) => connection.prepare('PRAGMA user_version').get().user_version), 30);
+    assert.equal(db((connection) => connection.prepare('PRAGMA user_version').get().user_version), 31);
     assert.deepEqual(await listing(), { bugs: [], nextBefore: null });
     for (const route of [
       'report-bug', 'report-bug/', 'report-bug.html', 'report-bug.js', 'report-bug.css',
@@ -242,8 +245,7 @@ test('all users reply; admin rewards are random, atomic, once-only and durable',
     const { id } = await report.json();
     await host.close();
     db((connection) => connection.exec(
-      'DROP INDEX pickup_pending_account; ALTER TABLE pickup_outbox DROP COLUMN account;' +
-      'ALTER TABLE pickup_outbox DROP COLUMN profile_version;' +
+      legacyPickups +
       'ALTER TABLE profiles DROP COLUMN equipment_slots;' +
       'ALTER TABLE world_progress DROP COLUMN selected_map;' +
       'DROP TABLE super_spawn_cooldowns; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;' +
@@ -251,12 +253,12 @@ test('all users reply; admin rewards are random, atomic, once-only and durable',
       'ALTER TABLE world_settings DROP COLUMN forge_min_seconds;' +
       'ALTER TABLE world_settings DROP COLUMN initial_level;' +
       'ALTER TABLE world_settings DROP COLUMN squad_level_limit;' +
-      'DROP TABLE npc_accounts; DROP TABLE forged_uniques; DROP TABLE npc_operation_results;' +
+      'DROP TABLE npc_accounts; DROP TABLE forged_uniques;' +
       'DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool;' +
       'DELETE FROM schema_migrations WHERE version>=20; PRAGMA user_version=19',
     ));
     host = await startWorldHost({ database });
-    assert.equal(scalar('PRAGMA user_version'), 30);
+    assert.equal(scalar('PRAGMA user_version'), 31);
     assert.equal((await list())[0].id, id);
     assert.equal((await list())[0].replyCount, 0);
     assert.equal((await list())[0].reward, null);

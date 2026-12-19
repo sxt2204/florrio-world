@@ -244,7 +244,7 @@ void WorldInstance::try_sacrifice(const sim::PlayerRecord& player, const PetalSl
     auto& item = saved->second[index];
     if (item.kind != Petal::sacrifice) return;
     if (sacrifice_handler_) {
-      const auto key = drop_epoch_ + ":sacrifice:" + std::to_string(player.life.value());
+      const auto key = sacrifice_key(player.life);
       try {
         if (!external_call([&] {
               return sacrifice_handler_(player.account, key, index, item.rarity);

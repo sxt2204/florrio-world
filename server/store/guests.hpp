@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -269,6 +270,8 @@ struct SocialResult {
   std::string error;
 };
 
+struct OperationCache;
+
 class Guests {
  public:
   explicit Guests(const std::filesystem::path& path);
@@ -372,7 +375,7 @@ class Guests {
   NpcResult assemble(const std::string& token, const std::string& key,
                      std::uint32_t recipe_index, int rarity, std::uint32_t count, double now);
 
-  // `drop_key` is a server-generated persistent identity, shared by every
+  // `drop_key` is a server-generated world identity, shared by every
   // claimant. Never use a client request number or a wire handle here.
   PickupResult pickup(const std::string& token, const std::string& drop_key, std::uint32_t type,
                       int rarity, std::int64_t count = 1,
@@ -390,7 +393,7 @@ class Guests {
   [[nodiscard]] std::int64_t experience(const std::string& token) const;
   [[nodiscard]] core::TalentSet talents(const std::string& token) const;
   // An absent ID resets all talents. Individual refunds also remove dependants.
-  // Uses the same durable request ledger as equipment and crafting.
+  // Uses the same in-memory replay cache as equipment and crafting.
   EconomyResult change_talents(const std::string& token, const std::string& key,
                               std::optional<std::uint32_t> talent, bool unlock = true,
                               std::uint32_t minimum_slots = 0);
@@ -401,11 +404,14 @@ class Guests {
   [[nodiscard]] std::uint64_t profile_version(const std::string& token) const;
   [[nodiscard]] PublishProfiles publish_profiles(std::span<const std::string> accounts) const;
   [[nodiscard]] std::uint64_t pickup_count() const;
+  // Called between world steps with all keys that can still be resubmitted.
+  void prune_operations(const std::set<std::string>& retryable,
+                        const std::set<std::string>& recipients);
   // Notifications are available only after the inventory and operation commit.
   [[nodiscard]] std::vector<PickupOutbox> pending_pickups(const std::string& token,
                                                           std::size_t limit = 128,
                                                           std::uint64_t after_version = 0) const;
-  // A busy writer or a full page leaves work for a subsequent receipt.
+  // A busy cache or a full page leaves work for a subsequent receipt.
   bool acknowledge_pickups_through(const std::string& token, std::uint64_t version);
   void acknowledge_pickup(const std::string& token, const std::string& drop_key);
   [[nodiscard]] std::optional<WorldProgress> world_progress(const std::string& token) const;
@@ -440,9 +446,7 @@ class Guests {
   mutable std::mutex mutex_;
   std::atomic<std::uint32_t> squad_level_limit_{20};
   std::uint64_t guild_revision_{};
-  PickupResult pickup_locked(const std::string& token, const std::string& drop_key,
-                             std::uint32_t type, int rarity, std::int64_t count,
-                             const std::string& rules_version, std::int64_t max_balance);
+  std::shared_ptr<OperationCache> operations_;
   bool ensure_starter_locked(const std::string& token);
   NameResult set_name_locked(const std::string& token, const std::string& value);
 };

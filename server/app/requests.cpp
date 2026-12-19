@@ -58,10 +58,6 @@ bool available_petal(const world::WorldInstance* instance, const store::Equipmen
   return type && rarity && instance->catalog()->petal(*type).rarities[*rarity];
 }
 
-std::string operation_key(const LogicalSession& state, const wire::ClientRequest& request) {
-  return state.connection_token + ":" + std::to_string(request.sequence);
-}
-
 std::optional<world::WorldEntityView> usable_npc(const LogicalSession& state,
                                                world::MapObjectKind kind,
                                                const WorldRouter* router) {
@@ -238,7 +234,7 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
       break;
     }
     case client_command::activate_bonus: {
-      const auto key = operation_key(*state_, request);
+      const auto key = state_->operation_key(request.sequence);
       const auto outcome =
           sessions_.guests_.activate_bonus(state_->identity, key, sessions_.unix_seconds());
       // Both manual and native auto activation use opcode 11. Re-send
@@ -280,7 +276,7 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
       if (request.command != client_command::reset_talents) {
         talent = wire::Reader(request.payload).varuint();
       }
-      const auto key = operation_key(*state_, request);
+      const auto key = state_->operation_key(request.sequence);
       const auto locked = state_->playing && state_->world
                               ? state_->world->locked_bandage_slot(state_->account)
                               : std::nullopt;
@@ -446,7 +442,7 @@ void Session::handle_settings(const wire::ClientRequest& request, Feedback& feed
       !settings.extra_fields.empty()) {
     store::EconomyResult outcome;
     if (valid) {
-      const auto key = operation_key(*state_, request);
+      const auto key = state_->operation_key(request.sequence);
       outcome =
           sessions_.guests_.save_settings(state_->identity, key, loadouts, settings.auto_save,
                                           settings.auto_activate_bonus, settings.extra_fields);
@@ -465,7 +461,7 @@ void Session::handle_settings(const wire::ClientRequest& request, Feedback& feed
 void Session::handle_equipment(const wire::ClientRequest& request, Feedback& feedback) {
   settle_equipment_slots();
   wire::Reader fields(request.payload);
-  const auto key = operation_key(*state_, request);
+  const auto key = state_->operation_key(request.sequence);
   const auto descriptor = [&](std::uint32_t slot) {
     const auto type = fields.varuint();
     const int rarity = type ? fields.u8() : 0;
@@ -553,7 +549,7 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
 
 void Session::handle_npc(const wire::ClientRequest& request, Feedback& feedback) {
   wire::Reader fields(request.payload);
-  const auto key = operation_key(*state_, request);
+  const auto key = state_->operation_key(request.sequence);
   const auto now = sessions_.unix_seconds();
   store::NpcResult outcome;
   const auto kind = request.command == client_command::trade ? world::MapObjectKind::trader

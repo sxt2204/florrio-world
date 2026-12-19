@@ -1,4 +1,5 @@
 #include "store/guests.hpp"
+#include "store/operations.hpp"
 #include "store/sqlite.hpp"
 
 #include "core/hash.hpp"
@@ -303,6 +304,14 @@ constexpr const char* migrations[] = {
     "CREATE TABLE super_spawn_cooldowns("
     "type INTEGER PRIMARY KEY CHECK(type BETWEEN 1 AND 4294967295),"
     "seconds INTEGER NOT NULL CHECK(typeof(seconds)='integer' AND seconds BETWEEN 0 AND 4294967295));",
+
+    // Version 31: replay keys and unacknowledged notices live in the host.
+    // Drop the referencing outbox first. Inventory and progress are already committed.
+    "DROP TABLE IF EXISTS pickup_outbox;"
+    "DROP TABLE IF EXISTS pickup_operations;"
+    "DROP TABLE IF EXISTS mob_defeat_events;"
+    "DROP TABLE IF EXISTS npc_operation_results;"
+    "DROP TABLE IF EXISTS economy_operations;",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 
@@ -326,6 +335,24 @@ void configure_connection(sqlite3* db, int cache_mib) {
   // independent of the page size of an existing save.
   execute(db, "PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
   execute(db, ("PRAGMA cache_size=-" + std::to_string(cache_mib * 1024)).c_str());
+}
+
+std::shared_ptr<OperationCache> operations_for(sqlite3* db) {
+  const auto* file = sqlite3_db_filename(db, "main");
+  if (!file || !*file) return std::make_shared<OperationCache>();
+
+  // Independently opened connections to the same save must arbitrate claims
+  // together. Closing the last connection ends the lifetime of its replay keys.
+  static std::mutex mutex;
+  static std::map<std::filesystem::path, std::weak_ptr<OperationCache>> caches;
+  const auto path = std::filesystem::canonical(file);
+  std::lock_guard lock(mutex);
+  std::erase_if(caches, [](const auto& entry) { return entry.second.expired(); });
+  auto& slot = caches[path];
+  if (auto existing = slot.lock()) return existing;
+  auto cache = std::make_shared<OperationCache>();
+  slot = cache;
+  return cache;
 }
 
 void migrate(sqlite3* db) {
@@ -421,6 +448,7 @@ Guests::Guests(const std::filesystem::path& path) {
           db_);
     check(sqlite3_busy_timeout(db_, 250), db_);
     migrate(db_);
+    operations_ = operations_for(db_);
     squad_level_limit_.store(world_settings().squad_level_limit, std::memory_order_relaxed);
     if (const auto* file = sqlite3_db_filename(db_, "main"); file && *file) {
       checkpointer_ = std::make_unique<WalCheckpointer>(db_);
@@ -447,6 +475,7 @@ std::unique_ptr<Guests> Guests::open_reward_writer() {
   // The owner already migrated this file and enabled WAL. Keep account
   // workers' mutex and 250 ms busy handler out of the world callback path.
   auto store = std::unique_ptr<Guests>(new Guests());
+  store->operations_ = operations_;
   const auto rc = sqlite3_open_v2(sqlite3_db_filename(db_, "main"), &store->db_,
                                   SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nullptr);
   check(rc, store->db_);
