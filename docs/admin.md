@@ -4,7 +4,7 @@
 
 ## 设置管理员
 
-启动一次新版服务，数据库会自动迁移到 schema 33。默认所有账号都是普通用户。可在数据库中显式设置管理员。
+启动一次新版服务，数据库会自动迁移到 schema 34。默认所有账号都是普通用户。可在数据库中显式设置管理员。
 
 ```sh
 sqlite3 data/local/guests.sqlite \
@@ -24,6 +24,8 @@ sqlite3 data/local/guests.sqlite \
 - 用户列表包含已注册账号与游客：公开 ID、昵称、管理员标识、在线状态、地图、公会、等级。在线状态按逻辑会话计算，连接池的多个 socket 只算一个用户；离线显示最后保存的地图。列表每 5 秒刷新，可搜索并筛选在线用户。
 - 编辑库存按花瓣种类、稀有度、数量保存，数量包含已装备的副本。数量设为 `0` 或移除行会清空对应库存；未修改的种类保持原值。数量范围为 `0..4294967295`，仅允许当前目录中存在的花瓣及稀有度。
 - 等级范围为当前客户端的 `1..200`。更改等级将经验设为目标等级的起点；仅改库存不改变经验。降级后若已有天赋的消耗超过新等级可用点数，则退款全部天赋。超出库存数量或新槽位上限的装备自动卸下，花瓣不会额外消耗。在线玩家会通过原生 profile、配装和世界属性投影同步。
+- 用户编辑页可直接修改 Stars 余额，范围为 `0..4294967295`，保存后同步到在线用户的原生商店。
+- 「全局设置」中的「每日登录赠送 Stars」按 UTC+8 自然日，每个账号每天首次进入游戏时领取一次；持续在线跨日也会领取。默认 `0` 关闭赠送，不补发离线日期。赠送额和余额均限制在 `0..4294967295`，余额到上限时截断，修改配置不会重复发放当天已领取的奖励。
 - 「全局设置」中的「初始等级」只在创建游客或注册账号时生效。默认 0 表示 0 EXP，1 至 199 表示距下一级差 1 EXP，200 表示达到满级。
 - 「全局设置」中的「初始花瓣」单独保存。全局 `starter_grant` 表替代写死的初始花瓣，迁移默认仍为 Common Basic ×5、Common Rose ×1。修改后仅影响尚未首次领取的账号，已有账号不会重复领取。首次发放会按 type、rarity 排序，将前五个副本装备到初始主动槽位；可配置空发放。
 - 「全局设置」中的「是否允许游客」默认开启，保存到 `world_settings` 表。关闭后，下次进入或刷新游戏会在 bootstrap 阶段验证 `localStorage.cp6_player_id`；缺失、格式错误或数据库中不存在的 token 跳转 `/register`，原客户端不会启动。登录链接中的 token 同样受校验。已有有效 token（包括原有游客存档）继续使用原存档；开关不踢出已在线玩家。配置或验证服务异常时显示错误，刷新可重试。
@@ -41,12 +43,12 @@ sqlite3 data/local/guests.sqlite \
 | --- | --- | --- |
 | GET | `/world/admin/users` | 所有用户及实时在线状态 |
 | GET | `/world/admin/users/<public-id>` | 用户资料、库存及 version |
-| PATCH | `/world/admin/users/<public-id>` | `{"version":"1","level":20,"inventory":[{"type":1,"rarity":0,"count":10}]}`，level 和 inventory 均可省略其一 |
+| PATCH | `/world/admin/users/<public-id>` | `{"version":"1","level":20,"stars":5000,"inventory":[{"type":1,"rarity":0,"count":10}]}`，level、stars 和 inventory 可分别省略，至少提供一项 |
 | GET | `/world/admin/catalog` | 当前可用花瓣、稀有度及最大等级 |
 | GET | `/world/admin/starter-grant` | 全局配置及 version |
 | PUT | `/world/admin/starter-grant` | `{"version":"0","inventory":[{"type":1,"rarity":0,"count":5},{"type":5,"rarity":0,"count":1}]}`，整体替换 |
-| GET | `/world/admin/settings` | 全局设置 `{"version":"0","allowGuests":true,"baseDropMultiplier":1,"initialLevel":0,"squadLevelLimit":20,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[]}` |
-| PUT | `/world/admin/settings` | `{"version":"0","allowGuests":false,"baseDropMultiplier":1,"initialLevel":0,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[{"type":1,"rarity":0,"count":1}]}`。可选的冷却字段及 `areaPerMob`、`areaPerMobOverrides` 可省略以保留当前值。`areaPerMobOverrides` 为 `[{"map":"garden","areaPerMob":1100000}]`，空列表清除地图覆盖；GET 另返回可配置的地图列表 `areaPerMobMaps` |
+| GET | `/world/admin/settings` | 全局设置 `{"version":"0","allowGuests":true,"baseDropMultiplier":1,"initialLevel":0,"dailyLoginStars":0,"squadLevelLimit":20,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[]}` |
+| PUT | `/world/admin/settings` | `{"version":"0","allowGuests":false,"baseDropMultiplier":1,"initialLevel":0,"dailyLoginStars":100,"forgeMinSeconds":3600,"forgeMaxSeconds":1209600,"bugRewardPool":[{"type":1,"rarity":0,"count":1}]}`。可选的冷却字段及 `dailyLoginStars`、`areaPerMob`、`areaPerMobOverrides` 可省略以保留当前值。`areaPerMobOverrides` 为 `[{"map":"garden","areaPerMob":1100000}]`，空列表清除地图覆盖；GET 另返回可配置的地图列表 `areaPerMobMaps` |
 | GET | `/world/unique` | 公开列表，时间戳使用 Unix 毫秒。管理员另可获得每项的 `version` |
 | GET | `/world/mobs` | 公开地图列表，含当前可用的白蚁丘实例 |
 | GET | `/world/mobs/<地图 ID>/map` | 公开底图尺寸、版本和图层资源，金字塔直接返回当前迷宫图层 |

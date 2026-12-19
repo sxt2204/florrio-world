@@ -214,7 +214,7 @@ std::vector<AdminUser> Guests::admin_users() const {
       db_,
       "SELECT g.token,COALESCE(p.name,''),g.created_at,COALESCE(w.map_id,''),"
       "COALESCE(c.id,''),COALESCE(c.name,''),COALESCE(c.tag,''),p.experience,p.version,g.is_admin,"
-      "COALESCE(b.ban_until,0),COALESCE(b.version,0) "
+      "COALESCE(b.ban_until,0),COALESCE(b.version,0),p.stars "
       "FROM guests g JOIN profiles p ON p.account=g.token "
       "LEFT JOIN world_progress w ON w.account=g.token "
       "LEFT JOIN guild_members m ON m.account=g.token "
@@ -229,7 +229,8 @@ std::vector<AdminUser> Guests::admin_users() const {
                      static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 8)),
                      sqlite3_column_int(query.value, 9) != 0,
                      sqlite3_column_int64(query.value, 10),
-                     static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 11))});
+                     static_cast<std::uint64_t>(sqlite3_column_int64(query.value, 11)),
+                     static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 12))});
   }
   return users;
 }
@@ -286,7 +287,7 @@ StarterGrant Guests::starter_grant() const {
 WorldSettings Guests::world_settings(bool include_lists) const {
   std::lock_guard lock(mutex_);
   Statement query(db_, "SELECT version,allow_guests,base_drop_multiplier,squad_level_limit,"
-                       "initial_level,forge_min_seconds,forge_max_seconds,super_spawn_cooldown_seconds,area_per_mob "
+                       "initial_level,forge_min_seconds,forge_max_seconds,super_spawn_cooldown_seconds,area_per_mob,daily_login_stars "
                        "FROM world_settings WHERE id=1");
   if (query.step() != SQLITE_ROW) {
     throw std::runtime_error("Missing world settings");
@@ -299,7 +300,8 @@ WorldSettings Guests::world_settings(bool include_lists) const {
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 4)),
                        {sqlite3_column_int64(query.value, 5), sqlite3_column_int64(query.value, 6)},
                        static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 7)), {},
-                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 8)), {}};
+                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 8)), {},
+                       static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 9))};
   if (include_lists) {
     Statement areas(db_, "SELECT map_id,area_per_mob FROM spawn_area_overrides");
     while (areas.step() == SQLITE_ROW) {
@@ -334,7 +336,8 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
                                   super_spawn_cooldowns,
                               std::optional<std::int64_t> area_per_mob,
                               const std::optional<std::map<std::string, std::uint32_t>>&
-                                  area_per_mob_overrides) {
+                                  area_per_mob_overrides,
+                              std::optional<std::int64_t> daily_login_stars) {
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   if (!administrator(db_, actor)) {
@@ -343,6 +346,10 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
   if (base_drop_multiplier < 1 ||
       base_drop_multiplier > std::numeric_limits<std::uint32_t>::max()) {
     return {false, "invalid-drop-multiplier"};
+  }
+  if (daily_login_stars && (*daily_login_stars < 0 ||
+                           *daily_login_stars > std::numeric_limits<std::uint32_t>::max())) {
+    return {false, "invalid-daily-login-stars"};
   }
   if (squad_level_limit &&
       (*squad_level_limit < 0 ||
@@ -386,13 +393,15 @@ Guests::admin_update_settings(const std::string& actor, std::uint64_t version, b
       "forge_max_seconds=CASE WHEN ?7<0 THEN forge_max_seconds ELSE ?7 END,"
       "super_spawn_cooldown_seconds=CASE WHEN ?8<0 THEN super_spawn_cooldown_seconds ELSE ?8 END,"
       "area_per_mob=CASE WHEN ?9<0 THEN area_per_mob ELSE ?9 END,"
+      "daily_login_stars=CASE WHEN ?10<0 THEN daily_login_stars ELSE ?10 END,"
       "version=version+1 WHERE id=1 "
       "AND version=?3 AND version<9223372036854775807",
       allow_guests, base_drop_multiplier, static_cast<std::int64_t>(version),
       squad_level_limit.value_or(-1), initial_level.value_or(-1),
       forge_cooldown ? forge_cooldown->min_seconds : -1,
       forge_cooldown ? forge_cooldown->max_seconds : -1,
-      super_spawn_cooldown_seconds.value_or(-1), area_per_mob.value_or(-1));
+      super_spawn_cooldown_seconds.value_or(-1), area_per_mob.value_or(-1),
+      daily_login_stars.value_or(-1));
   if (sqlite3_changes(db_) != 1) {
     return {false, "version-conflict"};
   }
@@ -489,7 +498,8 @@ AdminResult Guests::admin_update_starter(const std::string& actor, std::uint64_t
 AdminResult Guests::admin_update_user(const std::string& actor, const std::string& account,
                                       std::uint64_t version,
                                       const std::vector<InventoryEntry>& inventory,
-                                      std::optional<std::uint32_t> level) {
+                                      std::optional<std::uint32_t> level,
+                                      std::optional<std::uint32_t> stars) {
   if (!valid_admin_inventory(inventory) ||
       (level && (*level < 1 || *level > core::level_experience_thresholds.size()))) {
     return {false, "invalid-profile"};
@@ -525,9 +535,11 @@ AdminResult Guests::admin_update_user(const std::string& actor, const std::strin
   }
   remap_equipment(db_, account, old_slots, new_slots, InventoryCheck::required);
   // Saving inventory alone preserves progress within the current level.
-  run(db_, "UPDATE profiles SET version=version+1,experience=?2 WHERE account=?1", account,
+  run(db_, "UPDATE profiles SET version=version+1,experience=?2,"
+           "stars=CASE WHEN ?3<0 THEN stars ELSE ?3 END WHERE account=?1", account,
       level && *level != previous_level ? core::level_experience_thresholds.at(*level - 1)
-                                        : sqlite3_column_int64(profile.value, 1));
+                                        : sqlite3_column_int64(profile.value, 1),
+      stars ? static_cast<std::int64_t>(*stars) : -1);
   transaction.commit();
   return {true, {}};
 }

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -451,6 +452,21 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
         petal.rarities[identity.kind] = std::move(parsed);
       }
     }
+    core::ShopPetalRules shop;
+    shop.magic = petal.magic;
+    bool shoppable{};
+    constexpr std::array<double, 4> shop_prices{20, 400, 12000, 600000};
+    for (int tier = 0; tier <= 7; ++tier) {
+      const auto& row = petal.rarities[static_cast<Rarity>(tier)];
+      if (row && row->has_shoppable) shoppable = row->shoppable;
+      if (tier < 4 || !row || !shoppable) continue;
+      const auto slot = static_cast<std::size_t>(tier - 4);
+      const auto price = std::floor(shop_prices[slot] * petal.premium_price.value_or(1));
+      if (price > 0 && price <= std::numeric_limits<std::uint32_t>::max()) {
+        shop.prices[slot] = static_cast<std::uint32_t>(price);
+      }
+    }
+    result.shop_rules_.emplace(client_petal(petal.kind), shop);
     auto& index = result.petal_by_kind_[static_cast<std::size_t>(petal.kind)];
     if (index) {
       throw core::JsonError("Duplicate catalog petal identity");

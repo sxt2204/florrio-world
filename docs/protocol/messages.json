@@ -12,7 +12,8 @@
     "transport": "reference/52618cae/evidence/protocol/transport-profile-facts.json",
     "sparseFields": "reference/52618cae/evidence/entity/projection-fields.json",
     "codecFixture": "docs/protocol/fixtures/codec-original.json",
-    "migrationReport": "reports/client-update-52618cae.json"
+    "migrationReport": "reports/client-update-52618cae.json",
+    "shop": "docs/protocol/shop-52618cae.json"
   },
   "types": {
     "varuint": "Unsigned base128, at most five bytes/32bits in application fields.",
@@ -43,6 +44,7 @@
     "talents": 1,
     "gallery": 2,
     "visited_maps": 6,
+    "locked_shop": 10,
     "tag_xor": 1,
     "tag_end": 1,
     "inventory_count": 1190,
@@ -88,6 +90,20 @@
       ],
       "direction": "C->S",
       "reader": "original writer sites in client-command-candidates.json"
+    },
+    {
+      "name": "buy_shop_petal",
+      "command": 99,
+      "payload": ["descriptor", "varuint"],
+      "direction": "C->S",
+      "reader": "original f3779; docs/protocol/shop-52618cae.json"
+    },
+    {
+      "name": "lock_shop",
+      "command": 44,
+      "payload": ["B"],
+      "direction": "C->S",
+      "reader": "original f3742; docs/protocol/shop-52618cae.json"
     },
     {
       "name": "select_loadout",

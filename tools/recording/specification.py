@@ -15,7 +15,7 @@ WIRE_TYPES = frozenset({
     'indexed_strings100', 'indexed_u32_100', 'indexed_u8_100', 'indexed_varuint100',
     'indexed_strings4', 'indexed_u32_4', 'indexed_u8_4',
     'optional_string', 'optional_string_pair',
-    'assembler_offer', 'indexed_u64_119',
+    'assembler_offer', 'indexed_u64_119', 'shop_offers',
 })
 GEOMETRY_TYPES = {'radius_flags': 'B', 'radius': 'f', 'parent': 'I',
                   'x': 'f', 'y': 'f', 'angle': 'H'}

@@ -3,6 +3,7 @@
 #include <sqlite3.h>
 
 #include "core/talents.hpp"
+#include "core/shop_rules.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -61,6 +62,22 @@ struct InventoryEntry {
   std::int64_t count{};
 };
 
+struct ShopOffer {
+  std::uint32_t type{};
+  int rarity{};
+  std::uint8_t discount{};
+  bool operator==(const ShopOffer&) const = default;
+};
+
+struct ShopState {
+  static constexpr std::int64_t rotation_seconds = 20 * 3600;
+  std::int64_t rotation{};
+  bool locked{};
+  std::vector<ShopOffer> offers;
+};
+
+[[nodiscard]] std::uint32_t shop_price(const ShopOffer& offer, const core::ShopRules& rules);
+
 struct AdminUser {
   std::string account, name, created_at, map_id, guild_id, guild_name, guild_tag;
   std::int64_t experience{};
@@ -68,6 +85,7 @@ struct AdminUser {
   bool administrator{};
   std::int64_t ban_until{};
   std::uint64_t ban_version{};
+  std::uint32_t stars{};
 };
 
 struct StarterGrant {
@@ -91,6 +109,7 @@ struct WorldSettings {
   std::map<std::uint32_t, std::uint32_t> super_spawn_cooldowns;
   std::uint32_t area_per_mob{1'000'000};
   std::map<std::string, std::uint32_t> area_per_mob_overrides;
+  std::uint32_t daily_login_stars{};
 };
 
 struct AdminResult {
@@ -288,6 +307,14 @@ class Guests {
   // Returns null for a private memory database. The owner must outlive the writer.
   std::unique_ptr<Guests> open_reward_writer();
   Guest identify(const std::string& token);
+  [[nodiscard]] std::uint32_t stars(const std::string& token) const;
+  // The date is computed with a fixed UTC+8 offset, independently of host TZ.
+  bool claim_daily_stars(const std::string& token, double now);
+  [[nodiscard]] ShopState shop(const std::string& token, const core::ShopRules& rules, double now);
+  EconomyResult lock_shop(const std::string& token, const std::string& key, bool locked,
+                          const core::ShopRules& rules, double now);
+  EconomyResult buy_shop_petal(const std::string& token, const std::string& key,
+                               const ShopOffer& offer, const core::ShopRules& rules, double now);
   AccountResult register_account(const std::string& name, const std::string& password);
   AccountResult reset_password(const std::string& token, const std::string& password,
                                const std::string& name = {});
@@ -316,7 +343,8 @@ class Guests {
   }
   AdminResult admin_update_user(const std::string& actor, const std::string& account,
                                 std::uint64_t version, const std::vector<InventoryEntry>& inventory,
-                                std::optional<std::uint32_t> level);
+                                std::optional<std::uint32_t> level,
+                                std::optional<std::uint32_t> stars = std::nullopt);
   AdminResult admin_update_starter(const std::string& actor, std::uint64_t version,
                                    const std::vector<InventoryEntry>& inventory);
   AdminResult admin_update_settings(
@@ -329,7 +357,8 @@ class Guests {
       std::optional<std::int64_t> super_spawn_cooldown_seconds = std::nullopt,
       const std::optional<std::map<std::uint32_t, std::uint32_t>>& super_spawn_cooldowns = std::nullopt,
       std::optional<std::int64_t> area_per_mob = std::nullopt,
-      const std::optional<std::map<std::string, std::uint32_t>>& area_per_mob_overrides = std::nullopt);
+      const std::optional<std::map<std::string, std::uint32_t>>& area_per_mob_overrides = std::nullopt,
+      std::optional<std::int64_t> daily_login_stars = std::nullopt);
   [[nodiscard]] std::vector<PublicUnique> public_uniques() const;
   AdminResult admin_update_unique(const std::string& actor, std::int64_t type,
                                   std::uint64_t forge_count, std::int64_t ready_at_ms,

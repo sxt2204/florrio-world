@@ -42,6 +42,13 @@ Bytes world_clock_record() {
                      .count()));
 }
 
+void append_shop_projection(LogicalSession& state, std::vector<Bytes>& records, bool force) {
+  if (state.shop_projection && (force || state.last_shop_projection != state.shop_projection)) {
+    records.push_back(*state.shop_projection);
+    state.last_shop_projection = state.shop_projection;
+  }
+}
+
 void append_pyramid_map_command(LogicalSession& state, std::vector<Bytes>& commands, bool force) {
   if (!state.world || state.world->map().map_id() != "pyramid") {
     state.pyramid_map_key.reset();
@@ -101,7 +108,7 @@ std::vector<Bytes> spawned_world_records(const LogicalSession& state) {
 
 std::vector<Bytes> start_page_records(LogicalSession& state) {
   state.social_projection.erase(13);
-  return {
+  std::vector<Bytes> records{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
           region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1,
@@ -110,6 +117,8 @@ std::vector<Bytes> start_page_records(LogicalSession& state) {
       wire::camera_delta(view_handle, state.entity_x, state.entity_y),
       wire::view_delta(view_handle, 0, ready_view_flags),
   };
+  append_shop_projection(state, records, true);
+  return records;
 }
 
 std::vector<Bytes> current_world_records(LogicalSession& state) {
@@ -120,13 +129,14 @@ std::vector<Bytes> current_world_records(LogicalSession& state) {
   if (!state.playing) {
     return start_page_records(state);
   }
-  const std::vector<Bytes> region{
+  std::vector<Bytes> region{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(
           region_handle, state.world ? wire::map_resource_kind(state.world->map().map_id()) : 1,
           map_seed(state.world)),
       world_clock_record(),
   };
+  append_shop_projection(state, region, true);
   if (state.projection_phase == static_cast<std::uint8_t>(ProjectionStep::deleted)) {
     // A spawned session whose fixture deleted its player still keeps the
     // in-game view gate; it must not fall back to the start page.
@@ -174,6 +184,7 @@ void clear_entity_cache(LogicalSession& state) {
   state.pyramid_map_key.reset();
   state.last_npc_interaction.clear();
   state.last_unique_cooldowns.reset();
+  state.last_shop_projection.reset();
 }
 
 void collect_region_deletions(LogicalSession& state, std::vector<std::uint32_t>& deleted) {
@@ -335,13 +346,15 @@ std::uint8_t mob_render_layer(world::Mob kind) {
   }
 }
 
-std::vector<Bytes> world_region_records(const LogicalSession& state) {
-  return {
+std::vector<Bytes> world_region_records(LogicalSession& state) {
+  std::vector<Bytes> records{
       wire::full_transform_entity({region_handle, 0, 0, 25, 0, "", 0}),
       wire::map_region_delta(region_handle, wire::map_resource_kind(state.world->map().map_id()),
                              map_seed(state.world)),
       world_clock_record(),
   };
+  append_shop_projection(state, records, true);
+  return records;
 }
 
 void append_map_portals(LogicalSession& state, std::vector<Bytes>& records) {

@@ -5,6 +5,7 @@
 #include "wire/protocol.hpp"
 #include "wire/player_settings.hpp"
 #include "wire/requests.hpp"
+#include "shop_reader.hpp"
 #include <sqlite3.h>
 
 #include <chrono>
@@ -405,7 +406,7 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
     result.support_pin = body.cstring(96);
     result.nickname = body.cstring(96);
     require(body.u8() == 0, "Unexpected optional profile header");
-    (void)body.varint64();
+    result.stars = body.varint64();
     result.experience = body.varint64();
     for (auto& count : result.inventory) count = body.varuint();
     const auto progress = body.take(result.progress.size());
@@ -450,6 +451,8 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
           else
             result.oracle_used_at = timestamp;
         }
+      } else if (tag == wire::protocol::profile::locked_shop) {
+        result.locked_shop = florr::test::read_locked_shop(extension);
       } else if (tag == wire::protocol::profile::bonus_activated_at) {
         if (extension.u8()) {
           result.bonus_activated_at = extension.f64();
@@ -1038,7 +1041,11 @@ struct RetainedWorld {
             break;
           case entity_field::monotonic_milliseconds:
           case entity_field::unix_seconds:
+          case entity_field::shop_next_rotation:
             require(reader.f64() > 0, "Recovery lost the native world-time singleton");
+            break;
+          case entity_field::shop_offers:
+            (void)florr::test::read_shop_offers(reader);
             break;
           case entity_field::map_resource:
             map_id = reader.varuint();

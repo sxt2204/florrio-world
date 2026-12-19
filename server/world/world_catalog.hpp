@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/shop_rules.hpp"
 #include "world/behavior_types.hpp"
 #include "world/catalog_types.hpp"
 
@@ -137,6 +138,7 @@ class WorldCatalog {
   [[nodiscard]] std::size_t defined_petal_behaviors() const;
 
   [[nodiscard]] const std::vector<Petal>& starting_petals() const { return starting_petals_; }
+  [[nodiscard]] const core::ShopRules& shop_rules() const { return shop_rules_; }
 
  private:
   void load_behaviors(const std::filesystem::path& path);
@@ -151,6 +153,7 @@ class WorldCatalog {
   std::vector<PetalBehavior> petal_behaviors_;
   std::vector<MobBehavior> mob_behaviors_;
   std::vector<Petal> starting_petals_;
+  core::ShopRules shop_rules_;
 };
 
 }  // namespace florr::world

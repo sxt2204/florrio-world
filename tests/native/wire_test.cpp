@@ -770,8 +770,11 @@ void updated_identity_layout() {
               body.varuint() == ((protocol::profile::oracle_used_at -
                                  protocol::profile::trader_used_at) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.u8() == 0 &&
-              body.varuint() == ((protocol::profile::bonus_activated_at -
+              body.varuint() == ((protocol::profile::locked_shop -
                                  protocol::profile::oracle_used_at) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.varuint() == 0 &&
+              body.varuint() == ((protocol::profile::bonus_activated_at -
+                                 protocol::profile::locked_shop) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.u8() == 0 &&
               body.varuint() == ((protocol::profile::bonus_streak -
                                  protocol::profile::bonus_activated_at) ^ protocol::tags::xor_mask) &&

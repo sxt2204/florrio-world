@@ -228,6 +228,30 @@ if(BUILD_TESTING)
   target_link_libraries(world_npc_store_test PRIVATE world_server)
   add_test(NAME world_npc_store COMMAND world_npc_store_test)
 
+  add_executable(world_shop_test tests/native/shop_test.cpp)
+  target_link_libraries(world_shop_test PRIVATE world_server)
+  target_compile_definitions(
+    world_shop_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_shop COMMAND world_shop_test)
+
+  add_executable(world_shop_session_test tests/native/shop_session_test.cpp)
+  target_link_libraries(world_shop_session_test PRIVATE world_server)
+  target_compile_definitions(
+    world_shop_session_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_shop_session COMMAND world_shop_session_test)
+
+  add_executable(world_shop_wire_test tests/native/shop_wire_test.cpp)
+  target_link_libraries(world_shop_wire_test PRIVATE world_core)
+  add_test(NAME world_shop_wire COMMAND world_shop_wire_test)
+  if(WORLD_NODE_EXECUTABLE)
+    add_test(NAME world_shop_native_protocol
+      COMMAND "${WORLD_NODE_EXECUTABLE}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/tools/client/shop-protocol-probe.mjs"
+              --writer-fixtures $<TARGET_FILE:world_shop_wire_test>)
+  endif()
+
   add_executable(world_npc_session_test tests/native/npc_session_test.cpp)
   target_link_libraries(world_npc_session_test PRIVATE world_server)
   target_compile_definitions(

@@ -301,12 +301,19 @@ try {
   }
 
   await adminPage.locator('#level').fill('5');
+  assert.equal(await adminPage.locator('#stars').inputValue(), '0');
+  await adminPage.locator('#stars').fill('12345');
   await editCount('user', 0, 2);
   await editCount('user', 1, 7);
   assert.equal(await adminPage.locator('#user-inventory select').count(), 0);
   assert.equal(await adminPage.locator('#user-inventory .inventory-row').nth(1).locator('.game-icon-count').innerText(), '\u00d77');
   await adminPage.locator('#save-user').click();
   await adminPage.getByText('已保存，在线玩家已同步。', { exact: true }).waitFor();
+  assert.equal(await adminPage.locator('#stars').inputValue(), '12345');
+  assert.equal(
+    withDatabase((db) => db.prepare('SELECT stars FROM profiles WHERE account=?').get(player.token).stars),
+    12345,
+  );
   await until(
     () => readNativeUi(observed.page),
     (labels) => labels.some((label) => label.text === 'Lvl 5'),
@@ -320,10 +327,11 @@ try {
   );
   await observed.page.screenshot({ path: path.join(output, 'native-level-updated.png') });
   checks.push(
-    'admin form updates inventory, removes surplus equipment and updates native level without reconnecting',
+    'admin form updates Stars and inventory, removes surplus equipment and updates native level without reconnecting',
   );
 
   await editCount('user', 1, 8);
+  await adminPage.locator('#stars').fill('77');
   withDatabase((db) =>
     db.prepare('UPDATE profiles SET version=version+1 WHERE account=?').run(player.token),
   );
@@ -332,6 +340,11 @@ try {
   assert.equal(
     await inventoryCount('user', 1),
     '8',
+  );
+  assert.equal(await adminPage.locator('#stars').inputValue(), '77');
+  assert.equal(
+    withDatabase((db) => db.prepare('SELECT stars FROM profiles WHERE account=?').get(player.token).stars),
+    12345,
   );
   assert.equal(
     withDatabase(
@@ -348,7 +361,8 @@ try {
     (value) => value === '7',
     'Reload conflict',
   );
-  checks.push('version conflict preserves draft and leaves stored inventory untouched');
+  assert.equal(await adminPage.locator('#stars').inputValue(), '12345');
+  checks.push('version conflict preserves Stars and inventory drafts and leaves stored values untouched');
 
   for (const width of [1280, 390, 360]) {
     await adminPage.setViewportSize({ width, height: 900 });
@@ -358,11 +372,19 @@ try {
   await adminPage.locator('#settings-tab').click();
   await adminPage.locator('#settings-fields:not([disabled])').waitFor();
   const initialLevel = adminPage.locator('#initial-level');
+  const dailyLoginStars = adminPage.locator('#daily-login-stars');
   assert.equal(await initialLevel.inputValue(), '0');
+  assert.equal(await dailyLoginStars.inputValue(), '0');
   await initialLevel.fill('2');
+  await dailyLoginStars.fill('250');
   await adminPage.locator('#save-settings').click();
   await adminPage.getByText('全局设置已保存。', { exact: true }).waitFor();
   assert.equal(await initialLevel.inputValue(), '2');
+  assert.equal(await dailyLoginStars.inputValue(), '250');
+  assert.equal(
+    withDatabase((db) => db.prepare('SELECT daily_login_stars AS amount FROM world_settings WHERE id=1').get().amount),
+    250,
+  );
   await adminPage.locator('#starter-inventory .inventory-row').nth(1).waitFor();
   await editCount('starter', 1, 4);
   await adminPage.locator('#save-starter').click();

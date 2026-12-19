@@ -216,7 +216,7 @@ Result Session::identify(const Bytes& frame) {
   }
   std::vector<wire::ReliableCommand> commands{
       {1, wire::identity_command(state_->identity)},
-      {2, wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
+      {2, wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds()))},
       {++state_->reliable_sequence,
        wire::Writer{}.varuint(server_command::initialize).varuint(0).bytes},
       {++state_->reliable_sequence,

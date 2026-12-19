@@ -5,12 +5,14 @@
 #include "store/sqlite.hpp"
 #include "core/level_stats.hpp"
 #include "core/npc_rules.hpp"
+#include "core/rng.hpp"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <limits>
 #include <map>
+#include <random>
 #include <set>
 
 namespace florr::store {
@@ -146,6 +148,67 @@ bool inventory_can_add(sqlite3* db, const std::string& token, std::uint32_t type
 std::string equipment_fingerprint(const EquipmentEntry& item) {
   return ":" + std::to_string(item.slot) + "," + std::to_string(item.type) + "," +
          std::to_string(item.rarity);
+}
+std::optional<std::int64_t> current_shop_rotation(sqlite3* db) {
+  Statement query(db, "SELECT rotation FROM shop_rotation WHERE id=1");
+  if (query.step() != SQLITE_ROW) return std::nullopt;
+  return sqlite3_column_int64(query.value, 0);
+}
+
+// Caller holds a write transaction. Recheck after acquiring SQLite's writer
+// lock so simultaneous logins cannot generate different shops for one period.
+void ensure_shop(sqlite3* db, const core::ShopRules& rules, double now) {
+  const auto rotation = static_cast<std::int64_t>(now) / ShopState::rotation_seconds;
+  const auto previous = current_shop_rotation(db);
+  if (previous && *previous >= rotation) return;
+  std::mt19937_64 random(core::random_seed());
+  std::vector<ShopOffer> offers;
+  constexpr std::array<int, 4> counts{2, 3, 3, 2};
+  for (int rarity = 4; rarity <= 7; ++rarity) {
+    const auto tier = static_cast<std::size_t>(rarity - 4);
+    std::vector<std::uint32_t> candidates;
+    for (const auto& [type, petal] : rules) {
+      if (petal.prices[tier]) candidates.push_back(type);
+    }
+    const auto count = counts[tier];
+    if (candidates.size() < static_cast<std::size_t>(count)) {
+      throw std::runtime_error("Not enough shoppable petals for shop rotation");
+    }
+    std::shuffle(candidates.begin(), candidates.end(), random);
+    for (int slot = 0; slot < count; ++slot) {
+      // LOCAL-CHOICE: occasional native discounts. Official discount odds are
+      // not exposed by the client: 90% full, 5% -10%, 4% -20%, 1% -50%.
+      const auto roll = std::uniform_int_distribution<int>(0, 99)(random);
+      const auto discount = static_cast<std::uint8_t>(roll < 90 ? 0 : roll < 95 ? 1 : roll < 99 ? 2 : 3);
+      offers.push_back({candidates[static_cast<std::size_t>(slot)], rarity, discount});
+    }
+  }
+  execute(db, "DELETE FROM shop_offers");
+  for (std::size_t slot = 0; slot < offers.size(); ++slot) {
+    const auto& offer = offers[slot];
+    run(db, "INSERT INTO shop_offers(slot,type,rarity,discount) VALUES(?1,?2,?3,?4)",
+        slot, offer.type, offer.rarity, offer.discount);
+  }
+  run(db, "INSERT INTO shop_rotation(id,rotation) VALUES(1,?1) "
+          "ON CONFLICT(id) DO UPDATE SET rotation=excluded.rotation", rotation);
+}
+
+ShopState read_shop(sqlite3* db, const std::string& token) {
+  ShopState result;
+  result.rotation = current_shop_rotation(db).value_or(0);
+  Statement locked(db, "SELECT rotation FROM locked_shops WHERE account=?1", token);
+  result.locked = locked.step() == SQLITE_ROW;
+  if (result.locked) result.rotation = sqlite3_column_int64(locked.value, 0);
+  Statement offers(db, result.locked
+      ? "SELECT type,rarity,discount FROM locked_shop_offers WHERE account=?1 ORDER BY slot"
+      : "SELECT type,rarity,discount FROM shop_offers ORDER BY slot");
+  if (result.locked) offers.bind(1, token);
+  while (offers.step() == SQLITE_ROW) {
+    result.offers.push_back({static_cast<std::uint32_t>(sqlite3_column_int64(offers.value, 0)),
+                            sqlite3_column_int(offers.value, 1),
+                            static_cast<std::uint8_t>(sqlite3_column_int(offers.value, 2))});
+  }
+  return result;
 }
 }  // namespace
 std::vector<EquipmentEntry> Guests::equipment(const std::string& token) const {
@@ -439,6 +502,117 @@ std::uint32_t Bonus::multiplier(double now) const {
 Bonus Guests::bonus(const std::string& token) const {
   std::lock_guard lock(mutex_);
   return read_bonus(db_, token);
+}
+
+std::uint32_t Guests::stars(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT stars FROM profiles WHERE account=?1", token);
+  return query.step() == SQLITE_ROW
+             ? static_cast<std::uint32_t>(sqlite3_column_int64(query.value, 0)) : 0;
+}
+
+std::uint32_t shop_price(const ShopOffer& offer, const core::ShopRules& rules) {
+  if (offer.rarity < 4 || offer.rarity > 7 || offer.discount > 3) return 0;
+  const auto petal = rules.find(offer.type);
+  if (petal == rules.end()) return 0;
+  const auto base = static_cast<std::uint64_t>(
+      petal->second.prices[static_cast<std::size_t>(offer.rarity - 4)]);
+  switch (offer.discount) {
+    case 1: return static_cast<std::uint32_t>(base * 9 / 10);
+    case 2: return static_cast<std::uint32_t>(base * 4 / 5);
+    case 3: return static_cast<std::uint32_t>(base / 2);
+    default: return static_cast<std::uint32_t>(base);
+  }
+}
+
+ShopState Guests::shop(const std::string& token, const core::ShopRules& rules, double now) {
+  if (!std::isfinite(now) || now < 0 || now >= 1e12) throw std::invalid_argument("Invalid shop clock");
+  std::lock_guard lock(mutex_);
+  const auto rotation = current_shop_rotation(db_);
+  if (!rotation || *rotation < static_cast<std::int64_t>(now) / ShopState::rotation_seconds) {
+    Transaction write(db_);
+    ensure_shop(db_, rules, now);
+    write.commit();
+  }
+  Transaction snapshot(db_, Transaction::Mode::read);
+  auto result = read_shop(db_, token);
+  snapshot.commit();
+  return result;
+}
+
+EconomyResult Guests::lock_shop(const std::string& token, const std::string& key, bool locked,
+                                const core::ShopRules& rules, double now) {
+  if (!bounded_text(key, 256) || !std::isfinite(now) || now < 0 || now >= 1e12) {
+    return rejected("invalid-shop-lock");
+  }
+  std::lock_guard lock(mutex_);
+  const std::string fingerprint = std::string("shop-lock/1:") + (locked ? "1" : "0");
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
+  if (const auto replay = write.replay()) return *replay;
+  if (!has_profile(db_, token)) return rejected("unknown-account");
+  ensure_shop(db_, rules, now);
+  if (locked) {
+    run(db_, "INSERT INTO locked_shops(account,rotation) "
+             "SELECT ?1,rotation FROM shop_rotation WHERE id=1 ON CONFLICT DO NOTHING", token);
+    if (sqlite3_changes(db_) != 0) {
+      run(db_, "INSERT INTO locked_shop_offers(account,slot,type,rarity,discount) "
+               "SELECT ?1,slot,type,rarity,discount FROM shop_offers", token);
+    }
+  } else {
+    run(db_, "DELETE FROM locked_shops WHERE account=?1", token);
+  }
+  return write.commit_success();
+}
+
+EconomyResult Guests::buy_shop_petal(const std::string& token, const std::string& key,
+                                     const ShopOffer& offer, const core::ShopRules& rules,
+                                     double now) {
+  const auto price = shop_price(offer, rules);
+  if (!price || !bounded_text(key, 256) || !std::isfinite(now) || now < 0 || now >= 1e12) {
+    return rejected("invalid-shop-purchase");
+  }
+  std::lock_guard lock(mutex_);
+  const std::string fingerprint = "shop-buy/1:" + std::to_string(offer.type) + ":" +
+      std::to_string(offer.rarity) + ":" + std::to_string(offer.discount);
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
+  if (const auto replay = write.replay()) return *replay;
+  if (!has_profile(db_, token)) return rejected("unknown-account");
+  ensure_shop(db_, rules, now);
+  const auto current = read_shop(db_, token);
+  if (std::find(current.offers.begin(), current.offers.end(), offer) == current.offers.end()) {
+    return rejected("stale-shop-offer");
+  }
+  if (rules.at(offer.type).magic) {
+    Statement mana(db_, "SELECT 1 FROM inventory WHERE account=?1 AND type=81 AND count>0 LIMIT 1", token);
+    if (mana.step() != SQLITE_ROW) return rejected("mana-orb-required");
+  }
+  const auto owned_count = owned(db_, token, offer.type, offer.rarity);
+  if (owned_count >= std::numeric_limits<std::uint32_t>::max()) return rejected("inventory-overflow");
+  run(db_, "UPDATE profiles SET stars=stars-?2 WHERE account=?1 AND stars>=?2", token, price);
+  if (sqlite3_changes(db_) != 1) return rejected("insufficient-stars");
+  set_balance(db_, token, offer.type, offer.rarity, owned_count + 1);
+  EconomyResult result;
+  result.success = true;
+  result.produced = 1;
+  result.consumed = price;
+  return write.commit(result);
+}
+
+bool Guests::claim_daily_stars(const std::string& token, double now) {
+  if (!std::isfinite(now) || now < 0 || now >= 1e12) return false;
+  const auto day = static_cast<std::int64_t>(std::floor((now + 8 * 3600) / 86400));
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  // The conditional write also arbitrates independent SQLite connections. Never
+  // move the claim date backwards when the wall clock is corrected.
+  run(db_, "UPDATE profiles SET stars=MIN(4294967295,stars+"
+           "(SELECT daily_login_stars FROM world_settings WHERE id=1)),"
+           "last_stars_day=?2,version=version+(stars<4294967295 AND "
+           "(SELECT daily_login_stars FROM world_settings WHERE id=1)>0) WHERE account=?1 "
+           "AND last_stars_day<?2 AND version<9223372036854775807", token, day);
+  const bool claimed = sqlite3_changes(db_) == 1;
+  transaction.commit();
+  return claimed;
 }
 
 EconomyResult Guests::activate_bonus(const std::string& token, const std::string& key, double now) {

@@ -23,7 +23,7 @@ OPERATION = re.compile(rf"([0-9a-f]{{64}}:[0-9]+|{EPOCH}:sacrifice:[0-9]+)")
 
 def candidates(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if not 6 <= version <= 32:
+    if not 6 <= version <= 34:
         raise ValueError(f"unsupported World schema {version}")
     rules = {"inventory": "count=0"}
     if version >= 12:

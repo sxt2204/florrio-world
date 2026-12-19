@@ -7,6 +7,7 @@
 #include "wire/protocol.hpp"
 #include "wire/player_settings.hpp"
 #include "world/garden_map.hpp"
+#include "shop_reader.hpp"
 
 #include <algorithm>
 #include <array>
@@ -121,7 +122,8 @@ struct Client {
   std::vector<std::uint32_t> deleted;
   std::array<std::uint32_t, 1190> inventory{};
   std::map<std::uint32_t, std::uint32_t> gallery;
-  std::int64_t experience{};
+  std::int64_t experience{}, stars{};
+  std::optional<wire::ShopOffers> locked_shop;
   std::uint16_t visited_main_maps{};
   wire::PlayerSettings settings;
   std::uint64_t profiles{};
@@ -273,6 +275,12 @@ struct Client {
           if (reader.u8()) {
             require(reader.u8() < 20 && reader.varuint() <= 9, "Invalid native Assembler offer");
           }
+          break;
+        case entity_field::shop_offers:
+          (void)florr::test::read_shop_offers(reader);
+          break;
+        case entity_field::shop_next_rotation:
+          require(reader.f64() > 0, "Invalid native shop rotation deadline");
           break;
         case entity_field::unique_cooldowns: {
           std::uint32_t index{};
@@ -558,7 +566,8 @@ struct Client {
             "Profile must expose the public account ID, separate from the guest bearer");
     (void)profile.cstring(96);
     (void)profile.cstring();
-    require(profile.u8() == 0 && profile.varint64() == 0, "Unexpected optional profile fields");
+    require(profile.u8() == 0, "Unexpected optional profile fields");
+    stars = profile.varint64();
     experience = profile.varint64();
     for (auto& count : inventory) {
       count = profile.varuint();
@@ -596,6 +605,8 @@ struct Client {
         if (extension.u8()) {
           (void)extension.f64();
         }
+      } else if (tag == wire::protocol::profile::locked_shop) {
+        locked_shop = florr::test::read_locked_shop(extension);
       } else if (tag == wire::protocol::profile::bonus_activated_at) {
         if (extension.u8()) {
           (void)extension.f64();

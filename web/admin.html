@@ -169,6 +169,10 @@
                         class="muted"
                       ></span>
                     </div>
+                    <div class="level-row">
+                      <label for="stars">Stars</label>
+                      <input id="stars" type="number" min="0" max="4294967295" step="1" required />
+                    </div>
                     <div class="section-heading inventory-heading">
                       <h3>Inventory <span class="muted">含装备</span></h3>
                       <button id="add-user-item" type="button">+ 添加花瓣</button>
@@ -245,6 +249,11 @@
                   aria-describedby="initial-level-description"
                 />
                 <span id="initial-level-description" class="muted">仅新账号生效。0 表示 0 EXP，其他值表示该级经验满。</span>
+              </div>
+              <div class="level-row">
+                <label for="daily-login-stars">每日登录赠送 Stars</label>
+                <input id="daily-login-stars" type="number" min="0" max="4294967295" step="1" value="0" required aria-describedby="daily-login-stars-description" />
+                <span id="daily-login-stars-description" class="muted">按 UTC+8 每天首次登录发放。0 表示不赠送。</span>
               </div>
               <div class="level-row">
                 <label for="base-drop-multiplier">掉落基础倍率</label>

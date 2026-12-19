@@ -309,7 +309,7 @@ void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t ti
   }
   commands.push_back(
       {++state_->reliable_sequence,
-       wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))});
+       wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds()))});
   frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
   state_->sent_profile_version = state_->profile_version;
   state_->ban_profile_pending = false;
@@ -410,7 +410,7 @@ Result Session::resume_world() {
     if (!state_->profile_deliveries.empty()) {
       const std::array<wire::ReliableCommand, 1> profile{{
           {++state_->reliable_sequence,
-           wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_))},
+           wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds()))},
       }};
       replay.insert(replay.begin(), wire::reliable_frame(state_->epoch, profile));
       state_->profile_deliveries.clear();
@@ -475,6 +475,7 @@ Result Session::tick_projection(const store::PublishProfiles& profiles, bool& ne
         wire::camera_delta(view_handle, state_->entity_x, state_->entity_y),
         wire::view_delta(view_handle, 0, ready_view_flags),
     };
+    append_shop_projection(*state_, records);
     std::vector<Bytes> commands;
     if (state_->transfer_pending || state_->start_page_map_pending) {
       // Leaving during departure deletes the retained source region/view too.
@@ -559,6 +560,17 @@ void Sessions::publish(std::span<Publication> batch) {
       if (!session.publishes() || !current(session.state_)) continue;
       session.sync_world();
       session.settle_equipment_slots();
+      auto& state = *session.state_;
+      const auto now = unix_seconds();
+      const auto day = static_cast<std::int64_t>(std::floor((now + 8 * 3600) / 86400));
+      if (day > state.login_stars_day) {
+        guests_.claim_daily_stars(state.identity, now);
+        state.login_stars_day = day;
+      }
+      if (state.world && state.world->catalog()) {
+        refresh_shop_projection(*state.world->catalog());
+        state.shop_projection = shop_projection_;
+      }
       accounts.push_back(session.state_->identity);
     } catch (...) {
       item.error = std::current_exception();
@@ -747,6 +759,10 @@ void Session::finish_tick(Result& result, const store::PublishProfiles& profiles
     ++sent_;
   };
   // Name tags target map-owned flower handles and retire with world records.
+  LogicalSession::PendingProjection shop;
+  append_shop_projection(*state_, shop.records);
+  append(std::move(shop));
+  if (result.close || state_->pending.size() >= 32) return;
   append(sessions_.project_guild_tags(*state_, profiles));
   if (result.close || state_->pending.size() >= 32) {
     return;

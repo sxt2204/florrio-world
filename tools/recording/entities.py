@@ -55,6 +55,9 @@ def read_value(reader, kind):
         return {'type': value, 'rarity': reader.number('B')} if value else {'type': 0}
     if kind == 'pair':
         return [reader.varuint(), reader.varuint()]
+    if kind == 'shop_offers':
+        return [{**read_value(reader, 'descriptor'), 'discount': reader.varuint()}
+                for _ in range(10)]
     if kind == 'assembler_offer':
         present = reader.number('B')
         if present not in (0, 1):

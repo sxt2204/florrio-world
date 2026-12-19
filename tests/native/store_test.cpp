@@ -138,8 +138,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "A restart restores the full inventory without old pickup animations or claims");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 33 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 33 &&
+  require(inspect.scalar("PRAGMA user_version") == 34 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 34 &&
               inspect.scalar(operation_tables) == 0,
           "Pickup claims and notices must stay out of the save");
 }
@@ -157,6 +157,9 @@ void retire_operation_tables(const std::filesystem::path& path) {
   control.execute(legacy_pickups);
   control.execute(
       "PRAGMA foreign_keys=OFF;"
+      "ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;"
+      "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
+      "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
       "ALTER TABLE pickup_outbox ADD COLUMN account TEXT;"
       "ALTER TABLE pickup_outbox ADD COLUMN profile_version INTEGER;"
       "CREATE INDEX pickup_pending_account ON pickup_outbox(account,profile_version) WHERE delivered=0;"
@@ -174,8 +177,8 @@ void retire_operation_tables(const std::filesystem::path& path) {
       "DELETE FROM schema_migrations WHERE version>=31; PRAGMA user_version=30;");
   for (int attempt = 0; attempt < 2; ++attempt) {
     Guests migrated(path);
-    require(control.scalar("PRAGMA user_version") == 33 &&
-                control.scalar("SELECT count(*) FROM schema_migrations") == 33 &&
+    require(control.scalar("PRAGMA user_version") == 34 &&
+                control.scalar("SELECT count(*) FROM schema_migrations") == 34 &&
                 control.scalar(operation_tables) == 0 &&
                 control.scalar("SELECT count(*) FROM pragma_foreign_key_check") == 0,
             "Migration retires all five tables, their indexes and triggers exactly once");
@@ -204,6 +207,9 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
   control.execute("INSERT INTO pickup_operations(account,profile_version) "
                   "SELECT account,version FROM profiles WHERE version=3;"
                   "INSERT INTO pickup_outbox(operation_id) SELECT id FROM pickup_operations;"
+                  "ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;"
+                  "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
+                  "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
                   "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                   "ALTER TABLE world_progress DROP COLUMN selected_map;"
                   "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns;"
@@ -797,6 +803,9 @@ void selected_map_migration(const std::filesystem::path& path) {
   {
     Database old(path);
     old.execute("ALTER TABLE world_progress DROP COLUMN selected_map;"
+                "ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;"
+                "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
+                "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
                 "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                 "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns;"
                 "ALTER TABLE world_settings DROP COLUMN area_per_mob; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
@@ -1025,6 +1034,9 @@ void native_preferences_migration(const std::filesystem::path& path) {
   {
     Database old(path);
     old.execute("DROP TABLE player_setting_fields;"
+                "ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;"
+                "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
+                "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
                 "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                 "ALTER TABLE world_progress DROP COLUMN selected_map;"
                 "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns;"
@@ -1047,7 +1059,7 @@ void native_preferences_migration(const std::filesystem::path& path) {
               migrated.settings(token).hide_other_petals,
           "Schema 22 upgrades preserve old preferences and enable raw native settings");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 33 &&
+  require(inspect.scalar("PRAGMA user_version") == 34 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=23") == 1,
           "Native settings migration commits its version and checksum once");
 }
@@ -1063,6 +1075,9 @@ void visited_maps_migration(const std::filesystem::path& path) {
     Database old(path);
     old.execute(legacy_pickups);
     old.execute(
+        "ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;"
+        "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
+        "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
         "ALTER TABLE profiles DROP COLUMN equipment_slots;"
         "ALTER TABLE world_progress DROP COLUMN selected_map;"
         "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
@@ -1084,7 +1099,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 33 &&
+  require(inspect.scalar("PRAGMA user_version") == 34 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -1212,7 +1227,10 @@ void equipment_slots_migration(const std::filesystem::path& path) {
                 guests.change_equipment(token, "reserve",
                                         equipment_operation::assign_secondary, {{6, 5, 0}}).committed,
             "Cannot prepare pre-layout migration");
-    control.execute("ALTER TABLE profiles DROP COLUMN equipment_slots;"
+    control.execute("ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;"
+                    "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
+                    "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
+                    "ALTER TABLE profiles DROP COLUMN equipment_slots;"
                     "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns;"
                     "ALTER TABLE world_settings DROP COLUMN area_per_mob; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;"
                     "ALTER TABLE world_settings DROP COLUMN forge_max_seconds;"

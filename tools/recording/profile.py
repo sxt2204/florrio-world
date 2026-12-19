@@ -2,8 +2,10 @@
 
 if __package__:
     from .protocol import DecodeError, Reader
+    from .entities import read_value
 else:
     from protocol import DecodeError, Reader
+    from entities import read_value
 
 
 def _signed(value):
@@ -22,6 +24,19 @@ def _gallery(data, expected_species):
     if reader.offset != len(data):
         raise DecodeError(f'gallery has trailing bytes at byte {reader.offset}')
     return counts
+
+
+def _locked_shop(data):
+    reader = Reader(data)
+    variant = reader.varuint()
+    if variant not in (0, 1):
+        raise DecodeError(f'unknown locked-shop variant {variant}')
+    result = {'locked': bool(variant)}
+    if variant:
+        result['offers'] = read_value(reader, 'shop_offers')
+    if reader.offset != len(data):
+        raise DecodeError(f'locked shop has trailing bytes at byte {reader.offset}')
+    return result
 
 
 def read_profile(data, spec):
@@ -43,6 +58,8 @@ def read_profile(data, spec):
             # The optional prefix changes how the following packed flags align.
             raise DecodeError('unreviewed optional profile prefix')
         result['prefixValue'] = _signed(reader.varuint64())
+        if 'locked_shop' in layout:
+            result['stars'] = result['prefixValue']
         result['experience'] = _signed(reader.varuint64())
         result['inventory'] = {str(index): value for index in range(layout['inventory_count'])
                                if (value := reader.varuint())}
@@ -68,6 +85,11 @@ def read_profile(data, spec):
                     row.update(name='gallery', value=_gallery(payload, layout['gallery_species']))
                 except DecodeError as error:
                     row.update(name='gallery', error=str(error))
+            elif extension == layout.get('locked_shop'):
+                try:
+                    row.update(name='locked_shop', value=_locked_shop(payload))
+                except DecodeError as error:
+                    row.update(name='locked_shop', error=str(error))
             result['extensions'].append(row)
         result['complete'] = reader.offset == len(data)
     except DecodeError as error:

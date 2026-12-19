@@ -60,6 +60,10 @@ test('public bug reports, authenticated authorship, admin moderation and durable
     // Reconstruct the previous production schema to exercise the real upgrade.
     db((connection) => connection.exec(
       legacyPickups +
+      'ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;' +
+      'ALTER TABLE world_settings DROP COLUMN daily_login_stars;' +
+      'DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;' +
+      'DROP TABLE spawn_area_overrides; ALTER TABLE world_settings DROP COLUMN area_per_mob;' +
       'ALTER TABLE profiles DROP COLUMN equipment_slots;' +
       'ALTER TABLE world_progress DROP COLUMN selected_map;' +
       'DROP TABLE super_spawn_cooldowns; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;' +
@@ -72,7 +76,7 @@ test('public bug reports, authenticated authorship, admin moderation and durable
       'DROP TABLE bug_reports; DELETE FROM schema_migrations WHERE version>=19; PRAGMA user_version=18',
     ));
     host = await startWorldHost({ database });
-    assert.equal(db((connection) => connection.prepare('PRAGMA user_version').get().user_version), 31);
+    assert.equal(db((connection) => connection.prepare('PRAGMA user_version').get().user_version), 34);
     assert.deepEqual(await listing(), { bugs: [], nextBefore: null });
     for (const route of [
       'report-bug', 'report-bug/', 'report-bug.html', 'report-bug.js', 'report-bug.css',
@@ -246,6 +250,10 @@ test('all users reply; admin rewards are random, atomic, once-only and durable',
     await host.close();
     db((connection) => connection.exec(
       legacyPickups +
+      'ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;' +
+      'ALTER TABLE world_settings DROP COLUMN daily_login_stars;' +
+      'DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;' +
+      'DROP TABLE spawn_area_overrides; ALTER TABLE world_settings DROP COLUMN area_per_mob;' +
       'ALTER TABLE profiles DROP COLUMN equipment_slots;' +
       'ALTER TABLE world_progress DROP COLUMN selected_map;' +
       'DROP TABLE super_spawn_cooldowns; ALTER TABLE world_settings DROP COLUMN super_spawn_cooldown_seconds;' +
@@ -258,7 +266,7 @@ test('all users reply; admin rewards are random, atomic, once-only and durable',
       'DELETE FROM schema_migrations WHERE version>=20; PRAGMA user_version=19',
     ));
     host = await startWorldHost({ database });
-    assert.equal(scalar('PRAGMA user_version'), 31);
+    assert.equal(scalar('PRAGMA user_version'), 34);
     assert.equal((await list())[0].id, id);
     assert.equal((await list())[0].replyCount, 0);
     assert.equal((await list())[0].reward, null);

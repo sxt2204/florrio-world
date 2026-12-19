@@ -115,6 +115,8 @@ struct LogicalSession {
   bool ban_applied{};
   Bytes last_npc_interaction;
   std::shared_ptr<const Bytes> unique_cooldowns, last_unique_cooldowns;
+  std::shared_ptr<const Bytes> shop_projection, last_shop_projection;
+  std::int64_t login_stars_day{-1};
   std::map<core::EntityId, std::uint32_t> wire_handles;
   wire::Equipment equipment{};
   bool deferred_equipment_resize{};
@@ -279,6 +281,7 @@ class Sessions {
   void refresh_admin_profile(const std::string& identity);
   void refresh_admin_ban(const std::string& identity);
   void invalidate_forge_projection() { forge_projection_dirty_ = true; }
+  void refresh_shop_projection(const world::WorldCatalog& catalog);
   [[nodiscard]] double unix_seconds() const {
     const core::SystemWallClock system;
     return static_cast<double>((clock_ ? clock_ : &system)->unix_milliseconds()) / 1000;
@@ -303,6 +306,8 @@ class Sessions {
   const core::WallClock* clock_{};
   std::mt19937_64 npc_random_{std::random_device{}()};
   std::shared_ptr<const Bytes> forge_projection_;
+  std::shared_ptr<const Bytes> shop_projection_;
+  std::int64_t shop_rotation_{-1};
   std::vector<std::uint32_t> forged_unique_types_;
   bool forge_projection_dirty_{true};
   std::map<std::string, std::shared_ptr<LogicalSession>> sessions_;

@@ -3,6 +3,7 @@
 #include "reader.hpp"
 #include "protocol.hpp"
 #include "reliable.hpp"
+#include "shop.hpp"
 #include "writer.hpp"
 
 #include <array>
@@ -63,6 +64,7 @@ struct GuestProfile {
   std::string nickname;
   std::optional<std::int64_t> ban_until;
   std::int64_t experience{};
+  std::int64_t stars{};
   std::array<std::uint32_t, protocol::profile::inventory_count> inventory{};
   std::array<std::uint8_t, protocol::profile::progress_bytes> progress{};
   std::array<std::uint8_t, protocol::profile::talent_bytes> talents{};
@@ -72,6 +74,7 @@ struct GuestProfile {
   bool has_passkey{};
   std::optional<double> trader_used_at;
   std::optional<double> oracle_used_at;
+  std::optional<ShopOffers> locked_shop;
   std::optional<double> bonus_activated_at;
   std::uint32_t bonus_streak{};
   std::optional<double> crystal_energy_at;
@@ -104,7 +107,7 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
     body.u8(0);  // Following packed boolean is false; the next integer aligns.
   }
   // The second ZigZag i64 updates the native Level Bar.
-  body.varint64(0).varint64(profile.experience);
+  body.varint64(profile.stars).varint64(profile.experience);
   for (const auto count : profile.inventory) {
     body.varuint(count);
   }
@@ -156,12 +159,19 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
             profile.trader_used_at);
   timestamp(protocol::profile::oracle_used_at, protocol::profile::trader_used_at,
             profile.oracle_used_at);
+  // f2540's shop union uses tag 0 for unlocked, tag 1 plus ten offers for locked.
+  Writer locked_shop;
+  locked_shop.varuint(profile.locked_shop ? 1 : 0);
+  if (profile.locked_shop) write_shop_offers(locked_shop, *profile.locked_shop);
+  body.varuint((protocol::profile::locked_shop - protocol::profile::oracle_used_at) ^
+               protocol::tags::xor_mask)
+      .varuint(static_cast<std::uint32_t>(locked_shop.bytes.size())).append(locked_shop.bytes);
   // f2545 tags 11/12 feed the existing Bonus panel. f1282 reads an optional f64.
   Writer activation;
   activation.u8(profile.bonus_activated_at ? 1 : 0);
   if (profile.bonus_activated_at) activation.f64(*profile.bonus_activated_at);
   const auto streak = Writer{}.varuint(profile.bonus_streak).bytes;
-  body.varuint((protocol::profile::bonus_activated_at - protocol::profile::oracle_used_at) ^
+  body.varuint((protocol::profile::bonus_activated_at - protocol::profile::locked_shop) ^
                protocol::tags::xor_mask)
       .varuint(static_cast<std::uint32_t>(activation.bytes.size())).append(activation.bytes);
   body.varuint((protocol::profile::bonus_streak - protocol::profile::bonus_activated_at) ^

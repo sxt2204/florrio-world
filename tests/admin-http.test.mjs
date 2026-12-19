@@ -175,6 +175,7 @@ test(
         ],
         squadLevelLimit: 20,
         initialLevel: 0,
+        dailyLoginStars: 0,
         forgeMinSeconds: 3600,
         forgeMaxSeconds: 1209600,
         bugRewardPool: [],
@@ -193,6 +194,7 @@ test(
               superSpawnCooldowns: [{ type: 1, seconds: 0 }, { type: 2, seconds: 1200 }],
               squadLevelLimit: 7,
               initialLevel: 2,
+              dailyLoginStars: 777,
               forgeMinSeconds: 0,
               forgeMaxSeconds: 120,
             },
@@ -204,6 +206,7 @@ test(
       assert.deepEqual(settings, {
         ...initialSettings,
         version: '1', allowGuests: false, baseDropMultiplier: 5, squadLevelLimit: 7, initialLevel: 2,
+        dailyLoginStars: 777,
         superSpawnCooldownSeconds: 600,
         areaPerMob: 2000000,
         areaPerMobOverrides: [{ map: 'garden', areaPerMob: 1500000 }],
@@ -225,6 +228,9 @@ test(
           [{ map: 'garden', areaPerMob: 1 }, { map: 'garden', areaPerMob: 2 }],
         ].map((areaPerMobOverrides) => ({ ...settings, areaPerMobOverrides })),
         ...[-1, 201, 1.5, '1', null].map((initialLevel) => ({ ...settings, initialLevel })),
+        ...[-1, 4294967296, 1.5, '1', null, false].map((dailyLoginStars) => ({
+          ...settings, dailyLoginStars,
+        })),
         ...[-1, 4294967296, 1.5, '900', null].map((superSpawnCooldownSeconds) => ({
           ...settings, superSpawnCooldownSeconds,
         })),
@@ -413,15 +419,18 @@ test(
       assert.deepEqual(report.cooldowns, []);
       let user = await profile(id);
       assert.equal(user.level, 1);
+      assert.equal(user.stars, 0);
       const originalVersion = user.version;
       const update = {
         version: user.version,
         inventory: [{ type: 1, rarity: 0, count: 2 }],
         level: 20,
+        stars: 12345,
       };
       assert.equal((await request('users/' + id, { method: 'PATCH', body: update })).status, 200);
       user = await profile(id);
       assert.equal(user.level, 20);
+      assert.equal(user.stars, 12345);
       assert.equal(user.inventory.find((item) => item.type === 1).count, 2);
       assert.equal(
         sql(database, 'SELECT count(*) FROM equipment WHERE account=?', [player.token])[0][0],
@@ -434,6 +443,9 @@ test(
         { version: user.version, level: 201 },
         { version: user.version, level: 0 },
         { version: user.version, level: 2.5 },
+        ...[-1, 4294967296, 1.5, '1', null, false].map((stars) => ({
+          version: user.version, stars, inventory: [{ type: 1, rarity: 0, count: 99 }],
+        })),
         { version: user.version, inventory: [{ type: 1, rarity: 0, count: -1 }] },
         { version: user.version, inventory: [{ type: 1, rarity: 0, count: 4294967296 }] },
         { version: user.version, inventory: [{ type: 119, rarity: 0, count: 1 }] },
@@ -449,6 +461,16 @@ test(
         assert.equal((await request('users/' + id, { method: 'PATCH', body })).status, 400);
       }
       assert.deepEqual(await profile(id), user, 'Invalid edits must be atomic');
+      for (const stars of [0, 4294967295, 12345]) {
+        const previous = user;
+        const body = { version: previous.version, stars };
+        assert.equal((await request('users/' + id, { method: 'PATCH', body })).status, 200);
+        user = await profile(id);
+        assert.equal(user.stars, stars);
+        assert.equal(user.experience, previous.experience);
+        assert.deepEqual(user.inventory, previous.inventory);
+        assert.equal((await request('users/' + id, { method: 'PATCH', body })).status, 409);
+      }
       // Inventory-only edits preserve XP between level thresholds.
       sql(database, 'UPDATE profiles SET experience=experience+1 WHERE account=?', [player.token]);
       user = await profile(id);
@@ -518,6 +540,7 @@ test(
       host = await startWorldHost({ database });
       assert.deepEqual(await (await request('settings')).json(), settings);
       assert.deepEqual(await policy(), { allowGuests: false });
+      assert.equal((await profile(id)).stars, 12345, 'Stars survive host restart');
       grant = await (await request('starter-grant')).json();
       assert.deepEqual(grant.inventory, updatedGrant);
       assert.equal((await profile(id)).level, 1);

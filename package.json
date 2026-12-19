@@ -30,6 +30,8 @@
     "test:economy": "node tools/client/economy-test.mjs",
     "test:npc": "node tools/client/npc-test.mjs",
     "test:bonus": "node tools/client/bonus-test.mjs",
+    "test:shop": "node tools/client/shop-test.mjs",
+    "probe:shop": "node tools/client/shop-protocol-probe.mjs --writer-fixtures build/world/native/world_shop_wire_test",
     "test:settings": "node tools/client/settings-test.mjs",
     "probe:bonus": "node tools/client/bonus-protocol-probe.mjs",
     "test:talents": "node tools/client/talents-test.mjs",

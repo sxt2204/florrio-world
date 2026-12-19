@@ -96,7 +96,8 @@
     "progress_bytes": 142,
     "gallery_species": 85,
     "talent_bytes": 14,
-    "equipment_slots": 20
+    "equipment_slots": 20,
+    "locked_shop": 10
   },
   "fixedInteger": {
     "u32DecodeRotateRight": 17
@@ -147,7 +148,9 @@
     "guild_kick": 64,
     "guild_leave": 35,
     "squad_accept": 54,
-    "squad_ignore": 49
+    "squad_ignore": 49,
+    "buy_shop_petal": 99,
+    "lock_shop": 44
   },
   "serverCommands": {
     "chat": 76,
@@ -336,7 +339,14 @@
     ],
     "guild_leave": [],
     "squad_accept": [],
-    "squad_ignore": []
+    "squad_ignore": [],
+    "buy_shop_petal": [
+      "descriptor",
+      "varuint"
+    ],
+    "lock_shop": [
+      "B"
+    ]
   },
   "serverPayloads": {
     "identity": [
@@ -735,6 +745,14 @@
     "guild_leader": {
       "id": 78,
       "type": "string"
+    },
+    "shop_offers": {
+      "id": 36,
+      "type": "shop_offers"
+    },
+    "shop_next_rotation": {
+      "id": 37,
+      "type": "d"
     }
   },
   "unnamedFieldTypes": {},

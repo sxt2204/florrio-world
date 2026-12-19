@@ -84,6 +84,7 @@ std::string user_json(const store::AdminUser& user, const app::Sessions& session
                                       ",\"tag\":" + core::quote_json(user.guild_tag) + "}") +
          ",\"level\":" + std::to_string(core::level_from_experience(user.experience)) +
          ",\"experience\":" + std::to_string(user.experience) +
+         ",\"stars\":" + std::to_string(user.stars) +
          ",\"version\":" + core::quote_json(std::to_string(user.version)) + "}";
 }
 
@@ -390,6 +391,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
                        ",\"areaPerMobMaps\":" + spawn_setting_maps_json(sessions) +
                        ",\"squadLevelLimit\":" + std::to_string(settings.squad_level_limit) +
                        ",\"initialLevel\":" + std::to_string(settings.initial_level) +
+                       ",\"dailyLoginStars\":" + std::to_string(settings.daily_login_stars) +
                        ",\"forgeMinSeconds\":" + std::to_string(settings.forge_cooldown.min_seconds) +
                        ",\"forgeMaxSeconds\":" + std::to_string(settings.forge_cooldown.max_seconds) +
                        ",\"bugRewardPool\":" + inventory_json(settings.bug_reward_pool) + "}"};
@@ -528,6 +530,7 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
       const auto* pool = input.find("bugRewardPool");
       const auto* squad_limit = input.find("squadLevelLimit");
       const auto* initial_level = input.find("initialLevel");
+      const auto* daily_login_stars = input.find("dailyLoginStars");
       const auto* super_seconds = input.find("superSpawnCooldownSeconds");
       const auto* area_per_mob = input.find("areaPerMob");
       std::optional<std::map<std::string, std::uint32_t>> area_overrides;
@@ -572,7 +575,8 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
           squad_limit ? std::optional(squad_limit->as_integer()) : std::nullopt,
           initial_level ? std::optional(initial_level->as_integer()) : std::nullopt, cooldown,
           super_seconds ? std::optional(super_seconds->as_integer()) : std::nullopt, overrides,
-          area_per_mob ? std::optional(area_per_mob->as_integer()) : std::nullopt, area_overrides);
+          area_per_mob ? std::optional(area_per_mob->as_integer()) : std::nullopt, area_overrides,
+          daily_login_stars ? std::optional(daily_login_stars->as_integer()) : std::nullopt);
       if (result.committed && (super_seconds || overrides)) sessions.reload_super_spawn_cooldowns();
       if (result.committed && (area_per_mob || area_overrides)) sessions.reload_spawn_area_settings();
       return mutation_result(result);
@@ -611,10 +615,18 @@ AccountResponse handle_admin_request(std::string_view method, std::string_view t
       if (const auto* value = input.find("inventory")) {
         inventory = inventory_of(*value, catalog);
       }
-      if (!level && inventory.empty()) {
+      std::optional<std::uint32_t> stars;
+      if (const auto* value = input.find("stars")) {
+        const auto number = value->as_integer();
+        if (number < 0 || number > std::numeric_limits<std::uint32_t>::max()) {
+          return error(400, "invalid-stars");
+        }
+        stars = static_cast<std::uint32_t>(number);
+      }
+      if (!level && !stars && inventory.empty()) {
         return error(400, "empty-update");
       }
-      const auto result = guests.admin_update_user(actor, *account, version, inventory, level);
+      const auto result = guests.admin_update_user(actor, *account, version, inventory, level, stars);
       if (result.committed) {
         sessions.refresh_admin_profile(*account);
       }

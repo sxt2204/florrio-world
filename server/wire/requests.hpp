@@ -99,6 +99,13 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
           (void)reader.u8();
         }
         break;
+      case protocol::client_command::buy_shop_petal:  // f3779: descriptor, discount tier.
+        if (reader.varuint()) (void)reader.u8();
+        (void)reader.varuint();
+        break;
+      case protocol::client_command::lock_shop:  // f3742: desired locked state.
+        (void)reader.u8();
+        break;
       case protocol::client_command::assemble:  // f2322: recipe, rarity, repetitions.
         (void)reader.u8();
         (void)reader.varuint();

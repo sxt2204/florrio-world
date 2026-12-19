@@ -47,7 +47,9 @@ npm start -- --tick-ms 30 --publish-ms 60
 
 独立账号页位于 **`/register`**，提供注册、登录和重设密码三个页签。注册时用户名直接保存为游戏的永久昵称；注册或登录成功后，将 Token 写入 `localStorage.cp6_player_id` 并自动跳转游戏主页，不通过 URL 传递 Token。原有 `/?token=...` 登录链接继续可用，验证账号后写入本地存储并启动原版客户端。详细规则见[账号注册与登录](docs/accounts.md)。
 
-管理员页面位于 **`/admin`**，使用游戏同源登录状态。管理员由数据库 `guests.is_admin` 设置，可查看用户在线状态、地图和公会，修改库存、等级及全局初始花瓣。设置方式见[管理页面](docs/admin.md)。
+管理员页面位于 **`/admin`**，使用游戏同源登录状态。管理员由数据库 `guests.is_admin` 设置，可查看用户在线状态、地图和公会，修改库存、等级、Stars 及全局初始花瓣和每日登录赠送 Stars。设置方式见[管理页面](docs/admin.md)。
+
+原版商店每 20 小时轮换十个花瓣，支持 Stars 购买、锁定和解锁报价。每日登录 Stars 按 UTC+8 自然日发放，默认赠送量为 `0`，可在管理页开启。详见[商店与 Stars](docs/shop.md)。
 
 Bug 报告页面位于 **`/report-bug`**。所有人可查看报告，已登录账号和游戏游客可提交并自动记录用户名；管理员可修改状态或删除报告。详见 [Bug 报告](docs/bugs.md)。
 
@@ -60,6 +62,7 @@ Bug 报告页面位于 **`/report-bug`**。所有人可查看报告，已登录�
 - [协议版本层](protocol/README.md)：共享 build 定义、生成绑定与后续升级步骤。
 - [52618cae 迁移验收](reports/client-update-52618cae.md)：本次变化、迁移范围及实际验证报告（[8dc46ade](reports/client-update-8dc46ade.md) 等历史报告保持原身份）。
 - [内容目录](docs/catalog.md)、[世界地图](docs/world-maps.md)、[经济与配装](docs/economy.md)：主要玩法说明。
+- [商店与 Stars](docs/shop.md)：20 小时轮换、锁定报价、购买与每日登录赠送。
 - [小队、公会与聊天](docs/social.md)：原生社交入口、聊天命令、保存与结算规则。
 - [账号注册与登录](docs/accounts.md)：注册、登录、重设密码与原有登录链接兼容。
 - [管理页面](docs/admin.md)：数据库管理员权限、用户存档及全局初始花瓣。

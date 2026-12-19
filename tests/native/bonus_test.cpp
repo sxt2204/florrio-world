@@ -168,6 +168,9 @@ void upgrade_thirteen(const std::filesystem::path& path) {
   execute(path, legacy_pickups);
   execute(
       path,
+      "ALTER TABLE profiles DROP COLUMN stars; ALTER TABLE profiles DROP COLUMN last_stars_day;"
+      "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
+      "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
       "ALTER TABLE profiles DROP COLUMN equipment_slots;"
       "ALTER TABLE world_progress DROP COLUMN selected_map;"
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"

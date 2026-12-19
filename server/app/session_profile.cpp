@@ -5,9 +5,11 @@
 #include "core/hash.hpp"
 #include "core/npc_rules.hpp"
 #include "wire/combat_projection.hpp"
+#include "wire/shop.hpp"
 #include "world/level_stats.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace florr::app {
 
@@ -76,7 +78,7 @@ world::Loadout world_loadout(const wire::Equipment& equipment) {
 }
 
 wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
-                                  const WorldRouter* router) {
+                                  const WorldRouter* router, double now) {
   wire::GuestProfile result;
   // The native Passkey flow uses this public account ID as its credential user.id.
   // Keep the secret guest/session bearer in command identity only.
@@ -85,6 +87,19 @@ wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& s
   result.ban_until = state.ban_until;
   result.has_passkey = guests.has_passkey(state.identity);
   result.experience = guests.experience(state.identity);
+  result.stars = guests.stars(state.identity);
+  if (state.world && state.world->catalog()) {
+    const core::SystemWallClock shop_clock;
+    const auto shop = guests.shop(state.identity, state.world->catalog()->shop_rules(), now >= 0 ? now :
+        static_cast<double>(shop_clock.unix_milliseconds()) / 1000);
+    if (shop.locked && shop.offers.size() == 10) {
+      result.locked_shop.emplace();
+      for (std::size_t i = 0; i < shop.offers.size(); ++i) {
+        const auto& offer = shop.offers[i];
+        result.locked_shop->at(i) = {offer.type, static_cast<std::uint8_t>(offer.rarity), offer.discount};
+      }
+    }
+  }
   const auto bonus = guests.bonus(state.identity);
   result.bonus_activated_at = bonus.activated_at;
   result.bonus_streak = bonus.streak;
@@ -176,6 +191,8 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
     state.whisper_reply.clear();
   }
   state.identity = identity;
+  guests_.claim_daily_stars(identity, unix_seconds());
+  state.login_stars_day = static_cast<std::int64_t>(std::floor((unix_seconds() + 8 * 3600) / 86400));
   state.ban_until = guests_.ban_until(identity, unix_seconds());
   state.ban_applied = false;
   state.social_settings = guests_.social_settings(identity);
@@ -195,6 +212,10 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   }
   const auto* previous_world = state.world;
   state.world = router_ ? router_->world_for(state.account) : world_;
+  if (state.world && state.world->catalog()) {
+    refresh_shop_projection(*state.world->catalog());
+    state.shop_projection = shop_projection_;
+  }
   if (const auto found = by_identity_.find(identity); found != by_identity_.end()) {
     if (const auto replaced = found->second.lock(); replaced && replaced.get() != &state) {
       // A new document may retire a private room before the old sockets close.
@@ -221,6 +242,22 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   if (state.world && state.world->catalog()) {
     state.world->enqueue_loadout(state.account, world_loadout(state.equipment));
   }
+}
+
+void Sessions::refresh_shop_projection(const world::WorldCatalog& catalog) {
+  const auto now = unix_seconds();
+  if (shop_projection_ && shop_rotation_ >= static_cast<std::int64_t>(now) / store::ShopState::rotation_seconds) {
+    return;
+  }
+  const auto shop = guests_.shop({}, catalog.shop_rules(), now);
+  wire::ShopOffers offers{};
+  for (std::size_t i = 0; i < shop.offers.size(); ++i) {
+    const auto& offer = shop.offers[i];
+    offers.at(i) = {offer.type, static_cast<std::uint8_t>(offer.rarity), offer.discount};
+  }
+  shop_projection_ = std::make_shared<const Bytes>(wire::world_shop_delta(
+      region_handle, offers, static_cast<double>((shop.rotation + 1) * store::ShopState::rotation_seconds)));
+  shop_rotation_ = shop.rotation;
 }
 
 void Session::refresh_equipment() {

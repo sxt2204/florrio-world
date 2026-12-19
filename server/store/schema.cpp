@@ -325,6 +325,27 @@ constexpr const char* migrations[] = {
     "map_id TEXT PRIMARY KEY CHECK(length(map_id) BETWEEN 1 AND 64),"
     "area_per_mob INTEGER NOT NULL CHECK(typeof(area_per_mob)='integer' AND area_per_mob BETWEEN 1 AND 4294967295));"
     "INSERT INTO spawn_area_overrides VALUES('garden',1100000),('jungle',1050000),('pyramid',700000);",
+
+    // Version 34: Stars and once-per-UTC+8-day login gifts.
+    "ALTER TABLE profiles ADD COLUMN stars INTEGER NOT NULL DEFAULT 0 "
+    "CHECK(typeof(stars)='integer' AND stars BETWEEN 0 AND 4294967295);"
+    "ALTER TABLE profiles ADD COLUMN last_stars_day INTEGER NOT NULL DEFAULT -1 "
+    "CHECK(typeof(last_stars_day)='integer' AND last_stars_day>=-1);"
+    "ALTER TABLE world_settings ADD COLUMN daily_login_stars INTEGER NOT NULL DEFAULT 0 "
+    "CHECK(typeof(daily_login_stars)='integer' AND daily_login_stars BETWEEN 0 AND 4294967295);"
+    "CREATE TABLE shop_rotation(id INTEGER PRIMARY KEY CHECK(id=1),"
+    "rotation INTEGER NOT NULL CHECK(rotation>=0));"
+    "CREATE TABLE shop_offers(slot INTEGER PRIMARY KEY CHECK(slot BETWEEN 0 AND 9),"
+    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
+    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 4 AND 7),"
+    "discount INTEGER NOT NULL CHECK(discount BETWEEN 0 AND 3));"
+    "CREATE TABLE locked_shops(account TEXT PRIMARY KEY REFERENCES profiles(account),"
+    "rotation INTEGER NOT NULL CHECK(rotation>=0));"
+    "CREATE TABLE locked_shop_offers(account TEXT NOT NULL REFERENCES locked_shops(account) ON DELETE CASCADE,"
+    "slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 9),"
+    "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
+    "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 4 AND 7),"
+    "discount INTEGER NOT NULL CHECK(discount BETWEEN 0 AND 3),PRIMARY KEY(account,slot));",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

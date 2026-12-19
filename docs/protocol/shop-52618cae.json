@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "source": {
+    "binary": "reference/52618cae/client.wasm",
+    "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+    "nativeProbe": "tools/client/shop-protocol-probe.mjs",
+    "nativeSamples": "docs/protocol/shop-runtime-52618cae.json",
+    "wiki": "reference/wiki/en/items/Shop.md",
+    "method": "Original native shop writers and consumers reviewed; export-section-only instrumentation executes original world and profile readers against C++ writer fixtures."
+  },
+  "clientCommands": {
+    "buy_shop_petal": 99,
+    "lock_shop": 44
+  },
+  "clientPayloads": {
+    "buy_shop_petal": ["descriptor", "varuint"],
+    "lock_shop": ["B"]
+  },
+  "entityFields": {
+    "shop_offers": {"id": 36, "type": "shop_offers"},
+    "shop_next_rotation": {"id": 37, "type": "d"}
+  },
+  "profile": {
+    "locked_shop": 10
+  },
+  "nativeFunctions": {
+    "buyWriter": 3779,
+    "lockWriter": 3742,
+    "worldReader": 1568,
+    "offersReader": 1608,
+    "profileReader": 2545,
+    "lockedShopReader": 2540,
+    "offersSelector": 828,
+    "price": 2092,
+    "countdown": 2096,
+    "magicPurchaseGuard": 1036
+  },
+  "layout": {
+    "offers": "Exactly ten descriptor/varuint-discount pairs, with no count prefix.",
+    "discounts": {"0": "full price", "1": "10% off", "2": "20% off", "3": "50% off"},
+    "nextRotation": "IEEE754 f64 Unix seconds.",
+    "stars": "The first ZigZag signed64 value after the optional ban prefix, before experience. Native address 5650800.",
+    "lockedShop": "Length-bounded profile extension10 contains varuint discriminator0 for unlocked, or1 followed by ten offers. Native discriminator5661254; offers5661224.",
+    "lockRequest": "Desired lock state as one byte, rather than a toggle command.",
+    "purchaseRequest": "One petal descriptor followed by its displayed discount; one petal per command.",
+    "price": "Truncate rarity base f64 times the petal premium_price f32 to an integer, then apply integer *9/10, *4/5 or /2 for discounts1..3.",
+    "rarityBasePrices": {"4": 20, "5": 400, "6": 12000, "7": 600000},
+    "magicGuard": "For any petal flagged magicPetal, native UI checks whether any Mana Orb81 rarity is owned before permitting purchase. No Orb exception."
+  },
+  "coverage": [
+    "Native f1568 consumes server sparse fields36/37 and stores all ten offers and the exact rotation deadline.",
+    "Native f2545/f2540 consume server profile fixtures containing Stars and locked/unlocked shop states.",
+    "Only the Wasm export section is extended; code, data, tables and imports remain byte-identical. Native UI rendering is covered separately by tools/client/shop-test.mjs.",
+    "Official discount probabilities are not present in the client or wiki; they remain a server policy. Paid Stars purchases are not implemented."
+  ]
+}

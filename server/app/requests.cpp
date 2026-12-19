@@ -137,7 +137,7 @@ Result Session::receive_reliable(const Bytes& frame) {
   }
   if (feedback.profile_changed) {
     feedback.send(
-        wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_)));
+        wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds())));
     state_->profile_version = sessions_.guests_.profile_version(state_->identity);
     state_->sent_profile_version = state_->profile_version;
     state_->track_profile(state_->world_tick + 1);
@@ -190,7 +190,7 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
         // Play as guest clears the native account-ready flag even when the
         // preconnected socket has already received its preview profile.
         feedback.send(
-            wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_)));
+            wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds())));
       }
       break;
     case client_command::ready:
@@ -244,6 +244,41 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
       if (!outcome.committed) {
         feedback.reject(outcome.error);
       }
+      break;
+    }
+    case client_command::buy_shop_petal:
+    case client_command::lock_shop: {
+      if (!state_->world || !state_->world->catalog()) {
+        feedback.reject("shop-unavailable");
+        break;
+      }
+      const auto& catalog = *state_->world->catalog();
+      const auto key = state_->operation_key(request.sequence);
+      wire::Reader fields(request.payload);
+      store::EconomyResult outcome;
+      if (request.command == client_command::lock_shop) {
+        const auto locked = fields.u8();
+        if (locked > 1 || !fields.empty()) {
+          feedback.reject("invalid-shop-lock");
+          break;
+        }
+        outcome = sessions_.guests_.lock_shop(state_->identity, key, locked != 0,
+                                               catalog.shop_rules(), sessions_.unix_seconds());
+      } else {
+        store::ShopOffer offer;
+        offer.type = fields.varuint();
+        if (offer.type) offer.rarity = fields.u8();
+        const auto discount = fields.varuint();
+        if (discount > 3 || !fields.empty()) {
+          feedback.reject("invalid-shop-purchase");
+          break;
+        }
+        offer.discount = static_cast<std::uint8_t>(discount);
+        outcome = sessions_.guests_.buy_shop_petal(state_->identity, key, offer,
+                                                    catalog.shop_rules(), sessions_.unix_seconds());
+      }
+      feedback.profile_changed = true;
+      if (!outcome.committed) feedback.reject(outcome.error);
       break;
     }
     case client_command::nickname: {

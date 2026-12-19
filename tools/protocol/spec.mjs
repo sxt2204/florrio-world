@@ -14,7 +14,7 @@ const types = new Set(['B', 'H', 'I', 'f', 'd', 'varuint', 'string', 'blob', 'de
   'loot_descriptor', 'status_labels', 'indexed_bytes', 'indexed_u32', 'indexed_varuint', 'indexed_string',
   'indexed_strings100', 'indexed_u32_100', 'indexed_u8_100', 'indexed_varuint100',
   'indexed_strings4', 'indexed_u32_4', 'indexed_u8_4', 'optional_string', 'optional_string_pair',
-  'packed_bool', 'assembler_offer', 'indexed_u64_119']);
+  'packed_bool', 'assembler_offer', 'indexed_u64_119', 'shop_offers']);
 
 export function validateSpec(spec) {
   // Archived specifications predate explicit trailer and fixed-integer rules.
